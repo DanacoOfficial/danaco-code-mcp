@@ -1,4 +1,4 @@
-# danaco-mcp — pakiet narzędzi MCP Danaco dla Danaco Code CLI
+# danaco-code-mcp — pakiet narzędzi MCP Danaco dla Danaco Code CLI
 
 Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem),
 a wspólny rdzeń leży w `core/`. Build agreguje wszystkie programy do jednego
@@ -18,4 +18,4 @@ serwera MCP `Danaco` (namespace `mcp__Danaco__<Narzędzie>`).
 - Zmienne środowiskowe: `DANACO_CODE_CLI_*` (pełna) i `DANACO_*` (krótka) — bez `DCC_`.
 - Bash: front wykonuje polecenia do 3 s; dłuższe procesy są wymuszane w tło (Jobs).
 
-Repozytorium zdalne: GitHub `DanacoGroup/danaco-mcp` (prywatne).
+Repozytorium zdalne: GitHub `DanacoGroup/danaco-code-mcp` (prywatne).
