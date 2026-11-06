@@ -1,0 +1,63 @@
+{
+ "description": "Rules of permissions.allow/deny removed from settings.json of the 14 main-account profiles (the built-in tools Read, Edit and Bash are disabled); path protection moves to mcp_guard, commands are protected by the hooks. Source: union of the rules of origin/main 293ec2ad and of the base ab6b5984.",
+ "path_deny": [
+  "Edit(//root/**)",
+  "Read(//root/**)",
+  "Read(//root/.ssh/**)",
+  "Read(//etc/danaco/secrets/**)",
+  "Read(**/.credentials.json)",
+  "Read(**/.env)",
+  "Read(**/.env.*)",
+  "Read(**/.gnupg/**)",
+  "Read(**/.ssh/**)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-agent/.gnupg/**)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-agent/.sekrety/**)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-agent/.ssh/**)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-agent/.ssh/serwery_ed25519)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-official/.gnupg/**)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-official/.sekrety/**)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-official/.ssh/**)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-official/.ssh/danaco-official)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-official/.ssh/id_ed25519)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-official/.ssh/id_ed25519_github)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-official/.ssh/id_ed25519_github_witryna)",
+  "Read(//danaco-nexus/danaco-users/danaco-official/danaco-official/.ssh/serwery_ed25519)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-agent/.gnupg/**)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-agent/.sekrety/**)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-agent/.ssh/**)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-agent/.ssh/serwery_ed25519)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-official/.gnupg/**)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-official/.sekrety/**)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-official/.ssh/**)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-official/.ssh/danaco-official)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-official/.ssh/id_ed25519)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-official/.ssh/id_ed25519_github)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-official/.ssh/id_ed25519_github_witryna)",
+  "Read(//danaco-server/danaco-users/danaco-official/danaco-official/.ssh/serwery_ed25519)"
+ ],
+ "command_deny": [
+  "Bash(sudo /bin/rm:*)",
+  "Bash(sudo /usr/bin/rm:*)",
+  "Bash(sudo /usr/bin/shred:*)",
+  "Bash(sudo /usr/bin/unlink:*)",
+  "Bash(sudo rm:*)",
+  "Bash(sudo shred:*)",
+  "Bash(sudo unlink:*)"
+ ],
+ "agent_launch_deny": [
+  "Bash(claude:*)",
+  "Bash(danaco-code-cli:*)",
+  "Bash(/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli:*)"
+ ],
+ "command_allow": [
+  "Bash(fd *)",
+  "Bash(git branch*)",
+  "Bash(git diff*)",
+  "Bash(git fetch*)",
+  "Bash(git log*)",
+  "Bash(git show*)",
+  "Bash(git status*)",
+  "Bash(ls*)",
+  "Bash(rg *)"
+ ]
+}
