@@ -28,6 +28,9 @@ from danaco_shell import jobs as shell_jobs  # noqa: E402
 from danaco_shell import tools as shell  # noqa: E402
 
 SERVER_FILE = ROOT / "build" / "danaco_mcp.py"
+#: Serwer zagregowany z wyłącznie programem Shell (pozostałe programy monorepo wyłączone zmiennymi grup).
+ONLY_SHELL = {f"DANACO_CODE_CLI_TOOLS_{key}_ENABLED": "0" for key in
+              ("FILES", "WEB", "TASKS", "SESSION", "AGENTS", "PROGRAMS", "VM", "CRON", "LSP", "GIT")}
 DURATION = r"(<0\.1|\d+\.\d)s"
 SHELL_ENDED = r"\[powłoka zakończyła pracę; [^\]]+\]"  # uwaga dopisywana, gdy polecenie zakończyło proces powłoki sesji (exit, set -e, sygnał)
 OWN_VARIABLES = ("DCC_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DCC_MAIN_AGENT_")
@@ -180,7 +183,7 @@ class DefinitionTests(ShellCase):
         self.assertNotIn("older_than_s", names("standard", "Jobs"))
 
     def test_real_process_lists_the_program_tools(self):
-        environment = dict(os.environ, DCC_TOOLS_CORE_SCHEMA_LEVEL="full")
+        environment = dict(os.environ, DCC_TOOLS_CORE_SCHEMA_LEVEL="full", **ONLY_SHELL)
         tools = list_tools_from_process(environment)
         self.assertEqual([t["name"] for t in tools], expected_tool_names())
         for tool in tools:
@@ -533,6 +536,7 @@ class DirectoryAndEnvironmentTests(ShellCase):
         session = "0cb4e711-d224-4e94-a50f-0c4e1efbf6a1"
         with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tajny", "DCC_TOOLS_SHELL_JOBS_MAX": "5", "CLAUDE_CODE_SESSION_ID": session,
                                           "MY_OTHER": "nie", "DANACO_PASSWORD": "tajne"}):
+            os.environ.pop("DANACO_CODE_CLI_SESSION_ID", None)  # identyfikator sesji uruchamiającej testy nie może przesłonić wartości testu
             names = dict(line.split("=", 1) for line in self.text(self.run_shell("env")).splitlines() if "=" in line)
         self.assertEqual(names["DANACO_SESSION"], str(self.root / "session-dir"))
         self.assertEqual(names["TMPDIR"], str(self.root))
@@ -548,6 +552,7 @@ class DirectoryAndEnvironmentTests(ShellCase):
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": uuid_a, "DANACO_CODE_CLI_SESSION_ID": uuid_b}):
             self.assertEqual(shell.child_environment()["DANACO_CODE_CLI_SESSION_ID"], uuid_b)  # jawna zmienna ma pierwszeństwo
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": uuid_a.upper()}):
+            os.environ.pop("DANACO_CODE_CLI_SESSION_ID", None)
             self.assertEqual(shell.child_environment()["DANACO_CODE_CLI_SESSION_ID"], uuid_a)
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "sess-shell", "DANACO_CODE_CLI_SESSION_ID": "../../x"}):
             self.assertNotIn("DANACO_CODE_CLI_SESSION_ID", shell.child_environment())  # nie-UUID nie przechodzi do poleceń
@@ -907,7 +912,7 @@ class SurvivalAndProtocolTests(ShellCase):
                      "params": {"name": "Bash", "arguments": {"command": "sleep 1; echo przeżyło > survived.txt", "background": True}}}]
         done = subprocess.run([sys.executable, str(SERVER_FILE)], input="\n".join(json.dumps(m) for m in messages) + "\n",
                               capture_output=True, text=True, env=env, timeout=60, cwd=self.root, check=False)
-        replies = {json.loads(line)["id"]: json.loads(line) for line in done.stdout.splitlines()}
+        replies = {message["id"]: message for message in map(json.loads, done.stdout.splitlines()) if "id" in message}
         self.assertEqual(core.strip_mark(replies[2]["result"]["content"][0]["text"]), "JOB job-1")
         end = time.time() + 10
         while time.time() < end and not (self.root / "survived.txt").exists():
@@ -921,7 +926,7 @@ class SurvivalAndProtocolTests(ShellCase):
         self.assertTrue(meta["runner_pid"] > 0)
 
     def test_stdio_protocol_end_to_end(self):
-        env = dict(os.environ, CLAUDE_CODE_SESSION_ID="sess-stdio", DCC_TOOLS_SHELL_JOBS_DIR=str(self.root / "jobs3"),
+        env = dict(os.environ, **ONLY_SHELL, CLAUDE_CODE_SESSION_ID="sess-stdio", DCC_TOOLS_SHELL_JOBS_DIR=str(self.root / "jobs3"),
                    GITHUB_TOKEN="nie-powinno-przejść")
         messages = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
                     {"jsonrpc": "2.0", "method": "notifications/initialized"},
@@ -932,7 +937,7 @@ class SurvivalAndProtocolTests(ShellCase):
         done = subprocess.run([sys.executable, str(SERVER_FILE)], input="\n".join(json.dumps(m) for m in messages) + "\n",
                               capture_output=True, text=True, env=env, timeout=60, cwd=self.root, check=False)
         self.assertEqual(done.returncode, 0, done.stderr)
-        replies = {json.loads(line)["id"]: json.loads(line) for line in done.stdout.splitlines()}
+        replies = {message["id"]: message for message in map(json.loads, done.stdout.splitlines()) if "id" in message}
         self.assertEqual(replies[1]["result"]["serverInfo"]["name"], "Danaco")
         self.assertEqual(core.strip_mark(replies[2]["result"]["content"][0]["text"]), "a\nb\n0")
         self.assertTrue(replies[3]["result"]["isError"])
