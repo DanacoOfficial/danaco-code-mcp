@@ -13,7 +13,7 @@ from typing import Any
 
 from danaco_core import mcp_guard
 
-from danaco_lsp import servers
+from danaco_lsp import files, servers
 
 SKIP_DIRECTORIES = frozenset({".git", ".hg", ".svn", "node_modules", "__pycache__", ".venv", "venv", ".tox", ".mypy_cache", ".pytest_cache",
                               "dist", "build", "target", ".worktrees", ".idea", ".vscode"})
@@ -135,13 +135,8 @@ def ctags_symbols(paths: list[str]) -> list[dict[str, Any]]:
 
 
 def read_text(path: str) -> str | None:
-    try:
-        if os.path.getsize(path) > MAX_FILE_BYTES:
-            return None
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            return handle.read()
-    except OSError:
-        return None
+    """Treść zwykłego pliku do `MAX_FILE_BYTES`; potoki, urządzenia i pliki zbyt duże dają None."""
+    return files.read_text(path, MAX_FILE_BYTES)
 
 
 def file_symbols(path: str, text: str | None = None) -> tuple[list[dict[str, Any]], str]:
@@ -174,7 +169,7 @@ def iter_files(root: str, glob: str = "", language: str = "") -> list[str]:
                 continue
             if glob and not fnmatch.fnmatch(os.path.relpath(path, root), glob) and not fnmatch.fnmatch(name, glob):
                 continue
-            if mcp_guard.is_protected(path):
+            if not files.is_regular(path, MAX_FILE_BYTES) or mcp_guard.is_protected(path):
                 continue
             result.append(path)
             if len(result) >= MAX_FILES:
