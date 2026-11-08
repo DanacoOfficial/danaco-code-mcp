@@ -173,6 +173,7 @@ def _fetch_one(url: str, request: FetchRequest, cfg: web_http.FetchConfig) -> tu
             if failure:
                 raise failure
             if resp.status in web_http.REDIRECT_STATUSES and not request.follow:
+                _emit_preview(url, resp, f"HTTP {resp.status} · przekierowanie bez podążania · {len(resp.body)} B")
                 return resp, web_render.Rendered(f"{resp.status} {resp.headers.get('location', '')}".strip(), kind="redirect")
         rendered = web_render.render_response(resp, request.options)
     except web_http.WebError as error:

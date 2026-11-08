@@ -78,6 +78,25 @@ class ParserTests(unittest.TestCase):
         html = '<a class="result__a" href="https://a.test/">A</a><div class="result__snippet">' + "x" * 1000 + "</div>"
         self.assertEqual(len(search.parse_results(html, BASE)[0]["snippet"]), search.MAX_SNIPPET)
 
+    def test_advertisement_snippet_is_not_attached_to_previous_result(self):
+        html = ('<div class="result"><a class="result__a" href="https://b.test/">B</a></div>'
+                '<div class="result result--ad"><a class="result__a" href="https://ad.test/">Reklama</a>'
+                '<div class="result__snippet">REKLAMA snippet</div></div>')
+        self.assertEqual(search.parse_results(html, BASE), [{"title": "B", "url": "https://b.test/", "snippet": ""}])
+
+    def test_resolve_target_accepts_only_provider_domain_and_subdomains(self):
+        foreign = "https://notduckduckgo.com/page?uddg=https%3A%2F%2Fa.test%2F"
+        self.assertEqual(search.resolve_target(foreign, BASE), foreign)
+        self.assertEqual(search.resolve_target("https://duckduckgo.com/l/?uddg=https%3A%2F%2Fa.test%2F", BASE), "https://a.test/")
+        self.assertEqual(search.resolve_target("https://x.duckduckgo.com/l/?uddg=https%3A%2F%2Fa.test%2F", BASE), "https://a.test/")
+
+    def test_region_for_full_language_code_and_site_validation(self):
+        query = urllib.parse.urlsplit(search.request_address("a", "pt-BR")).query
+        self.assertEqual(urllib.parse.parse_qs(query)["kl"], ["br-pt"])
+        self.assertIsNone(search.SITE_PATTERN.match("a..b"))
+        self.assertIsNotNone(search.SITE_PATTERN.match("docs.python.org"))
+        self.assertEqual(search.MAX_LIMIT, 10)
+
     def test_request_address_contains_only_query_and_region(self):
         with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL": ""}):
             plain = urllib.parse.urlsplit(search.request_address("a b", ""))
@@ -124,7 +143,7 @@ class SearchToolTests(WebServerCase):
         self.assertEqual(self.search(query="x", limit=2)["structuredContent"]["count"], 2)
         self.assertEqual(self.search(query="x")["structuredContent"]["count"], 3)
         properties = self.tools()["SearchWeb"]["inputSchema"]["properties"]
-        self.assertEqual((properties["limit"]["minimum"], properties["limit"]["maximum"]), (1, 20))
+        self.assertEqual((properties["limit"]["minimum"], properties["limit"]["maximum"]), (1, 10))
         self.assertIn("Domyślnie 8.", properties["limit"]["description"])
 
     def test_invalid_arguments_are_rejected_without_a_request(self):
