@@ -39,6 +39,23 @@ z repozytorium; brak odpowiednika blokuje `--apply`.
 6. Nowa sesja: narzędzia `mcp__Danaco__*` w wykazie, `Bash` z trwałą sesją (`cd /tmp`, potem `pwd` w kolejnym wywołaniu).
 7. Natywne narzędzie `Bash` silnika: usunięcie z listy `builtin` w `tools.json` profili po potwierdzeniu kroku 6 (decyzja Danaco Official).
 
+### 3.1 Pliki konfiguracji z odwołaniami do nazw zastąpionych (stan 2026-11-08, `--check`)
+
+| Wiersze | Plik |
+|---|---|
+| 123 | `/danaco-nexus/danaco-config/danaco-code-cli-config/variables/code-cli-variables.json` |
+| 7 + 5 | `/danaco-nexus/danaco-config/danaco-server-config/deploy/manifest.tsv`, `.../deploy/config-read-acl/acl-policy.sh` |
+| 6 | `/danaco-nexus/danaco-config/danaco-server-config/hooks/work-mode/scripts/event_handler.py` |
+| 5 | `/danaco-nexus/danaco-config/danaco-server-config/hooks/gate/required_studio.py` |
+| 4 | `.../hooks/messages.json`, `.../hooks/gate/required_review.py`, `.../hooks/catalog/messages-v2.json`, `.../code-cli/config-validator/validate_config.py` |
+| 3 | `.../hooks/work-mode/scripts/rules.py`, `.../hooks/hooks-registry.json` |
+| 2 | `.../rules/rename-map.tsv`, `.../hooks/work-mode/command-catalog.json`, `.../hooks/quality/post_write.py`, `.../hooks/gate/programs_hook.py`, `.../hooks/catalog/messages-notice.json`, `.../guards/computer_access_guard.py`, `.../managed/danaco-nexus/managed-settings.json`, `.../code-cli/minimal_session.py` |
+| 1 | `.../vm/broker/vm_broker/studio_programs.py`, `.../systemd/nexus/notify/production-units.tsv`, `.../hooks/work-mode/scripts/exec_table.py`, `.../hooks/work-mode/scripts/account_variables.py` |
+
+Hooki dopasowujące narzędzie powłoki (`danaco_shell`), uruchamianie programów (`danaco_programs_run`, wymóg odczytu skilla) i sandbox
+studia działają na nazwach źródłowych; bez dopisania `mcp__Danaco__Bash`, `mcp__Danaco__ProgramsRun` i `mcp__Danaco__Vm*` te kontrole
+nie obejmą nowych narzędzi. Dopisanie jest warunkiem kroku 4.
+
 ## 4. Wycofanie
 
 `servers.tsv` i pliki `tools.json` z kopii git repozytoriów `danaco-programs` i `danaco-config` (`git checkout -- <plik>`), usunięcie
