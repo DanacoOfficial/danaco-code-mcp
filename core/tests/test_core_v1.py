@@ -80,11 +80,20 @@ class AggregateTests(unittest.TestCase):
         self.assertEqual(result["serverInfo"]["name"], "Danaco")
         self.assertIn("## Program Two", result["instructions"])
 
-    def test_collision_refused(self) -> None:
-        three = mcp_core.Server("three", "1", lambda: {"Read": _spec("Read", "x")}, "")
+    def test_collision_refused_at_start_and_skipped_at_runtime(self) -> None:
+        three = mcp_core.Server("three", "1", lambda: {"Read": _spec("Read", "x"), "Shell": _spec("Shell", "x")}, "")
         registry.register(registry.ProgramInfo("three", "Three", three))
         with self.assertRaises(naming.NamingError):
-            self.server.tools_list()
+            self.server.check_names()
+        self.assertEqual([tool["name"] for tool in self.server.tools_list()], ["Read", "Bash"])
+        self.server.handle({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "Read", "arguments": {}}}, sync=True)
+        self.assertIn("z-one", json.dumps([m for m in self.messages if m.get("id") == 9][0], ensure_ascii=False))
+
+    def test_handler_error_does_not_end_server(self) -> None:
+        with mock.patch.object(registry.AggregateServer, "_dispatch", side_effect=RuntimeError("awaria")):
+            self.server.handle({"jsonrpc": "2.0", "id": 11, "method": "tools/list"})
+        reply = [m for m in self.messages if m.get("id") == 11][0]
+        self.assertEqual(reply["error"]["code"], -32603)
 
     def test_disabled_program_removed(self) -> None:
         with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_TWO_ENABLED": "0"}):
@@ -160,6 +169,36 @@ class PreviewTests(unittest.TestCase):
     def test_digest_uses_build_names(self) -> None:
         from danaco_core import activity
         self.assertEqual(activity.digest_for("Bash", {}), activity.digest_for("danaco_shell", {}))
+
+    def test_credentials_masked_on_disk(self) -> None:
+        with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
+            preview.emit("web", "Fetch", target="https://x.example/api?access_token=ghp_abcdefghijklmnopqrstuvwxyz0123456789")
+            diff = preview.store_diff("/tmp/.env", "--- a\n+++ b\n+API_KEY=sk-live-0123456789abcdefghijklmnop\n")
+            on_disk = open(os.path.join(session, "preview", "web.json"), encoding="utf-8").read()
+            self.assertNotIn("ghp_abcdefghijklmnopqrstuvwxyz0123456789", on_disk)
+            self.assertNotIn("sk-live-0123456789abcdefghijklmnop", open(diff, encoding="utf-8").read())
+            self.assertEqual(os.stat(diff).st_mode & 0o777, 0o600)
+
+    def test_store_diff_failure_returns_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
+            open(os.path.join(session, "preview"), "w").close()  # plik w miejscu katalogu podglądu
+            self.assertEqual(preview.store_diff("/tmp/a", "+x\n"), "")
+            self.assertEqual(preview.store_diff("/tmp/" + "n" * 300, "+x\n"), "")
+            self.assertIsNone(preview.emit("change", "Edit", target="/tmp/a"))
+
+    def test_long_target_name_is_shortened(self) -> None:
+        with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
+            path = preview.store_diff("/tmp/" + "n" * 300, "+x\n")
+            self.assertTrue(os.path.isfile(path))
+
+    def test_prune_diffs_keeps_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            for n in range(12):
+                with open(os.path.join(folder, f"{n:02d}.diff"), "w") as handle:
+                    handle.write("x")
+                os.utime(os.path.join(folder, f"{n:02d}.diff"), (n, n))
+            self.assertEqual(preview.prune_diffs(folder, max_files=5), 7)
+            self.assertEqual(sorted(os.listdir(folder)), [f"{n:02d}.diff" for n in range(7, 12)])
 
     def test_unknown_kind_ignored(self) -> None:
         self.assertIsNone(preview.emit("nonsense", "Bash"))

@@ -11,6 +11,7 @@ serwer `Danaco`, trwające sesje zostają przy dotychczasowych serwerach do pono
 from __future__ import annotations
 
 import argparse
+import contextlib
 import difflib
 import json
 import os
@@ -23,7 +24,10 @@ from pathlib import Path
 REPOSITORY = Path(__file__).resolve().parents[1]
 PROGRAMS_ROOT = Path("/danaco-nexus/danaco-programs/agents")
 LEGACY_DIRECTORY = PROGRAMS_ROOT / "danaco-mcp"
-INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"
+INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # dowiązanie do bieżącego wydania
+RELEASES_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-releases"  # wydania wersjonowane; działające sesje zostają przy swoim
+BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # kopie plików sprzed --apply (tar z właścicielami, ACL i manifest)
+RELEASES_KEPT = 5
 WRAPPER_NAME = "danaco-code-mcp.py"
 CONFIG_ROOT = Path("/danaco-nexus/danaco-config")
 LAUNCHER = CONFIG_ROOT / "danaco-code-cli-config" / "code-cli" / "danaco-code-cli-launcher"
@@ -46,6 +50,9 @@ CATEGORY_NAMES = {"danaco": "Own"}
 POOL_NAMES = {"danaco-vm-windows": "Windows", "danaco-vm-android": "Android", "danaco-vm-linux": "Linux",
               "danaco-vm-design-studio": "DesignStudio"}
 #: Narzędzia nowe, dopisywane do profili, które mają dotychczasowy odpowiednik (klucz).
+#: Narzędzia zapisujące albo wykonujące polecenia: dopisywane tylko profilom z równoważnym uprawnieniem (Bash albo Write/Edit).
+PRIVILEGED_NEW_TOOLS = {"PowerShell": ("Bash",), "CronCreate": ("Bash",), "CronDelete": ("Bash",), "CronList": ("Bash",),
+                        "GitCommit": ("Write", "Edit"), "GitBranch": ("Write", "Edit")}
 NEW_TOOLS = {"Bash": ("Monitor", "PowerShell"), "Fetch": ("SearchWeb",), "SearchContent": ("SearchCode", "Lsp"),
              "TaskCreate": ("CronCreate", "CronList", "CronDelete"),
              "Read": ("GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit")}
@@ -79,8 +86,11 @@ def served_names() -> set[str]:
     completed = subprocess.run([sys.executable, str(REPOSITORY / "build" / "danaco_mcp.py")], input=request, capture_output=True,
                                text=True, timeout=120, check=False)
     for line in completed.stdout.splitlines():
-        message = json.loads(line)
-        if message.get("id") == 2:
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue  # wiersz spoza protokołu (komunikat programu) nie przerywa wdrożenia
+        if isinstance(message, dict) and message.get("id") == 2:
             return {NEW_PREFIX + tool["name"] for tool in message["result"]["tools"]}
     raise RuntimeError("Serwer Danaco nie zwrócił tools/list: " + completed.stderr[-500:])
 
@@ -103,8 +113,14 @@ def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tupl
             missing.append(f"{path}: {name} → {target}")
         result.append(target)
     for base, extra in NEW_TOOLS.items():
-        if NEW_PREFIX + base in result:
-            result += [NEW_PREFIX + item for item in extra if NEW_PREFIX + item in served and NEW_PREFIX + item not in result]
+        if NEW_PREFIX + base not in result:
+            continue
+        for item in extra:
+            required = PRIVILEGED_NEW_TOOLS.get(item)
+            if required and not any(NEW_PREFIX + name in result for name in required):
+                continue
+            if NEW_PREFIX + item in served and NEW_PREFIX + item not in result:
+                result.append(NEW_PREFIX + item)
     data["mcp"] = list(dict.fromkeys(result))
     return original, json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
@@ -231,6 +247,9 @@ CONFIG_PATCHES: tuple[tuple[Path, str, str], ...] = (
     (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py",
      'MCP_CHANGE_FILE = re.compile(r"(?i)(^|_)(write|edit|create|save|upload|delete|remove|unlink|move|rename|mkdir|trash|append|"\n                              r"patch|copy|rm|rmdir)(_|$)")',
      'MCP_CHANGE_FILE = re.compile(r"(?i)((^|_)(write|edit|create|save|upload|delete|remove|unlink|move|rename|mkdir|trash|append|"\n                              r"patch|copy|rm|rmdir)(_|$)|^notebookedit$)")'),
+    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py",
+     'r"patch|copy|rm|rmdir)(_|$)|^notebookedit$)")',
+     'r"patch|copy|rm|rmdir)(_|$)|^notebookedit$|^vm\\w+(upload|install)$|^git(commit|branch)$)")'),
     (SERVER_CONFIG / "hooks/work-mode/scripts/account_variables.py",
      'SERVERS_MCP = ("danaco-programs-mcp", "danaco-agents-mcp", "lex", "lex-baza-prawa")',
      'SERVERS_MCP = ("danaco-programs-mcp", "danaco-agents-mcp", "Danaco", "lex", "lex-baza-prawa")'),
@@ -263,6 +282,9 @@ def config_patches(missing: list[str]) -> list[tuple[Path, str, str]]:
             contents[path] = (before, after)
             continue
         if after.count(old) != 1:
+            if NEW_PREFIX in after or '"Danaco"' in after:
+                contents[path] = (before, after)  # plik przebudowany w repozytorium konfiguracji, nazwy Danaco już obecne
+                continue
             missing.append(f"{path}: fragment do poprawki → {old[:80]!r} (wystąpień: {after.count(old)})")
             contents[path] = (before, after)
             continue
@@ -270,27 +292,116 @@ def config_patches(missing: list[str]) -> list[tuple[Path, str, str]]:
     return [(path, before, after) for path, (before, after) in contents.items() if before != after]
 
 
-def install() -> None:
-    staging = INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + ".new")
+def release_name() -> str:
+    import datetime
+    revision = subprocess.run(["git", "-C", str(REPOSITORY), "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
+                              check=False).stdout.strip() or "local"
+    return datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + revision
+
+
+def installed_differs() -> bool:
+    """Czy zainstalowane wydanie różni się od repozytorium (pliki programów bez testów i pamięci podręcznej)."""
+    import filecmp
+
+    def differs(left: Path, right: Path) -> bool:
+        if not right.is_dir():
+            return True
+        compare = filecmp.dircmp(left, right, ignore=["tests", "__pycache__"])
+        if compare.left_only or compare.right_only or compare.diff_files or compare.funny_files:
+            return True
+        return any(differs(left / name, right / name) for name in compare.common_dirs)
+
+    return any(differs(REPOSITORY / part, INSTALL_DIRECTORY / part) for part in INSTALLED_PARTS)
+
+
+def install() -> Path:
+    """Nowe wydanie w katalogu wersjonowanym i atomowa podmiana dowiązania `danaco-code-mcp`; procesy działających sesji mają ścieżki
+    rozwiązane (realpath) i zostają przy swoim wydaniu; najstarsze wydania ponad `RELEASES_KEPT` są usuwane."""
+    RELEASES_DIRECTORY.mkdir(mode=0o755, exist_ok=True)
+    release = RELEASES_DIRECTORY / release_name()
+    staging = release.with_name(release.name + ".new")
     shutil.rmtree(staging, ignore_errors=True)
     for part in INSTALLED_PARTS:
         shutil.copytree(REPOSITORY / part, staging / part, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc"))
-    previous = INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + ".old")
-    shutil.rmtree(previous, ignore_errors=True)
-    if INSTALL_DIRECTORY.exists():
-        INSTALL_DIRECTORY.rename(previous)
-    staging.rename(INSTALL_DIRECTORY)
+    staging.rename(release)
+    if INSTALL_DIRECTORY.is_dir() and not INSTALL_DIRECTORY.is_symlink():
+        INSTALL_DIRECTORY.rename(RELEASES_DIRECTORY / (release_name() + "-legacy"))  # dawna instalacja bez wersji
+    link = INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + ".link-new")
+    with contextlib.suppress(FileNotFoundError):
+        link.unlink()
+    link.symlink_to(release)
+    os.replace(link, INSTALL_DIRECTORY)
+    releases = sorted((item for item in RELEASES_DIRECTORY.iterdir() if item.is_dir() and not item.name.endswith(".new")),
+                      key=lambda item: item.stat().st_mtime, reverse=True)
+    for old in releases[RELEASES_KEPT:]:
+        if old.resolve() != release.resolve():
+            shutil.rmtree(old, ignore_errors=True)
+    return release
+
+
+def backup(paths: list[Path]) -> Path:
+    """Kopia plików przed zapisem: tar z właścicielami i xattr (ACL) oraz manifest ścieżek; zwraca katalog kopii."""
+    import tarfile
+    BACKUP_DIRECTORY.mkdir(mode=0o700, exist_ok=True)
+    target = BACKUP_DIRECTORY / release_name()
+    target.mkdir(mode=0o700)
+    existing = [path for path in paths if path.exists()]
+    with tarfile.open(target / "files.tar", "w") as archive:
+        for path in existing:
+            archive.add(str(path), recursive=False)
+    acl = subprocess.run(["getfacl", "-p", "--absolute-names", *map(str, existing)], capture_output=True, text=True, check=False).stdout
+    (target / "acl.txt").write_text(acl, encoding="utf-8")
+    (target / "manifest.txt").write_text("\n".join(f"{'existing' if p.exists() else 'new'}\t{p}" for p in paths) + "\n", encoding="utf-8")
+    return target
+
+
+def rollback(name: str) -> int:
+    """Przywraca pliki z kopii `name` (właściciele i prawa z tar, ACL z getfacl); nowe pliki z manifestu są usuwane."""
+    import tarfile
+    source = BACKUP_DIRECTORY / name
+    if not (source / "files.tar").is_file():
+        print(f"Brak kopii {source}.", file=sys.stderr)
+        return 2
+    with tarfile.open(source / "files.tar") as archive:
+        archive.extractall("/", filter="fully_trusted")  # kopia własna wdrożenia, zapisana przez roota
+    subprocess.run(["setfacl", "--restore", str(source / "acl.txt")], check=False)
+    for row in (source / "manifest.txt").read_text(encoding="utf-8").splitlines():
+        state, _, path = row.partition("\t")
+        if state == "new" and path:
+            with contextlib.suppress(FileNotFoundError):
+                os.unlink(path)
+    print(f"Przywrócono pliki z {source}. Następny krok: danaco-code-cli-admin render.")
+    return 0
+
+
+def write_preserving(path: Path, text: str) -> None:
+    """Zapis atomowy z zachowaniem właściciela, grupy, trybu i ACL (xattr) pliku; nowy plik dostaje prawa 0644."""
+    temporary = path.with_name(path.name + ".danaco-new")
+    temporary.write_text(text, encoding="utf-8")
+    if path.exists():
+        state = path.stat()
+        shutil.copystat(path, temporary)
+        os.chown(temporary, state.st_uid, state.st_gid)
+        os.utime(temporary, None)
+    else:
+        os.chmod(temporary, 0o644)
+    os.replace(temporary, path)
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--apply", action="store_true", help="wykonuje zmiany (root, sesja uwierzytelniona przez Danaco Official)")
     parser.add_argument("--diff", action="store_true", help="w trybie --check wypisuje pełne różnice plików")
+    parser.add_argument("--rollback", metavar="KOPIA", help="przywraca pliki z kopii w katalogu danaco-code-mcp-backups")
     options = parser.parse_args(argv)
+    if options.rollback:
+        return rollback(options.rollback) if os.geteuid() == 0 else 2
     served = served_names()
     missing: list[str] = []
     changes = plan(served, missing)
-    print(f"Serwer Danaco: {len(served)} narzędzi; zmian plików: {len(changes)}; instalacja: {INSTALL_DIRECTORY}")
+    stale = installed_differs()
+    print(f"Serwer Danaco: {len(served)} narzędzi; zmian plików: {len(changes)}; instalacja: {INSTALL_DIRECTORY} "
+          f"({'różni się od repozytorium' if stale else 'zgodna z repozytorium'})")
     if missing:
         print(f"Nazwy bez odpowiednika w serwerze Danaco (wdrożenie zablokowane): {len(set(m.split(' → ')[1] for m in missing))}")
         for row in sorted({m.split(': ', 1)[1] for m in missing}):
@@ -304,21 +415,19 @@ def main(argv: list[str]) -> int:
     for row in references:
         print("  " + row)
     if not options.apply:
-        return 1 if changes or missing else 0
+        return 1 if changes or missing or stale else 0
     if missing:
         print("--apply odrzucone: profile używają nazw, których serwer Danaco nie wystawia.", file=sys.stderr)
         return 2
     if os.geteuid() != 0:
         print("--apply wymaga konta root (sudo) w sesji uwierzytelnionej przez Danaco Official.", file=sys.stderr)
         return 2
-    install()
+    saved = backup([path for _kind, path, _before, _after in changes]) if changes else None
+    release = install() if stale or changes else None
     for _kind, path, _before, after in changes:
-        temporary = path.with_name(path.name + ".danaco-new")
-        temporary.write_text(after, encoding="utf-8")
-        if path.exists():
-            shutil.copymode(path, temporary)
-        os.replace(temporary, path)
-    print("Zastosowano. Następny krok: danaco-code-cli-admin render (sekcja mcp_servers launch.json), potem nowa sesja.")
+        write_preserving(path, after)
+    print(f"Zastosowano. Wydanie: {release or 'bez zmian'}; kopia plików: {saved or 'brak zmian'} "
+          f"(wycofanie: --rollback {saved.name if saved else '-'}). Następny krok: danaco-code-cli-admin render, potem nowa sesja.")
     return 0
 
 

@@ -7,10 +7,13 @@ rodzaju do `<katalog podglądu>/<rodzaj>.json`, a widok Markdown do zasobu `dana
 """
 from __future__ import annotations
 
+import contextlib
 import datetime
+import fcntl
 import json
 import os
 import threading
+from collections.abc import Iterator
 from typing import Any
 
 from danaco_core import mcp_environment, results_output
@@ -21,6 +24,14 @@ URI = "danaco://session/preview"
 KEEP_PER_KIND = 20
 PREVIEW_MAX_BYTES = 8 * 1024 * 1024
 DIFF_MAX_BYTES = 2 * 1024 * 1024
+DIFFS_MAX_FILES = 500
+DIFFS_MAX_BYTES = 200 * 1024 * 1024
+PRUNE_EVERY = 50
+NAME_MAX = 100
+FILE_MODE = 0o660
+DIFF_MODE = 0o600  # diff niesie treść pliku: wyłącznie konto sesji
+DIRECTORY_MODE = 0o770
+DEDUPLICATED = ("process", "task", "agent", "vm")
 _LOCK = threading.Lock()
 _SEQ = {"n": 0}
 
@@ -34,7 +45,11 @@ def directory(create: bool = False) -> str:
     base = session or results_output.session_dir(mcp_environment.session_id(), create=create)
     path = os.path.join(base, "preview")
     if create:
-        os.makedirs(os.path.join(path, "diffs"), mode=0o770, exist_ok=True)
+        for item in (path, os.path.join(path, "diffs")):
+            if not os.path.isdir(item):
+                os.makedirs(item, mode=DIRECTORY_MODE, exist_ok=True)
+                with contextlib.suppress(OSError):
+                    os.chmod(item, DIRECTORY_MODE)
     return path
 
 
@@ -42,65 +57,125 @@ def _now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _mask(value: Any) -> Any:
+    """Maskowanie poświadczeń w polach zdarzenia przed zapisem na dysk (napisy rekurencyjnie, także w listach i słownikach)."""
+    from danaco_core import mcp_guard
+    if isinstance(value, str):
+        return mcp_guard.mask(value)
+    if isinstance(value, dict):
+        return {key: _mask(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_mask(item) for item in value]
+    return value
+
+
+@contextlib.contextmanager
+def _locked(root: str) -> Iterator[None]:
+    """Blokada wątków i procesów piszących do tego samego katalogu podglądu (kilka serwerów sesji, ponowne starty)."""
+    with _LOCK:
+        fd = os.open(os.path.join(root, ".lock"), os.O_WRONLY | os.O_CREAT, FILE_MODE)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
+
+
+def _write_new(path: str, data: bytes, mode: int) -> None:
+    temp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+    try:
+        os.write(fd, data)
+    finally:
+        os.close(fd)
+    os.replace(temp, path)
+
+
 def store_diff(target: str, diff_text: str) -> str:
-    """Zapisuje diff unified zmiany pliku i zwraca ścieżkę pliku `.diff` (pusty napis przy wyłączonym podglądzie albo pustym diffie)."""
+    """Zapisuje zamaskowany diff unified zmiany pliku i zwraca ścieżkę pliku `.diff`; pusty napis przy wyłączonym podglądzie, pustym
+    diffie albo błędzie zapisu (podgląd nie może zmienić wyniku narzędzia)."""
     if not enabled() or not diff_text.strip():
         return ""
-    with _LOCK:
-        _SEQ["n"] += 1
-        seq = _SEQ["n"]
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    name = f"{stamp}-{os.getpid()}-{seq:04d}-{os.path.basename(target) or 'plik'}.diff"
-    path = os.path.join(directory(create=True), "diffs", name)
-    data = diff_text.encode("utf-8", "replace")[:DIFF_MAX_BYTES]
-    with open(path, "wb") as handle:
-        handle.write(data)
-    return path
+    try:
+        from danaco_core import mcp_guard
+        with _LOCK:
+            _SEQ["n"] += 1
+            seq = _SEQ["n"]
+        stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+        base = (os.path.basename(target) or "plik")[:NAME_MAX]
+        root = directory(create=True)
+        path = os.path.join(root, "diffs", f"{stamp}-{os.getpid()}-{seq:04d}-{base}.diff")
+        masked, _ = mcp_guard.mask_result(diff_text)
+        _write_new(path, masked.encode("utf-8", "backslashreplace")[:DIFF_MAX_BYTES], DIFF_MODE)
+        if seq % PRUNE_EVERY == 1:
+            prune_diffs(os.path.join(root, "diffs"))
+        return path
+    except (OSError, ValueError):
+        return ""
+
+
+def prune_diffs(folder: str, max_files: int = DIFFS_MAX_FILES, max_bytes: int = DIFFS_MAX_BYTES) -> int:
+    """Usuwa najstarsze pliki `.diff` ponad limit liczby i sumy rozmiarów; zwraca liczbę usuniętych."""
+    try:
+        entries = [entry for entry in os.scandir(folder) if entry.is_file() and entry.name.endswith(".diff")]
+    except OSError:
+        return 0
+    entries.sort(key=lambda entry: entry.stat().st_mtime, reverse=True)
+    total, removed = 0, 0
+    for index, entry in enumerate(entries):
+        total += entry.stat().st_size
+        if index >= max_files or total > max_bytes:
+            with contextlib.suppress(OSError):
+                os.unlink(entry.path)
+                removed += 1
+    return removed
 
 
 def emit(kind: str, tool: str, state: str = "ok", target: str = "", summary: str = "", **extra: Any) -> dict[str, Any] | None:
-    """Zapisuje zdarzenie podglądu; pola dodatkowe: `progress`, `diff_ref`, `hits`, `task_ref`, `job`, `exit_code`, `tail` i inne.
-
-    Błąd zapisu nie przerywa narzędzia (podgląd jest kanałem pomocniczym); zwraca zapisane zdarzenie albo None."""
+    """Zapisuje zdarzenie podglądu (pola tekstowe zamaskowane); pola dodatkowe: `progress`, `diff_ref`, `hits`, `task_ref`, `job`,
+    `exit_code`, `tail` i inne. Błąd zapisu nie przerywa narzędzia (podgląd jest kanałem pomocniczym); zwraca zdarzenie albo None."""
     if not enabled() or kind not in KINDS:
         return None
-    from danaco_core import naming
-    event: dict[str, Any] = {"ts": _now(), "tool": tool, "family": naming.family(tool) or tool, "kind": kind,
-                             "state": state if state in STATES else "ok", "target": target, "summary": summary}
-    event.update({key: value for key, value in extra.items() if value not in (None, "", [], {})})
     try:
+        from danaco_core import naming
+        event: dict[str, Any] = {"ts": _now(), "tool": tool, "family": naming.family(tool) or tool, "kind": kind,
+                                 "state": state if state in STATES else "ok", "target": target, "summary": summary}
+        event.update({key: value for key, value in extra.items() if value not in (None, "", [], {})})
+        event = _mask(event)
         _append(event)
-    except (OSError, ValueError):
+    except Exception:  # noqa: BLE001 — kanał pomocniczy: żaden błąd podglądu nie trafia do narzędzia
         return None
     _notify()
     return event
 
 
+def _key(item: dict[str, Any]) -> Any:
+    return item.get("job") or item.get("task_ref") or item.get("target")
+
+
 def _append(event: dict[str, Any]) -> None:
     root = directory(create=True)
     line = json.dumps(event, ensure_ascii=False) + "\n"  # nazwy plików spoza UTF-8 (surogaty) jako \udcXX po backslashreplace
-    with _LOCK:
+    with _locked(root):
         journal = os.path.join(root, "events.jsonl")
         try:
-            if os.path.getsize(journal) > PREVIEW_MAX_BYTES:
+            if os.path.getsize(journal) > PREVIEW_MAX_BYTES:  # rozmiar sprawdzany pod blokadą: jedna rotacja naraz
                 os.replace(journal, journal + ".1")
         except OSError:
             pass
-        fd = os.open(journal, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o660)
+        fd = os.open(journal, os.O_WRONLY | os.O_APPEND | os.O_CREAT, FILE_MODE)
         try:
             os.write(fd, line.encode("utf-8", "backslashreplace"))
         finally:
             os.close(fd)
-        latest = os.path.join(root, f"{event['kind']}.json")
-        items = _load(latest)
-        key = event.get("job") or event.get("task_ref") or event.get("target")
-        if event["kind"] in ("process", "task", "agent", "vm") and key:
-            items = [item for item in items if (item.get("job") or item.get("task_ref") or item.get("target")) != key]
+        latest_path = os.path.join(root, f"{event['kind']}.json")
+        items = _load(latest_path)
+        key = _key(event)
+        if event["kind"] in DEDUPLICATED and key:
+            items = [item for item in items if _key(item) != key]
         items.insert(0, event)
-        temp = f"{latest}.{os.getpid()}.tmp"
-        with open(temp, "w", encoding="utf-8", errors="backslashreplace") as handle:
-            json.dump(items[:KEEP_PER_KIND], handle, ensure_ascii=False, indent=1)
-        os.replace(temp, latest)
+        text = json.dumps(items[:KEEP_PER_KIND], ensure_ascii=False, indent=1)
+        _write_new(latest_path, text.encode("utf-8", "backslashreplace"), FILE_MODE)
 
 
 def _load(path: str) -> list[dict[str, Any]]:
