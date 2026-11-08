@@ -1,0 +1,53 @@
+                     ^^^^^^^^^^^^^^^
+E   KeyError: 'job-1'
+_ BackgroundJobTests.test_stopped_job_is_journaled_as_stopped_and_foreground_exit_code_as_exited _
+shell/tests/test_shell_mcp.py:858: in test_stopped_job_is_journaled_as_stopped_and_foreground_exit_code_as_exited
+    self.assertRegex(self.text(foreground), rf"^EXIT 4 {DURATION}$")
+E   AssertionError: Regex didn't match: '^EXIT 4 (<0\\.1|\\d+\\.\\d)s$' not found in 'EXIT 4 <0.1s runner: Proces powłoki zakończył pracę w trakcie polecenia (exit, set -e albo sygnał).\n[powłoka zakończyła pracę; następne polecenie dostanie nową powłokę z migawki stanu sprzed tego polecenia]'
+____________ SessionCallTests.test_exit_code_and_stderr_after_exit _____________
+shell/tests/test_bash_edge_cases.py:125: in test_exit_code_and_stderr_after_exit
+    self.assertRegex(self.text(failed), rf"^EXIT 7 {base.DURATION}\n")
+E   AssertionError: Regex didn't match: '^EXIT 7 (<0\\.1|\\d+\\.\\d)s\\n' not found in 'EXIT 7 <0.1s runner: Proces powłoki zakończył pracę w trakcie polecenia (exit, set -e albo sygnał).\n[powłoka zakończyła pracę; następne polecenie dostanie nową powłokę z migawki stanu sprzed tego polecenia]\nprz
+__ SessionCallTests.test_foreground_command_can_be_stopped_from_another_call ___
+shell/tests/test_bash_edge_cases.py:65: in test_foreground_command_can_be_stopped_from_another_call
+    self.assertRegex(self.text(outcome[0]), r"^(SIG|EXIT) ")
+E   AssertionError: Regex didn't match: '^(SIG|EXIT) ' not found in 'LOST 0.1s'
+_ SessionCallTests.test_foreground_timeout_returns_bg_line_and_the_job_keeps_running _
+shell/tests/test_bash_edge_cases.py:150: in test_foreground_timeout_returns_bg_line_and_the_job_keeps_running
+    self.assertEqual(self.text(self.run_shell("echo po")), "po")
+E   AssertionError: 'po\n[nowa powłoka main odtworzona z migawki[51 chars]le)]' != 'po'
+E     po
+E   - [nowa powłoka main odtworzona z migawki stanu (poprzednia zakończyła pracę albo działa w tle)]
+_ SessionCallTests.test_second_call_to_a_busy_shell_gets_busy_error_and_other_shell_works _
+shell/tests/test_bash_edge_cases.py:40: in test_second_call_to_a_busy_shell_gets_busy_error_and_other_shell_works
+    self.assertRegex(self.text(refused), r"^ERR busy: .*job-1")
+E   AssertionError: Regex didn't match: '^ERR busy: .*job-1' not found in 'ERR internal: Powłoka main wykonuje job-1.\nhint: Poczekaj (Jobs action=status job_id=job-1 wait_s=60), użyj innej powłoki (shell="druga") albo uruchom polecenie z background=true.'
+_ SessionCallTests.test_syntax_error_is_an_error_result_and_keeps_the_session_state _
+shell/tests/test_bash_edge_cases.py:106: in test_syntax_error_is_an_error_result_and_keeps_the_session_state
+    self.assertIn("syntax", self.text(result).lower() + Path(result["structuredContent"]["stderrPath"]).read_text())
+E   AssertionError: 'syntax' not found in "exit 2 <0.1s\n/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/tmpph44lhro/jobs/sess-shell/job-2/user.sh: linia 1: błąd składni przy nieoczekiwanym znaczniku `newline'\n/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/tmpph44lhro/jobs/sess-she
+______ StdioTests.test_timeout_notifies_until_the_reply_and_then_nothing _______
+shell/tests/test_shell_progress.py:246: in test_timeout_notifies_until_the_reply_and_then_nothing
+    self.assertTrue(text_of(reply).startswith("BG job-1 po 1s"), text_of(reply))
+E   AssertionError: False is not true : Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+E   BG job-1 po 1s
+E   Polecenie trwa dłużej niż 1 s i działa dalej w tle jako job-1 (bez przerywania). Wynik: Jobs action=status job_id=job-1 wait_s=120 albo Monitor job_id=job-1; zatrzymanie: Jobs action=stop. Następne polecenie Bash dostanie nową powłokę odtworzoną z migawki stanu sprzed tego polecenia.
+=========================== short test summary info ============================
+FAILED shell/tests/test_shell_mcp.py::ForegroundTests::test_activity_event_has_digest_and_detail_for_failures
+FAILED shell/tests/test_shell_mcp.py::ForegroundTests::test_default_response_carries_text_only
+FAILED shell/tests/test_shell_mcp.py::ForegroundTests::test_nonzero_exit_signal_and_timeout_status_lines
+FAILED shell/tests/test_shell_mcp.py::ForegroundTests::test_quiet_success_and_quiet_verbosity_confirmations
+FAILED shell/tests/test_shell_mcp.py::ForegroundTests::test_runner_failure_reason_reaches_text_and_data
+FAILED shell/tests/test_shell_mcp.py::ForegroundTests::test_summary_failure_reports_error_line_count
+FAILED shell/tests/test_shell_mcp.py::ForegroundTests::test_usage_is_reported_in_data_not_in_text
+FAILED shell/tests/test_shell_mcp.py::DirectoryAndEnvironmentTests::test_explicit_cwd_applies_to_one_call_only
+FAILED shell/tests/test_shell_mcp.py::DirectoryAndEnvironmentTests::test_protected_cwd_is_refused_and_never_remembered
+FAILED shell/tests/test_shell_mcp.py::BackgroundJobTests::test_finish_of_background_job_is_written_to_the_activity_journal
+FAILED shell/tests/test_shell_mcp.py::BackgroundJobTests::test_stopped_job_is_journaled_as_stopped_and_foreground_exit_code_as_exited
+FAILED shell/tests/test_bash_edge_cases.py::SessionCallTests::test_exit_code_and_stderr_after_exit
+FAILED shell/tests/test_bash_edge_cases.py::SessionCallTests::test_foreground_command_can_be_stopped_from_another_call
+FAILED shell/tests/test_bash_edge_cases.py::SessionCallTests::test_foreground_timeout_returns_bg_line_and_the_job_keeps_running
+FAILED shell/tests/test_bash_edge_cases.py::SessionCallTests::test_second_call_to_a_busy_shell_gets_busy_error_and_other_shell_works
+FAILED shell/tests/test_bash_edge_cases.py::SessionCallTests::test_syntax_error_is_an_error_result_and_keeps_the_session_state
+FAILED shell/tests/test_shell_progress.py::StdioTests::test_timeout_notifies_until_the_reply_and_then_nothing
+17 failed, 133 passed, 76 subtests passed in 73.34s (0:01:13)

@@ -1,0 +1,245 @@
+959:class ServerOptions(TypedDict, total=False):
+960-    """Opcjonalne ustawienia `Server` (argumenty nazwane)."""
+961-
+962-    names: list[str] | None
+963-    area: str | None
+964-    gate: Callable[[str], str | None] | None
+965-    is_error: Callable[[dict[str, Any]], bool] | None
+966-    known_errors: tuple[type[BaseException], ...]
+967-    emit: Callable[[dict[str, Any]], None] | None
+968-    lint_tools: tuple[str, ...]
+969-
+970-
+971-@dataclasses.dataclass
+972-class _Call:
+973-    """Stan jednego wywołania narzędzia nowego typu, przekazywany między etapami budowy odpowiedzi."""
+974-
+975-    spec: ToolSpec
+976-    arg: dict[str, Any]
+977-    request_id: str
+978-    session: str
+979-    corr: str
+980-    ctx: Context | None = None
+981-    result: ToolResult = dataclasses.field(default_factory=ToolResult)
+982-    error: dict[str, Any] | None = None
+983-    status: str = "ok"
+984-    elapsed: int = 0
+985-    env: dict[str, Any] = dataclasses.field(default_factory=dict)
+986-    etag: str = ""
+987-
+988-    @property
+989-    def failed(self) -> bool:
+990-        return self.error is not None or self.result.is_error
+991-
+992-
+993-def _as_result(produced: Any) -> ToolResult:
+994-    """Wynik obsługi narzędzia jako `ToolResult`, ze znakami zastępczymi (nazwy plików spoza UTF-8) zamienionymi na `\\xNN`."""
+995-    if isinstance(produced, ToolResult):
+996-        result = produced
+997-    elif isinstance(produced, str):
+998-        result = ToolResult(text=produced)
+999-    else:
+1000-        result = ToolResult(data=dict(produced or {}))
+1001-    for item in dataclasses.fields(result):
+1002-        value = getattr(result, item.name)
+1003-        if isinstance(value, (str, list, tuple, dict)):
+1004-            setattr(result, item.name, scrub(value))
+--
+1119:class Server:
+1120-    """Serwer MCP po stdio: protokół, wątek na wywołanie, serializacja wyjścia, wywołanie narzędzi obu rodzajów."""
+1121-
+1122-    def __init__(self, name: str, version: str, tools: Callable[[], dict[str, Any]],
+1123-                 instructions: str | Callable[[], str], **options: Unpack[ServerOptions]) -> None:
+1124-        unknown = set(options) - set(ServerOptions.__annotations__)
+1125-        if unknown:
+1126-            raise TypeError(f"Nieznane argumenty Server: {', '.join(sorted(unknown))}.")
+1127-        self.name, self.version, self._tools, self._instructions = name, version, tools, instructions
+1128-        self._names, self.area = options.get("names"), options.get("area")
+1129-        self.gate, self.is_error = options.get("gate"), options.get("is_error")
+1130-        self.known_errors, self._emit = options.get("known_errors", ()), options.get("emit")
+1131-        self.lint_tools = tuple(options.get("lint_tools", ()))
+1132-        self.snapshots = cache.SnapshotStore()
+1133-        self.content_cache = cache.ContentCache()
+1134-        self._seen: collections.OrderedDict[tuple[str, str], tuple[str, float]] = collections.OrderedDict()
+1135-        self._seen_lock = threading.Lock()
+1136-        self.log_level: str | None = None  # poziom z `logging/setLevel` (ma pierwszeństwo nad DCC_TOOLS_CORE_LOG_NOTIFY_LEVEL)
+1137-        session_summary.set_server(name)
+1138-
+1139-    # -- wyjście
+1140-    def respond(self, id_: Any, result: dict[str, Any] | None = None, error: dict[str, Any] | None = None) -> None:
+1141-        message: dict[str, Any] = {"jsonrpc": "2.0", "id": id_}
+1142-        if error:
+1143-            message["error"] = error
+1144-        else:
+1145-            message["result"] = _stamp_result(result)
+1146-        mcp_notify.response_started(id_)
+1147-        self._send(message)
+1148-
+1149-    def _send(self, message: dict[str, Any]) -> None:
+1150-        """Jedyna ścieżka zapisu komunikatu JSON-RPC na wyjście (odpowiedzi i powiadomienia), pod `OUTPUT_LOCK`."""
+1151-        if self._emit:
+1152-            self._emit(message)
+1153-            return
+1154-        line = json.dumps(message, ensure_ascii=False)
+1155-        try:
+1156-            line.encode("utf-8")
+1157-        except UnicodeEncodeError:  # znaki zastępcze (bajty spoza UTF-8) nie mają postaci UTF-8; zapis \uXXXX jest poprawnym JSON
+1158-            line = json.dumps(message)
+1159-        with OUTPUT_LOCK:
+1160-            sys.stdout.write(line + "\n")
+1161-            sys.stdout.flush()
+----
+#!/usr/bin/env python3
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Entrypoint serwera MCP `Danaco`: import pakietów programów, rejestracja `ProgramInfo` i jedna pętla stdio (`AggregateServer`).
+
+Program dołącza się przez moduł `danaco_<klucz>.program` z funkcją `program() -> ProgramInfo`. Brak pakietu programu (katalog bez
+modułu `program`) pomija program; błąd importu istniejącego programu zatrzymuje start (serwer nie startuje z częściową listą narzędzi).
+"""
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VERSION = "1.0.0"
+#: Kolejność programów = kolejność narzędzi w `tools/list`.
+PROGRAMS = ("shell", "files", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git")
+INSTRUCTIONS = ("Serwer Danaco łączy programy narzędzi Danaco Code CLI. Nazwy narzędzi: mcp__Danaco__<Narzędzie>. "
+                "Polecenia powłoki wykonuje Bash (trwała sesja bash), procesy w tle obsługuje Jobs, obserwację strumieniową Monitor.")
+
+
+def setup_path() -> None:
+    for entry in ["core", *PROGRAMS]:
+        path = os.path.join(ROOT, entry)
+        if path not in sys.path:
+            sys.path.insert(0, path)
+
+
+def load_programs() -> list:
+    from danaco_core import registry
+    loaded = []
+    for key in PROGRAMS:
+        module_name = f"danaco_{key}.program"
+        if importlib.util.find_spec(f"danaco_{key}") is None or importlib.util.find_spec(module_name) is None:
+            continue
+        info = importlib.import_module(module_name).program()
+        registry.register(info)
+        loaded.append(info)
+    return loaded
+
+
+def server():
+    setup_path()
+    from danaco_core import registry
+    load_programs()
+    return registry.AggregateServer(VERSION, INSTRUCTIONS)
+
+
+def main() -> None:
+    instance = server()
+    try:
+        instance.check_names()
+    except Exception as error:  # noqa: BLE001 — błąd kontroli nazw zatrzymuje start serwera
+        from danaco_core import registry
+        registry.main_exit(error)
+    instance.serve()
+
+
+if __name__ == "__main__":
+    main()
+
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
+# Kontrakt programu monorepo (core v1)
+
+| | |
+|---|---|
+| **Przedmiot** | Sposób, w jaki program monorepo `danaco-code-mcp` dołącza się do serwera MCP `Danaco` |
+| **Wersja rdzenia** | `danaco_core.CORE_VERSION = "1"`, wykaz publicznych nazw `danaco_core.API_V1` |
+| **Data** | 2026-11-08 |
+| **Autor** | Danaco Agent [danaco-agent-5-0] · Danaco Code CLI |
+
+## 1. Układ katalogu programu
+
+```
+<klucz>/                     np. shell/, files/, vm/
+├─ PROGRAM.md                manifest: tabela narzędzi (nazwa w programie → nazwa po build → nazwa źródłowa), zmienne, testy
+├─ README.md                 opis programu
+├─ danaco_<klucz>/           pakiet Pythona
+│  ├─ __init__.py
+│  ├─ program.py             OBOWIĄZKOWY: funkcja program() -> danaco_core.registry.ProgramInfo
+│  └─ <moduły>.py            kod programu (port modułów źródłowych)
+└─ tests/                    testy programu (pytest/unittest), uruchamiane z katalogu repozytorium
+```
+
+## 2. Zasady importów
+
+1. Program importuje wyłącznie `danaco_core` (`from danaco_core import mcp_core as core`) i własny pakiet (`from danaco_<klucz> import …`).
+2. Program nie importuje innego programu. Wspólny kod trafia do `core/` (zmiana rdzenia wymaga uzgodnienia z sesją główną).
+3. Moduły źródłowe w płaskim układzie (`import shell_jobs`) zamienia się na import z pakietu (`from danaco_shell import jobs`).
+
+## 3. Funkcja `program()`
+
+```python
+from danaco_core import registry
+
+def program() -> registry.ProgramInfo:
+    return registry.ProgramInfo(
+        key="shell",                    # klucz = nazwa katalogu; zmienna wyłączająca DANACO_CODE_CLI_TOOLS_SHELL_ENABLED=0
+        title="Danaco Shell",
+        server=SERVER,                  # mcp_core.Server (albo podklasa) z narzędziami pod NAZWAMI PO BUILD (Bash, Jobs, …)
+        setup=register_resources,       # opcjonalnie: rejestracja zasobów MCP i stanu, wołana raz przed pętlą stdio
+        readers={"jobs": "danaco_shell.jobs"},          # sekcje pulpitu session.json -> moduł z read_state()
+        status_renderer="",             # moduł z render_markdown(document) dla danaco://session/status (program session)
+        methods=(),                     # dodatkowe metody JSON-RPC programu, np. ("prompts/list", "prompts/get")
+        capabilities={},                # zdolności dokładane do initialize, np. {"prompts": {"listChanged": True}}
+    )
+```
+
+Serwer programu tworzy się jak w rewizji źródłowej (`core.Server(nazwa, wersja, narzędzia, instrukcje, area=…, gate=…)`), ale
+**klucze słownika narzędzi i pole `ToolSpec.name` to nazwy po zbudowaniu** (PascalCase). Metoda `serve()` serwera programu nie jest
+wołana; pętlę stdio prowadzi `AggregateServer`. Serwer programu obsługuje `tools/call` swoich narzędzi ze swoimi opcjami (obszar,
+bramka, `known_errors`, `is_error`, `lint_tools`).
+
+## 4. Nazwy
+
+- Nazwa po build: PascalCase, rodzina z `naming.FAMILIES` albo nazwa z `naming.BARE` (taksonomia B). Kontrola: `python3 build/naming_check.py`.
+- Odwołania w opisach i instrukcjach do innych narzędzi piszemy nazwą po build (`Jobs`, `Read`), nie nazwą źródłową (`danaco_shell_job`).
+- Pola wejścia (parametry) zachowują nazwy źródłowe (B.4.6).
+- Macierz pól wspólnych rdzenia działa przez `naming.LEGACY_SHORT`; nowe narzędzie bez wpisu dostaje pola wspólne „dla wszystkich”.
+
+## 5. Podgląd operatora (`danaco_core.preview`)
+
+Narzędzie zasilające panel z taksonomii C.0 woła `preview.emit(kind, tool, state, target, summary, **pola)`:
+
+| Rodzaj | Kiedy | Pola dodatkowe |
+|---|---|---|
+| `process` | start, przejście w tło, koniec procesu | `job`, `exit_code`, `tail` (ostatnie wiersze), `elapsed_s`, `task_ref` |
+| `search` | po każdym wyszukiwaniu | `hits` (`{"count": n, "first": ["plik:wiersz", …]}`), `pattern`, `path` |
+| `change` | po każdej zmianie pliku | `diff_ref` (ścieżka z `preview.store_diff(cel, diff)`), `added`, `removed` |
+| `web` | po pobraniu adresu | `status`, `bytes` |
+| `task`, `agent`, `vm`, `report`, `git` | zmiana stanu | wg potrzeby |
+
+Podgląd nie zmienia wyniku modelu; błąd zapisu podglądu nie przerywa narzędzia.
+
+## 6. Testy i bramka
+
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider <klucz>/tests` — testy programu zielone.
+- Testy źródłowe przenosi się z `/danaco-nexus/danaco-programs/agents/danaco-mcp/tests` (rewizja `c6985fa7`) z poprawionymi importami i
+  nazwami narzędzi; testy zależne od repozytorium konfiguracji oznacza się pominięciem warunkowym (brak `secrets_guard`).
+- `python3 build/naming_check.py` — kod 0.
+- Uruchomienie serwera: `printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | python3 build/danaco_mcp.py`.
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
+# Program shell (Danaco Shell)
+
+| Nazwa w programie | Nazwa po build | Nazwa źródłowa | Podgląd | Status |
+|---|---|---|---|---|
+| Bash | `Bash` | `danaco_shell` | P | przebudowane: trwała sesja bash, przejście w tło po timeout bez przerywania |
+| Jobs | `Jobs` | `danaco_shell_job` | P | port + akcja `shells`, zadania przeniesione z pierwszego planu |
+| Monitor | `Monitor` | — | P | nowe: obserwacja strumieniowa wyjścia zadań z filtrem i kursorem |
+| Power Shell | `PowerShell` | — | P | nowe: pwsh na hoście, model pierwszego planu i tła jak Bash |
+
+Moduły: `danaco_shell/tools.py` (narzędzia), `danaco_shell/session.py` (trwała sesja bash), `danaco_shell/jobs.py` (zadania, runner),
+`danaco_shell/monitor.py` (Monitor), `danaco_shell/program.py` (`ProgramInfo`, klucz `shell`).

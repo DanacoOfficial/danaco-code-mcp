@@ -1,0 +1,98 @@
+215:class EventOptions(TypedDict, total=False):
+216-    """Pola zdarzenia podawane jako argumenty nazwane `make_event`."""
+217-
+218-    phase: str
+219-    elapsed_ms: int | None
+220-    ref: str
+221-    corr: str
+222-    parent: str
+223-    note: str
+224-    detail: list[str] | None
+225-    agent: int | None
+226-    exit_code: int | None
+227-    truncated: bool
+228-
+229-
+230-def _exit_code(status: str, exit_code: int | None) -> int | None:
+231-    return exit_code if status == "exited" and isinstance(exit_code, int) else None
+232-
+233-
+234-def _detail_rows(detail: list[str] | None, status: str) -> list[str]:
+235-    if not detail or status not in DETAIL_STATUSES:
+236-        return []
+237-    limit = mcp_environment.env_int("DCC_TOOLS_CORE_ACTIVITY_VIEW_DETAIL_LINES", 3)
+241:def make_event(session: str, tool: str, kind: str, status: str, target: str = "", digest: str = "",
+242-               **options: Unpack[EventOptions]) -> dict[str, Any]:
+243-    """Zdarzenie strumienia bez `seq` (nadawany przy zapisie); pola puste pomijane. `exit_code` dotyczy statusu `exited`."""
+244-    event_status = status if status in STATUS_LABELS else "ok"
+245-    event: dict[str, Any] = {
+246-        "v": FORMAT_VERSION, "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "session": session,
+247-        "agent": options.get("agent"), "tool": tool.removeprefix("danaco_"), "kind": kind if kind in KINDS else "read",
+248-        "phase": options.get("phase", "end"), "status": event_status, "target": short_target(target),
+249-        "digest": clip(mcp_guard.mask(digest), digest_limit()), "elapsed_ms": options.get("elapsed_ms"),
+250-        "ref": options.get("ref") or None, "corr": options.get("corr") or None, "parent": options.get("parent") or None,
+251-        "note": clip(options.get("note", ""), 160) or None, "exit_code": _exit_code(event_status, options.get("exit_code")),
+252-        "detail": _detail_rows(options.get("detail"), event_status), "truncated": True if options.get("truncated") else None,
+253-    }
+339:def record(event: dict[str, Any], force: bool = False, notify: bool = True) -> dict[str, Any]:
+340-    """Nadaje `seq`, dopisuje do activity.jsonl i activity.md sesji; zwraca zdarzenie (z `seq`). Błędy zapisu są połykane.
+341-
+342-    `notify=False` pomija powiadomienie klienta (zdarzenie ma własne źródło, np. zakończenie zadania w tle)."""
+343-    if not (force or should_record(event)):
+344-        return event
+345-    try:
+346-        with _LOCK:
+347-            directory = results_output.session_dir(event.get("session", ""), create=True)
+348-            event = dict(event, seq=_next_seq(directory))
+349-            ordered = {k: event[k] for k in ("v", "seq", *[k for k in event if k not in ("v", "seq")]) if k in event}
+350-            _append(os.path.join(directory, "activity.jsonl"), _fit(ordered))
+351-            from danaco_core import mcp_core  # import w funkcji: rdzeń importuje ten moduł (cykl)
+352-            _append(os.path.join(directory, "activity.md"), (format_row(ordered) + "\n").encode("utf-8"),
+353-                    header=(mcp_core.MARK_FULL + "\n").encode("utf-8"))
+354-            prune_once()
+355-        refresh_summary(ordered.get("session", ""))
+356-        if notify:
+357-            notify_client(ordered)
+358-        notify_resources(ordered.get("session", ""), ("activity.md", "activity.jsonl"))
+359-        return ordered
+360-    except OSError:
+361-        return event
+362-
+363-
+364-def notify_resources(session: str, names: tuple[str, ...]) -> None:
+--
+404:def record_structured(session: str, request_id: str, tool: str, envelope: dict[str, Any], status: str = "ok", seq: int | None = None) -> None:
+405-    """Dopisuje pełną kopertę wyniku (dane strukturalne) do structured.jsonl sesji; rekord niesie identyfikator żądania JSON-RPC
+406-    i nazwę narzędzia, więc panel albo klient wiąże go z wywołaniem. Przy wyłączonym dzienniku (ACTIVITY_LEVEL=off albo głowa
+407-    rdzenia równa 0) rekord nie powstaje. Błędy zapisu są połykane."""
+408-    if activity_level() == "off" or not view_enabled():
+409-        return
+410-    from danaco_core import mcp_core  # import w funkcji: rdzeń importuje ten moduł (cykl)
+411-    record = {"v": FORMAT_VERSION, "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "session": session,
+412-              "request_id": request_id, "tool": tool, "status": status, "seq": seq, "danaco": dict(mcp_core.DANACO_META),
+413-              "data": _masked(envelope)}
+414-    try:
+415-        line = (json.dumps({k: v for k, v in record.items() if v is not None}, ensure_ascii=False, separators=(",", ":"), default=str)
+416-                + "\n").encode("utf-8")
+417-        with _LOCK:
+418-            _append(os.path.join(results_output.session_dir(session, create=True), STRUCTURED_FILE), line)
+419-    except OSError:
+420-        pass
+421-
+422-
+423-def prune_once() -> None:
+424-    """Raz na proces: usuwa dzienniki aktywności starsze niż KEEP_DAYS (tylko pliki dziennika, nie wyniki `save_to`)."""
+425-    if _PRUNED["done"]:
+426-        return
+427-    _PRUNED["done"] = True
+428-    cutoff = time.time() - max(1, mcp_environment.env_int("DCC_TOOLS_CORE_ACTIVITY_KEEP_DAYS", 14)) * 86400
+429-    try:
+20:stopped, masked, truncated, partial}, running, tasks, jobs, agents, last_events, results_dir, results {files, reports, overflow},
+21:warnings. `calls` to liczba zdarzeń końcowych (status inny niż `running`); `masked` liczy zdarzenia ze szczegółem `zamaskowano: …`,
+22:`truncated` zdarzenia z polem `truncated` (tekst wyniku ucięty do limitu). Wszystkie napisy mają najwyżej 200 znaków i są po `mask`.
+55:COUNTER_KEYS = ("calls", *STATUS_COUNTERS, "masked", "truncated")
+158:    if any(str(line).startswith("zamaskowano") for line in event.get("detail") or ()):
+160:    if event.get("truncated"):
+161:        counters["truncated"] += 1
+276:    if counters["truncated"]:
+277:        warnings.append(f"wyniki ucięte: {counters['truncated']}")

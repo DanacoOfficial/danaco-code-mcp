@@ -1,0 +1,78 @@
+    def detach_external(self, job: Job) -> None:
+        """Polecenie zewnętrzne przekracza czas pierwszego planu: zadanie staje się zadaniem w tle (Jobs, powiadomienie o końcu)."""
+        job.background = True
+        write_json(os.path.join(job.directory, "meta.json"), job.to_meta())
+        event = self._events.setdefault(job.job_id, threading.Event())
+        threading.Thread(target=self._watch_stall, args=(job, event), daemon=True).start()
+        self._changed("job-background")
+        self._state_changed(job, "job-background")
+
+    def finish_external(self, job: Job, fallback: dict | None = None) -> None:
+        """Koniec polecenia zewnętrznego: brakujący `result.json` uzupełnia `fallback`; zdarzenia jak przy końcu runnera."""
+        path = os.path.join(job.directory, "result.json")
+        if fallback is not None and read_json(path) is None:
+            write_json(path, fallback)
+        job.result = None
+        self.refresh(job)
+        event = self._events.setdefault(job.job_id, threading.Event())
+        event.set()
+        self._changed("job-exit")
+        self._state_changed(job, "job-exit")
+        if self.on_finish is not None:
+            with contextlib.suppress(Exception):
+                self.on_finish(job)
+
+    def _await_runner(self, proc: subprocess.Popen[bytes], job: Job, event: threading.Event) -> None:
+        proc.wait()
+        self.refresh(job)
+        event.set()
+        self._changed("job-exit")
+        self._state_changed(job, "job-exit")
+        if self.on_finish is not None:
+            with contextlib.suppress(Exception):  # błąd wywołania zwrotnego (dowolnego rodzaju) nie może zatrzymać obsługi zadania
+                self.on_finish(job)
+
+    def consume_cwd(self, job: Job) -> str:
+        """Katalog końcowy polecenia z pliku stanu (`pwd -P` w pułapce EXIT) albo pusty napis; plik jest usuwany."""
+        path = self.cwd_state_path + "." + job.job_id
+        try:
+            with open(path, encoding="utf-8") as stream:
+                value = stream.read().strip()
+            os.unlink(path)
+        except OSError:
+            return ""
+        return value if value and os.path.isdir(value) else ""
+
+    # -- stan
+    def refresh(self, job: Job) -> Job:
+        """Odczyt stanu z plików: wynik runnera albo wykrycie zaginionego runnera."""
+        if job.result is not None:
+            return job
+        job.result = read_json(os.path.join(job.directory, "result.json"))
+        starting = job.runner_pid == 0 and time.time() - job.started < STARTUP_GRACE_S
+        if job.result is None and not starting and not process_alive(job.runner_pid, job.runner_start):
+            job.result = read_json(os.path.join(job.directory, "result.json"))  # wyścig: wynik zapisany tuż przed końcem
+            job.lost = job.result is None
+        return job
+
+    def get(self, job_id: str) -> Job:
+        if not re.fullmatch(r"job-\d+", job_id or ""):
+            raise JobNotFound(job_id)
+        job = job_from_directory(os.path.join(self.session_dir, job_id))
+        if job is None:
+            raise JobNotFound(job_id)
+        return self.refresh(job)
+
+    def list_jobs(self, background_only: bool = False) -> list[Job]:
+        try:
+            names = sorted((x for x in os.listdir(self.session_dir) if re.fullmatch(r"job-\d+", x)), key=lambda x: int(x[4:]))
+6:więc zadanie przeżywa serwer MCP. Stan wynika z plików katalogu zadania: running, done, failed, stopped, lost.
+28:STATE_LABELS = {"running": "RUN", "done": "DONE", "failed": "FAIL", "stopped": "STOP", "lost": "FAIL"}
+607:    lost: bool = False
+631:        return self.result is not None or self.lost
+636:            return "lost" if self.lost else "running"
+690:    fields = {f.name for f in dataclasses.fields(Job)} - {"directory", "result", "lost"}
+939:    def refresh(self, job: Job) -> Job:
+947:            job.lost = job.result is None
+1043:    def stop(self, job: Job, signal_name: str = "TERM", grace_s: float = TERM_GRACE_S) -> Job:
+1131:    {id, label, state, since, exit_code, progress_pct, last_progress}; `state` jak w `Job.state` (running, done, failed, stopped, lost),

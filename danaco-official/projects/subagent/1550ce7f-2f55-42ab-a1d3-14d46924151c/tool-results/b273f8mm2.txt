@@ -1,0 +1,130 @@
+3951f99 docs(shell): manifest programu Shell
+2e3e703 feat(shell): Bash z trwałą sesją bash, Jobs, Monitor i PowerShell
+824518f Merge feat/core-v1: rdzeń core v1
+330bac1 feat(core): core v1 — registry, naming, preview i serwer zagregowany Danaco
+933fad2 Merge feat/core: rdzeń core v0
+README.md
+agents
+build
+core
+cron
+deploy
+docs
+files
+git
+lsp
+programs
+servers.tsv
+session
+shell
+tasks
+tests-integration
+vm
+web
+build:
+danaco_mcp.py
+naming_check.py
+pack
+
+core:
+README.md
+danaco_core
+tests
+
+core/tests:
+fixtures
+test_activity.py
+test_api_v0.py
+test_cache.py
+test_core_v1.py
+test_environment.py
+test_mcp_core.py
+test_mcp_core_branches.py
+test_mcp_guard.py
+test_mcp_guard_policy.py
+test_results_output.py
+
+shell:
+PROGRAM.md
+README.md
+danaco_shell
+tests
+
+shell/danaco_shell:
+__init__.py
+__pycache__
+jobs.py
+monitor.py
+program.py
+session.py
+tools.py
+
+shell/tests:
+test_bash_session.py
+     1 shell/danaco_shell/__init__.py
+  1159 shell/danaco_shell/jobs.py
+   156 shell/danaco_shell/monitor.py
+    11 shell/danaco_shell/program.py
+   258 shell/danaco_shell/session.py
+  1235 shell/danaco_shell/tools.py
+  2820 total
+total 1488
+drwxr-xr-x 4 root root  4096 Nov  6 16:58 .
+drwxr-xr-x 5 root root  4096 Nov  6 20:02 ..
+-rw-r--r-- 1 root root 40268 Nov  6 16:58 README.md
+drwxr-xr-x 3 root root  4096 Nov  5 20:34 fixtures
+-rw-r--r-- 1 root root   735 Nov  5 20:34 module_loader.py
+-rw-r--r-- 1 root root 33606 Nov  6 16:58 result_snapshot.py
+drwxr-xr-x 5 root root  4096 Nov  5 20:34 snapshots
+-rw-r--r-- 1 root root 27266 Nov  6 16:58 test_account_variables_agents.py
+-rw-r--r-- 1 root root 12121 Nov  6 16:58 test_activity.py
+-rw-r--r-- 1 root root 15039 Nov  6 16:58 test_agent_registry.py
+-rw-r--r-- 1 root root  9998 Nov  6 16:58 test_agent_start_notify.py
+-rw-r--r-- 1 root root 47829 Nov  6 16:58 test_agents.py
+-rw-r--r-- 1 root root  8273 Nov  6 16:58 test_agents_list_view.py
+-rw-r--r-- 1 root root  7419 Nov  6 16:58 test_agents_result_view.py
+-rw-r--r-- 1 root root  4840 Nov  6 16:58 test_agents_send_view.py
+-rw-r--r-- 1 root root  5336 Nov  5 20:34 test_agents_stop_view.py
+-rw-r--r-- 1 root root 20654 Nov  6 16:58 test_agents_watch.py
+-rw-r--r-- 1 root root  4852 Nov  6 16:58 test_builtin_tool_names.py
+-rw-r--r-- 1 root root  1570 Nov  5 20:34 test_byte_identity.py
+-rw-r--r-- 1 root root  6350 Nov  6 16:58 test_cache.py
+-rw-r--r-- 1 root root  4343 Nov  5 20:34 test_clean_output.py
+-rwxr-xr-x 1 root root  2652 Nov  5 20:34 test_deploy.sh
+-rw-r--r-- 1 root root  4202 Nov  6 16:58 test_files_edit_links.py
+-rw-r--r-- 1 root root  9477 Nov  6 16:58 test_files_glob_sizes.py
+-rw-r--r-- 1 root root  6546 Nov  6 16:58 test_files_grep_view.py
+-rw-r--r-- 1 root root 59115 Nov  6 16:58 test_files_mcp.py
+-rw-r--r-- 1 root root  4864 Nov  6 16:58 test_files_notebook_edit_view.py
+-rw-r--r-- 1 root root 16583 Nov  5 20:34 test_files_ops_gaps.py
+-rw-r--r-- 1 root root 18182 Nov  6 16:58 test_files_read_safety.py
+-rw-r--r-- 1 root root 16093 Nov  6 16:58 test_files_read_symbols.py
+-rw-r--r-- 1 root root 30511 Nov  6 16:58 test_files_read_tools.py
+-rw-r--r-- 1 root root  4105 Nov  6 16:58 test_files_stat_view.py
+-rw-r--r-- 1 root root 74631 Nov  6 16:58 test_files_write_tools.py
+-rw-r--r-- 1 root root  3783 Nov  5 20:34 test_files_write_view.py
+-rw-r--r-- 1 root root  3667 Nov  6 16:58 test_grep_protection_layers.py
+-rw-r--r-- 1 root root  4161 Nov  6 16:58 test_guard_mask_independent.py
+-rw-r--r-- 1 root root  2030 Nov  5 20:34 test_import_contract.py
+-rw-r--r-- 1 root root 20081 Nov  6 16:58 test_logging_notify.py
+-rw-r--r-- 1 root root 13195 Nov  5 22:19 test_markings.py
+-rw-r--r-- 1 root root 69745 Nov  6 16:58 test_mcp_core.py
+-rw-r--r-- 1 root root 12752 Nov  6 16:58 test_mcp_core_branches.py
+-rw-r--r-- 1 root root 10993 Nov  6 16:58 test_mcp_guard.py
+-rw-r--r-- 1 root root 16432 Nov  6 16:58 test_mcp_guard_policy.py
+-rw-r--r-- 1 root root  7666 Nov  5 20:34 test_minor_findings.py
+-rw-r--r-- 1 root root  9157 Nov  6 16:58 test_output_masking.py
+-rw-r--r-- 1 root root  6342 Nov  6 16:58 test_programs_catalog_links.py
+-rw-r--r-- 1 root root  7636 Nov  6 16:58 test_programs_describe_links.py
+-rw-r--r-- 1 root root  8186 Nov  6 16:58 test_programs_links.py
+-rw-r--r-- 1 root root 10347 Nov  6 16:58 test_programs_run_view.py
+-rw-r--r-- 1 root root  7167 Nov  6 16:58 test_programs_vm_catalog_links.py
+-rw-r--r-- 1 root root 17036 Nov  6 16:58 test_progress_notifications.py
+-rw-r--r-- 1 root root 19622 Nov  6 16:58 test_prompts.py
+-rw-r--r-- 1 root root 28534 Nov  6 16:58 test_readme_contract.py
+-rw-r--r-- 1 root root 20447 Nov  6 16:58 test_report.py
+-rw-r--r-- 1 root root 15047 Nov  6 16:58 test_report_activity_export.py
+-rw-r--r-- 1 root root 42544 Nov  6 16:58 test_resources.py
+-rw-r--r-- 1 root root 17162 Nov  6 16:58 test_result_links.py
+-rw-r--r-- 1 root root  5288 Nov  6 16:58 test_results_output.py
+-rw-r--r-- 1 root root 22862 Nov  6 16:58 test_server.py

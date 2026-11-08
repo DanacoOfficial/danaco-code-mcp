@@ -1,0 +1,124 @@
+
+SHELL_SERVER = MCP / "danaco-shell-mcp.py"
+SHELL = load_module("Bash_mcp_progress", SHELL_SERVER, register=True)
+PERCENT_COMMAND = "for i in 1 2 3; do echo $((i*33))%; sleep 0.7; done"
+PERCENT_REGEX = r"(\d+)%"
+PERCENT_SUFFIX = re.compile(r" · (\d+(?:\.\d+)?) %$")
+FAST = {"DCC_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DCC_TOOLS_CORE_PROGRESS_INTERVAL_MS": "300"}
+QUIET_PERIOD_S = 1.0
+
+
+class StdioServer:
+    """Serwer danaco-shell-mcp w osobnym procesie; komunikaty wyjścia trafiają do listy w kolejności odbioru."""
+
+    def __init__(self, tmp: str, extra_env: dict[str, str] | None = None) -> None:
+        env = result_snapshot.server_environment(tmp, False)
+        env.update(extra_env or {})
+        self.tmp, self.next_id = tmp, 0
+        self.process = subprocess.Popen(["env", "-i", *[f"{key}={value}" for key, value in env.items()], "/usr/bin/python3", "-I", str(SHELL_SERVER)],
+                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", cwd=tmp)
+        self.messages: list[dict] = []
+        self.lock = threading.Lock()
+        threading.Thread(target=self._read, daemon=True).start()
+        self.request("initialize", {"protocolVersion": "2025-06-18"})
+
+    def _read(self) -> None:
+        for line in self.process.stdout:
+            with self.lock:
+                self.messages.append(json.loads(line))
+
+    def snapshot(self) -> list[dict]:
+        with self.lock:
+            return list(self.messages)
+
+    def request(self, method: str, params: dict | None = None, timeout: float = 30.0) -> dict:
+        self.next_id += 1
+        ident = self.next_id
+        message: dict = {"jsonrpc": "2.0", "id": ident, "method": method}
+        if params is not None:
+            message["params"] = params
+        self.process.stdin.write(json.dumps(message) + "\n")
+        self.process.stdin.flush()
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            for reply in self.snapshot():
+                if reply.get("id") == ident:
+                    return reply
+            time.sleep(0.02)
+        raise AssertionError(f"Brak odpowiedzi na {method} (id {ident}).")
+
+    def call(self, name: str, token: object = None, **arguments: object) -> tuple[dict, list[dict]]:
+        """Wywołanie narzędzia; zwraca odpowiedź i komunikaty, które przyszły przed nią."""
+        before = len(self.snapshot())
+        params: dict = {"name": name, "arguments": arguments}
+        if token is not None:
+            params["_meta"] = {"progressToken": token}
+        reply = self.request("tools/call", params)
+        window = self.snapshot()[before:]
+        upto = next(index for index, message in enumerate(window) if message.get("id") == reply["id"])
+        return reply, window[:upto]
+
+    def after_reply(self, reply: dict) -> list[dict]:
+        messages = self.snapshot()
+        return messages[next(i for i, message in enumerate(messages) if message.get("id") == reply["id"]) + 1:]
+
+    def logs(self) -> list[dict]:
+        return [m for m in self.snapshot() if m.get("method") == "notifications/message" and m["params"]["logger"] == "danaco.shell"]
+
+    def finish(self, job: str, timeout: float = 15.0) -> None:
+        self.request("tools/call", {"name": "Jobs", "arguments": {"action": "status", "job_id": job, "wait_s": 10}}, timeout)
+
+    def close(self) -> None:
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+
+
+def text_of(reply: dict) -> str:
+    return reply["result"]["content"][0]["text"]
+
+
+def progress_texts(messages: list[dict]) -> list[str]:
+414:def server_environment(tmp: str, local_web: bool) -> dict[str, str]:
+415-    assignment = Path(tmp) / "assignment.json"
+416-    assignment.write_text(json.dumps({"categories": [], "programs": [], "all": True}), encoding="utf-8")
+417-    env = {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DCC_TOOLS_CORE_RESULTS_DIR": f"{tmp}/activity",
+418-           "DCC_TOOLS_TASKS_DIR": f"{tmp}/tasks", "DCC_TOOLS_SHELL_JOBS_DIR": f"{tmp}/jobs", "DCC_TOOLS_FILES_STATE_DIR": f"{tmp}/state",
+419-           "DCC_TOOLS_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl", "DCC_TOOLS_CORE_CACHE_DIR": f"{tmp}/cache",
+420-           "DCC_TOOLS_WEB_FETCH_CACHE_TTL_S": "0", "DANACO_ASSIGNMENT": str(assignment),
+421-           # Serwer programów: katalog wzorcowy w trybie local (jak w tools_list_snapshot.py), niezależny od żywego katalogu programów.
+422-           "HOME": tmp, "DANACO_PROGRAMS_MODE": "local", "DANACO_CATALOG": str(build_catalog(Path(tmp))),
+423-           "DANACO_EXCHANGE_DIR": str(Path(tmp) / "exchange")}
+424-    (Path(tmp) / "exchange").mkdir(exist_ok=True)
+425-    if local_web:
+426-        env["DCC_TOOLS_WEB_LOCAL_ALLOWED"] = "1"
+427-    return env
+428-
+429-
+430-class ServerProcess:
+431-    """Proces serwera MCP po stdio; wywołania są sekwencyjne (jedno naraz), więc stan narzędzi jest deterministyczny."""
+432-
+433-    def __init__(self, file: str, env: dict[str, str]) -> None:
+434-        self.process = subprocess.Popen(["env", "-i", *[f"{key}={value}" for key, value in env.items()], "/usr/bin/python3", "-I", str(MCP / file)],
+435-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8",
+436-                                        cwd=env["TMPDIR"])  # katalog roboczy poza repozytorium: `danaco_programs_run` zapisuje wyniki w bieżącym katalogu
+437-        self.next_id = 0
+438-        self.request("initialize", {"protocolVersion": "2025-06-18"})
+439-        self.process.stdin.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
+440-
+441-    def request(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+442-        self.next_id += 1
+443-        message = {"jsonrpc": "2.0", "id": self.next_id, "method": method}
+444-        if params is not None:
+445-            message["params"] = params
+446-        self.process.stdin.write(json.dumps(message) + "\n")
+447-        self.process.stdin.flush()
+448-        deadline = time.monotonic() + TIMEOUT_S
+449-        while time.monotonic() < deadline:
+450-            line = self.process.stdout.readline()
+451-            if not line:
+452-                break
+453-            reply = json.loads(line)
+454-            if reply.get("id") == self.next_id:

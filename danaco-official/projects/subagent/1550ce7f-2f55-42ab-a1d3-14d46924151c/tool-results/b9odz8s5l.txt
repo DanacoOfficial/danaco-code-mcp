@@ -1,0 +1,85 @@
+61-    return next(json.loads(line) for line in out.splitlines() if json.loads(line)["id"] == 2)["result"]["tools"]
+62-
+63-
+64:class ContractMixin(unittest.TestCase):
+65-    """Reguły kontraktu jednego narzędzia; `legacy` zwalnia z reguł nowszych."""
+66-
+67-    def check_tool(self, server: str, tool: dict, legacy: bool) -> None:
+68-        name = tool["name"]
+69-        self.assertRegex(f"mcp__{server}__{name}", r"^[a-zA-Z0-9_-]{1,64}$")
+70-        self.assertTrue(name.startswith("danaco_") or server in VM_SERVERS, name)
+71-        description = tool["description"]
+72-        self.assertLessEqual(len(description), 2000, name)
+73-        self.assertLessEqual(len(description.split("\n", 1)[0]), 160, name)
+74-        self.assertIn("# Instrukcje", description, name)
+75-        self.assertRegex(description, r"NIE|NIGDY", name)
+76-        self.assertTrue(tool["title"], name)
+77-        self.assertIn("readOnlyHint", tool["annotations"], name)
+78-        schema = tool["inputSchema"]
+79-        self.assertEqual(schema["type"], "object")
+80-        self.assertIs(schema["additionalProperties"], False, name)
+81-        for field, definition in schema["properties"].items():
+82-            where = f"{name}.{field}"
+83-            self.assertTrue(definition.get("description"), where)
+84-            self.assertRegex(definition["description"], SENTENCE, where)
+85-            if not legacy:
+86-                self.assertIn(definition.get("type"), ("string", "integer", "number", "boolean", "array", "object"), where)
+87-                if field not in schema.get("required", []):
+88-                    self.assertIn("Domyślnie", definition["description"], where)
+89-            else:
+90-                self.assertNotEqual(definition.get("type"), "object", where)
+91-            if field in core.COMMON_FIELDS or field == "result_format":
+92-                self.assertLessEqual(len(definition["description"]), 80, where)
+93-        for field in schema.get("required", []):
+94-            self.assertIn(field, schema["properties"], f"{name}: wymagane pole {field} bez definicji")
+95-        output = tool.get("outputSchema")
+96-        if output:
+97-            self.assertEqual(output["type"], "object", name)
+98-            if not legacy:
+99-                self.assertEqual(output["required"], ["ok"], name)
+100-                self.assertTrue({"ok", "meta", "digest", "saved_to", "unchanged", "etag", "next_cursor", "error"} <= set(output["properties"]))
+101-        if not legacy:
+102-            self.assertEqual(len(re.findall(r"^# Instrukcje", description, re.MULTILINE)), 1, name)
+103-
+104-
+105-class RegisteredServersContract(ContractMixin, unittest.TestCase):
+106-    def test_every_registered_server_follows_contract(self):
+107-        servers = registered_servers()
+108-        self.assertTrue({n for n, _ in servers} >= LEGACY_SERVERS)
+109-        for server, path in servers:
+110-            tools = list_tools(path)
+111-            self.assertTrue(tools, server)
+112-            names = [t["name"] for t in tools]
+113-            self.assertEqual(len(names), len(set(names)), server)
+114-            for tool in tools:
+115-                with self.subTest(server=server, tool=tool["name"]):
+116-                    self.check_tool(server, tool, server in TUPLE_SERVERS)
+117-
+118-    def test_output_schema_only_when_structured_output_is_enabled(self):
+119-        for server, path in registered_servers():
+120-            self.assertTrue(all("outputSchema" not in t for t in list_tools(path)), server)
+121-            enabled = list_tools(path, structured=True)
+122-            for tool in enabled:
+123-                with self.subTest(server=server, tool=tool["name"]):
+124-                    self.check_tool(server, tool, server in TUPLE_SERVERS)
+8:from __future__ import annotations
+10:import json
+11:import os
+12:import re
+13:import subprocess
+14:import sys
+15:import tempfile
+16:import unittest
+17:from pathlib import Path
+18:from unittest import mock
+20:MCP = Path(__file__).resolve().parents[1]
+24:import cache
+25:import mcp_core as core
+26:import test_mcp_core as fixtures
+27:import tools_list_snapshot as snapshot
+29:LEGACY_SERVERS = {"danaco-programs-mcp", "danaco-agents-mcp"}
+32:VM_SERVERS = {"danaco-vm-windows", "danaco-vm-android", "danaco-vm-linux", "danaco-vm-design-studio"}
+33:TUPLE_SERVERS = LEGACY_SERVERS | VM_SERVERS
+34:SENTENCE = re.compile(r"^[A-ZĄĆĘŁŃÓŚŹŻ].*[.)]$")
+37:def registered_servers() -> list[tuple[str, Path]]:
+46:def list_tools(path: Path, structured: bool = False) -> list[dict]:

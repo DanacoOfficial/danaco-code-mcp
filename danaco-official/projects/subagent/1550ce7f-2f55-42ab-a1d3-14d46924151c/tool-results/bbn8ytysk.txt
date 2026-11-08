@@ -1,0 +1,109 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""`Jobs`: akcja `wait_any`, pole `progress_regex`, postęp oczekiwania, zasoby `danaco://job/...` i `danaco://jobs`,
+subskrypcja stanu zadania oraz odnośniki wyniku. Serwer działa po stdio w osobnym procesie."""
+from __future__ import annotations
+
+import json
+import re
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+TESTS = Path(__file__).resolve().parent
+MCP = TESTS.parent
+sys.path.insert(0, str(TESTS))
+sys.path.insert(0, str(MCP))
+
+import shell_jobs  # noqa: E402
+from module_loader import load_module  # noqa: E402
+from test_shell_progress import FAST, PERCENT_REGEX, StdioServer, progress_texts, text_of  # noqa: E402
+
+SHELL = load_module("Bash_mcp_view", MCP / "danaco-shell-mcp.py", register=True)
+PERCENT_COMMAND = "for i in 1 2 3; do echo $((i*30))%; sleep 0.5; done"
+JOB = "Jobs"
+
+
+def blocks_of(reply: dict) -> list[dict]:
+    return reply["result"]["content"]
+
+
+def link_uris(reply: dict) -> list[str]:
+    return [block["uri"] for block in blocks_of(reply) if block["type"] == "resource_link"]
+
+
+=====
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""`Bash` (PW-40): pola `progress_regex` i `notify`, procent w powiadomieniach postępu, filtr powiadomienia o końcu zadania w tle,
+pola stanu zadania i odnośniki wyniku. Serwer działa po stdio w osobnym procesie; funkcje czyste i odnośniki sprawdza się w procesie testu."""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+TESTS = Path(__file__).resolve().parent
+MCP = TESTS.parent
+sys.path.insert(0, str(TESTS))
+sys.path.insert(0, str(MCP))
+
+import mcp_core as core  # noqa: E402
+import mcp_resources  # noqa: E402
+import result_snapshot  # noqa: E402
+import shell_jobs  # noqa: E402
+from module_loader import load_module  # noqa: E402
+
+SHELL_SERVER = MCP / "danaco-shell-mcp.py"
+SHELL = load_module("Bash_mcp_progress", SHELL_SERVER, register=True)
+PERCENT_COMMAND = "for i in 1 2 3; do echo $((i*33))%; sleep 0.7; done"
+PERCENT_REGEX = r"(\d+)%"
+PERCENT_SUFFIX = re.compile(r" · (\d+(?:\.\d+)?) %$")
+FAST = {"DCC_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DCC_TOOLS_CORE_PROGRESS_INTERVAL_MS": "300"}
+QUIET_PERIOD_S = 1.0
+
+
+class StdioServer:
+    """Serwer danaco-shell-mcp w osobnym procesie; komunikaty wyjścia trafiają do listy w kolejności odbioru."""
+
+    def __init__(self, tmp: str, extra_env: dict[str, str] | None = None) -> None:
+        env = result_snapshot.server_environment(tmp, False)
+        env.update(extra_env or {})
+        self.tmp, self.next_id = tmp, 0
+        self.process = subprocess.Popen(["env", "-i", *[f"{key}={value}" for key, value in env.items()], "/usr/bin/python3", "-I", str(SHELL_SERVER)],
+test_shell_job_view.py:15:MCP = TESTS.parent
+test_shell_job_view.py:17:sys.path.insert(0, str(MCP))
+test_shell_job_view.py:20:from module_loader import load_module  # noqa: E402
+test_shell_job_view.py:23:SHELL = load_module("Bash_mcp_view", MCP / "danaco-shell-mcp.py", register=True)
+test_shell_progress.py:8:import subprocess
+test_shell_progress.py:19:MCP = TESTS.parent
+test_shell_progress.py:21:sys.path.insert(0, str(MCP))
+test_shell_progress.py:27:from module_loader import load_module  # noqa: E402
+test_shell_progress.py:29:SHELL_SERVER = MCP / "danaco-shell-mcp.py"
+test_shell_progress.py:30:SHELL = load_module("Bash_mcp_progress", SHELL_SERVER, register=True)
+test_shell_progress.py:39:    """Serwer danaco-shell-mcp w osobnym procesie; komunikaty wyjścia trafiają do listy w kolejności odbioru."""
+test_shell_progress.py:45:        self.process = subprocess.Popen(["env", "-i", *[f"{key}={value}" for key, value in env.items()], "/usr/bin/python3", "-I", str(SHELL_SERVER)],
+test_shell_progress.py:46:                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", cwd=tmp)
+test_shell_progress.py:102:        except subprocess.TimeoutExpired:
+test_shell_jobs.py:2:"""Testy jednostkowe `shell_jobs.py` — działają bez `mcp_core` (moduł zadań powłoki, czyszczenie wyjścia, tryby wyjścia).
+test_shell_jobs.py:4:Zadania uruchamiają prawdziwe procesy (`bash`, runner `shell_jobs.py run`) w katalogu tymczasowym; po każdym teście
+test_shell_jobs.py:667:        import subprocess
+test_shell_jobs.py:668:        bad = subprocess.run([sys.executable, "-I", str(MCP / "shell_jobs.py")], capture_output=True, text=True, check=False)
+test_shell_jobs.py:672:            done = subprocess.run([sys.executable, "-I", str(MCP / "shell_jobs.py"), "run", tmp], capture_output=True, text=True, check=False)
+test_shell_jobs_runner.py:13:import subprocess
+test_shell_jobs_runner.py:28:def spawn_sleeper(seconds: str = "30") -> subprocess.Popen[bytes]:
+test_shell_jobs_runner.py:29:    return subprocess.Popen(["sleep", seconds], start_new_session=True)
+test_shell_jobs_runner.py:45:        child = subprocess.Popen(["true"])
+test_shell_jobs_runner.py:61:        quick = subprocess.Popen(["true"])
+test_shell_jobs_runner.py:113:        with mock.patch("subprocess.Popen") as popen:
+test_shell_jobs_runner.py:147:        child = subprocess.Popen(["true"], start_new_session=True)
+test_shell_jobs_runner.py:154:        child = subprocess.Popen(["bash", "-c", script], start_new_session=True)
+test_shell_jobs_runner.py:163:        child = subprocess.Popen(["true"], start_new_session=True)

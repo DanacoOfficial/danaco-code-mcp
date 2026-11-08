@@ -178,7 +178,94 @@ def plan(served: set[str], missing: list[str]) -> list[tuple[str, Path, str, str
         before, after = rewrite_tools_file(path, served, missing)
         if before != after:
             changes.append(("tools.json", path, before, after))
+    for path, before, after in config_patches(missing):
+        changes.append(("config", path, before, after))
     return changes
+
+
+SERVER_CONFIG = CONFIG_ROOT / "danaco-server-config"
+CLI_CONFIG = CONFIG_ROOT / "danaco-code-cli-config"
+#: Dopisanie nazw `mcp__Danaco__…` w konfiguracji rozpoznającej narzędzia po nazwie (hooki, walidator, przydział, manifest, ACL);
+#: każda pozycja: plik, fragment dotychczasowy, fragment nowy. Fragment już zmieniony jest pomijany (wdrożenie powtarzalne).
+CONFIG_PATCHES: tuple[tuple[Path, str, str], ...] = (
+    (SERVER_CONFIG / "hooks/hooks-registry.json",
+     '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run)$"',
+     '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun|Write|Edit|NotebookEdit))$"'),
+    (SERVER_CONFIG / "hooks/hooks-registry.json",
+     '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"',
+     '"matcher": "^(mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)|mcp__Danaco__(ProgramsDescribe|VmCatalog))$"'),
+    (SERVER_CONFIG / "hooks/hooks-registry.json",
+     '"mcp__*danaco-programs-mcp__danaco_vm_catalog"]',
+     '"mcp__*danaco-programs-mcp__danaco_vm_catalog", "mcp__Danaco__Bash", "mcp__Danaco__PowerShell", "mcp__Danaco__ProgramsRun", '
+     '"mcp__Danaco__Write", "mcp__Danaco__Edit", "mcp__Danaco__NotebookEdit", "mcp__Danaco__ProgramsDescribe", "mcp__Danaco__VmCatalog"]'),
+    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
+     '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run)$"',
+     '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun|Write|Edit|NotebookEdit))$"'),
+    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
+     '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"',
+     '"matcher": "^(mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)|mcp__Danaco__(ProgramsDescribe|VmCatalog))$"'),
+    (SERVER_CONFIG / "hooks/gate/programs_hook.py", 'MCP_PREFIX = "mcp__danaco-"\n', 'MCP_PREFIX = ("mcp__danaco-", "mcp__Danaco__")\n'),
+    (SERVER_CONFIG / "hooks/gate/programs_hook.py",
+     'MCP_WITHOUT_REMINDER = re.compile(r"^mcp__danaco-[\\w-]+__(danaco_programs_\\w+|danaco_vm_catalog)$")',
+     'MCP_WITHOUT_REMINDER = re.compile(r"^(mcp__danaco-[\\w-]+__(danaco_programs_\\w+|danaco_vm_catalog)|mcp__Danaco__(SearchPrograms|Programs\\w+|VmCatalog))$")'),
+    (SERVER_CONFIG / "hooks/gate/programs_hook.py", '.endswith(("__danaco_vm_catalog", "__vm"))',
+     '.endswith(("__danaco_vm_catalog", "__vm", "__VmCatalog"))'),
+    (SERVER_CONFIG / "hooks/gate/required_review.py", 'STUDIO_START_TOOL = re.compile(r"^mcp__danaco-vm-design-studio__start$")',
+     'STUDIO_START_TOOL = re.compile(r"^(mcp__danaco-vm-design-studio__start|mcp__Danaco__VmDesignStudioStart)$")'),
+    (SERVER_CONFIG / "hooks/gate/required_review.py", 'COMMAND_TOOLS = re.compile(r"^(Bash|Monitor|mcp__.*danaco_programs_run)$")',
+     'COMMAND_TOOLS = re.compile(r"^(Bash|Monitor|mcp__.*danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun))$")'),
+    (SERVER_CONFIG / "hooks/gate/required_studio.py", 'COMMAND_TOOLS = re.compile(r"^(Bash|mcp__.*danaco_programs_run)$")',
+     'COMMAND_TOOLS = re.compile(r"^(Bash|mcp__.*danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun))$")'),
+    (SERVER_CONFIG / "hooks/gate/required_studio.py", 'STUDIO_GET_TOOL = re.compile(r"^mcp__danaco-vm-design-studio__get$")',
+     'STUDIO_GET_TOOL = re.compile(r"^(mcp__danaco-vm-design-studio__get|mcp__Danaco__VmDesignStudioGet)$")'),
+    (SERVER_CONFIG / "hooks/quality/post_write.py",
+     'READ_TOOLS = re.compile(r"^(Read|Glob|Grep|mcp__danaco-files-mcp__danaco_(read|glob|grep|stat))$")',
+     'READ_TOOLS = re.compile(r"^(Read|Glob|Grep|mcp__danaco-files-mcp__danaco_(read|glob|grep|stat)|mcp__Danaco__(Read|SearchFile|SearchContent|Stat))$")'),
+    (SERVER_CONFIG / "hooks/quality/post_write.py",
+     'WRITE_TOOLS = re.compile(r"^(Write|Edit|MultiEdit|NotebookEdit|mcp__danaco-files-mcp__danaco_(write|edit))$")',
+     'WRITE_TOOLS = re.compile(r"^(Write|Edit|MultiEdit|NotebookEdit|mcp__danaco-files-mcp__danaco_(write|edit)|mcp__Danaco__(Write|Edit|NotebookEdit))$")'),
+    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py", 'MCP_STARTING = {"danaco_programs_run", "danaco_vm_catalog", "run", "vm"}',
+     'MCP_STARTING = {"danaco_programs_run", "danaco_vm_catalog", "run", "vm", "ProgramsRun", "VmCatalog"}'),
+    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py", 'MCP_RESULTS_LOCAL = {"danaco_programs_run", "run"}',
+     'MCP_RESULTS_LOCAL = {"danaco_programs_run", "run", "ProgramsRun"}'),
+    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py",
+     'MCP_CHANGE_FILE = re.compile(r"(?i)(^|_)(write|edit|create|save|upload|delete|remove|unlink|move|rename|mkdir|trash|append|"\n                              r"patch|copy|rm|rmdir)(_|$)")',
+     'MCP_CHANGE_FILE = re.compile(r"(?i)((^|_)(write|edit|create|save|upload|delete|remove|unlink|move|rename|mkdir|trash|append|"\n                              r"patch|copy|rm|rmdir)(_|$)|^notebookedit$)")'),
+    (SERVER_CONFIG / "hooks/work-mode/scripts/account_variables.py",
+     'SERVERS_MCP = ("danaco-programs-mcp", "danaco-agents-mcp", "lex", "lex-baza-prawa")',
+     'SERVERS_MCP = ("danaco-programs-mcp", "danaco-agents-mcp", "Danaco", "lex", "lex-baza-prawa")'),
+    (CLI_CONFIG / "code-cli/minimal_session.py", 'ASSIGNMENT_SERVERS = ("danaco-programs-mcp",)',
+     'ASSIGNMENT_SERVERS = ("danaco-programs-mcp", "Danaco")'),
+    (CLI_CONFIG / "code-cli/config-validator/validate_config.py",
+     'MAIN_OWN_TOOLS = {\n    "danaco-files-mcp": ("danaco_read", "danaco_glob", "danaco_grep", "danaco_stat", "danaco_write", "danaco_edit",\n'
+     '                         "danaco_notebook_edit"),\n    "danaco-shell-mcp": ("danaco_shell", "danaco_shell_job"),\n'
+     '    "danaco-web-mcp": ("danaco_web_fetch",),\n    "danaco-tasks-mcp": ("danaco_task_create", "danaco_task_get", "danaco_task_list", '
+     '"danaco_task_update", "danaco_report",\n                         "danaco_status"),\n}',
+     'MAIN_OWN_TOOLS = {\n    "Danaco": ("Read", "SearchFile", "SearchContent", "Stat", "Write", "Edit", "NotebookEdit", "Bash", "Jobs", "Fetch",\n'
+     '               "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "Report", "Status"),\n}'),
+    (SERVER_CONFIG / "deploy/manifest.tsv",
+     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n',
+     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'
+     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-code-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'),
+    (SERVER_CONFIG / "deploy/config-read-acl/acl-policy.sh", '  "F|$MCP_ROOT/danaco-programs-mcp.py|@agents"\n',
+     '  "F|$MCP_ROOT/danaco-programs-mcp.py|@agents"\n  "F|$MCP_ROOT/danaco-code-mcp.py|@agents"\n'),
+)
+
+
+def config_patches(missing: list[str]) -> list[tuple[Path, str, str]]:
+    """(plik, treść, treść po poprawkach) dla `CONFIG_PATCHES`; brak fragmentu (zmieniony układ pliku) trafia do `missing`."""
+    contents: dict[Path, tuple[str, str]] = {}
+    for path, old, new in CONFIG_PATCHES:
+        before, after = contents.get(path) or ((text := path.read_text(encoding="utf-8")), text)
+        if new in after:
+            contents[path] = (before, after)
+            continue
+        if after.count(old) != 1:
+            missing.append(f"{path}: fragment do poprawki → {old[:80]!r} (wystąpień: {after.count(old)})")
+            contents[path] = (before, after)
+            continue
+        contents[path] = (before, after.replace(old, new))
+    return [(path, before, after) for path, (before, after) in contents.items() if before != after]
 
 
 def install() -> None:
