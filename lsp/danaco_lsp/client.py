@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import queue
+import signal
 import subprocess
 import threading
 import time
@@ -12,8 +14,15 @@ from typing import Any, BinaryIO
 
 from danaco_core import mcp_environment
 
+from danaco_lsp import files, symbols
+
 INITIALIZE_TIMEOUT_S = 40.0
 REQUEST_TIMEOUT_S = 20.0
+CLOSE_GRACE_S = 2.0
+WRITE_QUEUE_LIMIT = 512
+#: Ustawienia bez wykonywania kodu projektu (skrypty budowania i makra proceduralne) wg nazwy serwera.
+SAFE_SETTINGS: dict[str, dict[str, Any]] = {
+    "rust-analyzer": {"cargo": {"buildScripts": {"enable": False}}, "procMacro": {"enable": False}, "checkOnSave": False}}
 CAPABILITIES: dict[str, Any] = {
     "textDocument": {
         "synchronization": {"didSave": False},
@@ -75,6 +84,37 @@ def uri_to_path(uri: str) -> str:
     return unquote(urlsplit(uri).path) if uri.startswith("file:") else uri
 
 
+def _kill_group(process: subprocess.Popen[bytes]) -> None:
+    """Kończy grupę procesów serwera (SIGTERM, po `CLOSE_GRACE_S` SIGKILL), aby nie zostały procesy potomne (tsserver, cargo, makra)."""
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+        process.wait(timeout=CLOSE_GRACE_S)
+    except (ProcessLookupError, PermissionError, subprocess.TimeoutExpired):
+        pass
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    try:
+        process.wait(timeout=CLOSE_GRACE_S)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def configuration_value(section: str, name: str) -> Any:
+    """Odpowiedź na `workspace/configuration` dla sekcji `serwer.a.b` z ustawień bezpiecznych serwera `name`; brak sekcji daje None."""
+    settings = SAFE_SETTINGS.get(name)
+    parts = (section or "").split(".")
+    if settings is None or parts[0] != name:
+        return None
+    node: Any = settings
+    for part in parts[1:]:
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
 class LspClient:
     """Jeden proces serwera języka z pętlą odczytu w wątku tła."""
 
@@ -83,7 +123,9 @@ class LspClient:
         self.process: subprocess.Popen[bytes] | None = None
         self.capabilities: dict[str, Any] = {}
         self.last_used = time.monotonic()
-        self._write_lock = threading.Lock()
+        self._outbox: queue.Queue[bytes | None] = queue.Queue(maxsize=WRITE_QUEUE_LIMIT)
+        self._threads: list[threading.Thread] = []
+        self._write_failed = False
         self._state = threading.Condition()
         self._next_id = 0
         self._pending: dict[int, dict[str, Any]] = {}
@@ -100,11 +142,17 @@ class LspClient:
         env = mcp_environment.command_environment()
         self.process = subprocess.Popen(list(self.command), cwd=self.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, start_new_session=True, env=env)
-        threading.Thread(target=self._read_loop, name=f"lsp-read-{self.name}", daemon=True).start()
-        threading.Thread(target=self._drain_stderr, name=f"lsp-err-{self.name}", daemon=True).start()
+        self._outbox = queue.Queue(maxsize=WRITE_QUEUE_LIMIT)
+        self._threads = [threading.Thread(target=self._read_loop, name=f"lsp-read-{self.name}", daemon=True),
+                         threading.Thread(target=self._drain_stderr, name=f"lsp-err-{self.name}", daemon=True),
+                         threading.Thread(target=self._write_loop, args=(self.process, self._outbox), name=f"lsp-write-{self.name}", daemon=True)]
+        for thread in self._threads:
+            thread.start()
         params = {"processId": os.getpid(), "rootUri": path_to_uri(self.root), "rootPath": self.root, "capabilities": CAPABILITIES,
                   "workspaceFolders": [{"uri": path_to_uri(self.root), "name": os.path.basename(self.root) or "root"}],
                   "clientInfo": {"name": "danaco-lsp", "version": "1.0.0"}}
+        if self.name in SAFE_SETTINGS:
+            params["initializationOptions"] = SAFE_SETTINGS[self.name]
         try:
             result = self.request("initialize", params, timeout)
         except LspError:
@@ -114,6 +162,7 @@ class LspClient:
         self.notify("initialized", {})
 
     def close(self) -> None:
+        """Zamyka serwer: shutdown i exit, potem zakończenie całej grupy procesów (serwer i potomkowie), dołączenie wątków, zamknięcie strumieni."""
         process, self.process = self.process, None
         if process is None:
             return
@@ -121,15 +170,23 @@ class LspClient:
             try:
                 self._send({"jsonrpc": "2.0", "id": self._take_id(), "method": "shutdown"}, process)
                 self._send({"jsonrpc": "2.0", "method": "exit"}, process)
-                process.wait(timeout=2)
+                process.wait(timeout=CLOSE_GRACE_S)
             except (LspError, OSError, subprocess.TimeoutExpired, ValueError):
-                process.kill()
-        for stream in (process.stdin, process.stdout, process.stderr):
-            try:
-                if stream:
-                    stream.close()
-            except OSError:
-                continue
+                pass
+        _kill_group(process)
+        try:
+            self._outbox.put_nowait(None)
+        except queue.Full:
+            pass
+        for thread in self._threads:
+            thread.join(timeout=1)
+        if not any(thread.is_alive() for thread in self._threads):
+            for stream in (process.stdin, process.stdout, process.stderr):
+                try:
+                    if stream:
+                        stream.close()
+                except OSError:
+                    continue
         with self._state:
             self._state.notify_all()
 
@@ -140,15 +197,26 @@ class LspClient:
             return self._next_id
 
     def _send(self, message: dict[str, Any], process: subprocess.Popen[bytes] | None = None) -> None:
+        """Kolejkuje ramkę do wątku zapisu; zapis do serwera, który nie czyta, nie blokuje wywołującego ani wątku odczytu."""
         target = process or self.process
-        if target is None or target.stdin is None:
+        if target is None or target.stdin is None or target.stdin.closed or self._write_failed:
             raise LspError("Serwer języka nie działa.", "not_found")
-        with self._write_lock:
+        try:
+            self._outbox.put_nowait(encode(message))
+        except queue.Full:
+            raise LspError("Serwer języka nie odbiera danych (kolejka zapisu jest pełna).", "timeout") from None
+
+    def _write_loop(self, process: subprocess.Popen[bytes], outbox: queue.Queue[bytes | None]) -> None:
+        while True:
+            data = outbox.get()
+            if data is None or process.stdin is None:
+                return
             try:
-                target.stdin.write(encode(message))
-                target.stdin.flush()
+                process.stdin.write(data)
+                process.stdin.flush()
             except (OSError, ValueError):
-                raise LspError("Przerwano połączenie z serwerem języka.", "not_found") from None
+                self._write_failed = True
+                return
 
     def _read_loop(self) -> None:
         process = self.process
@@ -193,7 +261,8 @@ class LspClient:
     def _answer_server_request(self, method: str, ident: Any, params: dict[str, Any]) -> None:
         result: Any = None
         if method == "workspace/configuration":
-            result = [None] * len(params.get("items", []))
+            result = [configuration_value(str(item.get("section", "")) if isinstance(item, dict) else "", self.name)
+                      for item in params.get("items", [])]
         elif method == "workspace/workspaceFolders":
             result = [{"uri": path_to_uri(self.root), "name": os.path.basename(self.root) or "root"}]
         try:
@@ -234,8 +303,9 @@ class LspClient:
     def sync_document(self, path: str, language_id: str) -> str:
         """Otwiera dokument albo wysyła pełną zmianę, gdy treść na dysku się zmieniła; zwraca URI."""
         uri = path_to_uri(path)
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            text = handle.read()
+        text = files.read_text(path, symbols.MAX_FILE_BYTES)
+        if text is None:
+            raise LspError(f"Plik jest nieczytelny, nie jest zwykłym plikiem albo przekracza {symbols.MAX_FILE_BYTES} bajtów.", "too_large")
         known = self._versions.get(uri)
         if known is None:
             self._versions[uri] = (1, text)

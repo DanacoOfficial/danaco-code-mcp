@@ -4,10 +4,19 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+import time
 
 OPENED: dict[str, str] = {}
 ANSWERS: list[object] = []
+INIT: dict[str, object] = {}
+CONFIG: dict[str, object] = {}
+
+
+def option(name: str) -> str:
+    """Ustawienie trybu pracy: z pliku JSON podanego jako pierwszy argument albo ze zmiennej FAKE_<NAZWA>."""
+    return str(CONFIG.get(name) or os.environ.get("FAKE_" + name.upper(), ""))
 
 
 def read() -> dict | None:
@@ -41,12 +50,16 @@ def handle(message: dict) -> None:
         return
     uri = (params.get("textDocument") or {}).get("uri", "")
     if method == "initialize":
-        send({"jsonrpc": "2.0", "id": ident, "result": {"capabilities": {"hoverProvider": True}}})
-        if os.environ.get("FAKE_MODE") == "crash":
+        INIT["options"] = params.get("initializationOptions")
+        send({"jsonrpc": "2.0", "id": ident, "result": {"capabilities": {"hoverProvider": True, "definitionProvider": True}}})
+        if option("mode") == "crash":
             sys.exit(3)
     elif method == "initialized":
         send({"jsonrpc": "2.0", "id": 900, "method": "workspace/configuration", "params": {"items": [{}, {}]}})
         send({"jsonrpc": "2.0", "id": 901, "method": "window/workDoneProgress/create", "params": {"token": 1}})
+        send({"jsonrpc": "2.0", "id": 902, "method": "workspace/configuration", "params": {"items": [{"section": "rust-analyzer.procMacro"}, {"section": "other"}]}})
+        if option("mode") == "mute":
+            time.sleep(120)
     elif method == "textDocument/didOpen":
         OPENED[uri] = params["textDocument"]["text"]
         send({"jsonrpc": "2.0", "method": "textDocument/publishDiagnostics", "params": {"uri": uri, "diagnostics": [
@@ -59,9 +72,12 @@ def handle(message: dict) -> None:
         line = params["position"]["line"]
         if line == 77:
             return
-        send({"jsonrpc": "2.0", "id": ident, "result": [location(uri, 0, 4, 9)] if line != 50 else None})
+        foreign = option("foreign_uri")
+        found = [location(foreign, 0, 4, 9)] if foreign and line == 10 else [location(uri, 0, 4, 9)]
+        send({"jsonrpc": "2.0", "id": ident, "result": found if line != 50 else None})
     elif method == "textDocument/references":
-        send({"jsonrpc": "2.0", "id": ident, "result": [location(uri, 0, 4, 9), location(uri, 1, 0, 3)]})
+        extra = [location(option("foreign_uri"), 0, 4, 9)] if option("foreign_uri") else []
+        send({"jsonrpc": "2.0", "id": ident, "result": [location(uri, 0, 4, 9), location(uri, 1, 0, 3), *extra]})
     elif method == "textDocument/hover":
         if params["position"]["line"] == 99:
             send({"jsonrpc": "2.0", "id": ident, "error": {"code": -32603, "message": "boom"}})
@@ -73,10 +89,13 @@ def handle(message: dict) -> None:
               "children": [{"name": "inner", "kind": 6, "detail": "(self)", "range": {"start": {"line": 1, "character": 0}, "end": {"line": 2, "character": 0}},
                             "selectionRange": {"start": {"line": 1, "character": 4}, "end": {"line": 1, "character": 9}}}]}]})
     elif method == "workspace/symbol":
-        send({"jsonrpc": "2.0", "id": ident, "result": [{"name": params["query"], "kind": 12, "containerName": "mod",
-                                                          "location": location(next(iter(OPENED), "file:///none.py"), 0, 0, 3)}]})
+        symbols = [{"name": params["query"], "kind": 12, "containerName": "mod", "location": location(next(iter(OPENED), "file:///none.py"), 0, 0, 3)}]
+        if option("foreign_uri"):
+            symbols.append({"name": params["query"] + "_foreign", "kind": 12, "containerName": "mod",
+                            "location": location(option("foreign_uri"), 0, 0, 3)})
+        send({"jsonrpc": "2.0", "id": ident, "result": symbols})
     elif method == "fake/state":
-        send({"jsonrpc": "2.0", "id": ident, "result": {"answers": ANSWERS, "texts": list(OPENED.values())}})
+        send({"jsonrpc": "2.0", "id": ident, "result": {"answers": ANSWERS, "texts": list(OPENED.values()), "init": INIT.get("options")}})
     elif method == "shutdown":
         send({"jsonrpc": "2.0", "id": ident, "result": None})
     elif method == "exit":
@@ -86,6 +105,14 @@ def handle(message: dict) -> None:
 
 
 def main() -> None:
+    if len(sys.argv) > 1:
+        with open(sys.argv[1], encoding="utf-8") as source:
+            CONFIG.update(json.load(source))
+    pidfile = option("child_pidfile")
+    if pidfile:
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(90)"])
+        with open(pidfile, "w", encoding="utf-8") as target:
+            target.write(str(child.pid))
     while True:
         message = read()
         if message is None:
