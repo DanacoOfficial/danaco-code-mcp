@@ -129,7 +129,10 @@ def substitute(value: Any, fixtures: str) -> Any:
 
 
 def fix_times(root: Path) -> None:
+    """Stałe czasy i prawa plików wzorcowych (prawa z checkoutu zależą od umask konta, a zrzuty zawierają `mode`)."""
     for path in sorted(root.rglob("*"), reverse=True):
+        if path.is_file() and not path.is_symlink():
+            os.chmod(path, 0o644)
         os.utime(path, (FIXED_MTIME, FIXED_MTIME))
     os.utime(root, (FIXED_MTIME, FIXED_MTIME))
 
