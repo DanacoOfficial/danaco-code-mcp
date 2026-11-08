@@ -627,7 +627,7 @@ def _read_status(uri: str, params: dict[str, str]) -> ReadResult:
     document = mcp_core.session_summary.build(_session_dir())
     from danaco_core import registry
     try:
-        renderer = importlib.import_module(registry.status_renderer() or "status_tool").render_markdown
+        renderer = importlib.import_module(registry.status_renderer() or "danaco_session.status").render_markdown
     except ImportError:
         renderer = None
     if renderer is not None:

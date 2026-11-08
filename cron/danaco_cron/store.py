@@ -22,8 +22,8 @@ _THREAD_LOCK = threading.RLock()
 
 def session_base(create: bool = False) -> str:
     """Katalog sesji: `$DANACO_SESSION` albo katalog wyników sesji (`results_output`), gdy zmiennej brak."""
-    session = os.environ.get("DANACO_SESSION", "")
-    if session and os.path.isdir(session):
+    session = mcp_environment.writable_session_dir()
+    if session:
         return session
     return results_output.session_dir(mcp_environment.session_id(), create=create)
 

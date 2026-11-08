@@ -33,8 +33,9 @@ def tasks_dir() -> str:
     explicit = core.setting(AREA, "DIR")
     if explicit:
         return explicit
-    if os.environ.get("DANACO_SESSION"):
-        return os.path.join(os.environ["DANACO_SESSION"], "tasks")
+    session = os.environ.get("DANACO_SESSION", "").strip()
+    if session and (mcp_environment.writable_session_dir() or not os.path.exists(session)):  # nieistniejący katalog powstanie przy zapisie
+        return os.path.join(session, "tasks")
     return os.path.join(mcp_environment.temp_dir(), "danaco-tools", "tasks")
 
 
@@ -55,8 +56,8 @@ def progress_bar_enabled() -> bool:
 def session_copy_path(primary: str) -> str | None:
     """Ścieżka kopii pliku sesji w katalogu `$DANACO_SESSION` albo None, gdy zmienna nie wskazuje istniejącego katalogu lub kopia
     pokrywałaby się z plikiem w katalogu wyników sesji."""
-    base = os.environ.get("DANACO_SESSION", "")
-    if not base or not os.path.isdir(base):
+    base = mcp_environment.writable_session_dir()
+    if not base or not mcp_environment.owns_session_dir(mcp_environment.session_id()):
         return None
     path = os.path.join(base, os.path.basename(primary))
     return None if os.path.realpath(path) == os.path.realpath(primary) else path
@@ -66,9 +67,12 @@ def write_board(session: str, data: dict) -> list[str]:
     """Zapisuje tasks.md w katalogu wyników sesji i w `$DANACO_SESSION` (gdy istnieje); zwraca ostrzeżenia."""
     if not core.setting(AREA, "BOARD_SYNC", default=DEFAULTS["BOARD_SYNC"], kind="bool"):
         return []
-    text = tv.render_board_file(data["tasks"], session, data["rev"], time.time(), progress_bar_enabled())
-    primary = os.path.join(results_output.session_dir(session, create=True), BOARD_FILE)
-    warnings = []
+    warnings: list[str] = []
+    try:
+        text = tv.render_board_file(data["tasks"], session, data["rev"], time.time(), progress_bar_enabled())
+        primary = os.path.join(results_output.session_dir(session, create=True), BOARD_FILE)
+    except OSError as error:
+        return [f"tablica tasks.md nie została zapisana: {error.strerror or error.__class__.__name__} ({error.filename or '-'})"]
     for path in (primary, session_copy_path(primary)):
         if path is None:
             continue

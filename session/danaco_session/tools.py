@@ -8,7 +8,7 @@ from __future__ import annotations
 import os
 import time
 
-from danaco_core import activity, cache, mcp_resources, preview, results_output, session_summary
+from danaco_core import activity, cache, mcp_environment, mcp_resources, preview, results_output, session_summary
 from danaco_core import mcp_core as core
 from danaco_session import report as rt
 from danaco_session import status
@@ -26,8 +26,8 @@ REPORT_URI = mcp_resources.SESSION_PREFIX + REPORT_FILE
 def session_copy_path(primary: str) -> str | None:
     """Ścieżka kopii pliku w katalogu `$DANACO_SESSION` albo None, gdy zmienna nie wskazuje istniejącego katalogu lub kopia
     pokrywałaby się z plikiem głównym."""
-    base = os.environ.get("DANACO_SESSION", "")
-    if not base or not os.path.isdir(base):
+    base = mcp_environment.writable_session_dir()
+    if not base or not mcp_environment.owns_session_dir(mcp_environment.session_id()):
         return None
     path = os.path.join(base, os.path.basename(primary))
     return None if os.path.realpath(path) == os.path.realpath(primary) else path

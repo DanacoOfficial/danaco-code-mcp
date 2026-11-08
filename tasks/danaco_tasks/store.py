@@ -514,7 +514,10 @@ class TaskStore:
                         warnings = [f"mirror w magazynie Code CLI nie powstał: {error.strerror or error.__class__.__name__}"]
                 self._save(data)
                 if self.on_change:
-                    warnings += self.on_change(data)
+                    try:
+                        warnings += self.on_change(data)
+                    except Exception as error:  # noqa: BLE001 — tablica jest pochodną zapisanego stanu: jej błąd nie cofa zmiany
+                        warnings.append(f"tablica zadań nie została odświeżona: {error.__class__.__name__}: {error}")
                 if self.notify:
                     with contextlib.suppress(Exception):  # pulpit sesji jest dodatkiem: jego błąd nie cofa zapisanej zmiany
                         self.notify("tasks")

@@ -24,7 +24,7 @@ API_V0: dict[str, tuple[str, ...]] = {
     "mcp_environment": (
         "env_names", "env_get", "env_int", "temp_dir", "server_name", "config_root", "session_id",
         "resolve_session_dir", "ensure_session_env", "ensure_session_directory", "find_session_dirs", "session_bases",
-        "code_cli_session_id", "core_enabled", "is_credential_name", "server_environment", "command_environment",
+        "code_cli_session_id", "core_enabled", "writable_session_dir", "owns_session_dir", "is_credential_name", "server_environment", "command_environment",
         "restart_with_allowed_environment",
     ),
     "mcp_resources": (

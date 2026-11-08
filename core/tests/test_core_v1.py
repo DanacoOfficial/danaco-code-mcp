@@ -110,6 +110,31 @@ class ResourceListingTests(unittest.TestCase):
             mcp_resources._PROVIDERS[:] = saved
 
 
+class SessionDirectoryTests(unittest.TestCase):
+    def test_unwritable_session_dir_is_not_used(self) -> None:
+        from danaco_core import mcp_environment
+        with tempfile.TemporaryDirectory() as root:
+            session = os.path.join(root, "2026-11-08-abcdef12")
+            os.mkdir(session)
+            with mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
+                self.assertEqual(mcp_environment.writable_session_dir(), session)
+                self.assertTrue(mcp_environment.owns_session_dir("abcdef12-0000"))
+                self.assertFalse(mcp_environment.owns_session_dir("99999999-0000"))
+                os.chmod(session, 0o555)
+                try:
+                    self.assertEqual(mcp_environment.writable_session_dir(), "")
+                    self.assertNotEqual(preview.directory(), os.path.join(session, "preview"))
+                finally:
+                    os.chmod(session, 0o755)
+
+    def test_background_call_leaves_running_list_after_job_end(self) -> None:
+        from danaco_core import session_summary
+        scan = session_summary._fresh_scan()
+        session_summary._absorb(scan, {"status": "running", "corr": "b0142f58", "ref": "job-1", "tool": "Bash"})
+        session_summary._absorb(scan, {"status": "ok", "corr": "job-1", "ref": "job-1", "tool": "Jobs"})
+        self.assertEqual(scan["open"], {})
+
+
 class PreviewTests(unittest.TestCase):
     def test_emit_and_render(self) -> None:
         with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
