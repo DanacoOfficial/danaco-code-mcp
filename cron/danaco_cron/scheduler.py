@@ -2,7 +2,9 @@
 """Wykonawca harmonogramu: wątek w procesie serwera, odporny na wyjątki; zadania przejmowane pod blokadą pliku magazynu."""
 from __future__ import annotations
 
+import atexit
 import datetime
+import os
 import threading
 from typing import Any
 
@@ -12,6 +14,7 @@ from danaco_cron import actions, schedule, store
 
 TICK_VARIABLE = "DANACO_CODE_CLI_TOOLS_CRON_TICK_S"
 DEFAULT_TICK_S = 1.0
+MISSED_GRACE_S = 120
 _STATE: dict[str, Any] = {"thread": None, "stop": threading.Event()}
 _LOCK = threading.Lock()
 
@@ -24,23 +27,35 @@ def tick_seconds() -> float:
 
 
 def claim_due(now: datetime.datetime) -> list[dict[str, Any]]:
-    """Wyznacza zadania do uruchomienia, aktualizuje liczniki i terminy oraz zwraca ich kopie; wygasłe oznacza `expired`."""
+    """Wyznacza zadania do uruchomienia, aktualizuje liczniki i terminy oraz zwraca ich kopie; wygasłe oznacza `expired`.
+
+    Termin spóźniony o więcej niż `MISSED_GRACE_S` jest pomijany (przeliczany bez uruchomienia). Polecenie, którego poprzednie uruchomienie
+    trwa (blokada pliku zadania), jest pomijane bez zużycia licznika uruchomień; kopia zadania do uruchomienia niesie wtedy `lock_fd`."""
     due: list[dict[str, Any]] = []
     with store.transaction() as document:
         for job in document.active():
             if job.get("expires") and store.parse_time(job["expires"]) <= now:
                 job["state"] = "expired"
                 continue
-            if store.parse_time(job["next_run"]) > now:
+            planned = store.parse_time(job["next_run"])
+            if planned > now:
+                continue
+            parsed = schedule.parse(job["schedule"])
+            if (now - planned).total_seconds() > MISSED_GRACE_S:
+                job["next_run"] = store.format_time(parsed.next_after(now))
+                continue
+            lock = actions.acquire_run_lock(job["id"]) if job["action"]["type"] == "bash" else None
+            if job["action"]["type"] == "bash" and lock is None:
+                job["next_run"] = store.format_time(parsed.next_after(now))
+                mcp_guard.audit({"event": "cron_skip_overlap", "job": job["id"]})
                 continue
             job["runs"] = int(job.get("runs", 0)) + 1
             job["last_run"] = store.format_time(now)
-            parsed = schedule.parse(job["schedule"])
             job["next_run"] = store.format_time(parsed.next_after(now))
             limit = job.get("max_runs")
             if limit and job["runs"] >= int(limit):
                 job["state"] = "completed"
-            due.append(dict(job))
+            due.append({**job, **({"lock_fd": lock} if lock is not None else {})})
     return due
 
 
@@ -53,9 +68,17 @@ def run_once(now: datetime.datetime | None = None) -> int:
             actions.execute(job, moment)
             started += 1
         except Exception as caught:  # noqa: BLE001 — wykonawca nie może zakończyć się z powodu jednego zadania
+            if job.get("lock_fd") is not None:
+                try:
+                    os.close(job["lock_fd"])
+                except OSError:
+                    pass
             mcp_guard.audit({"event": "cron_error", "job": job["id"], "error": type(caught).__name__})
-            preview.emit("process", actions.TOOL, "error", job["id"], f"Cron {job['id']}: błąd uruchomienia ({type(caught).__name__})",
-                         job=job["id"])
+            try:
+                preview.emit("process", actions.TOOL, "error", job["id"], f"Cron {job['id']}: błąd uruchomienia ({type(caught).__name__})",
+                             job=job["id"])
+            except Exception:  # noqa: BLE001 — błąd podglądu nie przerywa obiegu wykonawcy
+                pass
     return started
 
 
@@ -76,6 +99,9 @@ def start() -> bool:
         stop = threading.Event()
         thread = threading.Thread(target=_loop, args=(stop,), name="danaco-cron", daemon=True)
         _STATE.update(thread=thread, stop=stop)
+        if not _STATE.get("atexit"):
+            atexit.register(actions.terminate_all)
+            _STATE["atexit"] = True
         thread.start()
         return True
 

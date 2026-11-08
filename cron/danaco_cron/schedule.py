@@ -64,7 +64,7 @@ class Schedule:
 def _number(token: str, names: dict[str, int], low: int, high: int) -> int:
     if token.lower() in names:
         value = names[token.lower()]
-    elif token.isdigit():
+    elif token.isascii() and token.isdigit():
         value = int(token)
     else:
         raise ScheduleError(f"Nieprawidłowa wartość pola cron: {token!r}.")
@@ -77,7 +77,7 @@ def _field(text: str, low: int, high: int, names: dict[str, int]) -> frozenset[i
     values: set[int] = set()
     for part in text.split(","):
         base, slash, step_text = part.partition("/")
-        if slash and not step_text.isdigit():
+        if slash and not (step_text.isascii() and step_text.isdigit()):
             raise ScheduleError(f"Nieprawidłowy krok: {part!r}.")
         step = int(step_text) if slash else 1
         if step < 1:
