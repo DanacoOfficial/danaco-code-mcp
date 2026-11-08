@@ -232,13 +232,20 @@ def resolve_cwd(mgr: shell_jobs.JobManager, requested: str, shell: str = shell_s
     return path
 
 
-def session_shell_cwd(mgr: shell_jobs.JobManager, shell: str) -> str:
+def recorded_shell_cwd(mgr: shell_jobs.JobManager, shell: str) -> str:
+    """Katalog zapisany w migawce powłoki `shell` (może być chroniony, jeśli polecenie wykonało `cd` do takiego katalogu)."""
     try:
         with open(os.path.join(session_pool(mgr).state_dir(shell), "cwd"), encoding="utf-8") as handle:
             value = handle.read()
     except OSError:
         return ""
     return value if value and os.path.isdir(value) else ""
+
+
+def session_shell_cwd(mgr: shell_jobs.JobManager, shell: str) -> str:
+    """Zapamiętany katalog powłoki `shell` bez katalogów chronionych (te nie są zapamiętywane)."""
+    value = recorded_shell_cwd(mgr, shell)
+    return "" if value and mcp_guard.is_protected(value) else value
 
 
 def regex_argument(arg: dict, name: str):
@@ -628,8 +635,7 @@ def session_failure(code: int, job: shell_jobs.Job) -> dict:
         exit_code = code - 1000
     ended = time.time()
     return {"exitCode": exit_code, "signal": signal_name, "timedOut": False, "stopped": stopped, "usage": {}, "ended": ended,
-            "durationMs": int((ended - job.started) * 1000),
-            "runnerError": "" if stopped else "Proces powłoki zakończył pracę w trakcie polecenia (exit, set -e albo sygnał)."}
+            "durationMs": int((ended - job.started) * 1000)}
 
 
 def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.ToolResult:
@@ -639,8 +645,11 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
     if request.restart:
         pool.reset(request.shell)
         notes.append(f"powłoka {request.shell} uruchomiona od nowa (restart=true)")
+    recorded = recorded_shell_cwd(mgr, request.shell)
+    session_cwd = session_shell_cwd(mgr, request.shell) or mgr.get_cwd(os.getcwd())
+    leave_protected = session_cwd if recorded and mcp_guard.is_protected(recorded) else ""  # katalog chroniony nie zostaje katalogiem sesji
     try:
-        shell, reason = pool.get(request.shell, child_environment, request.cwd)
+        shell, reason = pool.get(request.shell, child_environment, session_cwd)
     except (OSError, RuntimeError) as error:
         raise core.ToolError("unavailable", f"Nie udało się uruchomić powłoki sesji: {error}.", "Ponów wywołanie z restart=true.") from None
     if reason == "restored":
@@ -649,10 +658,11 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
         shell.acquire(min(30.0, float(request.timeout_s)))
     except shell_session.SessionBusy as error:
         busy = str(error) or "inne polecenie"
-        raise core.ToolError("busy", f"Powłoka {request.shell} wykonuje {busy}.",
+        raise core.ToolError("limit", f"Powłoka {request.shell} wykonuje {busy}.",
                              f"Poczekaj (Jobs action=status job_id={busy} wait_s=60), użyj innej powłoki (shell=\"druga\") "
                              "albo uruchom polecenie z background=true.") from None
     finished = threading.Event()
+    ended: list[int] = []  # niepusta, gdy proces powłoki zakończył pracę w trakcie polecenia (exit, set -e, sygnał, stop)
     try:
         job = mgr.begin_external(request.command, pid=shell.pid, cwd=request.cwd, env={}, timeout_s=request.timeout_s,
                                  stdin_text=request.stdin_text, stdin_file=request.stdin_file or None, merge_stderr=request.merge_stderr,
@@ -663,13 +673,16 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
         raise
 
     def on_done(code: int) -> None:
-        mgr.finish_external(job, session_failure(code, job) if code >= 1000 or code < 0 else None)
+        if code >= 1000 or code < 0:
+            ended.append(code)
+        mgr.finish_external(job, session_failure(code, job) if ended else None)
         shell.release()
         finished.set()
 
     one_off = request.cwd if request.one_off_cwd else ""
     try:
-        shell.run(job, one_off_cwd=one_off, one_off_env=request.extra_env, merge_stderr=request.merge_stderr, on_done=on_done)
+        shell.run(job, one_off_cwd=one_off, one_off_env=request.extra_env, merge_stderr=request.merge_stderr, on_done=on_done,
+                  start_cwd=leave_protected)
     except (OSError, ValueError) as error:
         mgr.finish_external(job, session_failure(1001, job))
         shell.release()
@@ -685,7 +698,7 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
         mgr.detach_external(job)
         return handed_off_result(mgr, job, request, "Bash")
     mgr.refresh(job)
-    if job.state in ("failed", "lost") and job.runner_error:
+    if ended:
         notes.append("powłoka zakończyła pracę; następne polecenie dostanie nową powłokę z migawki stanu sprzed tego polecenia")
     return finished_result(mgr, job, request, notes)
 
@@ -1116,9 +1129,9 @@ SHELL_PROPERTIES = {
     "label": {"type": "string", "maxLength": 80,
               "description": "Etykieta job widoczna na liście i w dzienniku. Domyślnie początek description."},
     "stdin_file": {"type": "string", "description": "Plik przekazany poleceniu na standardowe wejście. Domyślnie brak."},
-    "max_mem_mb": {"type": "integer", "minimum": 0, "description": "Limit pamięci wirtualnej polecenia w MB; 0 oznacza brak limitu. Domyślnie 0."},
-    "max_cpu_s": {"type": "integer", "minimum": 0, "description": "Limit CPU polecenia w sekundach; 0 oznacza brak limitu. Domyślnie 0."},
-    "nice": {"type": "integer", "minimum": 0, "maximum": 19, "description": "Obniżenie priorytetu polecenia (nice), 0–19. Domyślnie 0."},
+    "max_mem_mb": {"type": "integer", "minimum": 0, "description": "Limit pamięci wirtualnej zadania w tle w MB (tylko z background=true); 0 oznacza brak limitu. Domyślnie 0."},
+    "max_cpu_s": {"type": "integer", "minimum": 0, "description": "Limit CPU zadania w tle w sekundach (tylko z background=true); 0 oznacza brak limitu. Domyślnie 0."},
+    "nice": {"type": "integer", "minimum": 0, "maximum": 19, "description": "Obniżenie priorytetu zadania w tle (nice), 0–19, tylko z background=true. Domyślnie 0."},
     "progress_regex": {"type": "string", "maxLength": shell_jobs.PROGRESS_REGEX_MAX,
                        "description": "Wyrażenie regularne z grupą 1 liczbową, przykład: (\\d+)%; ostatnie trafienie w wyjściu daje procent postępu "
                                       "w powiadomieniu postępu i w wierszu stanu zadania. Domyślnie wartość DCC_TOOLS_SHELL_PROGRESS_REGEX (pusta = wyłączone)."},
