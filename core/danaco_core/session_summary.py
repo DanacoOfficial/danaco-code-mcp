@@ -8,7 +8,7 @@ szeregowany zamkiem `fcntl.flock` na pliku `session.json.lock` w katalogu sesji;
 i doczytuje tylko nowe bajty `activity.jsonl` (plik zmalał albo zmienił i-węzeł — liczy od nowa; pierwszy przebieg czyta najwyżej
 ostatnie 20 MB i przy większym pliku ustawia `partial`).
 
-Źródła stanu poza dziennikiem czytają funkcje `read_state` modułów `tasks_store`, `shell_jobs` i `agent_registry`. Moduł należy do rdzenia,
+Źródła stanu poza dziennikiem czytają funkcje `read_state` modułów `danaco_tasks.store`, `danaco_shell.jobs` i `danaco_agents.agent_registry`. Moduł należy do rdzenia,
 a kontrakt importów zabrania rdzeniowi importować moduły narzędzi, więc nazwy tych modułów są rozwiązywane dopiero w chwili odczytu
 (`_reader`); żaden import statyczny nie łączy rdzenia z narzędziami. Brak modułu albo błąd odczytu daje sekcję pustą (zera).
 
@@ -55,7 +55,7 @@ STATUS_COUNTERS = ("ok", "unchanged", "error", "denied", "limit", "exited", "sto
 COUNTER_KEYS = ("calls", *STATUS_COUNTERS, "masked", "truncated")
 TASK_KEYS = ("total", "open", "pending", "in_progress", "blocked", "ready", "done", "cancelled", "overdue")
 #: Moduły narzędzi czytane bez importu statycznego: sekcja -> nazwa modułu (kontrakt importów: rdzeń nie importuje narzędzi).
-READER_MODULES = {"tasks": "danaco_tasks.store", "jobs": "danaco_shell.jobs", "agents": "agent_registry"}  # programy nadpisują przez ProgramInfo.readers
+READER_MODULES = {"tasks": "danaco_tasks.store", "jobs": "danaco_shell.jobs", "agents": "danaco_agents.agent_registry"}  # programy nadpisują przez ProgramInfo.readers
 
 _SERVER = {"name": ""}
 _LOCK = threading.Lock()
@@ -105,19 +105,20 @@ def _setting(area: str, param: str) -> str:
 
 
 def tasks_state_path(session_name: str) -> str:
-    """Plik stanu zadań sesji (jak `danaco-tasks-mcp.store_path`)."""
+    """Plik stanu zadań sesji (jak `danaco_tasks.store.store_path`)."""
     explicit = _setting("TASKS", "DIR")
     if explicit:
         base = explicit
-    elif os.environ.get("DANACO_SESSION"):
-        base = os.path.join(os.environ["DANACO_SESSION"], "tasks")
+    elif os.environ.get("DANACO_SESSION", "").strip() and (mcp_environment.writable_session_dir()
+                                                         or not os.path.exists(os.environ["DANACO_SESSION"].strip())):
+        base = os.path.join(os.environ["DANACO_SESSION"].strip(), "tasks")
     else:
         base = os.path.join(mcp_environment.temp_dir(), "danaco-tools", "tasks")
     return os.path.join(base, session_name + ".json")
 
 
 def jobs_directory() -> str:
-    """Katalog zadań w tle (jak `danaco-shell-mcp.jobs_dir`)."""
+    """Katalog zadań w tle (jak `danaco_shell.tools.jobs_dir`)."""
     return _setting("SHELL", "JOBS_DIR") or os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "shell-jobs")
 
 
@@ -146,8 +147,9 @@ def _absorb(scan: dict[str, Any], event: dict[str, Any]) -> None:
     status = event.get("status")
     open_calls: dict[str, dict[str, Any]] = scan["open"]
     if status == "running":
-        key = str(event.get("corr") or event.get("ref") or f"seq-{event.get('seq')}")
-        open_calls[key] = event
+        keys = [str(k) for k in (event.get("corr"), event.get("ref")) if k] or [f"seq-{event.get('seq')}"]
+        for key in keys:  # zadanie w tle kończy zdarzenie z corr=ref=job-N: wpis musi być osiągalny po obu kluczach
+            open_calls[key] = event
         while len(open_calls) > RUNNING_KEEP:
             open_calls.pop(next(iter(open_calls)))
         return
@@ -159,9 +161,10 @@ def _absorb(scan: dict[str, Any], event: dict[str, Any]) -> None:
         counters["masked"] += 1
     if event.get("truncated"):
         counters["truncated"] += 1
-    for key in (event.get("corr"), event.get("ref")):
-        if key:
-            open_calls.pop(str(key), None)
+    ended = {str(k) for k in (event.get("corr"), event.get("ref")) if k}
+    for key, item in list(open_calls.items()):
+        if key in ended or {str(item.get("corr") or ""), str(item.get("ref") or "")} & ended:
+            open_calls.pop(key, None)
 
 
 def _scan_events(directory: str) -> dict[str, Any]:

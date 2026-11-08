@@ -33,7 +33,7 @@ WORK_KINDS = ("write", "exec", "net")
 CONFIG_PREFIXES = ("DCC_TOOLS_", "DANACO_CODE_CLI_TOOLS_")
 #: Wartości domyślne ustawień rdzenia używanych przez raport (obszar zadań: taskfiles.TASKS_SETTING_DEFAULTS).
 CORE_SETTING_DEFAULTS = {"REPORT_ENABLED": True, "REPORT_MAX_LINES": DEFAULT_MAX_LINES, "REPORT_AUTOSAVE": True, "ACTIVITY_LEVEL": "all"}
-PATH_SETTINGS = (("DCC_TOOLS_CORE_RESULTS_DIR", "$TMPDIR/danaco-tools/activity"), ("DCC_TOOLS_TASKS_DIR", "$DANACO_SESSION/tasks"),
+PATH_SETTINGS = (("DCC_TOOLS_CORE_RESULTS_DIR", "$TMPDIR/danaco-tools/activity"), ("DCC_TOOLS_TASKS_DIR", "$DANACO_SESSION/tasks (bez prawa zapisu: $TMPDIR/danaco-tools/tasks)"),
                  ("DCC_TOOLS_TASKS_NATIVE_DIR", "$CLAUDE_CONFIG_DIR/tasks"))
 HEAD_SETTINGS = ("DANACO_CODE_CLI_TOOLS_TASKS_ENABLED", "DANACO_CODE_CLI_TOOLS_CORE_ENABLED")
 

@@ -508,7 +508,17 @@ class SessionDirectoryCopyTests(ServerCase):
 
 class PreviewTests(ServerCase):
     def events(self) -> list[dict]:
-        return list(reversed(preview.latest("task")))
+        """Pełna historia zdarzeń `task` z dziennika podglądu (stan najnowszy `task.json` ma jeden wpis na zadanie)."""
+        path = os.path.join(preview.directory(), "events.jsonl")
+        if not os.path.isfile(path):
+            return []
+        with open(path, encoding="utf-8") as handle:
+            return [e for e in map(json.loads, handle) if e.get("kind") == "task"]
+
+    def test_latest_state_keeps_one_entry_per_task(self):
+        self.create("Jedno")
+        self.call("TaskUpdate", {"taskId": "1", "status": "completed"})
+        self.assertEqual([e["state"] for e in preview.latest("task") if e.get("task_ref") == "1"], ["ok"])
 
     def test_create_emits_one_event_per_created_task(self):
         self.call("TaskCreate", {"tasks": [{"subject": "A", "progress": 10}, {"subject": "B"}]})
@@ -716,3 +726,29 @@ class ProcessTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BoardFailureTests(ServerCase):
+    def test_unwritable_results_directory_keeps_change_and_warns(self):
+        results = self.root / "results"
+        results.mkdir(exist_ok=True)
+        os.chmod(results, 0o555)
+        try:
+            result = self.call("TaskCreate", {"subject": "Zapisane mimo tablicy"})
+            self.assertFalse(result.get("isError"), result)
+            self.assertIn("tablica", json.dumps(result, ensure_ascii=False))
+        finally:
+            os.chmod(results, 0o755)
+        self.assertIn("Zapisane mimo tablicy", self.text("TaskList", {}))
+
+    def test_unwritable_session_directory_falls_back_to_tmpdir(self):
+        os.environ.pop("DCC_TOOLS_TASKS_DIR", None)
+        session = self.root / "2026-11-08-sesstask"
+        session.mkdir()
+        os.chmod(session, 0o555)
+        try:
+            with mock.patch.dict(os.environ, {"DANACO_SESSION": str(session)}):
+                self.assertFalse(self.call("TaskCreate", {"subject": "Poza katalogiem sesji"}).get("isError"))
+                self.assertIn("Poza katalogiem sesji", self.text("TaskList", {}))
+        finally:
+            os.chmod(session, 0o755)

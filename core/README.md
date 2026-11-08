@@ -108,7 +108,7 @@ Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Prog
 - Moduły rdzenia importują się wyłącznie przez pakiet (`from danaco_core import ...`); cykle (`mcp_core` ↔ `activity`, `mcp_notify` ↔ `mcp_core`,
   `mcp_resources`) są rozwiązane importami w funkcjach, jak w źródle.
 - Rdzeń nie importuje modułów programów. Dwa miejsca ładują je leniwie po nazwie i znoszą ich brak:
-  `session_summary.READER_MODULES` (`tasks_store`, `shell_jobs`, `agent_registry` — funkcje `read_state`) i `mcp_resources` (`status_tool.render_markdown`
+  `session_summary.READER_MODULES` (`danaco_tasks.store`, `danaco_shell.jobs`, `danaco_agents.agent_registry` — funkcje `read_state`, nadpisywane przez `ProgramInfo.readers`) i `mcp_resources` (`danaco_session.status.render_markdown`
   dla widoku Markdown sesji). Układ nazw tych modułów w monorepo zostanie ustalony przy portach programów.
 - `mcp_guard` ładuje opcjonalnie `secrets_guard` z repozytorium konfiguracji (`config_root()`); bez niego działa polityka `fallback`.
 

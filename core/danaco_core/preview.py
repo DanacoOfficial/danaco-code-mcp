@@ -30,8 +30,8 @@ def enabled() -> bool:
 
 
 def directory(create: bool = False) -> str:
-    session = os.environ.get("DANACO_SESSION", "")
-    base = session if session and os.path.isdir(session) else results_output.session_dir(mcp_environment.session_id(), create=create)
+    session = mcp_environment.writable_session_dir()
+    base = session or results_output.session_dir(mcp_environment.session_id(), create=create)
     path = os.path.join(base, "preview")
     if create:
         os.makedirs(os.path.join(path, "diffs"), mode=0o770, exist_ok=True)
@@ -93,9 +93,9 @@ def _append(event: dict[str, Any]) -> None:
             os.close(fd)
         latest = os.path.join(root, f"{event['kind']}.json")
         items = _load(latest)
-        key = event.get("job") or event.get("target")
-        if event["kind"] == "process" and key:
-            items = [item for item in items if (item.get("job") or item.get("target")) != key]
+        key = event.get("job") or event.get("task_ref") or event.get("target")
+        if event["kind"] in ("process", "task", "agent", "vm") and key:
+            items = [item for item in items if (item.get("job") or item.get("task_ref") or item.get("target")) != key]
         items.insert(0, event)
         temp = f"{latest}.{os.getpid()}.tmp"
         with open(temp, "w", encoding="utf-8", errors="backslashreplace") as handle:
