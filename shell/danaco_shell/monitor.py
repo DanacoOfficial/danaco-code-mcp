@@ -1,0 +1,156 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Narzędzie Monitor: obserwacja strumieniowa wyjścia zadań w tle (jedno zadanie albo wszystkie działające) z filtrem wierszy.
+
+Kursor niesie przesunięcia stdout i stderr każdego obserwowanego zadania oraz zbiór zadań już zgłoszonych jako zakończone, więc kolejne
+wywołanie z `cursor` zwraca wyłącznie nowe wiersze i nowe zdarzenia końca. Podczas oczekiwania ostatni wiersz trafia do powiadomień postępu.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import re
+import time
+from typing import Any
+
+from danaco_core import mcp_core as core
+from danaco_core import mcp_guard
+from danaco_core import mcp_notify
+from danaco_shell import jobs as shell_jobs
+
+UNTIL = ("match", "exit", "timeout")
+READ_LIMIT = 256 * 1024
+POLL_S = 0.25
+
+
+def encode_cursor(state: dict[str, Any]) -> str:
+    return base64.urlsafe_b64encode(json.dumps(state, separators=(",", ":")).encode()).decode().rstrip("=")
+
+
+def decode_cursor(value: str) -> dict[str, Any]:
+    if not value:
+        return {"offsets": {}, "reported": []}
+    try:
+        data = json.loads(base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)))
+    except (ValueError, TypeError):
+        raise core.ArgumentError("Pole cursor nie pochodzi z wyniku Monitor.") from None
+    if not isinstance(data, dict):
+        raise core.ArgumentError("Pole cursor nie pochodzi z wyniku Monitor.")
+    return {"offsets": dict(data.get("offsets") or {}), "reported": list(data.get("reported") or [])}
+
+
+def read_new(path: str, offset: int, final: bool) -> tuple[list[str], int]:
+    """Nowe pełne wiersze pliku od `offset` (niepełny ostatni wiersz czeka, chyba że zadanie się zakończyło)."""
+    try:
+        with open(path, "rb") as handle:
+            handle.seek(offset)
+            data = handle.read(READ_LIMIT)
+    except OSError:
+        return [], offset
+    if not data:
+        return [], offset
+    cut = data.rfind(b"\n")
+    if cut < 0 and not final and len(data) < READ_LIMIT:
+        return [], offset
+    chunk = data if (final or cut < 0) else data[:cut + 1]
+    text = shell_jobs.clean_text(chunk.decode("utf-8", "replace"))
+    return [line for line in text.splitlines() if line.strip()], offset + len(chunk)
+
+
+def watched_jobs(mgr: shell_jobs.JobManager, job_id: str, offsets: dict[str, Any]) -> list[shell_jobs.Job]:
+    if job_id:
+        try:
+            return [mgr.get(job_id)]
+        except shell_jobs.JobNotFound:
+            raise core.ToolError("not_found", f"Zadanie {job_id} nie istnieje w tej sesji.", "Lista zadań: Jobs z action=list.") from None
+    jobs = mgr.list_jobs(background_only=True)
+    return [job for job in jobs if not job.finished or job.job_id in offsets]
+
+
+def collect(mgr: shell_jobs.JobManager, jobs: list[shell_jobs.Job], state: dict[str, Any], pattern: re.Pattern[str] | None,
+            limit: int) -> tuple[list[str], list[str]]:
+    lines: list[str] = []
+    events: list[str] = []
+    for job in jobs:
+        mgr.refresh(job)
+        out_offset, err_offset = state["offsets"].get(job.job_id, [0, 0])
+        paths = [(job.stdout_path, out_offset, "")]
+        if job.stderr_path != job.stdout_path:
+            paths.append((job.stderr_path, err_offset, "!"))
+        new_offsets = []
+        for path, offset, mark in paths:
+            found, offset = read_new(path, int(offset), job.finished)
+            new_offsets.append(offset)
+            for line in found:
+                if pattern is None or pattern.search(line):
+                    lines.append(f"{job.job_id}{mark} | {mcp_guard.mask(line)[:500]}")
+        state["offsets"][job.job_id] = (new_offsets + [err_offset])[:2]
+        if job.finished and job.job_id not in state["reported"]:
+            state["reported"].append(job.job_id)
+            code = "-" if job.exit_code is None else job.exit_code
+            events.append(f"{shell_jobs.STATE_LABELS.get(job.state, 'FAIL')} {job.job_id} {code} {job.age_s()}s"
+                          + (f" · {job.label}" if job.label else ""))
+    return lines[-limit:], events
+
+
+def run(mgr: shell_jobs.JobManager, arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+    job_id = core.text_argument(arg, "job_id", high=40)
+    source = core.text_argument(arg, "pattern", high=500)
+    try:
+        pattern = re.compile(source) if source else None
+    except re.error as error:
+        raise core.ToolError("invalid_argument", f"Pole pattern nie jest poprawnym wyrażeniem regularnym: {error}.",
+                             "Użyj składni Pythona (re).") from None
+    wait_s = core.integer_argument(arg, "wait_s", 30, 0, 120)
+    until = core.choice_argument(arg, "until", UNTIL, "match")
+    limit = core.integer_argument(arg, "max_lines", 50, 1, 500)
+    state = decode_cursor(ctx.cursor or "")
+    end = time.monotonic() + wait_s
+    lines: list[str] = []
+    events: list[str] = []
+    while True:
+        jobs = watched_jobs(mgr, job_id, state["offsets"])
+        found, ended = collect(mgr, jobs, state, pattern, limit)
+        lines = (lines + found)[-limit:]
+        events += ended
+        if found:
+            mcp_notify.progress(len(lines), None, found[-1][:200])
+        all_done = bool(jobs) and all(job.finished for job in jobs)
+        if until == "match" and (lines or events):
+            break
+        if until == "exit" and (all_done or not jobs):
+            break
+        if time.monotonic() >= end or not jobs:
+            break
+        time.sleep(POLL_S)
+    running = [job.job_id for job in jobs if not job.finished]
+    cursor = encode_cursor(state)
+    header = f"MONITOR {len(lines)}L {len(events)}E w toku: {', '.join(running) or 'brak'}"
+    body = "\n".join(events + lines)
+    data = {"lines": lines, "events": events, "running": running}
+    text = header + ("\n" + body if body else "") + f"\ncursor: {cursor}"
+    return core.ToolResult(data=data, text=text, confirm={"quiet": header, "compact": text}, next_cursor=cursor,
+                           target=job_id or "wszystkie", allow_save=False)
+
+
+TEXT = """Obserwuje na żywo wyjście zadań w tle (jedno zadanie albo wszystkie działające) i zwraca nowe wiersze oraz zdarzenia końca zadań.
+
+# Instrukcje
+- Bez job_id obserwuje wszystkie działające zadania w tle sesji; wiersze mają przedrostek job-N (job-N! oznacza stderr).
+- pattern zawęża wynik do pasujących wierszy (wyrażenie regularne Pythona); zdarzenia końca (DONE, FAIL, STOP) przychodzą zawsze.
+- until: match (domyślnie) wraca po pierwszych nowych wierszach lub zdarzeniu, exit czeka na koniec wszystkich obserwowanych zadań, timeout czeka pełne wait_s.
+- cursor z wyniku (pole next_cursor) przy kolejnym wywołaniu zwraca tylko nowe wiersze i nowe zdarzenia.
+- Podczas oczekiwania ostatni wiersz trafia do powiadomień postępu klienta.
+
+NIE należy używać do uruchamiania poleceń; służy do tego Bash. NIE należy używać do zatrzymania zadania; służy do tego Jobs action=stop.
+
+Przykład: job_id „job-4”, pattern „error|FAILED|passed”, wait_s 60; kolejne wywołanie z cursor z poprzedniego wyniku."""
+
+PROPERTIES = {
+    "job_id": {"type": "string", "description": "Zadanie w formacie job-N. Domyślnie wszystkie działające zadania w tle sesji."},
+    "pattern": {"type": "string", "maxLength": 500, "description": "Wyrażenie regularne filtrujące wiersze. Domyślnie wszystkie wiersze."},
+    "wait_s": {"type": "integer", "minimum": 0, "maximum": 120, "description": "Najdłuższe oczekiwanie w sekundach. Domyślnie 30."},
+    "until": {"type": "string", "enum": list(UNTIL), "description": "Warunek powrotu: match, exit albo timeout. Domyślnie match."},
+    "max_lines": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Najwyższa liczba zwracanych wierszy (ostatnie). Domyślnie 50."},
+}
+RESULT = {"lines": {"type": "array", "items": {"type": "string"}}, "events": {"type": "array", "items": {"type": "string"}},
+          "running": {"type": "array", "items": {"type": "string"}}}
