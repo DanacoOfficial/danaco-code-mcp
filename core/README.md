@@ -122,3 +122,16 @@ Testy wewnętrzne rdzenia: `test_activity`, `test_cache`, `test_mcp_core`, `test
 Testy rdzenia, które uruchamiają serwery programów (`test_logging_notify`, `test_progress_notifications`, `test_resources`,
 `test_result_links`, `test_session_summary`, `test_output_masking`, `test_guard_mask_independent`, `test_clean_output`, `test_server`,
 `test_tool_contract`, `test_markings`) wracają razem z portami odpowiednich programów.
+
+## core v1 (2026-11-08)
+
+`CORE_VERSION = "1"`, wykaz `API_V1` = `API_V0` + moduły:
+
+| Moduł | Rola |
+|---|---|
+| `naming` | reguły nazw (taksonomia B): `build_name`, `family`, `check`/`require` (kolizje, rodziny, lista bare), `legacy_short` dla macierzy pól wspólnych |
+| `registry` | `ProgramInfo`, rejestr programów, `AggregateServer` (jeden serwer `Danaco`, routing `tools/call` do serwera programu) |
+| `preview` | kanał podglądu operatora (C.0): `emit`, `store_diff`, `latest`, zasób `danaco://session/preview` |
+| `assignment` | przydział programów profilu (wspólny dla `programs` i `vm`) |
+
+Kontrakt programu: `docs/kontrakty/program-v1.md`.

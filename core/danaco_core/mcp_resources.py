@@ -616,8 +616,9 @@ def _read_status(uri: str, params: dict[str, str]) -> ReadResult:
     """Stan sesji z `session_summary.build()` w renderze Markdown `status_tool.render_markdown` (PW-50/PW-56); gdy modułu renderu nie da się
     załadować, treść `session.json` w bloku kodu."""
     document = mcp_core.session_summary.build(_session_dir())
+    from danaco_core import registry
     try:
-        renderer = importlib.import_module("status_tool").render_markdown
+        renderer = importlib.import_module(registry.status_renderer() or "status_tool").render_markdown
     except ImportError:
         renderer = None
     if renderer is not None:

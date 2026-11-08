@@ -1,1 +1,39 @@
-"""Kontrola unikalności i reguł nazw narzędzi wg taksonomii (rozdział B)."""
+#!/usr/bin/env python3
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Kontrola reguł i unikalności nazw narzędzi serwera Danaco (taksonomia B.5) bez uruchamiania pętli stdio.
+
+Użycie: `python3 build/naming_check.py [--list] [--json]`. Kod wyjścia 0 = nazwy poprawne, 1 = naruszenia (wypisane na stderr).
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import danaco_mcp  # noqa: E402
+
+
+def main(argv: list[str]) -> int:
+    danaco_mcp.setup_path()
+    danaco_mcp.load_programs()
+    from danaco_core import naming, registry
+    by_program = registry.names_by_program()
+    found = naming.check(by_program)
+    if "--json" in argv:
+        print(json.dumps(by_program, ensure_ascii=False, indent=1))
+    elif "--list" in argv:
+        for program, names in by_program.items():
+            for name in names:
+                print(f"{program}\t{naming.full_name(name)}")
+    total = sum(len(names) for names in by_program.values())
+    if found:
+        print("\n".join(found), file=sys.stderr)
+        return 1
+    print(f"OK: {total} narzędzi w {len(by_program)} programach, nazwy zgodne z regułami B.", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

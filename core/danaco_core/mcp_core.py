@@ -752,7 +752,9 @@ def schema_level() -> str:
 
 
 def short_name(name: str) -> str:
-    return name.removeprefix("danaco_")
+    """Klucz macierzy pól wspólnych: nazwa źródłowa bez `danaco_` albo odwzorowanie nazwy po zbudowaniu (`naming.LEGACY_SHORT`)."""
+    from danaco_core import naming
+    return naming.legacy_short(name)
 
 
 @dataclasses.dataclass
