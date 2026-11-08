@@ -17,17 +17,17 @@ PROGRAM_MODULES = {"files_ops", "files_state", "shell_jobs", "tasks_store", "tas
 
 class ApiV0Tests(unittest.TestCase):
     def test_every_frozen_name_exists(self) -> None:
-        for module_name, names in danaco_core.API_V0.items():
+        for module_name, names in danaco_core.API_V1.items():
             module = importlib.import_module(f"danaco_core.{module_name}")
             for name in names:
                 with self.subTest(module=module_name, name=name):
                     self.assertTrue(hasattr(module, name))
 
     def test_version(self) -> None:
-        self.assertEqual(danaco_core.CORE_VERSION, "0")
+        self.assertEqual(danaco_core.CORE_VERSION, "1")
 
     def test_core_does_not_import_program_modules_eagerly(self) -> None:
-        for module_name in danaco_core.API_V0:
+        for module_name in danaco_core.API_V1:
             importlib.import_module(f"danaco_core.{module_name}")
         self.assertEqual(PROGRAM_MODULES & set(sys.modules), set())
 

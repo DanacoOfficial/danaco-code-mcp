@@ -1,12 +1,12 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Wspólny rdzeń narzędzi MCP Danaco (core v0).
+"""Wspólny rdzeń narzędzi MCP Danaco (core v1).
 
 Pakiet nie importuje podmodułów przy imporcie (moduły rdzenia wzajemnie się wołają, część importów jest leniwa).
 `API_V0` to zamrożony wykaz publicznych nazw; zmiana wymaga nowej wersji (`CORE_VERSION`) i aktualizacji README rdzenia.
 """
 from __future__ import annotations
 
-CORE_VERSION = "0"
+CORE_VERSION = "1"
 
 API_V0: dict[str, tuple[str, ...]] = {
     "mcp_core": (
@@ -46,4 +46,15 @@ API_V0: dict[str, tuple[str, ...]] = {
         "SaveError", "save_text", "resolve_save_target", "save_roots", "results_dir", "session_dir", "safe_session", "size_text",
     ),
     "session_summary": ("build", "refresh", "flush", "set_server", "enabled"),
+}
+
+#: core v1 = API_V0 + agregacja programów (`registry`), reguły nazw (`naming`) i kanał podglądu operatora (`preview`).
+API_V1: dict[str, tuple[str, ...]] = {
+    **API_V0,
+    "naming": ("SERVER_NAME", "PREFIX", "FAMILIES", "BARE", "NamingError", "build_name", "full_name", "family", "legacy_short",
+               "problems", "check", "require"),
+    "registry": ("ProgramInfo", "AggregateServer", "register", "programs", "readers", "status_renderer", "names_by_program", "owner",
+                 "dump_tools_list"),
+    "assignment": ("Assignment", "fold", "category_key", "load", "from_environment", "signature", "changed_since"),
+    "preview": ("KINDS", "STATES", "URI", "enabled", "directory", "emit", "store_diff", "latest", "render_markdown", "register_resource"),
 }

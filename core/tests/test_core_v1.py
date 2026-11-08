@@ -1,0 +1,115 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""core v1: reguły nazw, serwer zagregowany (routing tools/call, tools/list, kontrola kolizji) i kanał podglądu."""
+from __future__ import annotations
+
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from danaco_core import mcp_core, naming, preview, registry
+
+
+class NamingTests(unittest.TestCase):
+    def test_build_name(self) -> None:
+        self.assertEqual(naming.build_name("Agent Start"), "AgentStart")
+        self.assertEqual(naming.build_name("Programs 3d"), "Programs3d")
+        self.assertEqual(naming.build_name("Read"), "Read")
+
+    def test_rules(self) -> None:
+        self.assertEqual(naming.problems("Bash"), [])
+        self.assertEqual(naming.problems("VmWindowsExec"), [])
+        self.assertEqual(naming.problems("Programs3d"), [])
+        self.assertTrue(naming.problems("danaco_shell"))
+        self.assertTrue(naming.problems("Shell"))
+        self.assertTrue(naming.problems("ProgramsDanaco"))
+        self.assertTrue(naming.problems("Searcher"))
+
+    def test_collision(self) -> None:
+        found = naming.check({"a": ["Read"], "b": ["Read"]})
+        self.assertTrue(any("kolizja" in item for item in found))
+        with self.assertRaises(naming.NamingError):
+            naming.require({"a": ["Read"], "b": ["Read"]})
+
+    def test_legacy_short_keeps_common_fields(self) -> None:
+        self.assertEqual(mcp_core.short_name("Bash"), "shell")
+        self.assertEqual(mcp_core.short_name("danaco_read"), "read")
+        self.assertEqual(mcp_core.short_name("SearchContent"), "grep")
+
+
+def _spec(name: str, reply: str) -> mcp_core.ToolSpec:
+    return mcp_core.ToolSpec(name=name, handler=lambda arg, ctx: mcp_core.ToolResult(text=reply), title=name, description=f"{name}.",
+                             properties={})
+
+
+class AggregateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.saved = list(registry._PROGRAMS)
+        registry._PROGRAMS.clear()
+        self.messages: list[dict] = []
+        emit = self.messages.append
+        one = mcp_core.Server("one", "1", lambda: {"Read": _spec("Read", "z-one")}, "Instrukcja one.", emit=emit)
+        two = mcp_core.Server("two", "1", lambda: {"Bash": _spec("Bash", "z-two")}, "Instrukcja two.", emit=emit)
+        registry.register(registry.ProgramInfo("one", "Program One", one))
+        registry.register(registry.ProgramInfo("two", "Program Two", two))
+        self.server = registry.AggregateServer("9", "Wstęp.")
+        self.server._emit = emit
+
+    def tearDown(self) -> None:
+        registry._PROGRAMS[:] = self.saved
+
+    def test_tools_list_merges_programs(self) -> None:
+        names = [tool["name"] for tool in self.server.tools_list()]
+        self.assertEqual(names, ["Read", "Bash"])
+
+    def test_call_routed_to_owner(self) -> None:
+        self.server.handle({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "Bash", "arguments": {}}}, sync=True)
+        reply = [m for m in self.messages if m.get("id") == 7][0]
+        self.assertIn("z-two", json.dumps(reply, ensure_ascii=False))
+
+    def test_initialize_merges_instructions(self) -> None:
+        self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        result = [m for m in self.messages if m.get("id") == 1][0]["result"]
+        self.assertEqual(result["serverInfo"]["name"], "Danaco")
+        self.assertIn("## Program Two", result["instructions"])
+
+    def test_collision_refused(self) -> None:
+        three = mcp_core.Server("three", "1", lambda: {"Read": _spec("Read", "x")}, "")
+        registry.register(registry.ProgramInfo("three", "Three", three))
+        with self.assertRaises(naming.NamingError):
+            self.server.tools_list()
+
+    def test_disabled_program_removed(self) -> None:
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_TWO_ENABLED": "0"}):
+            self.assertEqual([t["name"] for t in self.server.tools_list()], ["Read"])
+
+
+class PreviewTests(unittest.TestCase):
+    def test_emit_and_render(self) -> None:
+        with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
+            diff = preview.store_diff("/tmp/a.py", "--- a\n+++ b\n@@\n-x\n+y\n")
+            self.assertTrue(os.path.isfile(diff))
+            preview.emit("change", "Edit", target="/tmp/a.py", summary="+1 -1", diff_ref=diff)
+            preview.emit("process", "Bash", state="running", target="sleep 5", job="job-1")
+            preview.emit("process", "Bash", state="ok", target="sleep 5", job="job-1", exit_code=0)
+            self.assertEqual(len(preview.latest("process")), 1)
+            self.assertEqual(preview.latest("process")[0]["state"], "ok")
+            text = preview.render_markdown()
+            self.assertIn("Zmiany plików", text)
+            self.assertIn("[diff]", text)
+            with open(os.path.join(session, "preview", "events.jsonl"), encoding="utf-8") as handle:
+                self.assertEqual(len(handle.readlines()), 3)
+
+    def test_unknown_kind_ignored(self) -> None:
+        self.assertIsNone(preview.emit("nonsense", "Bash"))
+
+
+if __name__ == "__main__":
+    unittest.main()
