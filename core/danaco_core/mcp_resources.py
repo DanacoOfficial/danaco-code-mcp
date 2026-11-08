@@ -187,6 +187,7 @@ def list_resources() -> list[dict[str, Any]]:
             result.append(entry)
     if len(result) > LIST_LIMIT:
         result = result[:LIST_LIMIT]
+        result[-1] = dict(result[-1], description=str(result[-1].get("description", "")) + LIST_NOTE)
     return result
 
 

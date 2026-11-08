@@ -107,12 +107,29 @@ class AggregateServer(mcp_core.Server):
     def check_names(self) -> None:
         naming.require(names_by_program())
 
+    def accepted_names(self) -> dict[str, set[str]]:
+        """Nazwy wystawiane przez każdy program po kontroli w trakcie pracy: nazwa naruszająca reguły albo powtórzona w późniejszym
+        programie jest pomijana i zgłaszana na stderr (przy starcie `check_names` odmawia startu); serwer nie kończy pracy."""
+        accepted: dict[str, set[str]] = {}
+        seen: set[str] = set()
+        for program in programs():
+            keep: set[str] = set()
+            for name in program.tool_names():
+                problems = naming.problems(name) + ([f"{name}: kolizja nazw (program {program.key})"] if name in seen else [])
+                if problems:
+                    _report_once("; ".join(problems))
+                    continue
+                seen.add(name)
+                keep.add(name)
+            accepted[program.key] = keep
+        return accepted
+
     def tool_names(self) -> list[str]:
-        return [name for program in programs() for name in program.tool_names()]
+        return [name for names in self.accepted_names().values() for name in sorted(names)]
 
     def tools_list(self) -> list[dict[str, Any]]:
-        self.check_names()
-        return [tool for program in programs() for tool in program.server.tools_list()]
+        accepted = self.accepted_names()
+        return [tool for program in programs() for tool in program.server.tools_list() if tool.get("name") in accepted.get(program.key, ())]
 
     def _initialize(self, id_: Any, params: dict[str, Any]) -> None:
         version = params.get("protocolVersion") or "2025-06-18"
@@ -128,23 +145,36 @@ class AggregateServer(mcp_core.Server):
         self.respond(id_, {"protocolVersion": version, "capabilities": capabilities,
                            "serverInfo": {"name": self.name, "version": self.version}, "instructions": self._merged_instructions()})
 
-    def handle(self, message: dict[str, Any], sync: bool = False) -> None:
+    def _dispatch(self, message: dict[str, Any], sync: bool = False) -> None:
         method, id_ = message.get("method"), message.get("id")
         if id_ is not None and method == "tools/call":
             params = message.get("params") or {}
-            target = owner(str(params.get("name", ""))) if isinstance(params, dict) else None
+            name = str(params.get("name", "")) if isinstance(params, dict) else ""
+            target = self._owner(name)
+            if target is None and name:
+                _reload_programs()  # nowa kategoria po zmianie przydziału: przeładowanie przed odpowiedzią „nieznane narzędzie”
+                target = self._owner(name)
             if target is not None:
                 target.server.handle(message, sync)
                 return
-        if id_ is not None and method == "logging/setLevel":
-            for program in programs():
-                program.server.log_level = (message.get("params") or {}).get("level")
         if id_ is not None and isinstance(method, str) and method not in RESOURCE_METHODS:
             for program in programs():
                 if method in program.methods:
                     program.server.handle(message, sync)
                     return
         super().handle(message, sync)
+
+    def _owner(self, name: str) -> ProgramInfo | None:
+        accepted = self.accepted_names()
+        return next((program for program in programs() if name in accepted.get(program.key, ())), None)
+
+    def handle(self, message: dict[str, Any], sync: bool = False) -> None:
+        try:
+            self._dispatch(message, sync)
+        except Exception as error:  # noqa: BLE001 — błąd obsługi jednego komunikatu nie kończy procesu serwera
+            print(f"Danaco: błąd obsługi {message.get('method')}: {error.__class__.__name__}: {error}", file=sys.stderr)
+            if message.get("id") is not None:
+                self.respond(message.get("id"), error={"code": -32603, "message": f"ERR internal: {error.__class__.__name__}"})
 
     def serve(self) -> None:
         mcp_environment.restart_with_allowed_environment()
@@ -160,6 +190,26 @@ class AggregateServer(mcp_core.Server):
         preview.register_resource()
         self.check_names()
         super().serve()
+
+
+_REPORTED: set[str] = set()
+
+
+def _report_once(text: str) -> None:
+    if text not in _REPORTED:
+        _REPORTED.add(text)
+        print(f"Danaco: pominięto narzędzie: {text}", file=sys.stderr)
+
+
+def _reload_programs() -> None:
+    """Przeładowanie stanu programów zależnego od plików (np. przydział programów), gdy serwer programu to obsługuje."""
+    for program in programs():
+        reload = getattr(program.server, "reload_assignment", None)
+        if callable(reload):
+            try:
+                reload()
+            except Exception:  # noqa: BLE001 — przeładowanie jest próbą; błąd zostawia dotychczasowy stan
+                pass
 
 
 def _install_session_hooks() -> None:

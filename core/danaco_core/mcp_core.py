@@ -365,7 +365,7 @@ def _resource_registered(uri: str) -> bool:
     """Czy ten proces obsługuje `uri` w `resources/read`, wg rejestru modułu `mcp_resources` (`is_registered(uri)`; moduł zwraca fałsz przy
     wyłączonych zasobach, a ustawienie zasobów należy do niego). Bez modułu (zasoby niewdrożone) żaden adres `danaco://` nie jest obsługiwany,
     więc odnośniki są adresami `file://`."""
-    registry = sys.modules.get("mcp_resources")
+    registry = sys.modules.get("danaco_core.mcp_resources") or sys.modules.get("mcp_resources")
     if registry is None:
         try:
             registry = importlib.import_module("danaco_core.mcp_resources")
@@ -1654,7 +1654,7 @@ class Server:
         """Po końcu wejścia czeka na trwające wywołania nie dłużej niż `SHUTDOWN_GRACE_S`; zawieszone kończy razem z procesem.
 
         Wątki demoniczne giną z procesem, więc odpowiedzi trwających wywołań nie są gubione, o ile mieszczą się w czasie."""
-        registry = sys.modules.get("mcp_resources")
+        registry = sys.modules.get("danaco_core.mcp_resources") or sys.modules.get("mcp_resources")
         if registry is not None:
             registry.close()  # po zamknięciu wejścia nie wychodzą już powiadomienia o zasobach
         deadline = time.monotonic() + SHUTDOWN_GRACE_S
