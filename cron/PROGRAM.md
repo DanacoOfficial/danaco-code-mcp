@@ -12,6 +12,14 @@ Klucz: `cron` · pakiet: `danaco_cron` · tytuł: Danaco Cron · obszar ustawie�
 
 Uruchomienia zadań zgłasza wykonawca harmonogramu jako zdarzenia `process` pod nazwą pomocniczą `CronRun` (rodzina `Cron`); nie jest to narzędzie MCP.
 
+## Bezpieczeństwo poleceń
+
+- `command` wymaga `confirm_command=true`: polecenie crona nie przechodzi przez hooki PreToolUse w chwili wykonania (hooki oceniają je raz, przy CronCreate), a zadanie działa także po zmianie stanu blokad sesji. Przy każdym uruchomieniu `cwd` jest sprawdzany ponownie, a w audycie zapisywany jest skrót polecenia.
+- Limit czasu uruchomienia (`timeout_s`): po przekroczeniu grupa procesów dostaje SIGTERM, po 3 s SIGKILL.
+- Blokada nakładania: `flock` na pliku `cron/<id>.run.lock` trzymany do końca polecenia; termin, którego poprzednie uruchomienie trwa (także w innym procesie tej samej sesji), jest pomijany bez zużycia `max_runs`.
+- CronDelete i koniec procesu serwera (`atexit`) kończą grupy procesów poleceń. Po zabiciu serwera sygnałem SIGKILL procesy nie są kończone.
+- Terminy spóźnione o ponad 120 s (np. po przerwie serwera) są pomijane, nie nadrabiane. Uszkodzony `jobs.json` jest odkładany jako `jobs.json.corrupt-<czas>`, a wywołanie kończy się błędem. Pliki logów i magazynu mają prawa 0600.
+
 ## Zdarzenia podglądu
 
 | Rodzaj | Kiedy | Pola |
@@ -26,6 +34,7 @@ Uruchomienia zadań zgłasza wykonawca harmonogramu jako zdarzenia `process` pod
 | `DANACO_CODE_CLI_TOOLS_CRON_ENABLED` | włączenie programu | 1 |
 | `DANACO_CODE_CLI_TOOLS_CRON_MAX_JOBS` | limit aktywnych zadań | 50 |
 | `DANACO_CODE_CLI_TOOLS_CRON_TICK_S` | okres obiegu wykonawcy w sekundach | 1 |
+| `DANACO_CODE_CLI_TOOLS_CRON_TIMEOUT_S` | domyślny limit czasu jednego uruchomienia polecenia (sekundy, do 86400); pole `timeout_s` zadania ma pierwszeństwo | 900 |
 | `DANACO_SESSION` | katalog sesji (magazyn w `cron/`, skrzynka `inbox.jsonl`); bez niej katalog wyników sesji rdzenia | — |
 
 ## Testy

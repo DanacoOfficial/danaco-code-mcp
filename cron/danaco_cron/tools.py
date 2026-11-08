@@ -7,7 +7,7 @@ from typing import Any
 from danaco_core import mcp_core as core
 from danaco_core import preview
 
-from danaco_cron import jobs, store
+from danaco_cron import actions, jobs, store
 
 CREATE, LIST, DELETE = "CronCreate", "CronList", "CronDelete"
 COMMON = ["verbosity", "fields", "format", "meta"]
@@ -24,11 +24,14 @@ CREATE_DESCRIPTION = """Tworzy zadanie cykliczne: harmonogram (wyrażenie cron a
 - Akcja to dokładnie jedno z pól: command (polecenie bash w odłączonym procesie, wyjście w pliku w katalogu cron/output sesji) albo message (komunikat dopisywany do pliku inbox.jsonl w katalogu sesji).
 - Zadanie nie uruchamia agentów AI. Wynik polecenia odczytuje się narzędziem Read z pliku wskazanego w podglądzie, a stan procesu pokazuje podgląd operatora.
 - max_runs kończy zadanie po zadanej liczbie uruchomień (stan completed); expires (czas względny, np. 2h, albo data ISO 8601) kończy je w zadanym terminie (stan expired).
-- Zadania są trwałe (magazyn JSON sesji) i wykonywane tylko, gdy serwer Danaco działa; ominięte terminy nie są nadrabiane. Limit aktywnych zadań wynosi 50.
+- Polecenie (command) wymaga jawnej zgody: confirm_command=true. Polecenie crona NIE przechodzi przez hooki PreToolUse w chwili wykonania (były stosowane tylko przy CronCreate), a wykonuje się cyklicznie także po zmianie stanu blokad sesji.
+- Polecenie ma limit czasu (timeout_s, domyślnie 900 s; zmienna DANACO_CODE_CLI_TOOLS_CRON_TIMEOUT_S); po jego przekroczeniu grupa procesów jest kończona. Gdy poprzednie uruchomienie zadania jeszcze trwa, nowy termin jest pomijany.
+- Procesy poleceń kończą się razem z serwerem Danaco i po CronDelete (cała grupa procesów).
+- Zadania są trwałe (magazyn JSON sesji) i wykonywane tylko, gdy serwer Danaco działa; ominięte terminy (spóźnione o ponad 2 minuty) nie są nadrabiane. Czasy next_run i last_run są lokalnym czasem serwera, bez przesunięcia strefy. Limit aktywnych zadań wynosi 50.
 
 NIE należy używać do jednorazowego polecenia ani do jego obserwacji; służą do tego Bash i Jobs. Listę zadań zwraca CronList, usuwa CronDelete.
 
-Przykład: schedule „every 10m”, command „df -h > /tmp/dysk.txt”, max_runs 6."""
+Przykład: schedule „every 10m”, command „df -h > /tmp/dysk.txt”, confirm_command true, max_runs 6."""
 LIST_DESCRIPTION = """Zwraca wykaz zadań cyklicznych sesji: identyfikator, harmonogram, akcję, następne i ostatnie uruchomienie, licznik i stan.
 
 # Instrukcje
@@ -38,15 +41,23 @@ LIST_DESCRIPTION = """Zwraca wykaz zadań cyklicznych sesji: identyfikator, harm
 NIE należy używać do tworzenia ani usuwania zadań; służą do tego CronCreate i CronDelete.
 
 Przykład: state „active”."""
-DELETE_DESCRIPTION = """Usuwa zadanie cykliczne po identyfikatorze; kolejne terminy nie są uruchamiane, a już działający proces nie jest przerywany.
+DELETE_DESCRIPTION = """Usuwa zadanie cykliczne po identyfikatorze; kolejne terminy nie są uruchamiane, a działający proces zadania jest kończony (cała grupa procesów).
 
 # Instrukcje
 - id pochodzi z wyniku CronCreate albo z CronList (np. cron-3).
-- Proces uruchomiony wcześniej kończy się samodzielnie; zatrzymuje go Jobs albo polecenie kill w Bash.
+- Proces uruchomiony wcześniej dostaje SIGTERM, a po 3 s SIGKILL.
 
 NIE należy używać do wstrzymania zadania na pewien czas; służy do tego ponowne utworzenie przez CronCreate z expires.
 
 Przykład: id „cron-3”."""
+
+
+def _emit(*args: Any, **fields: Any) -> None:
+    """Zdarzenie podglądu operatora; wyjątek podglądu nie zmienia wyniku narzędzia."""
+    try:
+        preview.emit(*args, **fields)
+    except Exception:  # noqa: BLE001 — podgląd jest dodatkiem; jego błąd nie może zmienić udanej operacji w błąd
+        pass
 
 
 def _view(job: dict[str, Any]) -> dict[str, Any]:
@@ -66,10 +77,10 @@ def _row(job: dict[str, Any]) -> str:
 def create_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     try:
         job = jobs.create({**arg, "max_runs": arg.get("max_runs")})
-    except jobs.JobError as error:
-        raise core.ToolError(error.code, str(error)) from None
+    except (jobs.JobError, store.StoreError) as error:
+        raise core.ToolError(getattr(error, "code", "unavailable"), str(error)) from None
     view = _view(job)
-    preview.emit("task", CREATE, "ok", job["id"], f"Cron {job['id']} utworzono: {job['schedule']}", state_job=job["state"],
+    _emit("task", CREATE, "ok", job["id"], f"Cron {job['id']} utworzono: {job['schedule']}", state_job=job["state"],
                  next_run=job["next_run"])
     return core.ToolResult(data={"job": view, **view}, text=_row(job), digest=f"Utworzono zadanie cykliczne {job['id']} ({job['schedule']}).",
                            confirm={"quiet": f"OK {job['id']}", "compact": f"OK {job['id']}"}, target=job["id"], allow_save=False)
@@ -77,7 +88,10 @@ def create_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
 
 def list_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     state = core.choice_argument(arg, "state", STATES, "all")
-    found = jobs.list_jobs(state)
+    try:
+        found = jobs.list_jobs(state)
+    except store.StoreError as error:
+        raise core.ToolError("unavailable", str(error)) from None
     views = [_view(job) for job in found]
     text = "\n".join(_row(job) for job in found) if found else "Brak zadań cyklicznych."
     return core.ToolResult(data={"jobs": views, "count": len(views)}, text=text, digest=f"Zadań cyklicznych: {len(views)}.",
@@ -88,9 +102,9 @@ def delete_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     job_id = core.text_argument(arg, "id", required=True, high=64)
     try:
         job = jobs.delete(job_id)
-    except jobs.JobError as error:
-        raise core.ToolError(error.code, str(error)) from None
-    preview.emit("task", DELETE, "stopped", job["id"], f"Cron {job['id']} usunięto", state_job="deleted")
+    except (jobs.JobError, store.StoreError) as error:
+        raise core.ToolError(getattr(error, "code", "unavailable"), str(error)) from None
+    _emit("task", DELETE, "stopped", job["id"], f"Cron {job['id']} usunięto", state_job="deleted")
     return core.ToolResult(data={"id": job["id"], "deleted": True}, text=f"usunięto {job['id']}",
                            digest=f"Usunięto zadanie cykliczne {job['id']}.", confirm={"quiet": f"OK {job['id']}", "compact": f"OK {job['id']}"},
                            target=job["id"], allow_save=False)
@@ -101,6 +115,8 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
         "schedule": {"type": "string", "description": "Wyrażenie cron z pięcioma polami albo interwał (every 10m, 30s, 2h, 1d). Domyślnie brak (wymagane)."},
         "command": {"type": "string", "description": "Polecenie bash uruchamiane w tle; wyklucza message. Domyślnie brak."},
         "message": {"type": "string", "description": "Komunikat dopisywany do inbox.jsonl sesji; wyklucza command. Domyślnie brak."},
+        "confirm_command": {"type": "boolean", "description": "Jawna zgoda na polecenie bash wykonywane cyklicznie bez hooków w chwili wykonania (wymagana z command). Domyślnie false."},
+        "timeout_s": {"type": "integer", "minimum": 1, "maximum": actions.MAX_TIMEOUT_S, "description": "Limit czasu jednego uruchomienia polecenia w sekundach. Domyślnie 900."},
         "cwd": {"type": "string", "description": "Katalog roboczy polecenia (sprawdzany polityką ścieżek). Domyślnie katalog serwera."},
         "max_runs": {"type": "integer", "minimum": 1, "maximum": jobs.MAX_RUNS_LIMIT,
                      "description": "Liczba uruchomień, po której zadanie się kończy. Domyślnie bez limitu."},
