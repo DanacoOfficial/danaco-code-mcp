@@ -1096,7 +1096,7 @@ class ProgramsServer(core.Server):
     def reload_assignment(self) -> bool:
         """Wczytuje przydział ponownie po zmianie pliku DANACO_ASSIGNMENT i zgłasza zmianę list; zwraca, czy przeładowano."""
         global ASSIGNMENT, ASSIGNMENT_STAT
-        if not assignment.changed_since(ASSIGNMENT_STAT):
+        if not reload_enabled() or not assignment.changed_since(ASSIGNMENT_STAT):  # także przy wywołaniu z agregatu
             return False
         with INDEX_LOCK:
             ASSIGNMENT_STAT = assignment.signature()
