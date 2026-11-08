@@ -30,13 +30,22 @@ class StoreTests(helpers.SessionCase):
         self.assertEqual([job["id"] for job in store.snapshot()], ["cron-1"])
         self.assertTrue(os.path.isfile(os.path.join(self.session, "cron", "jobs.json")))
 
-    def test_corrupted_file_is_ignored(self) -> None:
+    def test_corrupted_file_is_quarantined(self) -> None:
         os.makedirs(os.path.join(self.session, "cron"))
-        with open(os.path.join(self.session, "cron", "jobs.json"), "w", encoding="utf-8") as handle:
-            handle.write("{niepoprawny")
-        self.assertEqual(store.snapshot(), [])
-        with open(os.path.join(self.session, "cron", "jobs.json"), "w", encoding="utf-8") as handle:
-            handle.write("[1]")
+        for content in ("{niepoprawny", "[1]"):
+            path = os.path.join(self.session, "cron", "jobs.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(content)
+            with self.assertRaises(store.StoreError):
+                store.snapshot()
+            self.assertFalse(os.path.exists(path))
+            self.assertEqual(store.snapshot(), [])
+        kept = [name for name in os.listdir(os.path.join(self.session, "cron")) if ".corrupt-" in name]
+        self.assertEqual(len(kept), 2)
+
+    def test_empty_file_is_an_empty_store(self) -> None:
+        os.makedirs(os.path.join(self.session, "cron"))
+        open(os.path.join(self.session, "cron", "jobs.json"), "w").close()
         self.assertEqual(store.snapshot(), [])
 
     def test_no_write_without_change(self) -> None:
@@ -58,7 +67,7 @@ class JobTests(helpers.SessionCase):
     def test_validation(self) -> None:
         cases = [{"schedule": "every 1m"}, {"schedule": "every 1m", "command": "a", "message": "b"}, {"schedule": "zły", "message": "b"},
                  {"schedule": "every 1m", "message": "b", "expires": "kiedyś"}, {"schedule": "every 1m", "message": "b", "max_runs": 0},
-                 {"schedule": "every 1m", "command": "x" * 5000}]
+                 {"schedule": "every 1m", "command": "x" * 5000, "confirm_command": True}]
         for spec in cases:
             with self.subTest(spec=spec), self.assertRaises(jobs.JobError) as caught:
                 jobs.create(spec, NOW)
@@ -67,14 +76,14 @@ class JobTests(helpers.SessionCase):
     def test_cwd_policy(self) -> None:
         with mock.patch("danaco_core.mcp_guard.check_path", side_effect=jobs.mcp_guard.PolicyDenied()):
             with self.assertRaises(jobs.JobError) as caught:
-                jobs.create({"schedule": "every 1m", "command": "ls", "cwd": "/chroniony"}, NOW)
+                jobs.create({"schedule": "every 1m", "command": "ls", "cwd": "/chroniony", "confirm_command": True}, NOW)
             self.assertEqual(caught.exception.code, "protected_path")
-        created = jobs.create({"schedule": "every 1m", "command": "ls", "cwd": self.session}, NOW)
+        created = jobs.create({"schedule": "every 1m", "command": "ls", "cwd": self.session, "confirm_command": True}, NOW)
         self.assertEqual(created["action"]["cwd"], os.path.realpath(self.session))
 
     def test_list_filter_and_delete(self) -> None:
         first = jobs.create({"schedule": "every 1m", "message": "a", "name": "pierwsze"}, NOW)
-        jobs.create({"schedule": "0 8 * * *", "command": "true", "max_runs": 2, "expires": "2h"}, NOW)
+        jobs.create({"schedule": "0 8 * * *", "command": "true", "confirm_command": True, "max_runs": 2, "expires": "2h"}, NOW)
         self.assertEqual(len(jobs.list_jobs()), 2)
         self.assertEqual(len(jobs.list_jobs("expired")), 0)
         self.assertEqual(jobs.delete(first["id"])["id"], "cron-1")
@@ -122,7 +131,7 @@ class SchedulerTests(helpers.SessionCase):
         self.assertEqual(store.snapshot()[0]["state"], "expired")
 
     def test_bash_action_runs_detached_and_reports(self) -> None:
-        jobs.create({"schedule": "every 1m", "command": "echo cron-test; exit 3", "cwd": self.session}, NOW)
+        jobs.create({"schedule": "every 1m", "command": "echo cron-test; exit 3", "cwd": self.session, "confirm_command": True}, NOW)
         self.assertEqual(scheduler.run_once(NOW + datetime.timedelta(minutes=2)), 1)
         deadline = time.time() + 10
         while time.time() < deadline and not [e for e in self.events("process") if e["state"] == "error"]:
@@ -140,7 +149,7 @@ class SchedulerTests(helpers.SessionCase):
         self.assertEqual(store.snapshot()[0]["last_exit"], 3)
 
     def test_bash_success_emits_ok(self) -> None:
-        jobs.create({"schedule": "every 1m", "command": "true"}, NOW)
+        jobs.create({"schedule": "every 1m", "command": "true", "confirm_command": True}, NOW)
         scheduler.run_once(NOW + datetime.timedelta(minutes=2))
         deadline = time.time() + 10
         while time.time() < deadline and not [e for e in self.events("process") if e["state"] == "ok"]:

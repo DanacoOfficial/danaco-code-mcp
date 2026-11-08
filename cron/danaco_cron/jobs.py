@@ -7,7 +7,7 @@ from typing import Any
 
 from danaco_core import mcp_guard
 
-from danaco_cron import schedule, store
+from danaco_cron import actions, schedule, store
 
 MAX_COMMAND = 4000
 MAX_TEXT = 2000
@@ -37,9 +37,24 @@ def create(spec: dict[str, Any], now: datetime.datetime | None = None) -> dict[s
     except schedule.ScheduleError as error:
         raise JobError("invalid_argument", str(error)) from None
     max_runs = spec.get("max_runs")
-    if max_runs is not None and not 1 <= int(max_runs) <= MAX_RUNS_LIMIT:
-        raise JobError("invalid_argument", f"Pole max_runs musi mieścić się w zakresie od 1 do {MAX_RUNS_LIMIT}.")
+    try:
+        if max_runs is not None and not 1 <= int(max_runs) <= MAX_RUNS_LIMIT:
+            raise ValueError
+    except (TypeError, ValueError):
+        raise JobError("invalid_argument", f"Pole max_runs musi być liczbą całkowitą od 1 do {MAX_RUNS_LIMIT}.") from None
+    if command and spec.get("confirm_command") is not True:
+        raise JobError("invalid_argument", "Polecenie bash w zadaniu cyklicznym wymaga jawnej zgody: ustaw confirm_command=true. "
+                       "Polecenie crona nie przechodzi przez hooki w chwili wykonania, a zadanie działa także po zmianie stanu blokad sesji.")
     action: dict[str, Any] = {"type": "bash", "command": command} if command else {"type": "message", "text": message}
+    if command:
+        timeout = spec.get("timeout_s")
+        try:
+            if timeout is not None and not 1 <= int(timeout) <= actions.MAX_TIMEOUT_S:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise JobError("invalid_argument", f"Pole timeout_s musi być liczbą całkowitą od 1 do {actions.MAX_TIMEOUT_S}.") from None
+        action["timeout_s"] = int(timeout) if timeout is not None else actions.default_timeout()
+        action["confirmed"] = True
     if command and spec.get("cwd"):
         try:
             action["cwd"] = mcp_guard.check_path("read", str(spec["cwd"]), tool="CronCreate")
@@ -68,6 +83,7 @@ def delete(job_id: str) -> dict[str, Any]:
         if job is None:
             raise JobError("not_found", f"Nie znaleziono zadania cyklicznego {job_id}.")
         document.jobs.remove(job)
+    actions.terminate_job(job_id)
     mcp_guard.audit({"event": "cron_delete", "tool": "CronDelete", "job": job_id})
     return job
 
