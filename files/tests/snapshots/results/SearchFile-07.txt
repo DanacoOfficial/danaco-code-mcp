@@ -1,0 +1,2 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+{"ok":true,"total":4,"scanned":8,"entries":[{"path":"<TMP>/fx/drzewo/sub/deep/e.txt","type":"f","size":19,"mtime":<TS>,"mode":"644"},{"path":"<TMP>/fx/drzewo/sub/c.txt","type":"f","size":10,"mtime":<TS>,"mode":"644"},{"path":"<TMP>/fx/drzewo/b.txt","type":"f","size":36,"mtime":<TS>,"mode":"644"},{"path":"<TMP>/fx/drzewo/a.txt","type":"f","size":24,"mtime":<TS>,"mode":"644"}],"truncated":false,"etag":"<ETAG>","digest":"4 pliki"}
