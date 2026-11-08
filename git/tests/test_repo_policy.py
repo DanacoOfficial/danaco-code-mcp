@@ -80,11 +80,14 @@ class RepoTests(helpers.RepoCase):
         self.assertEqual(repo.run(self.root, ["rev-parse", "--verify", "nie-ma-takiej"], allow_failure=True), "")
 
     def test_run_timeout_and_missing_binary(self) -> None:
-        with mock.patch("subprocess.run", side_effect=subprocess.TimeoutExpired("git", 1)):
+        process = mock.MagicMock(pid=2**22 + 1)
+        process.communicate.side_effect = [subprocess.TimeoutExpired("git", 1), ("", "")]
+        with mock.patch("subprocess.Popen", return_value=process), mock.patch("os.killpg") as killed:
             with self.assertRaises(repo.GitError) as caught:
                 repo.run(self.root, ["status"])
         self.assertEqual(caught.exception.code, "timeout")
-        with mock.patch("subprocess.run", side_effect=FileNotFoundError(2, "No such file")):
+        killed.assert_called_once()
+        with mock.patch("subprocess.Popen", side_effect=FileNotFoundError(2, "No such file")):
             with self.assertRaises(repo.GitError) as caught:
                 repo.run(self.root, ["status"])
         self.assertEqual(caught.exception.code, "not_found")

@@ -7,6 +7,7 @@ import mimetypes
 import os
 import pwd
 import subprocess
+import time
 
 MAX_OUTPUT = 4000
 PREVIEW_ENTRIES = 5
@@ -23,6 +24,8 @@ INLINE_IMAGE_EXTENSIONS = ("png", "jpg", "jpeg", "gif", "webp")
 TAIL_LINES = 10
 TAIL_LINE_CHARS = 200
 _ACCOUNT: dict[str, str] = {}
+_FAILURE = {"at": float("-inf")}
+ACCOUNT_RETRY_S = 60.0
 
 
 def truncate(text: str, full_path: str = "") -> str:
@@ -55,12 +58,14 @@ def tail_lines(*streams: str) -> list[str]:
 
 
 def nexus_account(local: bool, ssh_command: list[str], nexus: str, environment: dict[str, str] | None = None) -> str | None:
-    """Konto, jako które serwer pracuje na nexusie (zapamiętane w procesie); lokalnie bieżące konto."""
+    """Konto serwera na nexusie (zapamiętane w procesie; porażka ssh na ACCOUNT_RETRY_S s); lokalnie bieżące konto."""
     if _ACCOUNT.get("name"):
         return _ACCOUNT["name"]
     if local:
         _ACCOUNT["name"] = pwd.getpwuid(os.getuid()).pw_name
         return _ACCOUNT["name"]
+    if time.monotonic() - _FAILURE["at"] < ACCOUNT_RETRY_S:
+        return None
     try:
         result = subprocess.run([*ssh_command, nexus, "id -un"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                 timeout=30, env=environment, check=False)
@@ -68,6 +73,8 @@ def nexus_account(local: bool, ssh_command: list[str], nexus: str, environment: 
             _ACCOUNT["name"] = result.stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         pass
+    if not _ACCOUNT.get("name"):
+        _FAILURE["at"] = time.monotonic()
     return _ACCOUNT.get("name")
 
 

@@ -20,11 +20,13 @@ from danaco_web import render as web_render
 SEARCH = "SearchWeb"
 DEFAULT_URL = "https://html.duckduckgo.com/html/"
 DEFAULT_LIMIT = 8
-MAX_LIMIT = 20
+MAX_LIMIT = 10
 MAX_QUERY = 500
 FIRST_HITS = 3
 MAX_SNIPPET = 400
-SITE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]*$")
+SITE_PATTERN = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$")
+FULL_REGIONS = {"pt-br": "br-pt", "en-gb": "uk-en", "en-au": "au-en", "en-ca": "ca-en", "de-at": "at-de", "de-ch": "ch-de",
+                "fr-be": "be-fr", "fr-ca": "ca-fr", "fr-ch": "ch-fr", "es-mx": "mx-es", "es-ar": "ar-es"}
 LANG_PATTERN = re.compile(r"^[A-Za-z]{2,3}(-[A-Za-z]{2})?$")
 #: Region wyszukiwarki (parametr `kl`) dla najczęstszych języków; inne języki trafiają wyłącznie do nagłówka Accept-Language.
 REGIONS = {"pl": "pl-pl", "en": "us-en", "de": "de-de", "fr": "fr-fr", "es": "es-es", "it": "it-it", "cs": "cz-cs", "sk": "sk-sk",
@@ -48,7 +50,7 @@ def resolve_target(href: str, base: str) -> str:
     absolute = urllib.parse.urljoin(base, href.strip())
     parts = urllib.parse.urlsplit(absolute)
     host = (parts.hostname or "").lower()
-    if host.endswith("duckduckgo.com") or host == urllib.parse.urlsplit(base).hostname:
+    if host == "duckduckgo.com" or host.endswith(".duckduckgo.com") or host == urllib.parse.urlsplit(base).hostname:
         values = urllib.parse.parse_qs(parts.query).get("uddg")
         if not values or parts.path.startswith("/y.js"):
             return ""
@@ -78,6 +80,7 @@ class ResultParser(HTMLParser):
         self.depth = 0
         self.buffer: list[str] = []
         self.href = ""
+        self.added = False
 
     def _begin(self, kind: str, tag: str) -> None:
         self.capture, self.capture_tag, self.depth, self.buffer = kind, tag, 1, []
@@ -113,7 +116,7 @@ class ResultParser(HTMLParser):
         kind, self.capture = self.capture, ""
         if kind == "title":
             self._add_result(text)
-        elif self.results and not self.results[-1]["snippet"]:
+        elif self.added and self.results and not self.results[-1]["snippet"]:
             self.results[-1]["snippet"] = text[:MAX_SNIPPET]
 
     def handle_data(self, data: str) -> None:
@@ -122,7 +125,8 @@ class ResultParser(HTMLParser):
 
     def _add_result(self, title: str) -> None:
         url = "" if self.advertisement else resolve_target(self.href, self.base)
-        if url and title and all(item["url"] != url for item in self.results):
+        self.added = bool(url and title and all(item["url"] != url for item in self.results))
+        if self.added:
             self.results.append({"title": title, "url": url, "snippet": ""})
 
 
@@ -154,7 +158,7 @@ def build_query(arg: dict) -> tuple[str, str]:
 def request_address(sent_query: str, lang: str) -> str:
     """Adres żądania do dostawcy: parametr q oraz (dla znanego języka) region kl; nic poza tym."""
     params = {"q": sent_query}
-    region = REGIONS.get(lang.lower().split("-")[0]) if lang else None
+    region = (FULL_REGIONS.get(lang.lower()) or REGIONS.get(lang.lower().split("-")[0])) if lang else None
     if region:
         params["kl"] = region
     base = provider_url()
@@ -214,7 +218,7 @@ SEARCH_DESCRIPTION = """Wyszukuje w sieci i zwraca listę wyników: tytuł, adre
 - Wyszukiwarką jest HTML DuckDuckGo bez klucza API; żądanie przechodzi przez klient HTTP i zabezpieczenia adresów (SSRF) narzędzia Fetch.
 - Do dostawcy trafia wyłącznie zapytanie (z operatorem site:, gdy podano site) oraz, gdy podano lang, region i język.
 - Treść znalezionej strony pobiera Fetch z adresem wyniku; SearchWeb zwraca tylko tytuły, adresy i fragmenty.
-- limit ogranicza liczbę wyników (1–20); site zawęża wyszukiwanie do domeny.
+- limit ogranicza liczbę wyników (1–10; dostawca zwraca jedną stronę); site zawęża wyszukiwanie do domeny.
 
 NIE należy używać do pobierania znanego adresu; służy do tego Fetch. NIE należy umieszczać w zapytaniu haseł, tokenów ani danych poufnych.
 

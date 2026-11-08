@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from danaco_core import mcp_guard
+
 from danaco_git import repo
 
 FIELD, RECORD = "\x1f", "\x1e"
@@ -57,9 +59,9 @@ def render_log(data: dict[str, Any]) -> str:
 
 def _numstat(root: str, prefix: list[str], suffix: list[str]) -> list[dict[str, Any]]:
     files = []
-    for line in repo.run(root, [*prefix, "--numstat", *suffix]).splitlines():
+    for line in repo.run(root, [*prefix, "--numstat", "--no-renames", *suffix]).splitlines():
         parts = line.split("\t")
-        if len(parts) == 3:
+        if len(parts) == 3 and not mcp_guard.is_protected(parts[2], root):
             added, removed = (0 if value == "-" else int(value) for value in parts[:2])
             files.append({"path": parts[2], "added": added, "removed": removed, "binary": parts[0] == "-"})
     return files
@@ -69,26 +71,30 @@ def diff(root: str, *, staged: bool = False, base: str = "", target: str = "", p
          context: int = 3) -> dict[str, Any]:
     if target and not base:
         raise repo.GitError("invalid_argument", "Pole target wymaga pola base.")
-    revisions = [repo.revision(item, name) for name, item in (("base", base), ("target", target)) if item]
+    revisions = [repo.commit_of(root, item, name) for name, item in (("base", base), ("target", target)) if item]
     if staged and target:
         raise repo.GitError("invalid_argument", "Pole staged nie łączy się z polem target.")
     prefix = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", *(["--cached"] if staged else []), *revisions]
-    suffix = ["--", *(paths or [])]
+    excluded, hidden = repo.protected_pathspecs(root, prefix, paths)
+    suffix = ["--", *(paths or []), *excluded]
     files = _numstat(root, prefix, suffix)
-    patch = repo.run(root, [*prefix, "--stat" if stat else f"--unified={context}", *suffix])
+    patch = repo.run(root, [*prefix, "--no-renames", "--stat" if stat else f"--unified={context}", *suffix])
     mode = "staged" if staged else ("range" if revisions else "worktree")
     return {"mode": mode, "patch": patch, "files": files, "file_count": len(files), "added": sum(item["added"] for item in files),
-            "removed": sum(item["removed"] for item in files), "empty": not files}
+            "removed": sum(item["removed"] for item in files), "empty": not files, "hidden_by_policy": hidden}
 
 
 def show(root: str, *, rev: str = "HEAD", paths: list[str] | None = None, stat: bool = False, context: int = 3) -> dict[str, Any]:
-    revision = repo.revision(rev)
+    revision = repo.commit_of(root, rev)
     flag = "--stat" if stat else f"--unified={context}"
-    output = repo.run(root, ["show", "--no-color", "--no-ext-diff", "--no-textconv", f"--format={SHOW_FORMAT}", flag, revision, "--",
-                             *(paths or [])])
+    listing = ["show", "--no-color", "--no-ext-diff", "--no-textconv", "--format=", revision]
+    excluded, hidden = repo.protected_pathspecs(root, listing, paths)
+    suffix = ["--", *(paths or []), *excluded]
+    output = repo.run(root, ["show", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", f"--format={SHOW_FORMAT}", flag, revision,
+                             *suffix])
     meta, _, patch = output.partition(RECORD)
     fields = dict(zip(SHOW_KEYS, meta.split(FIELD) + [""] * len(SHOW_KEYS)))
     fields["body"] = fields["body"].strip()
-    files = _numstat(root, ["show", "--no-color", "--format=", revision], ["--", *(paths or [])])
+    files = _numstat(root, ["show", "--no-color", "--format=", revision], suffix)
     return {**fields, "patch": patch.lstrip("\n"), "files": files, "file_count": len(files),
-            "added": sum(item["added"] for item in files), "removed": sum(item["removed"] for item in files)}
+            "added": sum(item["added"] for item in files), "removed": sum(item["removed"] for item in files), "hidden_by_policy": hidden}

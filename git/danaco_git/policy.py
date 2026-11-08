@@ -6,7 +6,7 @@ import fnmatch
 import os
 import re
 
-from danaco_core import mcp_environment
+from danaco_core import mcp_environment, mcp_guard
 
 from danaco_git.repo import GitError
 
@@ -33,7 +33,8 @@ def is_protected_branch(name: str) -> bool:
 
 
 def is_sensitive(path: str) -> bool:
-    base = os.path.basename(path)
+    """Czy nazwa pliku wskazuje poświadczenia; dopasowanie bez rozróżniania wielkości liter."""
+    base = os.path.basename(path).lower()
     if any(fnmatch.fnmatchcase(base, pattern) for pattern in SENSITIVE_EXEMPT):
         return False
     return any(fnmatch.fnmatchcase(base, pattern) for pattern in SENSITIVE)
@@ -72,8 +73,9 @@ def check_branch(branch: str) -> None:
                        f"Utwórz gałąź roboczą narzędziem GitBranch; lista chronionych: zmienna {PROTECTED_VARIABLE}.")
 
 
-def check_files(paths: list[str]) -> None:
-    blocked = [path for path in paths if is_sensitive(path)]
+def check_files(paths: list[str], root: str | None = None) -> None:
+    """Odmawia, gdy którakolwiek ścieżka (względem `root`) to plik z poświadczeniami albo ścieżka chroniona przez `mcp_guard`."""
+    blocked = [path for path in paths if is_sensitive(path) or (root is not None and mcp_guard.is_protected(path, root))]
     if blocked:
         raise GitError("permission", "Polityka zabrania rewizji plików z poświadczeniami: " + ", ".join(blocked[:5]) + ".",
                        "Usuń plik z listy albo dodaj go do .gitignore.")

@@ -20,10 +20,14 @@ STATES = ("active", "completed", "expired")
 _THREAD_LOCK = threading.RLock()
 
 
+class StoreError(Exception):
+    """Magazyn zadań jest nieczytelny (uszkodzony JSON); transakcja zostaje przerwana bez nadpisania pliku."""
+
+
 def session_base(create: bool = False) -> str:
     """Katalog sesji: `$DANACO_SESSION` albo katalog wyników sesji (`results_output`), gdy zmiennej brak."""
-    session = os.environ.get("DANACO_SESSION", "")
-    if session and os.path.isdir(session):
+    session = mcp_environment.writable_session_dir()
+    if session:
         return session
     return results_output.session_dir(mcp_environment.session_id(), create=create)
 
@@ -76,7 +80,7 @@ class Document:
 def transaction() -> Iterator[Document]:
     """Wyłączny dostęp do magazynu: odczyt, modyfikacja `Document` i atomowy zapis przy wyjściu bez wyjątku."""
     root = directory(create=True)
-    with _THREAD_LOCK, open(os.path.join(root, "jobs.lock"), "a+") as lock:
+    with _THREAD_LOCK, open(os.path.join(root, "jobs.lock"), "a+", opener=lambda name, flags: os.open(name, flags, 0o600)) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         try:
             path = os.path.join(root, "jobs.json")
@@ -90,17 +94,32 @@ def transaction() -> Iterator[Document]:
 
 
 def _read(path: str) -> dict[str, Any]:
+    """Zawartość magazynu; brak pliku lub pusty plik to pusty magazyn, a uszkodzony plik jest odkładany i zgłaszany jako `StoreError`."""
     try:
         with open(path, encoding="utf-8") as handle:
-            data = json.load(handle)
-    except (OSError, ValueError):
+            content = handle.read()
+    except OSError:
         return {}
-    return data if isinstance(data, dict) else {}
+    if not content.strip():
+        return {}
+    try:
+        data = json.loads(content)
+    except ValueError:
+        data = None
+    if isinstance(data, dict):
+        return data
+    kept = f"{path}.corrupt-{datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')}"
+    try:
+        os.replace(path, kept)
+    except OSError:
+        kept = path
+    raise StoreError(f"Magazyn zadań cyklicznych jest uszkodzony; plik zachowano jako {kept}, a magazyn rozpoczyna się od nowa.")
 
 
 def _write(path: str, data: dict[str, Any]) -> None:
     temp = f"{path}.{os.getpid()}.tmp"
-    with open(temp, "w", encoding="utf-8") as handle:
+    descriptor = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
         json.dump(data, handle, ensure_ascii=False, indent=1)
     os.replace(temp, path)
 

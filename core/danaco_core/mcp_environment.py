@@ -69,6 +69,24 @@ def temp_dir() -> str:
     return os.environ.get("TMPDIR") or tempfile.gettempdir()
 
 
+def writable_session_dir() -> str:
+    """Katalog `$DANACO_SESSION`, gdy istnieje i konto ma w nim prawo zapisu; pusty napis w przeciwnym razie (zapisy wtedy idą do
+    katalogu tymczasowego albo katalogu wyników sesji, a nie przepadają)."""
+    base = os.environ.get("DANACO_SESSION", "").strip()
+    return base if base and os.path.isdir(base) and os.access(base, os.W_OK | os.X_OK) else ""
+
+
+def owns_session_dir(session: str) -> bool:
+    """Czy `$DANACO_SESSION` może przyjąć kopie plików sesji `session`: katalog zapisywalny, którego nazwa nie kończy się
+    identyfikatorem innej sesji (`…-<8 znaków szesnastkowych>`); katalog cudzej sesji nie dostaje kopii plików tej sesji."""
+    base = writable_session_dir()
+    if not base:
+        return False
+    tail = re.search(r"([0-9a-f]{8})$", os.path.basename(os.path.normpath(base)).lower())
+    short = (session or "").lower()[:8]
+    return tail is None or not short or tail.group(1) == short
+
+
 def server_name() -> str:
     return socket.gethostname().split(".")[0]
 

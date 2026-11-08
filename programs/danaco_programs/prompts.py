@@ -129,7 +129,8 @@ def skills() -> list[Skill]:
         directory = index.entry_skill(name)
         if directory:
             by_skill.setdefault(directory, []).append((name, entry))
-    standalone = sorted(name for name in index.skills if name not in index.full_entries and name not in index.linked_skills)
+    standalone = sorted(name for name in index.skills if name not in index.full_entries and name not in index.linked_skills
+                        and name not in index.machine_hidden)
     used: set[str] = set()
     result: list[Skill] = []
     for directory in [*by_skill, *standalone]:

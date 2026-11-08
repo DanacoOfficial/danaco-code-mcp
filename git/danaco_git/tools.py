@@ -8,7 +8,7 @@ from collections.abc import Callable
 from typing import Any
 
 from danaco_core import mcp_core as core
-from danaco_core import preview
+from danaco_core import mcp_guard, preview
 
 from danaco_git import history, policy, repo, status, writes
 
@@ -36,7 +36,7 @@ DIFF_DESCRIPTION = """Zwraca diff w postaci unified (albo zestawienie stat) zmia
 
 # Instrukcje
 - Bez pól dodatkowych: zmiany robocze względem indeksu. staged=true: indeks względem HEAD. base: rewizja wyjściowa (z target: różnica base→target, bez target: base względem stanu roboczego albo indeksu przy staged).
-- Pliki nieśledzone nie wchodzą do diffu; wykazuje je GitStatus.
+- Pliki nieśledzone nie wchodzą do diffu; wykazuje je GitStatus. Pliki chronione polityką ścieżek są pomijane (hidden_by_policy), a base i target muszą wskazywać rewizje, nie pliki (bez postaci rewizja:ścieżka).
 - stat=true zwraca samo zestawienie liczby zmienionych wierszy; context ustawia liczbę wierszy kontekstu (domyślnie 3).
 - Pełny diff jest zapisywany jako plik .diff dla podglądu operatora (diff_ref); długi wynik jest ucinany, a pełna treść trafia do pliku wskazanego w wyniku.
 
@@ -56,7 +56,7 @@ Przykład: max_count 10, author „Danaco”, paths [„/danaco-nexus/danaco-pro
 SHOW_DESCRIPTION = """Zwraca zawartość rewizji: metadane (hash, autor, data, temat, treść komunikatu) i diff zmian.
 
 # Instrukcje
-- rev domyślnie wskazuje HEAD; paths zawęża diff do wybranych plików; stat=true pomija pełny diff i zwraca zestawienie.
+- rev domyślnie wskazuje HEAD i musi wskazywać rewizję (nie plik ani drzewo); paths zawęża diff do wybranych plików; stat=true pomija pełny diff i zwraca zestawienie. Pliki chronione polityką ścieżek są pomijane (hidden_by_policy).
 - Pełny diff trafia do podglądu operatora jako plik .diff (diff_ref); długi wynik jest ucinany z odnośnikiem do pliku z pełną treścią.
 
 NIE należy używać do wykazu wielu rewizji; służy do tego GitLog. NIE należy używać do zmian niezatwierdzonych; służy do tego GitDiff.
@@ -79,7 +79,8 @@ COMMIT_DESCRIPTION = """Tworzy rewizję z jawnej listy plików albo ze wszystkic
 - Wymagane jest dokładnie jedno z pól: files (lista plików; rewizja obejmuje tylko je) albo all=true (wszystkie zmiany, także nieśledzone).
 - message musi mieć nagłówek typ(zakres): opis (typy: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert); stopka „Co-Authored-By: Danaco Agent …” jest dopisywana, gdy jej brak.
 - Polityka repozytoriów odmawia rewizji na gałęziach chronionych (main, master, release/*), plików z poświadczeniami (.env, *.pem, klucze prywatne) i ścieżek chronionych.
-- Haki repozytorium są wykonywane (bez --no-verify); push, force i przepisywanie historii nie są dostępne.
+- Katalogi z files są rozwijane, a każdy plik rewizji przechodzi tę samą kontrolę; błąd przywraca indeks. Rewizja jest odrzucana przy odłączonym HEAD, w trakcie rebase, cherry-pick i revert oraz przy niescalonych konfliktach.
+- Haki repozytorium są wykonywane (bez --no-verify); przekroczenie limitu czasu kończy cały proces z hakami. Push, force i przepisywanie historii nie są dostępne.
 - Zmiany rewizji trafiają do podglądu operatora jako diff (diff_ref).
 
 NIE należy używać do wysyłania zmian do repozytorium zdalnego; push wykonuje wyłącznie operator. NIE należy używać do tworzenia gałęzi; służy do tego GitBranch.
@@ -117,6 +118,22 @@ def _diff_text(header: str, patch: str) -> str:
     return f"{header}\n{patch}".rstrip("\n")
 
 
+def _store_diff(target: str, patch: str) -> str:
+    """Zapisuje zamaskowany diff dla podglądu; błąd podglądu nie przerywa narzędzia (zwraca pusty odnośnik)."""
+    try:
+        return preview.store_diff(target, mcp_guard.mask_result(patch)[0])
+    except Exception:  # noqa: BLE001 — podgląd jest dodatkiem; jego wyjątek (zapis, uprawnienia) nie może zmienić udanej operacji git w błąd
+        return ""
+
+
+def _emit(*args: Any, **fields: Any) -> None:
+    """Zdarzenie podglądu operatora; wyjątek podglądu jest pomijany."""
+    try:
+        preview.emit(*args, **fields)
+    except Exception:  # noqa: BLE001 — jak w _store_diff
+        pass
+
+
 @guarded
 def status_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     root = repo.resolve(arg.get("repo"), tool=STATUS)
@@ -124,7 +141,7 @@ def status_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     limit = _int(arg, "limit", 200, 1, 5000)
     state = status.read(root, mode)
     summary = f"{state['branch']}: {state['changes']} zmian"
-    preview.emit("git", STATUS, "ok", root, summary, branch=state["branch"], upstream=state["upstream"], changes=state["changes"],
+    _emit("git", STATUS, "ok", root, summary, branch=state["branch"], upstream=state["upstream"], changes=state["changes"],
                  ahead=state["ahead"], behind=state["behind"], staged=len(state["staged"]), unstaged=len(state["unstaged"]),
                  untracked=len(state["untracked"]), conflicts=len(state["conflicts"]))
     return core.ToolResult(data=state, text=status.render(state, limit), digest=f"Stan repozytorium {_name(root)}: {summary}.",
@@ -137,9 +154,9 @@ def diff_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     result = history.diff(root, staged=core.boolean_argument(arg, "staged", False), base=core.text_argument(arg, "base"),
                           target=core.text_argument(arg, "target"), paths=_paths(arg, root, DIFF),
                           stat=core.boolean_argument(arg, "stat", False), context=_int(arg, "context", 3, 0, 200))
-    reference = "" if result["empty"] else preview.store_diff(f"{_name(root)}-{result['mode']}", result["patch"])
+    reference = "" if result["empty"] else _store_diff(f"{_name(root)}-{result['mode']}", result["patch"])
     summary = "brak różnic" if result["empty"] else f"{result['file_count']} plików, +{result['added']} −{result['removed']}"
-    preview.emit("git", DIFF, "ok", root, f"{result['mode']}: {summary}", diff_ref=reference, added=result["added"],
+    _emit("git", DIFF, "ok", root, f"{result['mode']}: {summary}", diff_ref=reference, added=result["added"],
                  removed=result["removed"], files=result["file_count"], mode=result["mode"])
     data = {key: value for key, value in result.items() if key != "patch"}
     data["diff_ref"] = reference
@@ -154,7 +171,7 @@ def log_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
                        author=core.text_argument(arg, "author"), since=core.text_argument(arg, "since"),
                        until=core.text_argument(arg, "until"), grep=core.text_argument(arg, "grep"),
                        max_count=_int(arg, "max_count", 30, 1, 500), skip=_int(arg, "skip", 0, 0, 10**6))
-    preview.emit("git", LOG, "ok", root, f"historia: {data['count']} rewizji", count=data["count"])
+    _emit("git", LOG, "ok", root, f"historia: {data['count']} rewizji", count=data["count"])
     return core.ToolResult(data=data, text=history.render_log(data), digest=f"Historia {_name(root)}: {data['count']} rewizji.", target=root)
 
 
@@ -163,9 +180,9 @@ def show_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     root = repo.resolve(arg.get("repo"), tool=SHOW)
     result = history.show(root, rev=core.text_argument(arg, "rev") or "HEAD", paths=_paths(arg, root, SHOW),
                           stat=core.boolean_argument(arg, "stat", False), context=_int(arg, "context", 3, 0, 200))
-    reference = preview.store_diff(f"{_name(root)}-{result['short']}", result["patch"]) if result["patch"].strip() else ""
+    reference = _store_diff(f"{_name(root)}-{result['short']}", result["patch"]) if result["patch"].strip() else ""
     summary = f"{result['short']} {result['subject']}"
-    preview.emit("git", SHOW, "ok", root, summary, diff_ref=reference, added=result["added"], removed=result["removed"],
+    _emit("git", SHOW, "ok", root, summary, diff_ref=reference, added=result["added"], removed=result["removed"],
                  files=result["file_count"])
     header = "\n".join(filter(None, [f"{result['hash']}", f"{result['author']} <{result['email']}> {result['date']}", result["subject"],
                                      result["body"]]))
@@ -193,7 +210,7 @@ def branch_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
         else:
             data = writes.switch_branch(root, name)
         text = digest = f"{'utworzono' if action == 'create' else 'przełączono'} {data['name']}; bieżąca gałąź: {data['current']}"
-    preview.emit("git", BRANCH, "ok", root, f"gałąź {data.get('current', '')}: {action}", branch=data["current"], action=action)
+    _emit("git", BRANCH, "ok", root, f"gałąź {data.get('current', '')}: {action}", branch=data["current"], action=action)
     return core.ToolResult(data=data, text=text, digest=digest, target=root, allow_save=action == "list")
 
 
@@ -205,9 +222,9 @@ def commit_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
         raise core.ArgumentError("Pole files musi być listą niepustych napisów.")
     result = writes.commit(root, core.text_argument(arg, "message", required=True, high=20000), files or None,
                            core.boolean_argument(arg, "all", False))
-    reference = preview.store_diff(f"{_name(root)}-{result['short']}", result["patch"])
+    reference = _store_diff(f"{_name(root)}-{result['short']}", result["patch"])
     summary = f"{result['branch']} {result['short']}: {result['subject']}"
-    preview.emit("git", COMMIT, "ok", root, summary, diff_ref=reference, branch=result["branch"], files=result["file_count"])
+    _emit("git", COMMIT, "ok", root, summary, diff_ref=reference, branch=result["branch"], files=result["file_count"])
     data = {key: value for key, value in result.items() if key != "patch"}
     data["diff_ref"] = reference
     return core.ToolResult(data=data, text=f"{summary} ({result['stat'] or result['file_count']})", digest=f"Utworzono rewizję {summary}.",
@@ -225,7 +242,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
                                   "behind": {"type": "integer"}, "changes": {"type": "integer"}, "clean": {"type": "boolean"},
                                   "staged": {"type": "array"}, "unstaged": {"type": "array"}, "untracked": {"type": "array"},
                                   "conflicts": {"type": "array"}, "repo": {"type": "string"}, "detached": {"type": "boolean"},
-                                  "initial": {"type": "boolean"}}, "read", common=READ_COMMON, target=target),
+                                  "initial": {"type": "boolean"}}, "read", common=READ_COMMON, target=target, mask_output=True),
         DIFF: core.ToolSpec(DIFF, diff_handler, "Diff repozytorium git", DIFF_DESCRIPTION, {
             "repo": REPO_PROPERTY, "paths": PATHS_PROPERTY,
             "staged": {"type": "boolean", "description": "Diff indeksu (zmiany zaindeksowane). Domyślnie false."},
@@ -234,7 +251,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
             "stat": {"type": "boolean", "description": "Tylko zestawienie zmian zamiast pełnego diffu. Domyślnie false."},
             "context": {"type": "integer", "minimum": 0, "maximum": 200, "description": "Liczba wierszy kontekstu. Domyślnie 3."}},
             [], dict(READ_ONLY), {"mode": {"type": "string"}, "empty": {"type": "boolean"}, **FILE_PROPERTIES}, "read",
-            common=READ_COMMON, target=target),
+            common=READ_COMMON, target=target, mask_output=True),
         LOG: core.ToolSpec(LOG, log_handler, "Historia rewizji git", LOG_DESCRIPTION, {
             "repo": REPO_PROPERTY, "paths": PATHS_PROPERTY,
             "range": {"type": "string", "description": "Rewizja lub zakres (a..b). Domyślnie HEAD."},
@@ -245,7 +262,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
             "max_count": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Liczba rewizji. Domyślnie 30."},
             "skip": {"type": "integer", "minimum": 0, "description": "Liczba pomijanych rewizji (strona). Domyślnie 0."}},
             [], dict(READ_ONLY), {"commits": {"type": "array"}, "count": {"type": "integer"}, "next_skip": {"type": ["integer", "null"]}},
-            "read", common=READ_COMMON, target=target),
+            "read", common=READ_COMMON, target=target, mask_output=True),
         SHOW: core.ToolSpec(SHOW, show_handler, "Zawartość rewizji git", SHOW_DESCRIPTION, {
             "repo": REPO_PROPERTY, "paths": PATHS_PROPERTY,
             "rev": {"type": "string", "description": "Rewizja do pokazania. Domyślnie HEAD."},
@@ -253,7 +270,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
             "context": {"type": "integer", "minimum": 0, "maximum": 200, "description": "Liczba wierszy kontekstu. Domyślnie 3."}},
             [], dict(READ_ONLY), {"hash": {"type": "string"}, "short": {"type": "string"}, "author": {"type": "string"},
                                   "email": {"type": "string"}, "date": {"type": "string"}, "subject": {"type": "string"},
-                                  "body": {"type": "string"}, **FILE_PROPERTIES}, "read", common=READ_COMMON, target=target),
+                                  "body": {"type": "string"}, **FILE_PROPERTIES}, "read", common=READ_COMMON, target=target, mask_output=True),
         BRANCH: core.ToolSpec(BRANCH, branch_handler, "Gałęzie repozytorium git", BRANCH_DESCRIPTION, {
             "repo": REPO_PROPERTY,
             "action": {"type": "string", "enum": ["list", "create", "switch"], "description": "Operacja: list, create albo switch. Domyślnie list."},
@@ -262,7 +279,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
             "switch": {"type": "boolean", "description": "Przy create: przełącza na nową gałąź. Domyślnie false."}},
             [], dict(WRITE), {"action": {"type": "string"}, "current": {"type": "string"}, "name": {"type": "string"},
                               "branches": {"type": "array"}, "count": {"type": "integer"}}, "write",
-            common=WRITE_COMMON, target=lambda a: str(a.get("name") or a.get("action") or "list")),
+            common=WRITE_COMMON, target=lambda a: str(a.get("name") or a.get("action") or "list"), mask_output=True),
         COMMIT: core.ToolSpec(COMMIT, commit_handler, "Rewizja git", COMMIT_DESCRIPTION, {
             "repo": REPO_PROPERTY,
             "message": {"type": "string", "description": "Komunikat rewizji (Conventional Commits). Domyślnie brak (wymagane)."},
@@ -271,7 +288,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
             ["message"], dict(WRITE), {"hash": {"type": "string"}, "short": {"type": "string"}, "branch": {"type": "string"},
                                        "subject": {"type": "string"}, "file_count": {"type": "integer"}, "stat": {"type": "string"},
                                        "diff_ref": {"type": "string"}}, "write", common=WRITE_COMMON,
-            target=lambda a: str(a.get("repo") or "-")),
+            target=lambda a: str(a.get("repo") or "-"), mask_output=True),
     }
 
 

@@ -17,7 +17,14 @@ Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: 
 
 - `GitCommit` wymaga dokładnie jednego z: `files` (jawna lista) albo `all=true`; komunikat zgodny z Conventional Commits; stopka `Co-Authored-By: Danaco Agent in Danaco Code CLI [danaco-agent-5-0] <support@danaco-group.pl>` jest dopisywana, gdy jej brak.
 - Odmowa na gałęziach chronionych (`main`, `master`, `release/*`), dla plików z poświadczeniami (`.env`, `*.pem`, `*.key`, `id_rsa*`…) i ścieżek chronionych przez `mcp_guard.check_path`.
-- Brak `--no-verify`, push, force, usuwania gałęzi i przepisywania historii. Haki repozytorium są wykonywane.
+- Katalog w `files` jest rozwijany, a każdy plik w indeksie przechodzi kontrolę (nazwy bez rozróżniania wielkości liter, `mcp_guard.is_protected`); po odmowie albo błędzie indeks wraca do stanu sprzed wywołania.
+- Odmowa przy odłączonym HEAD, w trakcie rebase/cherry-pick/revert i przy niescalonych konfliktach (`ls-files --unmerged`).
+- Brak `--no-verify`, push, force, usuwania gałęzi i przepisywania historii. Haki repozytorium są wykonywane; limit czasu kończy grupę procesów git i zdejmuje `index.lock` utworzony przez wywołanie.
+
+## Odczyt i ochrona treści
+
+- Odczyt uruchamia git z `core.fsmonitor=false`, `core.hooksPath=/dev/null`, zerowanymi poleceniami `filter.*.clean/smudge/process`, `--no-ext-diff`, `--no-textconv`, `GIT_CONFIG_NOSYSTEM=1`.
+- `GitDiff` i `GitShow` wykluczają pathspec-iem `:(exclude,literal)` pliki chronione (`mcp_guard.is_protected`), wyłączają wykrywanie zmian nazw i odrzucają rewizje z dwukropkiem oraz obiekty niebędące rewizją. Wynik przechodzi przez `mask_result`.
 
 ## Zmienne
 
