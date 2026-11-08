@@ -8,7 +8,7 @@ Port narzędzia `danaco_web_fetch` bez zmiany funkcji: wynik jako markdown, teks
 
 ## SearchWeb
 
-Pola: `query` (wymagane), `limit` (1–20, domyślnie 8), `site` (domena), `lang` (kod języka). Wynik: lista pozycji z tytułem, adresem i fragmentem.
+Pola: `query` (wymagane), `limit` (1–10, domyślnie 8), `site` (domena), `lang` (kod języka). Wynik: lista pozycji z tytułem, adresem i fragmentem.
 
 - Dostawca: wyszukiwarka HTML DuckDuckGo (`https://html.duckduckgo.com/html/?q=…`), bez klucza API. Adres zmienia `DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL`.
 - Żądanie przechodzi przez ten sam klient HTTP i te same zabezpieczenia adresów (SSRF, `HOSTS_DENIED`, `LOCAL_ALLOWED`) co `Fetch`.
