@@ -751,8 +751,13 @@ def tool_shell(arg: dict, ctx: core.Context) -> core.ToolResult:
 POWERSHELL_ARGV = ("-NoLogo", "-NoProfile", "-NonInteractive", "-Command")
 
 
+POWERSHELL_FALLBACK = "/danaco-nexus/danaco-programs/bin/pwsh"  # katalog programów Danaco; PATH procesu serwera bywa systemowy
+
+
 def powershell_binary() -> str:
-    return str(shell_setting("POWERSHELL_PATH", default="") or "") or shutil.which("pwsh") or shutil.which("powershell") or ""
+    configured = str(shell_setting("POWERSHELL_PATH", default="") or "")
+    fallback = POWERSHELL_FALLBACK if os.access(POWERSHELL_FALLBACK, os.X_OK) else ""
+    return configured or shutil.which("pwsh") or shutil.which("powershell") or fallback
 
 
 def tool_powershell(arg: dict, ctx: core.Context) -> core.ToolResult:
