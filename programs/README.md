@@ -21,6 +21,10 @@ maszyn wirtualnych, które przeszło do programu Vm). Manifest narzędzi: `PROGR
 - Przydział programów profilu (`DANACO_ASSIGNMENT`) obsługuje rdzeń (`danaco_core.assignment`); katalog, wyszukiwanie i ProgramsRun widzą
   wyłącznie programy z przydziału. Przy `DCC_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD=1` zmiana pliku przydziału odświeża narzędzia kategorii,
   prompty i zasoby oraz wysyła `notifications/tools/list_changed`, `notifications/prompts/list_changed` i `notifications/resources/list_changed`.
+- Tryb remote: kopia katalogu jest odświeżana w wątku tła (start w `setup`, potem co 10 minut); porażka synchronizacji wstrzymuje
+  kolejną próbę na 3 minuty i jest pokazywana jako ostrzeżenie w wynikach, więc brak nexusa nie blokuje serwera. Zmiana kategorii
+  katalogu wysyła te same trzy powiadomienia `list_changed` co zmiana przydziału.
+- Przydział maszyn (sekcja `vms` pliku przydziału) ogranicza prompty skilli maszyn tak samo jak narzędzia programu Vm.
 - Odczyt skilla programu (`ProgramsDescribe`) jest wymagany przez hooki konta przed pierwszym użyciem programu w ProgramsRun i w `Bash`.
 - ProgramsRun przekazuje pliki wejściowe na nexusa (w trybie local dowiązania), wykonuje polecenie w `$OUTPUT_DIR`, pobiera wyniki do
   `results_dir` i zasila panel procesów podglądu operatora (`running` → `ok`/`error`, `job`, `exit_code`, `tail`).
