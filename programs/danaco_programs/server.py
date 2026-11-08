@@ -21,7 +21,7 @@ from typing import Any
 
 from danaco_core import assignment, mcp_core as core, mcp_environment, mcp_notify, mcp_resources, naming, preview
 from danaco_core.assignment import category_key, fold
-from danaco_programs import prompts as programs_prompts
+from danaco_programs import machines, prompts as programs_prompts
 from danaco_programs import run as programs_run
 from danaco_programs.run import save_output, truncate
 
@@ -115,27 +115,71 @@ INSTRUCTIONS_INTRO = (
 )
 
 
-def sync_catalog(force: bool = False) -> str:
-    """Tryb remote: kopia katalogu z nexusa (co najwyżej raz na 10 minut)."""
+SYNC_INTERVAL_S = 600  # odstęp odświeżeń katalogu po udanej synchronizacji
+SYNC_RETRY_S = 180  # odstęp ponowienia po nieudanej synchronizacji (brak nexusa nie może blokować kolejnych żądań)
+SYNC_COLD_WAIT_S = 20  # najdłuższe czekanie obsługi narzędzia na pierwszą synchronizację przy pustej kopii katalogu
+SYNC_LOCK = threading.Lock()
+SYNC_STATE: dict[str, Any] = {"failed_at": 0.0, "warning": "", "thread": None, "active": False}  # active: po setup (serve)
+
+
+def sync_due(force: bool = False) -> bool:
+    """Tryb remote: czy kopia katalogu wymaga odświeżenia (po porażce dopiero po SYNC_RETRY_S)."""
     if LOCAL:
-        return ""
-    stamp = CATALOG / ".synced"
+        return False
+    if force:
+        return True
+    if time.time() - SYNC_STATE["failed_at"] < SYNC_RETRY_S:
+        return False
     try:
-        if not force and time.time() - stamp.stat().st_mtime < 600:
-            return ""
+        return time.time() - (CATALOG / ".synced").stat().st_mtime >= SYNC_INTERVAL_S
     except OSError:
-        pass
-    CATALOG.mkdir(parents=True, exist_ok=True)
+        return True
+
+
+def sync_catalog(force: bool = False) -> str:
+    """Tryb remote: kopia katalogu z nexusa; zwraca ostrzeżenie o nieudanej próbie (puste, gdy kopia jest aktualna)."""
+    if not sync_due(force):
+        return SYNC_STATE["warning"]
     includes = [f"--include=/{REGISTRY_DIR}/***", f"--include=/{VMS_FILE}", f"--include=/{CATEGORIES_FILE}",
                 f"--include=/{ALIASES_FILE}", f"--include=/{SKILLS_DIR}/", f"--include=/{SKILLS_DIR}/*/",
                 f"--include=/{SKILLS_DIR}/*/SKILL.md", f"--include=/{SKILLS_DIR}/*/references/***"]
-    result = subprocess.run(
-        ["rsync", "-a", "--delete", "-e", " ".join(SSH), *includes, "--exclude=*", f"{NEXUS}:{NEXUS_CATALOG}/", f"{CATALOG}/"],
-        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, env=command_env(), check=False)
-    if result.returncode != 0:
-        return f"(uwaga: nie udało się odświeżyć katalogu z {NEXUS}: {result.stderr.strip()[-300:]})"
-    stamp.touch()
+    try:
+        CATALOG.mkdir(parents=True, exist_ok=True)
+        result = subprocess.run(
+            ["rsync", "-a", "--delete", "-e", " ".join(SSH), *includes, "--exclude=*", f"{NEXUS}:{NEXUS_CATALOG}/", f"{CATALOG}/"],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300, env=command_env(), check=False)
+        failure = (result.stderr.strip()[-300:] or f"kod wyjścia {result.returncode}") if result.returncode != 0 else ""
+    except (OSError, subprocess.TimeoutExpired) as error:
+        failure = f"{error.__class__.__name__}: {error}"[-300:]
+    if failure:
+        SYNC_STATE.update(failed_at=time.time(), warning=f"(uwaga: nie udało się odświeżyć katalogu z {NEXUS}: {failure})")
+        return SYNC_STATE["warning"]
+    (CATALOG / ".synced").touch()
+    SYNC_STATE.update(failed_at=0.0, warning="")
     return ""
+
+
+def sync_worker() -> None:
+    """Wątek tła: synchronizacja katalogu, potem odświeżenie indeksu (zmiana kategorii wysyła powiadomienia list)."""
+    try:
+        sync_catalog()
+    finally:
+        SYNC_STATE["thread"] = None
+    INDEX.refresh(wait=False)
+
+
+def ensure_sync() -> threading.Thread | None:
+    """Uruchamia synchronizację w tle, gdy jest wymagana i żadna nie trwa; nigdy nie blokuje wołającego. Zwraca trwający wątek."""
+    with SYNC_LOCK:
+        thread = SYNC_STATE["thread"]
+        if thread is not None and thread.is_alive():
+            return thread
+        if not SYNC_STATE["active"] or not sync_due():
+            return None
+        thread = threading.Thread(target=sync_worker, name="programs-catalog-sync", daemon=True)
+        SYNC_STATE["thread"] = thread
+        thread.start()
+        return thread
 
 
 def frontmatter(path: pathlib.Path) -> dict:
@@ -231,6 +275,9 @@ class Index:
         self.warning = ""
         self.linked_skills: set[str] = set()
         self.hidden_skills: set[str] = set()
+        self.machine_hidden: set[str] = set()  # skille maszyn spoza przydziału maszyn profilu
+        self.signature: tuple | None = None  # kategorie z opisami z ostatniego wczytania (None przed pierwszym)
+        self.on_change = None  # wywołanie po zmianie kategorii (narzędzia kategorii zależą od rejestru)
 
     def current_stamp(self) -> float:
         newest = 0.0
@@ -243,14 +290,21 @@ class Index:
                 pass
         return newest
 
-    def refresh(self):
+    def refresh(self, wait: bool = True, notify: bool = True) -> None:
+        """Odświeża indeks. Synchronizacja katalogu (remote) działa w tle; `wait` (obsługa narzędzia) czeka na pierwszą
+        synchronizację tylko przy pustej kopii, a tools/list i instrukcje przekazują wait=False. Zmiana kategorii woła `on_change`."""
+        thread = ensure_sync()
+        if wait and thread is not None and not self.full_entries:
+            thread.join(SYNC_COLD_WAIT_S)
         with INDEX_LOCK:
-            self._refresh()
+            changed = self._refresh()
+        if changed and notify and self.on_change is not None:
+            self.on_change()
 
-    def _refresh(self):
-        self.warning = sync_catalog()
+    def _refresh(self) -> bool:
+        self.warning = SYNC_STATE["warning"]
         if self.full_entries and self.current_stamp() <= self.stamp:
-            return
+            return False
         full_entries, entries, categories = load_registry()
         add_category_descriptions(categories)
         aliases = load_aliases(full_entries)
@@ -259,7 +313,12 @@ class Index:
         self.linked_skills = {self.entry_skill(n) for n in full_entries} - {None}
         available = {self.entry_skill(n) for n in entries} - {None}
         self.hidden_skills = self.linked_skills - available
+        self.machine_hidden = machines.hidden_skills(catalog_path(VMS_FILE))
         self.stamp = self.current_stamp()
+        signature = tuple(sorted((name, str(info.get("description", ""))) for name, info in categories.items()))
+        changed = self.signature is not None and signature != self.signature
+        self.signature = signature
+        return changed
 
     def entry_skill(self, name: str) -> str | None:
         entry = self.full_entries.get(name, {})
@@ -309,7 +368,7 @@ class Index:
                 results.append((points, name, entry["_category"], entry.get("purpose", ""), "command"))
         if not category:
             for name, skill in self.skills.items():
-                if name in self.full_entries or name in self.linked_skills:
+                if name in self.full_entries or name in self.linked_skills or name in self.machine_hidden:
                     continue
                 n, description = fold(name), fold(skill["description"])
                 points = sum(30 * (w in n) + 4 * (w in description) for w in words)
@@ -498,7 +557,7 @@ def tool_describe(arg: dict) -> str:
     name = INDEX.resolve_name(requested)
     entry = INDEX.entries.get(name)
     skill = INDEX.skills.get(INDEX.entry_skill(name) or name) if entry else INDEX.skills.get(requested)
-    if skill and skill["name"] in INDEX.hidden_skills:
+    if skill and (skill["name"] in INDEX.hidden_skills or skill["name"] in INDEX.machine_hidden):
         skill = None
     if not entry and not skill:
         similar = [r[1] for r in INDEX.search(requested, None, 8)]
@@ -562,7 +621,13 @@ def input_files(arg: dict) -> list[str]:
     raw_files = arg.get("files") or []
     if not isinstance(raw_files, list) or not all(isinstance(p, str) and p.strip() for p in raw_files) or len(raw_files) > 100:
         raise ArgumentError("Pole files musi być listą najwyżej 100 niepustych ścieżek.")
-    return [os.path.abspath(os.path.expanduser(p)) for p in raw_files]
+    paths = [os.path.abspath(os.path.expanduser(p)) for p in raw_files]
+    names = [os.path.basename(p) for p in paths]
+    repeated = sorted({n for n in names if names.count(n) > 1})
+    if repeated:
+        raise ArgumentError("Pliki wejściowe trafiają do jednego katalogu $INPUT_DIR, więc ich nazwy muszą być różne; powtórzone: "
+                            + ", ".join(repeated) + ".")
+    return paths
 
 
 def on_nexus(job: RunJob, script: str, limit_s: int) -> subprocess.CompletedProcess[str]:
@@ -610,19 +675,24 @@ def execute_job(job: RunJob) -> tuple[int, str, str]:
         result = on_nexus(job, script, job.timeout + 120)
     except subprocess.TimeoutExpired:
         return 124, "", f"przekroczono limit {job.timeout} s"
+    except OSError as error:
+        return 127, "", f"nie można uruchomić polecenia: {error}"
     return result.returncode, result.stdout, result.stderr
 
 
 def fetch_results(job: RunJob) -> str:
     """Pobiera zawartość $OUTPUT_DIR do katalogu wyników; zwraca opis błędu albo pusty napis."""
-    os.makedirs(job.results_dir, exist_ok=True)
-    if job.remote:
-        fetched = subprocess.run(["rsync", "-a", "-e", " ".join(SSH), f"{NEXUS}:{job.job_dir}/output/", job.results_dir + "/"],
-                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=max(600, job.timeout),
-                                 env=job.environment, check=False)
-    else:
-        fetched = subprocess.run(["cp", "-a", f"{job.job_dir}/output/.", job.results_dir + "/"], stdin=subprocess.DEVNULL,
-                                 capture_output=True, text=True, env=job.environment, check=False)
+    try:
+        os.makedirs(job.results_dir, exist_ok=True)
+        if job.remote:
+            fetched = subprocess.run(["rsync", "-a", "-e", " ".join(SSH), f"{NEXUS}:{job.job_dir}/output/", job.results_dir + "/"],
+                                     stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=max(600, job.timeout),
+                                     env=job.environment, check=False)
+        else:
+            fetched = subprocess.run(["cp", "-a", f"{job.job_dir}/output/.", job.results_dir + "/"], stdin=subprocess.DEVNULL,
+                                     capture_output=True, text=True, env=job.environment, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return f"{error.__class__.__name__}: {error}"[-500:]
     return fetched.stderr.strip()[-500:] if fetched.returncode != 0 else ""
 
 
@@ -685,10 +755,16 @@ def tool_run(arg: dict) -> tuple[str, dict]:
     requested_results = text_argument(arg, "results_dir", high=4096)
     account = nexus_account()
     if not account:
-        return run_outcome("error", f"Nie można połączyć się z {NEXUS} (ssh {NEXUS} id -un). Należy sprawdzić klucz techniczny "
-                                    "konta i plik ~/.ssh/config.")
+        message = (f"Nie można połączyć się z {NEXUS} (ssh {NEXUS} id -un). Należy sprawdzić klucz techniczny "
+                   "konta i plik ~/.ssh/config.")
+        preview.emit("process", "ProgramsRun", state="error", target=clip(command, PREVIEW_TARGET_CHARS), summary=clip(message, 160))
+        return run_outcome("error", message)
     name = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
     results_dir = os.path.abspath(os.path.expanduser(requested_results or os.path.join(os.getcwd(), "nexus-results", name)))
+    try:
+        os.makedirs(results_dir, exist_ok=True)  # przed wykonaniem polecenia: niedostępny katalog wyników nie może przerwać zadania po fakcie
+    except OSError as error:
+        return run_outcome("error", f"Nie można założyć katalogu wyników {results_dir}: {error}")
     job = RunJob(command, files, timeout, name, f"{EXCHANGE}/{account}/{socket.gethostname()}/{name}", results_dir, not LOCAL,
                  command_env())
     mcp_notify.progress(1, 3, f"1/3 wysyłam pliki ({len(files)})")
@@ -697,6 +773,15 @@ def tool_run(arg: dict) -> tuple[str, dict]:
         emit_run_preview(job, "error", "przygotowanie zadania nie powiodło się", tail=programs_run.tail_lines(failure[0]))
         return failure
     emit_run_preview(job, "running", f"wykonanie na {NEXUS}")
+    try:
+        return finish_job(job, keep_job)
+    except Exception as error:
+        emit_run_preview(job, "error", f"przerwano: {error.__class__.__name__}; katalog zadania: {job.job_dir}"[:300])
+        raise
+
+
+def finish_job(job: RunJob, keep_job: bool) -> tuple[str, dict]:
+    """Wykonanie zadania, pobranie wyników, sprzątanie katalogu zadania i końcowe zdarzenie podglądu (`ok` albo `error`)."""
     begin = time.monotonic()
     with mcp_notify.ticker(lambda: "2/3 wykonuję na danaco-nexus · " + time.strftime("%H:%M:%S", time.gmtime(time.monotonic() - begin)),
                            total=3):
@@ -885,7 +970,9 @@ def tool_definitions() -> dict:
 
     Cztery narzędzia wspólne (TOOL_NAMES) i po jednym narzędziu „otwórz kategorię” na każdą kategorię z INDEX.categories.
     """
-    INDEX.refresh()
+    if reload_enabled():  # lista narzędzi zależy od przydziału: zmiana pliku jest uwzględniona już przy ustalaniu programu obsługującego narzędzie
+        SERVER.reload_assignment()
+    INDEX.refresh(wait=False)
     refs = {key: tool_ref(key) for key in TOOL_NAMES}
     categories = sorted(INDEX.categories)
     category_field = {"type": "string", "description": "Kategoria katalogu, do której zawęża się wynik. Domyślnie wszystkie "
@@ -944,7 +1031,7 @@ def tool_definitions() -> dict:
 
 def instructions() -> str:
     """Zasady programu: intro (3 poziomy, bramka skilla) i zasada przydziału; kategorie są osobnymi narzędziami."""
-    INDEX.refresh()
+    INDEX.refresh(wait=False)
     lines = [INSTRUCTIONS_INTRO.format(**{key: tool_ref(key) for key in TOOL_NAMES})]
     if ASSIGNMENT.error:
         lines += ["", f"UWAGA: przydział programów tego profilu jest nieczytelny ({ASSIGNMENT.error}), więc katalog jest pusty."]
@@ -991,6 +1078,11 @@ def catalog_resource_text() -> str:
     return "\n".join(text)
 
 
+def client_attached() -> bool:
+    """Czy serwer obsłużył już `initialize` (przed nim powiadomienia nie są wysyłane)."""
+    return mcp_notify._log_state.get("send") is not None  # noqa: SLF001 — rdzeń nie udostępnia publicznego odczytu
+
+
 def reload_enabled() -> bool:
     return core.setting("PROGRAMS", "ASSIGNMENT_RELOAD", default=False, kind="bool") is True
 
@@ -1010,12 +1102,17 @@ class ProgramsServer(core.Server):
             ASSIGNMENT_STAT = assignment.signature()
             ASSIGNMENT = assignment.from_environment()
             INDEX.stamp = -1.0
-            INDEX.refresh()
-        self._send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
-        if programs_prompts.enabled():
-            self._send({"jsonrpc": "2.0", "method": "notifications/prompts/list_changed"})
-        mcp_resources.notify_list_changed()
+            INDEX.refresh(wait=False, notify=False)
+        self.announce_lists()
         return True
+
+    def announce_lists(self) -> None:
+        """Powiadomienia o zmianie list narzędzi, promptów i zasobów (przydział albo kategorie katalogu)."""
+        if client_attached():
+            self._send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+            if programs_prompts.enabled():
+                self._send({"jsonrpc": "2.0", "method": "notifications/prompts/list_changed"})
+            mcp_resources.notify_list_changed()
 
     def handle(self, message: dict[str, Any], sync: bool = False) -> None:
         method, id_ = message.get("method"), message.get("id")
@@ -1041,8 +1138,11 @@ def setup() -> None:
     """Podłącza widok katalogu do promptów i rejestruje zasoby `danaco://programs/…` (raz, przed pętlą stdio)."""
     programs_prompts.bind(PROMPTS_SOURCE)
     programs_prompts.register_resources()
+    SYNC_STATE["active"] = True  # synchronizacja katalogu rusza dopiero w procesie obsługującym klienta (po ponownym uruchomieniu serwera)
+    ensure_sync()
 
 
 SERVER = ProgramsServer(naming.SERVER_NAME, VERSION, tool_definitions, instructions,
                         is_error=lambda data: data["type"] in ("blocked", "error"),
                         lint_tools=(TOOL_NAMES["search"], TOOL_NAMES["catalog"]))
+INDEX.on_change = SERVER.announce_lists
