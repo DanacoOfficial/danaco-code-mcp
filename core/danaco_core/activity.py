@@ -197,7 +197,8 @@ UNCHANGED_DIGESTS = {"read": "Plik bez zmian od odczytu", "glob": "Wynik bez zmi
 
 def digest_for(tool: str, data: dict[str, Any], status: str = "ok", note: str = "") -> str:
     """Jedno zdanie po polsku bez treści plików i bez powtarzania celu; zamaskowane i przycięte do DIGEST_MAX_CHARS."""
-    short = tool.removeprefix("danaco_")
+    from danaco_core import naming
+    short = naming.legacy_short(tool)
     text: str
     if status == "unchanged":
         text = UNCHANGED_DIGESTS.get(short, "Bez zmian")

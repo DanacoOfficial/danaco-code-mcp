@@ -70,7 +70,7 @@ def emit(kind: str, tool: str, state: str = "ok", target: str = "", summary: str
     event.update({key: value for key, value in extra.items() if value not in (None, "", [], {})})
     try:
         _append(event)
-    except OSError:
+    except (OSError, ValueError):
         return None
     _notify()
     return event
@@ -78,7 +78,7 @@ def emit(kind: str, tool: str, state: str = "ok", target: str = "", summary: str
 
 def _append(event: dict[str, Any]) -> None:
     root = directory(create=True)
-    line = json.dumps(event, ensure_ascii=False) + "\n"
+    line = json.dumps(event, ensure_ascii=False) + "\n"  # nazwy plików spoza UTF-8 (surogaty) jako \udcXX po backslashreplace
     with _LOCK:
         journal = os.path.join(root, "events.jsonl")
         try:
@@ -88,7 +88,7 @@ def _append(event: dict[str, Any]) -> None:
             pass
         fd = os.open(journal, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o660)
         try:
-            os.write(fd, line.encode("utf-8"))
+            os.write(fd, line.encode("utf-8", "backslashreplace"))
         finally:
             os.close(fd)
         latest = os.path.join(root, f"{event['kind']}.json")
@@ -98,7 +98,7 @@ def _append(event: dict[str, Any]) -> None:
             items = [item for item in items if (item.get("job") or item.get("target")) != key]
         items.insert(0, event)
         temp = f"{latest}.{os.getpid()}.tmp"
-        with open(temp, "w", encoding="utf-8") as handle:
+        with open(temp, "w", encoding="utf-8", errors="backslashreplace") as handle:
             json.dump(items[:KEEP_PER_KIND], handle, ensure_ascii=False, indent=1)
         os.replace(temp, latest)
 

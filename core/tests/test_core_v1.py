@@ -107,6 +107,16 @@ class PreviewTests(unittest.TestCase):
             with open(os.path.join(session, "preview", "events.jsonl"), encoding="utf-8") as handle:
                 self.assertEqual(len(handle.readlines()), 3)
 
+    def test_surrogate_names_do_not_break(self) -> None:
+        with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
+            event = preview.emit("search", "SearchFile", target="/tmp/z\udcff.txt", hits={"count": 1, "first": ["/tmp/z\udcff.txt"]})
+            self.assertIsNotNone(event)
+            self.assertEqual(len(preview.latest("search")), 1)
+
+    def test_digest_uses_build_names(self) -> None:
+        from danaco_core import activity
+        self.assertEqual(activity.digest_for("Bash", {}), activity.digest_for("danaco_shell", {}))
+
     def test_unknown_kind_ignored(self) -> None:
         self.assertIsNone(preview.emit("nonsense", "Bash"))
 
