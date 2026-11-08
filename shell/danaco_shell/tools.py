@@ -1207,7 +1207,8 @@ SHELL_PROPERTIES = {
 }
 SHELL_LEVELS = {k: STANDARD_LEVEL for k in ("output", "output_filter", "filter_context", "dedupe_lines", "quiet_on_success", "label",
                                             "progress_regex", "notify", "shell", "restart")}
-SHELL_LEVELS.update({k: FULL_LEVEL for k in ("stdin_file", "max_mem_mb", "max_cpu_s", "nice")})
+SHELL_LEVELS.update({k: STANDARD_LEVEL for k in ("max_mem_mb", "max_cpu_s", "nice")})
+SHELL_LEVELS.update({"stdin_file": FULL_LEVEL})
 SHELL_RESULT = {
     "exitCode": {"type": "integer"}, "signal": {"type": "string"}, "timedOut": {"type": "boolean"}, "durationMs": {"type": "integer"},
     "cwd": {"type": "string"}, "stdoutPath": {"type": "string"}, "stderrPath": {"type": "string"}, "truncated": {"type": "boolean"},

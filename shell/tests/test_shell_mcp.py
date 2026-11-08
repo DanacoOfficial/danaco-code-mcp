@@ -177,7 +177,8 @@ class DefinitionTests(ShellCase):
                          "description", "verbosity"} <= basic)
         self.assertFalse({"output", "label", "max_mem_mb", "save_to"} & basic)
         self.assertTrue({"output", "output_filter", "filter_context", "dedupe_lines", "quiet_on_success", "label", "save_to"} <= standard)
-        self.assertFalse({"max_mem_mb", "max_cpu_s", "nice", "stdin_file"} & standard)
+        self.assertTrue({"max_mem_mb", "max_cpu_s", "nice"} <= standard)  # limity działają także na pierwszym planie
+        self.assertFalse({"stdin_file"} & standard)
         self.assertTrue({"max_mem_mb", "max_cpu_s", "nice", "stdin_file", "note", "budget_tokens"} <= full)
         self.assertTrue({"wait_for", "until", "signal"} <= names("standard", "Jobs"))
         self.assertNotIn("older_than_s", names("standard", "Jobs"))
