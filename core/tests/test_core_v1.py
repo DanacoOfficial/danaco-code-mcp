@@ -91,6 +91,25 @@ class AggregateTests(unittest.TestCase):
             self.assertEqual([t["name"] for t in self.server.tools_list()], ["Read"])
 
 
+class ResourceListingTests(unittest.TestCase):
+    def test_small_providers_listed_before_large(self) -> None:
+        from danaco_core import mcp_resources
+        saved = list(mcp_resources._PROVIDERS)
+        try:
+            mcp_resources._PROVIDERS.clear()
+            big = [{"uri": f"danaco://big/{n}", "name": str(n)} for n in range(mcp_resources.LIST_LIMIT + 10)]
+            mcp_resources.register(mcp_resources.Provider("danaco://big/{n}", "big", "duży", "text/plain", lambda: big,
+                                                          lambda uri, params: ("", "text/plain")))
+            mcp_resources.register(mcp_resources.Provider("danaco://session/status", "status", "stan", "text/plain",
+                                                          lambda: [{"uri": "danaco://session/status", "name": "status"}],
+                                                          lambda uri, params: ("", "text/plain")))
+            uris = [item["uri"] for item in mcp_resources.list_resources()]
+            self.assertEqual(uris[0], "danaco://session/status")
+            self.assertEqual(len(uris), mcp_resources.LIST_LIMIT)
+        finally:
+            mcp_resources._PROVIDERS[:] = saved
+
+
 class PreviewTests(unittest.TestCase):
     def test_emit_and_render(self) -> None:
         with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
