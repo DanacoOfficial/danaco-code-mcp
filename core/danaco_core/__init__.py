@@ -33,7 +33,7 @@ API_V0: dict[str, tuple[str, ...]] = {
     ),
     "mcp_notify": (
         "CallContext", "open_call", "close_call", "current", "progress", "ticker", "attach", "detach", "channel_enabled",
-        "set_level", "effective_level", "log",
+        "set_level", "effective_level", "log", "register_call", "cancel", "unregister_call", "cancelled", "response_suppressed",
     ),
     "activity": (
         "record", "record_structured", "make_event", "EventOptions", "format_row", "digest_for", "iter_events",

@@ -150,6 +150,9 @@ def on_job_finish(job: shell_jobs.Job) -> None:
     finish_event(job)
 
 
+shell_jobs.CANCEL_CHECK = mcp_notify.cancelled  # oczekiwanie Jobs kończy się po anulowaniu wywołania przez klienta
+
+
 def manager() -> shell_jobs.JobManager:
     """Menedżer zadań bieżącej sesji; ustawienia (limity, sprzątanie) odświeżane przy każdym wywołaniu."""
     session, directory = core.session_id(), jobs_dir()
@@ -606,6 +609,10 @@ def handed_off_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
             f"Wynik: Jobs action=status job_id={job.job_id} wait_s=120 albo Monitor job_id={job.job_id}; zatrzymanie: Jobs action=stop.")
     if tool == "Bash":
         hint += " Następne polecenie Bash dostanie nową powłokę odtworzoną z migawki stanu sprzed tego polecenia."
+    running = len(mgr.running_background())
+    if running > mgr.jobs_max:
+        hint += (f" Uwaga: w tle działa {running} zadań przy limicie {mgr.jobs_max} (DANACO_CODE_CLI_TOOLS_SHELL_JOBS_MAX); "
+                 "nowe zadania background=true będą odrzucane do czasu zakończenia albo zatrzymania nadmiarowych (Jobs action=stop).")
     text = line + "\n" + hint + (("\n--- dotychczasowe wyjście ---\n" + out.text) if out.text else "")
     data = {"jobId": job.job_id, "state": "running", "background": True, "cwd": request.cwd, "stdoutPath": job.stdout_path,
             "stderrPath": job.stderr_path, "truncated": out.truncated, "timedOut": False, "shell": request.shell}
@@ -710,7 +717,9 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
     started, memory = time.monotonic(), {}
     label = ticker_label(request)
     with mcp_notify.ticker(lambda: progress_message(job, label, started, memory), total=request.timeout_s):
-        done = finished.wait(request.timeout_s)
+        done = wait_unless_cancelled(finished.wait, request.timeout_s)
+    if done is None:
+        return cancelled_result(mgr, job, request, "Bash")
     if not done:
         with handoff:
             if not finished.is_set():
@@ -723,13 +732,42 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
     return finished_result(mgr, job, request, notes)
 
 
+CANCEL_POLL_S = 0.25
+
+
+def wait_unless_cancelled(wait_step, timeout: float) -> bool | None:
+    """Czeka krokami `wait_step(sekundy) -> bool` do `timeout`; None, gdy klient anulował wywołanie (notifications/cancelled)."""
+    end = time.monotonic() + max(0.0, timeout)
+    while True:
+        if mcp_notify.cancelled():
+            return None
+        remaining = end - time.monotonic()
+        if wait_step(max(0.0, min(CANCEL_POLL_S, remaining))):
+            return True
+        if remaining <= 0:
+            return False
+
+
+def cancelled_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: ShellRequest, tool: str) -> core.ToolResult:
+    """Wywołanie anulowane przez klienta: grupa procesów polecenia jest zatrzymywana (TERM, po 3 s KILL); odpowiedź nie jest wysyłana,
+    a wynik trafia do dziennika i podglądu jako zatrzymany."""
+    mgr.stop(job, "TERM", 3)
+    emit_process(job, tool, "stopped", "anulowane przez klienta")
+    line = f"STOP {job.job_id} anulowane przez klienta"
+    return core.ToolResult(data={"jobId": job.job_id, "state": "stopped", "cancelled": True}, text=line,
+                           confirm={"quiet": line, "compact": line}, status="stopped", target=request.command, ref=job.job_id,
+                           allow_save=False, digest=f"Polecenie {job.job_id} anulowane przez klienta")
+
+
 def foreground_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: ShellRequest, tool: str = "PowerShell") -> core.ToolResult:
     """Polecenie pierwszego planu w osobnym procesie (PowerShell): czeka do `timeout_s`, potem zostawia zadanie w tle."""
     started, memory = time.monotonic(), {}
     label = ticker_label(request)
     emit_process(job, tool, "running")
     with mcp_notify.ticker(lambda: progress_message(job, label, started, memory), total=request.timeout_s):
-        mgr.wait_done(job, request.timeout_s)
+        done = wait_unless_cancelled(lambda step: mgr.wait_done(job, step).finished, request.timeout_s)
+    if done is None:
+        return cancelled_result(mgr, job, request, tool)
     if not job.finished:
         mgr.detach_external(job)
         return handed_off_result(mgr, job, request, tool)

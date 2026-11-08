@@ -89,6 +89,16 @@ class AggregateTests(unittest.TestCase):
         self.server.handle({"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "Read", "arguments": {}}}, sync=True)
         self.assertIn("z-one", json.dumps([m for m in self.messages if m.get("id") == 9][0], ensure_ascii=False))
 
+    def test_cancel_notification_suppresses_response(self) -> None:
+        from danaco_core import mcp_notify
+        mcp_notify.register_call(21)
+        self.server.handle({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 21}})
+        self.assertTrue(mcp_notify.response_suppressed(21))
+        self.server.respond(21, {"content": []})
+        self.assertEqual([m for m in self.messages if m.get("id") == 21], [])
+        mcp_notify.unregister_call(21)
+        self.assertFalse(mcp_notify.response_suppressed(21))
+
     def test_handler_error_does_not_end_server(self) -> None:
         with mock.patch.object(registry.AggregateServer, "_dispatch", side_effect=RuntimeError("awaria")):
             self.server.handle({"jsonrpc": "2.0", "id": 11, "method": "tools/list"})
