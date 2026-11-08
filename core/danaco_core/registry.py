@@ -152,7 +152,10 @@ class AggregateServer(mcp_core.Server):
         _install_session_hooks()
         for program in programs():
             if program.setup is not None:
-                program.setup()
+                try:
+                    program.setup()
+                except Exception as error:  # noqa: BLE001 — błąd przygotowania jednego programu nie zatrzymuje serwera
+                    print(f"Danaco: program {program.key}: setup nie powiódł się: {error.__class__.__name__}: {error}", file=sys.stderr)
         from danaco_core import preview
         preview.register_resource()
         self.check_names()

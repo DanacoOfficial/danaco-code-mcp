@@ -247,6 +247,8 @@ CONFIG_PATCHES: tuple[tuple[Path, str, str], ...] = (
      'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n',
      'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'
      'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-code-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'),
+    (CONFIG_ROOT / "danaco-users-config/danaco-diagnostic-agent/settings.json", '"serverName": "danaco-programs-mcp"',
+     '"serverName": "Danaco"'),
     (SERVER_CONFIG / "deploy/config-read-acl/acl-policy.sh", '  "F|$MCP_ROOT/danaco-programs-mcp.py|@agents"\n',
      '  "F|$MCP_ROOT/danaco-programs-mcp.py|@agents"\n  "F|$MCP_ROOT/danaco-code-mcp.py|@agents"\n'),
 )

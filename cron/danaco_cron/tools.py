@@ -130,6 +130,6 @@ def instructions() -> str:
 
 
 def register_state() -> None:
+    """Start wykonawcy harmonogramu; katalog magazynu powstaje przy pierwszym zapisie (start serwera niczego nie zapisuje)."""
     from danaco_cron import scheduler
-    store.directory(create=True)
     scheduler.start()
