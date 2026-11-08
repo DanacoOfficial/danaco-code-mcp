@@ -1,0 +1,6 @@
+{
+  "nazwa": "próbka",
+  "wartosc": 42,
+  "lista": [1, 2, 3],
+  "zagniezdzony": {"a": {"b": "c"}}
+}

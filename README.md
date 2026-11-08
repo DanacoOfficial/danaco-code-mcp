@@ -1,21 +1,52 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # danaco-code-mcp — pakiet narzędzi MCP Danaco dla Danaco Code CLI
 
-Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem),
-a wspólny rdzeń leży w `core/`. Build agreguje wszystkie programy do jednego
-serwera MCP `Danaco` (namespace `mcp__Danaco__<Narzędzie>`).
+Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), a wspólny rdzeń leży w `core/`. Entrypoint
+`build/danaco_mcp.py` łączy programy w jeden serwer MCP `Danaco` (narzędzia `mcp__Danaco__<Narzędzie>`).
 
-## Struktura docelowa
-- `core/` — wspólny rdzeń: protokół MCP, guard bezpieczeństwa, środowisko
-  (wraz z odtwarzaniem `DANACO_SESSION`), zasoby, dziennik, cache.
-- `<program>/` — osobne programy per podsystem (files, shell, web, tasks, agents,
-  programs, vm-windows, vm-android, vm-linux, vm-studio, cron, lsp, monitor),
-  każdy z własnymi modułami i testami.
-- `docs/` — pełna dokumentacja projektu.
+## Programy
+
+| Katalog | Program | Narzędzia |
+|---|---|---|
+| `shell/` | Danaco Shell | `Bash` (trwała sesja bash), `Jobs`, `Monitor`, `PowerShell` |
+| `files/` | Danaco Files | `Read`, `Write`, `Edit`, `NotebookEdit`, `Stat`, `SearchFile`, `SearchContent` |
+| `web/` | Danaco Web | `Fetch`, `SearchWeb` |
+| `tasks/` | Danaco Tasks | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` |
+| `session/` | Danaco Session | `Report`, `Status` |
+| `programs/` | Danaco Programs | `SearchPrograms`, `ProgramsCatalog`, `ProgramsDescribe`, `ProgramsRun`, `Programs<Kategoria>` (16) |
+| `vm/` | Danaco Vm | `VmCatalog`, `Vm<Pula><Operacja>` (Windows, Android, Linux, DesignStudio; 42) |
+| `cron/` | Danaco Cron | `CronCreate`, `CronList`, `CronDelete` |
+| `lsp/` | Danaco Lsp | `Lsp`, `SearchCode` |
+| `git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit` |
+| `agents/` | Danaco Agents | port wstrzymany; narzędzia agentów działają na serwerze `danaco-agents-mcp` (`deploy/README.md`, rozdział 5) |
+
+## Rdzeń i kontrakty
+
+- `core/danaco_core` (core v1.2): protokół MCP, guard, środowisko i `DANACO_SESSION`, zasoby, dziennik, cache, `registry`
+  (`ProgramInfo`, `AggregateServer`), `naming` (reguły nazw, kontrola kolizji), `preview` (podgląd operatora). Opis: `core/README.md`.
+- Kontrakt programu: `docs/kontrakty/program-v1.md`. Taksonomia nazw: `docs/taksonomia-nazw.md`.
+
+## Podgląd operatora
+
+Narzędzia zapisują zdarzenia podglądu (procesy, wyszukiwania, zmiany plików z diffem, git, sieć, zadania, maszyny) do katalogu
+`preview` w `$DANACO_SESSION` (`events.jsonl`, `<rodzaj>.json`, `diffs/`); widok Markdown: zasób `danaco://session/preview`.
+
+## Bash
+
+Polecenia pierwszego planu działają w trwałej sesji bash (stan przechodzi między wywołaniami), do `timeout_s` (domyślnie 120 s, najwyżej
+600 s); dłuższe polecenie nie jest przerywane i działa dalej w tle jako zadanie `Jobs`. Szczegóły: `shell/README.md`.
+
+## Bramka i wdrożenie
+
+- `scripts/gate.sh` — testy rdzenia i programów (osobne procesy), kontrola nazw, start serwera i `tools/list`.
+- `deploy/danaco_code_mcp_deploy.py --check` — plan wdrożenia; `--apply` w sesji uwierzytelnionej przez Danaco Official
+  (`deploy/README.md`).
 
 ## Konwencje
-- Nazwy narzędzi: PascalCase, forma runtime `mcp__Danaco__<Narzędzie>`; pierwszy
-  człon = rodzina pojęciowa (Search, Task, Agent, Vm, Programs, Cron).
-- Zmienne środowiskowe: `DANACO_CODE_CLI_*` (pełna) i `DANACO_*` (krótka) — bez `DCC_`.
-- Bash: front wykonuje polecenia do 3 s; dłuższe procesy są wymuszane w tło (Jobs).
+
+- Nazwy narzędzi: PascalCase, pierwszy człon = rodzina pojęciowa (Search, Task, Agent, Vm, Programs, Cron, Git) albo nazwa z listy
+  bare (`naming.BARE`); kontrola: `python3 build/naming_check.py --list`.
+- Zmienne środowiskowe: `DANACO_CODE_CLI_*` (pełna) i `DANACO_*` (krótka); forma `DCC_*` przejściowo do etapu E5.
+- Identyfikatory kodu po angielsku; teksty dla modelu i dokumentacja po polsku.
 
 Repozytorium zdalne: GitHub `DanacoGroup/danaco-code-mcp` (prywatne).

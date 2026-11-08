@@ -1,0 +1,11 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+# %% [markdown] 0
+# # Notatnik próbny
+# Opis.
+# %% [markdown] 1
+# wstawiona
+# %% [code] 2
+x = 10
+print(x)
+# %% [code] 3
+y = x + 1

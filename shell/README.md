@@ -1,0 +1,46 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
+# Danaco Shell — Bash, Jobs, Monitor, PowerShell
+
+Program `shell` serwera MCP `Danaco` (`mcp__Danaco__Bash`, `mcp__Danaco__Jobs`, `mcp__Danaco__Monitor`, `mcp__Danaco__PowerShell`).
+
+## Bash — trwała sesja bash
+
+- Jeden długotrwały proces `bash --noprofile --norc` na sesję Code CLI i nazwę powłoki (`shell`, domyślnie `main`), we własnej grupie
+  procesów. Polecenie trafia do pliku `user.sh` w katalogu zadania `job-N` i jest wykonywane przez `source` w procesie sesji: katalog
+  roboczy, zmienne (także nieeksportowane), funkcje, aliasy, `set -o`, `shopt` i aktywacje środowisk (venv, nvm) przechodzą do
+  kolejnych wywołań.
+- Każde polecenie ma katalog zadania `job-N` w formacie runnera (`meta.json`, `stdout.txt`, `stderr.txt`, `result.json`, `pgid`), więc
+  `Jobs` (status, output, stop, wait_for) i `Monitor` działają tak samo dla poleceń pierwszego planu i zadań w tle.
+- Po każdym poleceniu powłoka zapisuje migawkę stanu w katalogu `shells/<nazwa>` katalogu zadań sesji: `state.sh` (aliasy, funkcje,
+  zmienne, lista eksportów, `shopt`, `set +o` bez `errexit`) i `cwd`.
+- Pierwszy plan trwa do `timeout_s` (domyślnie 120 s, najwyżej `FOREGROUND_MAX_S` = 600 s; `timeout` w ms jest równoważnikiem).
+  Dłuższe polecenie nie jest przerywane: zadanie staje się zadaniem w tle (`BG job-N`), powłoka kończy się po nim, a następne wywołanie
+  dostaje nową powłokę odtworzoną z migawki.
+- `exit`, błąd przy `set -e` albo sygnał kończą powłokę; wynik ma `EXIT` albo `SIG`, następne wywołanie odtwarza stan z migawki.
+- `cwd` lub `env` uruchamiają polecenie jednorazowo w podpowłoce (stan sesji bez zmian).
+- `background=true` (`run_in_background=true`) uruchamia polecenie przez runner w osobnym procesie z odtworzonym stanem sesji.
+- `restart=true` kasuje migawkę i uruchamia powłokę od nowa; `Jobs action=shells` pokazuje powłoki (PID, katalog, zajętość).
+
+## Podgląd operatora
+
+Każde polecenie zapisuje zdarzenia `process` (`danaco_core.preview`): `running` przy starcie i przejściu w tło, `ok`, `error` albo
+`stopped` na końcu (kod wyjścia, czas, ostatnie wiersze wyjścia, katalog). Widok: zasób `danaco://session/preview`, pliki w katalogu
+`preview` katalogu `$DANACO_SESSION`.
+
+## Zmienne (obszar SHELL)
+
+`DANACO_CODE_CLI_TOOLS_SHELL_TIMEOUT_DEFAULT_S` (120), `…_FOREGROUND_MAX_S` (600), `…_TIMEOUT_MAX_S` (86400, limit zadań w tle),
+`…_JOBS_DIR`, `…_JOBS_MAX` (8), `…_JOBS_KEEP_DAYS` (2), `…_JOBS_STALL_S` (300), `…_JOBS_NOTIFY` (exit), `…_POWERSHELL_PATH`.
+
+## Testy
+
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider shell/tests` (katalog roboczy: korzeń repozytorium
+`/danaco-nexus/danaco-projects/danaco-code-mcp`).
+
+- `test_bash_session.py` — trwała sesja (stan, exit, przejście w tło, powłoki nazwane, podgląd).
+- `test_bash_edge_cases.py` — wywołania równoległe (busy), stop z innego wywołania, stdin, składnia, `set -e`, UTF-8, limity w tle,
+  katalog job-N polecenia pierwszego planu, ustawienia regionalne z przecinkiem dziesiętnym.
+- `test_monitor_powershell.py` — Monitor (job_id, wszystkie zadania, pattern, cursor, until) i PowerShell (wymaga pwsh).
+- `test_shell_mcp.py`, `test_shell_jobs.py`, `test_shell_jobs_runner.py`, `test_shell_job_policy.py`, `test_shell_job_view.py`,
+  `test_shell_progress.py` — testy przeniesione z serwera `danaco-shell-mcp` (narzędzia danaco_shell → Bash, danaco_shell_job → Jobs).
+  Limity zasobów (`max_mem_mb`, `max_cpu_s`, `nice`) obowiązują zadania w tle; trwała powłoka pierwszego planu ich nie stosuje.

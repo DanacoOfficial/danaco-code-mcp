@@ -1,0 +1,3 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+ERR invalid_argument: Pole paths jest wymagane.
+hint: Przykład: paths=["/ścieżka/plik.py"].

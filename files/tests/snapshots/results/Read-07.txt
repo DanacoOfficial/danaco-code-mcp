@@ -1,0 +1,7 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+@ etag=<ETAG>
+58	wiersz 058: zawartość próbna pliku, linia numer 58
+59	wiersz 059: zawartość próbna pliku, linia numer 59
+60	wiersz 060: zawartość próbna pliku, linia numer 60
+61	wiersz 061: zawartość próbna pliku, linia numer 61
+62	wiersz 062: zawartość próbna pliku, linia numer 62

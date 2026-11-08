@@ -1,0 +1,9 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+[0] markdown c1
+  # Notatnik próbny
+  Opis.
+[1] code c2
+  x = 1
+  print(x)
+[2] code c3
+  y = x + 1

@@ -1,0 +1,2 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+{"ok":true,"count":1,"entries":[{"path":"<TMP>/fx/plik.txt","exists":true,"type":"f","size":6492,"mtime":"<TS>","mode":"644"}],"etag":"<ETAG>","digest":"Wykonano"}
