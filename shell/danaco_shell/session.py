@@ -75,6 +75,19 @@ __danaco_done() {
 """.replace("%SKIP%", "|".join(SKIPPED_VARIABLES)).replace("%EPOCH%", EPOCH_MICROSECONDS)
 
 
+def limit_prefix(limits: dict[str, int]) -> str:
+    """Ograniczenia polecenia pierwszego planu w podpowłoce: pamięć wirtualna (MB), czas CPU (s), obniżenie priorytetu (nice).
+    Podpowłoka chroni proces sesji przed limitem; stan sesji po takim poleceniu się nie zmienia."""
+    parts = []
+    if int(limits.get("max_mem_mb") or 0) > 0:
+        parts.append(f"ulimit -S -v {int(limits['max_mem_mb']) * 1024} || exit 125; ")
+    if int(limits.get("max_cpu_s") or 0) > 0:
+        parts.append(f"ulimit -S -t {int(limits['max_cpu_s'])} || exit 125; ")
+    if int(limits.get("nice") or 0) > 0:
+        parts.append(f"renice -n {int(limits['nice'])} -p $BASHPID >/dev/null 2>&1; ")
+    return "".join(parts)
+
+
 class SessionBusy(RuntimeError):
     """Powłoka wykonuje inne polecenie (wywołania tej samej powłoki są szeregowane)."""
 
@@ -151,7 +164,7 @@ class ShellSession:
             self._lock.release()
 
     def run(self, job: jobs.Job, *, one_off_cwd: str = "", one_off_env: dict[str, str] | None = None, merge_stderr: bool = False,
-            on_done: Callable[[int], None], start_cwd: str = "") -> None:
+            on_done: Callable[[int], None], start_cwd: str = "", limits: dict[str, int] | None = None) -> None:
         """Wysyła polecenie zadania do powłoki; `on_done(kod)` woła wątek sygnałów (kod ≥ 1000 albo < 0 = koniec procesu powłoki).
         `start_cwd` przenosi powłokę do podanego katalogu przed poleceniem (np. po wyjściu z katalogu chronionego)."""
         directory = job.directory
@@ -160,10 +173,11 @@ class ShellSession:
         quoted = shlex.quote(directory)
         stdin = shlex.quote(job.stdin_path) if job.stdin_path else "/dev/null"
         body = f"source -- {shlex.quote(user)}"
-        if one_off_cwd or one_off_env:
+        restrictions = limit_prefix(limits or {})
+        if one_off_cwd or one_off_env or restrictions:
             exports = "".join(f"export {name}={shlex.quote(value)}; " for name, value in (one_off_env or {}).items())
             cd = f"cd -- {shlex.quote(one_off_cwd)} || exit 1; " if one_off_cwd else ""
-            body = f"( {cd}{exports}{body} )"
+            body = f"( {restrictions}{cd}{exports}{body} )"
         if start_cwd:
             body = f"cd -- {shlex.quote(start_cwd)} 2>/dev/null; {body}"
         errors = "2>&1" if merge_stderr else f"2>{shlex.quote(job.stderr_path)}"

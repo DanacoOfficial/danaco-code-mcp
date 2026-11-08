@@ -682,7 +682,7 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
     one_off = request.cwd if request.one_off_cwd else ""
     try:
         shell.run(job, one_off_cwd=one_off, one_off_env=request.extra_env, merge_stderr=request.merge_stderr, on_done=on_done,
-                  start_cwd=leave_protected)
+                  start_cwd=leave_protected, limits=request.limits)
     except (OSError, ValueError) as error:
         mgr.finish_external(job, session_failure(1001, job))
         shell.release()
@@ -1134,9 +1134,9 @@ SHELL_PROPERTIES = {
     "label": {"type": "string", "maxLength": 80,
               "description": "Etykieta job widoczna na liście i w dzienniku. Domyślnie początek description."},
     "stdin_file": {"type": "string", "description": "Plik przekazany poleceniu na standardowe wejście. Domyślnie brak."},
-    "max_mem_mb": {"type": "integer", "minimum": 0, "description": "Limit pamięci wirtualnej zadania w tle w MB (tylko z background=true); 0 oznacza brak limitu. Domyślnie 0."},
-    "max_cpu_s": {"type": "integer", "minimum": 0, "description": "Limit CPU zadania w tle w sekundach (tylko z background=true); 0 oznacza brak limitu. Domyślnie 0."},
-    "nice": {"type": "integer", "minimum": 0, "maximum": 19, "description": "Obniżenie priorytetu zadania w tle (nice), 0–19, tylko z background=true. Domyślnie 0."},
+    "max_mem_mb": {"type": "integer", "minimum": 0, "description": "Limit pamięci wirtualnej polecenia w MB; na pierwszym planie polecenie działa wtedy w podpowłoce (stan sesji bez zmian); 0 oznacza brak limitu. Domyślnie 0."},
+    "max_cpu_s": {"type": "integer", "minimum": 0, "description": "Limit czasu CPU polecenia w sekundach; na pierwszym planie w podpowłoce (stan sesji bez zmian); 0 oznacza brak limitu. Domyślnie 0."},
+    "nice": {"type": "integer", "minimum": 0, "maximum": 19, "description": "Obniżenie priorytetu polecenia (nice), 0–19; na pierwszym planie w podpowłoce (stan sesji bez zmian). Domyślnie 0."},
     "progress_regex": {"type": "string", "maxLength": shell_jobs.PROGRESS_REGEX_MAX,
                        "description": "Wyrażenie regularne z grupą 1 liczbową, przykład: (\\d+)%; ostatnie trafienie w wyjściu daje procent postępu "
                                       "w powiadomieniu postępu i w wierszu stanu zadania. Domyślnie wartość DCC_TOOLS_SHELL_PROGRESS_REGEX (pusta = wyłączone)."},
