@@ -38,6 +38,8 @@ REPLACED_SERVERS = ("danaco-programs-mcp", "danaco-files-mcp", "danaco-shell-mcp
                     "danaco-vm-windows", "danaco-vm-android", "danaco-vm-linux", "danaco-vm-design-studio")
 KEPT_SERVERS = ("danaco-agents-mcp",)
 NEW_PREFIX = "mcp__Danaco__"
+#: Natywne narzędzie Bash silnika jest wyłączane w profilach, które mają mcp__Danaco__Bash (decyzja wdrożenia 2026-11-08).
+NATIVE_BASH_OFF = True
 FIXED_NAMES = {
     "danaco_read": "Read", "danaco_write": "Write", "danaco_edit": "Edit", "danaco_notebook_edit": "NotebookEdit", "danaco_stat": "Stat",
     "danaco_glob": "SearchFile", "danaco_grep": "SearchContent", "danaco_shell": "Bash", "danaco_shell_job": "Jobs",
@@ -122,6 +124,9 @@ def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tupl
             if NEW_PREFIX + item in served and NEW_PREFIX + item not in result:
                 result.append(NEW_PREFIX + item)
     data["mcp"] = list(dict.fromkeys(result))
+    builtin = data.get("builtin")
+    if NATIVE_BASH_OFF and isinstance(builtin, list) and NEW_PREFIX + "Bash" in data["mcp"] and "Bash" in builtin:
+        data["builtin"] = [name for name in builtin if name != "Bash"]  # powłokę daje Bash serwera Danaco (trwała sesja)
     return original, json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -203,7 +208,7 @@ SERVER_CONFIG = CONFIG_ROOT / "danaco-server-config"
 CLI_CONFIG = CONFIG_ROOT / "danaco-code-cli-config"
 #: Dopisanie nazw `mcp__Danaco__…` w konfiguracji rozpoznającej narzędzia po nazwie (hooki, walidator, przydział, manifest, ACL);
 #: każda pozycja: plik, fragment dotychczasowy, fragment nowy. Fragment już zmieniony jest pomijany (wdrożenie powtarzalne).
-CONFIG_PATCHES: tuple[tuple[Path, str, str], ...] = (
+CONFIG_PATCHES: tuple[tuple, ...] = (
     (SERVER_CONFIG / "hooks/hooks-registry.json",
      '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run)$"',
      '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun|Write|Edit|NotebookEdit))$"'),
@@ -268,6 +273,23 @@ CONFIG_PATCHES: tuple[tuple[Path, str, str], ...] = (
      'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-code-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'),
     (CONFIG_ROOT / "danaco-users-config/danaco-diagnostic-agent/settings.json", '"serverName": "danaco-programs-mcp"',
      '"serverName": "Danaco"'),
+    # Natywne Bash wyłączone w profilach z mcp__Danaco__Bash: hooki porównujące nazwę z "Bash" obejmują też Bash serwera Danaco.
+    (SERVER_CONFIG / "hooks/quality/single_test.py", 'zdarzenie.get("tool_name") == "Bash":',
+     'zdarzenie.get("tool_name") in ("Bash", "mcp__Danaco__Bash"):'),
+    (SERVER_CONFIG / "hooks/quality/post_write.py", '    if narzedzie == "Bash":', '    if narzedzie in ("Bash", "mcp__Danaco__Bash"):'),
+    (SERVER_CONFIG / "hooks/quality/post_write.py", '    if zdarzenie.get("tool_name") == "Bash":',
+     '    if zdarzenie.get("tool_name") in ("Bash", "mcp__Danaco__Bash"):'),
+    (SERVER_CONFIG / "hooks/quality/post_write.py", '(zdarzenie.get("tool_name") == "Bash" or',
+     '(zdarzenie.get("tool_name") in ("Bash", "mcp__Danaco__Bash") or'),
+    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", '"matcher": "^Bash$",', '"matcher": "^(Bash|mcp__Danaco__Bash)$",', 3),
+    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", 'mcp__Danaco__(Write|Edit|NotebookEdit))$"',
+     'mcp__Danaco__(Write|Edit|NotebookEdit|Bash))$"'),
+    (SERVER_CONFIG / "hooks/hooks-registry.json", '"matcher": "^Bash$",', '"matcher": "^(Bash|mcp__Danaco__Bash)$",', 3),
+    (SERVER_CONFIG / "hooks/hooks-registry.json", 'mcp__Danaco__(Write|Edit|NotebookEdit))$"',
+     'mcp__Danaco__(Write|Edit|NotebookEdit|Bash))$"'),
+    (CLI_CONFIG / "code-cli/config-validator/validate_config.py",
+     'MAIN_TOOLS_ENABLED = {"Agent", "Workflow", "AskUserQuestion", "Bash", "PowerShell",',
+     'MAIN_TOOLS_ENABLED = {"Agent", "Workflow", "AskUserQuestion", "PowerShell",'),
     (SERVER_CONFIG / "deploy/config-read-acl/acl-policy.sh", '  "F|$MCP_ROOT/danaco-programs-mcp.py|@agents"\n',
      '  "F|$MCP_ROOT/danaco-programs-mcp.py|@agents"\n  "F|$MCP_ROOT/danaco-code-mcp.py|@agents"\n'),
 )
@@ -276,14 +298,15 @@ CONFIG_PATCHES: tuple[tuple[Path, str, str], ...] = (
 def config_patches(missing: list[str]) -> list[tuple[Path, str, str]]:
     """(plik, treść, treść po poprawkach) dla `CONFIG_PATCHES`; brak fragmentu (zmieniony układ pliku) trafia do `missing`."""
     contents: dict[Path, tuple[str, str]] = {}
-    for index, (path, old, new) in enumerate(CONFIG_PATCHES):
+    for index, patch in enumerate(CONFIG_PATCHES):
+        path, old, new = patch[:3]
+        expected = patch[3] if len(patch) > 3 else 1
         before, after = contents.get(path) or ((text := path.read_text(encoding="utf-8")), text)
-        superseded = any(later_path == path and later_old in new and later_new in after
-                         for later_path, later_old, later_new in CONFIG_PATCHES[index + 1:])  # kolejna poprawka w łańcuchu już zastosowana
+        superseded = any(later[0] == path and later[1] in new and later[2] in after for later in CONFIG_PATCHES[index + 1:])  # kolejna poprawka w łańcuchu już zastosowana
         if new in after or superseded:
             contents[path] = (before, after)
             continue
-        if after.count(old) != 1:
+        if after.count(old) != expected:
             if NEW_PREFIX in after or '"Danaco"' in after:
                 contents[path] = (before, after)  # plik przebudowany w repozytorium konfiguracji, nazwy Danaco już obecne
                 continue
