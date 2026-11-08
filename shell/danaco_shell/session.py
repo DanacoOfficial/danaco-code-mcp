@@ -34,43 +34,54 @@ EPOCH_MICROSECONDS = "${EPOCHREALTIME/[.,]/}"
 
 #: Definicje pomocnicze sesji; `__danaco_done` zapisuje migawkę stanu i wynik polecenia, potem sygnał końca na fd 3.
 BOOTSTRAP = r"""
-exec 3>&"$__DANACO_SIGNAL_FD"; exec {__DANACO_SIGNAL_FD}>&-; unset __DANACO_SIGNAL_FD
-set +o history 2>/dev/null; unset PROMPT_COMMAND
+exec 3>&"$__DANACO_SIGNAL_FD"; exec {__DANACO_SIGNAL_FD}>&-; builtin unset __DANACO_SIGNAL_FD
+builtin set +o history 2>/dev/null; builtin unset PROMPT_COMMAND
 __danaco_state() {
-  local __danaco_f="$1" __danaco_v __danaco_e=""
+  local IFS=$' \t\n' __danaco_f="$1" __danaco_v __danaco_e="" __danaco_m
+  builtin set +f
+  [ ! -f "$__DANACO_STATE_DIR/shell.pid" ] || [ "$(<"$__DANACO_STATE_DIR/shell.pid")" = "$$" ] || return 0
+  __danaco_m=$(builtin umask); builtin umask 077
   {
-    alias -p
-    declare -f
-    for __danaco_v in $(compgen -v); do
+    builtin alias -p
+    while IFS= read -r __danaco_v; do
+      case "$__danaco_v" in __danaco*) continue ;; esac
+      builtin declare -f -- "$__danaco_v" 2>/dev/null
+    done < <(builtin compgen -A function)
+    while IFS= read -r __danaco_v; do
       case "$__danaco_v" in %SKIP%) continue ;; esac
-      declare -p -- "$__danaco_v" 2>/dev/null
-    done
-    for __danaco_v in $(compgen -e); do __danaco_e+=" $__danaco_v"; done
-    printf '__danaco_exported=%q\n' "$__danaco_e "
-    shopt -p
-    set +o | grep -v -e ' history$' -e ' errexit$'
-  } > "$__danaco_f.tmp" 2>/dev/null && mv -f -- "$__danaco_f.tmp" "$__danaco_f"
-  printf '%s' "$PWD" > "$__DANACO_STATE_DIR/cwd.tmp" && mv -f -- "$__DANACO_STATE_DIR/cwd.tmp" "$__DANACO_STATE_DIR/cwd"
+      builtin declare -p -- "$__danaco_v" 2>/dev/null
+    done < <(builtin compgen -v)
+    while IFS= read -r __danaco_v; do __danaco_e+=" $__danaco_v"; done < <(builtin compgen -e)
+    builtin printf '__danaco_exported=%q\n' "$__danaco_e "
+    builtin shopt -p
+    while IFS= read -r __danaco_v; do
+      case "$__danaco_v" in *' history'|*' errexit') continue ;; esac
+      builtin printf '%s\n' "$__danaco_v"
+    done < <(builtin set +o)
+  } >| "$__danaco_f.tmp" 2>/dev/null && command mv -f -- "$__danaco_f.tmp" "$__danaco_f"
+  builtin printf '%s' "$PWD" >| "$__DANACO_STATE_DIR/cwd.tmp" && command mv -f -- "$__DANACO_STATE_DIR/cwd.tmp" "$__DANACO_STATE_DIR/cwd"
+  builtin umask "$__danaco_m"
 }
 # Migawkę wczytuje wiersz najwyższego poziomu (declare w funkcji tworzy zmienne lokalne); funkcja usuwa zmienne spoza migawki.
 __danaco_restore() {
-  local __danaco_v
+  local IFS=$' \t\n' __danaco_v
+  builtin set +f
   if [ -n "${__danaco_exported:-}" ]; then
-    for __danaco_v in $(compgen -e); do
-      case "$__danaco_exported" in *" $__danaco_v "*) ;; *) case "$__danaco_v" in DANACO_*|TMPDIR|PATH|HOME) ;; *) unset -- "$__danaco_v" ;; esac ;; esac
+    for __danaco_v in $(builtin compgen -e); do
+      case "$__danaco_exported" in *" $__danaco_v "*) ;; *) case "$__danaco_v" in DANACO_*|TMPDIR|PATH|HOME) ;; *) builtin unset -- "$__danaco_v" ;; esac ;; esac
     done
   fi
-  [ -f "$__DANACO_STATE_DIR/cwd" ] && cd -- "$(<"$__DANACO_STATE_DIR/cwd")" 2>/dev/null
+  [ -f "$__DANACO_STATE_DIR/cwd" ] && builtin cd -- "$(<"$__DANACO_STATE_DIR/cwd")" 2>/dev/null
   return 0
 }
 __danaco_done() {
   local __danaco_d="$1" __danaco_rc="$2" __danaco_t1=%EPOCH%
   __danaco_state "$__DANACO_STATE_DIR/state.sh"
-  printf '%s' "$PWD" > "$__danaco_d/cwd"
-  printf '{"exitCode": %d, "signal": "", "timedOut": false, "stopped": false, "usage": {}, "ended": %d.%06d, "durationMs": %d}\n' \
+  builtin printf '%s' "$PWD" >| "$__danaco_d/cwd"
+  builtin printf '{"exitCode": %d, "signal": "", "timedOut": false, "stopped": false, "usage": {}, "ended": %d.%06d, "durationMs": %d}\n' \
     "$__danaco_rc" "$((__danaco_t1 / 1000000))" "$((__danaco_t1 % 1000000))" "$(((__danaco_t1 - __danaco_t0) / 1000))" \
-    > "$__danaco_d/result.json.tmp" && mv -f -- "$__danaco_d/result.json.tmp" "$__danaco_d/result.json"
-  printf 'done %s %s\n' "$__danaco_rc" "$__danaco_d" >&3
+    >| "$__danaco_d/result.json.tmp" && command mv -f -- "$__danaco_d/result.json.tmp" "$__danaco_d/result.json"
+  builtin printf 'done %s %s\n' "$__danaco_rc" "$__danaco_d" >&3
 }
 """.replace("%SKIP%", "|".join(SKIPPED_VARIABLES)).replace("%EPOCH%", EPOCH_MICROSECONDS)
 
@@ -104,9 +115,14 @@ class ShellSession:
         try:
             self.proc = subprocess.Popen(["bash", "--noprofile", "--norc"], stdin=subprocess.PIPE, stdout=log, stderr=log, cwd=cwd,
                                          env=env, start_new_session=True, pass_fds=(write_fd,), close_fds=True)
+        except BaseException:
+            os.close(read_fd)
+            raise
         finally:
             os.close(log)
             os.close(write_fd)
+        # Tylko powłoka o tym PID zapisuje migawkę; odłączona poprzednia powłoka po zakończeniu polecenia jej nie nadpisuje.
+        jobs.atomic_write(os.path.join(state_dir, "shell.pid"), str(self.proc.pid))
         self._signals = os.fdopen(read_fd, "r", encoding="utf-8", errors="replace")
         self._lock = threading.Lock()
         self._waiters: dict[str, Callable[[int], None]] = {}
@@ -116,8 +132,8 @@ class ShellSession:
         self.detached = False
         threading.Thread(target=self._read_signals, daemon=True).start()
         self._send(BOOTSTRAP)
-        self._send('[ -f "$__DANACO_STATE_DIR/state.sh" ] && source -- "$__DANACO_STATE_DIR/state.sh" 2>/dev/null; '
-                   "__danaco_restore; printf 'ready\\n' >&3")
+        self._send('[ -f "$__DANACO_STATE_DIR/state.sh" ] && builtin source -- "$__DANACO_STATE_DIR/state.sh" 2>/dev/null; '
+                   "__danaco_restore; builtin printf 'ready\\n' >&3")
         self.restored = os.path.isfile(os.path.join(state_dir, "state.sh"))
         if not self._ready.wait(READY_TIMEOUT_S):
             self.close()
@@ -150,6 +166,7 @@ class ShellSession:
                     with contextlib.suppress(Exception):
                         callback(int(parts[1]) if parts[1].lstrip("-").isdigit() else 1)
         code = self.proc.wait()
+        self._signals.close()
         for directory, callback in list(self._waiters.items()):
             self._waiters.pop(directory, None)
             with contextlib.suppress(Exception):
@@ -172,18 +189,18 @@ class ShellSession:
         jobs.atomic_write(user, job.command + "\n")
         quoted = shlex.quote(directory)
         stdin = shlex.quote(job.stdin_path) if job.stdin_path else "/dev/null"
-        body = f"source -- {shlex.quote(user)}"
+        body = f"builtin source -- {shlex.quote(user)}"
         restrictions = limit_prefix(limits or {})
         if one_off_cwd or one_off_env or restrictions:
-            exports = "".join(f"export {name}={shlex.quote(value)}; " for name, value in (one_off_env or {}).items())
-            cd = f"cd -- {shlex.quote(one_off_cwd)} || exit 1; " if one_off_cwd else ""
+            exports = "".join(f"builtin export {name}={shlex.quote(value)}; " for name, value in (one_off_env or {}).items())
+            cd = f"builtin cd -- {shlex.quote(one_off_cwd)} || builtin exit 1; " if one_off_cwd else ""
             body = f"( {restrictions}{cd}{exports}{body} )"
         if start_cwd:
-            body = f"cd -- {shlex.quote(start_cwd)} 2>/dev/null; {body}"
-        errors = "2>&1" if merge_stderr else f"2>{shlex.quote(job.stderr_path)}"
+            body = f"builtin cd -- {shlex.quote(start_cwd)} 2>/dev/null; {body}"
+        errors = "2>&1" if merge_stderr else f"2>|{shlex.quote(job.stderr_path)}"
         self.current = job
         self._waiters[directory] = on_done
-        line = (f"__danaco_t0={EPOCH_MICROSECONDS}; {{ {body}; }} <{stdin} >{shlex.quote(job.stdout_path)} {errors} 3>&-; "
+        line = (f"__danaco_t0={EPOCH_MICROSECONDS}; {{ {body}; }} <{stdin} >|{shlex.quote(job.stdout_path)} {errors} 3>&-; "
                 f"__danaco_done {quoted} \"$?\"")
         self._send(line)
 
@@ -242,6 +259,13 @@ class SessionPool:
         for file_name in ("state.sh", "cwd"):
             with contextlib.suppress(OSError):
                 os.unlink(os.path.join(self.state_dir(name), file_name))
+
+    def discard(self, name: str, session: ShellSession) -> None:
+        """Usuwa z puli powłokę `session` (tylko ten obiekt) i kończy jej proces; pliki migawki zostają."""
+        with self._lock:
+            if self._sessions.get(name) is session:
+                del self._sessions[name]
+        session.close()
 
     def names(self) -> list[str]:
         with self._lock:
