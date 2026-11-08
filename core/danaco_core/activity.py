@@ -365,7 +365,7 @@ def record(event: dict[str, Any], force: bool = False, notify: bool = True) -> d
 def notify_resources(session: str, names: tuple[str, ...]) -> None:
     """Zgłasza zmianę plików sesji modułowi zasobów (`mcp_resources.session_changed`), o ile jest załadowany i dotyczy to bieżącej sesji
     procesu; bez modułu albo subskrypcji nic się nie dzieje, błąd nie wraca do wywołującego."""
-    registry = sys.modules.get("danaco_core.mcp_resources") or sys.modules.get("mcp_resources")
+    registry = sys.modules.get("mcp_resources") or sys.modules.get("danaco_core.mcp_resources")
     if registry is None or session != mcp_environment.session_id():
         return
     try:
