@@ -13,10 +13,11 @@ Program `shell` serwera MCP `Danaco` (`mcp__Danaco__Bash`, `mcp__Danaco__Jobs`, 
   `Jobs` (status, output, stop, wait_for) i `Monitor` działają tak samo dla poleceń pierwszego planu i zadań w tle.
 - Po każdym poleceniu powłoka zapisuje migawkę stanu w katalogu `shells/<nazwa>` katalogu zadań sesji: `state.sh` (aliasy, funkcje,
   zmienne, lista eksportów, `shopt`, `set +o` bez `errexit`) i `cwd`.
+  Plik `state.sh` ma prawa 0600 (zawiera wartości zmiennych), zapisuje go tylko bieżąca powłoka (`shell.pid`), a nieużywaną migawkę usuwa sprzątanie po `JOBS_KEEP_DAYS`.
 - Pierwszy plan trwa do `timeout_s` (domyślnie 120 s, najwyżej `FOREGROUND_MAX_S` = 600 s; `timeout` w ms jest równoważnikiem).
   Dłuższe polecenie nie jest przerywane: zadanie staje się zadaniem w tle (`BG job-N`), powłoka kończy się po nim, a następne wywołanie
   dostaje nową powłokę odtworzoną z migawki.
-- `exit`, błąd przy `set -e` albo sygnał kończą powłokę; wynik ma `EXIT` albo `SIG`, następne wywołanie odtwarza stan z migawki.
+- `exit`, błąd przy `set -e`, nieustawiona zmienna przy `set -u` albo sygnał kończą powłokę; wynik ma `EXIT` albo `SIG`, następne wywołanie odtwarza stan z migawki.
 - `cwd` lub `env` uruchamiają polecenie jednorazowo w podpowłoce (stan sesji bez zmian).
 - `background=true` (`run_in_background=true`) uruchamia polecenie przez runner w osobnym procesie z odtworzonym stanem sesji.
 - `restart=true` kasuje migawkę i uruchamia powłokę od nowa; `Jobs action=shells` pokazuje powłoki (PID, katalog, zajętość).
@@ -40,6 +41,7 @@ Każde polecenie zapisuje zdarzenia `process` (`danaco_core.preview`): `running`
 - `test_bash_session.py` — trwała sesja (stan, exit, przejście w tło, powłoki nazwane, podgląd).
 - `test_bash_edge_cases.py` — wywołania równoległe (busy), stop z innego wywołania, stdin, składnia, `set -e`, UTF-8, limity w tle,
   katalog job-N polecenia pierwszego planu, ustawienia regionalne z przecinkiem dziesiętnym.
+- `test_shell_review_fixes.py` — regresje przeglądu kodu (opcje powłoki użytkownika, migawka stanu, wyścigi przejścia w tło, rerun).
 - `test_monitor_powershell.py` — Monitor (job_id, wszystkie zadania, pattern, cursor, until) i PowerShell (wymaga pwsh).
 - `test_shell_mcp.py`, `test_shell_jobs.py`, `test_shell_jobs_runner.py`, `test_shell_job_policy.py`, `test_shell_job_view.py`,
   `test_shell_progress.py` — testy przeniesione z serwera `danaco-shell-mcp` (narzędzia danaco_shell → Bash, danaco_shell_job → Jobs).
