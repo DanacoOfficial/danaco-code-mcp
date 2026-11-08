@@ -278,7 +278,7 @@ def config_patches(missing: list[str]) -> list[tuple[Path, str, str]]:
     contents: dict[Path, tuple[str, str]] = {}
     for index, (path, old, new) in enumerate(CONFIG_PATCHES):
         before, after = contents.get(path) or ((text := path.read_text(encoding="utf-8")), text)
-        superseded = any(later_path == path and later_old == new and later_new in after
+        superseded = any(later_path == path and later_old in new and later_new in after
                          for later_path, later_old, later_new in CONFIG_PATCHES[index + 1:])  # kolejna poprawka w łańcuchu już zastosowana
         if new in after or superseded:
             contents[path] = (before, after)
