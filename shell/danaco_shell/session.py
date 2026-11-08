@@ -29,6 +29,9 @@ SKIPPED_VARIABLES = ("BASH*", "EUID", "PPID", "UID", "SHELLOPTS", "BASHOPTS", "F
                      "SHLVL", "OPTIND", "OPTERR", "HOSTNAME", "HOSTTYPE", "MACHTYPE", "OSTYPE", "IFS", "PS1", "PS2", "PS4", "MAILCHECK",
                      "HISTFILE", "HISTFILESIZE", "HISTSIZE", "COLUMNS", "LINES")
 
+#: Mikrosekundy od epoki jako liczba całkowita; separator dziesiętny zależy od ustawień regionalnych (`.` albo `,`), więc usuwane są oba.
+EPOCH_MICROSECONDS = "${EPOCHREALTIME/[.,]/}"
+
 #: Definicje pomocnicze sesji; `__danaco_done` zapisuje migawkę stanu i wynik polecenia, potem sygnał końca na fd 3.
 BOOTSTRAP = r"""
 exec 3>&"$__DANACO_SIGNAL_FD"; exec {__DANACO_SIGNAL_FD}>&-; unset __DANACO_SIGNAL_FD
@@ -61,7 +64,7 @@ __danaco_restore() {
   return 0
 }
 __danaco_done() {
-  local __danaco_d="$1" __danaco_rc="$2" __danaco_t1=${EPOCHREALTIME/./}
+  local __danaco_d="$1" __danaco_rc="$2" __danaco_t1=%EPOCH%
   __danaco_state "$__DANACO_STATE_DIR/state.sh"
   printf '%s' "$PWD" > "$__danaco_d/cwd"
   printf '{"exitCode": %d, "signal": "", "timedOut": false, "stopped": false, "usage": {}, "ended": %d.%06d, "durationMs": %d}\n' \
@@ -69,7 +72,7 @@ __danaco_done() {
     > "$__danaco_d/result.json.tmp" && mv -f -- "$__danaco_d/result.json.tmp" "$__danaco_d/result.json"
   printf 'done %s %s\n' "$__danaco_rc" "$__danaco_d" >&3
 }
-""".replace("%SKIP%", "|".join(SKIPPED_VARIABLES))
+""".replace("%SKIP%", "|".join(SKIPPED_VARIABLES)).replace("%EPOCH%", EPOCH_MICROSECONDS)
 
 
 class SessionBusy(RuntimeError):
@@ -137,7 +140,7 @@ class ShellSession:
         for directory, callback in list(self._waiters.items()):
             self._waiters.pop(directory, None)
             with contextlib.suppress(Exception):
-                callback(-code if code < 0 else code + 1000)
+                callback(code if code < 0 else code + 1000)
 
     def acquire(self, timeout: float) -> None:
         if not self._lock.acquire(timeout=max(0.0, timeout)):
@@ -148,8 +151,9 @@ class ShellSession:
             self._lock.release()
 
     def run(self, job: jobs.Job, *, one_off_cwd: str = "", one_off_env: dict[str, str] | None = None, merge_stderr: bool = False,
-            on_done: Callable[[int], None]) -> None:
-        """Wysyła polecenie zadania do powłoki; `on_done(kod)` woła wątek sygnałów (kod ≥ 1000 albo < 0 = koniec procesu powłoki)."""
+            on_done: Callable[[int], None], start_cwd: str = "") -> None:
+        """Wysyła polecenie zadania do powłoki; `on_done(kod)` woła wątek sygnałów (kod ≥ 1000 albo < 0 = koniec procesu powłoki).
+        `start_cwd` przenosi powłokę do podanego katalogu przed poleceniem (np. po wyjściu z katalogu chronionego)."""
         directory = job.directory
         user = os.path.join(directory, "user.sh")
         jobs.atomic_write(user, job.command + "\n")
@@ -160,10 +164,12 @@ class ShellSession:
             exports = "".join(f"export {name}={shlex.quote(value)}; " for name, value in (one_off_env or {}).items())
             cd = f"cd -- {shlex.quote(one_off_cwd)} || exit 1; " if one_off_cwd else ""
             body = f"( {cd}{exports}{body} )"
+        if start_cwd:
+            body = f"cd -- {shlex.quote(start_cwd)} 2>/dev/null; {body}"
         errors = "2>&1" if merge_stderr else f"2>{shlex.quote(job.stderr_path)}"
         self.current = job
         self._waiters[directory] = on_done
-        line = (f"__danaco_t0=${{EPOCHREALTIME/./}}; {{ {body}; }} <{stdin} >{shlex.quote(job.stdout_path)} {errors} 3>&-; "
+        line = (f"__danaco_t0={EPOCH_MICROSECONDS}; {{ {body}; }} <{stdin} >{shlex.quote(job.stdout_path)} {errors} 3>&-; "
                 f"__danaco_done {quoted} \"$?\"")
         self._send(line)
 
