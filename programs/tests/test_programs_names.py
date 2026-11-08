@@ -56,6 +56,8 @@ class ToolsListTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.catalog = support.build_catalog(self.root)
         self.env = support.base_environment(self.root, self.catalog)
+        for key in ("SHELL", "FILES", "WEB", "TASKS", "SESSION", "AGENTS", "VM", "CRON", "LSP", "GIT"):
+            self.env[f"DANACO_CODE_CLI_TOOLS_{key}_ENABLED"] = "0"  # serwer zagregowany: w tools/list tylko narzędzia Programs
         self.client = Client(self.env)
 
     def tearDown(self) -> None:
