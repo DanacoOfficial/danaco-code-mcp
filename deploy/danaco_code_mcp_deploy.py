@@ -276,9 +276,11 @@ CONFIG_PATCHES: tuple[tuple[Path, str, str], ...] = (
 def config_patches(missing: list[str]) -> list[tuple[Path, str, str]]:
     """(plik, treść, treść po poprawkach) dla `CONFIG_PATCHES`; brak fragmentu (zmieniony układ pliku) trafia do `missing`."""
     contents: dict[Path, tuple[str, str]] = {}
-    for path, old, new in CONFIG_PATCHES:
+    for index, (path, old, new) in enumerate(CONFIG_PATCHES):
         before, after = contents.get(path) or ((text := path.read_text(encoding="utf-8")), text)
-        if new in after:
+        superseded = any(later_path == path and later_old == new and later_new in after
+                         for later_path, later_old, later_new in CONFIG_PATCHES[index + 1:])  # kolejna poprawka w łańcuchu już zastosowana
+        if new in after or superseded:
             contents[path] = (before, after)
             continue
         if after.count(old) != 1:
