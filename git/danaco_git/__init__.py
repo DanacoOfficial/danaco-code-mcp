@@ -1,1 +1,1 @@
-"""Program git pakietu Danaco MCP; narzędzia montowane przez build do serwera Danaco."""
+"""Program git pakietu Danaco MCP: stan, diff, historia i bezpieczne zapisy repozytorium (GitStatus … GitBranch)."""
