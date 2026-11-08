@@ -1,0 +1,157 @@
+36:READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True}
+344:        FETCH, fetch_handler, "Pobranie strony", FETCH_DESCRIPTION, props, ["url"], dict(READ_ONLY),
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""core v1: reguły nazw, serwer zagregowany (routing tools/call, tools/list, kontrola kolizji) i kanał podglądu."""
+from __future__ import annotations
+
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from danaco_core import mcp_core, naming, preview, registry
+
+
+class NamingTests(unittest.TestCase):
+    def test_build_name(self) -> None:
+        self.assertEqual(naming.build_name("Agent Start"), "AgentStart")
+        self.assertEqual(naming.build_name("Programs 3d"), "Programs3d")
+        self.assertEqual(naming.build_name("Read"), "Read")
+
+    def test_rules(self) -> None:
+        self.assertEqual(naming.problems("Bash"), [])
+        self.assertEqual(naming.problems("VmWindowsExec"), [])
+        self.assertEqual(naming.problems("Programs3d"), [])
+        self.assertTrue(naming.problems("danaco_shell"))
+        self.assertTrue(naming.problems("Shell"))
+        self.assertTrue(naming.problems("ProgramsDanaco"))
+        self.assertTrue(naming.problems("Searcher"))
+
+    def test_collision(self) -> None:
+        found = naming.check({"a": ["Read"], "b": ["Read"]})
+        self.assertTrue(any("kolizja" in item for item in found))
+        with self.assertRaises(naming.NamingError):
+            naming.require({"a": ["Read"], "b": ["Read"]})
+
+    def test_legacy_short_keeps_common_fields(self) -> None:
+        self.assertEqual(mcp_core.short_name("Bash"), "shell")
+        self.assertEqual(mcp_core.short_name("danaco_read"), "read")
+        self.assertEqual(mcp_core.short_name("SearchContent"), "grep")
+
+
+def _spec(name: str, reply: str) -> mcp_core.ToolSpec:
+    return mcp_core.ToolSpec(name=name, handler=lambda arg, ctx: mcp_core.ToolResult(text=reply), title=name, description=f"{name}.",
+                             properties={})
+
+
+class AggregateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.saved = list(registry._PROGRAMS)
+        registry._PROGRAMS.clear()
+        self.messages: list[dict] = []
+        emit = self.messages.append
+        one = mcp_core.Server("one", "1", lambda: {"Read": _spec("Read", "z-one")}, "Instrukcja one.", emit=emit)
+        two = mcp_core.Server("two", "1", lambda: {"Bash": _spec("Bash", "z-two")}, "Instrukcja two.", emit=emit)
+        registry.register(registry.ProgramInfo("one", "Program One", one))
+        registry.register(registry.ProgramInfo("two", "Program Two", two))
+        self.server = registry.AggregateServer("9", "Wstęp.")
+        self.server._emit = emit
+
+    def tearDown(self) -> None:
+        registry._PROGRAMS[:] = self.saved
+
+    def test_tools_list_merges_programs(self) -> None:
+        names = [tool["name"] for tool in self.server.tools_list()]
+        self.assertEqual(names, ["Read", "Bash"])
+
+    def test_call_routed_to_owner(self) -> None:
+        self.server.handle({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "Bash", "arguments": {}}}, sync=True)
+        reply = [m for m in self.messages if m.get("id") == 7][0]
+        self.assertIn("z-two", json.dumps(reply, ensure_ascii=False))
+
+    def test_initialize_merges_instructions(self) -> None:
+        self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        result = [m for m in self.messages if m.get("id") == 1][0]["result"]
+        self.assertEqual(result["serverInfo"]["name"], "Danaco")
+37:def results_dir() -> str:
+38-    return mcp_environment.env_get("DCC_TOOLS_CORE_RESULTS_DIR") or os.path.join(mcp_environment.temp_dir(), "danaco-tools", "activity")
+39-
+40-
+41-def safe_session(session: str) -> str:
+42-    """Identyfikator sesji bezpieczny jako nazwa katalogu."""
+43-    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", session or "")[:80].strip(".")
+44-    return cleaned or "bez-sesji"
+45-
+46-
+47:def session_dir(session: str, create: bool = False) -> str:
+48-    path = os.path.join(results_dir(), safe_session(session))
+49-    if create:
+50-        os.makedirs(path, mode=0o770, exist_ok=True)
+51-    return path
+52-
+53-
+54-def save_roots() -> list[str]:
+55-    roots = [os.path.realpath(results_dir())]
+56-    for item in mcp_environment.env_get("DCC_TOOLS_CORE_SAVE_TO_ROOTS", "").split(":"):
+57-        if item.strip():
+58-            roots.append(os.path.realpath(os.path.expanduser(item.strip())))
+59-    return roots
+        digest = result.digest or activity.digest_for(call.spec.name, {**(result.data or {}), **({"error": error} if error else {})},
+                                                      call.status, ctx.note if ctx else "")
+        if digest and not (ctx and ctx.fields) and not result.saved:
+            env["digest"] = digest
+        text, limits, truncated = self._final_text(call, strict)
+        if (ctx.meta if ctx else "min") != "none":
+            env["meta"] = self._meta(call, truncated, limits, text)
+        event = self._log_event(call, digest, truncated)
+        if activity.view_enabled():
+            event = activity.record(event)
+            env["activity"] = event
+        return self._response(call, text, event)
+
+    @staticmethod
+    def _final_text(call: _Call, strict: bool) -> tuple[str, list[str], bool]:
+        """Tekst odpowiedzi po renderze, lincie i ucięciu do limitu; zwraca (tekst, trafione limity, czy ucięto)."""
+        result, ctx = call.result, call.ctx
+        verbosity = ctx.verbosity if ctx else "normal"
+        mode = ctx.fmt if ctx else "text"
+        text_mode = setting("CORE", "TEXT_MODE", default="render", choices=("render", "summary"))
+        header = _header_line(call, verbosity)
+        if result.text is None and isinstance(result.verbatim, str) and result.verbatim:
+            result.text = result.verbatim  # sama treść dosłowna jest wynikiem
+        text = sanitize(render_text(result, call.env, mode, verbosity, text_mode, ctx.fields if ctx else None, header))
+        problems = _frame_problems(text, mode, result.verbatim) if strict and mode != "json" else []
+        text = stamp_text(text, verbosity)
+        text, limits, cut = _fit_to_limit(text, ctx.budget_tokens if ctx else 0, result.limits_hit, call.spec.short)
+        if problems:
+            mcp_guard.audit({"event": "lint", "tool": call.spec.name, "violations": problems})
+        return text, limits, cut or result.truncated
+
+    @staticmethod
+    def _log_event(call: _Call, digest: str, truncated: bool = False) -> dict[str, Any]:
+        result, ctx, spec = call.result, call.ctx, call.spec
+        target = result.target or (spec.target(call.arg) if spec.target else _default_target(call.arg))
+        return activity.make_event(call.session, spec.name, spec.kind, call.status, target, digest, elapsed_ms=call.elapsed,
+def _as_result(produced: Any) -> ToolResult:
+    """Wynik obsługi narzędzia jako `ToolResult`, ze znakami zastępczymi (nazwy plików spoza UTF-8) zamienionymi na `\\xNN`."""
+    if isinstance(produced, ToolResult):
+        result = produced
+    elif isinstance(produced, str):
+        result = ToolResult(text=produced)
+    else:
+        result = ToolResult(data=dict(produced or {}))
+    for item in dataclasses.fields(result):
+        value = getattr(result, item.name)
+        if isinstance(value, (str, list, tuple, dict)):
+            setattr(result, item.name, scrub(value))
+    return result
+
+
+_DISK_FULL_ERRORS = (errno.ENOSPC, errno.EDQUOT, errno.EROFS)

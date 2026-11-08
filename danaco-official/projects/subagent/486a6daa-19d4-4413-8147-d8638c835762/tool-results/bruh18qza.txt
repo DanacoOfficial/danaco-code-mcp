@@ -1,0 +1,63 @@
+152:def area_enabled(area: str) -> bool:
+153-    """Głowa grupy `DANACO_CODE_CLI_TOOLS_<OBSZAR>_ENABLED`; brak wpisu = włączona."""
+154-    return str(mcp_environment.env_get(f"DANACO_CODE_CLI_TOOLS_{area.upper()}_ENABLED", "1")).strip() != "0"
+155-
+156-
+157-def mask_results_enabled() -> bool:
+158-    """Czy treść wyniku przechodzi maskowanie poświadczeń: wyłącza je wyłącznie `DCC_TOOLS_CORE_MASK_RESULTS=0`.
+159-
+160-    Głowa `DANACO_CODE_CLI_TOOLS_CORE_ENABLED` nie ma wpływu; nieczytelna wartość zmiennej zostawia maskowanie włączone."""
+161-    return setting("CORE", "MASK_RESULTS", default=True, kind="bool") is not False
+162-
+163-
+164-def allowed_tools(area: str) -> tuple[str, ...] | None:
+165-    """Narzędzia obszaru dozwolone dla konta; None = wszystkie. Lista `DCC_MAIN_AGENT_<OBSZAR>_TOOLS_ALLOWED` obowiązuje tylko
+166-    przy włączonej głowie `DANACO_CODE_CLI_MAIN_AGENT_<OBSZAR>_TOOLS_FILTER_ENABLED=1`."""
+134:def setting(area: str, param: str, call_value: Any = None, default: Any = None, kind: str = "str",
+141:    for name in dict.fromkeys((f"DCC_TOOLS_{area.upper()}_{param.upper()}", f"DCC_TOOLS_CORE_{param.upper()}")):
+152:def area_enabled(area: str) -> bool:
+154:    return str(mcp_environment.env_get(f"DANACO_CODE_CLI_TOOLS_{area.upper()}_ENABLED", "1")).strip() != "0"
+164:def allowed_tools(area: str) -> tuple[str, ...] | None:
+167:    if str(mcp_environment.env_get(f"DANACO_CODE_CLI_MAIN_AGENT_{area.upper()}_TOOLS_FILTER_ENABLED", "0")).strip() != "1":
+169:    allowed = mcp_environment.env_get(f"DCC_MAIN_AGENT_{area.upper()}_TOOLS_ALLOWED", "")
+814:    def area(self) -> str:
+815:        return self.server.area or "CORE"
+819:        return setting(self.area, param, call_value, default, kind, choices)
+963:    area: str | None
+1128:        self._names, self.area = options.get("names"), options.get("area")
+1248:        area = self.area or "CORE"
+1261:                       setting(area, "VERBOSITY", verbosity, "normal", choices=("quiet", "normal", "verbose")),
+1262:                       setting(area, "FORMAT", fmt, "text", choices=("text", "json", "markdown", "compact")),
+1263:                       setting(area, "META", meta, "min", choices=("none", "min", "full")), fields,
+1264:                       int(setting(area, "BUDGET_TOKENS", budget, 0, kind="int")), arg.get("unchanged_since") or "",
+1291:        if self.area and not area_enabled(self.area):
+1292:            raise ToolError("disabled", f"Obszar {self.area.lower()} jest wyłączony (DANACO_CODE_CLI_TOOLS_{self.area}_ENABLED=0).")
+1293:        allowed = allowed_tools(self.area) if self.area else None
+1296:                                        f"(DCC_MAIN_AGENT_{self.area}_TOOLS_ALLOWED: {', '.join(allowed)}).", "Nie należy szukać obejścia.")
+1624:        mcp_notify.open_call(token, self._send, id_, self.area or "CORE")
+    """`DCC_TOOLS_CORE_RESOURCES` (domyślnie 1): serwer udostępnia zasoby sesji (`resources/*`, zdolność `resources` w `initialize`)."""
+    return bool(setting("CORE", "RESOURCES", default=True, kind="bool") is True)
+
+
+def result_links_enabled() -> bool:
+    """`DCC_TOOLS_CORE_RESULT_LINKS` (domyślnie 1): wynik niesie bloki `resource_link` po bloku tekstowym."""
+    return bool(setting("CORE", "RESULT_LINKS", default=True, kind="bool") is True)
+
+
+def _resource_registered(uri: str) -> bool:
+    """Czy ten proces obsługuje `uri` w `resources/read`, wg rejestru modułu `mcp_resources` (`is_registered(uri)`; moduł zwraca fałsz przy
+    wyłączonych zasobach, a ustawienie zasobów należy do niego). Bez modułu (zasoby niewdrożone) żaden adres `danaco://` nie jest obsługiwany,
+    więc odnośniki są adresami `file://`."""
+    registry = sys.modules.get("mcp_resources")
+    if registry is None:
+        try:
+            registry = importlib.import_module("danaco_core.mcp_resources")
+        except ImportError:
+            return False
+    check = getattr(registry, "is_registered", None)
+    return bool(callable(check) and check(uri))
+
+
+def _file_uri(path: str) -> str:
+    return pathlib.Path(path).as_uri()
+

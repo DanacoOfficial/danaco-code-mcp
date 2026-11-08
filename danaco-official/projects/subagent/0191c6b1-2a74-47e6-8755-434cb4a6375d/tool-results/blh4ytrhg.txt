@@ -1,0 +1,159 @@
+web:
+PROGRAM.md
+danaco_web
+tests
+
+web/danaco_web:
+__init__.py
+
+web/tests:
+# Taksonomia nazewnictwa i struktura przebudowy pakietu narzędzi MCP „Danaco”
+
+| | |
+|---|---|
+| **Przedmiot** | Pełna taksonomia nazw narzędzi, programów i zmiennych oraz struktura monorepo pakietu narzędzi MCP „Danaco” dla Danaco Code CLI |
+| **Status** | Projekt do zatwierdzenia przez Danaco Official (nie jest zmianą kodu ani konfiguracji) |
+| **Data** | 2026-11-06 |
+| **Autor** | Danaco Agent [danaco-agent-5-0] · Danaco Code CLI |
+| **Zlecający** | Sesja zlecająca `6fc95fa1-8cb7-4cfa-ad5b-443d23f90686` (konto `danaco-official`) |
+| **Podstawa rozpoznania** | `/danaco-nexus/danaco-programs/agents/danaco-mcp` (`servers.tsv`, `README.md`, `.importlinter`, pliki `*.py`, katalog `tests/`) — odczyt bez zmian; `/danaco-nexus/danaco-config` — odczyt bez zmian |
+| **Zakres zmian w repozytoriach** | Brak. Jedynym zapisanym plikiem jest ten dokument. |
+
+## 0. Streszczenie decyzji i odchylenia od zlecenia
+
+### 0.1 Streszczenie
+
+1. Jeden serwer MCP o nazwie `Danaco`; pełna nazwa narzędzia w sesji ma postać `mcp__Danaco__<Narzędzie>`.
+2. Monorepo z 11 programami deweloperskimi (10 zatwierdzonych przez ustalenia i strukturę obecnych serwerów oraz 1 propozycja: `git`) i wspólnym katalogiem `core/`.
+3. 84 obecne narzędzia otrzymują nowe nazwy bez utraty funkcji (stan: „zbudowane”); 8 nowych narzędzi wynika wprost z ustaleń; 6 narzędzi `Git*` jest propozycją wynikającą z kryterium nadzoru (diff każdej zmiany). Razem 98 narzędzi.
+4. Nazwa narzędzia nie zależy od programu, w którym leży jego kod; zależy wyłącznie od rodziny pojęciowej (np. `SearchContent` jest w programie `files`, `SearchCode` w programie `lsp`).
+5. `Bash` wykonuje na pierwszym planie wyłącznie polecenia do 3 s; dłuższe są wymuszone w tło jako proces monitorowany (rozdział C.2).
+6. Zmienne środowiskowe mają trzy formy (pełna, długa-skrócona, alias) i nie zawierają prefiksu `DCC_` (rozdział D).
+7. Prymitywy silnika (Agent, Workflow, AskUserQuestion, tryb planu, ToolSearch, Skill) nie są zwykłymi narzędziami MCP; zestawiono je osobno jako „do rozstrzygnięcia / droga przez silnik” (rozdział E.1).
+
+### 0.2 Odchylenia i ograniczenia rozpoznania (stan faktyczny)
+
+| Lp | Stwierdzenie | Skutek dla dokumentu |
+|---|---|---|
+| 1 | Plik `/danaco-nexus/danaco-config/danaco-users-config/danaco-official/tools.json` **nie istnieje**. Repozytorium `/danaco-nexus/danaco-config` zawiera wyłącznie katalogi `danaco-code-cli-config` i `danaco-server-config`; katalog `danaco-users-config` występuje tylko w kopiach testowych w `/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/config-check-test-*` (bez pliku `tools.json`). Plik `narzedzia.json`, który wskazuje `rules/rename-map.tsv`, także nie istnieje w tym repozytorium. | Tablicy „mcp” (84 pozycje) nie odczytano. Inwentarz 84 narzędzi wyprowadzono z kodu serwerów i `README.md` (rozdział 1 README: 84 narzędzia; sprawdzono sumą: 21 + 5 + 7 + 2 + 1 + 6 + 42 = 84). Przed wdrożeniem inwentarz należy porównać z faktyczną tablicą uprawnień kont. |
+| 2 | Liczba narzędzi kategorii (`danaco_programs_<kategoria>`) zależy od katalogu programów; na danaco-nexus wynosi 16 (`3d`, `ai`, `audio`, `code`, `danaco`, `data`, `devops`, `diagnostics`, `documents`, `graphics`, `images`, `mobile`, `security`, `tests`, `video`, `web`). | Łączna liczba 84 (i 98 po przebudowie) dotyczy katalogu z 16 kategoriami. |
+| 3 | Lista natywnych narzędzi silnika nie jest dostępna w repozytorium. Dokument opiera się na ustaleniach zlecenia i znanych nazwach narzędzi silnika. | Rozdział E.1 wymaga potwierdzenia na odpowiedzi `tools/list` silnika. |
+| 4 | Zmienne `CLAUDE_CODE_*` (np. `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH`, `CLAUDE_CODE_MCP_ALLOWLIST_ENV`) są narzucone przez silnik i nie podlegają konwencji z rozdziału D (podobnie jak człon `mcp` małą literą w nazwie narzędzia). | Wyłączone z konwencji; wymienione w E.3. |
+
+---
+
+## A. Struktura monorepo
+
+### A.1 Zasady architektury
+
+1. **Jedno repozytorium (monorepo).** Katalog główny zawiera katalog `core/` oraz po jednym katalogu na program deweloperski (DEV).
+2. **DEV.** Każdy program odpowiada jednemu podsystemowi i ma własny katalog, własne moduły, własne testy oraz manifest (`PROGRAM.md` z listą narzędzi i ich nazw). Programy nie importują się wzajemnie; mogą importować wyłącznie `core/` (rozszerzenie obecnych kontraktów `.importlinter`, które dziś zakazują importów między grupami narzędzi).
+3. **BUILD.** Entrypoint agreguje wszystkie programy do jednego serwera MCP `Danaco`: importuje pakiet każdego programu, odczytuje jego manifest i funkcję `tool_specs()`, montuje narzędzia pod nazwami wynikającymi z reguł rozdziału B. Agregacja odbywa się w kodzie; nie jest to kompilacja binarna. Opcjonalnie wynik może zostać spakowany do jednego artefaktu (np. archiwum `zipapp` z sumą SHA-256 i podpisem zgodnie z zasadami wydawania artefaktów Danaco Official).
+4. **Jeden proces, jedna rejestracja.** `servers.tsv` ma jeden wiersz (`Danaco`); dziesięć obecnych rejestracji serwerów przestaje istnieć po wdrożeniu.
+
+### A.2 Układ katalogów
+
+```
+danaco-mcp/                          korzeń monorepo
+├─ core/                             wspólny rdzeń (A.4)
+│  └─ tests/
+├─ files/  shell/  web/  tasks/  session/  agents/  programs/  vm/  cron/  lsp/  git/
+│  ├─ PROGRAM.md                     manifest: program, narzędzia, nazwy dev → nazwy build
+│  ├─ danaco_<program>/              pakiet: __init__.py (tool_specs), moduły narzędzi
+│  └─ tests/                         testy programu (bez importów innych programów)
+├─ build/
+│  ├─ danaco_mcp.py                  entrypoint serwera `Danaco` (agregacja)
+│  ├─ naming_check.py                kontrola unikalności i reguł nazw (B.5)
+│  └─ pack/                          opcjonalne pakowanie do jednego artefaktu
+├─ tests-integration/                testy serwera zagregowanego (tools/list, snapshot, uprawnienia)
+├─ deploy/                           wdrożenie (obecny `danaco-mcp-deploy`)
+├─ servers.tsv                       jeden wiersz: Danaco
+└─ README.md
+```
+
+Nazwa programu deweloperskiego (np. „Danaco Files”) odpowiada katalogowi (`files/`) i pakietowi (`danaco_files`). Myślniki dopuszczalne są wyłącznie w nazwach katalogów i programów DEV; w nazwach narzędzi BUILD nie występują.
+
+### A.3 Tabela programów deweloperskich
+
+Legenda statusu: **istniejący** — kod istnieje w obecnym katalogu i podlega przeniesieniu; **nowy** — do utworzenia; **propozycja** — poza ustaleniami, wynika z kryterium nadzoru.
+
+| Lp | Program (dev) | Katalog | Zakres funkcjonalny | Moduły (obecne → docelowe) | Testy (obecne → docelowe) | Status |
+|---|---|---|---|---|---|---|
+| 1 | Danaco Files | `files/` | Odczyt, zapis, edycja plików i notatników; metadane; wyszukiwanie plików i treści; stan odczytów dla kontroli zmian | `files_ops`, `files_read_tools`, `files_search`, `files_write_tools`, `files_state`* (z `danaco-files-mcp.py`: lista modułów i instrukcja) | `test_files_*` (11 plików), `test_grep_protection_layers` | istniejący |
+| 2 | Danaco Shell | `shell/` | Powłoka bash (`Bash`), zadania w tle (`Jobs`), monitorowanie zdarzeń (`Monitor`), PowerShell (`PowerShell`); wymuszenie tła powyżej 3 s | `shell_jobs`, treść `danaco-shell-mcp.py` (podział na moduły: `bash`, `jobs`, `monitor`, `powershell`) | `test_shell_mcp`, `test_shell_jobs`, `test_shell_jobs_runner`, `test_shell_job_policy`, `test_shell_job_view`, `test_shell_progress`; nowe: testy reguły 3 s, `Monitor`, `PowerShell` | istniejący + rozszerzenie |
+| 3 | Danaco Web | `web/` | Pobieranie stron i danych (`Fetch`), wyszukiwanie w sieci (`SearchWeb`); kontrola adresów (SSRF), pamięć podręczna, konwersja do markdown | `web_http`, `web_render`, treść `danaco-web-mcp.py` | `test_web_http`, `test_web_mcp`, `test_web_render`, `test_web_tables`, `web_fixtures`; nowe: testy `SearchWeb` | istniejący + rozszerzenie |
+| 4 | Danaco Tasks | `tasks/` | Zadania sesji: tworzenie, odczyt, lista (widoki list, summary, board, tree, timeline), zmiana; zależności, priorytety, postęp | `tasks_store`, `tasks_views`, część zadaniowa `danaco-tasks-mcp.py` | `test_tasks_*` (8 plików) | istniejący |
+| 5 | Danaco Session | `session/` | Pulpit sesji (`Status`) i raport sesji (`Report`); źródło danych dla podglądu w oknie klienta | `status_tool`, `report_tool` (dziś w serwerze zadań) | `test_status_tool`, `test_report`, `test_report_activity_export` | istniejący (wydzielenie z Tasks) |
+| 6 | Danaco Agents | `agents/` | Agenci w tle: start, wynik, wiadomość, zatrzymanie, wykaz; rejestr, limity, obserwator | `background_agents`, `agent_registry`, `agent_display`, `agent_watch`, treść `danaco-agents-mcp.py` i `danaco-agents.py` | `test_agents*` (5 plików), `test_agent_registry`, `test_agent_start_notify`, `test_agents_watch`, `test_team_agents`, `test_account_variables_agents` | istniejący |
+| 7 | Danaco Programs | `programs/` | Katalog programów: wyszukiwanie (`SearchPrograms`), kategorie, opis i skill, uruchamianie; prompty i zasoby katalogu | `programs_run`, `programs_prompts`, treść `danaco-programs-mcp.py` i `danaco-programs.py` | `test_programs_*` (5 plików), `test_prompts` | istniejący |
+| 8 | Danaco Vm | `vm/` | Maszyny wirtualne: katalog pul (`VmCatalog`) oraz cztery pule (windows, android, linux, design-studio) jako podmoduły z jednym wspólnym klientem `danaco-vm` | `danaco-vm-mcp.py` → `vm/danaco_vm/{client,windows,android,linux,design_studio}.py`; cztery pliki opakowujące zastępuje manifest | `test_vm_server` → testy per pula + `test_programs_vm_catalog_links` | istniejący (4 serwery → 1 program) |
+| 9 | Danaco Cron | `cron/` | Harmonogram: tworzenie, wykaz i usuwanie zadań cyklicznych (`CronCreate`, `CronList`, `CronDelete`) | brak: `store`, `scheduler`, `dispatch` | brak: do utworzenia | nowy |
+| 10 | Danaco Lsp | `lsp/` | Inteligencja kodu przez serwery języków (`Lsp`) oraz wyszukiwanie symboli (`SearchCode`) | brak: `client`, `servers`, `symbols` | brak: do utworzenia | nowy |
+| 11 | Danaco Git | `git/` | Odczyt stanu i zmian repozytorium (`GitStatus`, `GitDiff`, `GitLog`, `GitShow`) oraz operacje zapisu pod ścisłą polityką (`GitCommit`, `GitBranch`) | brak: `repo`, `diff`, `policy` | brak: do utworzenia | propozycja |
+
+\* `files_state` jest dziś wymieniony w kontrakcie `.importlinter` jako element rdzenia. Jeżeli żaden inny program nie korzysta z niego, należy go przenieść do programu `files`; w przeciwnym razie pozostaje w `core/`.
+
+Wyjaśnienie decyzji dotyczących podziału:
+
+- **Vm jako jeden program, nie cztery.** Cztery obecne serwery maszyn wirtualnych używają jednego pliku (`danaco-vm-mcp.py` z argumentem puli). Wspólny klient polecenia `danaco-vm` i wspólna część narzędzi (`info`, `status`, `start`, `stop`, `exec`, `upload`, `get`) uzasadniają jeden program z czterema podmodułami i osobnymi testami per pula. Wariant z czterema programami wymagałby wynoszenia klienta `danaco-vm` do `core/` (E.3, decyzja do podjęcia).
+- **Session wydzielone z Tasks.** `Status` i `Report` agregują zadania, procesy i agentów; nie są narzędziami zadań. Obecny kontrakt `.importlinter` łączy je z zadaniami tylko dlatego, że dziś działają w jednym serwerze. Po wydzieleniu program `tasks` zawiera wyłącznie `Task*`.
+- **Cron osobno.** Harmonogram ma własny magazyn, planistę i politykę wykonania (E.3, ryzyko R13); rodzina `Cron` nie ma wspólnej logiki z `Task*`.
+- **Git jako propozycja.** Kryterium nadzoru (rozdział C.0) wymaga stałego podglądu git z diffem każdej zmiany. Dedykowane narzędzia `Git*` dają ustrukturyzowane dane; alternatywą jest wykrywanie poleceń git w `Bash`, co jest mniej niezawodne.
+
+### A.4 Katalog `core/`
+
+| Obszar | Zawartość | Obecne moduły |
+|---|---|---|
+| Protokół MCP | Serwer JSON-RPC 2.0 po stdio, `ToolSpec`, schematy, walidacja argumentów, koperta wyniku, pola wspólne (`verbosity`, `fields`, `format`, `meta`, `budget_tokens`, `unchanged_since`, `cursor`, `save_to`, `note`), poziomy schematu, powiadomienia postępu, dziennik do klienta, prompty i zasoby (`danaco://…`) | `mcp_core`, `mcp_notify`, `mcp_resources` |
+| Guard bezpieczeństwa | Kontrola ścieżek chronionych, maskowanie poświadczeń, dziennik bezpieczeństwa (audyt), lista dozwolonych zmiennych | `mcp_guard` |
+| Środowisko | Filtrowanie środowiska procesu, **odtwarzanie `DANACO_SESSION`** (katalog sesji) i identyfikatora sesji z dozwolonych źródeł, rozpoznawanie trzech form zmiennych (rozdział D) | `mcp_environment` |
+| Zasoby | Katalog wyników sesji, zapis `save_to`, pulpit `session.json`, przydział programów (`DANACO_ASSIGNMENT`) wspólny dla `programs` i `vm` | `results_output`, `session_summary`, `assignment` |
+| Dziennik | Dziennik aktywności `activity.jsonl` i `activity.md`, koperta strukturalna `structured.jsonl`, zdarzenia podglądu (C.0) | `activity` |
+| Cache | Etag, odpowiedź „bez zmian”, pamięć podręczna LRU, migawki dla `cursor` | `cache` |
+| Agregacja (nowe) | Rejestr programów, `ProgramInfo`, kontrola nazw (B.5), słownik rodzin | nowe: `core/registry`, `core/naming` |
+
+Testy `core/`: `test_mcp_core`, `test_mcp_core_branches`, `test_mcp_guard`, `test_mcp_guard_policy`, `test_guard_mask_independent`, `test_output_masking`, `test_cache`, `test_activity`, `test_logging_notify`, `test_progress_notifications`, `test_resources`, `test_result_links`, `test_results_output`, `test_session_summary`, `test_server`, `test_server_entry_points`, `test_server_shutdown`, `test_tool_contract`, `test_markings`, `test_clean_output`, `test_byte_identity`, `test_import_contract`, `test_builtin_tool_names`; nowe: `test_naming` (B.5), `test_env_forms` (D.4). `test_readme_contract` przechodzi do `tests-integration/`, ponieważ porównuje opis z odpowiedzią `tools/list` całego serwera.
+
+Kontrakty importów (zastąpienie obecnego `.importlinter`): (1) `core` nie importuje żadnego programu; (2) żaden program nie importuje innego programu; (3) `build` importuje programy i `core`; (4) programy importują wyłącznie `core`.
+
+---
+
+## B. Reguły nazewnictwa
+
+### B.1 Przestrzeń nazw w czasie działania
+
+Pełna nazwa narzędzia: **`mcp__Danaco__<Narzędzie>`**.
+
+| Człon | Zapis | Źródło reguły |
+|---|---|---|
+| `mcp` | małymi literami | narzuca silnik; nie podlega zmianie |
+| `Danaco` | wielka litera `D`; nazwa serwera MCP (klucz w `launch.json`) | ustalenie 2 |
+| `<Narzędzie>` | PascalCase, jeden człon, bez podkreślników i myślników | ustalenie 3 |
+
+Ograniczenia silnika: pełna nazwa zawiera wyłącznie znaki `[a-zA-Z0-9_-]` i ma najwyżej 64 znaki. Przedrostek `mcp__Danaco__` zajmuje 13 znaków; nazwa narzędzia może mieć do 51 znaków (najdłuższa planowana: `VmDesignStudioScreenshot`, 24 znaki).
+
+### B.2 Reguła budowania nazwy (BUILD)
+
+1. Program deklaruje w manifeście (`PROGRAM.md`) i w `ToolSpec` **nazwę narzędzia w programie** jako ciąg słów rozdzielonych spacją, np. `Agent Start`, `Search Content`, `Read`.
+2. Build tworzy nazwę po zbudowaniu przez zapisanie każdego słowa wielką literą na początku i połączenie bez separatora: `Agent Start` → `AgentStart`.
+3. Build **nie dokłada** nazwy programu ani słowa „Danaco”. Nazwa programu nie wpływa na nazwę narzędzia.
+4. Pełna nazwa = `mcp__Danaco__` + nazwa po zbudowaniu.
+
+Przykłady kluczowe:
+
+| Program (dev) | Nazwa w programie | Nazwa po build | Pełna nazwa w sesji |
+|---|---|---|---|
+| Danaco Agents | `Agent Start` | `AgentStart` | `mcp__Danaco__AgentStart` |
+| Danaco Files | `Read` | `Read` | `mcp__Danaco__Read` |
+| Danaco Files | `Search Content` | `SearchContent` | `mcp__Danaco__SearchContent` |
+| Danaco Lsp | `Search Code` | `SearchCode` | `mcp__Danaco__SearchCode` |
+| Danaco Vm | `Vm Windows Start` | `VmWindowsStart` | `mcp__Danaco__VmWindowsStart` |
+
+### B.3 Zasada rodzin pojęciowych
+
+1. **Pierwszy człon nazwy = rodzina pojęciowa**, pozostała część = rozróżnik. Rodzina jednoznacznie wskazuje pojęcie, nie program.
+2. **Zamknięty słownik rodzin** (rozszerzany wyłącznie decyzją Danaco Official):
+
+| Rodzina | Pojęcie | Człony rozróżniające (przykłady) | Programy zawierające kod |
+|---|---|---|---|
+| `Search` | Wyszukiwanie; czasownik na początku | `Web`, `File`, `Content`, `Programs`, `Code` | `web`, `files`, `programs`, `lsp` |

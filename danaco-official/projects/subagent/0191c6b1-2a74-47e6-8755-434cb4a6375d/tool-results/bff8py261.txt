@@ -1,0 +1,81 @@
+11:  unchanged_since, cursor, save_to, note) wg macierzy `COMMON_MATRIX` i poziomu schematu `DCC_TOOLS_CORE_SCHEMA_LEVEL`
+12-  (basic|standard|full), buduje wspólną kopertę wyniku (`outputSchema`, wymagane tylko `ok`), renderuje tekst deterministycznie
+13-  (`render_text`: text|json|markdown|compact, `quiet`, `verbose`, `TEXT_MODE`), liczy `etag`/„bez zmian”, zapisuje `save_to`,
+14-  mierzy czas, składa `meta`, zapisuje zdarzenie w dzienniku aktywności (`activity.record`) i mapuje błędy na zwarte
+15-  `{code, message, hint}` z zamkniętej listy `ERROR_CODES`.
+16-
+17-Odnośniki do plików wyniku: po bloku tekstowym i blokach obrazu odpowiedź bez błędu niesie bloki `resource_link` (`ToolResult.links`,
+18-odnośniki rdzenia do pliku nadwyżki i pliku `save_to`; `DCC_TOOLS_CORE_RESULT_LINKS`, `DCC_TOOLS_CORE_RESULT_LINKS_MAX`). Bloki nie wchodzą do
+19-koperty, `structured.jsonl` ani dziennika aktywności; serwery krotkowe przekazują je kluczem `links` danych albo przez `add_call_link`.
+20-
+21-Hierarchia ustawień (`setting`): pole wywołania > `DCC_TOOLS_<OBSZAR>_<PARAMETR>` > `DCC_TOOLS_CORE_<PARAMETR>` > domyślna.
+22-Głowy grup: `DANACO_CODE_CLI_TOOLS_<OBSZAR>_ENABLED` (obszary FILES, SHELL, WEB, TASKS, CORE; domyślnie 1).
+23-"""
+24-from __future__ import annotations
+25-
+26-import collections
+27-import dataclasses
+28-import errno
+29-import importlib
+30-import json
+31-import mimetypes
+32-import os
+33-import pathlib
+--
+697:COMMON_MATRIX: dict[str, set[str] | None] = {
+698-    "verbosity": _ALL,
+699-    "fields": {"read", "glob", "grep", "shell", "shell_job", "web_fetch", "web_search", "task_get", "task_list", "stat", "report", "status"},
+700-    "format": {"read", "glob", "grep", "notebook_edit", "shell", "shell_job", "web_fetch", "web_search", "task_create", "task_get",
+701-               "task_list", "task_update", "stat", "report", "status"},
+702-    "meta": _ALL,
+703-    "budget_tokens": {"read", "glob", "grep", "shell", "shell_job", "web_fetch", "web_search", "notebook_edit", "task_list", "report"},
+704-    "unchanged_since": {"read", "glob", "grep", "web_fetch", "web_search", "notebook_edit", "task_get", "task_list", "stat", "report",
+705-                        "status"},
+706-    "cursor": {"glob", "grep", "shell_job", "web_search", "report", "task_list"},
+707-    "save_to": {"glob", "grep", "read", "notebook_edit", "shell", "shell_job", "web_fetch", "web_search", "task_list", "edit", "report"},
+708-    "note": {"write", "edit", "notebook_edit", "shell", "task_create", "task_update"},
+709-}
+710-#: Poziom pola wspólnego: V = zawsze (także basic), S = standard i full, F = tylko full.
+711-COMMON_LEVELS = {"verbosity": "V", "fields": "S", "format": "S", "meta": "F", "budget_tokens": "F", "unchanged_since": "S",
+712-                 "cursor": "S", "save_to": "S", "note": "F"}
+713-COMMON_FIELDS: dict[str, tuple[dict[str, Any], str]] = {
+714-    "verbosity": ({"type": "string", "enum": ["quiet", "normal", "verbose"], "default": "normal",
+715-                   "description": "Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal."},
+716-                  "Quiet daje samo potwierdzenie, verbose dodaje wiersz nagłówkowy."),
+717-    "fields": ({"type": "array", "items": {"type": "string"},
+718-                "description": "Nazwy pól wyniku do zwrócenia; reszta pomijana. Domyślnie wszystkie."},
+719-               "Nieznana nazwa daje błąd z listą dozwolonych."),
+--
+856:        return [f for f, who in COMMON_MATRIX.items() if who is _ALL or self.short in who]
+857-
+761:class ToolResult:
+762-    """Wynik narzędzia nowego typu: dane (do `structuredContent`) + treść istotna (do tekstu) + wskazówki dla rdzenia."""
+763-
+764-    data: dict[str, Any] = dataclasses.field(default_factory=dict)
+765-    text: str | None = None          # treść istotna; None → potwierdzenie z `confirm`
+766-    confirm: dict[str, str] | None = None  # {"quiet": "OK …", "compact": "OK …"}
+767-    markdown: str | None = None      # postać dla format=markdown
+768-    summary: str | None = None       # postać dla trybu tekstu summary
+769-    digest: str = ""                 # zdanie po polsku do dziennika aktywności
+770-    etag: str = ""                   # skrót treści do `unchanged_since`
+771-    next_cursor: str = ""
+772-    control: list[str] = dataclasses.field(default_factory=list)  # linie sterujące (ucięcie, warn:, unblocked:)
+773-    truncated: bool = False
+774-    cached: bool = False
+775-    hidden_by_policy: int = 0
+776-    saved_tokens_est: int = 0
+777-    limits_hit: list[str] = dataclasses.field(default_factory=list)
+778-    target: str = ""                 # cel w skrócie do wiersza strumienia
+779-    ref: str = ""
+780-    detail: list[str] = dataclasses.field(default_factory=list)
+781-    status: str = ""                 # wymusza status zdarzenia (ok, unchanged, error, denied, limit, running, exited, stopped)
+782-    hint: str = ""
+783-    saved: dict[str, Any] | None = None  # wypełnia rdzeń przy save_to
+784-    allow_save: bool = True          # False: wynik nie nadaje się do save_to (np. potwierdzenie)
+785-    verbatim: list[str] | str = dataclasses.field(default_factory=list)  # treść dosłowna (dokument, plik, strona) w `text`; pomijana przez lint
+786-    blocks: list[dict[str, Any]] = dataclasses.field(default_factory=list)  # dodatkowe bloki content (np. obraz) po bloku tekstowym; tylko bez błędu
+787-    is_error: bool = False           # True: odpowiedź ma isError:true i ok:false mimo wyniku (np. kod wyjścia polecenia ≠ 0)
+788-    links: list[dict[str, str]] = dataclasses.field(default_factory=list)  # odnośniki do plików wyniku: bloki `resource_link` po bloku tekstowym
+789-
+790-    def add_link(self, path_or_uri: str, description: str = "", mime: str = "", name: str = "") -> None:
+791-        """Dodaje odnośnik do pliku wyniku (ścieżka bezwzględna, `file://` albo `danaco://`); rdzeń wylicza `uri`, `name` i `mimeType`."""

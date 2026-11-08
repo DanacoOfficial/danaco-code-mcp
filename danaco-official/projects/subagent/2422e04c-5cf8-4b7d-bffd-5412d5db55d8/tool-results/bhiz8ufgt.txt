@@ -1,0 +1,80 @@
+        self.assertEqual(result["serverInfo"]["name"], "Danaco")
+        self.assertIn("## Program Two", result["instructions"])
+
+    def test_collision_refused(self) -> None:
+        three = mcp_core.Server("three", "1", lambda: {"Read": _spec("Read", "x")}, "")
+        registry.register(registry.ProgramInfo("three", "Three", three))
+        with self.assertRaises(naming.NamingError):
+            self.server.tools_list()
+
+    def test_disabled_program_removed(self) -> None:
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_TWO_ENABLED": "0"}):
+            self.assertEqual([t["name"] for t in self.server.tools_list()], ["Read"])
+
+
+class PreviewTests(unittest.TestCase):
+    def test_emit_and_render(self) -> None:
+        with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
+            diff = preview.store_diff("/tmp/a.py", "--- a\n+++ b\n@@\n-x\n+y\n")
+            self.assertTrue(os.path.isfile(diff))
+            preview.emit("change", "Edit", target="/tmp/a.py", summary="+1 -1", diff_ref=diff)
+            preview.emit("process", "Bash", state="running", target="sleep 5", job="job-1")
+            preview.emit("process", "Bash", state="ok", target="sleep 5", job="job-1", exit_code=0)
+            self.assertEqual(len(preview.latest("process")), 1)
+            self.assertEqual(preview.latest("process")[0]["state"], "ok")
+            text = preview.render_markdown()
+            self.assertIn("Zmiany plików", text)
+            self.assertIn("[diff]", text)
+            with open(os.path.join(session, "preview", "events.jsonl"), encoding="utf-8") as handle:
+                self.assertEqual(len(handle.readlines()), 3)
+
+    def test_unknown_kind_ignored(self) -> None:
+        self.assertIsNone(preview.emit("nonsense", "Bash"))
+
+
+if __name__ == "__main__":
+    unittest.main()
+47:def session_dir(session: str, create: bool = False) -> str:
+48-    path = os.path.join(results_dir(), safe_session(session))
+49-    if create:
+50-        os.makedirs(path, mode=0o770, exist_ok=True)
+51-    return path
+52-
+53-
+54-def save_roots() -> list[str]:
+55-    roots = [os.path.realpath(results_dir())]
+56-    for item in mcp_environment.env_get("DCC_TOOLS_CORE_SAVE_TO_ROOTS", "").split(":"):
+57-        if item.strip():
+58-            roots.append(os.path.realpath(os.path.expanduser(item.strip())))
+59-    return roots
+60-
+61-
+1429:        text, limits, truncated = self._final_text(call, strict)
+1430-        if (ctx.meta if ctx else "min") != "none":
+1431-            env["meta"] = self._meta(call, truncated, limits, text)
+1432-        event = self._log_event(call, digest, truncated)
+1433-        if activity.view_enabled():
+1434-            event = activity.record(event)
+1435-            env["activity"] = event
+1436-        return self._response(call, text, event)
+1437-
+1438-    @staticmethod
+1439:    def _final_text(call: _Call, strict: bool) -> tuple[str, list[str], bool]:
+1440-        """Tekst odpowiedzi po renderze, lincie i ucięciu do limitu; zwraca (tekst, trafione limity, czy ucięto)."""
+1441-        result, ctx = call.result, call.ctx
+1442-        verbosity = ctx.verbosity if ctx else "normal"
+1443-        mode = ctx.fmt if ctx else "text"
+1444-        text_mode = setting("CORE", "TEXT_MODE", default="render", choices=("render", "summary"))
+1445-        header = _header_line(call, verbosity)
+1446-        if result.text is None and isinstance(result.verbatim, str) and result.verbatim:
+1447-            result.text = result.verbatim  # sama treść dosłowna jest wynikiem
+1448-        text = sanitize(render_text(result, call.env, mode, verbosity, text_mode, ctx.fields if ctx else None, header))
+1449-        problems = _frame_problems(text, mode, result.verbatim) if strict and mode != "json" else []
+1450-        text = stamp_text(text, verbosity)
+1451-        text, limits, cut = _fit_to_limit(text, ctx.budget_tokens if ctx else 0, result.limits_hit, call.spec.short)
+1452-        if problems:
+1453-            mcp_guard.audit({"event": "lint", "tool": call.spec.name, "violations": problems})
+1454-        return text, limits, cut or result.truncated
+1455-
+1456-    @staticmethod
+1457-    def _log_event(call: _Call, digest: str, truncated: bool = False) -> dict[str, Any]:

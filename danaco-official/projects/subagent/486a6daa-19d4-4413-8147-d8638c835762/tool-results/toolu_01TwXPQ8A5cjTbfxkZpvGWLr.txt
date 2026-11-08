@@ -1,0 +1,202 @@
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:2:"""Zasoby sesji serwera danaco-tasks-mcp: `danaco://task/{id}` i `danaco://tasks` (wykaz, odczyt, błędy adresu), powiadomienia `updated` z haków
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:4:from __future__ import annotations
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:6:import json
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:7:import sys
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:8:import time
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:9:import unittest
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:10:from pathlib import Path
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:13:sys.path.insert(0, str(TESTS))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:14:sys.path.insert(0, str(TESTS.parent))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:16:import test_resources as base  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:18:TASKS = "danaco-tasks-mcp.py"
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:39:        return server.call("danaco_task_create", {"subject": subject, "description": "opis"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:69:        server.call("danaco_task_update", {"taskId": "1", "status": "completed"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:90:        """Test 2: `danaco://task/1` to tekst `danaco_task_get {taskId: "1"}`, `danaco://tasks` to tekst `danaco_task_list {}`."""
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:94:        server.call("danaco_task_update", {"taskId": "1", "status": "in_progress", "comment": "start"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:97:        self.assertEqual(normalized(card["text"]), normalized(self.first_text(server.call("danaco_task_get", {"taskId": "1"}))))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:101:        self.assertEqual(normalized(board["text"]), normalized(self.first_text(server.call("danaco_task_list", {}))))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:107:        self.assertEqual(normalized(text), normalized(self.first_text(server.call("danaco_task_list", {}))))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:135:        """Test 3: po `danaco_task_update` `updated` dla `tasks.md`, `danaco://task/1` i `danaco://tasks` w ≤1 s; nie dla `danaco://task/2`."""
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:143:        server.call("danaco_task_update", {"taskId": "1", "status": "in_progress"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:156:        server.call("danaco_task_update", {"taskId": "1", "priority": "high"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:169:        server.call("danaco_task_update", {"taskId": "1", "status": "deleted"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:182:        server.call("danaco_task_update", {"taskId": "1", "priority": "high"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:195:        """Test 4: `danaco_report action=add` (REPORT_AUTOSAVE=1) wysyła `updated` dla `danaco://session/report.md`."""
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:198:        result = server.call("danaco_report", {"action": "add", "items": [{"kind": "done", "text": "Testy przechodzą"}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:204:        server.call("danaco_report", {"action": "add", "items": [{"kind": "done", "text": "Wpis do raportu"}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:207:        result = server.call("danaco_report", {"action": "render"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:215:        server.call("danaco_report", {"action": "add", "items": [{"kind": "done", "text": "Bez autozapisu"}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:224:        import tasks_store as ts
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:2:"""Testy magazynu zadań (tasks_store) i widoków (tasks_views): bez mcp_core."""
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:3:from __future__ import annotations
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:5:import json
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:6:import multiprocessing
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:7:import os
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:8:import sys
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:9:import tempfile
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:10:import threading
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:11:import unittest
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:12:from pathlib import Path
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:13:from unittest import mock
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:16:sys.path.insert(0, str(MCP))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:18:import tasks_store as ts
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store.py:19:import tasks_views as tv
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:2:"""Pole `progress` narzędzia `danaco_task_update`: zapis, wiele zadań, niezależność od statusu, `expect_rev`, tekst bez pola oraz odnośniki."""
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:3:from __future__ import annotations
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:5:import json
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:6:import sys
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:7:import unittest
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:8:from pathlib import Path
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:11:sys.path.insert(0, str(TESTS))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:12:sys.path.insert(0, str(TESTS.parent))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:14:import test_resources as base  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:15:import test_tasks_resources as resources  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:40:        result = server.call("danaco_task_update", {"taskId": "1", "progress": 70})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:45:        card = self.first_text(server.call("danaco_task_get", {"taskId": "1"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:51:        server.call("danaco_task_update", {"taskId": "1", "ids": ["2"], "progress": 50})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:58:        server.call("danaco_task_update", {"taskId": "1", "progress": 70})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:59:        server.call("danaco_task_update", {"taskId": "1", "status": "completed"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:61:        server.call("danaco_task_update", {"taskId": "2", "progress": 100})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:67:        server.call("danaco_task_update", {"taskId": "1", "progress": 0})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:69:        for value in (101, -1, 5.5, True, "x"):  # napis z samymi cyframi jest przyjmowany jak w rdzeniu (walidator wspólny z danaco_task_create)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:71:                result = server.call("danaco_task_update", {"taskId": "1", "progress": value})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:78:        server.call("danaco_task_update", {"taskId": "1", "progress": 20})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:79:        result = server.call("danaco_task_update", {"taskId": "1", "progress": 90, "expect_rev": 1})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:87:        result = server.call("danaco_task_update", {"taskId": "9", "progress": 10})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:96:        self.assertEqual(self.first_text(server.call("danaco_task_update", {"taskId": "1", "status": "in_progress"})).splitlines()[-1], "OK 1 r2")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:97:        self.assertEqual(self.first_text(server.call("danaco_task_update", {"taskId": "1", "add_tags": ["wazne"]})).splitlines()[-1], "OK 1 r3")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:98:        self.assertEqual(self.first_text(server.call("danaco_task_update", {"taskId": "2", "addBlockedBy": ["1"]})).splitlines()[-1], "OK 2 r2")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:99:        self.assertNotIn("progress", self.first_text(server.call("danaco_task_update", {"taskId": "1", "status": "completed"})))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:104:        result = server.call("danaco_task_update", {"taskId": "1", "progress": 70})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:106:        result = server.call("danaco_task_update", {"taskId": "1", "ids": ["2"], "progress": 50})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:108:        result = server.call("danaco_task_update", {"taskId": "2", "status": "deleted"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_update_progress.py:114:        self.assertEqual(self.links(server.call("danaco_task_update", {"taskId": "1", "progress": 10})), [])
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:2:"""Widok `view=timeline` narzędzia danaco_task_list: grupy wg terminu due (funkcje widoku ze stałym czasem i serwer po stdio), stronicowanie,
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:4:from __future__ import annotations
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:6:import calendar
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:7:import datetime
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:8:import json
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:9:import re
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:10:import sys
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:11:import unittest
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:12:from pathlib import Path
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:15:sys.path.insert(0, str(TESTS))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:16:sys.path.insert(0, str(TESTS.parent))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:18:import tasks_views as tv  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:19:import test_resources as base  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:21:TASKS = "danaco-tasks-mcp.py"
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:98:            server.call("danaco_task_create", arguments)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:110:        text = self.text(server.call("danaco_task_list", {"view": "timeline"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:123:        first = self.text(server.call("danaco_task_list", {"view": "timeline", "limit": 2}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:129:        rest = self.text(server.call("danaco_task_list", {"view": "timeline", "cursor": match.group(1)}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:137:        result = server.call("danaco_task_list", {"view": "timeline", "group_by": "status"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:145:        result = server.call("danaco_task_list", {"view": "timeline", "format": "json"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:159:            text = self.text(server.call("danaco_task_list", {"view": view}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:161:        listing = self.text(server.call("danaco_task_list", {}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:174:        result = server.call("danaco_task_list", {"view": "timeline", "limit": 2})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:180:        full_result = server.call("danaco_task_list", {})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:183:        verbose = server.call("danaco_task_list", {"verbosity": "verbose"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:185:        same = server.call("danaco_task_list", {"unchanged_since": etag, "verbosity": "verbose"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:192:        self.assertEqual(self.links(server.call("danaco_task_list", {})), [])
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:197:        self.assertEqual(len(self.links(server.call("danaco_task_list", {}))), 3)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:2:"""Pole `progress` w danaco_task_create: walidacja, magazyn, kopia natywna, pasek postępu w widokach list|summary|board|tree i w tasks.md
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:4:from __future__ import annotations
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:6:import json
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:7:import sys
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:8:import unittest
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:9:from pathlib import Path
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:12:sys.path.insert(0, str(TESTS))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:13:sys.path.insert(0, str(TESTS.parent))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:15:import mcp_core as core  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:16:import tasks_store as ts  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:17:import tasks_views as tv  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:18:import test_resources as base  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:20:TASKS = "danaco-tasks-mcp.py"
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:49:        self.assertEqual(text_of(server.call("danaco_task_create", {"subject": "a", "progress": 40})), "OK 1")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:50:        card = data_of(server.call("danaco_task_get", {"taskId": "1", "format": "json"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:52:        listing = text_of(server.call("danaco_task_list", {}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:54:        self.assertEqual(data_of(server.call("danaco_task_list", {"format": "json"}))["tasks"][0]["progress"], 40)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:61:                single = server.call("danaco_task_create", {"subject": "a", "progress": value})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:62:                batch = server.call("danaco_task_create", {"tasks": [{"subject": "a", "progress": value}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:67:        self.assertEqual(text_of(server.call("danaco_task_create", {"subject": "ok", "progress": "40"})), "OK 1")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:68:        self.assertEqual(data_of(server.call("danaco_task_get", {"taskId": "1", "format": "json"}))["progress"], 40)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:72:        server.call("danaco_task_create", {"subject": "zero", "progress": 0})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:73:        self.assertTrue(text_of(server.call("danaco_task_list", {})).endswith(" [░░░░░░░░░░] 0 %"))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:86:        self.assertEqual(text_of(server.call("danaco_task_create", {"tasks": [{"subject": "a", "progress": 100}, {"subject": "b"}]})), "OK 1,2")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:87:        listing = data_of(server.call("danaco_task_list", {"format": "json"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:89:        summary = text_of(server.call("danaco_task_list", {"view": "summary"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:91:        data = data_of(server.call("danaco_task_list", {"view": "summary", "format": "json"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:97:        server.call("danaco_task_create", {"tasks": [{"subject": "a", "ref": "x"}, {"subject": "b", "parent_id": "x", "tags": ["t"]}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:98:        self.assertEqual(text_of(server.call("danaco_task_list", {})), "1\tpending\tnormal\ta\n2\tpending\tnormal\tb\ttags=t")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:99:        self.assertEqual(text_of(server.call("danaco_task_list", {"view": "summary"})), "total=2 pending=2 progress=0%\nready=1,2")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:100:        self.assertEqual(text_of(server.call("danaco_task_list", {"view": "board"})), "pending 2\n  1\ta\n  2\tb\ttags=t")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:101:        self.assertEqual(text_of(server.call("danaco_task_list", {"view": "tree"})),
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:106:        self.assertNotIn("progress", data_of(server.call("danaco_task_get", {"taskId": "1", "format": "json"})))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:110:        server.call("danaco_task_create", {"tasks": [{"subject": "a", "ref": "x", "progress": 40, "tags": ["t"]}, {"subject": "b", "parent_id": "x"}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:111:        self.assertEqual(text_of(server.call("danaco_task_list", {})), f"1\tpending\tnormal\ta\ttags=t{BAR_40}\n2\tpending\tnormal\tb")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:112:        self.assertEqual(text_of(server.call("danaco_task_list", {"view": "board"})), f"pending 2\n  1\ta\ttags=t{BAR_40}\n  2\tb")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:113:        self.assertEqual(text_of(server.call("danaco_task_list", {"view": "tree"})),
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:119:        server.call("danaco_task_create", {"tasks": [{"subject": "a", "progress": 40}, {"subject": "b"}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:127:        server.call("danaco_task_create", {"tasks": [{"subject": "a", "progress": 40}, {"subject": "b"}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:130:                text = text_of(server.call("danaco_task_list", {"view": view}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:135:        self.assertEqual(data_of(server.call("danaco_task_get", {"taskId": "1", "format": "json"}))["progress"], 40)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:136:        self.assertEqual(data_of(server.call("danaco_task_list", {"format": "json"}))["tasks"][0]["progress"], 40)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:150:        self.assertEqual(self.links(server.call("danaco_task_create", {"subject": "a"})), ["danaco://task/1", BOARD])
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:151:        batch = server.call("danaco_task_create", {"tasks": [{"subject": "b"}, {"subject": "c"}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:153:        cycle = server.call("danaco_task_create", {"tasks": [{"ref": "p", "subject": "p", "blockedBy": ["q"]}, {"ref": "q", "subject": "q", "blockedBy": ["p"]}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:159:        self.assertEqual(self.links(server.call("danaco_task_create", {"subject": "a"})), ["danaco://task/1"])
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:160:        over = server.call("danaco_task_create", {"subject": "b"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_progress.py:168:        server.call("danaco_task_create", {"tasks": [{"subject": "a", "progress": 40, "metadata": {"k": "v"}}, {"subject": "b"}]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:2:"""Luki testów `tasks_store` wskazane przez testy mutacyjne: zależności, wczytywanie stanu, tworzenie wsadu, walidacja pól,
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:4:from __future__ import annotations
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:6:import json
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:7:import sys
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:8:import unittest
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:9:from pathlib import Path
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:10:from unittest import mock
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:13:sys.path.insert(0, str(MCP))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:14:sys.path.insert(0, str(Path(__file__).resolve().parent))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:16:import tasks_store as ts
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:17:import test_tasks_store as base
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:72:        self.assertIn("danaco_task_create lub danaco_task_update", error.hint)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:2:"""Karta zadania `danaco_task_get`: wiersz postępu (`progress`), sufiks postępu zadania blokującego i odnośniki `resource_link` do kart zadań."""
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:3:from __future__ import annotations
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:5:import json
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:6:import re
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:7:import sys
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:8:import unittest
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:9:from pathlib import Path
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:12:sys.path.insert(0, str(TESTS))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:13:sys.path.insert(0, str(TESTS.parent))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:15:import test_resources as base  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:16:import test_tasks_resources as tasks_base  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:17:import tasks_views as tv  # noqa: E402
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:19:SNAPSHOT_CARD = TESTS / "snapshots" / "results" / "danaco-tasks-mcp" / "danaco_task_get-01.txt"
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:38:        server.call("danaco_task_create", {"subject": "Pierwsze zadanie", "description": "Opis pierwszego zadania."})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:39:        server.call("danaco_task_create", {"subject": "Drugie zadanie"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:57:        text = self.first_text(server.call("danaco_task_get", {"taskId": "1"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:66:        text = self.first_text(server.call("danaco_task_get", {"taskId": "1"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:71:        markdown = self.first_text(server.call("danaco_task_get", {"taskId": "1", "format": "markdown"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:73:        selected = self.parsed(server.call("danaco_task_get", {"taskId": "1", "fields": ["progress"], "format": "json"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:75:        full = self.parsed(server.call("danaco_task_get", {"taskId": "1", "format": "json"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:83:                self.assertIn(row, self.first_text(server.call("danaco_task_get", {"taskId": "1"})).splitlines())
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:87:                self.assertNotIn("postęp", self.first_text(server.call("danaco_task_get", {"taskId": "1"})))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:92:        server.call("danaco_task_create", {"subject": "Trzecie zadanie", "blockedBy": ["1", "2"]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:94:        text = self.first_text(server.call("danaco_task_get", {"taskId": "3", "with_blockers": True}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:98:        data = self.parsed(server.call("danaco_task_get", {"taskId": "3", "with_blockers": True, "format": "json"}))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:106:        result = server.call("danaco_task_get", {"taskId": "1", "ids": ["2"]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:109:        single = server.call("danaco_task_get", {"taskId": "1"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:111:        etag = self.parsed(server.call("danaco_task_get", {"taskId": "1", "format": "json"}))["etag"]
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:112:        unchanged = server.call("danaco_task_get", {"taskId": "1", "unchanged_since": etag})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:115:        missing = server.call("danaco_task_get", {"taskId": "999"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:121:        server.call("danaco_task_create", {"subject": "Trzecie zadanie"})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:123:        result = capped.call("danaco_task_get", {"taskId": "1", "ids": ["2", "3"]})
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_mcp.py:2:"""Testy serwera danaco-tasks-mcp: kontrakt narzędzi, zgodność pól z wbudowanymi Task*, czysty wynik, tablica tasks.md,
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_mcp.py:4:from __future__ import annotations
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_mcp.py:6:import json
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_mcp.py:7:import os
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_mcp.py:8:import re
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_mcp.py:9:import subprocess
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_mcp.py:10:import sys
+
+[Showing results with pagination = limit: 200]

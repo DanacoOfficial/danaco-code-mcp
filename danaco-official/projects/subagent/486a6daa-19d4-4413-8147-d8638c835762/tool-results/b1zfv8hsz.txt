@@ -1,0 +1,69 @@
+851:        return short_name(self.name)
+891:        tool: dict[str, Any] = {"name": self.name, "title": self.title, "description": self.description,
+1127:        self.name, self.version, self._tools, self._instructions = name, version, tools, instructions
+1137:        session_summary.set_server(name)
+1186:        session_summary.set_server(self.name)  # proces z kilkoma serwerami (testy) podpisuje pulpit nazwą serwera bieżącego wywołania
+1541:                           "serverInfo": {"name": self.name, "version": self.version}, "instructions": instructions})
+    """Serwer MCP po stdio: protokół, wątek na wywołanie, serializacja wyjścia, wywołanie narzędzi obu rodzajów."""
+
+    def __init__(self, name: str, version: str, tools: Callable[[], dict[str, Any]],
+                 instructions: str | Callable[[], str], **options: Unpack[ServerOptions]) -> None:
+        unknown = set(options) - set(ServerOptions.__annotations__)
+        if unknown:
+            raise TypeError(f"Nieznane argumenty Server: {', '.join(sorted(unknown))}.")
+        self.name, self.version, self._tools, self._instructions = name, version, tools, instructions
+        self._names, self.area = options.get("names"), options.get("area")
+        self.gate, self.is_error = options.get("gate"), options.get("is_error")
+        self.known_errors, self._emit = options.get("known_errors", ()), options.get("emit")
+        self.lint_tools = tuple(options.get("lint_tools", ()))
+        self.snapshots = cache.SnapshotStore()
+        self.content_cache = cache.ContentCache()
+        self._seen: collections.OrderedDict[tuple[str, str], tuple[str, float]] = collections.OrderedDict()
+        self._seen_lock = threading.Lock()
+        self.log_level: str | None = None  # poziom z `logging/setLevel` (ma pierwszeństwo nad DCC_TOOLS_CORE_LOG_NOTIFY_LEVEL)
+        session_summary.set_server(name)
+
+    # -- wyjście
+    def respond(self, id_: Any, result: dict[str, Any] | None = None, error: dict[str, Any] | None = None) -> None:
+        message: dict[str, Any] = {"jsonrpc": "2.0", "id": id_}
+        if error:
+            message["error"] = error
+        else:
+            message["result"] = _stamp_result(result)
+        mcp_notify.response_started(id_)
+        self._send(message)
+
+    def _send(self, message: dict[str, Any]) -> None:
+        """Jedyna ścieżka zapisu komunikatu JSON-RPC na wyjście (odpowiedzi i powiadomienia), pod `OUTPUT_LOCK`."""
+        if self._emit:
+            self._emit(message)
+            return
+        line = json.dumps(message, ensure_ascii=False)
+        try:
+            line.encode("utf-8")
+        except UnicodeEncodeError:  # znaki zastępcze (bajty spoza UTF-8) nie mają postaci UTF-8; zapis \uXXXX jest poprawnym JSON
+            line = json.dumps(message)
+        with OUTPUT_LOCK:
+            sys.stdout.write(line + "\n")
+1167:    def tool_names(self) -> list[str]:
+1168-        return list(self._names) if self._names is not None else list(self._tools())
+1169-
+1170:    def tools_list(self) -> list[dict[str, Any]]:
+1171-        result: list[dict[str, Any]] = []
+1172-        for name, entry in self._tools().items():
+1173-            if isinstance(entry, ToolSpec):
+1174-                result.append(entry.definition())
+1175-                continue
+1176-            _, title, description, input_schema, annotations, output_schema = entry
+1177-            tool: dict[str, Any] = {"name": name, "title": title, "description": description, "inputSchema": input_schema,
+1178-                    "annotations": {"title": title, **annotations}}
+--
+1600:    def _tools_call(self, id_: Any, params: dict[str, Any], sync: bool) -> None:
+1601-        name = params.get("name")
+1602-        names = self.tool_names()
+1603-        if name not in names:
+1604-            self.respond(id_, error={"code": -32602, "message": f"Nieznane narzędzie: {name}. Narzędzia serwera: "
+1605-                                                               f"{', '.join(names)}."})
+1606-            return
+1607-        arguments = params.get("arguments") or {}
+1608-        meta = params.get("_meta")

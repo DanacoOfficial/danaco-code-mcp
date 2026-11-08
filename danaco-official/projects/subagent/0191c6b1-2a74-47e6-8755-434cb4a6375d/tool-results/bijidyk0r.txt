@@ -1,0 +1,165 @@
+
+def emit(kind: str, tool: str, state: str = "ok", target: str = "", summary: str = "", **extra: Any) -> dict[str, Any] | None:
+    """Zapisuje zdarzenie podglądu; pola dodatkowe: `progress`, `diff_ref`, `hits`, `task_ref`, `job`, `exit_code`, `tail` i inne.
+
+    Błąd zapisu nie przerywa narzędzia (podgląd jest kanałem pomocniczym); zwraca zapisane zdarzenie albo None."""
+    if not enabled() or kind not in KINDS:
+        return None
+    from danaco_core import naming
+    event: dict[str, Any] = {"ts": _now(), "tool": tool, "family": naming.family(tool) or tool, "kind": kind,
+                             "state": state if state in STATES else "ok", "target": target, "summary": summary}
+    event.update({key: value for key, value in extra.items() if value not in (None, "", [], {})})
+    try:
+        _append(event)
+    except OSError:
+        return None
+    _notify()
+    return event
+
+
+def _append(event: dict[str, Any]) -> None:
+    root = directory(create=True)
+    line = json.dumps(event, ensure_ascii=False) + "\n"
+    with _LOCK:
+        journal = os.path.join(root, "events.jsonl")
+        try:
+            if os.path.getsize(journal) > PREVIEW_MAX_BYTES:
+                os.replace(journal, journal + ".1")
+        except OSError:
+            pass
+        fd = os.open(journal, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o660)
+        try:
+            os.write(fd, line.encode("utf-8"))
+        finally:
+            os.close(fd)
+        latest = os.path.join(root, f"{event['kind']}.json")
+        items = _load(latest)
+        key = event.get("job") or event.get("target")
+        if event["kind"] == "process" and key:
+            items = [item for item in items if (item.get("job") or item.get("target")) != key]
+        items.insert(0, event)
+        temp = f"{latest}.{os.getpid()}.tmp"
+        with open(temp, "w", encoding="utf-8") as handle:
+            json.dump(items[:KEEP_PER_KIND], handle, ensure_ascii=False, indent=1)
+        os.replace(temp, latest)
+
+
+def _load(path: str) -> list[dict[str, Any]]:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    return data if isinstance(data, list) else []
+
+
+def latest(kind: str) -> list[dict[str, Any]]:
+    return _load(os.path.join(directory(), f"{kind}.json"))
+
+
+def _notify() -> None:
+    try:
+        from danaco_core import mcp_resources
+        mcp_resources.notify_updated(URI)
+    except Exception:  # noqa: BLE001 — powiadomienie o zasobie jest pomocnicze
+        pass
+
+
+def render_markdown() -> str:
+    """Widok podglądu: procesy, wyszukiwania, zmiany plików, sieć i agenci — ostatnie zdarzenia każdego rodzaju."""
+    titles = {"process": "Procesy", "search": "Wyszukiwania", "change": "Zmiany plików", "git": "Git", "web": "Sieć", "agent": "Agenci",
+              "task": "Zadania", "vm": "Maszyny", "report": "Raport"}
+    lines = ["# Podgląd sesji", ""]
+    for kind, title in titles.items():
+        items = latest(kind)
+        if not items:
+            continue
+        lines += [f"## {title}", "", "| czas | stan | narzędzie | cel | opis |", "|---|---|---|---|---|"]
+        for item in items[:10]:
+            target = str(item.get("target", "")).replace("|", "\\|")[:120]
+            summary = str(item.get("summary", "")).replace("|", "\\|").replace("\n", " ")[:160]
+            if item.get("diff_ref"):
+18:FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git")
+20:BARE: tuple[str, ...] = ("Read", "Write", "Edit", "Stat", "NotebookEdit", "Bash", "Jobs", "PowerShell", "Fetch", "Report", "Status",
+24:LEGACY_SHORT: dict[str, str] = {
+27:    "Monitor": "shell_job", "Fetch": "web_fetch", "SearchWeb": "web_search", "TaskCreate": "task_create", "TaskGet": "task_get",
+48:    for candidate in sorted(FAMILIES, key=len, reverse=True):
+58:    return LEGACY_SHORT.get(name, name)
+70:    if name not in BARE and not family(name):
+71:        found.append(f"{name}: pierwszy człon spoza słownika rodzin ({', '.join(FAMILIES)}) i nazwa spoza listy bare")
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Rejestr programów i serwer zagregowany `Danaco` (taksonomia A.4, B.5).
+
+Każdy program ma własny `mcp_core.Server` z dotychczasowymi opcjami (obszar, bramka, błędy znane, prompty) i deklaruje się przez
+`ProgramInfo`. `AggregateServer` prowadzi jedną pętlę stdio: `initialize` składa zdolności i instrukcje programów, `tools/list` łączy
+narzędzia po kontroli nazw, a `tools/call` i metody własne programu (np. `prompts/*`) przekazuje serwerowi programu-właściciela.
+"""
+from __future__ import annotations
+
+import dataclasses
+import json
+import sys
+import threading
+from collections.abc import Callable
+from typing import Any
+
+from danaco_core import mcp_core, mcp_environment, mcp_notify, naming
+
+RESOURCE_METHODS = mcp_core.RESOURCE_METHODS
+
+
+@dataclasses.dataclass
+class ProgramInfo:
+    """Deklaracja programu monorepo dla serwera zagregowanego."""
+
+    key: str                                   # klucz programu (`shell`, `files`…), także człon zmiennej `…_TOOLS_<KLUCZ>_ENABLED`
+    title: str                                 # nazwa programu (`Danaco Shell`)
+    server: Any                                # egzemplarz `mcp_core.Server` (albo podklasy) z narzędziami pod nazwami po zbudowaniu
+    setup: Callable[[], None] | None = None    # rejestracja zasobów i stanu programu, wołana raz przed pętlą stdio
+    readers: dict[str, str] = dataclasses.field(default_factory=dict)  # sekcja pulpitu -> moduł z `read_state` (session_summary)
+    status_renderer: str = ""                  # moduł z `render_markdown(document)` dla zasobu `danaco://session/status`
+    methods: tuple[str, ...] = ()              # dodatkowe metody JSON-RPC obsługiwane przez serwer programu (np. `prompts/list`)
+    capabilities: dict[str, Any] = dataclasses.field(default_factory=dict)  # zdolności dokładane do odpowiedzi `initialize`
+    area: str = ""                             # obszar ustawień; domyślnie klucz wielkimi literami
+
+    @property
+    def enabled(self) -> bool:
+        return mcp_core.area_enabled(self.area or self.key.upper())
+
+    def tool_names(self) -> list[str]:
+        return list(self.server.tool_names())
+
+
+_PROGRAMS: list[ProgramInfo] = []
+_LOCK = threading.Lock()
+
+
+def register(program: ProgramInfo) -> None:
+    with _LOCK:
+        _PROGRAMS[:] = [item for item in _PROGRAMS if item.key != program.key]
+        _PROGRAMS.append(program)
+
+
+def programs(enabled_only: bool = True) -> list[ProgramInfo]:
+    with _LOCK:
+        items = list(_PROGRAMS)
+    return [item for item in items if item.enabled] if enabled_only else items
+
+
+def readers() -> dict[str, str]:
+agents:
+PROGRAM.md
+danaco_agents
+tests
+
+programs:
+PROGRAM.md
+danaco_programs
+tests
+shell:
+PROGRAM.md
+danaco_shell
+tests
+
+shell/danaco_shell:
+__init__.py

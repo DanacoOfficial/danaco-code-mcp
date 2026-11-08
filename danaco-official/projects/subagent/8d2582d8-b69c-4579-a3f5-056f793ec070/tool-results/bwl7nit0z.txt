@@ -1,0 +1,105 @@
+files:
+total 20
+drwxrwsr-x+  4 danaco-official danaco-official 4096 Nov  8 20:28 .
+drwxrwsr-x+ 18 danaco-official danaco-official 4096 Nov  8 20:28 ..
+-rw-rw-r--+  1 danaco-official danaco-official  115 Nov  8 20:28 PROGRAM.md
+drwxrwsr-x+  2 danaco-official danaco-official 4096 Nov  8 20:28 danaco_files
+drwxrwsr-x+  2 danaco-official danaco-official 4096 Nov  8 20:28 tests
+
+shell:
+total 20
+drwxrwsr-x+  4 danaco-official danaco-official 4096 Nov  8 20:28 .
+drwxrwsr-x+ 18 danaco-official danaco-official 4096 Nov  8 20:28 ..
+-rw-rw-r--+  1 danaco-official danaco-official  115 Nov  8 20:28 PROGRAM.md
+drwxrwsr-x+  2 danaco-official danaco-official 4096 Nov  8 20:28 danaco_shell
+drwxrwsr-x+  2 danaco-official danaco-official 4096 Nov  8 20:28 tests
+
+tests-integration:
+total 8
+drwxrwsr-x+  2 danaco-official danaco-official 4096 Nov  8 20:28 .
+drwxrwsr-x+ 18 danaco-official danaco-official 4096 Nov  8 20:28 ..
+-rw-rw-r--+  1 danaco-official danaco-official    0 Nov  8 20:28 .gitkeep
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Serwer MCP (stdio): nazwa serwera i entrypoint. Build agreguje programy do jednego serwera Danaco.
+# nazwa	entrypoint
+Danaco	build/danaco_mcp.py
+# Plan operacyjny przebudowy pakietu narzędzi MCP „Danaco”
+
+| | |
+|---|---|
+| **Przedmiot** | Wykonawczy plan budowy monorepo `danaco-mcp` i jednego serwera MCP `Danaco` (namespace `mcp__Danaco__<Narzędzie>`) |
+| **Status** | Projekt do zatwierdzenia przez Danaco Official; dokument nie zmienia kodu ani konfiguracji |
+| **Data** | 2026-11-06 |
+| **Autor** | Danaco Agent [danaco-agent-5-0] · Danaco Code CLI |
+| **Zlecający** | Sesja zlecająca `6fc95fa1-8cb7-4cfa-ad5b-443d23f90686` (konto `danaco-official`) |
+| **Dokument nadrzędny** | `/danaco-nexus/danaco-projects/danaco-mcp/docs/taksonomia-nazw.md` (rewizja `ec372ed`, 98 narzędzi, 11 programów) |
+| **Zakres zapisu tej sesji** | Wyłącznie ten plik. Repozytoria odczytano bez zmian. |
+
+## 0. Podstawa i stan rozpoznania
+
+### 0.1 Źródła odczytane
+
+| Źródło | Wynik odczytu |
+|---|---|
+| `/danaco-nexus/danaco-programs/agents/danaco-mcp` (`servers.tsv`, `README.md`, `.importlinter`, `tests/`, `deploy/`) | 10 serwerów (stdio), 84 narzędzia, 24 199 wierszy Pythona w płaskim układzie (41 modułów i plików serwerów), 76 plików `test_*.py` (23 134 wiersze testów), 1779 funkcji `test_*`; kryterium odbioru z README: `1930 passed, 17 skipped, 0 failed`. Rewizja źródłowa: `c6985fa7` (gałąź `feat/session-visibility` = `main` repozytorium `DanacoGroup/danaco-programs`). |
+| `/danaco-nexus/danaco-projects` | **Repozytorium narzędzi już istnieje**: `/danaco-nexus/danaco-projects/danaco-mcp` (utworzone 2026-11-06 18:16 UTC): `main`, 2 rewizje (`1d54791` inicjalizacja, `ec372ed` dokument taksonomii), katalogi `core/` (sam README), `docs/`, puste `danaco-agent/` i `danaco-official/`; zdalne `origin` = `https://github.com/DanacoGroup/danaco-mcp.git` (prywatne, `main` istnieje, `isEmpty=false`). **Utworzenie repozytorium i remote nie jest do wykonania.** |
+| GitHub, organizacja `DanacoGroup` (`gh repo list`, odczyt) | Repozytorium `danaco-mcp` obecne (prywatne, wypchnięte 18:16 UTC). Ochrona gałęzi `main` **niedostępna** w tym planie GitHub (HTTP 403: „Upgrade to GitHub Pro or make this repository public”). Rewizje bez podpisu (`%G?` = `N`) i bez stopki DCO. |
+| `tools.json` konta `danaco-official` | W widoku tej sesji (podagent w tle) **niedostępny**: `/danaco-nexus/danaco-config/danaco-users-config` jest pustym katalogiem (ukryty widok, 0.2). Odczytano kopię z kontroli konfiguracji: `/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/config-check-test-kgcbhsy4/danaco-config/danaco-users-config/danaco-official/tools.json` (data nieustalona). Zawiera 39 narzędzi wbudowanych i 68 pozycji `mcp` (21 programs, 5 agents, 42 maszyn wirtualnych); **nie zawiera** pozycji `danaco-files-mcp`, `danaco-shell-mcp`, `danaco-web-mcp` i `danaco-tasks-mcp`, więc jako kopia jest nieaktualna względem `servers.tsv`. Faktyczny `tools.json` istnieje w pełnym widoku (ustalenie sesji zlecającej); inwentarz należy zweryfikować tam przed wdrożeniem (R1). |
+| `/danaco-nexus/danaco-config` | Jedno repozytorium (`danaco-config`, origin `DanacoGroup/danaco-config`) z podkatalogami `danaco-code-cli-config`, `danaco-server-config`. **Repozytorium jest nienaruszone** (wg sesji o pełnym widoku: 2532 pliki śledzone, 0 skasowanych; `guard.py`, `code-cli-variables.json`, `tools.json` istnieją). Pustki i 1372 pozycje `git status` widoczne w tej sesji wynikają z ukrycia katalogu w widoku podagenta, a nie z uszkodzenia (0.2). `danaco-mcp-programs-config` jest dowiązaniem symbolicznym do `agents/danaco-mcp`. |
+
+### 0.2 Ustalenie środowiskowe: ograniczony widok podagentów (wiążące dla planu)
+
+Zweryfikowane przez sesję zlecającą (pełny widok, sudo; wiadomość nr 2):
+
+1. Podagenci w tle mają **ograniczony widok systemu plików**: katalogi `danaco-config`, `danaco-projects` i `danaco-cache` są w widoku projektu ukryte (`PROJECT_HIDDEN_ROOT_DIRECTORIES`). `/danaco-nexus/danaco-config` jawi się w nich jako niepełny, a testy zależne od konfiguracji padają fałszywie.
+2. Wynik: **prace dotykające `/danaco-nexus/danaco-config`** (zmiana zmiennych, hooki, launcher, `tools.json` wszystkich kont, governance) wykonuje wyłącznie **sesja o pełnym widoku (sesja główna z sudo)**, nie podagent w tle.
+3. Budowa w `/danaco-nexus/danaco-projects/danaco-mcp` przez podagentów jest możliwa pod warunkiem jawnego ustawienia `directory` oraz `write_scope` na ścieżkę zadania (jawny zakres omija ukrycie widoku).
+4. Testy zależne od konfiguracji uruchamia się wyłącznie w pełnym widoku.
+
+Skutki: (a) podział wykonawców na dwa kręgi (2.1); (b) bramka testów dwustopniowa (3.2); (c) liczby z 0.3 dla `danaco-config` i `danaco-users-config` pochodzą z widoku ograniczonego i są **dolną granicą**; pełny pomiar wykonuje sesja główna w E0; (d) ryzyko R4 zredefiniowane.
+
+### 0.3 Zakres zmiennych `DCC_` (stan wyjściowy)
+
+Liczby z odczytu `rg` w widoku podagenta (wiersze zawierające `DCC_`; dla `danaco-config` i `danaco-users-config` — dolna granica, zob. 0.2):
+
+| Obszar | Pliki | Wiersze | Uwagi |
+|---|---|---|---|
+| `agents/danaco-mcp` — kod | 26 | 196 | serwery i moduły |
+| `agents/danaco-mcp` — testy | 64 | 599 | m.in. `test_readme_contract`, `test_account_variables_agents` |
+| `agents/danaco-mcp` — `README.md` | 1 | 247 | region generowany (155 zmiennych w kontrakcie README) |
+| **Razem `agents/danaco-mcp`** | **91** | **1042** | 247 różnych napisów `DCC_[A-Z0-9_]+` |
+| `danaco-config/danaco-code-cli-config` | 237 | 694 | w tym `plugin/` (skille): 236 plików, 692 wiersze |
+| `danaco-config/danaco-server-config` | 50 | 746 | `hooks/`: 38 plików, 717 wierszy; `tests/`: 12 plików, 29 wierszy |
+| `danaco-services` | 3 | 6 | m.in. `danaco-diagnostic/app/danaco_diagnostic/config_danaco_variables.py` |
+| `danaco-users-config` (kopia kontrolna) | 18 | 594 | `danaco-variables-index.md/.json` (156 + 134), `code-cli-variables.md` kont (po 131), `environment.json` |
+| Kopie w `catalog/`, `danaco-system-prompt-config` | 0 | 0 | brak trafień (system-prompt-config niedostępne w sesji) |
+
+Zbiór różnych nazw `DCC_*` w czterech repozytoriach (kod mcp, config, server-config, kopia users-config): 343; nazw `DANACO_CODE_CLI_*`: 204. Znaczniki protokołu `[DCC_*_AGENT]` (13 odmian, ok. 1230 wystąpień w `danaco-config` i `agents`): `WORK` 569, `LOCK` 386, `ACCESS` 119, `SUPERVISION` 60, `SESSION` 47, `GATE` 22, `CHAT` 12, `COMPLIANCE` 5, `REQUEST` 3 oraz cztery znaczniki `*_CONTROL` (po 2). Skala wymaga **jednego mechanicznego przebiegu (codemod) z rejestru**, a nie ręcznej edycji.
+
+### 0.4 Zakres zmiany nazw narzędzi (odwołania do obecnych nazw)
+
+Odwołania do `mcp__danaco-*` lub `danaco_(read|write|edit|glob|grep|shell|web_fetch|task_|agent_|programs_|vm_)`: `danaco-config` 47 plików / 226 wierszy (m.in. `rules/rename-map.tsv`, testy `work-mode` i `hooks`, `agent_spawn_cases.json`), `agents` 100 plików / 1563 wiersze, `danaco-services` 8 plików / 200 wierszy, `catalog` 2 pliki. Te miejsca są powierzchnią migracji nazw (R3).
+
+---
+
+## 1. Co pozostało do zbudowania
+
+### 1.1 Stan: zrobione / pozostało
+
+| Pozycja | Stan |
+|---|---|
+| Decyzje architektoniczne (monorepo, namespace, reguła nazw, 3 s dla Bash, trzy formy zmiennych) | zablokowane w zleceniu |
+| Dokument taksonomii (98 narzędzi, mapa nazw, zmienne, ryzyka) | zapisany w repozytorium (`ec372ed`), **oczekuje zatwierdzenia** |
+| Repozytorium `danaco-mcp` lokalnie i na GitHubie | **gotowe** (szkielet: README, `.gitignore`, `core/README.md`, `docs/`) |
+| Cała reszta (rdzeń, programy, build, zmienne, wdrożenie) | **do zbudowania** (wykaz w 1.2–1.9) |
+
+### 1.2 Szkielet i oprzyrządowanie repozytorium (nie zbudowane)
+
+1. Układ katalogów wg taksonomii A.2: `core/`, `files/ shell/ web/ tasks/ session/ agents/ programs/ vm/ cron/ lsp/ git/`, `build/`, `tests-integration/`, `deploy/`, `docs/`, `servers.tsv`.
+2. Konfiguracja narzędzi: `pyproject.toml`/`pytest.ini` (pytest 9, Python 3.13, `-p no:cacheprovider`), `.importlinter` (4 kontrakty z A.4 w miejsce obecnego), `lefthook.yml`, `.gitleaksignore`, `.github/workflows` (podzbiór bez zależności od nexus, 3.3), skrypt bramki `scripts/gate`, szablon `PROGRAM.md`.
+3. README w każdym katalogu zgodne ze standardem README (kontrola `danaco-directory-check`), dokumentacja w `docs/`: architektura, reguły nazw, katalog narzędzi, zmienne, eksploatacja, wdrożenie, rejestr decyzji, `ORIGIN.md` (rewizja źródłowa `c6985fa7`).
+4. Import historii plików (3.2) albo jawna decyzja o jej pominięciu (Q7).
+
+### 1.3 Rdzeń `core/` (nie zbudowany)
+
+Przeniesienie bez zmiany zachowania: `mcp_core` (1676 wierszy), `mcp_guard`, `mcp_notify`, `mcp_resources`, `mcp_environment`, `cache`, `activity`, `results_output`, `session_summary`, `assignment`, (warunkowo `files_state`, wg przypisu do A.3). Nowe elementy rdzenia: `registry` (rejestr programów, `ProgramInfo`, ładowanie manifestów), `naming` (B.5), `variables` (rejestr zmiennych, trzy formy, rozstrzyganie pierwszeństwa), `preview` (kontrakt zdarzeń podglądu C.0: `emit_preview`, pliki strumienia). Testy rdzenia: 23 istniejące pliki (taksonomia A.4) + `test_naming`, `test_env_forms`, `test_preview`.
