@@ -40,36 +40,46 @@ class Pool:
         if command is None:
             raise client.LspError(f"Brak serwera języka dla {language} na hoście.", "not_found")
         key = (language, root)
-        with self._lock:
-            current = self._clients.get(key)
-            if current is not None and current.alive:
-                current.last_used = time.monotonic()
-                return current
-            self._clients.pop(key, None)
-            self._evict_for_capacity()
-            fresh = self._factory(command, root)
-            fresh.start()
-            self._clients[key] = fresh
-            mcp_guard.audit({"event": "lsp_start", "tool": "Lsp", "language": language, "server": fresh.name})
-            self._ensure_reaper()
-            return fresh
+        retired: list[client.LspClient] = []
+        try:
+            with self._lock:
+                current = self._clients.get(key)
+                if current is not None and current.alive:
+                    current.last_used = time.monotonic()
+                    return current
+                if current is not None:
+                    retired.append(self._clients.pop(key))
+                retired += self._evict_for_capacity()
+                fresh = self._factory(command, root)
+                fresh.start()
+                self._clients[key] = fresh
+                mcp_guard.audit({"event": "lsp_start", "tool": "Lsp", "language": language, "server": fresh.name})
+                self._ensure_reaper()
+                return fresh
+        finally:
+            for old in retired:
+                old.close()
 
-    def _evict_for_capacity(self) -> None:
+    def _evict_for_capacity(self) -> list[client.LspClient]:
+        """Wyjmuje z puli najdawniej używane serwery ponad limit; zamyka je wywołujący po zwolnieniu blokady puli."""
+        evicted = []
         while len(self._clients) >= max_servers():
             oldest = min(self._clients, key=lambda item: self._clients[item].last_used)
-            self._clients.pop(oldest).close()
+            evicted.append(self._clients.pop(oldest))
+        return evicted
 
     def reap(self, now: float | None = None) -> int:
         """Zamyka serwery bezczynne dłużej niż limit oraz martwe; zwraca liczbę zamkniętych."""
         moment = time.monotonic() if now is None else now
-        closed = 0
+        expired = []
         with self._lock:
             for key in list(self._clients):
                 current = self._clients[key]
                 if not current.alive or moment - current.last_used > idle_seconds():
-                    self._clients.pop(key).close()
-                    closed += 1
-        return closed
+                    expired.append(self._clients.pop(key))
+        for current in expired:
+            current.close()
+        return len(expired)
 
     def _ensure_reaper(self) -> None:
         if self._reaper is not None and self._reaper.is_alive():

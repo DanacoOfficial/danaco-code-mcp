@@ -48,7 +48,7 @@ class ToolCallTests(helpers.SessionCase):
         self.assertIn("Brak zadań", self.text(self.call("CronList")))
 
     def test_preview_task_events(self) -> None:
-        self.call("CronCreate", schedule="0 8 * * mon", command="true")
+        self.call("CronCreate", schedule="0 8 * * mon", command="true", confirm_command=True)
         self.call("CronDelete", id="cron-1")
         events = self.events("task")
         self.assertEqual([(e["tool"], e["state"]) for e in events], [("CronCreate", "ok"), ("CronDelete", "stopped")])
@@ -73,7 +73,7 @@ class ToolCallTests(helpers.SessionCase):
 
     def test_cwd_denied(self) -> None:
         with mock.patch("danaco_core.mcp_guard.check_path", side_effect=tools.jobs.mcp_guard.PolicyDenied()):
-            result = self.call("CronCreate", schedule="every 1m", command="ls", cwd="/x")
+            result = self.call("CronCreate", schedule="every 1m", command="ls", cwd="/x", confirm_command=True)
         self.assertTrue(result["isError"])
         self.assertIn("protected_path", json.dumps(result))
 

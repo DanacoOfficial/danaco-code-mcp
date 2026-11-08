@@ -67,6 +67,14 @@ def _render_items(items: list[dict[str, Any]], root: str) -> str:
     return "\n".join(lines)
 
 
+def _emit(*args: Any, **fields: Any) -> None:
+    """Zdarzenie podglądu operatora; wyjątek podglądu nie zmienia wyniku narzędzia."""
+    try:
+        preview.emit(*args, **fields)
+    except Exception:  # noqa: BLE001 — podgląd jest dodatkiem; jego błąd (zapis, uprawnienia) nie może przerwać udanej operacji
+        pass
+
+
 def _int(arg: dict[str, Any], name: str, default: int, low: int, high: int) -> int:
     return core.integer_argument(arg, name, default, low, high)
 
@@ -93,7 +101,7 @@ def lsp_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
         text += f"\nostrzeżenie: {result['warning']}"
     target = result["file"] or root
     summary = f"{name}: {len(items)} wyników ({result['analysis']})" if name != "hover" else f"hover ({result['analysis']})"
-    preview.emit("search", LSP, "ok", target, summary, hits=_hits(items, root), pattern=arg.get("query") or name, path=root,
+    _emit("search", LSP, "ok", target, summary, hits=_hits(items, root), pattern=arg.get("query") or name, path=root,
                  analysis=result["analysis"])
     return core.ToolResult(data=result, text=text, digest=f"Lsp {name}: {summary}.", target=target, verbatim=[result.get("hover", "")])
 
@@ -137,7 +145,7 @@ def search_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
             raise core.ToolError("invalid_argument", f"Niepoprawne wyrażenie regularne: {error}.") from None
         hits, total, sources, truncated = found["symbols"], found["total"], found["sources"], found["files_capped"]
     data = {"symbols": hits, "count": len(hits), "total": total, "root": base, "analysis": analysis, "sources": sources}
-    preview.emit("search", SEARCH_CODE, "ok", base, f"{total} symboli dla „{query}”", hits=_hits(hits, base), pattern=query, path=base,
+    _emit("search", SEARCH_CODE, "ok", base, f"{total} symboli dla „{query}”", hits=_hits(hits, base), pattern=query, path=base,
                  analysis=analysis)
     text = _render_items(hits, base) or "Brak symboli."
     if total > len(hits):
@@ -167,7 +175,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
                                               "locations": {"type": "array", "items": location}, "symbols": {"type": "array"},
                                               "diagnostics": {"type": "array"}, "hover": {"type": "string"}, "count": {"type": "integer"},
                                               "total": {"type": "integer"}, "warning": {"type": "string"}, "word": {"type": "string"}},
-            "read", common=COMMON, target=lambda a: str(a.get("file") or a.get("query") or "-")),
+            "read", common=COMMON, target=lambda a: str(a.get("file") or a.get("query") or "-"), mask_output=True),
         SEARCH_CODE: core.ToolSpec(SEARCH_CODE, search_handler, "Wyszukiwanie symboli w kodzie", SEARCH_DESCRIPTION, {
             "query": {"type": "string", "description": "Nazwa lub fragment nazwy symbolu. Domyślnie brak (wymagane)."},
             "path": {"type": "string", "description": "Katalog lub plik do przeszukania. Domyślnie katalog roboczy serwera."},
@@ -179,7 +187,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
             ["query"], dict(READ_ONLY), {"symbols": {"type": "array", "items": {"type": "object"}}, "count": {"type": "integer"},
                                          "total": {"type": "integer"}, "root": {"type": "string"}, "analysis": {"type": "string"},
                                          "sources": {"type": "object"}}, "read", common=COMMON,
-            target=lambda a: str(a.get("query") or "-")),
+            target=lambda a: str(a.get("query") or "-"), mask_output=True),
     }
 
 
