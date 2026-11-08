@@ -607,6 +607,7 @@ class Job:
     lost: bool = False
     progress_regex: str = ""   # wyrażenie z grupą 1 liczbową (pole `progress_regex` albo DCC_TOOLS_SHELL_PROGRESS_REGEX przy starcie)
     notify: str = ""           # none|error|exit: powiadomienie o końcu zadania w tle (pole `notify` albo DCC_TOOLS_SHELL_JOBS_NOTIFY przy starcie)
+    handed_off: bool = False   # polecenie pierwszego planu przekazane w tło po upływie `timeout_s` (wtedy `timeout_s` nie jest limitem zadania)
 
     @property
     def progress_pct(self) -> float | None:
@@ -680,7 +681,7 @@ class Job:
     def to_meta(self) -> dict:
         return {k: getattr(self, k) for k in ("job_id", "session", "command", "cwd", "label", "background", "started", "timeout_s",
                                               "merge_stderr", "limits", "extra_env", "rerun_of", "runner_pid", "runner_start",
-                                              "track_cwd", "stdin_path", "progress_regex", "notify")}
+                                              "track_cwd", "stdin_path", "progress_regex", "notify", "handed_off")}
 
 
 def job_from_directory(directory: str) -> Job | None:
@@ -892,7 +893,7 @@ class JobManager:
 
     def detach_external(self, job: Job) -> None:
         """Polecenie zewnętrzne przekracza czas pierwszego planu: zadanie staje się zadaniem w tle (Jobs, powiadomienie o końcu)."""
-        job.background = True
+        job.background, job.handed_off = True, True
         write_json(os.path.join(job.directory, "meta.json"), job.to_meta())
         event = self._events.setdefault(job.job_id, threading.Event())
         threading.Thread(target=self._watch_stall, args=(job, event), daemon=True).start()
@@ -1082,8 +1083,24 @@ class JobManager:
                 removed += 1
         return removed
 
+    @staticmethod
+    def _prune_shells(path: str, limit: float) -> None:
+        """Usuwa katalogi migawek stanu powłok (`shells/<nazwa>`), w których żaden plik nie był zmieniany od `limit`; pusty `shells` też."""
+        for name in os.listdir(path):
+            directory = os.path.join(path, name)
+            if not os.path.isdir(directory):
+                continue
+            newest = max([os.stat(directory).st_mtime] + [file_mtime(os.path.join(directory, item)) for item in os.listdir(directory)])
+            if newest < limit:
+                shutil.rmtree(directory, ignore_errors=True)
+        with contextlib.suppress(OSError):
+            os.rmdir(path)
+
     def _prune_entry(self, path: str, name: str, limit: float) -> int:
         """Usuwa jeden wpis katalogu sesji starszy niż `limit`: pliki pomocnicze oraz zakończone albo uszkodzone zadania; zwraca liczbę usuniętych zadań."""
+        if name == "shells" and os.path.isdir(path):
+            self._prune_shells(path, limit)
+            return 0
         if not re.fullmatch(r"job-\d+", name):
             if os.path.isfile(path) and os.stat(path).st_mtime < limit:
                 os.unlink(path)
