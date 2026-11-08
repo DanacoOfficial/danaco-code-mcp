@@ -862,15 +862,21 @@ def _emit_search(tool: str, path: str, pattern: str, count: int, first: list[str
     events.search(tool, path, pattern, count, first)
 
 
-def _emit_grep(options: search.GrepOptions, found: search.GrepResult, files_matched: int, sort: str) -> None:
-    """Podgląd wyszukiwania treści: trafienia `plik:wiersz` (albo pliki bez trafienia przy `files_without_match`)."""
+def _emit_grep(options: search.GrepOptions, found: search.GrepResult, files_matched: int, sort: str, mode: str = "content") -> None:
+    """Podgląd wyszukiwania zgodny z trybem wyniku: `plik:wiersz` (content), ścieżki (files_with_matches), `plik:liczba` (count)."""
     target = options.paths[0] if len(options.paths) == 1 else ", ".join(options.paths)
+    ordered = list(search._ordered_paths(found, sort))  # noqa: SLF001 — ta sama kolejność co w wyniku
     if options.files_without_match:
         count, first = files_matched, list(found.without_match)
+    elif mode == "files_with_matches":
+        count, first = files_matched, [path for path in ordered if found.files[path]["count"]]
+    elif mode == "count":
+        count = found.matches_total
+        first = [f"{path}:{found.files[path]['count']}" for path in ordered if found.files[path]["count"]]
     else:
         count = found.matches_total
         first = []
-        for path in search._ordered_paths(found, sort):  # noqa: SLF001 — ta sama kolejność co w wyniku
+        for path in ordered:
             first += [f"{path}:{number}" for kind, number, _, _ in found.files[path]["items"] if kind == "m"]
             if len(first) >= events.FIRST_HITS:
                 break
@@ -1039,7 +1045,7 @@ def _grep_handler(arg: dict, ctx) -> core.ToolResult:
     options = _grep_options(arg, ctx, _grep_roots(arg), mode)
     found = _run_grep(arg, options, mode)
     data, files_matched, notes = _grep_data(found, options)
-    _emit_grep(options, found, files_matched, arg.get("sort") or "")
+    _emit_grep(options, found, files_matched, arg.get("sort") or "", mode)
     common: dict[str, Any] = {"hidden_by_policy": found.hidden_by_policy, "target": options.pattern,
                               "limits_hit": ["timeout"] if found.timed_out else []}
     items = _grep_items(arg, ctx, found, options, (mode, files_matched), notes)

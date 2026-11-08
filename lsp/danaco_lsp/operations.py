@@ -43,6 +43,9 @@ def from_lsp_column(text: str, units: int) -> int:
 
 
 def _line_of(path: str, number: int) -> str:
+    """Wiersz pliku; pliki chronione politykę ścieżek dają pusty napis."""
+    if mcp_guard.is_protected(path):
+        return ""
     text = symbols.read_text(path) or ""
     lines = text.splitlines()
     return lines[number - 1] if 1 <= number <= len(lines) else ""
@@ -66,6 +69,8 @@ def normalize_locations(result: Any) -> list[dict[str, Any]]:
         uri = item.get("targetUri") or item.get("uri") or ""
         range_ = item.get("targetSelectionRange") or item.get("range") or {}
         path = client.uri_to_path(uri)
+        if mcp_guard.is_protected(path):
+            continue
         line, column = _position(range_, "start", path)
         end_line, end_column = _position(range_, "end", path)
         found.append({"path": path, "line": line, "column": column, "end_line": end_line, "end_column": end_column,
@@ -101,6 +106,8 @@ def normalize_symbols(result: Any, path: str) -> list[dict[str, Any]]:
             if "location" in item or "selectionRange" not in item and "range" not in item:
                 location = item.get("location") or {}
                 item_path = client.uri_to_path(location.get("uri", "")) or path
+                if mcp_guard.is_protected(item_path):
+                    continue
                 line, _ = _position(location.get("range") or {}, "start", item_path)
                 end_line, _ = _position(location.get("range") or {}, "end", item_path)
                 found.append(symbols._symbol(item.get("name", ""), kind, item_path, line, end_line, item.get("containerName", "")))
@@ -163,7 +170,7 @@ class Operation:
                 raise OperationError("not_found", f"Katalog nie istnieje: {real}.")
             return real
         if self.file:
-            return servers.project_root(self.file)
+            return self._check(servers.project_root(self.file))
         return self._check(os.getcwd())
 
     # -- wykonanie
@@ -209,11 +216,23 @@ class Operation:
         lsp_position = {"line": max(self.line - 1, 0), "character": to_lsp_column(_line_of(self.file, self.line), self.column)}
         params: dict[str, Any] = {"textDocument": {"uri": uri}, "position": lsp_position}
         if self.name == "hover":
+            if self._definition_is_protected(connection, params):
+                return {"hover": ""}
             return {"hover": hover_text(connection.request("textDocument/hover", params, timeout))}
         if self.name == "references":
             params["context"] = {"includeDeclaration": self.include_declaration}
             return self._limited("locations", normalize_locations(connection.request("textDocument/references", params, timeout)))
         return self._limited("locations", normalize_locations(connection.request("textDocument/definition", params, timeout)))
+
+    def _definition_is_protected(self, connection: client.LspClient, params: dict[str, Any]) -> bool:
+        """Czy definicja symbolu leży w pliku chronionym (wtedy typ z hover ujawniałby jego treść); serwer bez definicji nie jest sprawdzany."""
+        if not connection.capabilities.get("definitionProvider"):
+            return False
+        result = connection.request("textDocument/definition", params, self.timeout_s)
+        for item in result if isinstance(result, list) else [result]:
+            if isinstance(item, dict) and mcp_guard.is_protected(client.uri_to_path(item.get("targetUri") or item.get("uri") or "")):
+                return True
+        return False
 
     def _limited(self, key: str, items: list[dict[str, Any]]) -> dict[str, Any]:
         return {key: items[:self.limit], "count": min(len(items), self.limit), "total": len(items)}

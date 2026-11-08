@@ -12,7 +12,7 @@ import importlib.util
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))  # realpath: podmiana dowiązania instalacji nie zmienia kodu działającego procesu
 VERSION = "1.0.0"
 #: Kolejność programów = kolejność narzędzi w `tools/list`.
 PROGRAMS = ("shell", "files", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git")

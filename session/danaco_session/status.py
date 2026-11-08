@@ -380,7 +380,8 @@ def status(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
         digest=f"pulpit: zadania {_as_int(_tasks(summary).get('open'))}, joby {_running_jobs(summary)}, agenci {_working_agents(summary)}",
         target="pulpit" if sections == SECTIONS else ",".join(sections), allow_save=False)
     _add_links(result, ctx.session)
-    preview.emit("report", TOOL_NAME, state="ok", target=result.target, summary=result.digest)
+    if not ctx.unchanged_since:  # odpytywanie pulpitu z etagiem nie wypiera zdarzeń raportu z podglądu
+        preview.emit("report", TOOL_NAME, state="ok", target=result.target, summary=result.digest)
     return result
 
 

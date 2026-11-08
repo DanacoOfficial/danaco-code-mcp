@@ -24,7 +24,7 @@ API_V0: dict[str, tuple[str, ...]] = {
     "mcp_environment": (
         "env_names", "env_get", "env_int", "temp_dir", "server_name", "config_root", "session_id",
         "resolve_session_dir", "ensure_session_env", "ensure_session_directory", "find_session_dirs", "session_bases",
-        "code_cli_session_id", "core_enabled", "is_credential_name", "server_environment", "command_environment",
+        "code_cli_session_id", "core_enabled", "writable_session_dir", "owns_session_dir", "is_credential_name", "server_environment", "command_environment",
         "restart_with_allowed_environment",
     ),
     "mcp_resources": (
@@ -64,5 +64,5 @@ API_V1: dict[str, tuple[str, ...]] = {
     "registry": ("ProgramInfo", "AggregateServer", "register", "programs", "readers", "status_renderer", "names_by_program", "owner",
                  "dump_tools_list"),
     "assignment": ("Assignment", "fold", "category_key", "load", "from_environment", "signature", "changed_since"),
-    "preview": ("KINDS", "STATES", "URI", "enabled", "directory", "emit", "store_diff", "latest", "render_markdown", "register_resource"),
+    "preview": ("KINDS", "STATES", "URI", "enabled", "directory", "emit", "store_diff", "latest", "render_markdown", "register_resource", "prune_diffs"),
 }

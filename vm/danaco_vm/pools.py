@@ -11,12 +11,13 @@ import json
 import os
 import pathlib
 import re
+import secrets
 import subprocess
 import tempfile
 import time
 
 from danaco_core import mcp_core as core, mcp_environment, naming, preview
-from danaco_vm import catalog, legacy_names as legacy
+from danaco_vm import catalog, legacy_names as legacy, zones
 
 POOLS = tuple(legacy.POOL_SKILLS)
 GUI_POOLS = ("windows", "android", "design-studio")
@@ -64,11 +65,16 @@ def schema(properties: dict, required: list[str] | None = None) -> dict:
     return core.schema(properties, required, required_first=False)
 
 
+def unique_path(pool: str, label: str, extension: str) -> pathlib.Path:
+    """Nowa nazwa pliku w $TMPDIR (wspólnym dla sesji konta): znacznik czasu i losowy sufiks, więc równoległe operacje nie nadpisują się."""
+    directory = pathlib.Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+    return directory / f"danaco-vm-{pool}-{label}-{int(time.time())}-{secrets.token_hex(4)}.{extension}"
+
+
 def clip_result(text: str, pool: str, label: str) -> str:
     if len(text) <= RESULT_LIMIT:
         return text
-    directory = pathlib.Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
-    path = directory / f"danaco-vm-{pool}-{label}-{int(time.time())}.txt"
+    path = unique_path(pool, label, "txt")
     try:
         path.write_text(text, encoding="utf-8")
     except OSError:
@@ -118,7 +124,7 @@ def path_arg(value, name: str) -> str:
 def job_id(arg: dict) -> str:
     """Identyfikator zadania: pole `job`, a bez niego 8 pierwszych znaków identyfikatora sesji Code CLI (konwencja zadań studia)."""
     job = text_arg(arg, "job", high=120)
-    return job or (os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8]
+    return job or (mcp_environment.code_cli_session_id() or os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8]
 
 
 def job_prefix(arg: dict) -> list[str]:
@@ -350,8 +356,7 @@ def tool_profile(pool: str, arg: dict):
 def tool_screenshot(pool: str, arg: dict):
     path = text_arg(arg, "path", high=4096)
     if not path:
-        directory = pathlib.Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
-        path = str(directory / f"danaco-vm-{pool}-{int(time.time())}.png")
+        path = str(unique_path(pool, "screenshot", "png"))
     operation = [legacy.OP_SCREEN, path_arg(path, "path")]
     if pool == "design-studio":
         operation += profile_args(arg)
@@ -462,6 +467,8 @@ def tool_result(pool: str, operation: str):
     handler = HANDLERS[operation]
 
     def run_tool(arg: dict):
+        if not zones.is_allowed(pool, POOLS):
+            return f"Pula {pool} nie należy do przydziału maszyn tego profilu.", {"failed": True}
         result, failed = handler(pool, arg)
         if operation in PREVIEW_OPERATIONS:
             finish_preview(pool, operation, arg, result, failed)
@@ -665,9 +672,9 @@ def pool_definitions(pool: str) -> dict:
 
 
 def tool_definitions() -> dict:
-    """Wszystkie narzędzia programu Vm: VmCatalog, potem narzędzia pul w kolejności POOLS."""
+    """Narzędzia programu Vm: VmCatalog, potem narzędzia pul z przydziału maszyn (zones) w kolejności POOLS."""
     result = {catalog.CATALOG_TOOL: catalog.catalog_definition()}
-    for pool in POOLS:
+    for pool in zones.allowed_pools(POOLS):
         result.update(pool_definitions(pool))
     return result
 
@@ -675,8 +682,8 @@ def tool_definitions() -> dict:
 INSTRUCTIONS_COMMON = (
     "Maszyny wirtualne Danaco (pule: windows — Windows 11, android — Android 15, linux — Debian 13, design-studio — sandbox projektowy): "
     "jednorazowa sesja z czystego wzorca, po `Vm<Pula>Stop` znika cała. Wykaz pul i ich skille daje `VmCatalog`. Przed pierwszym "
-    "`Vm<Pula>Start` i `Vm<Pula>Exec` w sesji odczytaj skill maszyny narzędziem `Vm<Pula>Info` (include_skill=true); bez tego hook "
-    "blokuje polecenie. Kolejność: Status → Start → Upload → praca → Get wyników → Stop. Wyniki pobieraj PRZED Stop. "
+    "`Vm<Pula>Start` i `Vm<Pula>Exec` w sesji odczytaj skill maszyny narzędziem `Vm<Pula>Info` (include_skill=true); to wymóg procedury "
+    "(hook konta blokuje bez odczytu skilla polecenie `danaco-vm` w `Bash`, narzędzi Vm nie). Kolejność: Status → Start → Upload → praca → Get wyników → Stop. Wyniki pobieraj PRZED Stop. "
     "Pole `job` (--zadanie) wskazuje sesję; domyślnie to 8 pierwszych znaków identyfikatora sesji Code CLI."
 )
 INSTRUCTIONS_POOL = {

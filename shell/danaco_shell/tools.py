@@ -15,6 +15,7 @@ import math
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import tempfile
 import threading
@@ -78,7 +79,7 @@ def finish_event(job: shell_jobs.Job) -> None:
     """Wpis o zakończeniu zadania w tle w dzienniku aktywności (jedno zdanie, bez treści wyjścia)."""
     if not job.background or not shell_setting("JOBS_DIGEST", default=True, kind="bool") or not activity.view_enabled():
         return
-    name = job.label or job.job_id
+    name = mcp_guard.mask(job.label) or job.job_id
     duration = activity.format_duration(job.duration_ms)
     status = journal_status(job)
     if status == "ok":
@@ -109,7 +110,7 @@ def notify_finish(job: shell_jobs.Job) -> None:
     seconds = job.duration_ms // 1000
     lines = shell_jobs.file_lines(job.stdout_path) + (shell_jobs.file_lines(job.stderr_path) if not job.merge_stderr else 0)
     text = (f"{job.job_id} zakończony: kod {'brak' if code is None else code}, "
-            f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}, {lines} wierszy" + (f" · {job.label}" if job.label else ""))
+            f"{seconds // 3600:02d}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}, {lines} wierszy" + (f" · {mcp_guard.mask(job.label)}" if job.label else ""))
     mcp_notify.log("warning" if failed else "info", "danaco.shell", text)
 
 
@@ -135,7 +136,7 @@ def tail_lines(job: shell_jobs.Job, count: int = 5) -> list[str]:
 def emit_process(job: shell_jobs.Job, tool: str, state: str, summary: str = "") -> None:
     """Zdarzenie podglądu `process` (panel P): stan, kod wyjścia, czas, ostatnie wiersze; błąd podglądu nie przerywa narzędzia."""
     code = job.exit_code if job.finished else None
-    preview.emit("process", tool, state=state, target=mcp_guard.mask(job.command)[:300], summary=summary or (job.label or ""),
+    preview.emit("process", tool, state=state, target=mcp_guard.mask(job.command)[:300], summary=summary or mcp_guard.mask(job.label or ""),
                  job=job.job_id, exit_code=code, elapsed_s=round(job.duration_ms / 1000, 1), tail=tail_lines(job) if job.finished else [],
                  cwd=job.cwd, background=job.background)
 
@@ -617,7 +618,7 @@ def handed_off_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
 
 
 def ticker_label(request: ShellRequest) -> str:
-    return request.label or " ".join(mcp_guard.mask(request.command).split())[:40]
+    return mcp_guard.mask(request.label) or " ".join(mcp_guard.mask(request.command).split())[:40]
 
 
 def session_failure(code: int, job: shell_jobs.Job) -> dict:
@@ -638,6 +639,13 @@ def session_failure(code: int, job: shell_jobs.Job) -> dict:
             "durationMs": int((ended - job.started) * 1000)}
 
 
+def missing_result(code: int, job: shell_jobs.Job) -> dict:
+    """Rezerwowy `result.json`, gdy powłoka zgłosiła koniec polecenia, ale nie zapisała wyniku (np. przesłonięta funkcja pomocnicza)."""
+    ended = time.time()
+    return {"exitCode": code, "signal": "", "timedOut": False, "stopped": False, "usage": {}, "ended": ended,
+            "durationMs": int((ended - job.started) * 1000), "runnerError": "brak result.json zapisanego przez powłokę sesji"}
+
+
 def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.ToolResult:
     """Polecenie pierwszego planu w trwałej powłoce `request.shell`; po `timeout_s` zostaje w tle jako zadanie Jobs."""
     pool = session_pool(mgr)
@@ -648,20 +656,27 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
     recorded = recorded_shell_cwd(mgr, request.shell)
     session_cwd = session_shell_cwd(mgr, request.shell) or mgr.get_cwd(os.getcwd())
     leave_protected = session_cwd if recorded and mcp_guard.is_protected(recorded) else ""  # katalog chroniony nie zostaje katalogiem sesji
-    try:
-        shell, reason = pool.get(request.shell, child_environment, session_cwd)
-    except (OSError, RuntimeError) as error:
-        raise core.ToolError("unavailable", f"Nie udało się uruchomić powłoki sesji: {error}.", "Ponów wywołanie z restart=true.") from None
-    if reason == "restored":
-        notes.append(f"nowa powłoka {request.shell} odtworzona z migawki stanu (poprzednia zakończyła pracę albo działa w tle)")
-    try:
-        shell.acquire(min(30.0, float(request.timeout_s)))
-    except shell_session.SessionBusy as error:
-        busy = str(error) or "inne polecenie"
-        raise core.ToolError("limit", f"Powłoka {request.shell} wykonuje {busy}.",
-                             f"Poczekaj (Jobs action=status job_id={busy} wait_s=60), użyj innej powłoki (shell=\"druga\") "
-                             "albo uruchom polecenie z background=true.") from None
+    for _attempt in range(3):
+        try:
+            shell, reason = pool.get(request.shell, child_environment, session_cwd)
+        except (OSError, RuntimeError) as error:
+            raise core.ToolError("unavailable", f"Nie udało się uruchomić powłoki sesji: {error}.", "Ponów wywołanie z restart=true.") from None
+        if reason == "restored":
+            notes.append(f"nowa powłoka {request.shell} odtworzona z migawki stanu (poprzednia zakończyła pracę albo działa w tle)")
+        try:
+            shell.acquire(min(30.0, float(request.timeout_s)))
+        except shell_session.SessionBusy as error:
+            busy = str(error) or "inne polecenie"
+            raise core.ToolError("limit", f"Powłoka {request.shell} wykonuje {busy}.",
+                                 f"Poczekaj (Jobs action=status job_id={busy} wait_s=60), użyj innej powłoki (shell=\"druga\") "
+                                 "albo uruchom polecenie z background=true.") from None
+        if not shell.detached and shell.alive():
+            break
+        shell.release()  # w czasie oczekiwania powłoka przeszła w tło albo zakończyła pracę: pobranie powłoki od nowa
+    else:
+        raise core.ToolError("unavailable", f"Powłoka {request.shell} nie jest dostępna.", "Ponów wywołanie.")
     finished = threading.Event()
+    handoff = threading.Lock()  # szereguje koniec polecenia (wątek sygnałów) z przekazaniem go w tło (po upływie czasu pierwszego planu)
     ended: list[int] = []  # niepusta, gdy proces powłoki zakończył pracę w trakcie polecenia (exit, set -e, sygnał, stop)
     try:
         job = mgr.begin_external(request.command, pid=shell.pid, cwd=request.cwd, env={}, timeout_s=request.timeout_s,
@@ -673,20 +688,23 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
         raise
 
     def on_done(code: int) -> None:
-        if code >= 1000 or code < 0:
-            ended.append(code)
-        mgr.finish_external(job, session_failure(code, job) if ended else None)
-        shell.release()
-        finished.set()
+        with handoff:
+            if code >= 1000 or code < 0:
+                ended.append(code)
+            if not ended and not os.path.isfile(os.path.join(job.directory, "result.json")):
+                notes.append("brak result.json polecenia: funkcja pomocnicza powłoki została przesłonięta; kod wyjścia pochodzi z sygnału końca")
+            mgr.finish_external(job, session_failure(code, job) if ended else missing_result(code, job))
+            shell.release()
+            finished.set()
 
     one_off = request.cwd if request.one_off_cwd else ""
     try:
         shell.run(job, one_off_cwd=one_off, one_off_env=request.extra_env, merge_stderr=request.merge_stderr, on_done=on_done,
-                  start_cwd=leave_protected)
+                  start_cwd=leave_protected, limits=request.limits)
     except (OSError, ValueError) as error:
         mgr.finish_external(job, session_failure(1001, job))
         shell.release()
-        pool.reset(request.shell)
+        pool.discard(request.shell, shell)  # migawka stanu zostaje: następna powłoka odtworzy z niej stan
         raise core.ToolError("unavailable", f"Powłoka sesji nie przyjęła polecenia: {error}.", "Ponów wywołanie.") from None
     emit_process(job, "Bash", "running")
     started, memory = time.monotonic(), {}
@@ -694,9 +712,11 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
     with mcp_notify.ticker(lambda: progress_message(job, label, started, memory), total=request.timeout_s):
         done = finished.wait(request.timeout_s)
     if not done:
-        shell.detach()
-        mgr.detach_external(job)
-        return handed_off_result(mgr, job, request, "Bash")
+        with handoff:
+            if not finished.is_set():
+                shell.detach()
+                mgr.detach_external(job)
+                return handed_off_result(mgr, job, request, "Bash")
     mgr.refresh(job)
     if ended:
         notes.append("powłoka zakończyła pracę; następne polecenie dostanie nową powłokę z migawki stanu sprzed tego polecenia")
@@ -718,11 +738,14 @@ def foreground_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
 
 def start_job(mgr: shell_jobs.JobManager, request: ShellRequest, rerun_of: str = "") -> shell_jobs.Job:
     """Zadanie w tle z zatwierdzonego żądania (Bash background, rerun): stan trwałej powłoki odtwarzany przed poleceniem."""
+    prelude = session_pool(mgr).prelude(request.shell)
+    if prelude and request.extra_env:  # eksporty z migawki nie mogą nadpisać pola env
+        prelude += "\n" + "".join(f"export {name}={shlex.quote(str(value))}; " for name, value in request.extra_env.items()) + "true"
     return mgr.start(request.command, cwd=request.cwd, env=child_environment(request.extra_env), timeout_s=request.timeout_s,
                      stdin_text=request.stdin_text, stdin_file=request.stdin_file or None, merge_stderr=request.merge_stderr,
                      label=request.label, limits=request.limits, background=request.background, track_cwd=False,
                      extra_env=request.extra_env, rerun_of=rerun_of, progress_regex=request.progress_regex, notify=request.notify,
-                     prelude=session_pool(mgr).prelude(request.shell))
+                     prelude=prelude)
 
 
 def background_result(job: shell_jobs.Job, request: ShellRequest, tool: str) -> core.ToolResult:
@@ -911,7 +934,7 @@ def rerun_arguments(job: shell_jobs.Job) -> dict:
     """Pola nowego wywołania `Bash` odpowiadającego zapisanemu zadaniu (to samo polecenie, katalog, wejście, limity)."""
     arg: dict = {"command": job.command, "background": True, "cwd": job.cwd, "merge_stderr": job.merge_stderr, "label": job.label,
                  "env": dict(job.extra_env), **{key: value for key, value in job.limits.items() if value}}
-    if job.timeout_s:
+    if job.timeout_s and not job.handed_off:  # czas zadania przekazanego w tło to czas pierwszego planu, a nie limit zadania
         arg["timeout_s"] = job.timeout_s
     if job.stdin_path:
         arg["stdin_file"] = job.stdin_path
@@ -1070,7 +1093,7 @@ SHELL_TEXT = """Wykonuje polecenie w trwałej sesji bash: katalog roboczy, zmien
 - Pierwszy plan trwa do timeout_s (domyślnie 120 s, najwyżej 600 s; timeout w ms jest równoważny). Dłuższe polecenie NIE jest przerywane: działa dalej w tle jako job-N, wynik zaczyna się od BG i wskazuje Jobs oraz Monitor; sesja zostaje odtworzona z migawki stanu sprzed polecenia.
 - background=true (albo run_in_background=true) od razu uruchamia polecenie w tle ze stanem sesji (zmienne, funkcje, katalog); zmiany stanu z tła nie wracają do sesji.
 - Pełne wyjście leży w plikach stdoutPath i stderrPath; wynik zawiera początek i koniec wyjścia. Kod różny od 0 jest zgłaszany pierwszym wierszem: EXIT, SIG, LOST albo TIMEOUT.
-- exit albo błąd przy set -e kończy powłokę sesji; następne wywołanie dostaje nową powłokę z migawki stanu.
+- exit, błąd przy set -e albo nieustawiona zmienna przy set -u kończą powłokę sesji; następne wywołanie dostaje nową powłokę z migawki stanu.
 - progress_regex (grupa 1 liczbowa, przykład: (\\d+)%) dodaje procent do powiadomień postępu; notify (exit, error, none) filtruje powiadomienie o końcu zadania w tle.
 
 NIE należy używać do programów katalogu Danaco z plikami wejściowymi i wyjściowymi; służy do tego ProgramsRun. NIE należy używać do czytania, szukania i edycji plików; służą do tego Read, SearchFile, SearchContent i Edit. NIE należy wpisywać poświadczeń w poleceniu ani w env. NIGDY nie należy uruchamiać poleceń interaktywnych, które czekają na terminal.
@@ -1134,9 +1157,9 @@ SHELL_PROPERTIES = {
     "label": {"type": "string", "maxLength": 80,
               "description": "Etykieta job widoczna na liście i w dzienniku. Domyślnie początek description."},
     "stdin_file": {"type": "string", "description": "Plik przekazany poleceniu na standardowe wejście. Domyślnie brak."},
-    "max_mem_mb": {"type": "integer", "minimum": 0, "description": "Limit pamięci wirtualnej zadania w tle w MB (tylko z background=true); 0 oznacza brak limitu. Domyślnie 0."},
-    "max_cpu_s": {"type": "integer", "minimum": 0, "description": "Limit CPU zadania w tle w sekundach (tylko z background=true); 0 oznacza brak limitu. Domyślnie 0."},
-    "nice": {"type": "integer", "minimum": 0, "maximum": 19, "description": "Obniżenie priorytetu zadania w tle (nice), 0–19, tylko z background=true. Domyślnie 0."},
+    "max_mem_mb": {"type": "integer", "minimum": 0, "description": "Limit pamięci wirtualnej polecenia w MB; na pierwszym planie polecenie działa wtedy w podpowłoce (stan sesji bez zmian); 0 oznacza brak limitu. Domyślnie 0."},
+    "max_cpu_s": {"type": "integer", "minimum": 0, "description": "Limit czasu CPU polecenia w sekundach; na pierwszym planie w podpowłoce (stan sesji bez zmian); 0 oznacza brak limitu. Domyślnie 0."},
+    "nice": {"type": "integer", "minimum": 0, "maximum": 19, "description": "Obniżenie priorytetu polecenia (nice), 0–19; na pierwszym planie w podpowłoce (stan sesji bez zmian). Domyślnie 0."},
     "progress_regex": {"type": "string", "maxLength": shell_jobs.PROGRESS_REGEX_MAX,
                        "description": "Wyrażenie regularne z grupą 1 liczbową, przykład: (\\d+)%; ostatnie trafienie w wyjściu daje procent postępu "
                                       "w powiadomieniu postępu i w wierszu stanu zadania. Domyślnie wartość DCC_TOOLS_SHELL_PROGRESS_REGEX (pusta = wyłączone)."},

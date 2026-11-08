@@ -24,6 +24,13 @@ Operacje `implementations` z taksonomii (C.10) nie są częścią tego wydania �
 
 Serwer jest uruchamiany przy pierwszym użyciu jako proces stdio LSP, współdzielony przez parę (język, korzeń projektu), wygaszany po bezczynności i ograniczony liczbą procesów. Bez serwera (albo przy awarii) działa rezerwa lokalna: `ast` dla Pythona, `ctags` (gdy dostępny) i wyrażenia regularne dla pozostałych języków. Pole wyniku `analysis` podaje źródło: `lsp`, `ast`, `ctags`, `regex`, `index` albo `text`.
 
+## Ochrona i odporność
+
+- Lokalizacje i symbole z plików chronionych (`mcp_guard.is_protected`) są odrzucane w wynikach serwera; wiersze takich plików nie są czytane; `hover` jest pusty, gdy definicja symbolu leży w pliku chronionym. Wynik przechodzi przez `mask_result`. Korzeń projektu przechodzi przez `check_path`.
+- Indeks lokalny, `SearchCode` i synchronizacja dokumentów czytają tylko zwykłe pliki do 1 MB (bez potoków i urządzeń).
+- Zapis do serwera idzie przez osobny wątek i kolejkę, więc serwer niereagujący nie blokuje wywołań; żądania mają limit czasu. `close()` kończy całą grupę procesów serwera i jest wykonywane poza blokadą puli.
+- `rust-analyzer` dostaje ustawienia bez skryptów budowania i makr proceduralnych. Pozostałe serwery (gopls, typescript-language-server, clangd, pyright) mogą wykonywać kod projektu zgodnie ze swoją konfiguracją — nie używaj ich na niezaufanych repozytoriach.
+
 ## Zdarzenia podglądu
 
 | Rodzaj | Kiedy | Pola |

@@ -127,10 +127,14 @@ class CommitTests(helpers.RepoCase):
         self.assertIn("blocked", caught.exception.message)
         self.assertEqual(helpers.git(self.root, "rev-parse", "HEAD"), before)
 
-    def test_detached_head_allowed(self) -> None:
+    def test_detached_head_is_refused(self) -> None:
         helpers.git(self.root, "checkout", "-q", "--detach")
         helpers.write(self.root, "a.txt", "x\n")
-        self.assertEqual(writes.commit(self.root, "fix(core): detached", ["a.txt"])["branch"], "HEAD")
+        before = helpers.git(self.root, "rev-parse", "HEAD")
+        with self.assertRaises(writes.repo.GitError) as caught:
+            writes.commit(self.root, "fix(core): detached", ["a.txt"])
+        self.assertEqual(caught.exception.code, "permission")
+        self.assertEqual(helpers.git(self.root, "rev-parse", "HEAD"), before)
 
 
 if __name__ == "__main__":

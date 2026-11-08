@@ -79,8 +79,8 @@ class VmPreviewTests(unittest.TestCase):
         self.assertEqual(self.events(), [])
 
     def test_latest_file_lists_events_newest_first(self):
-        self.client.call("VmLinuxStatus", {"job": "j"})
-        self.client.call("VmLinuxStop", {"job": "j"})
+        self.client.call("VmLinuxStatus", {"job": "j1"})
+        self.client.call("VmLinuxStop", {"job": "j2"})
         latest = json.loads((self.root / "preview" / "vm.json").read_text(encoding="utf-8"))
         self.assertEqual([item["tool"] for item in latest], ["VmLinuxStop", "VmLinuxStatus"])
 

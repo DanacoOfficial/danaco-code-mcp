@@ -11,9 +11,12 @@ import pathlib
 import re
 import shutil
 import socket
+import subprocess
+import threading
+import time
 
-from danaco_core import mcp_core as core, mcp_resources
-from danaco_vm import legacy_names
+from danaco_core import mcp_core as core, mcp_environment, mcp_resources
+from danaco_vm import legacy_names, zones
 
 NEXUS = os.environ.get("DANACO_NEXUS_HOST", "danaco-nexus")
 LOCAL = ((os.environ.get("DANACO_PROGRAMS_MODE") or "").lower() or ("local" if socket.gethostname() == NEXUS else "remote")) == "local"
@@ -64,7 +67,7 @@ VMS_INTRO = (
     "z czystego wzorca i po `stop` znika cała — wyniki pobierasz wcześniej; gniazda i kolejka z priorytetami "
     "({queue}). Szczegóły maszyny (programy we wzorcu i braki, dostęp, limity) daje narzędzie {vm_tool} z polem pool. "
     "Przed wejściem na maszynę (start i każda operacja poza `status`) obowiązkowo przeczytaj w tej sesji jej "
-    "skill: {vm_tool} z polem pool (domyślnie ze skillem) albo {describe_tool} ze skillem — bez tego polecenie jest blokowane. "
+    "skill: {vm_tool} z polem pool (domyślnie ze skillem){describe_part} — bez tego polecenie jest blokowane. "
     "Zasady wspólne wszystkich maszyn: skill `{common}`."
 )
 
@@ -77,16 +80,60 @@ def vm_command(data: dict) -> str:
     return declared
 
 
+SYNC_INTERVAL_S = 600  # odstęp odświeżeń własnej kopii po udanej synchronizacji
+SYNC_RETRY_S = 180  # odstęp ponowienia po porażce
+SYNC = {"failed_at": float("-inf"), "thread": None}
+
+
+def sync_own_copy() -> None:
+    """Remote bez programu Programs: odświeża w tle własną kopię vms.json i skilli (rsync z nexusa), z odstępem po porażce."""
+    if LOCAL or core.area_enabled("PROGRAMS"):
+        return
+    stamp = catalog_dir() / ".synced-vm"
+    try:
+        fresh = time.time() - stamp.stat().st_mtime < SYNC_INTERVAL_S
+    except OSError:
+        fresh = False
+    thread = SYNC["thread"]
+    if fresh or (thread is not None and thread.is_alive()) or time.monotonic() - SYNC["failed_at"] < SYNC_RETRY_S:
+        return
+    SYNC["thread"] = threading.Thread(target=sync_worker, args=(stamp,), name="vm-catalog-sync", daemon=True)
+    SYNC["thread"].start()
+
+
+def sync_worker(stamp: pathlib.Path) -> None:
+    ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=30"]
+    includes = [f"--include=/{VMS_FILE}", f"--include=/{SKILLS_DIR}/", f"--include=/{SKILLS_DIR}/*/", f"--include=/{SKILLS_DIR}/*/SKILL.md",
+                f"--include=/{SKILLS_DIR}/*/references/***"]
+    try:
+        catalog_dir().mkdir(parents=True, exist_ok=True)
+        done = subprocess.run(["rsync", "-a", "-e", " ".join(ssh), *includes, "--exclude=*", f"{NEXUS}:{NEXUS_CATALOG}/", f"{catalog_dir()}/"],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300,
+                              env=mcp_environment.command_environment(), check=False)
+        ok = done.returncode == 0
+        if ok:
+            stamp.touch()
+    except (OSError, subprocess.TimeoutExpired):
+        ok = False
+    if not ok:
+        SYNC["failed_at"] = time.monotonic()
+
+
 def load_vms() -> dict:
-    """Wykaz maszyn z vms.json; pusty słownik, gdy katalog go nie ma."""
+    """Wykaz maszyn z vms.json ograniczony do przydziału maszyn profilu (zones); pusty słownik, gdy katalog go nie ma."""
+    sync_own_copy()
     try:
         data = json.loads((catalog_dir() / VMS_FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     if not isinstance(data, dict) or not isinstance(data.get("vms"), dict):
         return {}
-    return dict(data, command=vm_command(data), groups=data.get("groups") or {}, queue=data.get("queue") or [],
-                common_skill=data.get("common_skill", ""))
+    raw_groups = data.get("groups") or {}
+    allowed = set(zones.allowed_pools(tuple(data["vms"]), raw_groups))
+    groups = {name: [pool for pool in pools if pool in allowed] for name, pools in raw_groups.items()}
+    return dict(data, vms={pool: machine for pool, machine in data["vms"].items() if pool in allowed},
+                command=vm_command(data), groups={name: pools for name, pools in groups.items() if pools},
+                queue=data.get("queue") or [], common_skill=data.get("common_skill", ""))
 
 
 def seconds_text(seconds) -> str:
@@ -129,7 +176,7 @@ def vms_listing(data: dict) -> str:
             lines.append(group_line(group, [p for p in data["groups"][group] if p in machines], machines))
     head = [VMS_INTRO.format(command=data.get("command", "danaco-vm"), queue=" > ".join(data.get("queue") or []),
                              common=data.get("common_skill", ""), vm_tool=f"`{CATALOG_TOOL}`",
-                             describe_tool=f"`{DESCRIBE_TOOL}`"),
+                             describe_part=f" albo `{DESCRIBE_TOOL}` ze skillem" if core.area_enabled("PROGRAMS") else ""),
             "", f"Maszyny ({len(lines)}):"]
     return "\n".join(head + lines)
 
@@ -275,7 +322,7 @@ CATALOG_TEXT = f"""Zwraca wykaz maszyn wirtualnych Danaco albo, z `pool`, szczeg
 # Instrukcje
 - Bez `pool`: zasady wspólne (czysty wzorzec, zniknięcie po stop, kolejka priorytetów) i jeden wiersz na pulę: system, gniazda, skill.
 - Z `pool`: dostęp, zasoby, uprawnienia, limity ról, programy we wzorcu i braki oraz skill maszyny.
-- Odczyt skilla maszyny jest obowiązkowy przed startem i każdą operacją poza status; bez niego hook blokuje polecenie.
+- Odczyt skilla maszyny jest obowiązkowy przed startem i każdą operacją poza status (hook konta egzekwuje to dla polecenia danaco-vm w `Bash`, nie dla narzędzi Vm).
 - Należy użyć przed pracą na Windows, Androidzie, Linuksie z rootem albo w sandboksie design-studio.
 
 NIE należy używać do operacji na maszynie; służą do tego narzędzia `Vm<Pula><Operacja>` (np. `VmLinuxExec`) albo polecenie danaco-vm <pula> <operacja> w `Bash`.
