@@ -100,7 +100,7 @@ def run(mgr: shell_jobs.JobManager, arg: dict[str, Any], ctx: core.Context) -> c
     except re.error as error:
         raise core.ToolError("invalid_argument", f"Pole pattern nie jest poprawnym wyrażeniem regularnym: {error}.",
                              "Użyj składni Pythona (re).") from None
-    wait_s = core.integer_argument(arg, "wait_s", 30, 0, 120)
+    wait_s = core.integer_argument(arg, "wait_s", 0, 0, 120)
     until = core.choice_argument(arg, "until", UNTIL, "match")
     limit = core.integer_argument(arg, "max_lines", 50, 1, 500)
     state = decode_cursor(ctx.cursor or "")
@@ -148,7 +148,7 @@ Przykład: job_id „job-4”, pattern „error|FAILED|passed”, wait_s 60; kol
 PROPERTIES = {
     "job_id": {"type": "string", "description": "Zadanie w formacie job-N. Domyślnie wszystkie działające zadania w tle sesji."},
     "pattern": {"type": "string", "maxLength": 500, "description": "Wyrażenie regularne filtrujące wiersze. Domyślnie wszystkie wiersze."},
-    "wait_s": {"type": "integer", "minimum": 0, "maximum": 120, "description": "Najdłuższe oczekiwanie w sekundach. Domyślnie 30."},
+    "wait_s": {"type": "integer", "minimum": 0, "maximum": 120, "description": "Najdłuższe oczekiwanie w sekundach; 0 zwraca stan bieżący bez czekania. Domyślnie 0."},
     "until": {"type": "string", "enum": list(UNTIL), "description": "Warunek powrotu: match, exit albo timeout. Domyślnie match."},
     "max_lines": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Najwyższa liczba zwracanych wierszy (ostatnie). Domyślnie 50."},
 }
