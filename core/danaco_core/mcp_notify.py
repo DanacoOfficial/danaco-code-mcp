@@ -50,11 +50,59 @@ class CallContext:
         self.enabled, self.after_s, self.interval_s = (False, 0.0, 0.0) if token is None else _settings(area)
 
 
+# -- anulowanie wywołań (`notifications/cancelled`, MCP): zdarzenie na identyfikator żądania trwającego `tools/call`
+_CANCEL_LOCK = threading.Lock()
+_CANCEL_EVENTS: dict[Any, threading.Event] = {}
+_SUPPRESSED: set[Any] = set()
+CANCEL_KEEP = 256
+
+
+def register_call(request_id: Any) -> threading.Event | None:
+    """Rejestruje trwające wywołanie (przed startem wątku), aby powiadomienie o anulowaniu mogło je znaleźć."""
+    if request_id is None:
+        return None
+    with _CANCEL_LOCK:
+        if len(_CANCEL_EVENTS) >= CANCEL_KEEP:
+            _CANCEL_EVENTS.pop(next(iter(_CANCEL_EVENTS)))
+        return _CANCEL_EVENTS.setdefault(request_id, threading.Event())
+
+
+def cancel(request_id: Any) -> bool:
+    """Oznacza wywołanie jako anulowane; odpowiedź na nie nie zostanie wysłana. Zwraca, czy wywołanie było zarejestrowane."""
+    with _CANCEL_LOCK:
+        event = _CANCEL_EVENTS.get(request_id)
+        if event is None:
+            return False
+        event.set()
+        _SUPPRESSED.add(request_id)
+        return True
+
+
+def unregister_call(request_id: Any) -> None:
+    with _CANCEL_LOCK:
+        _CANCEL_EVENTS.pop(request_id, None)
+        _SUPPRESSED.discard(request_id)
+
+
+def cancelled() -> bool:
+    """Czy bieżące wywołanie (wątek) zostało anulowane przez klienta."""
+    ctx = current()
+    event = getattr(ctx, "cancel_event", None)
+    return bool(event is not None and event.is_set())
+
+
+def response_suppressed(request_id: Any) -> bool:
+    with _CANCEL_LOCK:
+        return request_id in _SUPPRESSED
+
+
 def open_call(token: Any, send: Callable[[dict[str, Any]], None], request_id: Any = None, area: str = "CORE") -> CallContext:
     """Otwiera kontekst wywołania w bieżącym wątku; token inny niż napis albo liczba (także wartość logiczna) oznacza brak tokena."""
     if isinstance(token, bool) or not isinstance(token, (str, int, float)):
         token = None
     _local.ctx = CallContext(token, send, request_id, area)
+    with _CANCEL_LOCK:
+        _local.ctx.cancel_event = _CANCEL_EVENTS.get(request_id) if request_id is not None else None
     return _local.ctx
 
 
@@ -63,6 +111,7 @@ def close_call() -> None:
     if ctx is not None:
         with ctx.lock:
             ctx.closed = True
+        unregister_call(ctx.request_id)
     _local.ctx = None
 
 
