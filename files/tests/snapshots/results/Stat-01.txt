@@ -1,0 +1,4 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+<TMP>/fx/plik.txt	f	6492	<TS>
+<TMP>/fx/drzewo	d	4096	<TS>
+<TMP>/fx/brak.txt	missing

@@ -1,0 +1,4 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+1	wiersz 001: zawartość próbna pliku, linia numer 1
+2	wiersz 002: zawartość próbna pliku, linia numer 2
+3	wiersz 003: zawartość próbna pliku, linia numer 3

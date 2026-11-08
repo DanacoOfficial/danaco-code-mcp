@@ -1,0 +1,3 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+ERR no_match: Brak dopasowania old_string.
+hint: Odczytaj aktualny fragment pliku i popraw old_string.
