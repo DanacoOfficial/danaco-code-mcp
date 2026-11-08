@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Entrypoint serwera MCP `Danaco`: import pakietów programów, rejestracja `ProgramInfo` i jedna pętla stdio (`AggregateServer`).
+
+Program dołącza się przez moduł `danaco_<klucz>.program` z funkcją `program() -> ProgramInfo`. Brak pakietu programu (katalog bez
+modułu `program`) pomija program; błąd importu istniejącego programu zatrzymuje start (serwer nie startuje z częściową listą narzędzi).
+"""
+from __future__ import annotations
+
+import importlib
+import importlib.util
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VERSION = "1.0.0"
+#: Kolejność programów = kolejność narzędzi w `tools/list`.
+PROGRAMS = ("shell", "files", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git")
+INSTRUCTIONS = ("Serwer Danaco łączy programy narzędzi Danaco Code CLI. Nazwy narzędzi: mcp__Danaco__<Narzędzie>. "
+                "Polecenia powłoki wykonuje Bash (trwała sesja bash), procesy w tle obsługuje Jobs, obserwację strumieniową Monitor.")
+
+
+def setup_path() -> None:
+    for entry in ["core", *PROGRAMS]:
+        path = os.path.join(ROOT, entry)
+        if path not in sys.path:
+            sys.path.insert(0, path)
+
+
+def load_programs() -> list:
+    from danaco_core import registry
+    loaded = []
+    for key in PROGRAMS:
+        module_name = f"danaco_{key}.program"
+        if importlib.util.find_spec(f"danaco_{key}") is None or importlib.util.find_spec(module_name) is None:
+            continue
+        info = importlib.import_module(module_name).program()
+        registry.register(info)
+        loaded.append(info)
+    return loaded
+
+
+def server():
+    setup_path()
+    from danaco_core import registry
+    load_programs()
+    return registry.AggregateServer(VERSION, INSTRUCTIONS)
+
+
+def main() -> None:
+    instance = server()
+    try:
+        instance.check_names()
+    except Exception as error:  # noqa: BLE001 — błąd kontroli nazw zatrzymuje start serwera
+        from danaco_core import registry
+        registry.main_exit(error)
+    instance.serve()
+
+
+if __name__ == "__main__":
+    main()
+### C.3 Program Danaco Files (`files/`)
+
+| Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
+|---|---|---|---|---|---|
+| 5 | Read (`danaco_read`) | `Read` | zbudowane | Czyta plik tekstowy, obraz, PDF i notatnik; zakresy (`offset`, `limit`, `ranges`, `tail`, `around`), wiele plików (`paths`), zarys (`syntax`), etag i „bez zmian”; odczyt rejestrowany dla kontroli zmian | — |
+| 6 | Write (`danaco_write`) | `Write` | zbudowane | Zapis atomowy pliku (tryby `create`, `overwrite`, `append`, `prepend`), `dry_run`, `diff`, kontrola składni (`validate`), kopia (`backup`), kodowania; **zasila diff każdej zmiany** | D |
+| 7 | Edit (`danaco_edit`) | `Edit` | zbudowane | Edycja przez zastąpienie (także wyrażenia regularne, zakresy wierszy, wstawianie względem kotwicy, `undo`, `expected_count`, wsad `edits`); **zasila diff każdej zmiany** | D |
+| 8 | NotebookEdit (`danaco_notebook_edit`) | `NotebookEdit` | zbudowane | Odczyt i zmiana notatników `.ipynb` (komórki: `replace`, `insert`, `delete`, `move`, `copy`, `clear_outputs`, `normalize`, `export`, `ops`) | D |
+| 9 | Stat (`danaco_stat`) | `Stat` | zbudowane | Metadane wielu ścieżek (rodzaj, rozmiar, czas, suma kontrolna), kontrola `known` | — |
+| 10 | Search File (`danaco_glob`) | `SearchFile` | zbudowane | Wyszukuje pliki po nazwie i wzorcu (`pattern`, `path`), stronicowanie `cursor`, rozmiary | G |
+| 11 | Search Content (`danaco_grep`) | `SearchContent` | zbudowane | Wyszukuje w treści plików (wyrażenia regularne, `output_mode`, kontekst `-A`/`-B`/`-C`, `glob`, `cursor`); **zasila stały podgląd grep** (zdarzenie `search` z `hits`) | G |
+
+### C.4 Program Danaco Web (`web/`)
+
+| Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
+|---|---|---|---|---|---|
+| 12 | Fetch (`danaco_web_fetch`) | `Fetch` | zbudowane | Pobiera stronę lub dane spod adresu http/https; wynik jako markdown, tekst, nagłówki, odnośniki, metadane lub tabele; kontrola adresów (`ssrf_blocked`), cache, `find`, `json_path`, `section` | W |
+| 13 | Search Web | `SearchWeb` | do zbudowania | Wyszukiwanie w sieci (zapytanie → lista wyników z tytułem, adresem i fragmentem); wymaga wskazania dostawcy wyszukiwania oraz zgodności z polityką danych (R11); dotychczas `danaco_web_search` nie istnieje | W |
+
+### C.5 Program Danaco Tasks (`tasks/`)
+
+| Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
+|---|---|---|---|---|---|
+| 14 | Task Create (`danaco_task_create`) | `TaskCreate` | zbudowane | Tworzy zadanie lub wsad do 200 zadań: zależności (`blockedBy`, `blocks`), priorytet, tagi, `activeForm`, `done_when`, `due`, `progress`; wsad atomowy, wykrywanie cykli | Z |
+| 15 | Task Get (`danaco_task_get`) | `TaskGet` | zbudowane | Zwraca kartę zadania: pola, opis, blokady, historia zmian (`history`, `since_rev`) | Z |
+| 16 | Task List (`danaco_task_list`) | `TaskList` | zbudowane | Wykaz zadań z filtrami; widoki `list`, `summary`, `board`, `tree`, `timeline`; `ready`, `overdue`, `changed_since`, stronicowanie | Z |
+| 17 | Task Update (`danaco_task_update`) | `TaskUpdate` | zbudowane | Zmienia status (także `deleted`), pola, tagi, zależności, postęp; kontrola rewizji (`expect_rev`); **status `completed` zasila skreślanie punktu w panelu** | Z |
+
+Propozycje rozszerzeń (bez zmiany nazw): powiązanie procesu z zadaniem przez pole `taskId` w `Bash`, `Jobs`, `Monitor` i `AgentStart` (panel Z pokazuje procesy pod zadaniem).
+
+### C.6 Program Danaco Session (`session/`)
+
+| Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
+|---|---|---|---|---|---|
+| 18 | Report (`danaco_report`) | `Report` | zbudowane | Składa raport sesji (wykonane, problemy, decyzje, następne) z dziennika aktywności i zadań; operacje `add`, `show`, `render`, `stats`, `config`, `activity`, `export` (md, html, json) | S |
+| 19 | Status (`danaco_status`) | `Status` | zbudowane | Pulpit sesji w jednym wywołaniu: zadania, zadania powłoki w tle, agenci, ostatnie zdarzenia, katalog wyników, ostrzeżenia; tanie odpytywanie przez `unchanged_since`; **główne źródło danych paneli Z, P, A i S** | Z, P, A, S |
+
+### C.7 Program Danaco Agents (`agents/`)
+
+| Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
+|---|---|---|---|---|---|
+| 20 | Agent Start (`danaco_agent_start`) | `AgentStart` | zbudowane | Uruchamia agenta w tle (`task`, `type`, `role`, `model`, `effort`, `directory`, `max_turns`, `budget_usd`, `write_scope`, `worktree`, `notify`); limity i polityki z konfiguracji | A |
+| 21 | Agent Result (`danaco_agent_result`) | `AgentResult` | zbudowane | Stan i wynik agenta (`starting`, `working`, `ready`, `finished`, `error`, `stopped`), oczekiwanie `wait_s`, `full` | A |
+| 22 | Agent Send (`danaco_agent_send`) | `AgentSend` | zbudowane | Przesyła wiadomość działającemu agentowi lub wznawia zakończonego | A |
+| 23 | Agent Stop (`danaco_agent_stop`) | `AgentStop` | zbudowane | Kończy proces agenta z zachowaniem sesji do wznowienia | A |
+| 24 | Agent List (`danaco_agent_list`) | `AgentList` | zbudowane | Wykaz agentów sesji: numer, stan, cel, typ, model, czas, koszt, plik wyniku; `wait_s` | A |
+
+### C.8 Program Danaco Programs (`programs/`)
+
+| Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
+core/danaco_core/mcp_core.py:58:READ_TOOL = "mcp__danaco-files-mcp__danaco_read"  # domyślna nazwa narzędzia odczytu w komunikatach (DCC_TOOLS_CORE_READ_TOOL)
+core/danaco_core/mcp_core.py:324:    """Odnośnik rdzenia do pliku wyniku w bieżącym wywołaniu. `kind`: `overflow` (plik nadwyżki), `session` (plik katalogu `files/`
+core/danaco_core/mcp_core.py:383:    """Adres odnośnika rdzenia wg specyfikacji: `danaco://overflow/<nazwa>`, `danaco://session/files/<ścieżka względna>` albo `file://`."""
+core/danaco_core/mcp_core.py:388:        uri = "danaco://session/files/" + urllib.parse.quote(item["rel"])
+core/danaco_core/session_summary.py:20:stopped, masked, truncated, partial}, running, tasks, jobs, agents, last_events, results_dir, results {files, reports, overflow},
+core/danaco_core/session_summary.py:230:def _count_files(directory: str) -> int:
+core/danaco_core/session_summary.py:305:        "results": {"files": _count_files(os.path.join(session_dir, "files")), "reports": _count_files(os.path.join(session_dir, "reports")),
+core/danaco_core/mcp_resources.py:49:FILES_PREFIX = SESSION_PREFIX + "files/"
+core/danaco_core/mcp_resources.py:551:def _overflow_files() -> list[pathlib.Path]:
+core/danaco_core/mcp_resources.py:553:    files: list[tuple[float, pathlib.Path]] = []
+core/danaco_core/mcp_resources.py:560:                        files.append((stamp, pathlib.Path(entry.path)))
+core/danaco_core/mcp_resources.py:563:    return [path for _stamp, path in sorted(files, key=lambda item: item[0], reverse=True)]
+core/danaco_core/mcp_resources.py:568:             "mimeType": "text/plain"} for path in _overflow_files()[:LIST_LIMIT + 1]]
+core/danaco_core/mcp_resources.py:630:def _files_root() -> pathlib.Path:
+core/danaco_core/mcp_resources.py:631:    return pathlib.Path(os.path.realpath(os.path.join(_session_dir(), "files")))
+core/danaco_core/mcp_resources.py:634:def _list_files() -> list[dict[str, Any]]:
+core/danaco_core/mcp_resources.py:635:    root = _files_root()
+core/danaco_core/mcp_resources.py:651:def _read_files(uri: str, params: dict[str, str]) -> ReadResult:
+core/danaco_core/mcp_resources.py:656:    root = _files_root()
+core/danaco_core/mcp_resources.py:659:        raise ValueError("ścieżka wychodzi poza katalog files/ sesji.")
+core/danaco_core/mcp_resources.py:667:    session_files = (("activity.md", "dziennik aktywności sesji (czytelny)", "text/markdown", True),
+core/danaco_core/mcp_resources.py:673:    for name, description, mime, can_subscribe in session_files:
+core/danaco_core/mcp_resources.py:679:    register(Provider(FILES_PREFIX + "{ścieżka}", "files", "Plik z katalogu files/ wyników sesji.", "text/plain", _list_files, _read_files,

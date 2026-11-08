@@ -1,0 +1,167 @@
+CHANGELOG.md
+README.md
+__pycache__
+activity.py
+agent_display.py
+agent_registry.py
+agent_watch.py
+assignment.py
+background_agents.py
+cache.py
+danaco-agents-mcp.py
+danaco-agents.py
+danaco-files-mcp.py
+danaco-programs-mcp.py
+danaco-programs.py
+danaco-shell-mcp.py
+danaco-tasks-mcp.py
+danaco-vm-android-mcp.py
+danaco-vm-design-studio-mcp.py
+danaco-vm-linux-mcp.py
+danaco-vm-mcp.py
+danaco-vm-windows-mcp.py
+danaco-web-mcp.py
+deploy
+files_ops.py
+files_read_tools.py
+files_search.py
+files_state.py
+files_write_tools.py
+mcp_core.py
+mcp_environment.py
+mcp_guard.py
+mcp_notify.py
+mcp_resources.py
+programs_prompts.py
+programs_run.py
+report_tool.py
+results_output.py
+servers.tsv
+session_summary.py
+shell_jobs.py
+status_tool.py
+tasks_store.py
+tasks_views.py
+tests
+web_http.py
+web_render.py
+#!/usr/bin/env python3
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Serwer MCP `danaco-web-mcp` (stdio) z narzędziem `danaco_web_fetch`.
+
+Transport HTTP i ochrona SSRF są w `web_http.py`, zamiana odpowiedzi na tekst w `web_render.py`; ten plik zawiera schemat
+narzędzia i obsługę wywołań na rdzeniu `mcp_core` (wymaga modułów `mcp_core`, `mcp_guard` i `cache`).
+
+Zmienne `DCC_TOOLS_WEB_*`: FETCH_MAX_BYTES, FETCH_TIMEOUT_S, FETCH_CACHE_TTL_S, FETCH_MAIN_ONLY, FETCH_LINKS, FETCH_IMAGES,
+FETCH_OUTLINE_THRESHOLD, FETCH_REVALIDATE, FETCH_BATCH, FETCH_BATCH_MAX, FETCH_RETRIES, FETCH_COMPRESSION, FETCH_USER_AGENT,
+FETCH_PAGE_BYTES, LOCAL_ALLOWED, HOSTS_DENIED, PROGRESS_MIN_BYTES. Głowa grupy `DANACO_CODE_CLI_TOOLS_WEB_ENABLED` jest obsługiwana przez rdzeń.
+"""
+from __future__ import annotations
+
+import dataclasses
+import os
+import sys
+import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+import cache
+import mcp_core as core
+import mcp_guard
+import mcp_notify
+import web_http
+import web_render
+
+VERSION = "1.1.0"
+AREA = "WEB"
+FETCH = "danaco_web_fetch"
+DEFAULT_PAGE_BYTES = 9500
+MAX_PAGE_BYTES = 9700
+PAGE_MARGIN = 300  # miejsce na linię sterującą w limicie wyniku rdzenia
+READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True}
+
+
+@dataclasses.dataclass
+class FetchRequest:
+    """Parametry jednego pobrania, wspólne dla adresu głównego i adresów dodatkowych."""
+
+    method: str
+    options: web_render.RenderOptions
+    headers: dict | None
+    timeout: float | None
+    follow: bool
+    cache_mode: str
+    retries: int | None
+
+
+def _setting(param: str, default, kind: str = "str"):
+    return core.setting(AREA, param, None, default, kind)
+
+
+def batch_enabled() -> bool:
+    return bool(_setting("FETCH_BATCH", False, "bool"))
+
+
+def fetch_config() -> web_http.FetchConfig:
+    return web_http.FetchConfig(
+        max_bytes=int(_setting("FETCH_MAX_BYTES", 2097152, "int")),
+        timeout_s=float(_setting("FETCH_TIMEOUT_S", 30, "float")),
+        cache_ttl_s=int(_setting("FETCH_CACHE_TTL_S", 900, "int")),
+        allow_local=bool(_setting("LOCAL_ALLOWED", False, "bool")),
+        hosts_denied=web_http.parse_denied(str(_setting("HOSTS_DENIED", ""))),
+        revalidate=bool(_setting("FETCH_REVALIDATE", True, "bool")),
+        retries=int(_setting("FETCH_RETRIES", 1, "int")),
+        compression=bool(_setting("FETCH_COMPRESSION", True, "bool")),
+        user_agent=str(_setting("FETCH_USER_AGENT", web_http.DEFAULT_USER_AGENT)),
+        cache_dir=os.path.join(cache.cache_dir(), "web"))
+
+
+def to_tool_error(error: web_http.WebError) -> core.ToolError:
+    return core.ToolError(error.code, error.message, error.hint)
+
+
+def http_error(resp: web_http.Response) -> core.ToolError | None:
+    """Błąd narzędzia dla odpowiedzi HTTP >= 400 (kody listy rdzenia); None dla pozostałych."""
+    status = resp.status
+    if status < 400:
+        return None
+    reason = f"HTTP {status} {resp.reason}".strip() + "."
+    if status in (404, 410):
+        return core.ToolError("not_found", reason, "Sprawdź adres.")
+    if status in (408, 504, 524):
+        return core.ToolError("timeout", reason, "Spróbuj ponownie później.")
+    if status in (429, 503):
+        return core.ToolError("limit", reason, "Serwer ogranicza żądania; ponów później.")
+    if status in (401, 403):
+        return core.ToolError("permission", reason, "Serwer odmawia dostępu; narzędzie nie przesyła danych logowania.")
+    code = "network" if status >= 500 else "invalid_argument"
+    return core.ToolError(code, reason, "Status i nagłówki: result_format=headers.")
+
+
+def _options(arg: dict, fmt: str, main_only: bool) -> web_render.RenderOptions:
+    return web_render.RenderOptions(
+        result_format=fmt, main_only=main_only,
+        links=core.choice_argument(arg, "links", ("inline", "list", "none"), str(_setting("FETCH_LINKS", "inline"))),
+        images=core.choice_argument(arg, "images", ("drop", "alt"), str(_setting("FETCH_IMAGES", "alt"))),
+        section=core.text_argument(arg, "section", high=300), find=core.text_argument(arg, "find", high=300),
+        find_context=core.integer_argument(arg, "find_context", 1, 0, 10), json_path=core.text_argument(arg, "json_path", high=300),
+        links_filter=core.text_argument(arg, "links_filter", high=300), same_host=core.boolean_argument(arg, "same_host", False),
+        outline_first=core.boolean_argument(arg, "outline_first", False),
+        outline_threshold=int(_setting("FETCH_OUTLINE_THRESHOLD", 0, "int")),
+        charset=core.text_argument(arg, "charset", high=40), table=_table_argument(arg, fmt))
+
+
+def _table_argument(arg: dict, fmt: str) -> int:
+    """Numer tabeli (od 1) z pola table; 0 = wszystkie. Pole wymaga result_format=tables."""
+    if arg.get("table") is None:
+        return 0
+    if fmt != "tables":
+        raise core.ArgumentError("table wymaga result_format=tables")
+    return core.integer_argument(arg, "table", 1, 1, 10**6)
+
+
+def _progress_message(host: str, received: int, total: int | None) -> str:
+    """Opis postępu pobrania: `pobieram <host> · <MB> MB z <MB> MB` (bez całości, gdy brak Content-Length)."""
+    def megabytes(value: float) -> str:

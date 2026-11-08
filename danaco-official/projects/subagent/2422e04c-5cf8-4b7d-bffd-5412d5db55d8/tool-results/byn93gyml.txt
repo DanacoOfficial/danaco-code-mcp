@@ -1,0 +1,182 @@
+import re
+import secrets
+import sys
+from typing import Any
+
+from danaco_core import mcp_environment
+from danaco_core import mcp_guard
+
+sys.dont_write_bytecode = True
+
+
+class SaveError(Exception):
+    """Nieprawidłowy cel `save_to` (kod błędu invalid_argument)."""
+
+    code = "invalid_argument"
+
+
+def results_dir() -> str:
+    return mcp_environment.env_get("DCC_TOOLS_CORE_RESULTS_DIR") or os.path.join(mcp_environment.temp_dir(), "danaco-tools", "activity")
+
+
+def safe_session(session: str) -> str:
+    """Identyfikator sesji bezpieczny jako nazwa katalogu."""
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", session or "")[:80].strip(".")
+    return cleaned or "bez-sesji"
+
+
+def session_dir(session: str, create: bool = False) -> str:
+    path = os.path.join(results_dir(), safe_session(session))
+    if create:
+        os.makedirs(path, mode=0o770, exist_ok=True)
+    return path
+
+
+def save_roots() -> list[str]:
+    roots = [os.path.realpath(results_dir())]
+    for item in mcp_environment.env_get("DCC_TOOLS_CORE_SAVE_TO_ROOTS", "").split(":"):
+        if item.strip():
+            roots.append(os.path.realpath(os.path.expanduser(item.strip())))
+    return roots
+
+
+def _inside(path: str, root: str) -> bool:
+    return path == root or path.startswith(root.rstrip("/") + "/")
+
+
+def resolve_save_target(save_to: str, session: str, tool: str = "") -> str:
+    """Docelowa ścieżka pliku (bez kolizji nazw nie rozstrzyga) albo SaveError / PolicyDenied."""
+    if not isinstance(save_to, str) or not save_to.strip() or "\x00" in save_to:
+        raise SaveError("Pole save_to musi być niepustą ścieżką.")
+    value = os.path.expanduser(save_to.strip())
+        self.assertTrue(naming.problems("danaco_shell"))
+        self.assertTrue(naming.problems("Shell"))
+        self.assertTrue(naming.problems("ProgramsDanaco"))
+        self.assertTrue(naming.problems("Searcher"))
+
+    def test_collision(self) -> None:
+        found = naming.check({"a": ["Read"], "b": ["Read"]})
+        self.assertTrue(any("kolizja" in item for item in found))
+        with self.assertRaises(naming.NamingError):
+            naming.require({"a": ["Read"], "b": ["Read"]})
+
+    def test_legacy_short_keeps_common_fields(self) -> None:
+        self.assertEqual(mcp_core.short_name("Bash"), "shell")
+        self.assertEqual(mcp_core.short_name("danaco_read"), "read")
+        self.assertEqual(mcp_core.short_name("SearchContent"), "grep")
+
+
+def _spec(name: str, reply: str) -> mcp_core.ToolSpec:
+    return mcp_core.ToolSpec(name=name, handler=lambda arg, ctx: mcp_core.ToolResult(text=reply), title=name, description=f"{name}.",
+                             properties={})
+
+
+class AggregateTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.saved = list(registry._PROGRAMS)
+        registry._PROGRAMS.clear()
+        self.messages: list[dict] = []
+        emit = self.messages.append
+        one = mcp_core.Server("one", "1", lambda: {"Read": _spec("Read", "z-one")}, "Instrukcja one.", emit=emit)
+        two = mcp_core.Server("two", "1", lambda: {"Bash": _spec("Bash", "z-two")}, "Instrukcja two.", emit=emit)
+        registry.register(registry.ProgramInfo("one", "Program One", one))
+        registry.register(registry.ProgramInfo("two", "Program Two", two))
+        self.server = registry.AggregateServer("9", "Wstęp.")
+        self.server._emit = emit
+
+    def tearDown(self) -> None:
+        registry._PROGRAMS[:] = self.saved
+
+    def test_tools_list_merges_programs(self) -> None:
+        names = [tool["name"] for tool in self.server.tools_list()]
+        self.assertEqual(names, ["Read", "Bash"])
+
+    def test_call_routed_to_owner(self) -> None:
+        self.server.handle({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "Bash", "arguments": {}}}, sync=True)
+        reply = [m for m in self.messages if m.get("id") == 7][0]
+        self.assertIn("z-two", json.dumps(reply, ensure_ascii=False))
+
+    def test_initialize_merges_instructions(self) -> None:
+        self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        result = [m for m in self.messages if m.get("id") == 1][0]["result"]
+        self.assertEqual(result["serverInfo"]["name"], "Danaco")
+    def _call_spec(self, id_: Any, spec: ToolSpec, arg: dict[str, Any]) -> None:
+        started = time.time()
+        begin_links()
+        call = _Call(spec, arg if isinstance(arg, dict) else {}, str(id_), session_id(), secrets.token_hex(4))  # błąd argumentów zgłasza _check_arguments
+        timer: threading.Timer | None = None
+        try:
+            self._check_arguments(spec, arg)
+            self._check_enabled(spec)
+            call.ctx = self._context(spec, arg, call.request_id)
+            timer = self._start_timer(call)
+            call.result = _as_result(spec.handler(arg, call.ctx))
+            if spec.mask_output and mask_results_enabled():
+                _mask_result(spec.name, call.result)
+        except ToolError as caught:
+            call.error, call.status = {"code": caught.code, "message": caught.message, "hint": caught.hint}, "error"
+        except ArgumentError as caught:
+            call.error, call.status = {"code": "invalid_argument", "message": str(caught), "hint": ""}, "error"
+        except Exception as caught:  # noqa: BLE001 — granica narzędzia: obsługa może zgłosić dowolny wyjątek, wynik niesie kod błędu
+            call.error, call.status = _unexpected_error(caught), "error"
+        finally:
+            if timer is not None:
+                timer.cancel()
+        call.elapsed = int((time.time() - started) * 1000)
+        self.respond(id_, self._build_response(call))
+
+    def _emit_start(self, spec: ToolSpec, arg: dict[str, Any], session: str, corr: str) -> None:
+        target = spec.target(arg) if spec.target else _default_target(arg)
+        activity.record(activity.make_event(session, spec.name, spec.kind, "running", target, "Operacja w toku", phase="start", corr=corr))
+
+    # -- budowa odpowiedzi narzędzia nowego typu
+    def _build_response(self, call: _Call) -> dict[str, Any]:
+        strict = bool(setting("CORE", "CLEAN_STRICT", default=True, kind="bool"))
+        self._fill_envelope(call, strict)
+        self._settle_status(call)
+        return self._compose(call, strict)
+
+    def _fill_envelope(self, call: _Call, strict: bool) -> None:
+        """Koperta wyniku: `ok`, dane, `etag`, kursor, błąd, odpowiedź „bez zmian”, zapis `save_to` i wybór pól."""
+    def call_tool(self, id_: Any, name: str, arg: dict[str, Any]) -> None:
+        session_summary.set_server(self.name)  # proces z kilkoma serwerami (testy) podpisuje pulpit nazwą serwera bieżącego wywołania
+        if self.gate is not None:
+            refusal = self.gate(name)
+            if refusal:
+                self.error_result(id_, refusal)
+                return
+        try:
+            entry = self._tools()[name]
+            if isinstance(entry, ToolSpec):
+                self._call_spec(id_, entry, arg)
+            else:
+                self._call_legacy(id_, name, entry, arg)
+        except ArgumentError as error:
+            self.error_result(id_, f"Błąd argumentów: {error}")
+        except self.known_errors as error:
+            self.error_result(id_, f"Błąd: {error}")
+        except Exception as error:  # noqa: BLE001 — granica narzędzia: dowolny błąd wraca do modelu jako wynik, serwer działa dalej
+            self.error_result(id_, f"Błąd: {error.__class__.__name__}: {error}")
+
+    def _context(self, spec: ToolSpec, arg: dict[str, Any], request_id: str) -> Context:
+        area = self.area or "CORE"
+        fields = arg.get("fields")
+        if fields is not None and (not isinstance(fields, list) or not all(isinstance(f, str) and f for f in fields)):
+            raise ArgumentError("Pole fields musi być listą niepustych nazw pól.")
+        verbosity = choice_argument(arg, "verbosity", ("quiet", "normal", "verbose"), "")
+        fmt = choice_argument(arg, spec.format_key(), ("text", "json", "markdown", "compact"), "")
+        meta = choice_argument(arg, "meta", ("none", "min", "full"), "")
+        budget = number_argument(arg, "budget_tokens", 0, 0, 10**7) if arg.get("budget_tokens") is not None else None
+        self._check_text_arguments(arg)
+        note = arg.get("note")
+        if note is not None and (not isinstance(note, str) or len(note) > 160):
+            raise ArgumentError("Pole note musi być napisem do 160 znaków.")
+        return Context(self, spec, session_id(), request_id,
+                       setting(area, "VERBOSITY", verbosity, "normal", choices=("quiet", "normal", "verbose")),
+                       setting(area, "FORMAT", fmt, "text", choices=("text", "json", "markdown", "compact")),
+                       setting(area, "META", meta, "min", choices=("none", "min", "full")), fields,
+                       int(setting(area, "BUDGET_TOKENS", budget, 0, kind="int")), arg.get("unchanged_since") or "",
+                       arg.get("cursor") or "", arg.get("save_to") or "", (note or "").strip())
+
+    @staticmethod
+    def _check_text_arguments(arg: dict[str, Any]) -> None:

@@ -1,0 +1,36 @@
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:19:SNAPSHOT_CARD = TESTS / "snapshots" / "results" / "danaco-tasks-mcp" / "TaskGet-01.txt"
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:28:class ProgressCase(tasks_base.TasksResourceCase):
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:59:        self.assertEqual(stamped(tasks_base.normalized(text)), tasks_base.normalized(snapshot))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:107:        self.assertEqual(self.links(result), [tasks_base.ONE, tasks_base.TWO])
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:110:        self.assertEqual(self.links(single), [tasks_base.ONE])
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:122:        capped = self.start(tasks_base.TASKS, DCC_TOOLS_CORE_RESULT_LINKS_MAX="2")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_get_progress.py:124:        self.assertEqual(self.links(result), [tasks_base.ONE, tasks_base.TWO])
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_mcp.py:57:        return core.Server("Danaco", "9.9", SERVER_MODULE.tool_definitions, SERVER_MODULE.INSTRUCTIONS, area="TASKS",
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:19:ALL_TASKS, ONE, TWO = "danaco://tasks", "danaco://task/1", "danaco://task/2"
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:55:        self.assertIn(ALL_TASKS, listing)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:58:        self.assertEqual((listing[ONE]["mimeType"], listing[ALL_TASKS]["mimeType"]), ("text/markdown", "text/plain"))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:80:        server = self.start(base.FILES)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:82:        self.assertNotIn(ALL_TASKS, uris)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:98:        board = self.read(server, ALL_TASKS)["result"]["contents"][0]
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:105:        text = self.read(server, ALL_TASKS)["result"]["contents"][0]["text"]
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:138:        self.subscribe(server, BOARD, ONE, ALL_TASKS, TWO)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:139:        before = {uri: len(server.updates(uri)) for uri in (BOARD, ONE, ALL_TASKS, TWO)}
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:143:        for uri in (BOARD, ONE, ALL_TASKS):
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:157:        time.sleep(base.mcp_resources.OBSERVE_INTERVAL_S + 0.8)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:162:        self.subscribe(server, ONE, ALL_TASKS)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:165:        self.assertTrue(server.wait_update(ALL_TASKS, WINDOW_S))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:180:        self.subscribe(server, BOARD, ALL_TASKS)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_resources.py:182:        self.assertTrue(server.wait_update(ALL_TASKS, WINDOW_S))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:106:NOW_VALUE = base.NOW
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:135:                         (1, 1, "pending", "normal", base.NOW_ISO, base.NOW_ISO))
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:136:        self.assertEqual(record["history"], [{"rev": 1, "ts": base.NOW_ISO, "event": "created"}])
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:140:        self.assertEqual(self.store.tasks()["1"]["closed_at"], base.NOW_ISO)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_store_gaps.py:198:        self.clock[0] = base.NOW + 60
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:107:        server = self.start(TASKS)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:120:        server = self.start(TASKS)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:134:        server = self.start(TASKS)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:142:        server = self.start(TASKS)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:155:        server = self.start(TASKS)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:171:        server = self.start(TASKS)
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:189:        server = self.start(TASKS, DCC_TOOLS_CORE_RESULT_LINKS="0")
+/danaco-nexus/danaco-projects/danaco-code-mcp/.worktrees/tasks-session/tasks/tests/test_tasks_timeline.py:194:        server = self.start(TASKS, DCC_TOOLS_CORE_RESULT_LINKS_MAX="3")

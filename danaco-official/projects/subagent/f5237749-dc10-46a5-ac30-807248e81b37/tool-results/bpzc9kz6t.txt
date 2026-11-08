@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Serwer MCP „danaco-files-mcp”: własne narzędzia plikowe Danaco (stdio, JSON-RPC 2.0, tylko biblioteka standardowa).
+
+Protokół, filtr konta, pola wspólne i render wyniku zapewnia `mcp_core.py`; narzędzia pochodzą z modułów z listy `TOOL_MODULES`.
+Każdy moduł udostępnia `tool_specs() -> {nazwa: ToolSpec}`. Moduł `files_write_tools` jest opcjonalny: gdy go brak, serwer
+udostępnia wyłącznie narzędzia odczytu.
+
+Zmienne: `DANACO_CODE_CLI_TOOLS_FILES_ENABLED` (głowa grupy; 0 = obszar wyłączony) i członkowie `DCC_TOOLS_FILES_*`.
+"""
+import importlib
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+import mcp_core as core
+
+VERSION = "1.0.0"
+TOOL_MODULES = ["files_read_tools", "files_write_tools"]
+OPTIONAL_MODULES = {"files_write_tools"}
+INSTRUCTIONS = (
+    "Narzędzia plikowe Danaco. Do odczytu plików (tekst, obrazy, PDF, notebooki) służy danaco_read, do szukania plików po nazwie "
+    "danaco_glob, do szukania treści danaco_grep, do metadanych wielu ścieżek danaco_stat. Podstawowe parametry to file_path, "
+    "offset, limit, pattern, path, glob i output_mode. Ścieżki chronione (sekrety, klucze) są "
+    "odrzucane. Duże wyniki są stronicowane: kolejną stronę zwraca cursor albo offset z końcowego wiersza wyniku."
+)
+_LOADED: dict | None = None
+
+
+def load_tools() -> dict:
+    """Narzędzia ze wszystkich modułów z TOOL_MODULES; brak modułu opcjonalnego nie jest błędem."""
+    global _LOADED
+    if _LOADED is not None:
+        return _LOADED
+    tools: dict = {}
+    for module_name in TOOL_MODULES:
+        try:
+            module = importlib.import_module(module_name)
+        except ModuleNotFoundError as error:
+            if module_name in OPTIONAL_MODULES and error.name == module_name:
+                continue
+            raise
+        for name, spec in module.tool_specs().items():
+            if name in tools:
+                raise RuntimeError(f"Narzędzie {name} zarejestrowano w dwóch modułach.")
+            tools[name] = spec
+    _LOADED = tools
+    return tools
+
+
+SERVER = core.Server("danaco-files-mcp", VERSION, load_tools, INSTRUCTIONS, area="FILES")
+
+
+def tools_list() -> list[dict]:
+    return SERVER.tools_list()
+
+
+def main() -> None:
+    SERVER.serve()
+
+
+if __name__ == "__main__":
+    main()
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Rejestr odczytów sesji dla narzędzi plikowych `danaco-files-mcp`: podstawa kontroli „plik zmieniony od odczytu”.
+
+Interfejs używany przez narzędzia zapisu (`danaco_edit`, `danaco_write`):
+- `record_read(session, path, sha256, mtime, size=None, partial=False, ranges=None)` zapisuje odczyt pliku w sesji;
+- `get_read(session, path)` zwraca ostatni zapis `{"sha256", "mtime", "size", "partial", "ranges", "time"}` albo None.
+
+`sha256` dotyczy całego pliku. Odczyt częściowy (`partial=True`) niesie `ranges`: scaloną listę par `[od, do]` numerów wierszy
+(od 1, włącznie), które model faktycznie zobaczył; pusta lista oznacza odczyt bez wierszy (zarys, nagłówek, obraz). Kolejne odczyty
+częściowe tego samego skrótu sumują zakresy, a odczyt pełny nie jest obniżany przez późniejszy częściowy. Zmiana skrótu zaczyna
+rejestr pliku od nowa.
+
+Moduł nie importuje `mcp_core`. Stan: pamięć procesu oraz plik JSON na sesję w `DCC_TOOLS_FILES_STATE_DIR` (domyślnie
+`$TMPDIR/danaco-tools/files-state`), zapisywany atomowo pod `flock`, więc kilka procesów tej samej sesji widzi te same odczyty.
+Rejestr trzyma najwyżej `MAX_ENTRIES` plików na sesję. Migawki treści dla `diff_since` (`save_snapshot`, `load_snapshot`) są
+ograniczone do `MAX_SNAPSHOTS` na sesję; przy przekroczeniu usuwane są najstarsze.
+"""
+from __future__ import annotations
+
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+import re
+import tempfile
+import threading
+import time
+
+import mcp_environment
+
+MAX_ENTRIES = 5000
+MAX_SNAPSHOTS = 200
+_LOCK = threading.RLock()
+_MEMORY: dict[str, dict] = {}
+
+
+def state_dir() -> str:
+    return os.environ.get("DCC_TOOLS_FILES_STATE_DIR", "").strip() or os.path.join(mcp_environment.temp_dir(), "danaco-tools",
+                                                                                   "files-state")
+
+
+def _safe(session: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", session or "")[:80] or "session"
+
+
+def _session_dir(session: str) -> str:
+    return os.path.join(state_dir(), _safe(session))
+
+
+def _key(path: str) -> str:
+    return os.path.normpath(os.path.realpath(path))
+
+
+def _ensure(directory: str) -> bool:
+    try:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def _read_disk(session: str) -> dict:
+    try:
+        with open(os.path.join(_session_dir(session), "reads.json"), encoding="utf-8") as stream:
+            data = json.load(stream)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _atomic_write(path: str, text: str) -> None:
+    fd, temporary = tempfile.mkstemp(prefix=".tmp-", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        os.chmod(temporary, 0o600)
+        os.replace(temporary, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
+        raise
+
+
+def merge_spans(spans) -> list[list[int]]:
+    """Scala pary `[od, do]` (nakładające się i sąsiadujące łączy) i sortuje je rosnąco."""
+    merged: list[list[int]] = []
+    for low, high in sorted((int(a), int(b)) for a, b in spans):
+        if merged and low <= merged[-1][1] + 1:
+            merged[-1][1] = max(merged[-1][1], high)
+        else:
+            merged.append([low, high])
+    return merged
+
+
+def _combined(previous: dict | None, sha256: str, partial: bool, ranges) -> tuple[bool, list[list[int]] | None]:
+    if not partial:
+        return False, None
+    new_spans = [list(span) for span in (ranges or [])]
+    if previous and previous.get("sha256") == sha256:
+        if not previous.get("partial"):
+            return False, None
+        new_spans += previous.get("ranges") or []
+    return True, merge_spans(new_spans)
+
+
+def record_read(session: str, path: str, sha256: str, mtime: float, size: int | None = None, partial: bool = False,
+                ranges=None) -> None:
+    """Zapisuje odczyt pliku w sesji; `ranges` (pary `[od, do]`) dotyczy odczytu częściowego."""
+    key = _key(path)
+    with _LOCK:
+        directory = _session_dir(session)
+        entry = {"sha256": sha256, "mtime": mtime, "size": size, "time": time.time()}
+        previous = get_read(session, path)
+        entry["partial"], entry["ranges"] = _combined(previous, sha256, partial, ranges)
+        _MEMORY.setdefault(session, {})[key] = entry
+        if not _ensure(directory):
+            return
+        try:
+            with open(os.path.join(directory, ".lock"), "a+") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                try:
+                    merged = _read_disk(session)
+                    merged[key] = entry
+                    if len(merged) > MAX_ENTRIES:
+                        for old in sorted(merged, key=lambda k: merged[k].get("time", 0))[: len(merged) - MAX_ENTRIES]:
+                            merged.pop(old, None)
+                    _atomic_write(os.path.join(directory, "reads.json"), json.dumps(merged, ensure_ascii=False))
+                finally:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+        except OSError:
+            return  # rejestr w pamięci procesu zostaje; brak zapisu na dysk nie przerywa odczytu
+
+
+def get_read(session: str, path: str) -> dict | None:
+    """Ostatni odczyt pliku w sesji (pamięć procesu, potem dysk) albo None."""
+    key = _key(path)
+    with _LOCK:
+        entry = _MEMORY.get(session, {}).get(key)
+    disk = _read_disk(session).get(key)
+    if disk and (entry is None or disk.get("time", 0) > entry.get("time", 0)):
+        entry = disk
+    return dict(entry) if entry else None
+
+
+def _snapshot_dir(session: str) -> str:
+    return os.path.join(_session_dir(session), "snapshots")
+
+
+def _snapshot_path(session: str, path: str) -> str:
+    return os.path.join(_snapshot_dir(session), hashlib.sha256(_key(path).encode("utf-8", "replace")).hexdigest()[:24])
+
+
+def _prune_snapshots(directory: str) -> None:
+    entries = []
+    with contextlib.suppress(OSError):
+        entries = [(os.stat(item.path).st_mtime, item.path) for item in os.scandir(directory) if item.is_file()]
+    for _, path in sorted(entries)[: max(len(entries) - MAX_SNAPSHOTS, 0)]:
+        with contextlib.suppress(OSError):
+            os.unlink(path)
+
+
+def save_snapshot(session: str, path: str, sha256: str, text: str, max_bytes: int) -> bool:
+    """Zapisuje treść ostatnio odczytanego pliku (jedna migawka na plik); `max_bytes` <= 0 wyłącza. Zwraca, czy zapisano."""
+    if max_bytes <= 0 or len(text.encode("utf-8", "replace")) > max_bytes:
+        return False
+    target = _snapshot_path(session, path)
+    if not _ensure(os.path.dirname(target)):
+        return False
+    try:
+        _atomic_write(target, json.dumps({"sha256": sha256, "text": text}, ensure_ascii=False))
+    except OSError:
+        return False
+    _prune_snapshots(os.path.dirname(target))
+    return True
+
+
+def load_snapshot(session: str, path: str) -> tuple[str, str] | None:
+    """(sha256, treść) poprzedniej migawki albo None."""
+    try:
+        with open(_snapshot_path(session, path), encoding="utf-8") as stream:
+            data = json.load(stream)
+        return data["sha256"], data["text"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+files_ops.py:11:from __future__ import annotations
+files_ops.py:13:import ast
+files_ops.py:14:import codecs
+files_ops.py:15:import csv
+files_ops.py:16:import difflib
+files_ops.py:17:import errno
+files_ops.py:18:import hashlib
+files_ops.py:19:import json
+files_ops.py:20:import os
+files_ops.py:21:import re
+files_ops.py:22:import shutil
+files_ops.py:23:import stat
+files_ops.py:24:import struct
+files_ops.py:25:import subprocess
+files_ops.py:26:import tempfile
+files_ops.py:27:import time
+files_ops.py:28:from collections.abc import Callable
+files_ops.py:29:from typing import Any, BinaryIO
+files_ops.py:31:import mcp_environment
+files_read_tools.py:13:from __future__ import annotations
+files_read_tools.py:15:import base64
+files_read_tools.py:16:import contextlib
+files_read_tools.py:17:import json
+files_read_tools.py:18:import os
+files_read_tools.py:19:import re
+files_read_tools.py:20:import stat
+files_read_tools.py:21:import time
+files_read_tools.py:22:from dataclasses import dataclass, field
+files_read_tools.py:23:from typing import Any
+files_read_tools.py:25:import cache
+files_read_tools.py:26:import files_ops as ops
+files_read_tools.py:27:import files_search as search
+files_read_tools.py:28:import files_state
+files_read_tools.py:29:import mcp_core as core
+files_read_tools.py:30:import mcp_guard as guard
+files_read_tools.py:31:import mcp_notify
+files_read_tools.py:32:import mcp_notify as notify
+files_search.py:11:from __future__ import annotations
+files_search.py:13:import base64
+files_search.py:14:import json
+files_search.py:15:import os
+files_search.py:16:import re
+files_search.py:17:import stat as stat_module
+files_search.py:18:import subprocess
+files_search.py:19:import threading
+files_search.py:20:import time
+files_search.py:21:from collections.abc import Callable
+files_search.py:22:from dataclasses import dataclass, field
+files_search.py:23:from typing import IO, Any, TypedDict, Unpack
+files_search.py:25:import files_ops
+files_search.py:26:import mcp_environment
+files_search.py:27:import mcp_notify
+files_search.py:715:    import ast
+files_search.py:748:        import pwd
+files_state.py:18:from __future__ import annotations
+files_state.py:20:import contextlib
+files_state.py:21:import fcntl
+files_state.py:22:import hashlib
+files_state.py:23:import json
+files_state.py:24:import os
+files_state.py:25:import re
+files_state.py:26:import tempfile
+files_state.py:27:import threading
+files_state.py:28:import time
+files_state.py:30:import mcp_environment
+files_write_tools.py:20:from __future__ import annotations
+files_write_tools.py:22:import ast
+files_write_tools.py:23:import base64
+files_write_tools.py:24:import binascii
+files_write_tools.py:25:import bisect
+files_write_tools.py:26:import codecs
+files_write_tools.py:27:import collections
+files_write_tools.py:28:import contextlib
+files_write_tools.py:29:import dataclasses
+files_write_tools.py:30:import difflib
+files_write_tools.py:31:import errno
+files_write_tools.py:32:import glob
+files_write_tools.py:33:import hashlib
+files_write_tools.py:34:import itertools
+files_write_tools.py:35:import json
+files_write_tools.py:36:import os
+files_write_tools.py:37:import re
+files_write_tools.py:38:import secrets
+files_write_tools.py:39:import stat
+files_write_tools.py:40:import tempfile
+files_write_tools.py:41:import threading
+files_write_tools.py:42:import time
+files_write_tools.py:43:from collections.abc import Collection, Iterator, Sequence
+files_write_tools.py:44:from typing import Any, Literal, NoReturn, overload
+files_write_tools.py:45:from xml.parsers import expat
+files_write_tools.py:47:import cache
+files_write_tools.py:48:import mcp_core as core
+files_write_tools.py:49:import mcp_environment
+files_write_tools.py:50:import mcp_guard
+files_write_tools.py:51:import tomllib
+files_write_tools.py:180:        import files_state as module

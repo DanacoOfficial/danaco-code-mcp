@@ -1,0 +1,85 @@
+class LinkCase(files_tests.FilesCase):
+    """Serwer plików na rdzeniu z małym sufitem wyniku; pliki próbne w katalogu roboczym."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        patch = mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_RESULT_MAX_CHARS": "500"})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.big = self.put("big.txt", BIG)
+
+
+class OverflowLinkTests(LinkCase):
+    def test_read_overflow_ends_with_resource_link_after_text(self):
+        with served("danaco://overflow/"):
+            result = self.result("Read", {"file_path": self.big})
+        text = core.strip_mark(result["content"][0]["text"])
+        self.assertEqual(result["content"][0]["type"], "text")
+        # `Read` ucina wynik sam (wiersz `…[+N L, offset=…]`), a pełną treść zapisuje w pliku podanym w danych (`overflow_file`)
+        self.assertRegex(text.split("\n")[-1], r"^…\[\+\d+L, (?:offset=\d+|plik=.+)\]$")
+        last = result["content"][-1]
+        self.assertEqual(last["type"], "resource_link")
+        self.assertTrue(last["uri"].startswith("danaco://overflow/"), last["uri"])
+        self.assertEqual(last["name"], Path(result["structuredContent"]["overflow_file"]).name)
+        self.assertEqual(last["mimeType"], "text/plain")
+        self.assertRegex(last["description"], r"^nadwyżka wyniku \(\d+ wierszy\)$")
+        self.assertEqual(list(last), ["type", "uri", "name", "mimeType", "description"])
+        self.assertNotIn("links", result["structuredContent"])
+        self.assertNotIn("links", str(result["structuredContent"]))
+
+    def test_core_cut_line_with_file_gets_matching_link(self):
+        """Ucięcie w rdzeniu (`finalize_text`): wiersz `…[+N L, plik=…]` w tekście i odnośnik do tego samego pliku."""
+        server = core.Server("danaco-test-mcp", "9.9", lambda: fixtures.sample_tools(), "Instrukcje próbne.", area="FILES",
+                                         emit=self.out.append)
+        self.server = server
+        with served("danaco://overflow/"):
+            result = self.result("Read", {"file_path": "big"})
+        text = core.strip_mark(result["content"][0]["text"])
+        self.assertRegex(text.split("\n")[-1], r"^…\[\+\d+L, plik=.+\]$")
+        last = result["content"][-1]
+        self.assertEqual(last["type"], "resource_link")
+            result = self.call("Edit", {"file_path": path, "old_string": old, "new_string": new})
+            self.assertFalse(result["isError"], self.text(result))
+            self.mark_read(path)
+        text = Path(path).read_text(encoding="utf-8")
+        self.assertEqual(text, f"# {LITERAL_FULL}\nx = 3\n")
+
+    def test_notebook_gets_the_danaco_metadata(self) -> None:
+        path = self.notebook_file()
+        result = self.call("NotebookEdit", {"file_path": path, "action": "replace", "index": 2, "source": "z = 3"})
+        self.assertFalse(result["isError"], self.text(result))
+        self.assertEqual(json.loads(Path(path).read_text(encoding="utf-8"))["metadata"]["danaco"], core.DANACO_META)
+
+
+class CodeFileMarkTests(unittest.TestCase):
+    """Każdy plik kodu narzędzi MCP, skryptów hooków trybów pracy i plików guard dotkniętych przez kandydata ma oznaczenie PEŁNE
+    w pierwszych trzech wierszach (po shebangu); dowiązania symboliczne są sprawdzane przez plik docelowy."""
+
+    REPOSITORY = Path(mcp_environment.config_root())  # repozytorium konfiguracji (hooki i guardy), poza katalogiem narzędzi
+    GUARDS = ("config_guard.py", "disk_guard.py", "guard.py", "secrets_guard.py")
+
+    def code_files(self) -> list[Path]:
+        files = [p for p in MCP.rglob("*") if p.is_file() and not p.is_symlink() and "__pycache__" not in p.parts
+                 and (p.suffix in (".py", ".sh") or p.name == "danaco-mcp-deploy")]
+        scripts = self.REPOSITORY / "danaco-server-config" / "hooks" / "work-mode" / "scripts"
+        files += [p for p in scripts.glob("*.py") if not p.is_symlink()]
+        files += [self.REPOSITORY / "danaco-server-config" / "guards" / name for name in self.GUARDS]
+        return sorted(files)
+
+    def test_every_code_file_has_the_full_mark_in_the_first_three_lines(self) -> None:
+        files = self.code_files()
+        self.assertGreater(len(files), 100)
+        missing = [str(p) for p in files
+                   if LITERAL_FULL not in "\n".join(p.read_text(encoding="utf-8").splitlines()[:3])]
+        self.assertEqual(missing, [])
+
+    def test_the_mark_comes_right_after_the_shebang_and_is_present_once(self) -> None:
+    def test_every_tool_document_carries_the_full_mark(self) -> None:
+        files = self.doc_files()
+        self.assertGreaterEqual(len(files), 3)
+        missing = [str(p.relative_to(MCP)) for p in files if LITERAL_FULL not in p.read_text(encoding="utf-8")]
+        self.assertEqual(missing, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

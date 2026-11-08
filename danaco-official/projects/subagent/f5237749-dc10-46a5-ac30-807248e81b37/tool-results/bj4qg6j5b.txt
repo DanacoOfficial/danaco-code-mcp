@@ -1,0 +1,41 @@
+37:FAILED files/tests/test_files_byte_identity.py::test_result_is_byte_identical[Read-09]
+38:FAILED files/tests/test_files_byte_identity.py::test_result_is_byte_identical[SearchFile-07]
+39:FAILED files/tests/test_files_byte_identity.py::test_result_is_byte_identical[SearchContent-08]
+6:E   AssertionError: Read-09.txt:
+7:E     --- zrzut
+8:E     +++ bieżący
+9:E     @@ -1,2 +1,2 @@
+10:E      Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+11:E     -{"ok":true,"path":"<TMP>/fx/plik.txt","kind":"text","size":6492,"mtime":"<TS>","sha256":"66c9b953b9f7dbf40cb1f09fa92b05819067b860ec2f7e3c8660c22d8a194d50","encoding":"utf-8","eol":"lf","byte
+12:E     +{"ok":true,"path":"<TMP>/fx/plik.txt","kind":"text","size":6492,"mtime":"<TS>","sha256":"66c9b953b9f7dbf40cb1f09fa92b05819067b860ec2f7e3c8660c22d8a194d50","encoding":"utf-8","eol":"lf","byte
+13:E   assert not ['Read-09.txt:\n--- zrzut\n+++ bieżący\n@@ -1,2 +1,2 @@\n Danaco Agent [danaco-agent-5-0] · Danaco Code CLI\n-{"ok":tr...na pliku, linia numer 1\\n2\\twiersz 002: zawartość próbna pl
+17:E   AssertionError: SearchFile-07.txt:
+18:E     --- zrzut
+19:E     +++ bieżący
+20:E     @@ -1,2 +1,2 @@
+21:E      Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+22:E     -{"ok":true,"total":4,"scanned":8,"entries":[{"path":"<TMP>/fx/drzewo/sub/deep/e.txt","type":"f","size":19,"mtime":<TS>,"mode":"644"},{"path":"<TMP>/fx/drzewo/sub/c.txt","type":"f","size":10,
+23:E     +{"ok":true,"total":4,"scanned":8,"entries":[{"path":"<TMP>/fx/drzewo/sub/deep/e.txt","type":"f","size":19,"mtime":<TS>,"mode":"644"},{"path":"<TMP>/fx/drzewo/sub/c.txt","type":"f","size":10,
+24:E   assert not ['SearchFile-07.txt:\n--- zrzut\n+++ bieżący\n@@ -1,2 +1,2 @@\n Danaco Agent [danaco-agent-5-0] · Danaco Code CLI\n-{"...drzewo/a.txt","type":"f","size":24,"mtime":<TS>,"mode":"644"}
+28:E   AssertionError: SearchContent-08.txt:
+29:E     --- zrzut
+30:E     +++ bieżący
+31:E     @@ -1,2 +1,2 @@
+32:E      Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+33:E     -{"ok":true,"files_searched":6,"files_matched":5,"matches_total":6,"truncated":false,"etag":"<ETAG>","digest":"6 trafień w 5 plikach"}
+34:E     +{"ok":true,"files_searched":6,"files_matched":5,"matches_total":6,"truncated":false,"etag":"<ETAG>","digest":"Wykonano"}
+35:E   assert not ['SearchContent-08.txt:\n--- zrzut\n+++ bieżący\n@@ -1,2 +1,2 @@\n Danaco Agent [danaco-agent-5-0] · Danaco Code CLI\n...k":true,"files_searched":6,"files_matched":5,"matches_total":
+ absolute account actions add alternative alternatives anchor annotations appliededits apply area arg args argument around as assign atomic backup base base64 batch best binary block blocks boms boole
+an brace braces bracket budget build busy byte bytes candidates cell cells change check choose chosen chunk classify clean clear clip clock closest coding collapse columns combined comment commit comp
+ute confirmation content context control convert convertible copy count counts covered create csv ctags cursor cut dash data declaration decode dedupe default delete depth description descriptor detec
+t diagnose diff difference dir directory dirs disk doc dump duplicate edit editoperation editoptions editproblem editreport edits emit enclosing encoding encodings end endings ensure entries entry enu
+m environment eol error errors event every exceeds exclude existing exists expand export extensions factor fail failures faulty field fields file files filter filters final find first fit flag for for
+mat fresh from full get gitignore glob globoptions globresult globscan grep grepitem greplineoptions grepoptions grepresult group groups guard guarded guess handler hash head header hex hits hms id id
+s image images in indent insert instructions int integer is iso item items jpeg json key kind leading limit limits line lines link links list load loaded lock locks looks map mark markdown marker mark
+s markup matches max memory merge meta metadata mime mismatch mode modes modules move name needed needs new newline nodes noise normalize nostate not notebook notebookerror notebookformat notregularfi
+leerror number numbered octal of one op open opened ops opt optional options or order ordered outcome outline output outputs overlaps page pages pair parent parse path paths pattern payload pdf permis
+sion pipes place plan plural position positions prefix prepare presets process program progress prop prune publish python raise ranges read reason record regex region register regular reindent reject 
+render replace replacement request requested require reserve reset resolve resource result rg roots row rows run safe save scan schema search select selection selectors server session set setting sha 
+shape sidecar signature signatures since single size sizes slash snapshot snapshots sort source spaces spans spec specs splice split stamp starts stat state static store stream string suffix summary s
+ymbol symbols sync syntax tabs tail target text textdocument time to token tool tools total tracked tree truncate type types umask unchanged under undo unified unique unset unsupported utc validate va
+lidation verify version view wants warnings webp whitespace window without write writeoutcome writereport writerequest writetarget ws xattrs xml zakres zmienne 

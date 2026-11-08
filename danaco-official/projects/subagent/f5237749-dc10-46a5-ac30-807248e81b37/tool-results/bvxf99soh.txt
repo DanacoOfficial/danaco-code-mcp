@@ -1,0 +1,78 @@
+files/tests/test_files_edit_links.py:16:import files_write_tools as fw  # noqa: E402
+files/tests/test_files_edit_links.py:17:from test_files_write_tools import SHA8, Base  # noqa: E402
+files/tests/test_files_glob_sizes.py:17:import files_search as search  # noqa: E402
+files/tests/test_files_glob_sizes.py:18:import mcp_core as core  # noqa: E402
+files/tests/test_files_glob_sizes.py:19:import test_files_mcp as base  # noqa: E402
+files/tests/test_files_grep_view.py:21:import mcp_core as core
+files/tests/test_files_grep_view.py:22:import test_files_mcp as base
+files/tests/test_files_mcp.py:26:import files_ops as ops
+files/tests/test_files_mcp.py:27:import files_read_tools as tools
+files/tests/test_files_mcp.py:28:import files_state as state
+files/tests/test_files_mcp.py:29:import mcp_core as core
+files/tests/test_files_mcp.py:30:import test_files_read_tools as read_tests
+files/tests/test_files_mcp.py:31:import test_mcp_core as fixtures
+files/tests/test_files_mcp.py:32:import test_tool_contract as contract
+files/tests/test_files_mcp.py:33:from module_loader import load_module
+files/tests/test_files_notebook_edit_view.py:13:from test_files_write_tools import Base  # noqa: E402  (przygotowanie serwera próbnego i notatnika)
+files/tests/test_files_ops_gaps.py:21:import files_ops as ops
+files/tests/test_files_ops_gaps.py:22:import test_files_read_tools as read_tests
+files/tests/test_files_read_safety.py:21:import files_ops as ops
+files/tests/test_files_read_safety.py:22:import mcp_core as core
+files/tests/test_files_read_safety.py:23:import test_files_mcp as base
+files/tests/test_files_read_symbols.py:19:import files_ops as ops
+files/tests/test_files_read_symbols.py:20:import files_read_tools as tools
+files/tests/test_files_read_symbols.py:21:import mcp_core as core
+files/tests/test_files_read_symbols.py:22:import mcp_notify
+files/tests/test_files_read_symbols.py:23:import test_files_mcp as files_tests
+files/tests/test_files_read_tools.py:24:import files_ops as ops
+files/tests/test_files_read_tools.py:25:import files_search as search
+files/tests/test_files_read_tools.py:26:import files_state as state
+files/tests/test_files_stat_view.py:16:import files_read_tools as tools
+files/tests/test_files_stat_view.py:17:import mcp_core as core
+files/tests/test_files_stat_view.py:18:import test_files_mcp as files_tests
+files/tests/test_files_write_tools.py:10:import importlib.util
+files/tests/test_files_write_tools.py:27:import files_write_tools as fw
+files/tests/test_files_write_tools.py:28:import mcp_core as core
+files/tests/test_files_write_tools.py:29:import test_tool_contract as contract
+files/tests/test_files_write_tools.py:1154:        import files_state
+files/tests/test_files_write_tools.py:1164:        import files_read_tools
+files/tests/test_files_write_view.py:12:import test_files_write_tools as base
+files/tests/test_grep_protection_layers.py:16:import test_files_mcp as base
+README.md
+fixtures
+module_loader.py
+result_snapshot.py
+snapshots
+tools_list_snapshot.py
+web_fixtures.py
+0
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Tożsamość bajtowa wyników 26 narzędzi (PW-01): pierwszy blok `text`, `isError` i typy bloków `content` każdego przypadku `CASES`
+muszą być identyczne ze zrzutami z katalogu snapshots/results (zapisanymi przez `result_snapshot.py --write` przed zmianami kodu).
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import result_snapshot as snapshot  # noqa: E402
+
+CASE_IDS = [(f"{snapshot.case_server(case)}/{snapshot.case_id(index)}") for index, case in enumerate(snapshot.CASES)]
+EXTRA_IDS = [f"{name}/tools_list" for name in snapshot.TOOLS_LIST_SERVERS]
+
+
+@pytest.fixture(scope="module")
+def current() -> dict[str, bytes]:
+    """Wyniki bieżącego kodu: serwery uruchamiane raz dla całego modułu, przypadki wykonywane sekwencyjnie."""
+    if not snapshot.RESULTS.is_dir():
+        pytest.skip("Brak katalogu zrzutów snapshots/results (uruchom result_snapshot.py --write).")
+    results, _skipped = snapshot.run_cases()
+    return results
+
+
+@pytest.mark.parametrize("ident", CASE_IDS + EXTRA_IDS)
+def test_result_is_byte_identical(current: dict[str, bytes], ident: str) -> None:
+    names = {name for name in (f"{ident}.txt", f"{ident}.json") if name in current}

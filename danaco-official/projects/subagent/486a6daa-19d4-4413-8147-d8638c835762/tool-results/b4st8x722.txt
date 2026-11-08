@@ -1,0 +1,179 @@
+=== test_report_activity_export
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Testy Report: action=activity (filtry, limit, kursor), action=export (md, html, json, odnośniki), pola dotyczące jednej akcji
+i tożsamość tekstu istniejących akcji."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from danaco_core import activity
+from danaco_core import mcp_core as core
+from danaco_session import report as rt
+import test_tasks_mcp as base
+
+SEEDED = [("read", "read", "ok", "src/a.py", "Odczytano 3 wiersze"), ("read", "read", "ok", "src/b.py", "Odczytano 5 wierszy"),
+          ("shell", "exec", "ok", "pytest -q", "Kod 0, 4 wiersze wyjścia"), ("read", "read", "denied", "~/.ssh/id", "Ścieżka chroniona"),
+          ("shell", "exec", "error", "make build", "Kod 2, 14 wierszy wyjścia"), ("shell_job", "exec", "exited", "job-1", "Zadanie testy zakończone z kodem 1")]
+REPORT_URI = "danaco://session/report.md"
+
+
+class ReportActivityCase(base.ServerCase):
+    def seed(self, digest_of_last: str = "") -> None:
+        for number, (tool, kind, status, target, digest) in enumerate(SEEDED):
+            text = digest_of_last if digest_of_last and number == len(SEEDED) - 1 else digest
+            event = activity.make_event(base.SESSION, tool, kind, status, target, text, exit_code=1 if status == "exited" else None)
+            activity.record({**event, "digest": text}, force=True, notify=False)
+
+    def seeded_rows(self) -> list[str]:
+        return self.session_file("activity.md").read_text(encoding="utf-8").splitlines()[1:]
+
+    def report(self, **arguments) -> dict:
+        return self.call("Report", arguments)
+
+    def report_text(self, **arguments) -> str:
+        return core.strip_mark(self.report(**arguments)["content"][0]["text"])
+
+
+class ActivityTests(ReportActivityCase):
+    def test_activity_lists_all_events_in_activity_md_format(self):
+        self.seed()
+        rows = self.seeded_rows()
+        self.assertEqual(len(rows), 6)
+        self.assertEqual(self.report_text(action="activity").split("\n"), rows)
+
+16:from danaco_core import activity
+17:from danaco_core import mcp_core as core
+18:from danaco_session import report as rt
+27:class ReportActivityCase(base.ServerCase):
+31:            event = activity.make_event(base.SESSION, tool, kind, status, target, text, exit_code=1 if status == "exited" else None)
+133:        with mock.patch.object(base.SERVER_MODULE.mcp_resources, "is_registered", return_value=True):
+169:                       "Stan &amp; prace", "<h2>Zadania</h2>", "<h2>Ostatnie zdarzenia</h2>", "src/a.py", "Wygenerowano", base.SESSION):
+188:        self.assertEqual(document["session"], base.SESSION)
+201:        with mock.patch.object(base.SERVER_MODULE.ts, "atomic_write", side_effect=OSError(28, "Brak miejsca")):
+206:        from danaco_core import mcp_resources
+220:        with mock.patch.object(base.SERVER_MODULE.mcp_resources, "is_registered", return_value=True):
+=== test_status_tool
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Testy narzędzia Status (`status_tool.py`): rejestracja i przełączniki, układ tekstu, sekcje, quiet, etag i `unchanged_since`,
+format json, `fields`, błędy argumentów, odnośniki, zdarzenie dziennika oraz czyste funkcje renderujące.
+
+Serwery działają w procesie testu na rdzeniu `mcp_core` (odpowiedzi trafiają do listy), jak w `test_session_summary.py`."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "core"), str(ROOT / "session"), str(Path(__file__).resolve().parent)]
+
+from danaco_core import mcp_core as core
+from danaco_core import mcp_guard
+from danaco_core import session_summary
+from danaco_session import status as status_tool
+import test_session_summary as base
+
+NOW = 1_793_000_000.0
+EMPTY_TASKS = "Zadania: 0 otwarte (0 w toku, 0 zablokowane, 0 gotowe) · 0 zamkniętych"
+ENVELOPE_KEYS = {"ok", "meta", "digest", "etag", "danaco", "activity"}
+
+
+class StatusCase(base.SummaryCase):
+    def status(self, **arguments) -> dict:
+        return self.invoke(self.tasks, "Status", arguments)
+
+    def text(self, **arguments) -> str:
+        return core.strip_mark(self.status(**arguments)["content"][0]["text"])
+
+    def lines(self, **arguments) -> list[str]:
+        return self.text(**arguments).split("\n")
+
+    def start_job(self, command: str = "sleep 5", label: str = "") -> None:
+        arguments = {"command": command, "background": True, **({"label": label} if label else {})}
+        self.assertFalse(self.invoke(self.shell, "Bash", arguments)["isError"])
+
+
+class RegistrationTests(StatusCase):
+    def tools(self) -> dict:
+        return {tool["name"]: tool for tool in self.tasks.tools_list()}
+
+    def test_tools_list_has_six_tools_with_the_status_contract(self):
+20:from danaco_core import mcp_core as core
+21:from danaco_core import mcp_guard
+22:from danaco_core import session_summary
+23:from danaco_session import status as status_tool
+31:class StatusCase(base.SummaryCase):
+174:        entry = {"key": "k1", "session": base.SESSION, "number": 2, "state": "working", "type": "agent", "model": "m1", "goal": "TAJNE ZADANIE",
+179:        with mock.patch.object(base.agent_registry, "registry_dir", return_value=str(registry)):
+228:        built = session_summary.build(str(self.directory), session=base.SESSION)
+306:    def test_registered_resources_give_danaco_links(self):
+=== test_session_summary
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Testy pulpitu sesji `session.json` (`session_summary.py`): liczniki z dziennika, zadania, zadania w tle, agenci, budowa z plików
+przy kilku serwerach jednej sesji, maskowanie, przełączniki i ograniczanie liczby zapisów.
+
+Serwery działają w procesie testu na rdzeniu `mcp_core` (odpowiedzi trafiają do listy); drugi serwer jednej sesji działa jako
+podproces stdio, więc dowodzi budowy obrazu z plików, a nie z pamięci procesu."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "core"), str(ROOT / "session"), str(Path(__file__).resolve().parent)]
+
+import agent_registry
+import files_read_tools as file_tools
+from danaco_core import mcp_core as core
+from danaco_core import results_output
+from danaco_core import session_summary
+import shell_jobs
+import tasks_store
+from module_loader import load_module
+
+TASKS = load_module("danaco_tasks_mcp_summary", MCP / "danaco-tasks-mcp.py")
+SHELL = load_module("Bash_mcp_summary", MCP / "danaco-shell-mcp.py", register=True)
+
+SESSION = "sess-summary"
+CONTROL_PREFIXES = ("DCC_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DCC_MAIN_AGENT_", "DANACO_CODE_CLI_MAIN_AGENT_")
+KEEP = ("DCC_TOOLS_CORE_RESULTS_DIR", "DCC_TOOLS_CORE_AUDIT_FILE", "DCC_TOOLS_CORE_CACHE_DIR", "DCC_TOOLS_TASKS_DIR",
+        "DCC_TOOLS_SHELL_JOBS_DIR", "DCC_TOOLS_CORE_STRUCTURED_OUTPUT", "DCC_TOOLS_CORE_SCHEMA_LEVEL", "DCC_TOOLS_FILES_STATE_DIR",
+        "DCC_TOOLS_FILES_PATHS_PROTECTED")
+
+
+class SummaryCase(unittest.TestCase):
+    """Osobne katalogi tymczasowe; trzy serwery (pliki, zadania, powłoka) wysyłają odpowiedzi do listy."""
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(os.path.realpath(self.tmp.name))
+        (self.root / "protected").mkdir()
+        (self.root / "work").mkdir()
+        self.env = mock.patch.dict(os.environ, {
+            "TMPDIR": str(self.root), "CLAUDE_CODE_SESSION_ID": SESSION, "CLAUDE_CONFIG_DIR": str(self.root / "config"),
+24:from danaco_core import mcp_core as core
+25:from danaco_core import results_output
+26:from danaco_core import session_summary
+29:from module_loader import load_module
+31:TASKS = load_module("danaco_tasks_mcp_summary", MCP / "danaco-tasks-mcp.py")
+32:SHELL = load_module("Bash_mcp_summary", MCP / "danaco-shell-mcp.py", register=True)
