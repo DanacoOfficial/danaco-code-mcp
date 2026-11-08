@@ -576,6 +576,10 @@ def _kill_group(pgid: int, number: int) -> None:
 
 # Zadania
 
+#: Sprawdzenie anulowania bieżącego wywołania narzędzia (ustawia program Shell); runner zadań działa bez niego.
+CANCEL_CHECK: Callable[[], bool] = lambda: False
+
+
 class JobNotFound(KeyError):
     pass
 
@@ -975,8 +979,8 @@ class JobManager:
         return STATE_LABELS[job.state]
 
     # -- oczekiwanie
-    def wait_done(self, job: Job, timeout: float) -> Job:
-        """Czeka do zakończenia zadania albo upływu `timeout` s."""
+    def wait_done(self, job: Job, timeout: float, honor_cancel: bool = True) -> Job:
+        """Czeka do zakończenia zadania albo upływu `timeout` s (albo anulowania wywołania, gdy `honor_cancel`)."""
         end = time.monotonic() + max(0.0, timeout)
         event = self._events.get(job.job_id)
         while True:
@@ -984,7 +988,7 @@ class JobManager:
             if job.finished:
                 return job
             remaining = end - time.monotonic()
-            if remaining <= 0:
+            if remaining <= 0 or (honor_cancel and CANCEL_CHECK()):
                 return job
             if event is not None:
                 event.wait(min(remaining, 0.2))
@@ -999,7 +1003,7 @@ class JobManager:
             if done:
                 return min(done, key=lambda job: (job.ended or float("inf"), job.started))
             remaining = end - time.monotonic()
-            if remaining <= 0:
+            if remaining <= 0 or CANCEL_CHECK():
                 return None
             time.sleep(min(remaining, 0.05))
 
@@ -1033,7 +1037,7 @@ class JobManager:
             if job.finished:
                 return offsets
             remaining = end - time.monotonic()
-            if remaining <= 0:
+            if remaining <= 0 or CANCEL_CHECK():
                 return offsets
             if event is not None:
                 event.wait(min(remaining, 0.2))
@@ -1059,16 +1063,16 @@ class JobManager:
         pgid = int((info or {}).get("pgid") or 0)
         if pgid:
             _kill_group(pgid, number)
-        self.wait_done(job, grace_s)
+        self.wait_done(job, grace_s, honor_cancel=False)
         if not job.finished and pgid:
             _kill_group(pgid, signal.SIGKILL)
-            self.wait_done(job, 3)
+            self.wait_done(job, 3, honor_cancel=False)
         if not job.finished and process_alive(job.runner_pid, job.runner_start):
             try:
                 os.kill(job.runner_pid, signal.SIGKILL)
             except OSError:
                 pass
-            self.wait_done(job, 2)
+            self.wait_done(job, 2, honor_cancel=False)
         self._changed("job-stop")
         self._state_changed(job, "job-stop")
         return job

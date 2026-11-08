@@ -1138,6 +1138,8 @@ class Server:
 
     # -- wyjście
     def respond(self, id_: Any, result: dict[str, Any] | None = None, error: dict[str, Any] | None = None) -> None:
+        if id_ is not None and mcp_notify.response_suppressed(id_):
+            return  # wywołanie anulowane przez klienta (notifications/cancelled): odpowiedź nie jest wysyłana
         message: dict[str, Any] = {"jsonrpc": "2.0", "id": id_}
         if error:
             message["error"] = error
@@ -1509,6 +1511,8 @@ class Server:
     def handle(self, message: dict[str, Any], sync: bool = False) -> None:
         method, id_ = message.get("method"), message.get("id")
         if id_ is None:
+            if method == "notifications/cancelled" and isinstance(message.get("params"), dict):
+                mcp_notify.cancel(message["params"].get("requestId"))
             return  # powiadomienia (notifications/initialized, cancelled) nie mają odpowiedzi
         params = message.get("params") or {}
         if not isinstance(params, dict):
@@ -1607,6 +1611,7 @@ class Server:
         arguments = params.get("arguments") or {}
         meta = params.get("_meta")
         token = meta.get("progressToken") if isinstance(meta, dict) else None
+        mcp_notify.register_call(id_)
         if sync:
             self._run_call(id_, name, arguments, token)
             return

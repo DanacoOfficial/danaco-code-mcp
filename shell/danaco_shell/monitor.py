@@ -119,7 +119,7 @@ def run(mgr: shell_jobs.JobManager, arg: dict[str, Any], ctx: core.Context) -> c
             break
         if until == "exit" and (all_done or not jobs):
             break
-        if time.monotonic() >= end or not jobs:
+        if time.monotonic() >= end or not jobs or mcp_notify.cancelled():
             break
         time.sleep(POLL_S)
     running = [job.job_id for job in jobs if not job.finished]
