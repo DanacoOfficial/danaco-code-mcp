@@ -1,1 +1,1 @@
-"""Program cron pakietu Danaco MCP; narzędzia montowane przez build do serwera Danaco."""
+"""Program cron pakietu Danaco MCP: harmonogram zadań cyklicznych (CronCreate, CronList, CronDelete)."""

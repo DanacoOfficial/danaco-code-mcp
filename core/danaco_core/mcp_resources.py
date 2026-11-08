@@ -162,14 +162,23 @@ def _entry(item: dict[str, Any], provider: Provider) -> dict[str, Any]:
             "mimeType": item.get("mimeType") or provider.mime}
 
 
+SMALL_PROVIDER = 50  # dostawca z najwyżej tyloma pozycjami trafia na wykaz przed dostawcami dużymi (serwer zagregowany wielu programów)
+
+
 def list_resources() -> list[dict[str, Any]]:
-    """Suma `list_fn` dostawców (stałe i szablonowe), bez stronicowania, najwyżej 500 pozycji (nadwyżka ucięta z dopiskiem w `description`)."""
-    result: list[dict[str, Any]] = []
+    """Suma `list_fn` dostawców (stałe i szablonowe), bez stronicowania, najwyżej 500 pozycji (nadwyżka ucięta z dopiskiem w `description`).
+
+    Najpierw dostawcy mali (zasoby sesji, zadania, stan), potem duzi (np. skille katalogu programów), więc duży dostawca jednego programu
+    nie wypiera z limitu zasobów pozostałych programów; kolejność w obu grupach jest kolejnością rejestracji."""
+    listed: list[tuple[Provider, list[Any]]] = []
     for provider in providers():
         try:
-            items = list(provider.list_fn())
+            listed.append((provider, list(provider.list_fn())))
         except Exception:  # noqa: BLE001 — błąd jednego dostawcy nie psuje wykazu pozostałych
             continue
+    ordered = [pair for pair in listed if len(pair[1]) <= SMALL_PROVIDER] + [pair for pair in listed if len(pair[1]) > SMALL_PROVIDER]
+    result: list[dict[str, Any]] = []
+    for provider, items in ordered:
         cut = len(items) > LIST_LIMIT
         for item in items[:LIST_LIMIT]:
             entry = _entry(item, provider)

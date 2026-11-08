@@ -1,0 +1,3 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+ERR invalid_argument: Walidacja składni odrzuciła zapis, plik bez zmian: json: wiersz 1, kolumna 2: Expecting property name enclosed in double quotes.
+hint: Popraw treść albo użyj validate=warn.

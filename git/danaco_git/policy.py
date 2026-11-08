@@ -1,0 +1,79 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Polityka zapisów w repozytorium (R15): gałęzie chronione, konwencja komunikatów, stopka autorstwa, pliki z poświadczeniami."""
+from __future__ import annotations
+
+import fnmatch
+import os
+import re
+
+from danaco_core import mcp_environment
+
+from danaco_git.repo import GitError
+
+FOOTER = "Co-Authored-By: Danaco Agent in Danaco Code CLI [danaco-agent-5-0] <support@danaco-group.pl>"
+FOOTER_MARKER = "co-authored-by: danaco agent in danaco code cli"
+PROTECTED_VARIABLE = "DANACO_CODE_CLI_TOOLS_GIT_PROTECTED_BRANCHES"
+CONVENTION_VARIABLE = "DANACO_CODE_CLI_TOOLS_GIT_CONVENTIONAL_COMMITS"
+DEFAULT_PROTECTED = "main,master,release/*"
+COMMIT_TYPES = ("feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert")
+HEADER = re.compile(r"^(" + "|".join(COMMIT_TYPES) + r")(\([^)\s]+\))?!?: \S.*$")
+TRAILER = re.compile(r"^[A-Za-z][A-Za-z-]*: \S")
+SENSITIVE = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".netrc", "*.kdbx",
+             "credentials", "credentials.*", "secrets.*")
+SENSITIVE_EXEMPT = ("*.example", "*.sample", "*.template", "*.pub")
+
+
+def protected_branches() -> tuple[str, ...]:
+    raw = mcp_environment.env_get(PROTECTED_VARIABLE, DEFAULT_PROTECTED)
+    return tuple(item.strip() for item in str(raw).split(",") if item.strip())
+
+
+def is_protected_branch(name: str) -> bool:
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in protected_branches())
+
+
+def is_sensitive(path: str) -> bool:
+    base = os.path.basename(path)
+    if any(fnmatch.fnmatchcase(base, pattern) for pattern in SENSITIVE_EXEMPT):
+        return False
+    return any(fnmatch.fnmatchcase(base, pattern) for pattern in SENSITIVE)
+
+
+def conventional_required() -> bool:
+    return str(mcp_environment.env_get(CONVENTION_VARIABLE, "1")).strip() != "0"
+
+
+def check_message(message: str) -> str:
+    """Zwraca komunikat po obcięciu białych znaków; odrzuca pusty i niezgodny z Conventional Commits (gdy wymagane)."""
+    text = (message or "").strip()
+    if not text:
+        raise GitError("invalid_argument", "Komunikat rewizji jest wymagany.")
+    header = text.splitlines()[0]
+    if conventional_required() and not HEADER.match(header):
+        raise GitError("invalid_argument", f"Nagłówek komunikatu nie spełnia Conventional Commits: {header[:80]!r}.",
+                       "Użyj postaci typ(zakres): opis, gdzie typ to " + ", ".join(COMMIT_TYPES) + ".")
+    return text
+
+
+def ensure_footer(message: str) -> str:
+    """Dopisuje stopkę autorstwa Danaco Agent, jeśli jej brak; nie powiela istniejącej."""
+    text = message.rstrip()
+    if FOOTER_MARKER in text.lower():
+        return text + "\n"
+    paragraphs = text.split("\n\n")
+    last = paragraphs[-1].splitlines()
+    separator = "\n" if len(paragraphs) > 1 and last and all(TRAILER.match(line) for line in last) else "\n\n"
+    return f"{text}{separator}{FOOTER}\n"
+
+
+def check_branch(branch: str) -> None:
+    if is_protected_branch(branch):
+        raise GitError("permission", f"Gałąź {branch} jest chroniona polityką repozytoriów (zmiany przez przegląd, nie bezpośrednio).",
+                       f"Utwórz gałąź roboczą narzędziem GitBranch; lista chronionych: zmienna {PROTECTED_VARIABLE}.")
+
+
+def check_files(paths: list[str]) -> None:
+    blocked = [path for path in paths if is_sensitive(path)]
+    if blocked:
+        raise GitError("permission", "Polityka zabrania rewizji plików z poświadczeniami: " + ", ".join(blocked[:5]) + ".",
+                       "Usuń plik z listy albo dodaj go do .gitignore.")

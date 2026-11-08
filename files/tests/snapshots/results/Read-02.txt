@@ -1,0 +1,3 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+ERR invalid_argument: Brak ścieżki: podaj file_path albo paths.
+hint: Przykład: file_path="/ścieżka/plik.py".

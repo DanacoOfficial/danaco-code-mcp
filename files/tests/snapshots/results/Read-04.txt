@@ -1,0 +1,3 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+@ etag=<ETAG>
+kind=text size=6492 mtime=<TS> encoding=utf-8 eol=lf lines=120 sha256=66c9b953

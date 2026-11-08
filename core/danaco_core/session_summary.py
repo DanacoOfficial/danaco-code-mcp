@@ -55,7 +55,7 @@ STATUS_COUNTERS = ("ok", "unchanged", "error", "denied", "limit", "exited", "sto
 COUNTER_KEYS = ("calls", *STATUS_COUNTERS, "masked", "truncated")
 TASK_KEYS = ("total", "open", "pending", "in_progress", "blocked", "ready", "done", "cancelled", "overdue")
 #: Moduły narzędzi czytane bez importu statycznego: sekcja -> nazwa modułu (kontrakt importów: rdzeń nie importuje narzędzi).
-READER_MODULES = {"tasks": "tasks_store", "jobs": "shell_jobs", "agents": "agent_registry"}
+READER_MODULES = {"tasks": "danaco_tasks.store", "jobs": "danaco_shell.jobs", "agents": "agent_registry"}  # programy nadpisują przez ProgramInfo.readers
 
 _SERVER = {"name": ""}
 _LOCK = threading.Lock()

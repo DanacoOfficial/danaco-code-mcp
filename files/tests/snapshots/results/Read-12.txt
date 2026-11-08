@@ -1,0 +1,7 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+@ etag=<ETAG>
+5: class Calculator
+8: def Calculator.add(self, a, b)
+11: def Calculator.subtract(self, a, b)
+15: def multiply(a, b)
+19: def divide(a, b)

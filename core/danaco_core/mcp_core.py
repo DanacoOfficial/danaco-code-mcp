@@ -62,7 +62,7 @@ TOOL_THREADS: list[threading.Thread] = []
 #: Zamknięta lista kodów błędów zwartych: `permission` — brak uprawnień systemu plików, `exists` — cel już istnieje, `loop` — pętla
 #: (dowiązań, przekierowań), `network` — błąd połączenia, DNS, TLS albo przekroczenie limitu czasu sieci; `internal` — tylko nieprzewidziany wyjątek.
 ERROR_CODES = ("not_found", "protected_path", "stale", "no_match", "ambiguous", "too_large", "binary", "timeout",
-               "cursor_expired", "disabled", "invalid_argument", "limit", "ssrf_blocked", "permission", "exists", "loop", "network",
+               "cursor_expired", "disabled", "invalid_argument", "limit", "ssrf_blocked", "permission", "exists", "loop", "network", "unavailable",
                "internal")
 DENIED_CODES = ("protected_path", "disabled", "ssrf_blocked", "permission")
 LIMIT_CODES = ("limit", "too_large", "timeout")
