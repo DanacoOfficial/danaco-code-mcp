@@ -29,6 +29,7 @@ import contextlib
 import dataclasses
 import difflib
 import errno
+import fnmatch
 import glob
 import hashlib
 import itertools
@@ -62,6 +63,11 @@ BYTE_ORDER_MARKS = (
     (codecs.BOM_UTF32_LE, "utf-32-le"), (codecs.BOM_UTF32_BE, "utf-32-be"), (codecs.BOM_UTF16_LE, "utf-16-le"),
     (codecs.BOM_UTF16_BE, "utf-16-be"), (codecs.BOM_UTF8, "utf-8"),
 )
+DIFF_MAX_CHARS = 1024 * 1024
+DIFF_MAX_LINES = 20000
+STAT_EXACT_LINES = 4000
+SECRET_NAME_PATTERNS = (".env", ".env.*", "*.env", "*credentials*", "*secret*", "*.pem", "*.key", "*.p12", "*.pfx", "*.jks",
+                        "*.keystore", "id_rsa*", "id_dsa*", "id_ecdsa*", "id_ed25519*", ".netrc", ".npmrc", ".pgpass")
 LINK_UNSUPPORTED = (errno.EPERM, errno.ENOTSUP, errno.ENOSYS, errno.EMLINK)
 
 
@@ -769,7 +775,14 @@ def line_stat(old: str, new: str) -> tuple[int, int]:
     a, b = text_lines(old), text_lines(new)
     if a == b:
         return 0, 0
-    if len(a) + len(b) > 20000:
+    head = 0
+    while head < len(a) and head < len(b) and a[head] == b[head]:
+        head += 1
+    tail = 0
+    while tail < len(a) - head and tail < len(b) - head and a[-1 - tail] == b[-1 - tail]:
+        tail += 1
+    a, b = a[head:len(a) - tail], b[head:len(b) - tail]
+    if len(a) + len(b) > STAT_EXACT_LINES:
         before, after = collections.Counter(a), collections.Counter(b)
         return sum((after - before).values()), sum((before - after).values())
     added = removed = 0
@@ -786,12 +799,35 @@ def unified_diff(old: str, new: str, name: str) -> str:
     return "\n".join(difflib.unified_diff(text_lines(old), text_lines(new), f"a/{base}", f"b/{base}", lineterm="", n=3))
 
 
-def emit_change(tool: str, path: str, old: str, new: str, dry_run: bool = False) -> None:
-    """Zdarzenie podglądu operatora po zmianie pliku: diff unified w `preview.store_diff` i wpis `change`; przy `dry_run` bez zdarzenia."""
+def is_secret_name(path: str) -> bool:
+    """Czy nazwa bazowa pasuje do wzorców sekretów (.env, credentials, klucze); dla takich plików podgląd bez treści."""
+    name = os.path.basename(path).lower()
+    return any(fnmatch.fnmatch(name, pattern) for pattern in SECRET_NAME_PATTERNS)
+
+
+def preview_withheld(path: str, old: str, new: str) -> str:
+    """Powód pominięcia diffu w podglądzie albo pusty napis, gdy diff można zapisać."""
+    if is_secret_name(path) or mcp_guard.is_protected(path):
+        return "diff pominięty: plik chroniony"
+    lines = len(text_lines(old)) + len(text_lines(new))
+    if len(old) + len(new) > DIFF_MAX_CHARS or lines > DIFF_MAX_LINES or "\0" in old[:8192] or "\0" in new[:8192]:
+        return "diff pominięty: rozmiar"
+    return ""
+
+
+def emit_change(tool: str, path: str, old: str, new: str, dry_run: bool = False, binary_size: int | None = None,
+                stat_hint: tuple[int, int] | None = None) -> None:
+    """Zdarzenie podglądu po zmianie pliku: diff unified albo samo podsumowanie (plik chroniony, sekret, duży, binarny)."""
     if dry_run:
         return
-    added, removed = line_stat(old, new)
-    events.change(tool, path, unified_diff(old, new, path), added, removed)
+    if binary_size is not None:
+        events.change(tool, path, None, 0, 0, f"binarny: {binary_size} B")
+        return
+    if old == new:
+        return
+    added, removed = stat_hint or line_stat(old, new)
+    reason = preview_withheld(path, old, new)
+    events.change(tool, path, None if reason else unified_diff(old, new, path), added, removed, reason)
 
 
 def context_view(old: str, new: str, context: int, limit: int = 200) -> str:
@@ -1426,7 +1462,8 @@ def write_handler(arg: dict, ctx: core.Context) -> core.ToolResult:
                                      request.permissions)
     skipped = identical and request.skip_identical
     if not skipped:
-        emit_change("Write", path, outcome.old_text, outcome.new_text, request.dry_run)
+        emit_change("Write", path, outcome.old_text, outcome.new_text, request.dry_run,
+                    None if outcome.is_text else len(outcome.new_bytes), (added, removed))
     copy = write_backup_copy(path, raw) if request.keep_backup and raw is not None and not request.dry_run and not skipped else ""
     report = WriteReport(path, request.mode, raw is None, skipped, request.dry_run, added, removed,
                          request.diff_mode, warnings, copy)
@@ -1656,7 +1693,7 @@ def edit_result(report: EditReport, ctx: core.Context) -> core.ToolResult:
     added, removed = line_stat(old_text, new_text)
     sha = _sha(report.new_bytes)
     if changed:
-        emit_change("Edit", path, old_text, new_text, options.dry_run)
+        emit_change("Edit", path, old_text, load_doc(report.new_bytes).text, options.dry_run)
     replacements = sum(report.computed.counts)
     confirm = edit_confirmation(replacements, sha[:8], added, removed, options.dry_run, report.undo_id)
     verbatim = []

@@ -7,6 +7,7 @@ import os
 from danaco_core import preview
 
 FIRST_HITS = 10
+MAX_NAME_BYTES = 100
 
 
 def clean(text: str) -> str:
@@ -14,10 +15,23 @@ def clean(text: str) -> str:
     return os.fsencode(str(text)).decode("utf-8", "backslashreplace")
 
 
-def change(tool: str, path: str, diff_text: str, added: int, removed: int) -> None:
+def short_name(path: str) -> str:
+    """Nazwa bazowa przycięta do MAX_NAME_BYTES bajtów UTF-8."""
+    base = os.path.basename(path) or "plik"
+    return base.encode("utf-8", "replace")[:MAX_NAME_BYTES].decode("utf-8", "ignore")
+
+
+def change(tool: str, path: str, diff_text: str | None, added: int, removed: int, note: str = "") -> None:
+    """Zdarzenie `change`; diff_text=None: bez diffu. Błąd zapisu diffu nie gubi zdarzenia."""
+    summary = f"+{added} -{removed}" + (f", {note}" if note else "")
+    diff_ref = ""
+    if diff_text:
+        try:
+            diff_ref = preview.store_diff(short_name(clean(path)), clean(diff_text))
+        except (OSError, ValueError):
+            diff_ref = ""
     try:
-        diff_ref = preview.store_diff(clean(path), clean(diff_text))
-        preview.emit("change", tool, target=clean(path), summary=f"+{added} -{removed}", diff_ref=diff_ref, added=added, removed=removed)
+        preview.emit("change", tool, target=clean(path), summary=summary, diff_ref=diff_ref, added=added, removed=removed)
     except (OSError, ValueError):
         return
 
