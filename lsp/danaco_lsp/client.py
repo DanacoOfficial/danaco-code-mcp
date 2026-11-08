@@ -1,0 +1,268 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Klient LSP po stdio: ramki Content-Length, żądania z oczekiwaniem, powiadomienia, diagnostyka i synchronizacja dokumentów."""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import subprocess
+import threading
+import time
+from typing import Any, BinaryIO
+
+from danaco_core import mcp_environment
+
+INITIALIZE_TIMEOUT_S = 40.0
+REQUEST_TIMEOUT_S = 20.0
+CAPABILITIES: dict[str, Any] = {
+    "textDocument": {
+        "synchronization": {"didSave": False},
+        "definition": {"linkSupport": True},
+        "references": {},
+        "hover": {"contentFormat": ["markdown", "plaintext"]},
+        "documentSymbol": {"hierarchicalDocumentSymbolSupport": True},
+        "publishDiagnostics": {},
+        "diagnostic": {"dynamicRegistration": False},
+    },
+    "workspace": {"workspaceFolders": True, "symbol": {}, "configuration": True},
+}
+
+
+class LspError(Exception):
+    """Błąd klienta LSP: przekroczenie czasu, awaria procesu albo odpowiedź błędu serwera."""
+
+    def __init__(self, message: str, code: str = "internal") -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def encode(message: dict[str, Any]) -> bytes:
+    body = json.dumps(message, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return f"Content-Length: {len(body)}\r\n\r\n".encode("ascii") + body
+
+
+def read_message(stream: BinaryIO) -> dict[str, Any] | None:
+    """Odczytuje jedną ramkę; None przy końcu strumienia."""
+    length = 0
+    while True:
+        line = stream.readline()
+        if not line:
+            return None
+        text = line.decode("ascii", "replace").strip()
+        if not text:
+            break
+        name, _, value = text.partition(":")
+        if name.lower() == "content-length" and value.strip().isdigit():
+            length = int(value.strip())
+    if length <= 0:
+        return {}
+    body = stream.read(length)
+    if len(body) < length:
+        return None
+    try:
+        message = json.loads(body.decode("utf-8", "replace"))
+    except ValueError:
+        return {}
+    return message if isinstance(message, dict) else {}
+
+
+def path_to_uri(path: str) -> str:
+    return pathlib.Path(path).as_uri()
+
+
+def uri_to_path(uri: str) -> str:
+    from urllib.parse import unquote, urlsplit
+    return unquote(urlsplit(uri).path) if uri.startswith("file:") else uri
+
+
+class LspClient:
+    """Jeden proces serwera języka z pętlą odczytu w wątku tła."""
+
+    def __init__(self, command: tuple[str, ...], root: str, name: str = "") -> None:
+        self.command, self.root, self.name = command, root, name or os.path.basename(command[0])
+        self.process: subprocess.Popen[bytes] | None = None
+        self.capabilities: dict[str, Any] = {}
+        self.last_used = time.monotonic()
+        self._write_lock = threading.Lock()
+        self._state = threading.Condition()
+        self._next_id = 0
+        self._pending: dict[int, dict[str, Any]] = {}
+        self._diagnostics: dict[str, list[dict[str, Any]]] = {}
+        self._versions: dict[str, tuple[int, str]] = {}
+        self._stderr: list[str] = []
+
+    # -- cykl życia
+    @property
+    def alive(self) -> bool:
+        return self.process is not None and self.process.poll() is None
+
+    def start(self, timeout: float = INITIALIZE_TIMEOUT_S) -> None:
+        env = mcp_environment.command_environment()
+        self.process = subprocess.Popen(list(self.command), cwd=self.root, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.PIPE, start_new_session=True, env=env)
+        threading.Thread(target=self._read_loop, name=f"lsp-read-{self.name}", daemon=True).start()
+        threading.Thread(target=self._drain_stderr, name=f"lsp-err-{self.name}", daemon=True).start()
+        params = {"processId": os.getpid(), "rootUri": path_to_uri(self.root), "rootPath": self.root, "capabilities": CAPABILITIES,
+                  "workspaceFolders": [{"uri": path_to_uri(self.root), "name": os.path.basename(self.root) or "root"}],
+                  "clientInfo": {"name": "danaco-lsp", "version": "1.0.0"}}
+        try:
+            result = self.request("initialize", params, timeout)
+        except LspError:
+            self.close()
+            raise
+        self.capabilities = (result or {}).get("capabilities", {}) if isinstance(result, dict) else {}
+        self.notify("initialized", {})
+
+    def close(self) -> None:
+        process, self.process = self.process, None
+        if process is None:
+            return
+        if process.poll() is None:
+            try:
+                self._send({"jsonrpc": "2.0", "id": self._take_id(), "method": "shutdown"}, process)
+                self._send({"jsonrpc": "2.0", "method": "exit"}, process)
+                process.wait(timeout=2)
+            except (LspError, OSError, subprocess.TimeoutExpired, ValueError):
+                process.kill()
+        for stream in (process.stdin, process.stdout, process.stderr):
+            try:
+                if stream:
+                    stream.close()
+            except OSError:
+                continue
+        with self._state:
+            self._state.notify_all()
+
+    # -- transport
+    def _take_id(self) -> int:
+        with self._state:
+            self._next_id += 1
+            return self._next_id
+
+    def _send(self, message: dict[str, Any], process: subprocess.Popen[bytes] | None = None) -> None:
+        target = process or self.process
+        if target is None or target.stdin is None:
+            raise LspError("Serwer języka nie działa.", "not_found")
+        with self._write_lock:
+            try:
+                target.stdin.write(encode(message))
+                target.stdin.flush()
+            except (OSError, ValueError):
+                raise LspError("Przerwano połączenie z serwerem języka.", "not_found") from None
+
+    def _read_loop(self) -> None:
+        process = self.process
+        while process is not None and process.stdout is not None:
+            try:
+                message = read_message(process.stdout)
+            except (OSError, ValueError):
+                message = None
+            if message is None:
+                break
+            self._dispatch(message)
+        with self._state:
+            self._state.notify_all()
+
+    def _drain_stderr(self) -> None:
+        process = self.process
+        while process is not None and process.stderr is not None:
+            try:
+                line = process.stderr.readline()
+            except (OSError, ValueError):
+                return
+            if not line:
+                return
+            self._stderr = [*self._stderr[-19:], line.decode("utf-8", "replace").rstrip()]
+
+    def _dispatch(self, message: dict[str, Any]) -> None:
+        method, ident = message.get("method"), message.get("id")
+        if method is None and ident is not None:
+            with self._state:
+                slot = self._pending.get(ident)
+                if slot is not None:
+                    slot.update(message=message, done=True)
+                self._state.notify_all()
+        elif method == "textDocument/publishDiagnostics":
+            params = message.get("params") or {}
+            with self._state:
+                self._diagnostics[params.get("uri", "")] = params.get("diagnostics", [])
+                self._state.notify_all()
+        elif method is not None and ident is not None:
+            self._answer_server_request(method, ident, message.get("params") or {})
+
+    def _answer_server_request(self, method: str, ident: Any, params: dict[str, Any]) -> None:
+        result: Any = None
+        if method == "workspace/configuration":
+            result = [None] * len(params.get("items", []))
+        elif method == "workspace/workspaceFolders":
+            result = [{"uri": path_to_uri(self.root), "name": os.path.basename(self.root) or "root"}]
+        try:
+            self._send({"jsonrpc": "2.0", "id": ident, "result": result})
+        except LspError:
+            return
+
+    # -- żądania
+    def notify(self, method: str, params: dict[str, Any]) -> None:
+        self._send({"jsonrpc": "2.0", "method": method, "params": params})
+
+    def request(self, method: str, params: dict[str, Any] | None, timeout: float = REQUEST_TIMEOUT_S) -> Any:
+        ident = self._take_id()
+        slot: dict[str, Any] = {"done": False}
+        with self._state:
+            self._pending[ident] = slot
+        try:
+            self._send({"jsonrpc": "2.0", "id": ident, "method": method, "params": params})
+            deadline = time.monotonic() + timeout
+            with self._state:
+                while not slot["done"]:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise LspError(f"Serwer języka nie odpowiedział na {method} w {timeout:g} s.", "timeout")
+                    if not self.alive and not slot["done"]:
+                        raise LspError("Serwer języka zakończył pracę: " + (" | ".join(self._stderr[-3:]) or "brak komunikatu") + ".", "not_found")
+                    self._state.wait(min(remaining, 0.5))
+        finally:
+            with self._state:
+                self._pending.pop(ident, None)
+        self.last_used = time.monotonic()
+        reply = slot["message"]
+        if "error" in reply:
+            raise LspError(str(reply["error"].get("message", "błąd serwera języka")), "invalid_argument")
+        return reply.get("result")
+
+    # -- dokumenty i diagnostyka
+    def sync_document(self, path: str, language_id: str) -> str:
+        """Otwiera dokument albo wysyła pełną zmianę, gdy treść na dysku się zmieniła; zwraca URI."""
+        uri = path_to_uri(path)
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+        known = self._versions.get(uri)
+        if known is None:
+            self._versions[uri] = (1, text)
+            self.notify("textDocument/didOpen", {"textDocument": {"uri": uri, "languageId": language_id, "version": 1, "text": text}})
+        elif known[1] != text:
+            version = known[0] + 1
+            self._versions[uri] = (version, text)
+            with self._state:
+                self._diagnostics.pop(uri, None)
+            self.notify("textDocument/didChange", {"textDocument": {"uri": uri, "version": version},
+                                                   "contentChanges": [{"text": text}]})
+        return uri
+
+    def diagnostics(self, uri: str, timeout: float) -> list[dict[str, Any]]:
+        """Diagnostyka dokumentu: z powiadomienia `publishDiagnostics` (czeka do `timeout`) albo z żądania `textDocument/diagnostic`."""
+        if self.capabilities.get("diagnosticProvider"):
+            try:
+                report = self.request("textDocument/diagnostic", {"textDocument": {"uri": uri}}, timeout)
+                if isinstance(report, dict) and isinstance(report.get("items"), list):
+                    return report["items"]
+            except LspError:
+                pass
+        deadline = time.monotonic() + timeout
+        with self._state:
+            while uri not in self._diagnostics:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not self.alive:
+                    break
+                self._state.wait(min(remaining, 0.5))
+            return list(self._diagnostics.get(uri, []))

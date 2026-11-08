@@ -1,3 +1,44 @@
 # Program lsp
 
-Manifest programu (narzędzia, nazwy dev → build). Do uzupełnienia wg docs/taksonomia-nazw.md.
+Klucz: `lsp` · pakiet: `danaco_lsp` · tytuł: Danaco Lsp · obszar ustawień: `LSP` · status: nowy (taksonomia C.10, lp 91–92).
+
+## Narzędzia
+
+| Nazwa w programie | Po build | Podgląd | Status |
+|---|---|---|---|
+| Lsp | `Lsp` | G (`search` z `hits`) | zbudowane — operacje: definition, references, hover, document_symbols, workspace_symbols, diagnostics |
+| Search Code | `SearchCode` | G (`search` z `hits`, `pattern`, `path`) | zbudowane |
+
+Operacje `implementations` z taksonomii (C.10) nie są częścią tego wydania — zakres wg zlecenia E3.
+
+## Serwery języków (R12)
+
+| Język | Rozszerzenia | Serwer (kolejność preferencji) |
+|---|---|---|
+| python | `.py`, `.pyi` | `pyright-langserver`, `pylsp`, `jedi-language-server` |
+| typescript | `.ts`, `.tsx`, `.mts`, `.cts` | `typescript-language-server` |
+| javascript | `.js`, `.jsx`, `.mjs`, `.cjs` | `typescript-language-server` |
+| go | `.go` | `gopls` |
+| rust | `.rs` | `rust-analyzer` |
+| c, cpp | `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.hxx` | `clangd` |
+
+Serwer jest uruchamiany przy pierwszym użyciu jako proces stdio LSP, współdzielony przez parę (język, korzeń projektu), wygaszany po bezczynności i ograniczony liczbą procesów. Bez serwera (albo przy awarii) działa rezerwa lokalna: `ast` dla Pythona, `ctags` (gdy dostępny) i wyrażenia regularne dla pozostałych języków. Pole wyniku `analysis` podaje źródło: `lsp`, `ast`, `ctags`, `regex`, `index` albo `text`.
+
+## Zdarzenia podglądu
+
+| Rodzaj | Kiedy | Pola |
+|---|---|---|
+| `search` | po każdym wywołaniu `Lsp` i `SearchCode` | `hits` (`count`, `first` jako `plik:wiersz`), `pattern`, `path`, `analysis` |
+
+## Zmienne
+
+| Zmienna | Znaczenie | Domyślnie |
+|---|---|---|
+| `DANACO_CODE_CLI_TOOLS_LSP_ENABLED` | włączenie programu | 1 |
+| `DANACO_CODE_CLI_TOOLS_LSP_SERVERS` | `off` wyłącza uruchamianie serwerów języków (zostaje rezerwa lokalna) | auto |
+| `DANACO_CODE_CLI_TOOLS_LSP_IDLE_S` | bezczynność, po której serwer jest zamykany (s) | 300 |
+| `DANACO_CODE_CLI_TOOLS_LSP_MAX_SERVERS` | najwyżej tyle jednoczesnych procesów serwerów | 4 |
+
+## Testy
+
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider lsp/tests` — testy używają serwera próbnego (`tests/fake_server.py`); test z `pyright-langserver` jest pomijany, gdy serwera brak.
