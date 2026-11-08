@@ -1,0 +1,4 @@
+Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
+.txt	4
+.json	1
+.md	1
