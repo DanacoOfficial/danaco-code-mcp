@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-import helpers
+import git_helpers as helpers
 from danaco_git import policy, repo
 
 

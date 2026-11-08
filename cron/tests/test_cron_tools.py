@@ -7,7 +7,7 @@ import os
 import unittest
 from unittest import mock
 
-import helpers
+import cron_helpers as helpers
 from danaco_core import naming
 from danaco_cron import program, scheduler, store, tools
 

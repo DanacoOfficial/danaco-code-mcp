@@ -6,7 +6,7 @@ import os
 import unittest
 from unittest import mock
 
-import helpers
+import lsp_helpers as helpers
 from danaco_lsp import symbols
 
 

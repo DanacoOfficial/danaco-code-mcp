@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from unittest import mock
 
-import helpers
+import git_helpers as helpers
 from danaco_core import naming
 from danaco_git import policy, program, tools
 

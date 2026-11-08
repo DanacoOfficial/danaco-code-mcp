@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import unittest
 
-import helpers  # noqa: F401
+import cron_helpers  # noqa: F401
 from danaco_cron import schedule
 
 NOW = datetime.datetime(2026, 11, 8, 20, 31, 45)

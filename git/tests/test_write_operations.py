@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import stat
 
-import helpers
+import git_helpers as helpers
 from danaco_git import policy, repo, writes
 
 
