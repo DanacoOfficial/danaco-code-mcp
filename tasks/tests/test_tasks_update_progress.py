@@ -109,7 +109,7 @@ class TextAndLinksTests(UpdateProgressCase):
         self.assertEqual(self.links(result), [BOARD])
 
     def test_result_links_can_be_disabled(self):
-        server = self.start_tasks(DCC_TOOLS_CORE_RESULT_LINKS="0")
+        server = self.start_tasks(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS="0")
         self.create(server, "Zadanie")
         self.assertEqual(self.links(server.call("TaskUpdate", {"taskId": "1", "progress": 10})), [])
 

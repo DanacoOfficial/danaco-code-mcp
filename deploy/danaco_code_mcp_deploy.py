@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -28,6 +29,8 @@ INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # dowiązanie do
 RELEASES_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-releases"  # wydania wersjonowane; działające sesje zostają przy swoim
 BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # kopie plików sprzed --apply (tar z kontem i grupą plików, ACL i manifest)
 RELEASES_KEPT = 5
+#: Wydanie młodsze niż 7 dni nie jest usuwane (sesje trwają dłużej niż dzień, a ich zadania w tle uruchamiają pliki swojego wydania).
+RELEASE_MIN_AGE_S = 7 * 86400
 WRAPPER_NAME = "danaco-code-mcp.py"
 CONFIG_ROOT = Path("/danaco-nexus/danaco-config")
 LAUNCHER = CONFIG_ROOT / "danaco-code-cli-config" / "code-cli" / "danaco-code-cli-launcher"
@@ -65,7 +68,7 @@ GROUP_ENTRIES = {
     "DanacoVmDesignStudio": ("VmDesignStudio*", "VmCatalog"),
 }
 #: Zmienna serwera Danaco: wartość 0 daje pełną, płaską listę narzędzi razem z pozycjami grup (kontrola nazw wdrożenia).
-GROUPS_VARIABLE = "DCC_TOOLS_CORE_GROUPS"
+GROUPS_VARIABLE = "DANACO_CODE_CLI_TOOLS_CORE_GROUPS"
 NEW_PREFIX = "mcp__Danaco__"
 #: Natywne narzędzie Bash Code CLI jest wyłączane w profilach, które mają mcp__Danaco__Bash (decyzja wdrożenia 2026-11-08).
 NATIVE_BASH_OFF = True
@@ -113,7 +116,7 @@ def new_name(legacy: str) -> str | None:
 
 
 def served_names() -> set[str]:
-    """Nazwy `tools/list` serwera Danaco z tego repozytorium (bez programów wyłączonych); `DCC_TOOLS_CORE_GROUPS=0` daje pełną
+    """Nazwy `tools/list` serwera Danaco z tego repozytorium (bez programów wyłączonych); `DANACO_CODE_CLI_TOOLS_CORE_GROUPS=0` daje pełną
     listę narzędzi razem z pozycjami grup."""
     request = "\n".join(json.dumps(item) for item in ({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
                                                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})) + "\n"
@@ -439,10 +442,38 @@ def install() -> Path:
     os.replace(link, INSTALL_DIRECTORY)
     releases = sorted((item for item in RELEASES_DIRECTORY.iterdir() if item.is_dir() and not item.name.endswith(".new")),
                       key=lambda item: item.stat().st_mtime, reverse=True)
+    in_use = releases_in_use()
     for old in releases[RELEASES_KEPT:]:
-        if old.resolve() != release.resolve():
-            shutil.rmtree(old, ignore_errors=True)
+        if old.resolve() == release.resolve() or old.name in in_use:
+            continue  # wydanie działającej sesji zostaje: jej zadania w tle uruchamiają pliki tego wydania
+        if time.time() - old.stat().st_mtime < RELEASE_MIN_AGE_S:
+            continue
+        shutil.rmtree(old, ignore_errors=True)
     return release
+
+
+def releases_in_use() -> set[str]:
+    """Nazwy wydań używanych przez działające procesy serwera Danaco (katalog roboczy, otwarte pliki, zmienna PWD procesu)."""
+    found: set[str] = set()
+    prefix = str(RELEASES_DIRECTORY) + "/"
+    for proc in Path("/proc").iterdir():
+        if not proc.name.isdigit():
+            continue
+        paths: list[str] = []
+        for link in (proc / "cwd", proc / "exe"):
+            with contextlib.suppress(OSError):
+                paths.append(os.readlink(link))
+        with contextlib.suppress(OSError):
+            paths += [os.readlink(item) for item in (proc / "fd").iterdir()]
+        with contextlib.suppress(OSError):
+            paths += (proc / "environ").read_bytes().decode("utf-8", "replace").split("\0")
+        with contextlib.suppress(OSError):
+            paths += (proc / "cmdline").read_bytes().decode("utf-8", "replace").split("\0")
+        for path in paths:
+            index = path.find(prefix)
+            if index >= 0:
+                found.add(path[index + len(prefix):].split("/")[0])
+    return found
 
 
 def backup(paths: list[Path]) -> Path:

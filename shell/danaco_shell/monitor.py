@@ -18,6 +18,8 @@ from danaco_core import mcp_notify
 from danaco_shell import jobs as shell_jobs
 
 UNTIL = ("match", "exit", "timeout")
+#: Najdłuższe oczekiwanie jednego wywołania (reguła 3 sekund, taksonomia C.2); ta sama wartość co `tools.WAIT_MAX_S`.
+WAIT_MAX_S = 3
 READ_LIMIT = 256 * 1024
 POLL_S = 0.25
 
@@ -100,7 +102,7 @@ def run(mgr: shell_jobs.JobManager, arg: dict[str, Any], ctx: core.Context) -> c
     except re.error as error:
         raise core.ToolError("invalid_argument", f"Pole pattern nie jest poprawnym wyrażeniem regularnym: {error}.",
                              "Użyj składni Pythona (re).") from None
-    wait_s = core.integer_argument(arg, "wait_s", 0, 0, 120)
+    wait_s = core.integer_argument(arg, "wait_s", 0, 0, WAIT_MAX_S)
     until = core.choice_argument(arg, "until", UNTIL, "match")
     limit = core.integer_argument(arg, "max_lines", 50, 1, 500)
     state = decode_cursor(ctx.cursor or "")
@@ -138,17 +140,19 @@ TEXT = """Obserwuje na żywo wyjście zadań w tle (jedno zadanie albo wszystkie
 - Bez job_id obserwuje wszystkie działające zadania w tle sesji; wiersze mają przedrostek job-N (job-N! oznacza stderr).
 - pattern zawęża wynik do pasujących wierszy (wyrażenie regularne Pythona); zdarzenia końca (DONE, FAIL, STOP) przychodzą zawsze.
 - until: match (domyślnie) wraca po pierwszych nowych wierszach lub zdarzeniu, exit czeka na koniec wszystkich obserwowanych zadań, timeout czeka pełne wait_s.
+- wait_s wynosi najwyżej 3 s (reguła 3 sekund); dłuższa obserwacja wymaga kolejnych wywołań z cursor.
 - cursor z wyniku (pole next_cursor) przy kolejnym wywołaniu zwraca tylko nowe wiersze i nowe zdarzenia.
 - Podczas oczekiwania ostatni wiersz trafia do powiadomień postępu klienta.
 
 NIE należy używać do uruchamiania poleceń; służy do tego Bash. NIE należy używać do zatrzymania zadania; służy do tego Jobs action=stop.
 
-Przykład: job_id „job-4”, pattern „error|FAILED|passed”, wait_s 60; kolejne wywołanie z cursor z poprzedniego wyniku."""
+Przykład: job_id „job-4”, pattern „error|FAILED|passed”, wait_s 3; kolejne wywołanie z cursor z poprzedniego wyniku."""
 
 PROPERTIES = {
     "job_id": {"type": "string", "description": "Zadanie w formacie job-N. Domyślnie wszystkie działające zadania w tle sesji."},
     "pattern": {"type": "string", "maxLength": 500, "description": "Wyrażenie regularne filtrujące wiersze. Domyślnie wszystkie wiersze."},
-    "wait_s": {"type": "integer", "minimum": 0, "maximum": 120, "description": "Najdłuższe oczekiwanie w sekundach; 0 zwraca stan bieżący bez czekania. Domyślnie 0."},
+    "wait_s": {"type": "integer", "minimum": 0, "maximum": WAIT_MAX_S,
+               "description": "Najdłuższe oczekiwanie w sekundach, najwyżej 3 (reguła 3 sekund); 0 zwraca stan bieżący bez czekania. Domyślnie 0."},
     "until": {"type": "string", "enum": list(UNTIL), "description": "Warunek powrotu: match, exit albo timeout. Domyślnie match."},
     "max_lines": {"type": "integer", "minimum": 1, "maximum": 500, "description": "Najwyższa liczba zwracanych wierszy (ostatnie). Domyślnie 50."},
 }

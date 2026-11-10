@@ -21,7 +21,7 @@ from danaco_shell import jobs as shell_jobs  # noqa: E402
 from danaco_shell import tools as SHELL  # noqa: E402
 from test_shell_progress import FAST, PERCENT_REGEX, StdioServer, progress_texts, text_of  # noqa: E402
 
-PERCENT_COMMAND = "for i in 1 2 3; do echo $((i*30))%; sleep 0.5; done"
+PERCENT_COMMAND = "for i in 1 2 3; do echo $((i*30))%; python3 -c 'import time; time.sleep(0.5)'; done"
 JOB = "Jobs"
 
 
@@ -55,8 +55,8 @@ class ViewTests(unittest.TestCase):
     # 1. wait_any zwraca najwcześniej zakończone zadanie, z postępem oczekiwania
     def test_wait_any_returns_the_first_finished_job_with_progress(self) -> None:
         server = self.start(**FAST)
-        self.background(server, "sleep 2")
-        self.background(server, "sleep 0.5; echo x")
+        self.background(server, "python3 -c 'import time; time.sleep(2)'")
+        self.background(server, "python3 -c 'import time; time.sleep(0.5)'; echo x")
         begin = time.monotonic()
         reply, before = server.call(JOB, token="w1", action="wait_any", wait_s=5)
         elapsed = time.monotonic() - begin
@@ -75,7 +75,7 @@ class ViewTests(unittest.TestCase):
         self.assertFalse(empty["result"].get("isError"))
         self.assertEqual(text_of(empty).splitlines()[-1], "OK 0")
         self.assertNotIn("w toku", text_of(empty))
-        self.background(server, "sleep 5")
+        self.background(server, "python3 -c 'import time; time.sleep(5)'")
         begin = time.monotonic()
         waiting, _ = server.call(JOB, action="wait_any", wait_s=1)
         self.assertGreaterEqual(time.monotonic() - begin, 0.9)
@@ -84,8 +84,8 @@ class ViewTests(unittest.TestCase):
 
     def test_wait_any_ignores_job_id_and_lists_running_jobs(self) -> None:
         server = self.start()
-        self.background(server, "sleep 5")
-        self.background(server, "sleep 5")
+        self.background(server, "python3 -c 'import time; time.sleep(5)'")
+        self.background(server, "python3 -c 'import time; time.sleep(5)'")
         reply, _ = server.call(JOB, action="wait_any", job_id="job-9999", wait_s=0)
         self.assertEqual(text_of(reply).splitlines()[-2:], ["OK 0", "w toku: job-1, job-2"])
         as_json, _ = server.call(JOB, action="wait_any", wait_s=0, format="json")
@@ -102,7 +102,7 @@ class ViewTests(unittest.TestCase):
 
     # 3. sufiks procentu tylko przy jawnym progress_regex
     def test_percent_suffix_only_with_an_explicit_regex(self) -> None:
-        server = self.start(DCC_TOOLS_SHELL_PROGRESS_REGEX=PERCENT_REGEX)
+        server = self.start(DANACO_CODE_CLI_TOOLS_SHELL_PROGRESS_REGEX=PERCENT_REGEX)
         self.background(server, PERCENT_COMMAND)
         time.sleep(1.0)
         plain, _ = server.call(JOB, action="status", job_id="job-1")
@@ -136,7 +136,7 @@ class ViewTests(unittest.TestCase):
     # 4. plik postępu nie zmienia tekstu, ale jest w session.json
     def test_progress_file_does_not_change_the_text_but_reaches_session_json(self) -> None:
         server = self.start()
-        self.background(server, 'echo "etap 2/5" > "$DCC_TOOLS_SHELL_JOB_PROGRESS"; sleep 1.5')
+        self.background(server, 'echo "etap 2/5" > "$DANACO_CODE_CLI_TOOLS_SHELL_JOB_PROGRESS"; python3 -c "import time; time.sleep(1.5)"')
         time.sleep(0.5)
         listing, _ = server.call(JOB, action="list")
         status, _ = server.call(JOB, action="status", job_id="job-1")
@@ -188,7 +188,7 @@ class ViewTests(unittest.TestCase):
         server = self.start()
         uri = "danaco://job/job-1/status"
         self.assertNotIn("error", server.request("resources/subscribe", {"uri": uri}))
-        self.background(server, "sleep 0.6")
+        self.background(server, "python3 -c 'import time; time.sleep(0.6)'")
         server.finish("job-1")
         for _ in range(40):
             updated = self.notifications(server, "notifications/resources/updated")
@@ -199,9 +199,9 @@ class ViewTests(unittest.TestCase):
         self.assertTrue(all(message["params"]["uri"] == uri for message in updated))
 
     def test_subscription_notifies_stall(self) -> None:
-        server = self.start(DCC_TOOLS_SHELL_JOBS_STALL_S="1")
+        server = self.start(DANACO_CODE_CLI_TOOLS_SHELL_JOBS_STALL_S="1")
         server.request("resources/subscribe", {"uri": "danaco://job/job-1/status"})
-        self.background(server, "sleep 3")
+        self.background(server, "python3 -c 'import time; time.sleep(3)'")
         server.finish("job-1")
         time.sleep(0.8)
         self.assertGreaterEqual(len(self.notifications(server, "notifications/resources/updated")), 3, "start, STALL i koniec")
@@ -236,19 +236,19 @@ class ViewTests(unittest.TestCase):
 
     def test_wait_any_result_carries_job_links(self) -> None:
         server = self.start()
-        self.background(server, "sleep 0.3")
+        self.background(server, "python3 -c 'import time; time.sleep(0.3)'")
         reply, _ = server.call(JOB, action="wait_any", wait_s=5)
         self.assertEqual(link_uris(reply), [f"danaco://job/job-1/{kind}" for kind in ("stdout", "stderr", "status")])
 
     def test_links_off_means_no_blocks(self) -> None:
-        server = self.start(DCC_TOOLS_CORE_RESULT_LINKS="0")
+        server = self.start(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS="0")
         self.background(server, "true")
         server.finish("job-1")
         reply, _ = server.call(JOB, action="status", job_id="job-1")
         self.assertEqual([block["type"] for block in blocks_of(reply)], ["text"])
 
     def test_resources_off_falls_back_to_file_links(self) -> None:
-        server = self.start(DCC_TOOLS_CORE_RESOURCES="0")
+        server = self.start(DANACO_CODE_CLI_TOOLS_CORE_RESOURCES="0")
         self.background(server, "true")
         server.finish("job-1")
         reply, _ = server.call(JOB, action="status", job_id="job-1")
@@ -257,7 +257,7 @@ class ViewTests(unittest.TestCase):
     # 8. postęp czekania w status
     def test_status_wait_reports_progress(self) -> None:
         server = self.start(**FAST)
-        self.background(server, "sleep 2")
+        self.background(server, "python3 -c 'import time; time.sleep(2)'")
         reply, before = server.call(JOB, token="w2", action="status", job_id="job-1", wait_s=3)
         self.assertRegex(text_of(reply).splitlines()[-1], r"^DONE job-1 0 ")
         found = [text for text in progress_texts(before) if re.match(r"^job-1 · czekam na zakończenie · \d\d:\d\d:\d\d$", text)]
@@ -265,10 +265,10 @@ class ViewTests(unittest.TestCase):
 
     def test_wait_for_and_output_wait_describe_what_they_wait_for(self) -> None:
         server = self.start(**FAST)
-        self.background(server, "sleep 1; echo gotowe")
+        self.background(server, "python3 -c 'import time; time.sleep(1)'; echo gotowe")
         _reply, before = server.call(JOB, token="w3", action="output", job_id="job-1", wait_for="got.we", wait_s=5)
         self.assertTrue([text for text in progress_texts(before) if text.startswith("job-1 · czekam na /got.we/ · ")], progress_texts(before))
-        self.background(server, "sleep 1")
+        self.background(server, "python3 -c 'import time; time.sleep(1)'")
         _reply, before = server.call(JOB, token="w4", action="output", job_id="job-2", wait_s=3)
         self.assertTrue([text for text in progress_texts(before) if text.startswith("job-2 · czekam na wyjście · ")], progress_texts(before))
 

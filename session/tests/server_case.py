@@ -24,9 +24,9 @@ from danaco_session import tools as session_tools
 TASKS_AVAILABLE = importlib.util.find_spec("danaco_tasks") is not None
 TASKS_REASON = "wymaga pakietu danaco_tasks (program Tasks)"
 SESSION = "sess-session"
-CONTROL_PREFIXES = ("DCC_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DCC_MAIN_AGENT_", "DANACO_CODE_CLI_MAIN_AGENT_")
-KEEP = ("DCC_TOOLS_CORE_RESULTS_DIR", "DCC_TOOLS_CORE_AUDIT_FILE", "DCC_TOOLS_CORE_CACHE_DIR", "DCC_TOOLS_TASKS_DIR",
-        "DCC_TOOLS_CORE_SCHEMA_LEVEL", "DCC_TOOLS_CORE_STRUCTURED_OUTPUT")
+CONTROL_PREFIXES = ("DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_MAIN_AGENT_", "DANACO_CODE_CLI_MAIN_AGENT_")
+KEEP = ("DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE", "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR", "DANACO_CODE_CLI_TOOLS_TASKS_DIR",
+        "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL", "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT")
 
 
 def tasks_tools():
@@ -42,9 +42,9 @@ class ServerCase(unittest.TestCase):
         self.root = Path(os.path.realpath(self.tmp.name))
         self.env = mock.patch.dict(os.environ, {
             "TMPDIR": str(self.root), "CLAUDE_CODE_SESSION_ID": SESSION, "CLAUDE_CONFIG_DIR": str(self.root / "config"),
-            "DCC_TOOLS_CORE_RESULTS_DIR": str(self.root / "results"), "DCC_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"),
-            "DCC_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"), "DCC_TOOLS_TASKS_DIR": str(self.root / "tasks"),
-            "DCC_TOOLS_CORE_SCHEMA_LEVEL": "full", "DCC_TOOLS_CORE_STRUCTURED_OUTPUT": "1"})
+            "DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR": str(self.root / "results"), "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"),
+            "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"), "DANACO_CODE_CLI_TOOLS_TASKS_DIR": str(self.root / "tasks"),
+            "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full", "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "1"})
         self.env.start()
         for name in [n for n in os.environ if n.startswith(CONTROL_PREFIXES) and n not in KEEP]:
             os.environ.pop(name)

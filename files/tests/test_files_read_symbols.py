@@ -22,7 +22,7 @@ import test_files_mcp as files_tests
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SNAPSHOT_FIXTURES = Path(__file__).resolve().parent / "snapshots" / "fixtures"
 SNAPSHOT_RESULTS = Path(__file__).resolve().parent / "snapshots" / "results"
-PROGRESS_ENV = {"DCC_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DCC_TOOLS_CORE_PROGRESS_INTERVAL_MS": "0"}
+PROGRESS_ENV = {"DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_INTERVAL_MS": "0"}
 HAVE_PDF_IMAGES = bool(ops.find_program("pdfinfo") and ops.find_program("pdftoppm"))
 
 
@@ -159,14 +159,14 @@ class PdfProgressTests(ReadCase):
 
     def test_limit_of_pages_sets_the_total(self):
         _result, notes = self.call_with_token({"file_path": self.pdf, "pdf_mode": "image"},
-                                             {**PROGRESS_ENV, "DCC_TOOLS_FILES_READ_PDF_IMAGE_PAGES": "2"})
+                                             {**PROGRESS_ENV, "DANACO_CODE_CLI_TOOLS_FILES_READ_PDF_IMAGE_PAGES": "2"})
         self.assertEqual([note["message"] for note in notes], ["renderuję stronę 1 z 2", "renderuję stronę 2 z 2"])
 
     def test_without_token_or_before_the_threshold_nothing_is_sent(self):
         self.out.clear()
         self.ok("Read", {"file_path": self.pdf, "pdf_mode": "image"})
         self.assertEqual([m for m in self.out if m.get("method") == "notifications/progress"], [])
-        _result, notes = self.call_with_token({"file_path": self.pdf, "pdf_mode": "image"}, {"DCC_TOOLS_CORE_PROGRESS_AFTER_MS": "60000"})
+        _result, notes = self.call_with_token({"file_path": self.pdf, "pdf_mode": "image"}, {"DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_AFTER_MS": "60000"})
         self.assertEqual(notes, [])
 
     def test_text_is_not_changed_by_progress(self):
@@ -250,7 +250,7 @@ class ImageTests(ReadCase):
 
     def test_describe_mode_keeps_the_source_link(self):
         path = self.put("obraz.png", files_tests.png_bytes())
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_READ_IMAGE_MODE": "describe"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_READ_IMAGE_MODE": "describe"}):
             result = self.ok("Read", {"file_path": path})
         self.assertEqual([block["type"] for block in result["content"]], ["text", "resource_link"])
 

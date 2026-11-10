@@ -16,12 +16,12 @@ from danaco_core import cache
 
 class EtagTests(unittest.TestCase):
     def test_etag_is_sha256_prefix_of_configured_length(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ETAG_LEN": "12"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN": "12"}):
             value = cache.etag("treść")
         self.assertEqual(len(value), 12)
         self.assertEqual(value, cache.etag(b"tre\xc5\x9b\xc4\x87"))
         self.assertEqual(cache.etag("a", 6), cache.etag("a")[:6])
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ETAG_LEN": "20"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN": "20"}):
             self.assertEqual(len(cache.etag("a")), 20)
 
     def test_etag_of_structure_is_deterministic(self):
@@ -37,7 +37,7 @@ class EtagTests(unittest.TestCase):
             self.assertFalse(cache.is_unchanged(empty, current))
 
     def test_invalid_etag_length_variable_falls_back(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ETAG_LEN": "abc"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN": "abc"}):
             self.assertEqual(len(cache.etag("x")), 12)
 
 

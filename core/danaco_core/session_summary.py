@@ -13,7 +13,7 @@ a kontrakt importów zabrania rdzeniowi importować moduły narzędzi, więc naz
 (`_reader`); żaden import statyczny nie łączy rdzenia z narzędziami. Brak modułu albo błąd odczytu daje sekcję pustą (zera).
 
 `refresh(reason)` ma okno 500 ms na katalog sesji: pierwsze wywołanie zapisuje od razu, kolejne w oknie łączą się w jeden zapis po jego
-upływie (wątek-timer demon); `flush()` wykonuje zapis końcowy przed wyjściem serwera. Zmienna: DCC_TOOLS_CORE_SESSION_SUMMARY (1; 0 = brak
+upływie (wątek-timer demon); `flush()` wykonuje zapis końcowy przed wyjściem serwera. Zmienna: DANACO_CODE_CLI_TOOLS_CORE_SESSION_SUMMARY (1; 0 = brak
 pliku i brak wyzwalaczy); przy DANACO_CODE_CLI_TOOLS_CORE_ENABLED=0 pliku też nie ma (jak dziennika).
 
 Obiekt (`schema_version` 1): generated_at, session, account, server, counters {calls, ok, unchanged, error, denied, limit, exited,
@@ -65,7 +65,7 @@ _WRITE_LOCK = threading.Lock()
 
 
 def enabled() -> bool:
-    return mcp_environment.core_enabled() and mcp_environment.env_get("DCC_TOOLS_CORE_SESSION_SUMMARY", "1").strip() != "0"
+    return mcp_environment.core_enabled() and mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_SESSION_SUMMARY", "1").strip() != "0"
 
 
 def set_server(name: str) -> None:
@@ -97,7 +97,7 @@ def _reader(section: str) -> ModuleType | None:
 
 
 def _setting(area: str, param: str) -> str:
-    for name in dict.fromkeys((f"DCC_TOOLS_{area}_{param}", f"DCC_TOOLS_CORE_{param}")):
+    for name in dict.fromkeys((f"DANACO_CODE_CLI_TOOLS_{area}_{param}", f"DANACO_CODE_CLI_TOOLS_CORE_{param}")):
         raw = mcp_environment.env_get(name)
         if raw and raw.strip():
             return raw.strip()

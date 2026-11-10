@@ -24,7 +24,7 @@ class SessionCase(unittest.TestCase):
     def setUp(self) -> None:
         self._temp = tempfile.TemporaryDirectory()
         self.session = self._temp.name
-        patcher = mock.patch.dict(os.environ, {"DANACO_SESSION": self.session, "DCC_TOOLS_CORE_AUDIT_FILE": os.path.join(self.session, "audit.jsonl")})
+        patcher = mock.patch.dict(os.environ, {"DANACO_SESSION": self.session, "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": os.path.join(self.session, "audit.jsonl")})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(self._temp.cleanup)

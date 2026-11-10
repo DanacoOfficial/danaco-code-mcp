@@ -74,7 +74,7 @@ class SizesViewTests(SizesCase):
         lines = self.body("SearchFile", {"pattern": "**/*.txt", "path": root, "view": "sizes", "path_style": "relative"}).split("\n")
         self.assertEqual([cells(line)[1:] for line in lines[:-1]], [["3", "a"], ["2", "b"]])
         self.assertEqual(lines[-1], "razem: 400 B w 5 plikach")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):  # min_size ma poziom full
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):  # min_size ma poziom full
             lines = self.body("SearchFile", {"pattern": "**/*", "path": root, "view": "sizes", "min_size": "100", "path_style": "relative"}).split("\n")
         self.assertEqual(lines[-1], "razem: 1,3 kB w 4 plikach")
 
@@ -145,7 +145,7 @@ class GlobProgressTests(base.FilesCase):
         request = {"jsonrpc": "2.0", "id": 9, "method": "tools/call",
                   "params": {"name": "SearchFile", "arguments": {"pattern": "**/*.txt", "path": str(self.work / "many"), "count_only": True},
                              "_meta": {"progressToken": "glob-p"}}}
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_PROGRESS_AFTER_MS": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_AFTER_MS": "0"}):
             self.out.clear()
             self.server.handle(request, sync=True)
         notices = [m for m in self.out if m.get("method") == "notifications/progress"]
@@ -167,7 +167,7 @@ class GlobProgressTests(base.FilesCase):
 
     def test_no_notification_without_token(self):
         self.put("one/a.txt", "x")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_PROGRESS_AFTER_MS": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_AFTER_MS": "0"}):
             self.body("SearchFile", {"pattern": "**/*.txt", "path": str(self.work / "one")})
         self.assertEqual([m for m in self.out if m.get("method") == "notifications/progress"], [])
 

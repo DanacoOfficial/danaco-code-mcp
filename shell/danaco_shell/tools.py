@@ -40,18 +40,26 @@ ACTIONS = ("status", "output", "stop", "list", "rerun", "purge", "wait_any", "sh
 UNTIL = ("exit", "output", "any")
 RESULT_LIMIT = core.RESULT_LIMIT
 UNLIMITED_CHARS = 1 << 30
+#: Reguła 3 sekund (taksonomia C.2): stały czas pierwszego planu Bash i PowerShell; dłuższe polecenie przechodzi w tło bez przerywania.
+FOREGROUND_S = 3
+#: Najdłuższe czekanie jednego wywołania Jobs i Monitor (`wait_s`), zgodne z regułą 3 sekund.
+WAIT_MAX_S = 3
+#: Polecenia czekające, zakazane na pierwszym planie (stały zakaz): w pozycji polecenia, także po sudo, nohup, time, env i nice.
+WAITING_COMMAND = re.compile(
+    r"(?:^|[;&|(\n`]|\$\()\s*(?:(?:sudo|nohup|time|env|nice|command|builtin|exec)\s+(?:-\S+\s+)*)*"
+    r"(?P<name>sleep|usleep|wait|watch|(?i:start-sleep)|tail\s+(?:\S+\s+)*-(?:-follow|[a-zA-Z]*[fF][a-zA-Z]*)\b|read\s+(?:\S+\s+)*-[a-zA-Z]*t)(?=\s|$|;|&|\||\))")
 STANDARD_LEVEL = "S"  # kody poziomów schematu rdzenia: S widoczne od standard, F tylko na full
 FULL_LEVEL = "F"
 STATE_PL = {"running": "działa", "done": "zakończone", "failed": "zakończone błędem", "stopped": "zatrzymane", "lost": "utracone"}
 
-NOTIFY_PARAM = "JOBS_NOTIFY"  # DCC_TOOLS_SHELL_JOBS_NOTIFY (none|error|exit, domyślnie exit); pole `notify` ma pierwszeństwo
-PROGRESS_REGEX_PARAM = "PROGRESS_REGEX"  # DCC_TOOLS_SHELL_PROGRESS_REGEX (domyślne wyrażenie z grupą 1 liczbową; puste = wyłączone)
+NOTIFY_PARAM = "JOBS_NOTIFY"  # DANACO_CODE_CLI_TOOLS_SHELL_JOBS_NOTIFY (none|error|exit, domyślnie exit); pole `notify` ma pierwszeństwo
+PROGRESS_REGEX_PARAM = "PROGRESS_REGEX"  # DANACO_CODE_CLI_TOOLS_SHELL_PROGRESS_REGEX (domyślne wyrażenie z grupą 1 liczbową; puste = wyłączone)
 _MANAGERS: dict = {}
 _MANAGERS_LOCK = threading.Lock()
 
 
 def shell_setting(param: str, call=None, default=None, kind: str = "str", choices=None):
-    """Ustawienie obszaru SHELL: pole wywołania > DCC_TOOLS_SHELL_<PARAM> > DCC_TOOLS_CORE_<PARAM> > wartość domyślna."""
+    """Ustawienie obszaru SHELL: pole wywołania > DANACO_CODE_CLI_TOOLS_SHELL_<PARAM> > DANACO_CODE_CLI_TOOLS_CORE_<PARAM> > wartość domyślna."""
     return core.setting(AREA, param, call, default, kind, choices)
 
 
@@ -182,7 +190,7 @@ def env_allowed_names() -> list[str]:
 def child_environment(extra: dict | None = None) -> dict:
     """Środowisko polecenia: `command_environment` (zestaw systemowy bez poświadczeń) + jawny dopis DANACO_SESSION, TMPDIR
     i DANACO_CODE_CLI_SESSION_ID (identyfikator sesji Code CLI; `CLAUDE_CODE_SESSION_ID` do poleceń nie przechodzi)
-    + nazwy z DCC_TOOLS_SHELL_ENV_ALLOWED (wartości z procesu serwera) + zmienne z pola `env` (zwalidowane)."""
+    + nazwy z DANACO_CODE_CLI_TOOLS_SHELL_ENV_ALLOWED (wartości z procesu serwera) + zmienne z pola `env` (zwalidowane)."""
     explicit = {"TMPDIR": os.environ.get("TMPDIR") or tempfile.gettempdir()}
     if os.environ.get("DANACO_SESSION"):
         explicit["DANACO_SESSION"] = os.environ["DANACO_SESSION"]
@@ -213,7 +221,7 @@ def env_argument(arg: dict) -> dict:
             raise core.ToolError("invalid_argument", f"Zmienna {name} niesie poświadczenie i nie może trafić do polecenia.",
                                  "Poświadczenia podaje się plikiem o prawach 0600 odczytywanym przez polecenie, nie zmienną.")
         if name not in allowed:
-            raise core.ToolError("invalid_argument", f"Zmienna {name} nie należy do listy dozwolonej (DCC_TOOLS_SHELL_ENV_ALLOWED).",
+            raise core.ToolError("invalid_argument", f"Zmienna {name} nie należy do listy dozwolonej (DANACO_CODE_CLI_TOOLS_SHELL_ENV_ALLOWED).",
                                  f"Ustaw ją w poleceniu: {name}=wartość polecenie.")
         if not isinstance(item, str) or len(item) > 4096 or "\x00" in item:
             raise core.ArgumentError(f"Wartość zmiennej {name} musi być napisem do 4096 znaków bez znaku NUL.")
@@ -333,7 +341,7 @@ class ShellRequest:
 
 
 def progress_regex_argument(arg: dict) -> str:
-    """Pole `progress_regex` (≤200 znaków, poprawne wyrażenie) albo DCC_TOOLS_SHELL_PROGRESS_REGEX; pusty napis = brak postępu w procentach.
+    """Pole `progress_regex` (≤200 znaków, poprawne wyrażenie) albo DANACO_CODE_CLI_TOOLS_SHELL_PROGRESS_REGEX; pusty napis = brak postępu w procentach.
     Wyrażenie ze zmiennej, które jest niepoprawne albo za długie, jest pomijane (wyłączone), bo zmienna nie jest argumentem wywołania."""
     source = core.text_argument(arg, "progress_regex", high=shell_jobs.PROGRESS_REGEX_MAX)
     if source:
@@ -348,7 +356,7 @@ def progress_regex_argument(arg: dict) -> str:
 
 
 def notify_argument(arg: dict) -> str:
-    """Pole `notify` (none, exit, error) albo DCC_TOOLS_SHELL_JOBS_NOTIFY (domyślnie exit); poza background=true bez skutku."""
+    """Pole `notify` (none, exit, error) albo DANACO_CODE_CLI_TOOLS_SHELL_JOBS_NOTIFY (domyślnie exit); poza background=true bez skutku."""
     explicit = core.choice_argument(arg, "notify", shell_jobs.NOTIFY_MODES, "")
     return shell_setting(NOTIFY_PARAM, explicit or None, "exit", choices=shell_jobs.NOTIFY_MODES)
 
@@ -358,21 +366,20 @@ def parse_shell_request(arg: dict, ctx: core.Context, mgr: shell_jobs.JobManager
     if "\x00" in command:
         raise core.ArgumentError("Pole command nie może zawierać znaku NUL.")
     background = core.boolean_argument(arg, "background", False) or core.boolean_argument(arg, "run_in_background", False)
+    waiting = None if background else WAITING_COMMAND.search(command)
+    if waiting:
+        name = waiting.group("name").split()[0]
+        raise core.ToolError("denied", f"Polecenie czekające `{name}` jest zakazane na pierwszym planie (reguła 3 sekund).",
+                             "Uruchom polecenie z background=true, a wynik odczytaj narzędziem Jobs albo Monitor (wait_s najwyżej 3).")
     if not background and not shell_setting("FOREGROUND", default=True, kind="bool"):
-        raise core.ToolError("disabled", "Polecenia na pierwszym planie są wyłączone (DCC_TOOLS_SHELL_FOREGROUND=0).",
+        raise core.ToolError("disabled", "Polecenia na pierwszym planie są wyłączone (DANACO_CODE_CLI_TOOLS_SHELL_FOREGROUND=0).",
                              "Dodaj background=true i odczytaj wynik narzędziem Jobs.")
+    # `timeout_s` jest limitem całego zadania w tle (0 = bez limitu); czas pierwszego planu jest stały (FOREGROUND_S).
     timeout_max = max(1, int(shell_setting("TIMEOUT_MAX_S", default=86400, kind="int")))
-    foreground_max = min(timeout_max, max(1, int(shell_setting("FOREGROUND_MAX_S", default=600, kind="int"))))
-    timeout_default = min(foreground_max, max(1, int(shell_setting("TIMEOUT_DEFAULT_S", default=120, kind="int"))))
     if arg.get("timeout") is not None and arg.get("timeout_s") is None:
-        milliseconds = core.integer_argument(arg, "timeout", timeout_default * 1000, 1, timeout_max * 1000)
+        milliseconds = core.integer_argument(arg, "timeout", 0, 1, timeout_max * 1000)
         arg = dict(arg, timeout_s=max(1, math.ceil(milliseconds / 1000)))
-    if arg.get("timeout_s") is not None:
-        timeout_s = core.integer_argument(arg, "timeout_s", timeout_default, 1, timeout_max)
-        if not background:
-            timeout_s = min(timeout_s, foreground_max)
-    else:
-        timeout_s = 0 if background else timeout_default
+    timeout_s = core.integer_argument(arg, "timeout_s", 0, 1, timeout_max) if arg.get("timeout_s") is not None else 0
     shell = core.text_argument(arg, "shell", high=32) or shell_session.DEFAULT_NAME
     if not shell_session.NAME_RE.fullmatch(shell):
         raise core.ArgumentError("Pole shell musi mieć postać [A-Za-z0-9_-]{1,32}.")
@@ -604,9 +611,11 @@ def handed_off_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
     """Polecenie przekroczyło czas pierwszego planu: działa dalej jako zadanie w tle; wynik niesie dotychczasowe wyjście i wskazówki."""
     out = shell_jobs.compose_output(job.stdout_path, job.stderr_path, job.merge_stderr,
                                     dataclasses.replace(request.options, mode="tail", limit=min(request.options.limit, 1500)), final=False)
-    line = f"BG {job.job_id} po {request.timeout_s}s"
-    hint = (f"Polecenie trwa dłużej niż {request.timeout_s} s i działa dalej w tle jako {job.job_id} (bez przerywania). "
-            f"Wynik: Jobs action=status job_id={job.job_id} wait_s=120 albo Monitor job_id={job.job_id}; zatrzymanie: Jobs action=stop.")
+    line = f"BG {job.job_id} po {FOREGROUND_S}s"
+    limit = f" Limit całego zadania: {request.timeout_s} s." if request.timeout_s else ""
+    hint = (f"Polecenie trwa dłużej niż {FOREGROUND_S} s i działa dalej w tle jako {job.job_id} (bez przerywania).{limit} "
+            f"Wynik: Jobs action=status job_id={job.job_id} albo Monitor job_id={job.job_id} (wait_s najwyżej {WAIT_MAX_S}); "
+            "zatrzymanie: Jobs action=stop.")
     if tool == "Bash":
         hint += " Następne polecenie Bash dostanie nową powłokę odtworzoną z migawki stanu sprzed tego polecenia."
     running = len(mgr.running_background())
@@ -617,11 +626,27 @@ def handed_off_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
     data = {"jobId": job.job_id, "state": "running", "background": True, "cwd": request.cwd, "stdoutPath": job.stdout_path,
             "stderrPath": job.stderr_path, "truncated": out.truncated, "timedOut": False, "shell": request.shell}
     result = core.ToolResult(data=data, text=text, confirm={"quiet": line, "compact": line + "\n" + hint}, status="running",
-                             digest=f"Polecenie przeniesione w tło jako {job.job_id} po {request.timeout_s} s", target=request.command,
+                             digest=f"Polecenie przeniesione w tło jako {job.job_id} po {FOREGROUND_S} s", target=request.command,
                              ref=job.job_id, allow_save=False)
     background_links(result, job)
-    emit_process(job, tool, "running", f"w tle po {request.timeout_s} s")
+    emit_process(job, tool, "running", f"w tle po {FOREGROUND_S} s")
     return result
+
+
+def enforce_job_limit(mgr: shell_jobs.JobManager, job: shell_jobs.Job, timeout_s: int, started: float) -> None:
+    """Limit całego zadania (`timeout_s`) dla polecenia trwałej powłoki przekazanego w tło: po upływie czasu zadanie jest zatrzymywane."""
+    if timeout_s <= 0:
+        return
+
+    def stop_when_due() -> None:
+        if not job.finished:
+            mgr.refresh(job)
+            if not job.finished:
+                mgr.stop(job, "TERM", 3)
+
+    timer = threading.Timer(max(0.0, timeout_s - (time.monotonic() - started)), stop_when_due)
+    timer.daemon = True
+    timer.start()
 
 
 def ticker_label(request: ShellRequest) -> str:
@@ -654,7 +679,7 @@ def missing_result(code: int, job: shell_jobs.Job) -> dict:
 
 
 def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.ToolResult:
-    """Polecenie pierwszego planu w trwałej powłoce `request.shell`; po `timeout_s` zostaje w tle jako zadanie Jobs."""
+    """Polecenie pierwszego planu w trwałej powłoce `request.shell`; po FOREGROUND_S zostaje w tle jako zadanie Jobs."""
     pool = session_pool(mgr)
     notes: list[str] = []
     if request.restart:
@@ -671,11 +696,11 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
         if reason == "restored":
             notes.append(f"nowa powłoka {request.shell} odtworzona z migawki stanu (poprzednia zakończyła pracę albo działa w tle)")
         try:
-            shell.acquire(min(30.0, float(request.timeout_s)))
+            shell.acquire(float(FOREGROUND_S))
         except shell_session.SessionBusy as error:
             busy = str(error) or "inne polecenie"
             raise core.ToolError("limit", f"Powłoka {request.shell} wykonuje {busy}.",
-                                 f"Poczekaj (Jobs action=status job_id={busy} wait_s=60), użyj innej powłoki (shell=\"druga\") "
+                                 f"Sprawdź stan (Jobs action=status job_id={busy}), użyj innej powłoki (shell=\"druga\") "
                                  "albo uruchom polecenie z background=true.") from None
         if not shell.detached and shell.alive():
             break
@@ -716,8 +741,8 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
     emit_process(job, "Bash", "running")
     started, memory = time.monotonic(), {}
     label = ticker_label(request)
-    with mcp_notify.ticker(lambda: progress_message(job, label, started, memory), total=request.timeout_s):
-        done = wait_unless_cancelled(finished.wait, request.timeout_s)
+    with mcp_notify.ticker(lambda: progress_message(job, label, started, memory), total=FOREGROUND_S):
+        done = wait_unless_cancelled(finished.wait, FOREGROUND_S)
     if done is None:
         return cancelled_result(mgr, job, request, "Bash")
     if not done:
@@ -725,6 +750,7 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
             if not finished.is_set():
                 shell.detach()
                 mgr.detach_external(job)
+                enforce_job_limit(mgr, job, request.timeout_s, started)
                 return handed_off_result(mgr, job, request, "Bash")
     mgr.refresh(job)
     if ended:
@@ -760,12 +786,12 @@ def cancelled_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: S
 
 
 def foreground_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: ShellRequest, tool: str = "PowerShell") -> core.ToolResult:
-    """Polecenie pierwszego planu w osobnym procesie (PowerShell): czeka do `timeout_s`, potem zostawia zadanie w tle."""
+    """Polecenie pierwszego planu w osobnym procesie (PowerShell): czeka FOREGROUND_S, potem zostawia zadanie w tle."""
     started, memory = time.monotonic(), {}
     label = ticker_label(request)
     emit_process(job, tool, "running")
-    with mcp_notify.ticker(lambda: progress_message(job, label, started, memory), total=request.timeout_s):
-        done = wait_unless_cancelled(lambda step: mgr.wait_done(job, step).finished, request.timeout_s)
+    with mcp_notify.ticker(lambda: progress_message(job, label, started, memory), total=FOREGROUND_S):
+        done = wait_unless_cancelled(lambda step: mgr.wait_done(job, step).finished, FOREGROUND_S)
     if done is None:
         return cancelled_result(mgr, job, request, tool)
     if not job.finished:
@@ -831,7 +857,7 @@ def tool_powershell(arg: dict, ctx: core.Context) -> core.ToolResult:
     request.label = label if label.startswith("pwsh") else f"pwsh: {label}"
     try:
         job = mgr.start(request.command, cwd=request.cwd, env=child_environment(request.extra_env),
-                        timeout_s=request.timeout_s if request.background else 0, stdin_text=request.stdin_text,
+                        timeout_s=request.timeout_s, stdin_text=request.stdin_text,
                         stdin_file=request.stdin_file or None, merge_stderr=request.merge_stderr, label=request.label, limits=request.limits,
                         background=request.background, track_cwd=False, extra_env=request.extra_env, progress_regex=request.progress_regex,
                         notify=request.notify, argv=[binary, *POWERSHELL_ARGV])
@@ -899,8 +925,9 @@ def digest_for_job(job: shell_jobs.Job) -> str:
 
 
 def wait_ceiling() -> int:
-    """Najdłuższe czekanie jednego wywołania w sekundach: DCC_TOOLS_SHELL_JOBS_WAIT_MAX_S, domyślnie 120."""
-    return max(0, int(shell_setting("JOBS_WAIT_MAX_S", default=120, kind="int")))
+    """Najdłuższe czekanie jednego wywołania w sekundach: WAIT_MAX_S (reguła 3 sekund); zmienna
+    DANACO_CODE_CLI_TOOLS_SHELL_JOBS_WAIT_MAX_S może je wyłącznie skrócić."""
+    return max(0, min(WAIT_MAX_S, int(shell_setting("JOBS_WAIT_MAX_S", default=WAIT_MAX_S, kind="int"))))
 
 
 def wait_message(job: shell_jobs.Job, pattern, until: str, started: float) -> str:
@@ -972,7 +999,7 @@ def rerun_arguments(job: shell_jobs.Job) -> dict:
     """Pola nowego wywołania `Bash` odpowiadającego zapisanemu zadaniu (to samo polecenie, katalog, wejście, limity)."""
     arg: dict = {"command": job.command, "background": True, "cwd": job.cwd, "merge_stderr": job.merge_stderr, "label": job.label,
                  "env": dict(job.extra_env), **{key: value for key, value in job.limits.items() if value}}
-    if job.timeout_s and not job.handed_off:  # czas zadania przekazanego w tło to czas pierwszego planu, a nie limit zadania
+    if job.timeout_s:  # limit całego zadania (reguła 3 sekund: czas pierwszego planu nie jest zapisywany w zadaniu)
         arg["timeout_s"] = job.timeout_s
     if job.stdin_path:
         arg["stdin_file"] = job.stdin_path
@@ -1128,25 +1155,26 @@ SHELL_TEXT = """Wykonuje polecenie w trwałej sesji bash: katalog roboczy, zmien
 # Instrukcje
 - Sesja bash trwa między wywołaniami: cd, export, source .venv/bin/activate, funkcje i aliasy działają w następnych poleceniach. Nazwana sesja (shell) daje niezależną powłokę; restart=true uruchamia sesję od nowa.
 - cwd lub env uruchamia polecenie jednorazowo w podpowłoce (stan sesji bez zmian).
-- Pierwszy plan trwa do timeout_s (domyślnie 120 s, najwyżej 600 s; timeout w ms jest równoważny). Dłuższe polecenie NIE jest przerywane: działa dalej w tle jako job-N, wynik zaczyna się od BG i wskazuje Jobs oraz Monitor; sesja zostaje odtworzona z migawki stanu sprzed polecenia.
+- Pierwszy plan trwa najwyżej 3 s; dłuższe polecenie działa dalej w tle jako job-N (wynik BG, dalej Jobs albo Monitor), a sesja wraca do migawki stanu.
+- timeout_s (timeout w ms) to limit całego zadania w tle, domyślnie brak. sleep, wait, watch, tail -f i read -t są zakazane na pierwszym planie.
 - background=true (albo run_in_background=true) od razu uruchamia polecenie w tle ze stanem sesji (zmienne, funkcje, katalog); zmiany stanu z tła nie wracają do sesji.
-- Pełne wyjście leży w plikach stdoutPath i stderrPath; wynik zawiera początek i koniec wyjścia. Kod różny od 0 jest zgłaszany pierwszym wierszem: EXIT, SIG, LOST albo TIMEOUT.
+- Pełne wyjście leży w stdoutPath i stderrPath; kod różny od 0 zgłasza pierwszy wiersz EXIT, SIG, LOST albo TIMEOUT.
 - exit, błąd przy set -e albo nieustawiona zmienna przy set -u kończą powłokę sesji; następne wywołanie dostaje nową powłokę z migawki stanu.
 - progress_regex (grupa 1 liczbowa, przykład: (\\d+)%) dodaje procent do powiadomień postępu; notify (exit, error, none) filtruje powiadomienie o końcu zadania w tle.
 
 NIE należy używać do programów katalogu Danaco z plikami wejściowymi i wyjściowymi; służy do tego ProgramsRun. NIE należy używać do czytania, szukania i edycji plików; służą do tego Read, SearchFile, SearchContent i Edit. NIE należy wpisywać poświadczeń w poleceniu ani w env. NIGDY nie należy uruchamiać poleceń interaktywnych, które czekają na terminal.
 
-Przykład: command „cd /ścieżka/projektu && source .venv/bin/activate”, potem command „pytest -q”, timeout_s 600; w tle: command „make build”, background true."""
+Przykład: command „cd /ścieżka/projektu && source .venv/bin/activate”, potem command „pytest -q” (po 3 s przechodzi w tło); w tle: command „make build”, background true, timeout_s 1800."""
 
 SHELL_JOB_TEXT = """Obsługuje zadania w tle z Bash i PowerShell (także polecenia przeniesione w tło po timeout): stan, wyjście przyrostowe, zatrzymanie, ponowienie, usunięcie zakończonych i stan sesji powłok.
 
 # Instrukcje
 - Bez job_id status i output dotyczą ostatniego job w tle; stop i rerun wymagają job_id.
 - output zwraca nowe wyjście od cursor (pole next_cursor danych strukturalnych) albo od bajtu since.
-- wait_s czeka najwyżej DCC_TOOLS_SHELL_JOBS_WAIT_MAX_S (120 s) na koniec job lub nowe wyjście.
+- wait_s czeka najwyżej 3 s na koniec job lub nowe wyjście (reguła 3 sekund); dłuższe oczekiwanie wymaga kolejnego wywołania.
 - stop wysyła signal do grupy procesów, a po grace_s sekundach KILL; rerun uruchamia to samo polecenie jako nowy job.
 - Stan to wiersz: RUN, DONE, FAIL, STOP albo STALL (brak wyjścia dłużej niż 300 s), job_id, kod wyjścia i wiek w sekundach.
-- Zakończone job są usuwane po DCC_TOOLS_SHELL_JOBS_KEEP_DAYS dobach (domyślnie 2).
+- Zakończone job są usuwane po DANACO_CODE_CLI_TOOLS_SHELL_JOBS_KEEP_DAYS dobach (domyślnie 2).
 - wait_any czeka do wait_s na zakończenie dowolnego job w tle i zwraca jego stan jak status; po upływie czasu zwraca OK 0 i wiersz „w toku”.
 - progress_regex (grupa 1 liczbowa, przykład: (\\d+)%) dopisuje do wiersza stanu procent postępu.
 - shells zwraca trwałe sesje bash: nazwa, PID, katalog, zajętość i bieżące zadanie.
@@ -1155,16 +1183,16 @@ SHELL_JOB_TEXT = """Obsługuje zadania w tle z Bash i PowerShell (także polecen
 
 NIE należy używać do uruchamiania nowych poleceń; służy do tego Bash. NIE należy odpytywać job w pętli bez wait_s. NIE należy stosować rerun do poleceń nieidempotentnych (wdrożenie, zapis do bazy, wysyłka) bez potwierdzenia.
 
-Przykład: action output, job_id „job-3”, cursor z poprzedniego wyniku, wait_s 60."""
+Przykład: action output, job_id „job-3”, cursor z poprzedniego wyniku, wait_s 3."""
 
 SHELL_PROPERTIES = {
     "command": {"type": "string", "minLength": 1, "maxLength": 100000,
                 "description": "Polecenie bash do wykonania. Domyślnie brak (wymagany)."},
     "cwd": {"type": "string", "description": "Katalog jednorazowego wykonania w podpowłoce (stan sesji bez zmian). Domyślnie katalog sesji bash."},
     "timeout_s": {"type": "integer", "minimum": 1, "maximum": 86400,
-                  "description": "Czas pierwszego planu w sekundach (najwyżej 600); dłuższe polecenie przechodzi w tło bez przerywania. Z background=true: limit całkowity, po nim kod 124. Domyślnie 120."},
+                  "description": "Limit całego zadania w tle w sekundach; po nim zadanie jest zatrzymywane. Pierwszy plan trwa zawsze najwyżej 3 s. Domyślnie bez limitu."},
     "timeout": {"type": "integer", "minimum": 1, "maximum": 86400000,
-                "description": "Czas pierwszego planu w milisekundach (równoważnik timeout_s). Domyślnie 120000."},
+                "description": "Limit całego zadania w tle w milisekundach (równoważnik timeout_s). Domyślnie bez limitu."},
     "background": {"type": "boolean", "default": False,
                    "description": "Uruchamia polecenie jako job w tle ze stanem sesji i od razu zwraca jobId. Domyślnie false."},
     "run_in_background": {"type": "boolean", "default": False, "description": "Równoważnik background. Domyślnie false."},
@@ -1200,10 +1228,10 @@ SHELL_PROPERTIES = {
     "nice": {"type": "integer", "minimum": 0, "maximum": 19, "description": "Obniżenie priorytetu polecenia (nice), 0–19; na pierwszym planie w podpowłoce (stan sesji bez zmian). Domyślnie 0."},
     "progress_regex": {"type": "string", "maxLength": shell_jobs.PROGRESS_REGEX_MAX,
                        "description": "Wyrażenie regularne z grupą 1 liczbową, przykład: (\\d+)%; ostatnie trafienie w wyjściu daje procent postępu "
-                                      "w powiadomieniu postępu i w wierszu stanu zadania. Domyślnie wartość DCC_TOOLS_SHELL_PROGRESS_REGEX (pusta = wyłączone)."},
+                                      "w powiadomieniu postępu i w wierszu stanu zadania. Domyślnie wartość DANACO_CODE_CLI_TOOLS_SHELL_PROGRESS_REGEX (pusta = wyłączone)."},
     "notify": {"type": "string", "enum": list(shell_jobs.NOTIFY_MODES),
                "description": "Z background=true: powiadomienie dziennika do klienta po zakończeniu zadania: exit (zawsze), error (tylko kod "
-                              "wyjścia różny od zera) albo none. Domyślnie wartość DCC_TOOLS_SHELL_JOBS_NOTIFY (exit)."},
+                              "wyjścia różny od zera) albo none. Domyślnie wartość DANACO_CODE_CLI_TOOLS_SHELL_JOBS_NOTIFY (exit)."},
 }
 SHELL_LEVELS = {k: STANDARD_LEVEL for k in ("output", "output_filter", "filter_context", "dedupe_lines", "quiet_on_success", "label",
                                             "progress_regex", "notify", "shell", "restart")}
@@ -1224,8 +1252,8 @@ SHELL_JOB_PROPERTIES = {
                "description": "Identyfikator job w formacie job-N. Domyślnie ostatni job w tle; stop i rerun wymagają wartości."},
     "since": {"type": "integer", "minimum": 0,
               "description": "Bajt, od którego czytać oba strumienie wyjścia; przy czytaniu przyrostowym służy cursor. Domyślnie 0."},
-    "wait_s": {"type": "integer", "minimum": 0, "maximum": 120,
-               "description": "Sekundy oczekiwania na zdarzenie. Domyślnie 0; z wait_for lub until 120."},
+    "wait_s": {"type": "integer", "minimum": 0, "maximum": 3,
+               "description": "Sekundy oczekiwania na zdarzenie, najwyżej 3 (reguła 3 sekund). Domyślnie 0; z wait_for lub until 3."},
     "max_output_chars": {"type": "integer", "minimum": 0, "maximum": 10000,
                          "description": "Najwyższa liczba znaków wyjścia w wyniku. Domyślnie 4000."},
     "wait_for": {"type": "string", "maxLength": 500,
@@ -1249,7 +1277,7 @@ SHELL_JOB_PROPERTIES = {
     "progress_regex": {"type": "string", "maxLength": shell_jobs.PROGRESS_REGEX_MAX,
                        "description": "Dla status i output: wyrażenie regularne z grupą 1 liczbową, przykład: (\\d+)%; ostatnie trafienie w wyjściu "
                                       "zadania daje procent na końcu wiersza stanu i w powiadomieniu postępu. Domyślnie wartość zapisana przy "
-                                      "starcie zadania albo DCC_TOOLS_SHELL_PROGRESS_REGEX (bez dopisku w wierszu stanu)."},
+                                      "starcie zadania albo DANACO_CODE_CLI_TOOLS_SHELL_PROGRESS_REGEX (bez dopisku w wierszu stanu)."},
 }
 SHELL_JOB_LEVELS = {k: STANDARD_LEVEL for k in ("wait_for", "until", "output", "output_filter", "filter_context", "dedupe_lines",
                                                 "signal", "grace_s", "progress_regex")}
@@ -1266,7 +1294,8 @@ POWERSHELL_TEXT = """Wykonuje polecenie PowerShell (pwsh) na hoście sesji z tym
 
 # Instrukcje
 - Każde wywołanie to osobny proces pwsh -NoProfile -NonInteractive; stan nie przechodzi między wywołaniami.
-- Pierwszy plan trwa do timeout_s (domyślnie 120 s, najwyżej 600 s); dłuższe polecenie działa dalej w tle jako job-N (Jobs, Monitor).
+- Pierwszy plan trwa najwyżej 3 s; dłuższe polecenie działa dalej w tle jako job-N (Jobs, Monitor). timeout_s jest limitem całego zadania w tle.
+- Polecenia czekające (Start-Sleep, sleep, wait) są zakazane na pierwszym planie; uruchamia się je z background=true.
 - Katalog roboczy: cwd albo bieżący katalog sesji bash.
 
 NIE należy używać do poleceń w maszynie Windows; służy do tego VmWindowsExec. NIE należy używać do poleceń bash; służy do tego Bash.

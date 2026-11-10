@@ -23,7 +23,7 @@ class PreviewCase(base.FilesCase):
         super().setUp()
         self.session_dir = self.root / "session"
         self.session_dir.mkdir()
-        patch = mock.patch.dict(os.environ, {"DANACO_SESSION": str(self.session_dir), "DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"})
+        patch = mock.patch.dict(os.environ, {"DANACO_SESSION": str(self.session_dir), "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"})
         patch.start()
         self.addCleanup(patch.stop)
         tools = {**read_tools.tool_specs(), **write_tools.tool_specs()}

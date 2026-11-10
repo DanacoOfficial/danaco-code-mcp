@@ -12,6 +12,7 @@ TESTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TESTS))
 
 import test_shell_mcp as base  # noqa: E402
+from danaco_shell import monitor as shell_monitor  # noqa: E402
 
 CURSOR_LINE = re.compile(r"\ncursor: (\S+)$")
 
@@ -27,7 +28,7 @@ class MonitorTests(base.ShellCase):
 
     def test_job_id_returns_lines_and_the_end_event(self):
         job_id = self.background("echo jeden; echo dwa; echo błąd >&2")
-        result = self.monitor(job_id=job_id, wait_s=15, until="exit")
+        result = self.monitor(job_id=job_id, wait_s=3, until="exit")
         header = self.text(result).split("\n")[0]
         self.assertEqual(header, "MONITOR 3L 1E w toku: brak")
         body = self.body(result)
@@ -39,17 +40,17 @@ class MonitorTests(base.ShellCase):
 
     def test_failed_job_reports_fail_event_with_code(self):
         job_id = self.background("echo x; exit 4", label="padnie")
-        body = self.body(self.monitor(job_id=job_id, wait_s=15, until="exit"))
+        body = self.body(self.monitor(job_id=job_id, wait_s=3, until="exit"))
         self.assertRegex(body[0], rf'^FAIL {job_id} 4 \d+s · padnie$')
 
     def test_without_job_id_all_running_jobs_are_watched(self):
-        first = self.background("sleep 1; echo pierwsze; sleep 30")
-        second = self.background("sleep 1; echo drugie; sleep 30")
+        first = self.background("python3 -c 'import time; time.sleep(1)'; echo pierwsze; python3 -c 'import time; time.sleep(30)'")
+        second = self.background("python3 -c 'import time; time.sleep(1)'; echo drugie; python3 -c 'import time; time.sleep(30)'")
         lines: list[str] = []
         end = time.time() + 20
         cursor = ""
         while time.time() < end and len(lines) < 2:
-            result = self.monitor(wait_s=5, **({"cursor": cursor} if cursor else {}))
+            result = self.monitor(wait_s=3, **({"cursor": cursor} if cursor else {}))
             lines += [line for line in self.body(result) if " | " in line]
             cursor = result["structuredContent"]["next_cursor"]
         self.assertEqual(sorted(lines), sorted([f"{first} | pierwsze", f"{second} | drugie"]))
@@ -58,7 +59,7 @@ class MonitorTests(base.ShellCase):
 
     def test_pattern_filters_lines_but_not_end_events(self):
         job_id = self.background("echo szum; echo WAZNE jeden; echo szum; echo WAZNE dwa")
-        result = self.monitor(job_id=job_id, pattern="WAZNE", wait_s=15, until="exit")
+        result = self.monitor(job_id=job_id, pattern="WAZNE", wait_s=3, until="exit")
         body = self.body(result)
         self.assertRegex(body[0], rf"^DONE {job_id} 0 ")
         self.assertEqual(body[1:], [f"{job_id} | WAZNE jeden", f"{job_id} | WAZNE dwa"])
@@ -73,13 +74,13 @@ class MonitorTests(base.ShellCase):
                 self.assertRegex(self.text(result), rf"^ERR {code}: ")
 
     def test_cursor_returns_only_new_lines_and_reports_the_end_once(self):
-        job_id = self.background("echo a; echo b; sleep 1.5; echo c; sleep 1.5; echo d")
-        first = self.monitor(job_id=job_id, pattern="^b$", wait_s=15)
+        job_id = self.background("echo a; echo b; python3 -c 'import time; time.sleep(1)'; echo c; python3 -c 'import time; time.sleep(1)'; echo d")
+        first = self.monitor(job_id=job_id, pattern="^b$", wait_s=3)
         self.assertEqual(self.body(first), [f"{job_id} | b"])
         cursor = first["structuredContent"]["next_cursor"]
-        second = self.monitor(job_id=job_id, cursor=cursor, wait_s=15)
+        second = self.monitor(job_id=job_id, cursor=cursor, wait_s=3)
         self.assertEqual(self.body(second), [f"{job_id} | c"])
-        third = self.monitor(job_id=job_id, cursor=second["structuredContent"]["next_cursor"], wait_s=15, until="exit")
+        third = self.monitor(job_id=job_id, cursor=second["structuredContent"]["next_cursor"], wait_s=3, until="exit")
         body = self.body(third)
         self.assertEqual([line for line in body if " | " in line], [f"{job_id} | d"])
         self.assertEqual(len([line for line in body if line.startswith("DONE ")]), 1)
@@ -88,18 +89,18 @@ class MonitorTests(base.ShellCase):
         self.assertEqual(self.text(again).split("\n")[0], "MONITOR 0L 0E w toku: brak")
 
     def test_until_exit_waits_for_the_end_and_until_match_returns_on_first_line(self):
-        job_id = self.background("sleep 1; echo początek; sleep 2; echo koniec")
+        job_id = self.background("python3 -c 'import time; time.sleep(1)'; echo początek; python3 -c 'import time; time.sleep(2)'; echo koniec")
         started = time.monotonic()
-        early = self.monitor(job_id=job_id, wait_s=20, until="match")
+        early = self.monitor(job_id=job_id, wait_s=3, until="match")
         self.assertLess(time.monotonic() - started, 3.0)
         self.assertEqual(self.body(early), [f"{job_id} | początek"])
         self.assertEqual(early["structuredContent"]["running"], [job_id])
-        late = self.monitor(job_id=job_id, cursor=early["structuredContent"]["next_cursor"], wait_s=20, until="exit")
+        late = self.monitor(job_id=job_id, cursor=early["structuredContent"]["next_cursor"], wait_s=3, until="exit")
         self.assertIn(f"{job_id} | koniec", self.body(late))
         self.assertEqual(late["structuredContent"]["running"], [])
 
     def test_until_timeout_waits_the_full_time_and_collects_everything(self):
-        job_id = self.background("echo szybko; sleep 30")
+        job_id = self.background("echo szybko; python3 -c 'import time; time.sleep(30)'")
         started = time.monotonic()
         result = self.monitor(job_id=job_id, wait_s=2, until="timeout")
         self.assertGreaterEqual(time.monotonic() - started, 1.8)
@@ -108,21 +109,37 @@ class MonitorTests(base.ShellCase):
 
     def test_max_lines_keeps_the_last_lines(self):
         job_id = self.background("seq 1 20")
-        result = self.monitor(job_id=job_id, wait_s=15, until="exit", max_lines=3)
+        result = self.monitor(job_id=job_id, wait_s=3, until="exit", max_lines=3)
         self.assertEqual([line for line in self.body(result) if " | " in line], [f"{job_id} | 18", f"{job_id} | 19", f"{job_id} | 20"])
 
     def test_foreground_command_moved_to_background_is_watched(self):
-        moved = self.run_shell("echo przed; sleep 2; echo po", timeout_s=1)
+        # reguła 3 sekund: polecenie dłuższe niż 3 s przechodzi w tło bez timeout_s; Monitor (wait_s najwyżej 3) czeka pętlą z kursorem
+        moved = self.run_shell("echo przed; python3 -c 'import time; time.sleep(4)'; echo po")
+        self.assertRegex(self.text(moved), r"^BG job-\d+ po 3s\n")
         job_id = moved["structuredContent"]["jobId"]
-        result = self.monitor(job_id=job_id, wait_s=20, until="exit")
-        lines = [line for line in self.body(result) if " | " in line]
+        lines: list[str] = []
+        cursor = ""
+        for _ in range(5):
+            result = self.monitor(job_id=job_id, wait_s=3, until="exit", **({"cursor": cursor} if cursor else {}))
+            lines += [line for line in self.body(result) if " | " in line]
+            cursor = result["structuredContent"]["next_cursor"]
+            if not result["structuredContent"]["running"]:
+                break
         self.assertEqual(lines, [f"{job_id} | przed", f"{job_id} | po"])
+
+    def test_monitor_refuses_wait_over_three_seconds(self):
+        # wait_s w Monitor najwyżej 3 s (schemat maximum 3); większa wartość jest odrzucana
+        job_id = self.background("true")
+        result = self.monitor(job_id=job_id, wait_s=4)
+        self.assertTrue(result["isError"])
+        self.assertRegex(self.text(result), r"^ERR invalid_argument: ")
+        self.assertEqual(shell_monitor.PROPERTIES["wait_s"]["maximum"], 3)
 
     def test_monitor_text_passes_the_clean_output_lint(self):
         job_id = self.background("echo a; echo b")
         for fmt in ("text", "compact"):
             for verbosity in ("normal", "quiet"):
-                result = self.monitor(job_id=job_id, wait_s=10, until="exit", format=fmt, verbosity=verbosity)
+                result = self.monitor(job_id=job_id, wait_s=3, until="exit", format=fmt, verbosity=verbosity)
                 with self.subTest(fmt=fmt, verbosity=verbosity):
                     self.assertFalse(result["isError"], self.text(result))
                     self.assertTrue(self.text(result).startswith("MONITOR "))
@@ -131,7 +148,7 @@ class MonitorTests(base.ShellCase):
 @unittest.skipUnless(base.shell.powershell_binary(), "brak pwsh na hoście")
 class PowerShellTests(base.ShellCase):
     def pwsh(self, command: str, **arguments) -> dict:
-        return self.call("PowerShell", dict(arguments, command=command, timeout_s=arguments.pop("timeout_s", 60)))
+        return self.call("PowerShell", dict(arguments, command=command))
 
     def test_foreground_returns_the_output(self):
         result = self.pwsh("Write-Output (2+3)")
@@ -157,17 +174,27 @@ class PowerShellTests(base.ShellCase):
         result = self.pwsh("Write-Output tlo", background=True)
         job_id = result["structuredContent"]["jobId"]
         self.assertEqual(self.text(result), f"JOB {job_id}")
-        out = self.text(self.job(action="output", job_id=job_id, wait_s=30, until="exit"))
+        out = self.text(self.job(action="output", job_id=job_id, wait_s=3, until="exit"))
         self.assertRegex(out, rf"^DONE {job_id} 0 \d+s\ntlo$")
         self.assertRegex(self.text(self.job(action="list")), rf"^DONE {job_id} 0 \d+s pwsh")
 
     def test_foreground_timeout_moves_the_command_to_the_background(self):
-        result = self.pwsh("Start-Sleep -Seconds 4; Write-Output gotowe", timeout_s=1)
-        self.assertFalse(result["isError"])
-        self.assertRegex(self.text(result), r"^BG job-\d+ po 1s\n")
+        # reguła 3 sekund: PowerShell czeka na pierwszym planie 3 s, potem polecenie działa dalej w tle (Start-Sleep jest zakazany na pierwszym planie)
+        result = self.pwsh('python3 -c "import time; time.sleep(4)"; Write-Output gotowe')
+        self.assertFalse(result["isError"], self.text(result))
+        self.assertRegex(self.text(result), r"^BG job-\d+ po 3s\n")
         job_id = result["structuredContent"]["jobId"]
-        out = self.text(self.job(action="output", job_id=job_id, wait_s=30, until="exit"))
+        out = ""
+        for _ in range(5):  # wait_s w Jobs jest ucinane do 3 s, więc czeka pętla wywołań
+            out = self.text(self.job(action="output", job_id=job_id, wait_s=3, until="exit"))
+            if not out.startswith("RUN"):
+                break
         self.assertRegex(out, rf"^DONE {job_id} 0 \d+s\ngotowe$")
+
+    def test_waiting_command_is_refused_on_the_foreground(self):
+        refused = self.pwsh("Start-Sleep -Seconds 1")
+        self.assertTrue(refused["isError"])
+        self.assertIn("zakazane na pierwszym planie", self.text(refused))
 
 
 if __name__ == "__main__":

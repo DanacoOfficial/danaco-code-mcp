@@ -1,6 +1,6 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Narzędzie VmCatalog: tekst wykazu, bloki `resource_link` (wykaz maszyn `danaco://programs/vms`, skill puli, skill wspólny i `vms.json`),
-wyłączenie odnośników zmienną `DCC_TOOLS_CORE_RESULT_LINKS` oraz zasób wykazu maszyn. Serwer Danaco w osobnym procesie na katalogu próbnym."""
+wyłączenie odnośników zmienną `DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS` oraz zasób wykazu maszyn. Serwer Danaco w osobnym procesie na katalogu próbnym."""
 from __future__ import annotations
 
 import json
@@ -92,11 +92,11 @@ class VmCatalogLinkTests(unittest.TestCase):
         self.assertEqual(len(uris), len(set(uris)), "skill wspólny trzech pul występuje raz")
 
     def test_resources_disabled_use_file_links(self):
-        reply = self.call(self.start(DCC_TOOLS_CORE_RESOURCES="0"), {"pool": "linux", "include_skill": False})
+        reply = self.call(self.start(DANACO_CODE_CLI_TOOLS_CORE_RESOURCES="0"), {"pool": "linux", "include_skill": False})
         self.assertEqual([b["uri"] for b in links_of(reply)], [
             (self.catalog / "skills" / "linux-machine" / "SKILL.md").as_uri(),
             (self.catalog / "skills" / "common-machines" / "SKILL.md").as_uri(), (self.catalog / "vms.json").as_uri()])
-        self.assertEqual(links_of(self.call(self.start(DCC_TOOLS_CORE_RESOURCES="0"), {})), [])
+        self.assertEqual(links_of(self.call(self.start(DANACO_CODE_CLI_TOOLS_CORE_RESOURCES="0"), {})), [])
 
     def test_skill_outside_assignment_gives_file_link(self):
         (self.root / "assignment.json").write_text(json.dumps({"categories": ["nic"], "all": False}), encoding="utf-8")
@@ -106,7 +106,7 @@ class VmCatalogLinkTests(unittest.TestCase):
     def test_result_links_off_keeps_text_and_adds_no_blocks(self):
         for arguments in ({}, {"pool": "linux", "include_skill": False}, {"pool": "design-studio"}):
             on = self.call(self.start(), arguments)
-            off = self.call(self.start(DCC_TOOLS_CORE_RESULT_LINKS="0"), arguments)
+            off = self.call(self.start(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS="0"), arguments)
             self.assertEqual(links_of(off), [])
             self.assertEqual([b["type"] for b in off["result"]["content"]], ["text"])
             self.assertEqual(off["result"]["content"][0], on["result"]["content"][0])

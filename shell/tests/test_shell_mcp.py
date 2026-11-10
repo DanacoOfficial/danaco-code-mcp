@@ -33,8 +33,8 @@ ONLY_SHELL = {f"DANACO_CODE_CLI_TOOLS_{key}_ENABLED": "0" for key in
               ("FILES", "WEB", "TASKS", "SESSION", "AGENTS", "PROGRAMS", "VM", "CRON", "LSP", "GIT")}
 DURATION = r"(<0\.1|\d+\.\d)s"
 SHELL_ENDED = r"\[powłoka zakończyła pracę; [^\]]+\]"  # uwaga dopisywana, gdy polecenie zakończyło proces powłoki sesji (exit, set -e, sygnał)
-OWN_VARIABLES = ("DCC_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DCC_MAIN_AGENT_")
-KEEP_VARIABLES = ("DCC_TOOLS_CORE_RESULTS_DIR", "DCC_TOOLS_CORE_AUDIT_FILE", "DCC_TOOLS_CORE_CACHE_DIR")
+OWN_VARIABLES = ("DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_MAIN_AGENT_")
+KEEP_VARIABLES = ("DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE", "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR")
 
 
 class ShellCase(unittest.TestCase):
@@ -47,15 +47,15 @@ class ShellCase(unittest.TestCase):
         self.previous_cwd = os.getcwd()
         os.chdir(self.root)
         self.env = mock.patch.dict(os.environ, {
-            "TMPDIR": str(self.root), "CLAUDE_CODE_SESSION_ID": "sess-shell", "DCC_TOOLS_CORE_RESULTS_DIR": str(self.root / "results"),
-            "DCC_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"), "DCC_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"),
-            "DCC_TOOLS_SHELL_JOBS_DIR": str(self.root / "jobs"), "DCC_TOOLS_CORE_SCHEMA_LEVEL": "full",
-            "DCC_TOOLS_CORE_STRUCTURED_OUTPUT": "1",
-            "DCC_TOOLS_FILES_PATHS_PROTECTED": str(self.root / "protected"), "DANACO_SESSION": str(self.root / "session-dir")})
+            "TMPDIR": str(self.root), "CLAUDE_CODE_SESSION_ID": "sess-shell", "DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR": str(self.root / "results"),
+            "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"), "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"),
+            "DANACO_CODE_CLI_TOOLS_SHELL_JOBS_DIR": str(self.root / "jobs"), "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full",
+            "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "1",
+            "DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED": str(self.root / "protected"), "DANACO_SESSION": str(self.root / "session-dir")})
         self.env.start()
         for name in [n for n in os.environ if n.startswith(OWN_VARIABLES) and n not in KEEP_VARIABLES
-                     and n not in ("DCC_TOOLS_CORE_SCHEMA_LEVEL", "DCC_TOOLS_SHELL_JOBS_DIR", "DCC_TOOLS_FILES_PATHS_PROTECTED",
-                                   "DCC_TOOLS_CORE_STRUCTURED_OUTPUT")]:
+                     and n not in ("DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL", "DANACO_CODE_CLI_TOOLS_SHELL_JOBS_DIR", "DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED",
+                                   "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT")]:
             os.environ.pop(name)
         shell._MANAGERS.clear()
         self.out: list = []
@@ -152,7 +152,7 @@ class DefinitionTests(ShellCase):
 
     def test_tools_follow_contract_on_every_schema_level(self):
         for level in ("basic", "standard", "full"):
-            with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": level}):
+            with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": level}):
                 tools = self.server.tools_list()
                 self.assertEqual([t["name"] for t in tools], expected_tool_names())
                 for tool in tools:
@@ -170,7 +170,7 @@ class DefinitionTests(ShellCase):
 
     def test_schema_levels_hide_optional_features(self):
         def names(level, tool="Bash"):
-            with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": level}):
+            with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": level}):
                 return set({t["name"]: t["inputSchema"] for t in self.server.tools_list()}[tool]["properties"])
         basic, standard, full = names("basic"), names("standard"), names("full")
         self.assertTrue({"command", "cwd", "timeout_s", "background", "stdin", "env", "max_output_chars", "tail", "merge_stderr",
@@ -184,7 +184,7 @@ class DefinitionTests(ShellCase):
         self.assertNotIn("older_than_s", names("standard", "Jobs"))
 
     def test_real_process_lists_the_program_tools(self):
-        environment = dict(os.environ, DCC_TOOLS_CORE_SCHEMA_LEVEL="full", **ONLY_SHELL)
+        environment = dict(os.environ, DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL="full", **ONLY_SHELL)
         listed = list_tools_from_process(environment)
         # Lista płaska zaczyna się od pozycji grup (`Danaco<Grupa>`, moduł `groups`); program powłoki daje pozycję DanacoShell.
         self.assertEqual([t["name"] for t in listed if t["name"].startswith("Danaco")], ["DanacoShell"])
@@ -227,7 +227,7 @@ class ForegroundTests(ShellCase):
         self.assertEqual(core.check_against_schema(data, shell.TOOLS["Bash"].output_schema()), [])
 
     def test_default_response_carries_text_only(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_STRUCTURED_OUTPUT": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "0"}):
             result = self.run_shell("printf 'a\\nb\\n'")
             failed = self.run_shell("exit 3")
         self.assertNotIn("structuredContent", result)
@@ -278,18 +278,24 @@ class ForegroundTests(ShellCase):
         self.assertEqual(killed["structuredContent"]["signal"], "KILL")
         self.assertEqual(killed["structuredContent"]["exitCode"], 137)
         started = time.time()
-        timeout = self.run_shell("sleep 30", timeout_s=1)  # zmiana celowa: pierwszy plan nie zabija polecenia, tylko przechodzi w tło
-        self.assertRegex(self.text(timeout), r"^BG job-\d+ po 1s\n")
+        timeout = self.run_shell("python3 -c 'import time; time.sleep(30)'")  # reguła 3 sekund: pierwszy plan nie zabija polecenia, tylko przechodzi w tło po 3 s
+        self.assertRegex(self.text(timeout), r"^BG job-\d+ po 3s\n")
         self.assertFalse(timeout["isError"])
         self.assertIs(timeout["structuredContent"]["timedOut"], False)
         self.assertNotIn("exitCode", timeout["structuredContent"])
         self.assertEqual(timeout["structuredContent"]["activity"]["status"], "running")
         self.assertLess(time.time() - started, 15)
 
-    def test_timeout_default_and_maximum_come_from_variables(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_TIMEOUT_DEFAULT_S": "1"}):
-            self.assertRegex(self.text(self.run_shell("sleep 30")), r"^BG job-\d+ po 1s\n")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_TIMEOUT_MAX_S": "5"}):
+    def test_timeout_has_no_default_and_maximum_comes_from_variable(self):
+        # reguła 3 sekund: zmienna TIMEOUT_DEFAULT_S została usunięta (jest ignorowana), a bez timeout_s zadanie w tle nie ma limitu
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_TIMEOUT_DEFAULT_S": "1"}):
+            unlimited = self.run_shell("python3 -c 'import time; time.sleep(30)'")
+            self.assertRegex(self.text(unlimited), r"^BG job-\d+ po 3s\n")
+            self.assertNotIn("Limit całego zadania", self.text(unlimited))
+            job_id = unlimited["structuredContent"]["jobId"]
+            self.assertEqual(shell_jobs.read_json(str(self.root / "jobs" / "sess-shell" / job_id / "meta.json"))["timeout_s"], 0)
+            self.assertRegex(self.text(self.job(action="status", job_id=job_id)), rf"^RUN {job_id} ")  # nie zatrzymane limitem ze zmiennej
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_TIMEOUT_MAX_S": "5"}):
             refused = self.run_shell("true", timeout_s=10)
             self.assertTrue(refused["isError"])
             self.assertRegex(self.text(refused), r"^ERR invalid_argument: ")
@@ -297,8 +303,9 @@ class ForegroundTests(ShellCase):
         self.assertIn("86400", json.dumps(shell.TOOLS["Bash"].definition()))
 
     def test_timeout_keeps_the_process_group_alive_until_the_job_is_stopped(self):
-        # zmiana celowa: przekroczenie czasu pierwszego planu nie zabija procesów; kończy je dopiero Jobs action=stop
-        result = self.run_shell("sleep 300 & echo $! > child.pid; wait", timeout_s=1)
+        # reguła 3 sekund: przejście w tło po 3 s nie zabija procesów; kończy je dopiero Jobs action=stop (polecenie `wait` jest zakazane na pierwszym planie)
+        result = self.run_shell("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; python3 -c 'import time; time.sleep(300)'")
+        self.assertRegex(self.text(result), r"^BG job-\d+ po 3s\n")
         job_id = result["structuredContent"]["jobId"]
         child = self.read_pid()
         self.assertTrue(shell_jobs.process_alive(child), "proces potomny nie powinien zginąć po przejściu w tło")
@@ -313,9 +320,9 @@ class ForegroundTests(ShellCase):
         self.assertIn(b"\x1b[31m", raw)
         self.assertIn(b"\r", raw)
         self.assertEqual(self.text(self.run_shell("printf 'x\\nx\\n'", dedupe_lines=False)), "x\nx")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_COLLAPSE_REPEATS": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_COLLAPSE_REPEATS": "0"}):
             self.assertEqual(self.text(self.run_shell("printf 'x\\nx\\n'")), "x\nx")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_COLLAPSE_CR": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_COLLAPSE_CR": "0"}):
             self.assertIn("\r", self.text(self.run_shell("printf 'pasek 10%%\\rpasek 100%%\\n'")))
 
     def test_truncation_keeps_head_and_tail_with_one_marker_and_full_output_in_files(self):
@@ -334,7 +341,7 @@ class ForegroundTests(ShellCase):
         self.assertLess(len("\n".join(head)), len("\n".join(tail)))  # głowa 3/8 limitu, ogon 5/8
 
     def test_default_output_limit_comes_from_variable(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_OUTPUT_MAX_CHARS": "300"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_OUTPUT_MAX_CHARS": "300"}):
             lines = self.text(self.run_shell("seq 1 5000")).split("\n")
         self.assertLessEqual(len("\n".join(x for x in lines if not x.startswith("…[+"))), 300)
         self.assertEqual(len([x for x in lines if x.startswith("…[+")]), 1)
@@ -367,7 +374,7 @@ class ForegroundTests(ShellCase):
     def test_quiet_success_and_quiet_verbosity_confirmations(self):
         self.assertRegex(self.text(self.run_shell("echo a; echo b", quiet_on_success=True)), rf"^OK {DURATION} 2L$")
         self.assertRegex(self.text(self.run_shell("echo a; echo b", verbosity="quiet")), rf"^OK {DURATION} 2L$")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_QUIET_ON_SUCCESS": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_QUIET_ON_SUCCESS": "1"}):
             self.assertRegex(self.text(self.run_shell("echo a")), rf"^OK {DURATION} 1L$")
         self.assertRegex(self.text(self.run_shell("true")), rf"^OK {DURATION} 0L$")  # sukces bez wyjścia
         failed = self.text(self.run_shell("echo wyjście; exit 4", verbosity="quiet"))
@@ -402,17 +409,17 @@ class ForegroundTests(ShellCase):
         self.assertEqual(self.limited_output("ulimit -t", max_cpu_s=9), "9")
         self.assertEqual(self.limited_output("ulimit -v", max_mem_mb=2048), str(2048 * 1024))
         self.assertEqual(self.limited_output("nice", nice=6), "6")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_LIMIT_CPU_S": "11"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_LIMIT_CPU_S": "11"}):
             self.assertEqual(self.limited_output("ulimit -t"), "11")
 
     def test_limit_variables_are_ceilings_for_call_fields(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_LIMIT_CPU_S": "11", "DCC_TOOLS_SHELL_LIMIT_MEM_MB": "1024"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_LIMIT_CPU_S": "11", "DANACO_CODE_CLI_TOOLS_SHELL_LIMIT_MEM_MB": "1024"}):
             self.assertEqual(self.limited_output("ulimit -t", max_cpu_s=500000), "11")
             self.assertEqual(self.limited_output("ulimit -t", max_cpu_s=5), "5")
             self.assertEqual(self.limited_output("ulimit -v", max_mem_mb=999999), str(1024 * 1024))
             self.assertEqual(self.limited_output("ulimit -v", max_mem_mb=512), str(512 * 1024))
-        self.assertEqual(shell.capped_limit(0, "DCC_TOOLS_SHELL_LIMIT_CPU_S"), 0)
-        self.assertEqual(shell.capped_limit(7, "DCC_TOOLS_SHELL_LIMIT_CPU_S"), 7)
+        self.assertEqual(shell.capped_limit(0, "DANACO_CODE_CLI_TOOLS_SHELL_LIMIT_CPU_S"), 0)
+        self.assertEqual(shell.capped_limit(7, "DANACO_CODE_CLI_TOOLS_SHELL_LIMIT_CPU_S"), 7)
 
     def test_runner_failure_reason_reaches_text_and_data(self):
         # zmiana celowa: pierwszy plan działa w trwałej powłoce bez runnera, więc interpreter runnera go nie dotyczy (tło: osobny test)
@@ -438,7 +445,7 @@ class ForegroundTests(ShellCase):
         status = self.job(action="status", job_id=job_id, wait_s=10)
         self.assertGreater(status["structuredContent"]["usage"]["maxrss_kb"], 0)
         self.assertNotIn("maxrss", self.text(status))
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_USAGE": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_USAGE": "0"}):
             self.assertNotIn("usage", self.run_shell("echo x")["structuredContent"])
 
     def test_command_is_not_echoed_in_text_or_data(self):
@@ -486,7 +493,7 @@ class ForegroundTests(ShellCase):
 
     def test_text_passes_the_clean_output_lint_in_every_mode(self):
         scenarios = (("echo a; echo b", {}), ("exit 2", {}), ("echo x >&2; exit 1", {}), ("seq 1 3000", {"max_output_chars": 500}),
-                     ("sleep 30", {"timeout_s": 1}), ("true", {}), ("kill -9 $$", {}))
+                     ("python3 -c 'import time; time.sleep(30)'", {"timeout_s": 100}), ("true", {}), ("kill -9 $$", {}))
         for command, extra in scenarios:
             for fmt in ("text", "compact"):
                 for verbosity in ("normal", "quiet"):
@@ -538,7 +545,7 @@ class DirectoryAndEnvironmentTests(ShellCase):
 
     def test_child_environment_is_system_set_plus_explicit_session_and_tmpdir(self):
         session = "0cb4e711-d224-4e94-a50f-0c4e1efbf6a1"
-        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tajny", "DCC_TOOLS_SHELL_JOBS_MAX": "5", "CLAUDE_CODE_SESSION_ID": session,
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tajny", "DANACO_CODE_CLI_TOOLS_SHELL_JOBS_MAX": "5", "CLAUDE_CODE_SESSION_ID": session,
                                           "MY_OTHER": "nie", "DANACO_PASSWORD": "tajne"}):
             os.environ.pop("DANACO_CODE_CLI_SESSION_ID", None)  # identyfikator sesji uruchamiającej testy nie może przesłonić wartości testu
             names = dict(line.split("=", 1) for line in self.text(self.run_shell("env")).splitlines() if "=" in line)
@@ -546,10 +553,10 @@ class DirectoryAndEnvironmentTests(ShellCase):
         self.assertEqual(names["TMPDIR"], str(self.root))
         self.assertEqual(names["DANACO_CODE_CLI_SESSION_ID"], session)
         self.assertIn("PATH", names)
-        self.assertFalse({"GITHUB_TOKEN", "DCC_TOOLS_SHELL_JOBS_MAX", "CLAUDE_CODE_SESSION_ID", "MY_OTHER", "DANACO_PASSWORD",
-                          "DCC_TOOLS_CORE_AUDIT_FILE", "DANACO_CODE_CLI_TOOLS_SHELL_ENABLED"} & set(names))
-        self.assertEqual([n for n in names if n.startswith(("DCC_", "DANACO_"))
-                          and n not in ("DANACO_SESSION", "DANACO_CODE_CLI_SESSION_ID", "DCC_TOOLS_SHELL_JOB_PROGRESS")], [])
+        self.assertFalse({"GITHUB_TOKEN", "DANACO_CODE_CLI_TOOLS_SHELL_JOBS_MAX", "CLAUDE_CODE_SESSION_ID", "MY_OTHER", "DANACO_PASSWORD",
+                          "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE", "DANACO_CODE_CLI_TOOLS_SHELL_ENABLED"} & set(names))
+        self.assertEqual([n for n in names if n.startswith(("DANACO_CODE_CLI_", "DANACO_"))
+                          and n not in ("DANACO_SESSION", "DANACO_CODE_CLI_SESSION_ID", "DANACO_CODE_CLI_TOOLS_SHELL_JOB_PROGRESS")], [])
 
     def test_session_id_variable_comes_from_the_server_environment_and_is_validated(self):
         uuid_a, uuid_b = "0cb4e711-d224-4e94-a50f-0c4e1efbf6a1", "5a1c9e20-7b34-4c8d-9e11-2f4a6b8c0d12"
@@ -563,9 +570,9 @@ class DirectoryAndEnvironmentTests(ShellCase):
 
     def test_env_field_accepts_only_listed_names_and_refuses_credentials(self):
         refused = self.run_shell("true", env={"FREE_NAME": "x"})
-        self.assertRegex(self.text(refused), r"^ERR invalid_argument: .*FREE_NAME.*DCC_TOOLS_SHELL_ENV_ALLOWED")
+        self.assertRegex(self.text(refused), r"^ERR invalid_argument: .*FREE_NAME.*DANACO_CODE_CLI_TOOLS_SHELL_ENV_ALLOWED")
         self.assertEqual(self.text(self.run_shell('printf %s "$DANACO_SESSION"', env={"DANACO_SESSION": "nadpisane"})), "nadpisane")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_ENV_ALLOWED": "MY_VAR,MY_API_KEY,MY_TOKEN"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_ENV_ALLOWED": "MY_VAR,MY_API_KEY,MY_TOKEN"}):
             self.assertEqual(self.text(self.run_shell('printf %s "$MY_VAR"', env={"MY_VAR": "wartość"})), "wartość")
             for name in ("MY_API_KEY", "MY_TOKEN", "AUTH_X", "DANACO_PASSWORD"):
                 result = self.run_shell("true", env={name: "x"})
@@ -576,12 +583,12 @@ class DirectoryAndEnvironmentTests(ShellCase):
             self.assertRegex(self.text(self.run_shell("true", env={"MY_VAR": 5})), r"^ERR invalid_argument: ")
 
     def test_allowed_names_are_passed_through_from_the_server_environment(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_ENV_ALLOWED": "PASS_ME,LEAK_TOKEN", "PASS_ME": "przeszło", "LEAK_TOKEN": "tajne"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_ENV_ALLOWED": "PASS_ME,LEAK_TOKEN", "PASS_ME": "przeszło", "LEAK_TOKEN": "tajne"}):
             result = self.run_shell('printf "%s|%s" "$PASS_ME" "$LEAK_TOKEN"')
         self.assertEqual(self.text(result), "przeszło|")
 
     def test_foreground_can_be_disabled_for_continuous_work(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_FOREGROUND": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_FOREGROUND": "0"}):
             refused = self.run_shell("echo a")
             self.assertTrue(refused["isError"])
             self.assertRegex(self.text(refused), r"^ERR disabled: .*\nhint: .*background=true")
@@ -593,8 +600,8 @@ class DirectoryAndEnvironmentTests(ShellCase):
             self.assertRegex(self.text(self.job(action="list")), r"^ERR disabled: ")
 
     def test_account_filter_refuses_tool_outside_the_list(self):
-        filter_on = {"DANACO_CODE_CLI_MAIN_AGENT_SHELL_TOOLS_FILTER_ENABLED": "1", "DCC_MAIN_AGENT_SHELL_TOOLS_ALLOWED": "Jobs"}
-        with mock.patch.dict(os.environ, {"DCC_MAIN_AGENT_SHELL_TOOLS_ALLOWED": "Jobs"}):
+        filter_on = {"DANACO_CODE_CLI_MAIN_AGENT_SHELL_TOOLS_FILTER_ENABLED": "1", "DANACO_CODE_CLI_MAIN_AGENT_SHELL_TOOLS_ALLOWED": "Jobs"}
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_MAIN_AGENT_SHELL_TOOLS_ALLOWED": "Jobs"}):
             self.assertEqual(self.text(self.run_shell("echo a")), "a")  # bez głowy grupy filtr nie działa
         with mock.patch.dict(os.environ, filter_on):
             self.assertRegex(self.text(self.run_shell("echo a")), r"^ERR disabled: ")
@@ -604,26 +611,26 @@ class DirectoryAndEnvironmentTests(ShellCase):
 class BackgroundJobTests(ShellCase):
     def test_background_returns_immediately_with_job_id_and_paths(self):
         started = time.time()
-        result = self.run_shell("sleep 30", background=True, description="długie czekanie")
+        result = self.run_shell("python3 -c 'import time; time.sleep(30)'", background=True, description="długie czekanie")
         self.assertLess(time.time() - started, 3)
         self.assertEqual(self.text(result), "JOB job-1")
         data = result["structuredContent"]
         self.assertEqual((data["jobId"], data["state"]), ("job-1", "running"))
         self.assertTrue(Path(data["stdoutPath"]).exists())
         self.assertEqual(result["structuredContent"]["activity"]["status"], "running")
-        self.assertEqual(self.text(self.run_shell("sleep 30", background=True, verbosity="quiet")), "JOB job-2")
+        self.assertEqual(self.text(self.run_shell("python3 -c 'import time; time.sleep(30)'", background=True, verbosity="quiet")), "JOB job-2")
 
     def test_background_has_no_default_limit_but_honours_explicit_timeout(self):
-        job_id = self.background("sleep 30")
+        job_id = self.background("python3 -c 'import time; time.sleep(30)'")
         meta = shell_jobs.read_json(str(self.root / "jobs" / "sess-shell" / job_id / "meta.json"))
         self.assertEqual(meta["timeout_s"], 0)
-        limited = self.background("sleep 30", timeout_s=1)
+        limited = self.background("python3 -c 'import time; time.sleep(30)'", timeout_s=1)
         status = self.job(action="status", job_id=limited, wait_s=15)
         self.assertRegex(self.text(status), rf"^FAIL {limited} 124 \d+s$")
         self.assertIs(status["structuredContent"]["timedOut"], True)
 
     def test_status_row_follows_the_grammar(self):
-        job_id = self.background("sleep 30")
+        job_id = self.background("python3 -c 'import time; time.sleep(30)'")
         row = self.text(self.job(action="status", job_id=job_id))
         self.assertRegex(row, rf"^RUN {job_id} - \d+s$")
         done = self.background("true")
@@ -632,8 +639,8 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(self.text(self.job(action="status", job_id=failed, wait_s=10)), rf"^FAIL {failed} 5 \d+s$")
 
     def test_status_without_job_id_uses_the_latest_background_job(self):
-        self.background("sleep 30")
-        second = self.background("sleep 30")
+        self.background("python3 -c 'import time; time.sleep(30)'")
+        second = self.background("python3 -c 'import time; time.sleep(30)'")
         self.assertIn(second, self.text(self.job(action="status")))
         self.assertRegex(self.text(self.job(action="status", job_id="job-99")), r"^ERR not_found: ")
 
@@ -647,19 +654,23 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(self.text(self.job(action="stop")), r"^ERR invalid_argument: ")
 
     def test_wait_s_waits_for_exit_and_respects_the_ceiling(self):
-        job_id = self.background("sleep 0.6; echo gotowe")
+        job_id = self.background("python3 -c 'import time; time.sleep(0.6)'; echo gotowe")
         started = time.time()
         row = self.text(self.job(action="status", job_id=job_id, wait_s=20))
         self.assertRegex(row, rf"^DONE {job_id} 0 ")
         self.assertLess(time.time() - started, 10)
-        slow = self.background("sleep 30")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_JOBS_WAIT_MAX_S": "1"}):
+        slow = self.background("python3 -c 'import time; time.sleep(30)'")
+        started = time.time()  # reguła 3 sekund: wait_s ponad 3 jest ucinane do 3 s (bez zmiennej)
+        self.assertRegex(self.text(self.job(action="status", job_id=slow, wait_s=100)), rf"^RUN {slow} ")
+        self.assertGreaterEqual(time.time() - started, 2.9)
+        self.assertLess(time.time() - started, 6)
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_JOBS_WAIT_MAX_S": "1"}):  # zmienna może sufit tylko skrócić
             started = time.time()
             self.assertRegex(self.text(self.job(action="status", job_id=slow, wait_s=100)), rf"^RUN {slow} ")
             self.assertLess(time.time() - started, 6)
 
     def test_output_is_incremental_through_cursor(self):
-        job_id = self.background("echo one; sleep 0.5; echo two; sleep 0.5; echo three; sleep 30")
+        job_id = self.background("echo one; python3 -c 'import time; time.sleep(0.5)'; echo two; python3 -c 'import time; time.sleep(0.5)'; echo three; python3 -c 'import time; time.sleep(30)'")
         first = self.job(action="output", job_id=job_id, wait_s=10, wait_for="two")
         self.assertEqual(self.text(first), "two")
         cursor = first["structuredContent"]["next_cursor"]
@@ -672,7 +683,7 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual(self.text(everything), "one\ntwo\nthree")
 
     def test_output_wait_returns_on_new_output_and_keeps_partial_lines_back(self):
-        job_id = self.background("printf 'pół'; sleep 0.6; printf ' wiersza\\n'; sleep 30")
+        job_id = self.background("printf 'pół'; python3 -c 'import time; time.sleep(0.6)'; printf ' wiersza\\n'; python3 -c 'import time; time.sleep(30)'")
         result = self.job(action="output", job_id=job_id, wait_s=10)
         self.assertEqual(self.text(result), "pół wiersza")
 
@@ -699,7 +710,7 @@ class BackgroundJobTests(ShellCase):
 
     def test_list_shows_rows_labels_and_empty_marker(self):
         self.assertEqual(self.text(self.job(action="list")), "0")
-        first = self.background("sleep 30", label="build główny")
+        first = self.background("python3 -c 'import time; time.sleep(30)'", label="build główny")
         second = self.background("true")
         self.job(action="status", job_id=second, wait_s=10)
         self.run_shell("true")  # pierwszy plan nie trafia na listę
@@ -711,7 +722,7 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual([j["jobId"] for j in data], [first, second])
 
     def test_stop_kills_the_whole_group_and_marks_the_job_stopped(self):
-        job_id = self.background("sleep 300 & echo $! > child.pid; sleep 300 & wait")
+        job_id = self.background("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; python3 -c 'import time; time.sleep(300)' & wait")
         child = self.read_pid()
         result = self.job(action="stop", job_id=job_id, grace_s=3)
         self.assertEqual(self.text(result), f"OK stop {job_id}")
@@ -722,13 +733,13 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual(self.text(again), f"OK stop {job_id}")
 
     def test_stop_with_kill_signal_and_ignored_term(self):
-        job_id = self.background("trap '' TERM; sleep 300 & echo $! > child.pid; wait")
+        job_id = self.background("trap '' TERM; python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; wait")
         child = self.read_pid()
         started = time.time()
         self.job(action="stop", job_id=job_id, grace_s=0.5)
         self.assertLess(time.time() - started, 10)
         self.assertTrue(self.wait_dead(child))
-        killed = self.background("sleep 300")
+        killed = self.background("python3 -c 'import time; time.sleep(300)'")
         self.assertEqual(self.text(self.job(action="stop", job_id=killed, signal="KILL")), f"OK stop {killed}")
 
     def test_rerun_starts_a_new_job_with_the_same_command_and_label(self):
@@ -745,7 +756,7 @@ class BackgroundJobTests(ShellCase):
 
     def test_purge_removes_finished_jobs_only(self):
         done = self.background("true")
-        running = self.background("sleep 30")
+        running = self.background("python3 -c 'import time; time.sleep(30)'")
         self.job(action="status", job_id=done, wait_s=10)
         self.assertEqual(self.text(self.job(action="purge", older_than_s=3600)), "OK purge 0")
         self.assertEqual(self.text(self.job(action="purge")), "OK purge 1")
@@ -753,16 +764,16 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(self.text(self.job(action="status", job_id=running)), rf"^RUN {running} ")
 
     def test_jobs_max_limits_concurrent_background_jobs(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_JOBS_MAX": "2"}):
-            self.background("sleep 30")
-            self.background("sleep 30")
-            refused = self.run_shell("sleep 30", background=True)
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_JOBS_MAX": "2"}):
+            self.background("python3 -c 'import time; time.sleep(30)'")
+            self.background("python3 -c 'import time; time.sleep(30)'")
+            refused = self.run_shell("python3 -c 'import time; time.sleep(30)'", background=True)
             self.assertTrue(refused["isError"])
             self.assertRegex(self.text(refused), r"^ERR limit: .*\nhint: .*action=stop")
             self.assertEqual(self.text(self.run_shell("echo pierwszy plan")), "pierwszy plan")
 
     def test_lost_job_is_an_error_result(self):
-        job_id = self.background("sleep 300 & echo $! > child.pid; wait")
+        job_id = self.background("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; wait")
         self.read_pid()
         job_dir = self.root / "jobs" / "sess-shell" / job_id
         meta = shell_jobs.read_json(str(job_dir / "meta.json"))
@@ -806,9 +817,9 @@ class BackgroundJobTests(ShellCase):
         outcomes = []
 
         def start():
-            outcomes.append(self.text(self.run_shell("sleep 30", background=True)))
+            outcomes.append(self.text(self.run_shell("python3 -c 'import time; time.sleep(30)'", background=True)))
 
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_JOBS_MAX": "2"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_JOBS_MAX": "2"}):
             threads = [threading.Thread(target=start) for _ in range(8)]
             for thread in threads:
                 thread.start()
@@ -829,8 +840,8 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(self.text(read), r"^DONE job-1 0 \d+s\nz pierwszego planu$")
 
     def test_stalled_job_is_labelled_stall(self):
-        job_id = self.background("sleep 30")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_JOBS_STALL_S": "1"}):
+        job_id = self.background("python3 -c 'import time; time.sleep(30)'")
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_JOBS_STALL_S": "1"}):
             time.sleep(1.3)
             result = self.job(action="status", job_id=job_id)
             self.assertRegex(self.text(result), rf"^STALL {job_id} - ")
@@ -838,14 +849,14 @@ class BackgroundJobTests(ShellCase):
             self.assertGreaterEqual(result["structuredContent"]["idleSeconds"], 1)
 
     def test_progress_percent_comes_from_the_progress_file_or_output(self):
-        job_id = self.background('echo 40% > "$DCC_TOOLS_SHELL_JOB_PROGRESS"; sleep 30')
+        job_id = self.background('echo 40% > "$DANACO_CODE_CLI_TOOLS_SHELL_JOB_PROGRESS"; python3 -c "import time; time.sleep(30)"')
         end = time.time() + 5
         while time.time() < end and "percent" not in self.job(action="status", job_id=job_id)["structuredContent"]:
             time.sleep(0.1)
         self.assertEqual(self.job(action="status", job_id=job_id)["structuredContent"]["percent"], 40.0)
 
     def test_finish_of_background_job_is_written_to_the_activity_journal(self):
-        job_id = self.background("sleep 0.3", label="budowa")
+        job_id = self.background("python3 -c 'import time; time.sleep(0.3)'", label="budowa")
         failed = self.background("exit 3")
         end = time.time() + 10
         rows = []
@@ -859,7 +870,7 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual(digests[job_id]["status"], "ok")
         self.assertRegex(digests[failed]["digest"], rf"^Zadanie {failed} zakończone z kodem 3, ")
         self.assertEqual((digests[failed]["status"], digests[failed]["exit_code"]), ("exited", 3))
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_JOBS_DIGEST": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_JOBS_DIGEST": "0"}):
             quiet = self.background("true")
             self.job(action="status", job_id=quiet, wait_s=10)
             time.sleep(0.3)
@@ -867,7 +878,7 @@ class BackgroundJobTests(ShellCase):
             self.assertEqual(finished, [])
 
     def test_stopped_job_is_journaled_as_stopped_and_foreground_exit_code_as_exited(self):
-        stopped = self.background("sleep 300", label="serwer")
+        stopped = self.background("python3 -c 'import time; time.sleep(300)'", label="serwer")
         self.job(action="stop", job_id=stopped, grace_s=3)
         foreground = self.run_shell("exit 4")
         self.assertTrue(foreground["isError"])
@@ -888,14 +899,14 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual((shell_events[-1]["status"], shell_events[-1]["exit_code"]), ("exited", 4))
 
     def test_jobs_are_private_to_the_session(self):
-        job_id = self.background("sleep 30")
+        job_id = self.background("python3 -c 'import time; time.sleep(30)'")
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "other-session"}):
             self.assertRegex(self.text(self.job(action="status", job_id=job_id)), r"^ERR not_found: ")
             self.assertEqual(self.text(self.job(action="list")), "0")
         self.assertRegex(self.text(self.job(action="status", job_id=job_id)), rf"^RUN {job_id} ")
 
     def test_job_tool_text_passes_the_clean_output_lint(self):
-        job_id = self.background("echo a; sleep 0.2; echo b")
+        job_id = self.background("echo a; python3 -c 'import time; time.sleep(0.2)'; echo b")
         calls = ({"action": "status", "job_id": job_id, "wait_s": 10}, {"action": "output", "job_id": job_id},
                  {"action": "list"}, {"action": "purge"}, {"action": "output", "job_id": "job-77"})
         for arguments in calls:
@@ -910,10 +921,10 @@ class BackgroundJobTests(ShellCase):
 
 class SurvivalAndProtocolTests(ShellCase):
     def test_background_job_survives_the_end_of_the_server_process(self):
-        env = dict(os.environ, DCC_TOOLS_SHELL_JOBS_DIR=str(self.root / "jobs2"))
+        env = dict(os.environ, DANACO_CODE_CLI_TOOLS_SHELL_JOBS_DIR=str(self.root / "jobs2"))
         messages = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
                     {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-                     "params": {"name": "Bash", "arguments": {"command": "sleep 1; echo przeżyło > survived.txt", "background": True}}}]
+                     "params": {"name": "Bash", "arguments": {"command": "python3 -c 'import time; time.sleep(1)'; echo przeżyło > survived.txt", "background": True}}}]
         done = subprocess.run([sys.executable, str(SERVER_FILE)], input="\n".join(json.dumps(m) for m in messages) + "\n",
                               capture_output=True, text=True, env=env, timeout=60, cwd=self.root, check=False)
         replies = {message["id"]: message for message in map(json.loads, done.stdout.splitlines()) if "id" in message}
@@ -930,7 +941,7 @@ class SurvivalAndProtocolTests(ShellCase):
         self.assertTrue(meta["runner_pid"] > 0)
 
     def test_stdio_protocol_end_to_end(self):
-        env = dict(os.environ, **ONLY_SHELL, CLAUDE_CODE_SESSION_ID="sess-stdio", DCC_TOOLS_SHELL_JOBS_DIR=str(self.root / "jobs3"),
+        env = dict(os.environ, **ONLY_SHELL, CLAUDE_CODE_SESSION_ID="sess-stdio", DANACO_CODE_CLI_TOOLS_SHELL_JOBS_DIR=str(self.root / "jobs3"),
                    GITHUB_TOKEN="nie-powinno-przejść")
         messages = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
                     {"jsonrpc": "2.0", "method": "notifications/initialized"},

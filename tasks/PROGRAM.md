@@ -37,7 +37,7 @@ podglądu nie przerywa narzędzia.
 
 - Zadania o statusie `completed` mają temat przekreślony: `- [x] **<numer>** ~~<temat>~~ — …`. Zadania anulowane mają znacznik `[-]` bez przekreślenia.
 - Tablica jest zapisywana atomowo w katalogu wyników sesji oraz — gdy zmienna `DANACO_SESSION` wskazuje istniejący katalog — w `$DANACO_SESSION/tasks.md`.
-  Nieudany zapis któregokolwiek pliku daje ostrzeżenie w wyniku narzędzia i nie cofa zmiany zadania. Oba zapisy podlegają przełącznikowi `DCC_TOOLS_TASKS_BOARD_SYNC`.
+  Nieudany zapis któregokolwiek pliku daje ostrzeżenie w wyniku narzędzia i nie cofa zmiany zadania. Oba zapisy podlegają przełącznikowi `DANACO_CODE_CLI_TOOLS_TASKS_BOARD_SYNC`.
 
 ## Deklaracja programu (`ProgramInfo`)
 
@@ -61,8 +61,8 @@ Program nie importuje innych programów. Program Session czyta stan zadań z pli
 
 ## Zmienne
 
-Bez zmian względem źródła (`DCC_TOOLS_TASKS_*`, `DANACO_CODE_CLI_TOOLS_TASKS_ENABLED`); przemianowanie zmiennych należy do etapu E5. Dodatkowo
-program odczytuje `DANACO_SESSION` (katalog kopii tablicy i katalog stanu zadań, gdy `DCC_TOOLS_TASKS_DIR` jest pusta) oraz
+Bez zmian względem źródła (`DANACO_CODE_CLI_TOOLS_TASKS_*`, `DANACO_CODE_CLI_TOOLS_TASKS_ENABLED`); przemianowanie zmiennych należy do etapu E5. Dodatkowo
+program odczytuje `DANACO_SESSION` (katalog kopii tablicy i katalog stanu zadań, gdy `DANACO_CODE_CLI_TOOLS_TASKS_DIR` jest pusta) oraz
 `DANACO_CODE_CLI_TOOLS_CORE_PREVIEW_ENABLED` (przełącznik podglądu rdzenia).
 
 ## Testy

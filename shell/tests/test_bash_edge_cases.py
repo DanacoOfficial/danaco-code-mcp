@@ -32,29 +32,30 @@ class SessionCallTests(base.ShellCase):
 
     def test_second_call_to_a_busy_shell_gets_busy_error_and_other_shell_works(self):
         outcome: list = []
-        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; sleep 4; echo first", timeout_s=30)))
+        # reguła 3 sekund: drugie wywołanie czeka na powłokę najwyżej 3 s; polecenie trwa dłużej, więc dostaje błąd zajętości
+        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; python3 -c 'import time; time.sleep(8)'; echo first")))
         thread.start()
         self.wait_for_file("started")
-        refused = self.run_shell("echo second", timeout_s=1)
+        refused = self.run_shell("echo second")
         self.assertTrue(refused["isError"])
         self.assertRegex(self.text(refused), r"^ERR limit: .*job-1")
         self.assertEqual(self.text(self.run_shell("echo other", shell="druga")), "other")
         thread.join()
-        self.assertEqual(self.text(outcome[0]), "first")
-        self.assertEqual(self.text(self.run_shell("echo after")), "after")
+        self.assertRegex(self.text(outcome[0]), r"^BG job-1 po 3s\n")  # pierwsze polecenie przeszło w tło po 3 s
+        self.assertIn("after", self.text(self.run_shell("echo after")))  # nowa powłoka odtworzona z migawki (z dopiskiem)
 
     def test_waiting_call_runs_after_the_first_one_finishes(self):
         outcome: list = []
-        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; sleep 1; echo first")))
+        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; python3 -c 'import time; time.sleep(1)'; echo first")))
         thread.start()
         self.wait_for_file("started")
-        self.assertEqual(self.text(self.run_shell("echo second", timeout_s=20)), "second")
+        self.assertEqual(self.text(self.run_shell("echo second")), "second")
         thread.join()
         self.assertEqual(self.text(outcome[0]), "first")
 
     def test_foreground_command_can_be_stopped_from_another_call(self):
         outcome: list = []
-        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("x=kept; touch started; sleep 300", timeout_s=60)))
+        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("x=kept; touch started; python3 -c 'import time; time.sleep(300)'")))
         thread.start()
         self.wait_for_file("started")
         stopped = self.job(action="stop", job_id="job-1", grace_s=3)
@@ -158,36 +159,57 @@ class SessionCallTests(base.ShellCase):
             self.assertTrue((job_dir / name).exists(), name)
         self.assertRegex(self.text(self.job(action="output", job_id=job_id)), rf"^DONE {job_id} 0 \d+s\nwidoczne$")
 
+    def finished_status(self, job_id: str, attempts: int = 8) -> str:
+        """Wiersz stanu zadania po zakończeniu; wait_s w Jobs jest ucinane do 3 s, więc czeka pętla wywołań."""
+        row = ""
+        for _ in range(attempts):
+            row = self.text(self.job(action="status", job_id=job_id, wait_s=3))
+            if not row.startswith("RUN"):
+                break
+        return row
+
     def test_foreground_timeout_returns_bg_line_and_the_job_keeps_running(self):
+        # reguła 3 sekund: czas pierwszego planu jest stały; dłuższe polecenie przechodzi w tło bez przerywania
         started = time.time()
-        result = self.run_shell("sleep 4; echo skonczone", timeout_s=1)
-        self.assertLess(time.time() - started, 3.5)
+        result = self.run_shell("python3 -c 'import time; time.sleep(4)'; echo skonczone")
+        elapsed = time.time() - started
+        self.assertGreaterEqual(elapsed, 2.9)
+        self.assertLess(elapsed, 5.5)
         self.assertFalse(result["isError"])
-        self.assertRegex(self.text(result), r"^BG job-1 po 1s\n")
+        self.assertRegex(self.text(result), r"^BG job-1 po 3s\n")
         data = result["structuredContent"]
         self.assertEqual((data["jobId"], data["state"], data["background"], data["timedOut"]), ("job-1", "running", True, False))
         self.assertIs(self.meta("job-1")["background"], True)
         self.assertRegex(self.text(self.job(action="list")), r"^RUN job-1 ")
-        final = self.job(action="output", job_id="job-1", wait_s=20, until="exit")
+        self.assertRegex(self.finished_status("job-1"), r"^DONE job-1 0 ")
+        final = self.job(action="output", job_id="job-1")
         self.assertRegex(self.text(final), r"^DONE job-1 0 \d+s\nskonczone$")
         self.assertTrue(self.text(self.run_shell("echo po")).startswith("po"))
 
-    def test_foreground_timeout_is_capped_by_the_foreground_maximum(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_SHELL_FOREGROUND_MAX_S": "2"}):
-            result = self.run_shell("sleep 5", timeout_s=100)
-        self.assertRegex(self.text(result), r"^BG job-1 po 2s\n")
-        default = shell_default_cap()
-        self.assertEqual(default, 600)
+    def test_timeout_s_does_not_change_the_foreground_time_and_limits_the_background_job(self):
+        # zastępuje test sufitu pierwszego planu: timeout_s (i zmienna FOREGROUND_MAX_S) nie wpływają na 3 s pierwszego planu,
+        # a pole dotyczy całego zadania w tle
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_FOREGROUND_MAX_S": "1"}):
+            started = time.time()
+            result = self.run_shell("python3 -c 'import time; time.sleep(30)'", timeout_s=100)
+        self.assertGreaterEqual(time.time() - started, 2.9)
+        self.assertRegex(self.text(result), r"^BG job-1 po 3s\n")
+        self.assertIn("Limit całego zadania: 100 s", self.text(result))
+        self.assertEqual(self.meta("job-1")["timeout_s"], 100)
+        self.assertRegex(self.text(self.job(action="status", job_id="job-1")), r"^RUN job-1 ")  # limit 100 s jeszcze nie upłynął
 
     def test_timeout_field_in_milliseconds_is_rounded_up(self):
-        result = self.run_shell("sleep 4", timeout=1500)
-        self.assertRegex(self.text(result), r"^BG job-1 po 2s\n")
+        # pole timeout (ms) zaokrąglane w górę do pełnych sekund jest limitem zadania w tle; po upływie zadanie jest zatrzymywane
+        result = self.run_shell("python3 -c 'import time; time.sleep(30)'", timeout=1500)
+        self.assertRegex(self.text(result), r"^BG job-1 po 3s\n")
+        self.assertIn("Limit całego zadania: 2 s", self.text(result))
+        self.assertEqual(self.meta("job-1")["timeout_s"], 2)
+        self.assertNotRegex(self.finished_status("job-1"), r"^RUN ")
 
     def test_code_124_belongs_to_background_jobs_only(self):
-        job_id = self.background("sleep 30", timeout_s=1)
-        status = self.job(action="status", job_id=job_id, wait_s=15)
-        self.assertRegex(self.text(status), rf"^FAIL {job_id} 124 ")
-        self.assertIs(status["structuredContent"]["timedOut"], True)
+        job_id = self.background("python3 -c 'import time; time.sleep(30)'", timeout_s=1)
+        self.assertRegex(self.finished_status(job_id), rf"^FAIL {job_id} 124 ")
+        self.assertIs(self.job(action="status", job_id=job_id)["structuredContent"]["timedOut"], True)
 
     def test_one_off_cwd_and_env_do_not_change_the_session(self):
         self.run_shell("mkdir -p sub1 && cd sub1")
@@ -235,7 +257,7 @@ class DecimalCommaLocaleTests(base.ShellCase):
     def test_many_quick_commands_finish_in_the_foreground(self):
         with mock.patch.dict(os.environ, {"LC_ALL": "pl_PL.UTF-8"}):
             for index in range(30):
-                result = self.run_shell(f"echo {index}", timeout_s=20)
+                result = self.run_shell(f"echo {index}")
                 self.assertEqual(self.text(result), str(index))
                 self.assertGreaterEqual(result["structuredContent"]["durationMs"], 0)
 
@@ -256,13 +278,6 @@ class BackgroundLimitTests(base.ShellCase):
         job_id = self.background("python3 -c \"x = bytearray(900 * 1024 * 1024)\"", max_mem_mb=256)
         status = self.job(action="status", job_id=job_id, wait_s=20, until="exit")
         self.assertRegex(self.text(status), rf"^FAIL {job_id} [1-9]\d* ")
-
-
-def shell_default_cap() -> int:
-    """Domyślny sufit pierwszego planu (FOREGROUND_MAX_S) bez zmiennych."""
-    with mock.patch.dict(os.environ, {}, clear=False):
-        os.environ.pop("DCC_TOOLS_SHELL_FOREGROUND_MAX_S", None)
-        return int(base.shell.shell_setting("FOREGROUND_MAX_S", default=600, kind="int"))
 
 
 if __name__ == "__main__":

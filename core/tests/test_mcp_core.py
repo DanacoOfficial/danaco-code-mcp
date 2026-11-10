@@ -104,14 +104,14 @@ class ServerCase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(os.path.realpath(self.tmp.name))
         self.env = mock.patch.dict(os.environ, {
-            "TMPDIR": str(self.root), "DCC_TOOLS_CORE_RESULTS_DIR": str(self.root / "out"), "CLAUDE_CODE_SESSION_ID": "sess-test",
-            "DCC_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"), "DCC_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"),
-            "DCC_TOOLS_CORE_STRUCTURED_OUTPUT": "1"})
+            "TMPDIR": str(self.root), "DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR": str(self.root / "out"), "CLAUDE_CODE_SESSION_ID": "sess-test",
+            "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"), "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"),
+            "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "1"})
         self.env.start()
         os.environ.pop("MAX_MCP_OUTPUT_TOKENS", None)
-        for name in [n for n in os.environ if n.startswith(("DCC_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DCC_MAIN_AGENT_", "DANACO_CODE_CLI_MAIN_AGENT_"))
-                     and n not in ("DCC_TOOLS_CORE_RESULTS_DIR", "DCC_TOOLS_CORE_AUDIT_FILE", "DCC_TOOLS_CORE_CACHE_DIR",
-                                  "DCC_TOOLS_CORE_STRUCTURED_OUTPUT")]:
+        for name in [n for n in os.environ if n.startswith(("DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_MAIN_AGENT_", "DANACO_CODE_CLI_MAIN_AGENT_"))
+                     and n not in ("DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE", "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR",
+                                  "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT")]:
             os.environ.pop(name)
         self.out: list = []
         self.calls: list = []
@@ -187,7 +187,7 @@ class ArgumentTests(unittest.TestCase):
 
 class SettingsTests(unittest.TestCase):
     def test_hierarchy_call_over_area_over_core_over_default(self):
-        env = {"DCC_TOOLS_FILES_READ_MAX_LINES": "100", "DCC_TOOLS_CORE_READ_MAX_LINES": "50"}
+        env = {"DANACO_CODE_CLI_TOOLS_FILES_READ_MAX_LINES": "100", "DANACO_CODE_CLI_TOOLS_CORE_READ_MAX_LINES": "50"}
         with mock.patch.dict(os.environ, env):
             self.assertEqual(core.setting("FILES", "READ_MAX_LINES", 7, 2000, "int"), 7)
             self.assertEqual(core.setting("FILES", "READ_MAX_LINES", None, 2000, "int"), 100)
@@ -197,44 +197,44 @@ class SettingsTests(unittest.TestCase):
 
     def test_invalid_value_falls_back_and_is_audited(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {
-                "DCC_TOOLS_FILES_X": "abc", "DCC_TOOLS_CORE_X": "5", "DCC_TOOLS_CORE_AUDIT_FILE": f"{tmp}/a.jsonl"}):
+                "DANACO_CODE_CLI_TOOLS_FILES_X": "abc", "DANACO_CODE_CLI_TOOLS_CORE_X": "5", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": f"{tmp}/a.jsonl"}):
             self.assertEqual(core.setting("FILES", "X", None, 1, "int"), 5)
             self.assertEqual(core.setting("FILES", "Y", None, 1, "int"), 1)
-            os.environ.pop("DCC_TOOLS_CORE_X")
+            os.environ.pop("DANACO_CODE_CLI_TOOLS_CORE_X")
             self.assertEqual(core.setting("FILES", "X", None, 1, "int"), 1)
             events = [json.loads(line) for line in Path(f"{tmp}/a.jsonl").read_text(encoding="utf-8").splitlines()]
-            self.assertEqual([e["variable"] for e in events], ["DCC_TOOLS_FILES_X"] * 2)
+            self.assertEqual([e["variable"] for e in events], ["DANACO_CODE_CLI_TOOLS_FILES_X"] * 2)
             self.assertNotIn("abc", Path(f"{tmp}/a.jsonl").read_text(encoding="utf-8"))
 
     def test_kinds(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_B": "tak", "DCC_TOOLS_CORE_L": "a, b:c d", "DCC_TOOLS_CORE_C": "bad"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_B": "tak", "DANACO_CODE_CLI_TOOLS_CORE_L": "a, b:c d", "DANACO_CODE_CLI_TOOLS_CORE_C": "bad"}):
             self.assertIs(core.setting("CORE", "B", None, False, "bool"), True)
             self.assertEqual(core.setting("CORE", "L", None, [], "list"), ["a", "b", "c", "d"])
             self.assertEqual(core.setting("CORE", "C", None, "x", choices=("x", "y")), "x")
 
     def test_area_head_and_allowed_tools(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_WEB_ENABLED": "0", "DCC_MAIN_AGENT_FILES_TOOLS_ALLOWED": "danaco_read, danaco_glob",
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_WEB_ENABLED": "0", "DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_ALLOWED": "danaco_read, danaco_glob",
                                          "DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_FILTER_ENABLED": "1"}):
             self.assertFalse(core.area_enabled("WEB"))
             self.assertTrue(core.area_enabled("FILES"))
             self.assertTrue(core.area_enabled("CORE"))
             self.assertEqual(core.allowed_tools("FILES"), ("danaco_read", "danaco_glob"))
             self.assertIsNone(core.allowed_tools("SHELL"))
-        with mock.patch.dict(os.environ, {"DCC_MAIN_AGENT_FILES_TOOLS_ALLOWED": "danaco_read"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_ALLOWED": "danaco_read"}):
             self.assertIsNone(core.allowed_tools("FILES"))  # lista bez głowy grupy nie obowiązuje
 
     def test_read_tool_hint(self):
         with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("DCC_TOOLS_CORE_READ_TOOL", None)
+            os.environ.pop("DANACO_CODE_CLI_TOOLS_CORE_READ_TOOL", None)
             self.assertEqual(core.read_tool_hint(), "mcp__Danaco__Read")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_READ_TOOL": "mcp__other-server__reader"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_READ_TOOL": "mcp__other-server__reader"}):
             self.assertEqual(core.read_tool_hint(), "mcp__other-server__reader")
 
 
 class OverflowTests(unittest.TestCase):
     def test_deliver_overflow_to_private_file_with_read_tool_name(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {
-                "TMPDIR": tmp, "DCC_TOOLS_CORE_READ_TOOL": "mcp__danaco-files-mcp__danaco_read"}):
+                "TMPDIR": tmp, "DANACO_CODE_CLI_TOOLS_CORE_READ_TOOL": "mcp__danaco-files-mcp__danaco_read"}):
             text = "\n".join(f"wiersz {i:05d}" for i in range(2000))
             result = core.deliver(text, "test", directory_name="danaco-programs-results")
             self.assertLessEqual(len(result.split("\n[… pokazano")[0]), core.RESULT_LIMIT)
@@ -343,7 +343,7 @@ class SubprocessProtocolTests(unittest.TestCase):
 
 class ToolSpecSchemaTests(ServerCase):
     def definition(self, level: str, name: str = "danaco_read") -> dict:
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": level}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": level}):
             return next(t for t in self.server.tools_list() if t["name"] == name)
 
     def test_levels_basic_standard_full(self):
@@ -380,7 +380,7 @@ class ToolSpecSchemaTests(ServerCase):
                 self.assertIn("Domyślnie", definition["description"])
 
     def test_schema_compact_off_extends_descriptions(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_COMPACT": "0", "DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_COMPACT": "0", "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             description = self.server.tools_list()[3]["inputSchema"]["properties"]["fields"]["description"]
         self.assertGreater(len(description), 80)
 
@@ -388,7 +388,7 @@ class ToolSpecSchemaTests(ServerCase):
         result = self.result("danaco_read", {"file_path": "a", "meta": "full"})
         self.assertTrue(result["isError"])
         self.assertIn("dostępne na poziomie full", core.strip_mark(result["content"][0]["text"]))
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             self.assertFalse(self.result("danaco_read", {"file_path": "a", "meta": "full"})["isError"])
 
     def test_unknown_field_rejected(self):
@@ -415,7 +415,7 @@ class ToolSpecResultTests(ServerCase):
         self.assertEqual(self.text("danaco_read", {"file_path": "/a", "verbosity": "quiet"}), BODY)
 
     def test_format_json_markdown_compact(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             text = self.text("danaco_read", {"file_path": "/a", "format": "json"})
             self.assertEqual(json.loads(text), {k: v for k, v in self.result("danaco_read", {"file_path": "/a"})["structuredContent"].items()
                                                 if k not in ("meta", "activity", "danaco")})
@@ -424,13 +424,13 @@ class ToolSpecResultTests(ServerCase):
             self.assertEqual(self.text("danaco_read", {"file_path": "/a", "format": "compact"}), BODY)
 
     def test_env_defaults_for_verbosity_and_format(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_VERBOSITY": "verbose"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_VERBOSITY": "verbose"}):
             self.assertTrue(self.text("danaco_read", {"file_path": "/a"}).startswith("@ read"))
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_TEXT_MODE": "summary"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_TEXT_MODE": "summary"}):
             self.assertEqual(self.text("danaco_write", {"file_path": "/a", "content": "x"}), "OK 1a2b3c4d 5B +1-0")
 
     def test_meta_levels(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             none = self.result("danaco_read", {"file_path": "/a", "meta": "none"})["structuredContent"]
             full = self.result("danaco_read", {"file_path": "/a", "meta": "full"})["structuredContent"]["meta"]
         self.assertNotIn("meta", none)
@@ -451,9 +451,9 @@ class ToolSpecResultTests(ServerCase):
 
     def test_dedupe_modes(self):
         etag = cache.etag(BODY)
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_DEDUPE": "off"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_DEDUPE": "off"}):
             self.assertEqual(self.text("danaco_read", {"file_path": "/a", "unchanged_since": etag}), BODY)
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_DEDUPE": "auto"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_DEDUPE": "auto"}):
             self.assertEqual(self.text("danaco_read", {"file_path": "/auto"}), BODY)
             repeated = self.text("danaco_read", {"file_path": "/auto"})
             self.assertTrue(repeated.startswith(f"= {etag}\nhint: "))
@@ -484,7 +484,7 @@ class ToolSpecResultTests(ServerCase):
         self.assertTrue(core.strip_mark(outside["content"][0]["text"]).startswith("ERR invalid_argument:"))
 
     def test_budget_tokens_cuts_text_and_points_to_file(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             result = self.result("danaco_read", {"file_path": "big", "budget_tokens": 100})
         text = core.strip_mark(result["content"][0]["text"])
         self.assertLessEqual(len(text.split("\n…[")[0]), 400)
@@ -500,7 +500,7 @@ class ToolSpecResultTests(ServerCase):
     def test_no_echo_of_input_in_structured_data(self):
         data = self.result("danaco_shell", {"command": "echo pelne-polecenie-uzytkownika"})["structuredContent"]
         self.assertNotIn("command", data)
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ECHO_INPUT": "1", "DCC_TOOLS_CORE_CLEAN_STRICT": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ECHO_INPUT": "1", "DANACO_CODE_CLI_TOOLS_CORE_CLEAN_STRICT": "0"}):
             self.assertIn("command", self.result("danaco_shell", {"command": "echo x"})["structuredContent"])
 
     def test_pagination_via_cursor_snapshots(self):
@@ -567,11 +567,11 @@ class ErrorTests(ServerCase):
         with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_ENABLED": "0"}):
             error, _ = self.err("/a")
             self.assertEqual(error["code"], "disabled")
-        with mock.patch.dict(os.environ, {"DCC_MAIN_AGENT_FILES_TOOLS_ALLOWED": "danaco_glob", "DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_FILTER_ENABLED": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_ALLOWED": "danaco_glob", "DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_FILTER_ENABLED": "1"}):
             error, _ = self.err("/a")
             self.assertEqual(error["code"], "disabled")
             self.assertEqual(len([t for t in self.server.tools_list()]), len(sample_tools()))  # lista pozostaje pełna
-        with mock.patch.dict(os.environ, {"DCC_MAIN_AGENT_FILES_TOOLS_ALLOWED": "danaco_read", "DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_FILTER_ENABLED": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_ALLOWED": "danaco_read", "DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_FILTER_ENABLED": "1"}):
             self.assertFalse(self.result("danaco_read", {"file_path": "/a"})["isError"])
 
 
@@ -598,19 +598,19 @@ class ActivityIntegrationTests(ServerCase):
         self.assertEqual(self.events()[1]["digest"], "Ścieżka chroniona")
 
     def test_activity_level_mutations_skips_reads(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_LEVEL": "mutations"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_LEVEL": "mutations"}):
             self.result("danaco_read", {"file_path": "/a"})
             self.result("danaco_write", {"file_path": "/a", "content": "x"})
         self.assertEqual([e["tool"] for e in self.events()], ["write"])
 
     def test_activity_view_disabled_leaves_no_files_and_no_field(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_VIEW": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW": "0"}):
             result = self.result("danaco_read", {"file_path": "/a"})
         self.assertNotIn("activity", result["structuredContent"])
         self.assertEqual(self.events(), [])
 
     def test_text_block_for_user_only_when_enabled(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK": "1"}):
             content = self.result("danaco_read", {"file_path": "/a"})["content"]
         self.assertEqual(len(content), 2)
         self.assertEqual(content[1]["annotations"], {"audience": ["user"]})
@@ -618,34 +618,34 @@ class ActivityIntegrationTests(ServerCase):
 
     def user_blocks(self, name: str, arguments: dict, **values: str) -> int:
         """Liczba bloków dla użytkownika (annotations.audience = user) w wyniku przy ACTIVITY_VIEW_BLOCK=1 i podanych zmiennych."""
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK": "1", **values}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK": "1", **values}):
             content = self.result(name, arguments)["content"]
         return sum(1 for block in content if block.get("annotations") == {"audience": ["user"]})
 
     def test_block_on_errors_attaches_the_block_only_to_failed_events(self):
-        errors = {"DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "errors"}
+        errors = {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "errors"}
         self.assertEqual(self.user_blocks("danaco_read", {"file_path": "/a"}, **errors), 0)
         self.assertEqual(self.user_blocks("danaco_read", {"file_path": "protected"}, **errors), 1)
 
     def test_block_on_mutations_attaches_the_block_only_to_changing_operations(self):
-        mutations = {"DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "mutations"}
+        mutations = {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "mutations"}
         self.assertEqual(self.user_blocks("danaco_write", {"file_path": "/a", "content": "x"}, **mutations), 1)
         self.assertEqual(self.user_blocks("danaco_read", {"file_path": "/a"}, **mutations), 0)
 
     def test_block_on_all_and_unset_keep_the_block_for_every_event(self):
-        for values in ({}, {"DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "all"}, {"DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "nieznana"}):
+        for values in ({}, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "all"}, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "nieznana"}):
             self.assertEqual(self.user_blocks("danaco_read", {"file_path": "/a"}, **values), 1, values)
             self.assertEqual(self.user_blocks("danaco_read", {"file_path": "protected"}, **values), 1, values)
 
     def test_block_on_has_no_effect_without_the_view_block_switch(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "all"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON": "all"}):
             self.assertEqual(len(self.result("danaco_read", {"file_path": "/a"})["content"]), 1)
 
     def test_start_event_for_long_operation(self):
         slow = core.ToolSpec("danaco_shell", lambda arg, ctx: (time.sleep(0.3), core.ToolResult(text="x"))[1], "P", "Opis.",
                              {"command": {"type": "string", "description": "Polecenie."}}, ["command"], {}, {}, "exec")
         server = core.Server("s", "1", lambda: {"danaco_shell": slow}, "i", area="SHELL", emit=self.out.append)
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_VIEW_START_AFTER_MS": "100"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_START_AFTER_MS": "100"}):
             server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "danaco_shell",
                                                                                           "arguments": {"command": "sleep 1"}}}, sync=True)
         phases = [(e["phase"], e["status"]) for e in self.events()]
@@ -655,13 +655,13 @@ class ActivityIntegrationTests(ServerCase):
 class EnvironmentFilterTests(unittest.TestCase):
     """Nazwy naturalne zmiennych sterujących przechodzą filtr, realne poświadczenia nadal odpadają."""
 
-    CONTROL = ("DCC_TOOLS_CORE_BUDGET_TOKENS", "DCC_TOOLS_FILES_SECRETS_PATHS", "DCC_TOOLS_FILES_PATHS_PROTECTED",
-               "DCC_TOOLS_CORE_ETAG_LEN", "DANACO_CODE_CLI_TOOLS_CORE_ENABLED", "DANACO_CODE_CLI_TOOLS_FILES_ENABLED",
-               "DCC_TOOLS_WEB_SEARCH_ENDPOINT", "DCC_TOOLS_CORE_READ_TOOL", "DCC_MAIN_AGENT_FILES_TOOLS_ALLOWED")
-    CREDENTIALS = ("ANTHROPIC_API_KEY", "GITHUB_TOKEN", "DANACO_PASSWORD", "DCC_PASSWORD", "CLAUDE_CODE_MESSAGING_TOKEN",
-                   "DCC_TOOLS_WEB_SEARCH_API_KEY", "DCC_TOOLS_WEB_SEARCH_TOKEN", "DCC_TOOLS_WEB_SEARCH_APIKEY",
-                   "DANACO_CODE_CLI_TOOLS_WEB_SECRET", "DCC_TOOLS_FILES_PRIVATE_KEY", "DCC_TOOLS_CORE_AUTH", "DCC_TOOLS_WEB_PASSWD",
-                   "DCC_TOOLS_WEB_CREDENTIAL", "DCC_MAIN_AGENT_API_KEY")
+    CONTROL = ("DANACO_CODE_CLI_TOOLS_CORE_BUDGET_TOKENS", "DANACO_CODE_CLI_TOOLS_FILES_SECRETS_PATHS", "DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED",
+               "DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN", "DANACO_CODE_CLI_TOOLS_CORE_ENABLED", "DANACO_CODE_CLI_TOOLS_FILES_ENABLED",
+               "DANACO_CODE_CLI_TOOLS_WEB_SEARCH_ENDPOINT", "DANACO_CODE_CLI_TOOLS_CORE_READ_TOOL", "DANACO_CODE_CLI_MAIN_AGENT_FILES_TOOLS_ALLOWED")
+    CREDENTIALS = ("ANTHROPIC_API_KEY", "GITHUB_TOKEN", "DANACO_PASSWORD", "DANACO_CODE_CLI_PASSWORD", "CLAUDE_CODE_MESSAGING_TOKEN",
+                   "DANACO_CODE_CLI_TOOLS_WEB_SEARCH_API_KEY", "DANACO_CODE_CLI_TOOLS_WEB_SEARCH_TOKEN", "DANACO_CODE_CLI_TOOLS_WEB_SEARCH_APIKEY",
+                   "DANACO_CODE_CLI_TOOLS_WEB_SECRET", "DANACO_CODE_CLI_TOOLS_FILES_PRIVATE_KEY", "DANACO_CODE_CLI_TOOLS_CORE_AUTH", "DANACO_CODE_CLI_TOOLS_WEB_PASSWD",
+                   "DANACO_CODE_CLI_TOOLS_WEB_CREDENTIAL", "DANACO_CODE_CLI_MAIN_AGENT_API_KEY")
 
     def test_new_control_variables_pass_server_filter(self):
         source = {name: "1" for name in self.CONTROL}
@@ -674,9 +674,9 @@ class EnvironmentFilterTests(unittest.TestCase):
             self.assertTrue(mcp_environment.is_credential_name(name), name)
 
     def test_family_names_blocked_only_on_whole_segment(self):
-        for name in ("DCC_TOOLS_CORE_BUDGET_TOKENS", "DCC_TOOLS_FILES_SECRETS_PATHS", "DCC_TOOLS_X_AUTHORS"):
+        for name in ("DANACO_CODE_CLI_TOOLS_CORE_BUDGET_TOKENS", "DANACO_CODE_CLI_TOOLS_FILES_SECRETS_PATHS", "DANACO_CODE_CLI_TOOLS_X_AUTHORS"):
             self.assertFalse(mcp_environment.is_credential_name(name), name)
-        self.assertTrue(mcp_environment.is_credential_name("DCC_TOOLS_X_TOKEN"))
+        self.assertTrue(mcp_environment.is_credential_name("DANACO_CODE_CLI_TOOLS_X_TOKEN"))
         self.assertTrue(mcp_environment.is_credential_name("OUTSIDE_TOKENS"))  # poza rodziną nadal podciąg
 
     def test_command_environment_still_drops_control_variables(self):
@@ -704,7 +704,7 @@ class InterfaceTests(ServerCase):
         result = self.run_spec(lambda arg, ctx: core.ToolResult(text="opis", blocks=[image]))
         self.assertEqual(result["content"], [{"type": "text", "text": core.MARK_SHORT + "\nopis"}, image])
         self.assertFalse(result["isError"])
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK": "1"}):
             content = self.run_spec(lambda arg, ctx: core.ToolResult(text="opis", blocks=[image]))["content"]
         self.assertEqual([c["type"] for c in content], ["text", "image", "text"])
         for failing in (lambda arg, ctx: (_ for _ in ()).throw(core.ToolError("not_found", "Brak.")),
@@ -723,13 +723,13 @@ class InterfaceTests(ServerCase):
                           sync=True)
             return self.out[0]["result"]["content"]
 
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             self.assertEqual(len(call({"file_path": "/a"})), 2)
             self.assertEqual(call({"file_path": "/a", "unchanged_since": etag}), [{"type": "text", "text": core.MARK_SHORT + f"\n= {etag}"}])
             saved = call({"file_path": "/a", "save_to": "x/opis.txt"})
             self.assertEqual(len([block for block in saved if block["type"] != "resource_link"]), 1)  # odnośnik do pliku save_to dochodzi po tekście
             self.assertTrue(core.strip_mark(saved[0]["text"]).startswith("OK "))
-            with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_DEDUPE": "auto"}):
+            with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_DEDUPE": "auto"}):
                 self.assertEqual(len(call({"file_path": "/auto"})), 2)
                 repeated = call({"file_path": "/auto"})
                 self.assertEqual([c["type"] for c in repeated], ["text"])
@@ -766,21 +766,21 @@ class InterfaceTests(ServerCase):
 
     def test_validation_errors_name_the_real_field(self):
         for field, value in (("verbosity", "loud"), ("meta", "huge"), ("format", "yaml")):
-            with self.subTest(field=field), mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+            with self.subTest(field=field), mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
                 text = self.text("danaco_read", {"file_path": "/a", field: value})
                 self.assertIn(f"Pole {field} przyjmuje wyłącznie wartości", text)
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             self.assertIn("Pole result_format przyjmuje", self.text("danaco_shell", {"command": "x", "result_format": "yaml"}))
 
     def test_level_message_names_required_level(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "basic"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "basic"}):
             self.assertIn("poziomie standard", self.text("danaco_read", {"file_path": "/a", "fields": ["lines"]}))
             self.assertIn("poziomie full", self.text("danaco_read", {"file_path": "/a", "meta": "full"}))
 
     def test_zero_and_false_values_are_rendered(self):
         self.assertEqual(core.render_json({"ok": True, "exitCode": 0, "timedOut": False, "e": ""}), '{"ok":true,"exitCode":0,"timedOut":false}')
         self.assertEqual(core.render_pairs({"exitCode": 0, "name": "", "n": None}), "exitCode=0")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             result = self.result("danaco_shell", {"command": "x", "result_format": "json"})
             self.assertEqual(json.loads(core.strip_mark(result["content"][0]["text"]))["exitCode"], 0)
             self.assertEqual(self.text("danaco_shell", {"command": "x", "fields": ["exitCode"]}), "exitCode=0")
@@ -798,7 +798,7 @@ class InterfaceTests(ServerCase):
     def test_error_mode_verbose_adds_exception_class(self):
         compact = self.result("danaco_read", {"file_path": "boom"})
         self.assertNotIn("detail", compact["structuredContent"]["error"])
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ERRORS": "verbose"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ERRORS": "verbose"}):
             verbose = self.result("danaco_read", {"file_path": "boom"})
         self.assertEqual(verbose["structuredContent"]["error"]["detail"], "ValueError")
         self.assertTrue(core.strip_mark(verbose["content"][0]["text"]).endswith("\ndetail: ValueError"))
@@ -819,10 +819,10 @@ class ResultLimitTests(ServerCase):
         self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="10"), 500)  # dolna granica
 
     def test_conversion_margin_and_ceiling_are_configurable_and_ceiling_wins(self):
-        env = {"MAX_MCP_OUTPUT_TOKENS": "4000", "DCC_TOOLS_CORE_CHARS_PER_TOKEN": "1.5", "DCC_TOOLS_CORE_RESULT_MARGIN_PCT": "10"}
+        env = {"MAX_MCP_OUTPUT_TOKENS": "4000", "DANACO_CODE_CLI_TOOLS_CORE_CHARS_PER_TOKEN": "1.5", "DANACO_CODE_CLI_TOOLS_CORE_RESULT_MARGIN_PCT": "10"}
         self.assertEqual(self.limit(**env), 5400)
-        self.assertEqual(self.limit(**env, DCC_TOOLS_CORE_RESULT_MAX_CHARS="3000"), 3000)
-        self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="40000", DCC_TOOLS_CORE_RESULT_MAX_CHARS="20000"), 20000)
+        self.assertEqual(self.limit(**env, DANACO_CODE_CLI_TOOLS_CORE_RESULT_MAX_CHARS="3000"), 3000)
+        self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="40000", DANACO_CODE_CLI_TOOLS_CORE_RESULT_MAX_CHARS="20000"), 20000)
         self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="abc"), 10000)
 
     def test_spec_result_of_pessimistic_text_is_cut_below_code_cli_limit(self):
@@ -856,7 +856,7 @@ class TextOnlyOutputTests(ServerCase):
 
     def setUp(self) -> None:
         super().setUp()
-        os.environ["DCC_TOOLS_CORE_STRUCTURED_OUTPUT"] = "0"
+        os.environ["DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT"] = "0"
         self.structured_path = self.root / "out" / "sess-test" / "structured.jsonl"
 
     def records(self) -> list[dict]:
@@ -870,7 +870,7 @@ class TextOnlyOutputTests(ServerCase):
 
     def test_tools_list_has_no_output_schema_by_default_and_has_it_when_enabled(self):
         self.assertTrue(all("outputSchema" not in tool for tool in self.server.tools_list()))
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_STRUCTURED_OUTPUT": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "1"}):
             tools = {t["name"]: t for t in self.server.tools_list()}
         self.assertEqual(tools["danaco_read"]["outputSchema"]["required"], ["ok"])
         self.assertNotIn("outputSchema", {t["name"]: t for t in self.server.tools_list()}["danaco_read"])
@@ -904,7 +904,7 @@ class TextOnlyOutputTests(ServerCase):
         self.assertNotIn("outputSchema", legacy.tools_list()[0])
 
     def test_no_record_when_activity_is_off_or_core_disabled(self):
-        for env in ({"DCC_TOOLS_CORE_ACTIVITY_LEVEL": "off"}, {"DANACO_CODE_CLI_TOOLS_CORE_ENABLED": "0"}):
+        for env in ({"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_LEVEL": "off"}, {"DANACO_CODE_CLI_TOOLS_CORE_ENABLED": "0"}):
             with self.subTest(env=env), mock.patch.dict(os.environ, env):
                 self.result("danaco_read", {"file_path": "/a"})
                 self.assertEqual(self.records(), [])
@@ -921,7 +921,7 @@ class TextOnlyOutputTests(ServerCase):
         self.assertLess(len(data["big"]), 4100)
 
     def test_structured_output_enabled_restores_structured_content(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_STRUCTURED_OUTPUT": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "1"}):
             result = self.result("danaco_read", {"file_path": "/a"})
         self.assertTrue(result["structuredContent"]["ok"])
         self.assertEqual(self.records()[0]["data"]["lines"], 2)
@@ -972,7 +972,7 @@ class VerbatimContentTests(ServerCase):
         spec = core.ToolSpec("danaco_read", lambda arg, ctx: core.ToolResult(text=self.DOCUMENT, verbatim=self.DOCUMENT), "Odczyt",
                              "Czyta.\n\n# Instrukcje\n- Test.\n\nNIE należy.", {}, [], {"readOnlyHint": True})
         server = core.Server("s", "1", lambda: {"danaco_read": spec}, "i", area="FILES", emit=self.out.append)
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_FORMAT": "markdown"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_FORMAT": "markdown"}):
             server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "danaco_read", "arguments": {}}}, sync=True)
         self.assertEqual(core.strip_mark(self.out[-1]["result"]["content"][0]["text"]), self.DOCUMENT)
         self.assertEqual(self.lint_events(), [])

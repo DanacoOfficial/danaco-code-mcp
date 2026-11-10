@@ -1,7 +1,7 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Prompty MCP (`prompts/list`, `prompts/get`) i zasoby katalogu oraz skilli programu Programs.
 
-Widok katalogu (`Source`) przekazuje serwer programu przez `bind`. Zmienne: `DCC_TOOLS_PROGRAMS_PROMPTS` (1), `DCC_TOOLS_PROGRAMS_PROMPTS_MAX` (100).
+Widok katalogu (`Source`) przekazuje serwer programu przez `bind`. Zmienne: `DANACO_CODE_CLI_TOOLS_PROGRAMS_PROMPTS` (1), `DANACO_CODE_CLI_TOOLS_PROGRAMS_PROMPTS_MAX` (100).
 """
 from __future__ import annotations
 

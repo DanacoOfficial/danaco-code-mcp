@@ -46,7 +46,7 @@ Polecenia pierwszego planu działają w trwałej sesji bash (stan przechodzi mi�
 
 - Nazwy narzędzi: PascalCase, pierwszy człon = rodzina pojęciowa (Search, Task, Agent, Vm, Programs, Cron, Git) albo nazwa z listy
   bare (`naming.BARE`); kontrola: `python3 build/naming_check.py --list`.
-- Zmienne środowiskowe: `DANACO_CODE_CLI_*` (pełna) i `DANACO_*` (krótka); forma `DCC_*` przejściowo do etapu E5.
+- Zmienne środowiskowe: `DANACO_CODE_CLI_*` (pełna) i `DANACO_*` (krótka); forma `DANACO_CODE_CLI_*` przejściowo do etapu E5.
 - Identyfikatory kodu po angielsku; teksty dla modelu i dokumentacja po polsku.
 
 Repozytorium zdalne: GitHub `DanacoGroup/danaco-code-mcp` (prywatne).

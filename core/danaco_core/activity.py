@@ -14,11 +14,11 @@ Status `exited` oznacza zadanie zakończone kodem wyjścia ≠ 0 (pole `exit_cod
 
 Wiersz czytelny (activity.md; czcionka o stałej szerokości, ≤ 200 znaków):
     <HH:MM:SS>Z <STATUS:10> <tool:13> <target> — <digest> [<czas>]
-plus najwyżej `DCC_TOOLS_CORE_ACTIVITY_VIEW_DETAIL_LINES` wierszy `  > przyczyna` (tylko error/denied/limit/exited). Zapis: jeden `write` w
-trybie O_APPEND na plik (wiersz JSON ≤ 1000 B). Zmienne: DCC_TOOLS_CORE_ACTIVITY_LEVEL (off|mutations|all; domyślnie all),
-DCC_TOOLS_CORE_ACTIVITY_KEEP_DAYS (14), DCC_TOOLS_CORE_DIGEST_MAX_CHARS (280), DCC_TOOLS_CORE_ACTIVITY_VIEW (1),
-DCC_TOOLS_CORE_ACTIVITY_VIEW_TARGET_MAX (120), DCC_TOOLS_CORE_ACTIVITY_VIEW_DETAIL_LINES (3),
-DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON (all|errors|mutations; zdarzenia dołączające blok dla użytkownika przy ACTIVITY_VIEW_BLOCK=1).
+plus najwyżej `DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_DETAIL_LINES` wierszy `  > przyczyna` (tylko error/denied/limit/exited). Zapis: jeden `write` w
+trybie O_APPEND na plik (wiersz JSON ≤ 1000 B). Zmienne: DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_LEVEL (off|mutations|all; domyślnie all),
+DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_KEEP_DAYS (14), DANACO_CODE_CLI_TOOLS_CORE_DIGEST_MAX_CHARS (280), DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW (1),
+DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_TARGET_MAX (120), DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_DETAIL_LINES (3),
+DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON (all|errors|mutations; zdarzenia dołączające blok dla użytkownika przy ACTIVITY_VIEW_BLOCK=1).
 Zapisane zdarzenie trafia też do klienta jako `notifications/message` (logger danaco.activity; poziomy w NOTIFY_LEVELS).
 """
 from __future__ import annotations
@@ -55,21 +55,21 @@ _PRUNED = {"done": False}
 
 
 def activity_level() -> str:
-    value = mcp_environment.env_get("DCC_TOOLS_CORE_ACTIVITY_LEVEL", "all").strip().lower()
+    value = mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_LEVEL", "all").strip().lower()
     return value if value in ("off", "mutations", "all") else "all"
 
 
 def view_enabled() -> bool:
     return mcp_environment.core_enabled() \
-        and mcp_environment.env_get("DCC_TOOLS_CORE_ACTIVITY_VIEW", "1").strip() != "0" and activity_level() != "off"
+        and mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW", "1").strip() != "0" and activity_level() != "off"
 
 
 def block_wanted(event: dict[str, Any]) -> bool:
     """Czy zdarzenie dołącza wiersz aktywności do wyniku jako blok dla użytkownika (przy `ACTIVITY_VIEW_BLOCK=1`).
 
-    `DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON`: `all` (domyślnie) — każde zdarzenie; `errors` — status error, denied, limit albo exited;
+    `DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON`: `all` (domyślnie) — każde zdarzenie; `errors` — status error, denied, limit albo exited;
     `mutations` — rodzaj write, exec, task albo report. Nieznana wartość działa jak `all`."""
-    mode = mcp_environment.env_get("DCC_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON", "all").strip().lower()
+    mode = mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_BLOCK_ON", "all").strip().lower()
     if mode == "errors":
         return event.get("status") in BLOCK_ERROR_STATUSES
     if mode == "mutations":
@@ -108,11 +108,11 @@ def format_duration(milliseconds: float) -> str:
 
 
 def short_target(target: str) -> str:
-    return clip(mcp_guard.mask(str(target or "")), mcp_environment.env_int("DCC_TOOLS_CORE_ACTIVITY_VIEW_TARGET_MAX", 120)) or "-"
+    return clip(mcp_guard.mask(str(target or "")), mcp_environment.env_int("DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_TARGET_MAX", 120)) or "-"
 
 
 def digest_limit() -> int:
-    return mcp_environment.env_int("DCC_TOOLS_CORE_DIGEST_MAX_CHARS", 280)
+    return mcp_environment.env_int("DANACO_CODE_CLI_TOOLS_CORE_DIGEST_MAX_CHARS", 280)
 
 
 def _first_number(data: dict[str, Any], *keys: str) -> float | None:
@@ -235,7 +235,7 @@ def _exit_code(status: str, exit_code: int | None) -> int | None:
 def _detail_rows(detail: list[str] | None, status: str) -> list[str]:
     if not detail or status not in DETAIL_STATUSES:
         return []
-    limit = mcp_environment.env_int("DCC_TOOLS_CORE_ACTIVITY_VIEW_DETAIL_LINES", 3)
+    limit = mcp_environment.env_int("DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW_DETAIL_LINES", 3)
     return [clip(mcp_guard.mask(line), ROW_LIMIT - 4) for line in detail[: max(0, limit)]]
 
 
@@ -426,7 +426,7 @@ def prune_once() -> None:
     if _PRUNED["done"]:
         return
     _PRUNED["done"] = True
-    cutoff = time.time() - max(1, mcp_environment.env_int("DCC_TOOLS_CORE_ACTIVITY_KEEP_DAYS", 14)) * 86400
+    cutoff = time.time() - max(1, mcp_environment.env_int("DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_KEEP_DAYS", 14)) * 86400
     try:
         for entry in os.scandir(results_output.results_dir()):
             log = os.path.join(entry.path, "activity.jsonl")

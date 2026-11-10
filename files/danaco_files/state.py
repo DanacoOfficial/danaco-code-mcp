@@ -10,7 +10,7 @@ Interfejs używany przez narzędzia zapisu (`Edit`, `Write`):
 częściowe tego samego skrótu sumują zakresy, a odczyt pełny nie jest obniżany przez późniejszy częściowy. Zmiana skrótu zaczyna
 rejestr pliku od nowa.
 
-Moduł nie importuje `mcp_core`. Stan: pamięć procesu oraz plik JSON na sesję w `DCC_TOOLS_FILES_STATE_DIR` (domyślnie
+Moduł nie importuje `mcp_core`. Stan: pamięć procesu oraz plik JSON na sesję w `DANACO_CODE_CLI_TOOLS_FILES_STATE_DIR` (domyślnie
 `$TMPDIR/danaco-tools/files-state`), zapisywany atomowo pod `flock`, więc kilka procesów tej samej sesji widzi te same odczyty.
 Rejestr trzyma najwyżej `MAX_ENTRIES` plików na sesję. Migawki treści dla `diff_since` (`save_snapshot`, `load_snapshot`) są
 ograniczone do `MAX_SNAPSHOTS` na sesję; przy przekroczeniu usuwane są najstarsze.
@@ -36,7 +36,7 @@ _MEMORY: dict[str, dict] = {}
 
 
 def state_dir() -> str:
-    return str(mcp_environment.env_get("DCC_TOOLS_FILES_STATE_DIR", "")).strip() or os.path.join(mcp_environment.temp_dir(), "danaco-tools",
+    return str(mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_FILES_STATE_DIR", "")).strip() or os.path.join(mcp_environment.temp_dir(), "danaco-tools",
                                                                                    "files-state")
 
 

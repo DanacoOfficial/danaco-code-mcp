@@ -60,9 +60,9 @@ def build_catalog(root: Path, tools=None, categories=None, skills=None, vms=None
 
 
 def base_environment(root: Path, catalog: Path) -> dict[str, str]:
-    """Środowisko serwera: tryb local, katalog próbny, sesja i dzienniki w katalogu tymczasowym; bez zmiennych `DCC_TOOLS_*` testującego."""
+    """Środowisko serwera: tryb local, katalog próbny, sesja i dzienniki w katalogu tymczasowym; bez zmiennych `DANACO_CODE_CLI_TOOLS_*` testującego."""
     env = {name: value for name, value in os.environ.items()
-           if not name.startswith(("DCC_TOOLS_", "DANACO_ASSIGNMENT", "DANACO_CODE_CLI_TOOLS_", "MAX_MCP_OUTPUT"))}
+           if not name.startswith(("DANACO_CODE_CLI_TOOLS_", "DANACO_ASSIGNMENT", "DANACO_CODE_CLI_TOOLS_", "MAX_MCP_OUTPUT"))}
     env.update(DANACO_CATALOG=str(catalog), DANACO_PROGRAMS_MODE="local", DANACO_EXCHANGE_DIR=str(root / "exchange"), HOME=str(root),
                TMPDIR=str(root), DANACO_SESSION=str(root), PYTHONDONTWRITEBYTECODE="1")
     return env

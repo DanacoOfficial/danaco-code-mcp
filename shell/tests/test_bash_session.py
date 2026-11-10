@@ -73,11 +73,16 @@ class BashSessionTests(unittest.TestCase):
         self.assertIn("odtworzona z migawki", text)
 
     def test_03_timeout_moves_to_background(self) -> None:
-        failed, text, data = self.call("Bash", {"command": "sleep 3; echo slow-done", "timeout_s": 1})
+        # reguła 3 sekund: polecenie dłuższe niż 3 s przechodzi w tło bez przerywania (bez pola timeout_s)
+        failed, text, data = self.call("Bash", {"command": "python3 -c 'import time; time.sleep(4)'; echo slow-done"})
         self.assertFalse(failed, text)
         self.assertIn("BG job-", text)
+        self.assertIn("po 3s", text)
         job_id = re.search(r"BG (job-\d+)", text).group(1)
-        failed, text, _ = self.call("Jobs", {"action": "status", "job_id": job_id, "wait_s": 15})
+        for _ in range(6):  # wait_s w Jobs jest ucinane do 3 s, więc czeka pętla wywołań
+            failed, text, _ = self.call("Jobs", {"action": "status", "job_id": job_id, "wait_s": 3})
+            if not text.startswith("RUN"):
+                break
         self.assertIn("DONE", text)
         failed, text, _ = self.call("Jobs", {"action": "output", "job_id": job_id})
         self.assertIn("slow-done", text)
@@ -88,7 +93,7 @@ class BashSessionTests(unittest.TestCase):
         failed, text, data = self.call("Bash", {"command": "echo bg $FOO; myf bgfn; pwd", "run_in_background": True})
         self.assertFalse(failed, text)
         job_id = re.search(r"JOB (job-\d+)", text).group(1)
-        failed, text, _ = self.call("Monitor", {"job_id": job_id, "wait_s": 15, "until": "exit"})
+        failed, text, _ = self.call("Monitor", {"job_id": job_id, "wait_s": 3, "until": "exit"})
         self.assertIn("bg bar", text)
         self.assertIn("fn:bgfn", text)
         self.assertIn("DONE", text)
