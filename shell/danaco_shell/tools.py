@@ -633,6 +633,35 @@ def handed_off_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
     return result
 
 
+def follow_enabled() -> bool:
+    """Wywołanie pozostaje otwarte do końca zadania (DANACO_CODE_CLI_TOOLS_SHELL_FOLLOW, domyślnie tak): po 3 s Code CLI
+    przenosi je w tło (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`) i pokazuje w oknie klienta jako zadanie na żywo, a model pracuje dalej."""
+    return shell_setting("FOLLOW", default=True, kind="bool") is not False
+
+
+def followed_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: ShellRequest, tool: str,
+                    notes: list[str] | None = None) -> core.ToolResult:
+    """Zadanie przekazane w tło (po 3 s) albo uruchomione z background=true: wywołanie czeka do końca zadania z powiadomieniami
+    postępu i zwraca wynik końcowy; anulowanie wywołania (zatrzymanie zadania w oknie klienta) zatrzymuje zadanie."""
+    started, memory = time.monotonic(), {}
+    label = ticker_label(request)
+    emit_process(job, tool, "running", f"w tle po {FOREGROUND_S} s" if not request.background else "w tle")
+
+    def step(seconds: float) -> bool:
+        mgr.refresh(job)
+        if job.finished:
+            return True
+        mgr.wait_done(job, seconds)
+        mgr.refresh(job)
+        return job.finished
+
+    with mcp_notify.ticker(lambda: progress_message(job, label, started, memory)):
+        done = wait_unless_cancelled(step, float(10 ** 9))
+    if done is None:
+        return cancelled_result(mgr, job, request, tool)
+    return finished_result(mgr, job, request, [f"zadanie {job.job_id} działało w tle", *(notes or [])])
+
+
 def enforce_job_limit(mgr: shell_jobs.JobManager, job: shell_jobs.Job, timeout_s: int, started: float) -> None:
     """Limit całego zadania (`timeout_s`) dla polecenia trwałej powłoki przekazanego w tło: po upływie czasu zadanie jest zatrzymywane."""
     if timeout_s <= 0:
@@ -751,7 +780,13 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
                 shell.detach()
                 mgr.detach_external(job)
                 enforce_job_limit(mgr, job, request.timeout_s, started)
-                return handed_off_result(mgr, job, request, "Bash")
+                if not follow_enabled():
+                    return handed_off_result(mgr, job, request, "Bash")
+                detached = True
+            else:
+                detached = False
+        if detached:  # powłoka zwolniona dla kolejnych wywołań, wywołanie czeka na koniec zadania
+            return followed_result(mgr, job, request, "Bash", notes)
     mgr.refresh(job)
     if ended:
         notes.append("powłoka zakończyła pracę; następne polecenie dostanie nową powłokę z migawki stanu sprzed tego polecenia")
@@ -796,6 +831,8 @@ def foreground_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
         return cancelled_result(mgr, job, request, tool)
     if not job.finished:
         mgr.detach_external(job)
+        if follow_enabled():
+            return followed_result(mgr, job, request, tool)
         return handed_off_result(mgr, job, request, tool)
     return finished_result(mgr, job, request, [])
 
@@ -832,6 +869,8 @@ def tool_shell(arg: dict, ctx: core.Context) -> core.ToolResult:
         job = start_job(mgr, request)
     except shell_jobs.JobLimit as error:
         raise core.ToolError("limit", str(error), "Zatrzymaj zbędne zadanie: Jobs z action=stop albo poczekaj.") from None
+    if follow_enabled():
+        return followed_result(mgr, job, request, "Bash")
     return background_result(job, request, "Bash")
 
 
@@ -864,6 +903,8 @@ def tool_powershell(arg: dict, ctx: core.Context) -> core.ToolResult:
     except shell_jobs.JobLimit as error:
         raise core.ToolError("limit", str(error), "Zatrzymaj zbędne zadanie: Jobs z action=stop albo poczekaj.") from None
     if request.background:
+        if follow_enabled():
+            return followed_result(mgr, job, request, "PowerShell")
         return background_result(job, request, "PowerShell")
     return foreground_result(mgr, job, request, "PowerShell")
 

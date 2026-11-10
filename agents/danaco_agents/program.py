@@ -127,6 +127,40 @@ def wrap(module: Any, handler: Callable[[dict], Any]) -> Callable[[dict], Any]:
     return call
 
 
+FOLLOW_STEP_S = 30  # krok czekania na koniec tury agenta (AgentResult wait_s) przy wywołaniu AgentStart otwartym do końca pracy
+RUNNING_STATES = ("starting", "working")
+
+
+def follow_enabled() -> bool:
+    """AgentStart czeka na koniec tury agenta (DANACO_CODE_CLI_TOOLS_AGENTS_FOLLOW, domyślnie tak): po 3 s Code CLI przenosi
+    wywołanie w tło i pokazuje agenta w oknie klienta jako zadanie na żywo, a model pracuje dalej."""
+    return core.setting("AGENTS", "FOLLOW", default=True, kind="bool") is not False
+
+
+def followed_start(start: Callable[[dict], Any], result: Callable[[dict], Any], stop: Callable[[dict], Any]) -> Callable[[dict], Any]:
+    """AgentStart otwarty do końca tury agenta: wynik uruchomienia i wynik końcowy w jednej odpowiedzi; anulowanie wywołania
+    (zatrzymanie zadania w oknie klienta) zatrzymuje agenta."""
+
+    def call(arg: dict) -> Any:
+        started = start(arg)
+        text = started[0] if isinstance(started, tuple) else started
+        found = re.search(r"#(\d+)", str(text))
+        if not follow_enabled() or found is None:
+            return started
+        number = int(found.group(1))
+        while True:
+            if mcp_notify.cancelled():
+                stop({"number": number})
+                return f"{text}\n\nWywołanie anulowane: agent #{number} zatrzymany."
+            final = result({"number": number, "wait_s": FOLLOW_STEP_S})
+            state = final[1].get("state", "") if isinstance(final, tuple) and isinstance(final[1], dict) else ""
+            if state not in RUNNING_STATES:
+                body = final[0] if isinstance(final, tuple) else final
+                return f"{text}\n\n--- wynik agenta #{number} ---\n{body}"
+
+    return call
+
+
 def tool_definitions() -> dict:
     module = legacy()
     if module is None:
@@ -137,6 +171,10 @@ def tool_definitions() -> dict:
         if name not in wrapped:
             wrapped[name] = wrap(module, handler)
         tools[name] = (wrapped[name], title, rename_description(description), input_schema, annotations, output_schema)
+    start, result, stop = NEW_NAMES["start"], NEW_NAMES["result"], NEW_NAMES["stop"]
+    if start in tools and result in tools and stop in tools:
+        followed = followed_start(wrapped[start], wrapped[result], wrapped[stop])
+        tools[start] = (followed, *tools[start][1:])
     _STATE["tools"] = wrapped
     return tools
 
