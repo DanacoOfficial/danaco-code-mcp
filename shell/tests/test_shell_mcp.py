@@ -185,7 +185,10 @@ class DefinitionTests(ShellCase):
 
     def test_real_process_lists_the_program_tools(self):
         environment = dict(os.environ, DCC_TOOLS_CORE_SCHEMA_LEVEL="full", **ONLY_SHELL)
-        tools = list_tools_from_process(environment)
+        listed = list_tools_from_process(environment)
+        # Lista płaska zaczyna się od pozycji grup (`Danaco<Grupa>`, moduł `groups`); program powłoki daje pozycję DanacoShell.
+        self.assertEqual([t["name"] for t in listed if t["name"].startswith("Danaco")], ["DanacoShell"])
+        tools = [t for t in listed if not t["name"].startswith("Danaco")]
         self.assertEqual([t["name"] for t in tools], expected_tool_names())
         for tool in tools:
             self.check_tool(tool)
