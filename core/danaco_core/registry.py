@@ -14,7 +14,7 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-from danaco_core import assignment, mcp_core, mcp_environment, mcp_notify, naming
+from danaco_core import assignment, groups, mcp_core, mcp_environment, mcp_notify, naming
 
 RESOURCE_METHODS = mcp_core.RESOURCE_METHODS
 
@@ -90,6 +90,9 @@ class AggregateServer(mcp_core.Server):
         self._preamble = instructions
         self._owners: dict[str, str] = {}  # nazwa narzędzia -> klucz programu, odświeżane przy tools/list
         self._assignment_stat = assignment.signature()
+        self._client: str | None = None    # clientInfo.name z initialize; None = bez klienta (lista płaska)
+        self._opened: set[str] = set()     # grupy otwarte w tej sesji (poziom 2)
+        self._groups_lock = threading.Lock()
 
     def _merged_tools(self) -> dict[str, Any]:
         merged: dict[str, Any] = {}
@@ -97,7 +100,20 @@ class AggregateServer(mcp_core.Server):
             merged.update(program.server._tools())  # noqa: SLF001 — agregat czyta narzędzia programów tą samą drogą co ich serwery
         return merged
 
+    def grouping(self) -> bool:
+        """Tryb pozycji startowych: klient z `clientInfo` spoza `groups.FLAT_CLIENTS` i `DCC_TOOLS_CORE_GROUPS` różne od 0."""
+        return self._client is not None and self._client not in groups.FLAT_CLIENTS and groups.enabled()
+
+    def _program_instructions(self, key: str) -> str:
+        for program in programs():
+            if program.key == key:
+                own = program.server._instructions  # noqa: SLF001
+                return (own() if callable(own) else own) or ""
+        return ""
+
     def _merged_instructions(self) -> str:
+        if self.grouping():
+            return groups.INSTRUCTIONS  # instrukcje programów trafiają do wyniku otwarcia grupy (poziom 2)
         parts = [self._preamble] if self._preamble else []
         for program in programs():
             own = program.server._instructions  # noqa: SLF001
@@ -108,6 +124,11 @@ class AggregateServer(mcp_core.Server):
 
     def check_names(self) -> None:
         naming.require(names_by_program())
+        tools = {name for names in names_by_program().values() for name in names}
+        found = [problem for name in groups.ENTRY_NAMES for problem in groups.problems(name)]
+        found += [f"{name}: kolizja pozycji grupy z narzędziem" for name in groups.ENTRY_NAMES if name in tools]
+        if found:
+            raise naming.NamingError("Naruszenia nazw pozycji grup:\n" + "\n".join(f"- {item}" for item in found))
 
     def accepted_names(self) -> dict[str, set[str]]:
         """Nazwy wystawiane przez każdy program po kontroli w trakcie pracy: nazwa naruszająca reguły albo powtórzona w późniejszym
@@ -129,13 +150,53 @@ class AggregateServer(mcp_core.Server):
     def tool_names(self) -> list[str]:
         return [name for names in self.accepted_names().values() for name in sorted(names)]
 
-    def tools_list(self) -> list[dict[str, Any]]:
+    def _flat_tools(self) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
         accepted = self.accepted_names()
         self._owners = {name: key for key, names in accepted.items() for name in names}
-        return [tool for program in programs() for tool in program.server.tools_list() if tool.get("name") in accepted.get(program.key, ())]
+        flat = [tool for program in programs() for tool in program.server.tools_list() if tool.get("name") in accepted.get(program.key, ())]
+        by_program = {program.key: [tool["name"] for tool in flat if tool["name"] in accepted.get(program.key, ())]
+                      for program in programs()}
+        return flat, by_program
+
+    def tools_list(self) -> list[dict[str, Any]]:
+        """Lista płaska (wszystkie narzędzia i pozycje grup) albo, w trybie grup, pozycje startowe i narzędzia grup otwartych."""
+        flat, by_program = self._flat_tools()
+        membership = groups.membership(by_program)
+        entries = [groups.entry_definition(item) for item in groups.ENTRIES if item.name in membership]
+        if not self.grouping():
+            return entries + flat
+        with self._groups_lock:
+            opened = set(self._opened)
+        hidden = groups.grouped_names(by_program) - {name for key in opened for name in membership.get(key, [])}
+        return entries + [tool for tool in flat if tool["name"] not in hidden]
+
+    def _open(self, key: str) -> bool:
+        """Otwiera grupę; True, gdy grupa była zamknięta (serwer wysyła wtedy `notifications/tools/list_changed`)."""
+        with self._groups_lock:
+            if key in self._opened:
+                return False
+            self._opened.add(key)
+        if self.grouping():
+            self._send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+        return True
+
+    def _call_entry(self, id_: Any, item: groups.Entry) -> None:
+        """Poziom 2: otwarcie grupy i wykaz jej narzędzi z opisami do 450 znaków (instrukcje programu grupy na końcu)."""
+        flat, by_program = self._flat_tools()
+        members = groups.membership(by_program).get(item.name, [])
+        if not members:
+            self.error_result(id_, f"Błąd: grupa {item.name} nie ma narzędzi w tej sesji (program wyłączony albo poza przydziałem).")
+            return
+        self._open(item.name)
+        tools = [tool for tool in flat if tool["name"] in members]
+        program = item.owner_program
+        text = groups.listing(item.name, tools, self._program_instructions(program) if program else "")
+        self.respond(id_, {"content": [{"type": "text", "text": text}]})
 
     def _initialize(self, id_: Any, params: dict[str, Any]) -> None:
         version = params.get("protocolVersion") or "2025-06-18"
+        client = params.get("clientInfo")
+        self._client = str(client.get("name") or "") if isinstance(client, dict) else None
         capabilities: dict[str, Any] = {"tools": {"listChanged": True}}
         if mcp_notify.channel_enabled():
             capabilities["logging"] = {}
@@ -157,6 +218,15 @@ class AggregateServer(mcp_core.Server):
                 self._assignment_stat = assignment.signature()
                 _reload_programs()
                 self._owners = {}
+            item = groups.entry(name)
+            if item is not None and not item.category:
+                self._call_entry(id_, item)
+                return
+            if item is not None:  # pozycja kategorii: wywołanie narzędzia kategorii z wykazem programów (bez argumentów)
+                name = item.category
+                message = {**message, "params": {**params, "name": name, "arguments": {}}}
+            if groups.is_category(name):
+                self._open(groups.PROGRAMS_COMMON_KEY)  # kategoria programów udostępnia narzędzia katalogu (opis, uruchomienie)
             target = self._owner(name)
             if target is None and name:
                 _reload_programs()  # nowa kategoria po zmianie przydziału: przeładowanie przed odpowiedzią „nieznane narzędzie”
