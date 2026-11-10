@@ -123,7 +123,10 @@ class AggregateGroupsTests(unittest.TestCase):
         self.initialize()
         reply = self.call(5, "DanacoFiles")
         text = reply["result"]["content"][0]["text"]
-        self.assertIn("- Read: Read: opis narzędzia.", text)
+        self.assertIn(f"- Read: {groups.LEVEL2['Read']}", text)  # opis poziomu drugiego z groups.LEVEL2
+        with mock.patch.dict(groups.LEVEL2, clear=True):
+            self.assertIn("- Read: Read: opis narzędzia.", groups.listing("DanacoFiles", [{"name": "Read",
+                          "description": "Read: opis narzędzia.\n\n# Instrukcje\n- szczegół"}]))  # bez wpisu: pierwszy akapit
         self.assertNotIn("# Instrukcje", text)
         self.assertIn("Instrukcje programu Read.", text)
         self.assertEqual(len(self.notifications()), 1)

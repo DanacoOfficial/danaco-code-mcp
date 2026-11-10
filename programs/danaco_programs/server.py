@@ -44,8 +44,8 @@ CATEGORY_NAMES_FILE = pathlib.Path(__file__).resolve().with_name("categories-nam
 EXCHANGE = os.environ.get("DANACO_EXCHANGE_DIR", "/danaco-nexus/danaco-cache/system/programs-jobs")
 GROUP_LIMIT = 500  # znaków opisu kategorii w ProgramsCatalog bez category
 CATEGORY_TEXT_LIMIT = 160  # etap 1: znaków opisu narzędzia kategorii (pierwsze zdanie opisu kategorii)
-LIST_LIMIT = 250  # etap 1: znaków opisu programu w wykazie kategorii i w SearchPrograms
-DESCRIBE_LIMIT = 1500  # etap 2: znaków opisu programu w ProgramsDescribe
+LIST_LIMIT = 450  # poziom 2: znaków opisu programu w wykazie kategorii i w SearchPrograms
+DESCRIBE_LIMIT = 2000  # poziom 3: znaków opisu programu w ProgramsDescribe
 CATEGORY_QUERY_LIMIT = 30  # pozycji wyniku narzędzia kategorii z polem `query`
 RESULT_LIMIT = 10000  # znaków wyniku narzędzia (MAX_MCP_OUTPUT_TOKENS=4000); reszta w pliku
 SKILL_MARGIN = 700  # znaków zapasu na nagłówek skilla, wskazanie pliku i wykaz materiałów dodatkowych
