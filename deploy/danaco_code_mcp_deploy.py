@@ -192,7 +192,7 @@ def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tupl
     data["mcp"] = list(dict.fromkeys(result))
     builtin = data.get("builtin")
     if NATIVE_BASH_OFF and isinstance(builtin, list) and NEW_PREFIX + "Bash" in data["mcp"] and "Bash" in builtin:
-        data["builtin"] = [name for name in builtin if name != "Bash"]  # powłokę daje Bash serwera Danaco (trwała sesja)
+        data["builtin"] = [name for name in builtin if name != "Bash"]  # powłokę daje Bash serwera Danaco
     builtin = data.get("builtin")
     if isinstance(builtin, list):  # narzędzie wbudowane z odpowiednikiem w profilu: odpowiednik serwera Danaco zastępuje je
         data["builtin"] = [name for name in builtin if NEW_PREFIX + DUPLICATE_BUILTINS.get(name, "\0") not in data["mcp"]]
