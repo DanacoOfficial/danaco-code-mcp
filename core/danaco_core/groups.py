@@ -264,12 +264,97 @@ def grouped_names(by_program: dict[str, list[str]]) -> set[str]:
     return {name for names in membership(by_program).values() for name in names}
 
 
+#: Opisy poziomu drugiego (do 450 znaków) narzędzi w wykazie otwartej grupy; brak wpisu = pierwszy akapit opisu narzędzia.
+LEVEL2: dict[str, str] = {
+    "Bash": "Wykonuje polecenia powłoki bash, zachowując katalog roboczy, zmienne i aktywowane środowiska między kolejnymi wywołaniami. Polecenie dłuższe niż limit czasu nie jest przerywane, lecz działa dalej w tle. Do czytania, wyszukiwania i edycji plików służą narzędzia plikowe.",
+    "PowerShell": "Uruchamia polecenia PowerShell na serwerze sesji, każde w osobnym procesie bez zachowania stanu między wywołaniami. Polecenie dłuższe niż limit czasu działa dalej w tle. Polecenia bash wykonuje Bash, a polecenia w maszynie Windows VmWindowsExec.",
+    "Jobs": "Obsługuje zadania działające w tle, uruchomione przez Bash albo PowerShell lub przeniesione w tło po przekroczeniu limitu czasu. Pokazuje ich stan i nowe wyjście, zatrzymuje je, ponawia i usuwa zakończone, ale nie uruchamia nowych poleceń.",
+    "Monitor": "Śledzi na żywo wyjście jednego albo wszystkich zadań w tle i zwraca nowe wiersze oraz informacje o zakończeniu zadań, także z filtrem wierszy. Należy go użyć do obserwacji długiego polecenia, a zadanie zatrzymuje Jobs.",
+    "ProgramsDescribe": "Zwraca kartę programu z katalogu Danaco wraz z jego skillem, czyli ścieżkę, wersję, opis szczegółowy oraz przykłady i pułapki. Odczyt karty jest obowiązkowy przed pierwszym użyciem programu w sesji, a bez niego uruchomienie programu jest blokowane, chyba że program ma skill opcjonalny.",
+    "SearchPrograms": "Wyszukuje programy i skille katalogu Danaco według opisu zadania, tematu albo nazwy, wyłącznie spośród programów przydzielonych profilowi. Gdy nazwa programu jest znana, właściwe jest ProgramsDescribe.",
+    "Read": "Czyta plik tekstowy, obraz, dokument PDF albo notebook Jupyter i zwraca treść z numerami wierszy, także wybrany fragment. Odczyt jest wymagany przed zmianą pliku przez Write lub Edit, a pliki i ich treść wyszukują SearchFile i SearchContent.",
+    "Write": "Zapisuje cały plik, tworząc go, nadpisując albo dopisując treść na początku lub na końcu. Nadpisanie istniejącego pliku wymaga jego wcześniejszego odczytu, a do zmiany fragmentu pliku właściwe jest Edit.",
+    "Edit": "Zmienia fragment pliku przez zamianę tekstu, zastąpienie zakresu wierszy albo wstawienie treści, także kilka zmian naraz w trybie wszystko albo nic. Przed edycją plik musi zostać odczytany, a wykonaną zmianę można cofnąć.",
+    "SearchFile": "Wyszukuje pliki i katalogi według wzorca nazwy i zwraca ścieżki od najnowszych, także z rozmiarem i czasem zmiany. Treść plików przeszukuje SearchContent.",
+    "SearchContent": "Przeszukuje treść plików wyrażeniem regularnym i zwraca pasujące wiersze z kontekstem, nazwy plików albo liczby trafień. Pliki według nazwy wyszukuje SearchFile.",
+    "Stat": "Podaje dane o wielu ścieżkach naraz bez czytania ich treści, takie jak istnienie, typ, rozmiar, czas zmiany i suma kontrolna. Treść pliku odczytuje Read.",
+    "NotebookEdit": "Odczytuje i zmienia notebooki Jupyter, czyli wstawia, zastępuje, przenosi i usuwa komórki, czyści wyjścia oraz eksportuje notebook do skryptu Python albo pliku markdown. Nie uruchamia komórek i nie obsługuje plików innych niż notebooki.",
+    "GitStatus": "Pokazuje stan repozytorium git, czyli bieżącą gałąź i jej przesunięcie względem gałęzi zdalnej, zmiany zaindeksowane i niezaindeksowane, pliki nieśledzone oraz konflikty. Treść zmian pokazuje GitDiff, a historię rewizji GitLog.",
+    "GitDiff": "Zwraca różnice zmian roboczych, zaindeksowanych albo między dwiema rewizjami jako pełny diff lub zestawienie liczby zmienionych wierszy. Pliki nieśledzone wykazuje GitStatus, a zawartość pojedynczej rewizji pokazuje GitShow.",
+    "GitLog": "Przedstawia historię rewizji z autorem, datą, tematem oraz gałęziami i znacznikami, z możliwością zawężenia do zakresu, ścieżek, autora, dat lub fragmentu komunikatu. Treść zmian rewizji pokazuje GitShow albo GitDiff.",
+    "GitShow": "Wyświetla zawartość jednej rewizji, czyli jej metadane, pełny komunikat i diff wprowadzonych zmian, z możliwością zawężenia do wybranych plików. Wykaz wielu rewizji daje GitLog, a zmiany niezatwierdzone pokazuje GitDiff.",
+    "GitBranch": "Wykazuje lokalne gałęzie repozytorium git, tworzy nową gałąź i przełącza na istniejącą. Usuwanie gałęzi, wysyłanie zmian do repozytorium zdalnego i wymuszanie zmian nie są dostępne.",
+    "GitCommit": "Tworzy rewizję ze wskazanych plików albo ze wszystkich zmian, z komunikatem w formacie Conventional Commits i stopką autorstwa Danaco Agent. Rewizja nie powstanie na gałęzi chronionej ani z plikami zawierającymi poświadczenia, a zmiany nie są wysyłane do repozytorium zdalnego.",
+    "Lsp": "Wykonuje na pliku kodu operację serwera języka, taką jak przejście do definicji, wyszukanie odwołań, opis symbolu, wykaz symboli lub diagnostyka błędów. Bez dostępnego serwera języka wynik pochodzi z analizy lokalnej, a symbol według nazwy w całym repozytorium wyszukuje SearchCode.",
+    "SearchCode": "Wyszukuje w repozytorium definicje klas, funkcji, metod, stałych i typów według nazwy lub jej fragmentu i zwraca plik, wiersz oraz rodzaj symbolu. Zwykły tekst w plikach wyszukuje SearchContent, a odwołania i definicje w miejscu użycia Lsp.",
+    "Fetch": "Pobiera stronę lub dane spod adresu internetowego i zwraca treść jako markdown, tekst, tabele, odnośniki, nagłówki HTTP albo metadane. Adresy prywatne i lokalne są zablokowane, a strony według tematu wyszukuje SearchWeb.",
+    "SearchWeb": "Wyszukuje informacje w internecie i zwraca listę wyników z tytułem, adresem i fragmentem strony, z możliwością zawężenia do jednej domeny. Pełną treść znalezionej strony pobiera Fetch.",
+    "TaskCreate": "Tworzy jedno zadanie albo wsad zadań na liście bieżącej sesji z zależnościami, priorytetem, terminem i tagami. Istniejące zadanie zmienia TaskUpdate, a czynności wykonywanej jednym wywołaniem nie zapisuje się jako zadania.",
+    "TaskGet": "Zwraca kartę jednego lub kilku zadań z opisem, zadaniami blokującymi i historią zmian. Przegląd wszystkich zadań sesji daje TaskList.",
+    "TaskList": "Wypisuje zadania sesji z filtrami statusu, tagu, przypisania i terminu w widoku listy, podsumowania, tablicy, drzewa albo osi terminów. Pełną kartę pojedynczego zadania zwraca TaskGet.",
+    "TaskUpdate": "Zmienia status, pola i zależności jednego lub wielu zadań albo usuwa zadanie. Zadanie zamyka się dopiero po spełnieniu jego kryterium ukończenia, a nowe zadania tworzy TaskCreate.",
+    "Status": "Zwraca pulpit sesji z otwartymi zadaniami, zadaniami w tle, agentami, ostatnimi zdarzeniami dziennika i ostrzeżeniami. Należy go użyć przed podsumowaniem dla użytkownika, po dłuższej pracy i po powrocie do sesji, a wyjście zadania w tle odczytuje Jobs.",
+    "Report": "Składa raport sesji z wykonanych prac, problemów, decyzji i następnych kroków na podstawie dziennika aktywności, zadań i wpisów ręcznych. Pozwala dopisać wpisy, zapisać raport do pliku oraz odczytać liczniki i zdarzenia dziennika aktywności.",
+    "CronCreate": "Tworzy zadanie cykliczne według wyrażenia cron albo interwału, które wykonuje w tle polecenie bash albo dopisuje komunikat do skrzynki sesji. Nie uruchamia agentów AI, a jednorazowe polecenie wykonuje się narzędziem Bash.",
+    "CronList": "Wypisuje zadania cykliczne sesji z harmonogramem, akcją, terminem następnego i ostatniego uruchomienia, liczbą uruchomień oraz stanem. Pozwala zawęzić wykaz do zadań aktywnych, zakończonych albo wygasłych.",
+    "CronDelete": "Usuwa zadanie cykliczne o podanym identyfikatorze i kończy jego działający proces. Kolejne terminy zadania nie są już uruchamiane.",
+    "AgentStart": "Uruchamia agenta w tle jako osobny proces Danaco Code CLI do pracy niezależnej, równoległej albo długiej i zwraca jego numer. Agent nie widzi rozmowy, więc zadanie musi określać cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik.",
+    "AgentResult": "Zwraca stan i wynik agenta w tle, skrócony do początkowego fragmentu, wraz ze ścieżką pliku z pełną treścią. Należy go użyć po zdarzeniu o końcu tury agenta albo przed decyzją zależną od jego wyniku, bez cyklicznego odpytywania.",
+    "AgentSend": "Przesyła agentowi w tle wiadomość z decyzją, korektą zadania albo kolejnym etapem tej samej pracy. Działający agent otrzymuje ją przy najbliższym kroku, a zakończony zostaje wznowiony z zachowaniem kontekstu.",
+    "AgentStop": "Zatrzymuje agenta w tle, gdy jego praca jest zbędna, wykracza poza zadanie albo przekracza budżet. Sesja agenta zostaje zachowana i można ją wznowić wiadomością wysłaną przez AgentSend.",
+    "AgentList": "Wypisuje agentów w tle uruchomionych w tej sesji z numerem, stanem, celem, modelem, czasem i kosztem. Należy go użyć po wznowieniu sesji, przed uruchomieniem kolejnego agenta albo gdy numer agenta jest nieznany.",
+    "VmCatalog": "Podaje wykaz pul maszyn wirtualnych Danaco z systemem, liczbą miejsc i skillem, a dla wskazanej puli jej zasoby, uprawnienia, limity, zainstalowane programy i skill maszyny. Należy go użyć przed pracą na maszynie Windows, Android lub Linux albo w sandboksie design-studio, a operacje na maszynie wykonują narzędzia danej puli.",
+    "VmWindowsInfo": "Zwraca opis maszyny wirtualnej z systemem Windows 11 oraz skill maszyny z instrukcją obsługi. Skill należy odczytać przed pierwszym uruchomieniem maszyny i przed pierwszym poleceniem wykonanym w niej w danej sesji.",
+    "VmWindowsStatus": "Pokazuje stan puli maszyn Windows, czyli zajęte i wolne miejsca, działające sesje, kolejkę oczekujących oraz wolną przestrzeń. Nie uruchamia maszyny, dlatego służy do sprawdzenia dostępności przed startem.",
+    "VmWindowsStart": "Uruchamia nową maszynę Windows w stanie początkowym. Gdy wszystkie miejsca są zajęte, czeka w kolejce, a uruchomiona maszyna zajmuje miejsce aż do jej zatrzymania. Nie należy go używać, gdy sesja już działa.",
+    "VmWindowsStop": "Kończy pracę maszyny Windows i bezpowrotnie usuwa ją wraz ze wszystkimi danymi. Przed zatrzymaniem należy pobrać wyniki narzędziem VmWindowsGet.",
+    "VmWindowsExec": "Wykonuje polecenie PowerShell w katalogu pracy maszyny Windows, także w oknie sesji pulpitu, i zwraca kod wyjścia oraz wyjście polecenia. Do przesyłania plików na maszynę służy VmWindowsUpload.",
+    "VmWindowsUpload": "Przesyła zawartość katalogu z serwera do katalogu pracy maszyny Windows z pominięciem dowiązań symbolicznych. Wyniki pobiera z powrotem VmWindowsGet.",
+    "VmWindowsGet": "Pobiera wskazane pliki z katalogu pracy maszyny Windows do katalogu na serwerze. Należy go użyć przed zatrzymaniem maszyny, ponieważ po zatrzymaniu jej dane przestają istnieć.",
+    "VmWindowsScreenshot": "Zapisuje zrzut ekranu maszyny Windows do pliku PNG i zwraca go jako obraz. Służy do sprawdzenia, co widać na ekranie, a do sterowania maszyną służy VmWindowsInput.",
+    "VmWindowsInput": "Steruje ekranem maszyny Windows, wysyłając ruchy i kliknięcia myszy, tekst oraz klawisze, do 50 akcji w jednym wywołaniu. Polecenia powłoki wykonuje VmWindowsExec.",
+    "VmLinuxInfo": "Zwraca opis maszyny wirtualnej z systemem Debian 13 oraz skill maszyny z instrukcją obsługi. Skill należy odczytać przed pierwszym uruchomieniem maszyny i przed pierwszym poleceniem wykonanym w niej w danej sesji.",
+    "VmLinuxStatus": "Pokazuje stan puli maszyn Linux, czyli zajęte i wolne miejsca, działające sesje, kolejkę oczekujących oraz wolną przestrzeń. Nie uruchamia maszyny, dlatego służy do sprawdzenia dostępności przed startem.",
+    "VmLinuxStart": "Uruchamia nową maszynę z systemem Debian 13 w stanie początkowym. Gdy wszystkie miejsca są zajęte, czeka w kolejce, a uruchomiona maszyna zajmuje miejsce aż do jej zatrzymania. Nie należy go używać, gdy sesja już działa.",
+    "VmLinuxStop": "Kończy pracę maszyny Linux i bezpowrotnie usuwa ją wraz ze wszystkimi danymi. Przed zatrzymaniem należy pobrać wyniki narzędziem VmLinuxGet.",
+    "VmLinuxExec": "Wykonuje polecenie bash w katalogu pracy maszyny Linux i zwraca kod wyjścia oraz wyjście polecenia. Maszyna nie ma środowiska graficznego, a sudo nie wymaga hasła. Do przesyłania plików na maszynę służy VmLinuxUpload.",
+    "VmLinuxUpload": "Przesyła zawartość katalogu z serwera do katalogu pracy maszyny Linux z pominięciem dowiązań symbolicznych. Wyniki pobiera z powrotem VmLinuxGet.",
+    "VmLinuxGet": "Pobiera wskazane pliki z katalogu pracy maszyny Linux do katalogu na serwerze. Należy go użyć przed zatrzymaniem maszyny, ponieważ po zatrzymaniu jej dane przestają istnieć.",
+    "VmAndroidInfo": "Zwraca opis maszyny wirtualnej z systemem Android 15 oraz skill maszyny z instrukcją obsługi. Skill należy odczytać przed pierwszym uruchomieniem maszyny i przed pierwszym poleceniem wykonanym w niej w danej sesji.",
+    "VmAndroidStatus": "Pokazuje stan puli maszyn z Androidem, czyli zajęte i wolne miejsca, działające sesje, kolejkę oczekujących oraz wolną przestrzeń. Nie uruchamia maszyny, dlatego służy do sprawdzenia dostępności przed startem.",
+    "VmAndroidStart": "Uruchamia nową maszynę z Androidem w stanie początkowym, w profilu telefonu albo tabletu. Gdy wszystkie miejsca są zajęte, czeka w kolejce, a uruchomiona maszyna zajmuje miejsce aż do jej zatrzymania. Nie należy go używać, gdy sesja już działa.",
+    "VmAndroidStop": "Kończy pracę maszyny z Androidem i bezpowrotnie usuwa ją wraz ze wszystkimi danymi. Przed zatrzymaniem należy pobrać wyniki narzędziem VmAndroidGet.",
+    "VmAndroidExec": "Wykonuje polecenie w powłoce urządzenia z Androidem z uprawnieniami administratora i zwraca kod wyjścia oraz wyjście polecenia. Do przesyłania plików na maszynę służy VmAndroidUpload.",
+    "VmAndroidUpload": "Przesyła zawartość katalogu z serwera do katalogu pracy maszyny z Androidem z pominięciem dowiązań symbolicznych, na przykład pakiety aplikacji do instalacji. Wyniki pobiera z powrotem VmAndroidGet.",
+    "VmAndroidGet": "Pobiera wskazane pliki z katalogu pracy maszyny z Androidem do katalogu na serwerze. Należy go użyć przed zatrzymaniem maszyny, ponieważ po zatrzymaniu jej dane przestają istnieć.",
+    "VmAndroidScreenshot": "Zapisuje zrzut ekranu urządzenia z Androidem do pliku PNG i zwraca go jako obraz. Służy do sprawdzenia, co widać na ekranie, a do sterowania urządzeniem służy VmAndroidInput.",
+    "VmAndroidInput": "Steruje ekranem urządzenia z Androidem, wysyłając dotknięcia, przesunięcia palcem, tekst złożony ze znaków ASCII i klawisze nawigacji, do 50 akcji w jednym wywołaniu. Współrzędne elementów podaje VmAndroidUi, a polecenia powłoki wykonuje VmAndroidExec.",
+    "VmAndroidInstall": "Instaluje na urządzeniu aplikację z pliku APK albo AAB przesłanego wcześniej narzędziem VmAndroidUpload. Zainstalowaną aplikację uruchamia VmAndroidRun.",
+    "VmAndroidRun": "Otwiera zainstalowaną aplikację na urządzeniu z Androidem według nazwy pakietu, domyślnie od aktywności startowej. Plik aplikacji instaluje VmAndroidInstall.",
+    "VmAndroidUi": "Odczytuje elementy interfejsu widoczne na ekranie urządzenia z Androidem wraz ze współrzędnymi ich środków. Służy do wskazania miejsc dotknięcia dla VmAndroidInput, a dziennik systemowy zwraca VmAndroidLogcat.",
+    "VmAndroidLogcat": "Dostarcza dziennik systemowy logcat i zapis awarii urządzenia z Androidem, w razie potrzeby zawężony do jednej aplikacji. Służy do diagnozy błędów i awarii aplikacji, a elementy interfejsu odczytuje VmAndroidUi.",
+    "VmDesignStudioInfo": "Zwraca opis sandboxa projektowego design-studio oraz skill maszyny z instrukcją obsługi. Skill należy odczytać przed pierwszym uruchomieniem sandboxa i przed pierwszym poleceniem wykonanym w nim w danej sesji.",
+    "VmDesignStudioStatus": "Pokazuje stan puli sandboxów projektowych, czyli zajęte i wolne miejsca, działające sesje, kolejkę oczekujących oraz wolną przestrzeń. Nie uruchamia sandboxa, dlatego służy do sprawdzenia dostępności przed startem.",
+    "VmDesignStudioStart": "Uruchamia nowy sandbox projektowy w stanie początkowym dla wybranego rodzaju pracy projektowej, z katalogiem projektu udostępnionym tylko do odczytu. Gdy wszystkie miejsca są zajęte, czeka w kolejce, a sandbox zajmuje miejsce aż do zatrzymania. Nie należy go używać, gdy sesja już działa.",
+    "VmDesignStudioStop": "Kończy pracę sandboxa projektowego i bezpowrotnie usuwa go wraz ze wszystkimi danymi. Przed zatrzymaniem należy pobrać wyniki narzędziem VmDesignStudioGet.",
+    "VmDesignStudioExec": "Wykonuje polecenie bash w katalogu pracy sandboxa projektowego i zwraca kod wyjścia oraz wyjście polecenia. Do przesyłania plików do sandboxa służy VmDesignStudioUpload.",
+    "VmDesignStudioUpload": "Przesyła zawartość katalogu z serwera do katalogu pracy sandboxa projektowego z pominięciem dowiązań symbolicznych. Wyniki pobiera z powrotem VmDesignStudioGet.",
+    "VmDesignStudioGet": "Pobiera wskazane pliki z katalogu pracy sandboxa projektowego do katalogu na serwerze. Wymaga wcześniejszego obejrzenia arkusza podglądu narzędziem VmDesignStudioSheet i musi nastąpić przed zatrzymaniem sandboxa, ponieważ potem jego dane przestają istnieć.",
+    "VmDesignStudioScreenshot": "Zapisuje zrzut ekranu sandboxa projektowego do pliku PNG i zwraca go jako obraz. Służy do sprawdzenia, co widać na ekranie, a do sterowania sandboxem służy VmDesignStudioInput.",
+    "VmDesignStudioInput": "Steruje ekranem sandboxa projektowego, wysyłając ruchy i kliknięcia myszy, wpisywany lub wklejany tekst, klawisze i pauzy, do 50 akcji w jednym wywołaniu. Polecenia powłoki wykonuje VmDesignStudioExec.",
+    "VmDesignStudioSheet": "Dostarcza bieżący arkusz podglądu wyników sandboxa projektowego jako plik PNG albo sam jego stan z oceną. Obejrzenie arkusza jest wymagane przed pobraniem wyników narzędziem VmDesignStudioGet.",
+    "VmDesignStudioRender": "Zleca render finalny projektu bez zajmowania miejsca w puli sandboxów, a także wypisuje, anuluje i odbiera zlecone rendery. Obsługuje sceny Blendera, kompozycje HyperFrames i projekty Kdenlive, a do podglądu roboczego służy VmDesignStudioPreview.",
+    "VmDesignStudioPreview": "Podaje tunel SSH i adres noVNC do podglądu ekranu sandboxa projektowego w przeglądarce. Służy do podglądu roboczego, a render finalny zleca VmDesignStudioRender.",
+    "VmDesignStudioProfile": "Zmienia narzędzie główne sandboxa projektowego na inne w obrębie jego rodzaju, zachowując pliki w katalogu pracy. Praca nad innym projektem wymaga nowego uruchomienia narzędziem VmDesignStudioStart.",
+}
+
+
 def listing(name: str, tools: Iterable[dict], instructions: str = "") -> str:
     """Wynik otwarcia grupy (poziom 2): narzędzia z opisami do 450 znaków i sposób wywołania."""
     rows = [f"Grupa {name} została otwarta. Narzędzia grupy są dostępne do wywołania jako mcp__Danaco__<Narzędzie>; pełny "
             "schemat parametrów zawiera definicja narzędzia.", ""]
     for tool in tools:
-        rows.append(f"- {tool['name']}: {shorten(tool.get('description', ''))}")
+        rows.append(f"- {tool['name']}: {LEVEL2.get(tool['name']) or shorten(tool.get('description', ''))}")
     if instructions.strip():
         rows += ["", re.sub(r"\s+", " ", instructions.strip())]
     return "\n".join(rows)
