@@ -798,18 +798,60 @@ def finish_job(job: RunJob, keep_job: bool) -> tuple[str, dict]:
     return report
 
 
+SUBCATEGORIES_FILE = pathlib.Path(__file__).resolve().with_name("subcategories.json")
+
+
+def load_subcategories() -> dict[str, list[dict]]:
+    """Podkategorie katalogu: klucz kategorii -> lista {key, tool, description, programs}; brak pliku = kategorie bez podziału."""
+    path = os.environ.get("DANACO_CODE_CLI_TOOLS_PROGRAMS_SUBCATEGORIES_FILE") or str(SUBCATEGORIES_FILE)  # inny plik: testy
+    try:
+        data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {category_key(key): list(value) for key, value in data.items() if isinstance(value, list)} if isinstance(data, dict) else {}
+
+
+def program_line(name: str, entry: dict) -> str:
+    return (f"- {name}{' [skill opcjonalny]' if optional_skill(entry) else ''}: "
+            f"{clip(entry.get('short_description') or entry.get('purpose', ''), LIST_LIMIT)}")
+
+
 def tool_list(arg: dict) -> str:
+    """Wykaz kategorii: przy podziale na podkategorie (bez pola `subcategory`) wykaz podkategorii, z polem — programy podkategorii;
+    programy kategorii spoza podkategorii są dołączane do wykazu podkategorii, aby żaden program nie został pominięty."""
     INDEX.refresh()
     requested = str(arg.get("category", ""))
     key = category_key(requested)
     entries = sorted((n, e) for n, e in INDEX.entries.items() if category_key(e["_category"]) == key)
     if not entries:
         raise ArgumentError(f"Kategoria „{requested}” nie istnieje. Dostępne kategorie: {', '.join(sorted(INDEX.categories))}.")
-    header = (f"Kategoria {requested} ({len(entries)}); opis i skill programu: narzędzie {tool_ref('describe')} "
-              "(obowiązkowe przed użyciem, poza programami oznaczonymi „[skill opcjonalny]”).")
-    lines = [f"- {n}{' [skill opcjonalny]' if optional_skill(e) else ''}: "
-             f"{clip(e.get('short_description') or e.get('purpose', ''), LIST_LIMIT)}" for n, e in entries]
-    return deliver("\n".join([header] + lines), f"list-{key}")
+    subcategories = load_subcategories().get(key, [])
+    present = {name for name, _ in entries}
+    covered = {program for item in subcategories for program in item.get("programs", [])}
+    rest = [(n, e) for n, e in entries if n not in covered]
+    wanted = str(arg.get("subcategory") or "")
+    describe = (f"opis i skill programu: narzędzie {tool_ref('describe')} (obowiązkowe przed użyciem, poza programami oznaczonymi "
+                "„[skill opcjonalny]”).")
+    if subcategories and not wanted:
+        visible = [item for item in subcategories if present & set(item.get("programs", []))]
+        count = len(visible)
+        noun = ("podkategoria" if count == 1 else "podkategorie" if count % 10 in (2, 3, 4) and count % 100 not in (12, 13, 14)
+                else "podkategorii")
+        lines = [f"Kategoria {requested}: {count} {noun}. Wywołanie podkategorii zwraca jej programy z opisami."]
+        lines += [f"- {item['tool']}: {item['description']}" for item in visible]
+        if rest:
+            lines += ["", f"Programy spoza podkategorii ({len(rest)}); {describe}"] + [program_line(n, e) for n, e in rest]
+        return deliver("\n".join(lines), f"list-{key}")
+    if wanted:
+        item = next((item for item in subcategories if wanted in (item.get("key"), item.get("tool"))), None)
+        if item is None:
+            raise ArgumentError(f"Podkategoria „{wanted}” nie istnieje w kategorii {requested}.")
+        names = set(item.get("programs", []))
+        chosen = [(n, e) for n, e in entries if n in names]
+        header = f"Podkategoria {item['tool']} ({len(chosen)}); {describe}"
+        return deliver("\n".join([header] + [program_line(n, e) for n, e in chosen]), f"list-{key}-{item.get('key', '')}")
+    header = f"Kategoria {requested} ({len(entries)}); {describe}"
+    return deliver("\n".join([header] + [program_line(n, e) for n, e in entries]), f"list-{key}")
 
 
 def schema(properties: dict, required: list[str] | None = None) -> dict:
@@ -875,7 +917,7 @@ def category_handler(category: str):
         query = text_argument(arg, "query", low=2, high=200)
         if query:
             return tool_search({"query": query, "category": category, "limit": CATEGORY_QUERY_LIMIT})
-        return tool_list({"category": category})
+        return tool_list({"category": category, "subcategory": text_argument(arg, "subcategory", high=120)})
     handler.__name__ = f"tool_category_{category_key(category)}"
     return handler
 
@@ -1019,7 +1061,10 @@ def tool_definitions() -> dict:
     }
     query_field = {"query": {"type": "string", "minLength": 2, "maxLength": 200,
                              "description": "Słowa kluczowe zawężające wykaz do programów tej kategorii. Domyślnie brak; "
-                                            "wtedy narzędzie zwraca wszystkie programy kategorii."}}
+                                            "wtedy narzędzie zwraca wszystkie programy kategorii."},
+                   "subcategory": {"type": "string", "maxLength": 120,
+                                   "description": "Podkategoria (klucz albo nazwa Danaco<Kategoria><Podkategoria>); zwraca jej programy. "
+                                                  "Domyślnie brak; kategoria z podziałem zwraca wtedy wykaz podkategorii."}}
     for category in categories:
         name = category_tool_name(category)
         if name in definitions:  # kategoria nie może przesłonić narzędzia wspólnego

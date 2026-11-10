@@ -132,11 +132,21 @@ def served_names() -> set[str]:
     raise RuntimeError("Serwer Danaco nie zwrócił tools/list: " + completed.stderr[-500:])
 
 
+def subcategory_entries() -> dict[str, tuple[str, ...]]:
+    """Pozycje podkategorii katalogu (`programs/danaco_programs/subcategories.json`) -> narzędzie kategorii nadrzędnej."""
+    try:
+        data = json.loads((REPOSITORY / "programs" / "danaco_programs" / "subcategories.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    tools = {"3d": "Programs3d", "danaco": "ProgramsOwn"}
+    return {item["tool"]: (tools.get(key, "Programs" + build_part(key)),) for key, items in data.items() for item in items}
+
+
 def group_entries(names: list[str], served: set[str]) -> list[str]:
     """Pozycje startowe `mcp__Danaco__Danaco…` grup, z których profil ma co najmniej jednego członka (tylko pozycje wystawiane)."""
     short = {name.removeprefix(NEW_PREFIX) for name in names if isinstance(name, str) and name.startswith(NEW_PREFIX)}
     found: list[str] = []
-    for entry, members in GROUP_ENTRIES.items():
+    for entry, members in {**GROUP_ENTRIES, **subcategory_entries()}.items():
         if NEW_PREFIX + entry not in served:
             continue
         if any(name.startswith(member[:-1]) if member.endswith("*") else name == member for member in members for name in short):
