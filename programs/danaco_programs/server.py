@@ -45,7 +45,7 @@ EXCHANGE = os.environ.get("DANACO_EXCHANGE_DIR", "/danaco-nexus/danaco-cache/sys
 GROUP_LIMIT = 500  # znaków opisu kategorii w ProgramsCatalog bez category
 CATEGORY_TEXT_LIMIT = 160  # etap 1: znaków opisu narzędzia kategorii (pierwsze zdanie opisu kategorii)
 LIST_LIMIT = 450  # poziom 2: znaków opisu programu w wykazie kategorii i w SearchPrograms
-DESCRIBE_LIMIT = 2000  # poziom 3: znaków opisu programu w ProgramsDescribe
+DESCRIBE_LIMIT = 0  # poziom 3: opis pełny programu w ProgramsDescribe bez skracania (0 = bez limitu; decyzja Danaco Official)
 CATEGORY_QUERY_LIMIT = 30  # pozycji wyniku narzędzia kategorii z polem `query`
 RESULT_LIMIT = 10000  # znaków wyniku narzędzia (MAX_MCP_OUTPUT_TOKENS=4000); reszta w pliku
 SKILL_MARGIN = 700  # znaków zapasu na nagłówek skilla, wskazanie pliku i wykaz materiałów dodatkowych
@@ -486,12 +486,12 @@ def trim_description(text: str, limit: int) -> str:
 
 
 def describe_card(name: str, entry: dict) -> str:
-    """Karta programu (etap 2): nagłówek i opis szczegółowy w granicach DESCRIBE_LIMIT; pełny wpis w pliku rejestru."""
+    """Karta programu (poziom 3): nagłówek i pełny opis szczegółowy (DESCRIBE_LIMIT > 0 skraca opis; pełny wpis w pliku rejestru)."""
     header = [f"{name} — kategoria {entry['_category']}" + (" [skill opcjonalny]" if optional_skill(entry) else ""),
               f"ścieżka: {entry.get('path', '-')}" + (f" | wersja: {entry['version']}" if entry.get("version") else "")
               + (f" | zweryfikowano: {entry['verified']}" if entry.get("verified") else "")]
     body = str(entry.get("detailed_description") or entry.get("short_description") or entry.get("purpose") or "")
-    trimmed = trim_description(body, DESCRIBE_LIMIT)
+    trimmed = trim_description(body, DESCRIBE_LIMIT) if DESCRIBE_LIMIT > 0 else body
     suffix = f"\n[opis skrócony do {DESCRIBE_LIMIT} znaków; pełny wpis: {entry['_file']}]" if trimmed != body else ""
     return "\n".join(header) + "\n" + trimmed + suffix
 
