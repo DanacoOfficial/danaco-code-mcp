@@ -72,6 +72,14 @@ GROUPS_VARIABLE = "DANACO_CODE_CLI_TOOLS_CORE_GROUPS"
 NEW_PREFIX = "mcp__Danaco__"
 #: Natywne narzędzie Bash Code CLI jest wyłączane w profilach, które mają mcp__Danaco__Bash (decyzja wdrożenia 2026-11-08).
 NATIVE_BASH_OFF = True
+#: Narzędzia wbudowane Code CLI zastąpione odpowiednikami serwera Danaco (decyzja Danaco Official 2026-11-10): wbudowane jest usuwane
+#: z listy `builtin` profilu, który ma odpowiednik w liście `mcp`. Ścieżki chronione obejmuje guard serwera Danaco.
+DUPLICATE_BUILTINS = {
+    "Read": "Read", "Edit": "Edit", "Write": "Write", "Glob": "SearchFile", "Grep": "SearchContent", "PowerShell": "PowerShell",
+    "NotebookEdit": "NotebookEdit", "Monitor": "Monitor", "WebFetch": "Fetch", "WebSearch": "SearchWeb",
+    "TaskCreate": "TaskCreate", "TaskGet": "TaskGet", "TaskList": "TaskList", "TaskUpdate": "TaskUpdate",
+    "CronCreate": "CronCreate", "CronList": "CronList", "CronDelete": "CronDelete",
+}
 FIXED_NAMES = {
     "danaco_read": "Read", "danaco_write": "Write", "danaco_edit": "Edit", "danaco_notebook_edit": "NotebookEdit", "danaco_stat": "Stat",
     "danaco_glob": "SearchFile", "danaco_grep": "SearchContent", "danaco_shell": "Bash", "danaco_shell_job": "Jobs",
@@ -185,6 +193,9 @@ def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tupl
     builtin = data.get("builtin")
     if NATIVE_BASH_OFF and isinstance(builtin, list) and NEW_PREFIX + "Bash" in data["mcp"] and "Bash" in builtin:
         data["builtin"] = [name for name in builtin if name != "Bash"]  # powłokę daje Bash serwera Danaco (trwała sesja)
+    builtin = data.get("builtin")
+    if isinstance(builtin, list):  # narzędzie wbudowane z odpowiednikiem w profilu: odpowiednik serwera Danaco zastępuje je
+        data["builtin"] = [name for name in builtin if NEW_PREFIX + DUPLICATE_BUILTINS.get(name, "\0") not in data["mcp"]]
     return original, json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
