@@ -48,14 +48,14 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(os.path.realpath(self.tmp.name))
         self.env = mock.patch.dict(os.environ, {
-            "TMPDIR": str(self.root), "CLAUDE_CODE_SESSION_ID": SESSION, "DCC_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"),
-            "DCC_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"),
-            "DCC_TOOLS_FILES_STATE_DIR": str(self.root / "state"), "DCC_TOOLS_CORE_SCHEMA_LEVEL": "full",
-            "DCC_TOOLS_CORE_STRUCTURED_OUTPUT": "1"})
+            "TMPDIR": str(self.root), "CLAUDE_CODE_SESSION_ID": SESSION, "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"),
+            "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"),
+            "DANACO_CODE_CLI_TOOLS_FILES_STATE_DIR": str(self.root / "state"), "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full",
+            "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "1"})
         self.env.start()
-        keep = ("DCC_TOOLS_CORE_AUDIT_FILE", "DCC_TOOLS_CORE_CACHE_DIR", "DCC_TOOLS_FILES_STATE_DIR",
-                "DCC_TOOLS_CORE_SCHEMA_LEVEL", "DCC_TOOLS_CORE_STRUCTURED_OUTPUT")
-        for name in [n for n in os.environ if n.startswith(("DCC_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DCC_MAIN_AGENT_")) and n not in keep]:
+        keep = ("DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE", "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR", "DANACO_CODE_CLI_TOOLS_FILES_STATE_DIR",
+                "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL", "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT")
+        for name in [n for n in os.environ if n.startswith(("DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_MAIN_AGENT_")) and n not in keep]:
             os.environ.pop(name)
         self.state = FakeState()
         self.state_patch = mock.patch.object(fw, "files_state", return_value=self.state)
@@ -187,7 +187,7 @@ class WriteTests(Base):
 
     def test_stale_check_can_be_disabled(self):
         path = self.make("a.txt", "stare", read=False)
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_STALE_CHECK": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_STALE_CHECK": "0"}):
             self.assertFalse(self.call("Write", {"file_path": path, "content": "nowe"})["isError"])
 
     def test_skip_if_identical_keeps_file_untouched(self):
@@ -251,7 +251,7 @@ class WriteTests(Base):
 
     def test_size_limit(self):
         path = str(self.root / "a.txt")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_MAX_BYTES": "10"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_MAX_BYTES": "10"}):
             self.assert_error(self.call("Write", {"file_path": path, "content": "x" * 11}), "too_large")
         self.assertFalse(os.path.exists(path))
 
@@ -275,7 +275,7 @@ class WriteTests(Base):
     def test_roots_allowed_restrict_destination(self):
         allowed = self.root / "allowed_dir"
         allowed.mkdir()
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_ROOTS_ALLOWED": str(allowed)}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_ROOTS_ALLOWED": str(allowed)}):
             self.assertFalse(self.call("Write", {"file_path": str(allowed / "a.txt"), "content": "x"})["isError"])
             outside = str(self.root / "outside.txt")
             self.assert_error(self.call("Write", {"file_path": outside, "content": "x"}), "protected_path")
@@ -284,7 +284,7 @@ class WriteTests(Base):
     def test_backup_of_overwritten_file(self):
         path = self.make("a.txt", "stara treść")
         backups = self.root / "backups"
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_BACKUP_DIR": str(backups)}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_BACKUP_DIR": str(backups)}):
             self.call("Write", {"file_path": path, "content": "nowa", "backup": True})
         copies = list(backups.iterdir())
         self.assertEqual(len(copies), 1)
@@ -294,7 +294,7 @@ class WriteTests(Base):
         path = self.make("a.txt", "stara")
         blocker = self.root / "blocker"
         blocker.write_text("plik zamiast katalogu")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_BACKUP_DIR": str(blocker / "backups")}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_BACKUP_DIR": str(blocker / "backups")}):
             result = self.call("Write", {"file_path": path, "content": "nowa", "backup": True})
         self.assert_error(result, "invalid_argument")
         self.assertEqual(Path(path).read_text(), "stara")
@@ -303,12 +303,12 @@ class WriteTests(Base):
         path = self.make("a.txt", "stara")
         notebook = self.notebook_file()
         backups = self.root / "backups"
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_BACKUP_DIR": str(backups)}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_BACKUP_DIR": str(backups)}):
             self.call("Edit", {"file_path": path, "old_string": "stara", "new_string": "nowa"})
             self.assertFalse(backups.exists())
             self.call("Edit", {"file_path": path, "old_string": "nowa", "new_string": "trzecia", "backup": True})
             self.call("NotebookEdit", {"file_path": notebook, "action": "delete", "cell_id": "c2", "backup": True})
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_BACKUP_DIR": str(backups), "DCC_TOOLS_FILES_BACKUP": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_BACKUP_DIR": str(backups), "DANACO_CODE_CLI_TOOLS_FILES_BACKUP": "1"}):
             self.mark_read(path)
             self.call("Write", {"file_path": path, "content": "czwarta"})
         names = sorted(item.name.split(".")[0] for item in backups.iterdir())
@@ -483,7 +483,7 @@ class EditTests(Base):
     def test_edits_exclude_single_mode_fields_and_can_be_disabled(self):
         path = self.make("a.txt", "a\n")
         self.assertTrue(self.edit(path, old_string="a", new_string="b", edits=[{"old_string": "a", "new_string": "b"}])["isError"])
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_EDIT_BATCH": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_EDIT_BATCH": "0"}):
             tools = {tool.name: tool for tool in fw.build_tools()}
             self.assertNotIn("edits", tools["Edit"].definition()["inputSchema"]["properties"])
             self.assertNotIn("edits", tools["Edit"].description)
@@ -828,7 +828,7 @@ class ProtectedPathTests(Base):
     def test_protected_paths_from_environment(self):
         blocked = self.root / "protected_dir"
         blocked.mkdir()
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_PATHS_PROTECTED": str(blocked)}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED": str(blocked)}):
             self.assert_error(self.call("Write", {"file_path": str(blocked / "a.txt"), "content": "x"}), "protected_path")
 
     def test_destination_field_is_unknown_to_the_write_tools_and_writes_nothing(self):
@@ -1092,7 +1092,7 @@ class NotebookTests(Base):
 
     def test_backup_option(self):
         path = self.notebook_file()
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_FILES_BACKUP": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_BACKUP": "1"}):
             self.run_action(path, "delete", cell_id="c2")
         copies = list((self.root / "state" / "backups").iterdir())
         self.assertEqual(len(copies), 1)
@@ -1182,7 +1182,7 @@ class SchemaContract(contract.ContractMixin, Base):
     def test_tools_follow_contract_on_every_level_with_and_without_batch(self):
         for level in ("basic", "standard", "full"):
             for batch in ("0", "1"):
-                with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": level, "DCC_TOOLS_FILES_EDIT_BATCH": batch}):
+                with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": level, "DANACO_CODE_CLI_TOOLS_FILES_EDIT_BATCH": batch}):
                     for tool in fw.build_tools():
                         with self.subTest(level=level, batch=batch, tool=tool.name):
                             self.check_tool("Danaco", tool.definition(), False)
@@ -1206,7 +1206,7 @@ class SchemaContract(contract.ContractMixin, Base):
         self.assertTrue({"notebook_path", "new_source", "edit_mode"}.isdisjoint(properties["properties"]))
 
     def test_default_level_hides_full_only_fields_and_rejects_them(self):
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_SCHEMA_LEVEL": "standard"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "standard"}):
             tools = {tool.name: tool.definition()["inputSchema"]["properties"] for tool in fw.build_tools()}
             self.assertNotIn("encoding", tools["Write"])
             self.assertIn("edits", tools["Edit"])
@@ -1221,7 +1221,7 @@ class SchemaContract(contract.ContractMixin, Base):
 
     def test_model_receives_only_text_by_default(self):
         path = self.make("a.txt", "abc")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_STRUCTURED_OUTPUT": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "0"}):
             result = self.call("Edit", {"file_path": path, "old_string": "b", "new_string": "X"})
             failure = self.call("Edit", {"file_path": path, "old_string": "brak", "new_string": "X"})
         self.assertNotIn("structuredContent", result)

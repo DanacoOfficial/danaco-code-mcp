@@ -173,7 +173,7 @@ class NotificationTests(TasksResourceCase):
         self.assertEqual(server.updates(), [])
 
     def test_board_not_notified_without_board_sync(self):
-        server = self.start_tasks(DCC_TOOLS_TASKS_BOARD_SYNC="0")
+        server = self.start_tasks(DANACO_CODE_CLI_TOOLS_TASKS_BOARD_SYNC="0")
         self.create(server, "Pierwsze")
         self.subscribe(server, BOARD, ALL_TASKS)
         server.call("TaskUpdate", {"taskId": "1", "priority": "high"})
@@ -181,7 +181,7 @@ class NotificationTests(TasksResourceCase):
         self.assertEqual(server.updates(BOARD), [])
 
     def test_notifications_disabled_with_resources_off(self):
-        server = self.start_tasks(DCC_TOOLS_CORE_RESOURCES="0")
+        server = self.start_tasks(DANACO_CODE_CLI_TOOLS_CORE_RESOURCES="0")
         self.assertNotIn("resources", server.init["result"]["capabilities"])
         self.create(server, "Pierwsze")
         self.assertEqual(server.updates(), [])

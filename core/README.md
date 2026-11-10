@@ -59,8 +59,8 @@ Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Prog
   1. `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>`
   2. `DANACO_<GRUPA>_<PODGRUPA>_<NAZWA>`
   3. alias `DANACO_<NAZWA>` (gdy nazwa ma co najmniej trzy człony; `<NAZWA>` to człony po grupie i podgrupie)
-  4. `DCC_<GRUPA>_<PODGRUPA>_<NAZWA>` — forma historyczna, **przejściowa**, wyłącznie zgodność wewnątrz monorepo; do usunięcia na
-     etapie zmiennych E5 (usunięcie: stała `LEGACY_PREFIX` i `"DCC_"` w `NAME_PREFIXES`, `SERVER_PREFIXES`, `FAMILY_PREFIXES`).
+  4. `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>` — forma historyczna, **przejściowa**, wyłącznie zgodność wewnątrz monorepo; do usunięcia na
+     etapie zmiennych E5 (usunięcie: stała `LEGACY_PREFIX` i `"DANACO_CODE_CLI_"` w `NAME_PREFIXES`, `SERVER_PREFIXES`, `FAMILY_PREFIXES`).
 - `env_names(nazwa)`, `env_get(nazwa, default)`, `env_int(nazwa, default)` przyjmują nazwę w dowolnej formie. Nazwa bez znanego prefiksu
   (np. `MAX_MCP_OUTPUT_TOKENS`) jest czytana bez zmian. Wszystkie moduły rdzenia czytają ustawienia wyłącznie przez `env_get`.
 - Filtr procesu: `server_environment`, `command_environment`, `restart_with_allowed_environment`, `is_credential_name`
@@ -146,6 +146,6 @@ Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/kontrakty
 | 2 | `tools/call` pozycji `Danaco*` bez argumentów | wynik: narzędzia grupy z opisami do 450 znaków i instrukcje programu; serwer wysyła `notifications/tools/list_changed` (raz na grupę), po którym `tools/list` zawiera narzędzia grupy z pełnymi schematami. Wywołanie kategorii programów udostępnia `ProgramsDescribe`, `ProgramsRun`, `SearchPrograms`, `ProgramsCatalog`; grupa `DanacoShell` udostępnia także `ProgramsDescribe` i `SearchPrograms` |
 | 3 | definicja narzędzia albo `ProgramsDescribe` | pełny schemat parametrów; karta programu z informacją o obowiązkowym skillu |
 
-Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DCC_TOOLS_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo
+Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DANACO_CODE_CLI_TOOLS_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo
 `initialize` bez `clientInfo` (kontrola nazw, program wdrożenia). Narzędzie ukryte pozostaje wywoływalne (serwer nie odrzuca wywołania).
 Narzędzia programów spoza grup są widoczne od startu. Testy: `core/tests/test_groups.py`.

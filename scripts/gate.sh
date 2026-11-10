@@ -15,8 +15,11 @@ if [ ${#targets[@]} -eq 0 ]; then
   done
 fi
 failed=0
+# Testy programów równolegle (pytest-xdist): każdy plik testów w jednym procesie roboczym, bo testy w pliku dzielą stan.
+parallel=()
+if python3 -c "import xdist" 2>/dev/null; then parallel=(-n auto --dist loadfile); fi
 for target in "${targets[@]}"; do
-  summary="$(python3 -m pytest -q -p no:cacheprovider "$target/tests" 2>&1 | tail -1)"
+  summary="$(python3 -m pytest -q -p no:cacheprovider "${parallel[@]}" "$target/tests" 2>&1 | tail -n 1)"
   printf '%-10s %s\n' "$target" "$summary"
   case "$summary" in *failed*|*error*|*"no tests ran"*) failed=1 ;; esac
 done

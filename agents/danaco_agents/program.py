@@ -149,7 +149,7 @@ def instructions() -> str:
 
 
 def allowed_tools(module: Any) -> tuple[str, ...] | None:
-    """Lista DCC_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED z nazwami dawnymi albo nowymi (None = wszystkie), jak `main_agent_tools`."""
+    """Lista DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED z nazwami dawnymi albo nowymi (None = wszystkie), jak `main_agent_tools`."""
     variables = module.A.ZK
     if not variables.wlaczona(variables.MAIN_AGENT_TOOLS):
         return None
@@ -166,7 +166,7 @@ def gate(name: str) -> str | None:
     old = {new: OLD_NAMES[key] for key, new in NEW_NAMES.items()}.get(name, name)
     if allowed is not None and name not in allowed and old not in allowed:
         return (f"Błąd: narzędzie {name} jest wyłączone dla agenta głównego w pliku konta Danaco Official "
-                f"(DCC_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED: {', '.join(rename(item) for item in allowed)}). "
+                f"(DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED: {', '.join(rename(item) for item in allowed)}). "
                 "Nie należy szukać obejścia.")
     return None
 

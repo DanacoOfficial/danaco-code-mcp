@@ -3,7 +3,7 @@
 
 Moduł rdzenia: nie importuje narzędzi, z rdzenia używa tylko `mcp_core` (ustawienia) i `mcp_guard` (maskowanie). Kontekst wywołania
 leży w `threading.local` (wątek na wywołanie); Server otwiera go (`open_call`) i zamyka (`close_call`), narzędzia wołają `progress`
-albo `ticker`. Ustawienia: DCC_TOOLS_CORE_PROGRESS, DCC_TOOLS_CORE_PROGRESS_AFTER_MS, DCC_TOOLS_CORE_PROGRESS_INTERVAL_MS. Dziennik: DCC_TOOLS_CORE_LOG_NOTIFY_LEVEL (`log`, `logging/setLevel`).
+albo `ticker`. Ustawienia: DANACO_CODE_CLI_TOOLS_CORE_PROGRESS, DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_AFTER_MS, DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_INTERVAL_MS. Dziennik: DANACO_CODE_CLI_TOOLS_CORE_LOG_NOTIFY_LEVEL (`log`, `logging/setLevel`).
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def _settings(area: str) -> tuple[bool, float, float]:
     after_ms = max(0, int(core.setting(area, "PROGRESS_AFTER_MS", default=DEFAULT_AFTER_MS, kind="int")))
     interval_ms = int(core.setting(area, "PROGRESS_INTERVAL_MS", default=DEFAULT_INTERVAL_MS, kind="int"))
     if interval_ms < MIN_INTERVAL_MS:
-        mcp_guard.audit({"event": "setting_clamped", "variable": "DCC_TOOLS_CORE_PROGRESS_INTERVAL_MS", "minimum": MIN_INTERVAL_MS})
+        mcp_guard.audit({"event": "setting_clamped", "variable": "DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_INTERVAL_MS", "minimum": MIN_INTERVAL_MS})
         interval_ms = MIN_INTERVAL_MS
     return enabled, after_ms / 1000, interval_ms / 1000
 

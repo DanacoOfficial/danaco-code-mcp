@@ -107,7 +107,7 @@ class AggregateGroupsTests(unittest.TestCase):
         self.initialize("render")
         self.assertIn("Read", self.names())
         self.initialize()
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_GROUPS": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_GROUPS": "0"}):
             self.assertIn("Read", self.names())
         self.assertNotIn("Read", self.names())
 

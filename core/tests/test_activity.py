@@ -25,11 +25,11 @@ class ActivityTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(os.path.realpath(self.tmp.name))
-        self.env = mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_RESULTS_DIR": str(self.root / "out"),
-                                                "DCC_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl")})
+        self.env = mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR": str(self.root / "out"),
+                                                "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl")})
         self.env.start()
-        for name in ("DCC_TOOLS_CORE_ACTIVITY_LEVEL", "DCC_TOOLS_CORE_ACTIVITY_VIEW", "DANACO_CODE_CLI_TOOLS_CORE_ENABLED",
-                     "DCC_TOOLS_CORE_ACTIVITY_KEEP_DAYS"):
+        for name in ("DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_LEVEL", "DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_VIEW", "DANACO_CODE_CLI_TOOLS_CORE_ENABLED",
+                     "DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_KEEP_DAYS"):
             os.environ.pop(name, None)
         activity._PRUNED["done"] = True
 
@@ -63,7 +63,7 @@ class ActivityTests(unittest.TestCase):
     def test_digest_is_masked_clipped_and_noted(self):
         text = activity.digest_for("danaco_shell", {"exitCode": 0}, note="Wdrożenie z Authorization: Bearer abcdefghijkl123")
         self.assertIn("[ZAMASKOWANO]", text)
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_DIGEST_MAX_CHARS": "40"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_DIGEST_MAX_CHARS": "40"}):
             self.assertLessEqual(len(activity.digest_for("danaco_x", {"digest": "a" * 500})), 40)
 
     def test_row_matches_grammar_and_layout(self):
@@ -150,9 +150,9 @@ class ActivityTests(unittest.TestCase):
         read = activity.make_event("s1", "danaco_read", "read", "ok", "a", "x")
         write = activity.make_event("s1", "danaco_write", "write", "ok", "a", "x")
         denied = activity.make_event("s1", "danaco_read", "read", "denied", "a", "x")
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_LEVEL": "mutations"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_LEVEL": "mutations"}):
             self.assertEqual([activity.should_record(e) for e in (read, write, denied)], [False, True, True])
-        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_ACTIVITY_LEVEL": "off"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_LEVEL": "off"}):
             self.assertEqual([activity.should_record(e) for e in (read, write, denied)], [False, False, False])
         self.assertTrue(activity.should_record(read))  # domyślnie wszystkie zdarzenia
         with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ENABLED": "0"}):

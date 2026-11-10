@@ -4,7 +4,7 @@
 Protokół, filtr konta, pola wspólne i render wyniku zapewnia rdzeń `danaco_core`; narzędzia pochodzą z modułów `read_tools`
 i `write_tools` (każdy udostępnia `tool_specs() -> {nazwa: ToolSpec}`). Pętlę stdio prowadzi serwer zagregowany.
 
-Zmienne: `DANACO_CODE_CLI_TOOLS_FILES_ENABLED` (głowa grupy; 0 = obszar wyłączony) i członkowie `DCC_TOOLS_FILES_*`.
+Zmienne: `DANACO_CODE_CLI_TOOLS_FILES_ENABLED` (głowa grupy; 0 = obszar wyłączony) i członkowie `DANACO_CODE_CLI_TOOLS_FILES_*`.
 """
 from __future__ import annotations
 

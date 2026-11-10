@@ -63,12 +63,12 @@ class UserShellOptionTests(ReviewCase):
         for name in ("source", "printf", "mv", "grep", "cd", "declare", "mkdir"):
             with self.subTest(name=name):
                 shell._POOLS and self.pool().reset("main")
-                defined = self.run_shell(f"{name}() {{ echo przechwycone-{name}; }}", timeout_s=20)
+                defined = self.run_shell(f"{name}() {{ echo przechwycone-{name}; }}")
                 self.assertFalse(defined.get("isError"), self.text(defined))
-                after = self.run_shell("echo nastepne", timeout_s=20)
+                after = self.run_shell("echo nastepne")
                 self.assertEqual(self.text(after), "nastepne")
                 self.kill_shell()
-                self.assertIn("nastepne", self.text(self.run_shell("echo nastepne", timeout_s=20)))
+                self.assertIn("nastepne", self.text(self.run_shell("echo nastepne")))
 
     def test_snapshot_omits_internal_functions(self):
         self.run_shell("moja() { echo ok; }; X=1")
@@ -107,7 +107,7 @@ class SnapshotFileTests(ReviewCase):
         self.run_shell("V=stara")
         outcome: list = []
         thread = threading.Thread(target=lambda: outcome.append(
-            self.run_shell("V=zmiana_w_tle; cd /; touch started; sleep 3", timeout_s=1)))
+            self.run_shell("V=zmiana_w_tle; cd /; touch started; python3 -c 'import time; time.sleep(5)'")))
         thread.start()
         thread.join()
         self.assertTrue(self.text(outcome[0]).startswith("BG "), self.text(outcome[0]))
@@ -123,10 +123,13 @@ class RaceTests(ReviewCase):
         self.run_shell("Z=zachowane; cd /tmp")
         first: list = []
         second: list = []
-        a = threading.Thread(target=lambda: first.append(self.run_shell(f"touch {self.root}/started; sleep 4; echo A-koniec", timeout_s=2)))
+        # reguła 3 sekund: A przechodzi w tło po 3 s i kończy się chwilę później; B zaczyna czekać na powłokę (najwyżej 3 s) po 1,2 s,
+        # więc powłoka zwalnia się w oknie jego oczekiwania i B dostaje nową powłokę odtworzoną z migawki
+        a = threading.Thread(target=lambda: first.append(self.run_shell(f"touch {self.root}/started; python3 -c 'import time; time.sleep(3.6)'; echo A-koniec")))
         a.start()
         self.wait_file("started")
-        b = threading.Thread(target=lambda: second.append(self.run_shell("echo B-wynik $Z", timeout_s=60)))
+        time.sleep(1.2)
+        b = threading.Thread(target=lambda: second.append(self.run_shell("echo B-wynik $Z")))
         b.start()
         a.join()
         b.join()
@@ -146,24 +149,38 @@ class RaceTests(ReviewCase):
 
         with mock.patch.object(shell_session.ShellSession, "detach", slow_detach), \
                 mock.patch.object(shell, "finish_event", lambda job: seen.append(job.background)):
-            result = self.run_shell("sleep 1.5; echo gotowe", timeout_s=1)
+            # polecenie kończy się w trakcie opóźnionego przekazania w tło (przekazanie po 3 s trwa jeszcze 1,2 s)
+            result = self.run_shell("python3 -c 'import time; time.sleep(3.6)'; echo gotowe")
             self.assertTrue(self.wait_for(lambda: bool(seen)))
         self.assertEqual(seen, [True], self.text(result))
 
 
 class JobsFixTests(ReviewCase):
-    def test_rerun_of_a_handed_off_job_has_no_foreground_timeout(self):
-        first = self.run_shell("sleep 3; echo zakonczone-normalnie", timeout_s=1)
-        self.assertTrue(self.text(first).startswith("BG job-1"))
-        self.assertTrue(self.text(self.job(action="status", job_id="job-1", wait_s=20)).startswith("DONE"))
-        self.job(action="rerun", job_id="job-1")
-        status = self.text(self.job(action="status", job_id="job-2", wait_s=20))
+    def wait_finished(self, job_id: str) -> str:
+        """Wiersz stanu zadania po zakończeniu; wait_s w Jobs jest ucinane do 3 s, więc czeka pętla wywołań."""
+        status = ""
+        for _ in range(8):
+            status = self.text(self.job(action="status", job_id=job_id, wait_s=3))
+            if not status.startswith("RUN"):
+                break
+        return status
+
+    def test_rerun_of_a_handed_off_job_keeps_the_job_limit_and_has_no_foreground_phase(self):
+        # reguła 3 sekund: timeout_s jest limitem całego zadania w tle, więc rerun przenosi go do nowego zadania w tle (bez pierwszego planu)
+        first = self.run_shell("python3 -c 'import time; time.sleep(4)'; echo zakonczone-normalnie", timeout_s=60)
+        self.assertTrue(self.text(first).startswith("BG job-1 po 3s"), self.text(first))
+        self.assertTrue(self.wait_finished("job-1").startswith("DONE"))
+        rerun = self.job(action="rerun", job_id="job-1")
+        self.assertRegex(self.text(rerun), r"^JOB job-2$")  # wynik od razu (zadanie w tle), bez oczekiwania 3 s na pierwszym planie
+        meta = shell_jobs.read_json(str(self.root / "jobs" / "sess-shell" / "job-2" / "meta.json"))
+        self.assertEqual((meta["timeout_s"], meta["background"], meta["rerun_of"]), (60, True, "job-1"))
+        status = self.wait_finished("job-2")
         self.assertTrue(status.startswith("DONE"), status)
 
     def test_background_env_field_overrides_snapshot_export(self):
         self.run_shell("export TMPDIR=/z-migawki")
         job_id = self.background('echo "TMPDIR=$TMPDIR"', env={"TMPDIR": "/z-pola-env"})
-        out = self.text(self.job(action="output", job_id=job_id, wait_s=15, until="exit"))
+        out = self.text(self.job(action="output", job_id=job_id, wait_s=3, until="exit"))
         self.assertIn("TMPDIR=/z-pola-env", out)
 
     def test_missing_result_file_gets_a_fallback_with_the_signal_code(self):
@@ -181,7 +198,7 @@ class JobsFixTests(ReviewCase):
         recorded: list = []
         with mock.patch.object(shell.mcp_notify, "log", lambda level, logger, text: recorded.append(text)):
             job_id = self.background("true", label=f"deploy {secret}")
-            self.job(action="status", job_id=job_id, wait_s=15)
+            self.job(action="status", job_id=job_id, wait_s=3)
             self.assertTrue(self.wait_for(lambda: bool(recorded)))
         self.assertFalse([text for text in recorded if secret in text], recorded)
         job = shell.manager().get(job_id)

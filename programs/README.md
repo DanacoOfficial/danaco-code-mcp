@@ -19,7 +19,7 @@ maszyn wirtualnych, które przeszło do programu Vm). Manifest narzędzi: `PROGR
 ## Działanie
 
 - Przydział programów profilu (`DANACO_ASSIGNMENT`) obsługuje rdzeń (`danaco_core.assignment`); katalog, wyszukiwanie i ProgramsRun widzą
-  wyłącznie programy z przydziału. Przy `DCC_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD=1` zmiana pliku przydziału odświeża narzędzia kategorii,
+  wyłącznie programy z przydziału. Przy `DANACO_CODE_CLI_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD=1` zmiana pliku przydziału odświeża narzędzia kategorii,
   prompty i zasoby oraz wysyła `notifications/tools/list_changed`, `notifications/prompts/list_changed` i `notifications/resources/list_changed`.
 - Tryb remote: kopia katalogu jest odświeżana w wątku tła (start w `setup`, potem co 10 minut); porażka synchronizacji wstrzymuje
   kolejną próbę na 3 minuty i jest pokazywana jako ostrzeżenie w wynikach, więc brak nexusa nie blokuje serwera. Zmiana kategorii
@@ -28,8 +28,8 @@ maszyn wirtualnych, które przeszło do programu Vm). Manifest narzędzi: `PROGR
 - Odczyt skilla programu (`ProgramsDescribe`) jest wymagany przez hooki konta przed pierwszym użyciem programu w ProgramsRun i w `Bash`.
 - ProgramsRun przekazuje pliki wejściowe na nexusa (w trybie local dowiązania), wykonuje polecenie w `$OUTPUT_DIR`, pobiera wyniki do
   `results_dir` i zasila panel procesów podglądu operatora (`running` → `ok`/`error`, `job`, `exit_code`, `tail`).
-- Dołączenie obrazu wyniku (`DCC_TOOLS_PROGRAMS_RUN_PREVIEW_IMAGES=1`) obejmuje obrazy PNG, JPEG, GIF i WebP mieszczące się w limicie
-  `DCC_TOOLS_FILES_READ_IMAGE_MAX_BYTES`; skalowanie większych obrazów należy do programu Files.
+- Dołączenie obrazu wyniku (`DANACO_CODE_CLI_TOOLS_PROGRAMS_RUN_PREVIEW_IMAGES=1`) obejmuje obrazy PNG, JPEG, GIF i WebP mieszczące się w limicie
+  `DANACO_CODE_CLI_TOOLS_FILES_READ_IMAGE_MAX_BYTES`; skalowanie większych obrazów należy do programu Files.
 
 ## Uruchomienie i testy
 

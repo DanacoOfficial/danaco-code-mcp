@@ -14,9 +14,13 @@ Program `shell` serwera MCP `Danaco` (`mcp__Danaco__Bash`, `mcp__Danaco__Jobs`, 
 - Po każdym poleceniu powłoka zapisuje migawkę stanu w katalogu `shells/<nazwa>` katalogu zadań sesji: `state.sh` (aliasy, funkcje,
   zmienne, lista eksportów, `shopt`, `set +o` bez `errexit`) i `cwd`.
   Plik `state.sh` ma prawa 0600 (zawiera wartości zmiennych), zapisuje go tylko bieżąca powłoka (`shell.pid`), a nieużywaną migawkę usuwa sprzątanie po `JOBS_KEEP_DAYS`.
-- Pierwszy plan trwa do `timeout_s` (domyślnie 120 s, najwyżej `FOREGROUND_MAX_S` = 600 s; `timeout` w ms jest równoważnikiem).
-  Dłuższe polecenie nie jest przerywane: zadanie staje się zadaniem w tle (`BG job-N`), powłoka kończy się po nim, a następne wywołanie
-  dostaje nową powłokę odtworzoną z migawki.
+- Reguła 3 sekund (taksonomia C.2): pierwszy plan `Bash` i `PowerShell` trwa najwyżej 3 s (`FOREGROUND_S`, stała, bez zmiennej i pola).
+  Dłuższe polecenie nie jest przerywane: zadanie staje się zadaniem w tle (`BG job-N po 3s`), powłoka kończy się po nim, a następne
+  wywołanie dostaje nową powłokę odtworzoną z migawki.
+- `timeout_s` (`timeout` w ms) jest wyłącznie limitem całego zadania w tle; po nim zadanie jest zatrzymywane. Domyślnie bez limitu.
+- Stały zakaz poleceń czekających na pierwszym planie (`WAITING_COMMAND`): `sleep`, `usleep`, `wait`, `watch`, `tail -f`, `read -t`,
+  `Start-Sleep`, także po `sudo`, `nohup`, `time`, `env`, `nice`. Takie polecenie uruchamia się z `background=true`.
+- `wait_s` w `Jobs` i `Monitor` wynosi najwyżej 3 s (`WAIT_MAX_S`); dłuższe oczekiwanie wymaga kolejnych wywołań.
 - `exit`, błąd przy `set -e`, nieustawiona zmienna przy `set -u` albo sygnał kończą powłokę; wynik ma `EXIT` albo `SIG`, następne wywołanie odtwarza stan z migawki.
 - `cwd` lub `env` uruchamiają polecenie jednorazowo w podpowłoce (stan sesji bez zmian).
 - `background=true` (`run_in_background=true`) uruchamia polecenie przez runner w osobnym procesie z odtworzonym stanem sesji.
@@ -30,7 +34,7 @@ Każde polecenie zapisuje zdarzenia `process` (`danaco_core.preview`): `running`
 
 ## Zmienne (obszar SHELL)
 
-`DANACO_CODE_CLI_TOOLS_SHELL_TIMEOUT_DEFAULT_S` (120), `…_FOREGROUND_MAX_S` (600), `…_TIMEOUT_MAX_S` (86400, limit zadań w tle),
+`DANACO_CODE_CLI_TOOLS_SHELL_TIMEOUT_MAX_S` (86400, górna granica `timeout_s` zadania w tle), `…_JOBS_WAIT_MAX_S` (może tylko skrócić 3 s),
 `…_JOBS_DIR`, `…_JOBS_MAX` (8), `…_JOBS_KEEP_DAYS` (2), `…_JOBS_STALL_S` (300), `…_JOBS_NOTIFY` (exit), `…_POWERSHELL_PATH`.
 
 ## Testy

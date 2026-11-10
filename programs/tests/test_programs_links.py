@@ -97,13 +97,13 @@ class SearchLinksTests(unittest.TestCase):
 
     def test_disabled_links_keep_text_identical(self):
         enabled = self.search(self.start(), query="koduje")
-        disabled = self.search(self.start(DCC_TOOLS_CORE_RESULT_LINKS="0"), query="koduje")
+        disabled = self.search(self.start(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS="0"), query="koduje")
         self.assertEqual(len(self.links(enabled)), 1)
         self.assertEqual(self.links(disabled), [])
         self.assertEqual(disabled["content"], [enabled["content"][0]])
 
     def test_links_limit_is_applied(self):
-        result = self.search(self.start(DCC_TOOLS_CORE_RESULT_LINKS_MAX="1"), query="skill", limit=60)
+        result = self.search(self.start(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS_MAX="1"), query="skill", limit=60)
         self.assertEqual(len(self.links(result)), 1)
 
     def test_argument_error_has_no_links(self):
@@ -112,14 +112,14 @@ class SearchLinksTests(unittest.TestCase):
         self.assertEqual([block["type"] for block in result["content"]], ["text"])
 
     def test_resources_disabled_gives_file_uri(self):
-        result = self.search(self.start(DCC_TOOLS_CORE_RESOURCES="0"), query="koduje")
+        result = self.search(self.start(DANACO_CODE_CLI_TOOLS_CORE_RESOURCES="0"), query="koduje")
         links = self.links(result)
         self.assertEqual(len(links), 1)
         self.assertEqual(links[0]["uri"], (self.catalog / "skills" / "ffmpeg-skill" / "SKILL.md").as_uri())
         self.assertEqual(links[0]["name"], "ffmpeg-skill")
 
     def test_prompts_disabled_description_without_prompt(self):
-        result = self.search(self.start(DCC_TOOLS_PROGRAMS_PROMPTS="0"), query="koduje")
+        result = self.search(self.start(DANACO_CODE_CLI_TOOLS_PROGRAMS_PROMPTS="0"), query="koduje")
         links = self.links(result)
         self.assertEqual(links[0]["uri"], PREFIX + "ffmpeg-skill")
         self.assertEqual(links[0]["description"], "SKILL.md")
