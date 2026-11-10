@@ -3,7 +3,7 @@
 
 Program `shell` serwera MCP `Danaco` (`mcp__Danaco__Bash`, `mcp__Danaco__Jobs`, `mcp__Danaco__Monitor`, `mcp__Danaco__PowerShell`).
 
-## Bash — trwała sesja bash
+## Bash
 
 - Jeden długotrwały proces `bash --noprofile --norc` na sesję Code CLI i nazwę powłoki (`shell`, domyślnie `main`), we własnej grupie
   procesów. Polecenie trafia do pliku `user.sh` w katalogu zadania `job-N` i jest wykonywane przez `source` w procesie sesji: katalog

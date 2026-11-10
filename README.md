@@ -8,7 +8,7 @@ Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), 
 
 | Katalog | Program | Narzędzia |
 |---|---|---|
-| `shell/` | Danaco Shell | `Bash` (trwała sesja bash), `Jobs`, `Monitor`, `PowerShell` |
+| `shell/` | Danaco Shell | `Bash`, `Jobs`, `Monitor`, `PowerShell` |
 | `files/` | Danaco Files | `Read`, `Write`, `Edit`, `NotebookEdit`, `Stat`, `SearchFile`, `SearchContent` |
 | `web/` | Danaco Web | `Fetch`, `SearchWeb` |
 | `tasks/` | Danaco Tasks | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` |
@@ -33,7 +33,7 @@ Narzędzia zapisują zdarzenia podglądu (procesy, wyszukiwania, zmiany plików 
 
 ## Bash
 
-Polecenia pierwszego planu działają w trwałej sesji bash (stan przechodzi między wywołaniami), do `timeout_s` (domyślnie 120 s, najwyżej
+Polecenia pierwszego planu działają w sesji bash (stan przechodzi między wywołaniami), do `timeout_s` (domyślnie 120 s, najwyżej
 600 s); dłuższe polecenie nie jest przerywane i działa dalej w tle jako zadanie `Jobs`. Szczegóły: `shell/README.md`.
 
 ## Bramka i wdrożenie

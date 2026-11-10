@@ -1191,7 +1191,7 @@ def tool_shell_job(arg: dict, ctx: core.Context) -> core.ToolResult:
 
 # Definicje narzędzi
 
-SHELL_TEXT = """Wykonuje polecenie w trwałej sesji bash: katalog roboczy, zmienne, funkcje, aliasy, opcje i aktywowane środowiska przechodzą do kolejnych wywołań.
+SHELL_TEXT = """Wykonuje polecenie bash; katalog roboczy, zmienne, funkcje, aliasy, opcje i aktywowane środowiska przechodzą do kolejnych wywołań.
 
 # Instrukcje
 - Sesja bash trwa między wywołaniami: cd, export, source .venv/bin/activate, funkcje i aliasy działają w następnych poleceniach. Nazwana sesja (shell) daje niezależną powłokę; restart=true uruchamia sesję od nowa.
@@ -1218,7 +1218,7 @@ SHELL_JOB_TEXT = """Obsługuje zadania w tle z Bash i PowerShell (także polecen
 - Zakończone job są usuwane po DANACO_CODE_CLI_TOOLS_SHELL_JOBS_KEEP_DAYS dobach (domyślnie 2).
 - wait_any czeka do wait_s na zakończenie dowolnego job w tle i zwraca jego stan jak status; po upływie czasu zwraca OK 0 i wiersz „w toku”.
 - progress_regex (grupa 1 liczbowa, przykład: (\\d+)%) dopisuje do wiersza stanu procent postępu.
-- shells zwraca trwałe sesje bash: nazwa, PID, katalog, zajętość i bieżące zadanie.
+- shells zwraca sesje bash: nazwa, PID, katalog, zajętość i bieżące zadanie.
 - Wyniki niosą odnośniki danaco://job/<id>/stdout, stderr i status oraz danaco://jobs.
 - Obserwację na żywo wielu zadań naraz z filtrem wierszy daje Monitor.
 
@@ -1238,7 +1238,7 @@ SHELL_PROPERTIES = {
                    "description": "Uruchamia polecenie jako job w tle ze stanem sesji i od razu zwraca jobId. Domyślnie false."},
     "run_in_background": {"type": "boolean", "default": False, "description": "Równoważnik background. Domyślnie false."},
     "shell": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,32}$",
-              "description": "Nazwa trwałej sesji bash; inna nazwa daje niezależną powłokę. Domyślnie main."},
+              "description": "Nazwa sesji bash; inna nazwa daje niezależną powłokę. Domyślnie main."},
     "restart": {"type": "boolean", "default": False, "description": "Uruchamia sesję bash od nowa przed poleceniem (czysty stan). Domyślnie false."},
     "stdin": {"type": "string", "description": "Tekst przekazany poleceniu na standardowe wejście, do 1000000 znaków. Domyślnie brak."},
     "env": {"type": "object", "additionalProperties": {"type": "string"},
@@ -1287,7 +1287,7 @@ SHELL_RESULT = {
 
 SHELL_JOB_PROPERTIES = {
     "action": {"type": "string", "enum": list(ACTIONS),
-               "description": "Operacja: status, output, stop, list, rerun, purge albo shells (trwałe sesje bash). Wartość wait_any czeka do wait_s na zakończenie dowolnego "
+               "description": "Operacja: status, output, stop, list, rerun, purge albo shells (sesje bash). Wartość wait_any czeka do wait_s na zakończenie dowolnego "
                               "zadania w tle tej sesji i zwraca jego wynik jak status; bez zadań w toku zwraca OK 0. Domyślnie brak (wymagany)."},
     "job_id": {"type": "string",
                "description": "Identyfikator job w formacie job-N. Domyślnie ostatni job w tle; stop i rerun wymagają wartości."},
@@ -1350,7 +1350,7 @@ POWERSHELL_PROPERTIES["cwd"] = {"type": "string", "description": "Katalog robocz
 
 TOOLS = {
     "Bash": core.ToolSpec(
-        "Bash", tool_shell, "Powłoka bash (trwała sesja)", SHELL_TEXT, SHELL_PROPERTIES, ["command"],
+        "Bash", tool_shell, "Powłoka bash", SHELL_TEXT, SHELL_PROPERTIES, ["command"],
         {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}, SHELL_RESULT, "exec",
         levels=SHELL_LEVELS, target=lambda arg: str(arg.get("command") or "-"), mask_output=True),
     "Jobs": core.ToolSpec(
@@ -1374,7 +1374,7 @@ def tool_definitions() -> dict:
     return {name: spec for name, spec in TOOLS.items() if name != "PowerShell" or powershell_binary()}
 
 
-INSTRUCTIONS = ("Bash wykonuje polecenia w trwałej sesji bash (stan przechodzi między wywołaniami; po timeout polecenie działa dalej w tle). "
+INSTRUCTIONS = ("Bash wykonuje polecenia; katalog i zmienne przechodzą między wywołaniami, a polecenie dłuższe niż 3 s działa dalej w tle. "
                 "Jobs obsługuje zadania w tle, Monitor obserwuje ich wyjście na żywo, PowerShell wykonuje pwsh. Pełne wyjście leży w plikach "
                 "zadań; wynik zawiera początek i koniec wyjścia.")
 
