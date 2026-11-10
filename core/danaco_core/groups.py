@@ -78,150 +78,150 @@ def _category(name: str, title: str, description: str, tool: str) -> Entry:
 
 ENTRIES: tuple[Entry, ...] = (
     _tools("DanacoShell", "Powłoka i procesy",
-           "Grupa narzędzi powłoki i procesów. Bash wykonuje polecenia w trwałej sesji bash, w której katalog roboczy i zmienne "
-           "środowiska zachowują się między wywołaniami; polecenie dłuższe niż limit czasu przechodzi w tło. PowerShell wykonuje "
-           "polecenia pwsh. Jobs obsługuje zadania w tle, a Monitor pokazuje ich wyjście na bieżąco. Grupa udostępnia także "
-           "ProgramsDescribe i SearchPrograms, ponieważ użycie programu katalogu wymaga odczytu jego karty.",
-           "shell", extra=("ProgramsDescribe", "SearchPrograms")),
+        "Wykonywanie poleceń i obsługa procesów. Bash wykonuje polecenia powłoki bash; katalog roboczy, zmienne i "
+        "aktywowane środowiska przechodzą do kolejnych wywołań, a polecenie przekraczające limit czasu działa dalej w "
+        "tle. PowerShell wykonuje polecenia pwsh. Jobs podaje stan i wyjście procesów w tle oraz je zatrzymuje, a "
+        "Monitor śledzi ich wyjście na bieżąco. Dostępne są też ProgramsDescribe i SearchPrograms, "
+        "wymagane przed użyciem programu katalogu.", "shell", extra=("ProgramsDescribe", "SearchPrograms")),
     _tools("DanacoFiles", "Pliki",
-           "Grupa narzędzi plikowych. Read odczytuje pliki tekstowe, obrazy, dokumenty PDF i notatniki Jupyter z numeracją "
-           "wierszy. Write zapisuje plik atomowo, a Edit zastępuje fragment albo zakres wierszy lub wstawia tekst, z możliwością "
-           "cofnięcia zmiany. SearchFile wyszukuje pliki według wzorca glob, SearchContent przeszukuje treść plików wyrażeniem "
-           "regularnym, Stat zwraca metadane wielu ścieżek, a NotebookEdit zmienia komórki notatników Jupyter.", "files"),
+        "Odczyt, zapis i wyszukiwanie plików. Read odczytuje pliki tekstowe, obrazy, dokumenty PDF i notatniki Jupyter "
+        "z numeracją wierszy. Write zapisuje plik w całości, a Edit zastępuje fragment albo zakres wierszy lub wstawia "
+        "tekst z możliwością cofnięcia. SearchFile wyszukuje pliki według wzorca nazwy, SearchContent "
+        "przeszukuje ich treść wyrażeniem regularnym, Stat zwraca metadane wielu ścieżek, a NotebookEdit zmienia "
+        "komórki notatników Jupyter.", "files"),
     _tools("DanacoGit", "Repozytorium git",
-           "Grupa narzędzi repozytorium git. GitStatus podaje stan gałęzi i zmian, GitDiff zwraca różnice w katalogu roboczym, "
-           "w indeksie albo między rewizjami, GitLog przedstawia historię z filtrami, a GitShow zawartość rewizji. GitBranch "
-           "wyświetla, tworzy i przełącza gałęzie. GitCommit tworzy rewizję zgodną z Conventional Commits; polityka wyklucza "
-           "gałęzie chronione, pliki z poświadczeniami i wysyłanie zmian do repozytorium zdalnego.", "git"),
+        "Stan, historia i rewizje repozytorium git. GitStatus podaje bieżącą gałąź i zmienione pliki, GitDiff zwraca "
+        "różnice w katalogu roboczym, w indeksie albo między rewizjami, GitLog przedstawia historię z filtrami, a "
+        "GitShow zawartość wskazanej rewizji. GitBranch wyświetla, tworzy i przełącza gałęzie. GitCommit tworzy rewizję "
+        "zgodną z Conventional Commits; nie zapisuje na gałęziach chronionych, pomija pliki z poświadczeniami i nie "
+        "wysyła zmian.", "git"),
     _tools("DanacoLsp", "Analiza kodu",
-           "Grupa narzędzi analizy kodu. Lsp wykonuje operacje serwerów języka: definicję symbolu, odwołania, opis symbolu, "
-           "wykaz symboli dokumentu i obszaru roboczego oraz diagnostykę dla języków Python, TypeScript, JavaScript, Go, Rust, "
-           "C i C++; w razie braku serwera języka stosowana jest analiza lokalna. SearchCode wyszukuje definicje klas, funkcji, "
-           "metod i stałych według nazwy w całym repozytorium.", "lsp"),
+        "Nawigacja po kodzie źródłowym. Lsp przez serwery języka podaje definicję symbolu, jego odwołania i opis, wykaz "
+        "symboli pliku i projektu oraz błędy kompilacji dla języków Python, TypeScript, JavaScript, Go, Rust, C i C++; "
+        "bez serwera języka korzysta z analizy lokalnej. SearchCode znajduje definicje klas, funkcji, metod i stałych "
+        "według nazwy w całym repozytorium.", "lsp"),
     _tools("DanacoWeb", "Sieć",
-           "Grupa narzędzi sieciowych. Fetch pobiera stronę albo dane spod adresu http lub https i zwraca treść jako markdown, "
-           "tekst, nagłówki, odnośniki, tabele albo metadane; adresy prywatne i lokalne są zablokowane, a ponowne pobranie tego "
-           "samego adresu korzysta z pamięci podręcznej. SearchWeb wyszukuje w sieci i zwraca tytuły, adresy oraz fragmenty "
-           "wyników.", "web"),
+        "Pobieranie stron i wyszukiwanie w internecie. Fetch pobiera stronę albo dane spod adresu http lub https i "
+        "zwraca treść jako markdown, tekst, nagłówki, odnośniki, tabele albo metadane; adresy prywatne i lokalne są "
+        "zablokowane, a ponowne pobranie tego samego adresu korzysta z pamięci podręcznej. SearchWeb zwraca tytuły, "
+        "adresy i fragmenty wyników wyszukiwania.", "web"),
     _tools("DanacoTasks", "Zadania sesji",
-           "Grupa narzędzi zadań sesji, prezentowanych Danaco Official w postaci tablicy. TaskCreate tworzy zadanie albo wsad "
-           "zadań z zależnościami, priorytetem i tagami. TaskGet zwraca kartę zadania wraz z historią zmian. TaskList wyświetla "
-           "zadania z filtrami w widokach listy, tablicy, drzewa i osi czasu. TaskUpdate zmienia status, pola i zależności "
-           "zadania albo je usuwa.", "tasks"),
+        "Lista zadań sesji, widoczna dla Danaco Official jako tablica. TaskCreate tworzy zadanie albo wiele zadań "
+        "naraz, z zależnościami, priorytetem i tagami. TaskGet zwraca kartę zadania wraz z historią zmian. TaskList "
+        "wyświetla zadania z filtrami jako listę, tablicę, drzewo albo oś czasu. TaskUpdate zmienia status, pola i "
+        "zależności zadania albo je usuwa.", "tasks"),
     _tools("DanacoSession", "Sesja",
-           "Grupa narzędzi sesji. Status zwraca pulpit sesji: otwarte zadania, zadania w tle, agentów, ostatnie zdarzenia "
-           "dziennika, katalog wyników i ostrzeżenia. Report składa raport sesji z części: wykonane, problemy, decyzje i następne "
-           "kroki, oraz eksportuje go do formatu Markdown, HTML albo JSON.", "session"),
+        "Stan i raport bieżącej sesji. Status zwraca pulpit: otwarte zadania, procesy w tle, agentów, ostatnie "
+        "zdarzenia dziennika, katalog wyników i ostrzeżenia. Report składa raport z części: wykonane, problemy, decyzje "
+        "i następne kroki, oraz zapisuje go w formacie Markdown, HTML albo JSON.", "session"),
     _tools("DanacoCron", "Harmonogram",
-           "Grupa narzędzi harmonogramu. CronCreate tworzy zadanie cykliczne według wyrażenia cron albo interwału; akcją jest "
-           "polecenie bash wykonywane w tle albo komunikat dopisywany do skrzynki sesji. CronList wyświetla zadania wraz "
-           "z terminami i stanem ostatniego wykonania. CronDelete usuwa zadanie i kończy jego proces. Zadania harmonogramu nie "
-           "uruchamiają agentów AI.", "cron"),
+        "Zadania wykonywane według harmonogramu. CronCreate tworzy zadanie powtarzane według wyrażenia cron albo "
+        "stałego odstępu czasu; zadanie wykonuje polecenie bash w tle albo dopisuje komunikat do skrzynki sesji. "
+        "CronList wyświetla zadania wraz z terminami i wynikiem ostatniego wykonania. CronDelete usuwa zadanie i kończy "
+        "jego proces. Harmonogram nie uruchamia agentów AI.", "cron"),
     _tools("DanacoAgents", "Agenci w tle",
-           "Grupa narzędzi agentów w tle, działających jako osobne procesy Danaco Code CLI. AgentStart uruchamia agenta "
-           "z samowystarczalnym zadaniem, typem, rolą, modelem i zakresem zapisu. AgentResult zwraca stan i wynik agenta, "
-           "AgentSend przekazuje mu wiadomość albo wznawia jego pracę, AgentStop go zatrzymuje, a AgentList wyświetla agentów "
-           "sesji. Agent w tle nie ma dostępu do treści rozmowy.", "agents"),
+        "Agenci pracujący w tle jako osobne procesy Danaco Code CLI. AgentStart uruchamia agenta z kompletnym opisem "
+        "zadania, typem, rolą, modelem i katalogami zapisu. AgentResult zwraca stan i wynik agenta, AgentSend "
+        "przekazuje mu wiadomość albo wznawia jego pracę, AgentStop go zatrzymuje, a AgentList wyświetla agentów sesji. "
+        "Agent nie zna treści rozmowy, dlatego zadanie musi zawierać wszystkie potrzebne informacje.", "agents"),
     _category("Danaco3d", "Programy 3D",
-              "Kategoria programów 3D: sceny i rendery w Blenderze (Cycles, dodatki, logotypy 3D, makiety), rekonstrukcja modeli "
-              "ze zdjęć w COLMAP i OpenMVS, modele CAD w FreeCAD i OpenSCAD, render Mitsuba, podgląd f3d oraz optymalizacja "
-              "i kompresja modeli glTF programami gltfpack i gltf-transform. Render i rekonstrukcja są liczone na procesorze "
-              "i trwają minuty.", "Programs3d"),
+        "Blender z rendererem Cycles i dodatkami (sceny, logotypy 3D, makiety), rekonstrukcja modeli ze zdjęć w COLMAP "
+        "i OpenMVS, projektowanie CAD w FreeCAD i OpenSCAD, render Mitsuba, podgląd modeli w f3d oraz optymalizacja i "
+        "kompresja plików glTF programami gltfpack i gltf-transform. Render i rekonstrukcja są liczone na procesorze i "
+        "trwają minuty.", "Programs3d"),
     _category("DanacoAi", "Programy AI",
-              "Kategoria programów AI: generowanie i edycja obrazu oraz wideo (stable-diffusion.cpp, ComfyUI, FLUX Kontext), "
-              "lokalne modele językowe Bielik i PLLuM w llama.cpp, osadzenia i reranking tekstów polskich, narzędzia Hugging Face "
-              "oraz serwery MCP. Modele lokalne stosuje się wyłącznie offline albo dla danych poufnych; do pisania, analizy "
-              "tekstu i kodu oraz opisu obrazów pierwszym wyborem jest model bieżącej sesji.", "ProgramsAi"),
+        "Generowanie i edycja obrazu oraz wideo (stable-diffusion.cpp, ComfyUI, FLUX Kontext), lokalne modele językowe "
+        "Bielik i PLLuM uruchamiane w llama.cpp, osadzenia i reranking tekstów polskich, narzędzia Hugging Face oraz "
+        "serwery MCP. Modele lokalne służą do pracy bez sieci i do danych poufnych; pisanie, analizę tekstu i kodu oraz "
+        "opis obrazów wykonuje model bieżącej sesji.", "ProgramsAi"),
     _category("DanacoAudio", "Programy dźwięku",
-              "Kategoria programów dźwięku, mowy i muzyki: synteza mowy polskiej (VoxCPM, Chatterbox, Piper), zmiana barwy "
-              "głosu, transkrypcja WhisperX, odszumianie i rozdzielanie ścieżek, normalizacja głośności i mastering, wtyczki LV2, "
-              "zmiana tempa i wysokości dźwięku, generowanie muzyki (ACE-Step, Stable Audio), MIDI i zapis nutowy oraz kodowanie "
-              "MP3, FLAC i Opus.", "ProgramsAudio"),
+        "Synteza mowy polskiej (VoxCPM, Chatterbox, Piper), zmiana barwy głosu, transkrypcja WhisperX, odszumianie i "
+        "rozdzielanie ścieżek, normalizacja głośności i mastering, wtyczki LV2, zmiana tempa i wysokości dźwięku, "
+        "generowanie muzyki (ACE-Step, Stable Audio), MIDI i zapis nutowy oraz kodowanie do formatów MP3, FLAC i Opus.", "ProgramsAudio"),
     _category("DanacoCode", "Programy programistyczne",
-              "Kategoria programów do programowania i budowy aplikacji, licząca około 300 poleceń: języki i kompilatory "
-              "(Python, Node.js, Go, Rust, Java, .NET, PHP, C i C++), menedżery pakietów, serwery języka, lintery i formatery, "
-              "analiza statyczna, debugery i profilery, wyszukiwanie w kodzie, git i GitHub oraz pakowanie aplikacji (Tauri, "
-              "Electron, pakiety deb, instalatory Windows).", "ProgramsCode"),
+        "Około 300 poleceń do programowania: kompilatory i środowiska języków Python, Node.js, Go, Rust, Java, .NET, "
+        "PHP, C i C++, menedżery pakietów, serwery języka, lintery i formatery, analiza statyczna, debugery i "
+        "profilery, wyszukiwanie w kodzie, git i GitHub oraz budowa pakietów i instalatorów (Tauri, Electron, pakiety "
+        "deb, instalatory Windows).", "ProgramsCode"),
     _category("DanacoData", "Programy danych",
-              "Kategoria programów baz i analizy danych: PostgreSQL z narzędziami kopii i replikacji, MariaDB, SQLite, DuckDB, "
-              "Valkey, Qdrant i Meilisearch, zapytania SQL na plikach CSV, JSON i Parquet, notatniki Jupyter, marimo i R, raporty "
-              "i pulpity, pozyskiwanie danych ze stron, dane geograficzne (GDAL, QGIS, OpenStreetMap) oraz narzędzia potokowe jq, "
-              "qsv i Miller.", "ProgramsData"),
+        "Bazy danych PostgreSQL (z narzędziami kopii i replikacji), MariaDB, SQLite, DuckDB, Valkey, Qdrant i "
+        "Meilisearch, zapytania SQL na plikach CSV, JSON i Parquet, notatniki Jupyter, marimo i R, raporty i pulpity, "
+        "pobieranie danych ze stron, dane geograficzne (GDAL, QGIS, OpenStreetMap) oraz przetwarzanie danych w potokach "
+        "(jq, qsv, Miller).", "ProgramsData"),
     _category("DanacoDevops", "Programy serwerowe",
-              "Kategoria programów do plików, usług i wdrożeń na serwerach: operacje na plikach i katalogach (usuwanie przez "
-              "kosz), archiwa i kompresja, rsync i rclone, SSH i klucze, kontenery Docker, wdrożenia (Ansible, OpenTofu, "
-              "Kubernetes), Caddy i certyfikaty, DNS i Cloudflare, kolejki, poczta, pakiety systemu oraz harmonogramy. Diagnoza "
-              "stanu serwerów należy do kategorii DanacoDiagnostics.", "ProgramsDevops"),
+        "Operacje na plikach i katalogach (usuwanie przez kosz), archiwa i kompresja, synchronizacja rsync i rclone, "
+        "SSH i klucze, kontenery Docker, wdrożenia Ansible, OpenTofu i Kubernetes, serwer Caddy i certyfikaty, DNS i "
+        "Cloudflare, kolejki, poczta, pakiety systemowe oraz harmonogramy. Programy do diagnozy stanu serwerów znajdują "
+        "się w DanacoDiagnostics.", "ProgramsDevops"),
     _category("DanacoDiagnostics", "Programy diagnostyczne",
-              "Kategoria programów diagnozy stanu i wydajności serwerów, z programem wyjściowym danaco-diagnostic: obciążenie "
-              "i procesy (top, ps, sar), dzienniki (journalctl, dmesg, lnav), dyski, macierze i SMART (smartctl, nvme, mdadm), "
-              "pamięć i NUMA, procesor i temperatury, sieć (ss, ip, mtr, tcpdump, ethtool) oraz śledzenie jądra (bpftrace, bcc, "
-              "perf, strace).", "ProgramsDiagnostics"),
+        "Diagnoza stanu i wydajności serwerów, zaczynana od programu danaco-diagnostic: obciążenie i procesy (top, ps, "
+        "sar), dzienniki systemowe (journalctl, dmesg, lnav), dyski, macierze RAID i SMART (smartctl, nvme, mdadm), "
+        "pamięć i NUMA, procesor i temperatury, sieć (ss, ip, mtr, tcpdump, ethtool) oraz śledzenie jądra (bpftrace, "
+        "bcc, perf, strace).", "ProgramsDiagnostics"),
     _category("DanacoDocuments", "Programy dokumentów",
-              "Kategoria programów dokumentów, PDF, składu i języka polskiego: konwersja (Pandoc, LibreOffice, Docling), "
-              "operacje na PDF (łączenie, naprawa, PDF/A, kontrola przed drukiem), OCR skanów i rękopisów, skład w Typst, LaTeX "
-              "i HTML, publikacje elektroniczne, podpisy PAdES i XAdES, XML, kontrola pisowni (Hunspell, LanguageTool), "
-              "tłumaczenie offline oraz redakcja tekstu: styl, synonimy, odmiana i typografia.", "ProgramsDocuments"),
+        "Konwersja dokumentów (Pandoc, LibreOffice, Docling), operacje na PDF (łączenie, naprawa, PDF/A, kontrola przed "
+        "drukiem), OCR skanów i rękopisów, skład w Typst, LaTeX i HTML, publikacje elektroniczne, podpisy PAdES i "
+        "XAdES, XML, kontrola pisowni polskiej (Hunspell, LanguageTool), tłumaczenie bez sieci oraz redakcja tekstu: "
+        "styl, synonimy, odmiana i typografia.", "ProgramsDocuments"),
     _category("DanacoGraphics", "Programy graficzne",
-              "Kategoria programów grafiki wektorowej i rastrowej: Inkscape, GIMP, Krita i Scribus, wektoryzacja bitmap, ikony "
-              "i favicony, kroje pisma (FontForge, fonttools, podzbiory WOFF2), palety i kontrast APCA, profile ICC i CMYK do "
-              "druku, kody QR i kreskowe, diagramy (D2, Mermaid, draw.io, Graphviz) oraz zdjęcia stockowe z serwisów Unsplash "
-              "i Pixabay.", "ProgramsGraphics"),
+        "Inkscape, GIMP, Krita i Scribus, wektoryzacja bitmap, ikony i favicony, kroje pisma (FontForge, fonttools, "
+        "podzbiory WOFF2), palety barw i kontrast APCA, profile ICC i CMYK do druku, kody QR i kreskowe, diagramy (D2, "
+        "Mermaid, draw.io, Graphviz) oraz zdjęcia stockowe z serwisów Unsplash i Pixabay.", "ProgramsGraphics"),
     _category("DanacoImages", "Programy zdjęć",
-              "Kategoria programów obróbki i optymalizacji zdjęć: skalowanie i konwersja (ImageMagick, libvips, sharp), "
-              "powiększanie, usuwanie tła i obiektów, rekonstrukcja twarzy, koloryzacja, mapy głębi, wywoływanie plików RAW, "
-              "panoramy i HDR, metadane EXIF, kompresja do JPEG XL, AVIF, WebP i PNG oraz metryki jakości ssimulacra2 "
-              "i butteraugli. Modele AI są liczone na procesorze.", "ProgramsImages"),
+        "Skalowanie i konwersja zdjęć (ImageMagick, libvips, sharp), powiększanie, usuwanie tła i obiektów, "
+        "rekonstrukcja twarzy, koloryzacja, mapy głębi, wywoływanie plików RAW, panoramy i HDR, metadane EXIF, "
+        "kompresja do JPEG XL, AVIF, WebP i PNG oraz pomiar jakości metrykami ssimulacra2 i butteraugli. Modele AI są "
+        "liczone na procesorze.", "ProgramsImages"),
     _category("DanacoMobile", "Programy mobilne",
-              "Kategoria programów aplikacji mobilnych na Androida i iOS: adb i emulator Androida, Flutter i Dart, .NET MAUI, "
-              "budowa i analiza pakietów APK i AAB, aplikacje PWA w Google Play (Bubblewrap), ikony i zrzuty ekranu do sklepów, "
-              "fastlane oraz podpis aplikacji Apple w systemie Linux. Część programów wymaga emulatora, urządzenia, kont "
-              "w sklepach albo kluczy podpisu.", "ProgramsMobile"),
+        "Aplikacje na Androida i iOS: adb i emulator Androida, Flutter i Dart, .NET MAUI, budowa i analiza pakietów APK "
+        "i AAB, publikacja aplikacji PWA w Google Play (Bubblewrap), ikony i zrzuty ekranu do sklepów, fastlane oraz "
+        "podpisywanie aplikacji Apple w systemie Linux. Część programów wymaga emulatora, urządzenia, kont w sklepach "
+        "albo kluczy podpisu.", "ProgramsMobile"),
     _category("DanacoOwn", "Programy własne Danaco",
-              "Kategoria własnych narzędzi Danaco oraz polskich interfejsów urzędowych i publicznych: wyszukiwanie ikon, krojów "
-              "pisma i zasobów graficznych, składniki stron, kosz FUSE, jednorazowe maszyny wirtualne, dane podmiotów z rejestrów "
-              "REGON, KRS i CEIDG, biała lista VAT, e-faktury KSeF oraz kursy walut NBP. Część interfejsów wymaga kluczy, "
-              "a środowiska testowe zwracają dane fikcyjne.", "ProgramsOwn"),
+        "Programy opracowane przez Danaco i polskie interfejsy urzędowe: wyszukiwanie ikon, krojów pisma i zasobów "
+        "graficznych, składniki stron, kosz FUSE, maszyny wirtualne, dane podmiotów z rejestrów REGON, KRS i CEIDG, "
+        "biała lista VAT, e-faktury KSeF oraz kursy walut NBP. Część interfejsów wymaga kluczy, a środowiska testowe "
+        "zwracają dane fikcyjne.", "ProgramsOwn"),
     _category("DanacoSecurity", "Programy bezpieczeństwa",
-              "Kategoria programów bezpieczeństwa kodu, serwerów i dokumentów: analiza kodu (Semgrep, CodeQL, Bandit), "
-              "podatności zależności i kontenerów (Trivy, OSV-Scanner), wykrywanie sekretów, skanowanie stron (ZAP, Nuclei), "
-              "audyt TLS, SPF i DMARC, odczyt reguł zapory (ufw, nftables), szyfrowanie i podpisy, przechwytywanie ruchu HTTP, "
-              "analiza plików binarnych oraz makr pakietu Office.", "ProgramsSecurity"),
+        "Analiza bezpieczeństwa kodu (Semgrep, CodeQL, Bandit), podatności zależności i kontenerów (Trivy, "
+        "OSV-Scanner), wykrywanie sekretów, skanowanie stron (ZAP, Nuclei), audyt TLS, SPF i DMARC, odczyt reguł zapory "
+        "(ufw, nftables), szyfrowanie i podpisy, przechwytywanie ruchu HTTP, analiza plików binarnych oraz makr pakietu "
+        "Office.", "ProgramsSecurity"),
     _category("DanacoTests", "Programy testowe",
-              "Kategoria programów testowania aplikacji i stron: testy jednostkowe i end-to-end (pytest, Vitest, Jest, "
-              "Playwright, WebdriverIO, Appium, Maestro), testy API (Hurl, Newman, Schemathesis), fuzzing AFL++, testy "
-              "mutacyjne, pokrycie kodu, testy obciążeniowe (k6, Locust), audyty WCAG i Lighthouse oraz regresja wizualna. Wiele "
-              "programów wymaga działającej aplikacji albo serwera.", "ProgramsTests"),
+        "Testy jednostkowe i end-to-end (pytest, Vitest, Jest, Playwright, WebdriverIO, Appium, Maestro), testy API "
+        "(Hurl, Newman, Schemathesis), fuzzing AFL++, testy mutacyjne, pomiar pokrycia kodu, testy obciążeniowe (k6, "
+        "Locust), audyty dostępności WCAG i Lighthouse oraz porównywanie zrzutów ekranu. Wiele programów wymaga "
+        "działającej aplikacji albo serwera.", "ProgramsTests"),
     _category("DanacoVideo", "Programy wideo",
-              "Kategoria programów wideo: kodowanie FFmpeg i AV1 z doborem jakości według VMAF, usuwanie ciszy i montaż (melt, "
-              "auto-editor), animacja z kodu (HyperFrames, Remotion, Manim, Lottie), napisy SRT, kontenery MP4 i MKV, strumienie "
-              "DASH i HLS, stabilizacja, kadrowanie do formatu pionowego, pobieranie z serwisów wideo oraz mówiące awatary "
-              "tworzone ze zdjęcia. Render trwa długo.", "ProgramsVideo"),
+        "Kodowanie FFmpeg i AV1 z doborem jakości według VMAF, usuwanie ciszy i montaż (melt, auto-editor), animacja z "
+        "kodu (HyperFrames, Remotion, Manim, Lottie), napisy SRT, kontenery MP4 i MKV, strumienie DASH i HLS, "
+        "stabilizacja, kadrowanie do formatu pionowego, pobieranie z serwisów wideo oraz mówiące awatary tworzone ze "
+        "zdjęcia. Render trwa długo.", "ProgramsVideo"),
     _category("DanacoWebsites", "Programy stron WWW",
-              "Kategoria programów do tworzenia stron i aplikacji WWW: generatory stron (Hugo, Zola, Starlight), frameworki "
-              "i systemy CMS (Laravel, Symfony, Django, Wagtail, WordPress, Ghost, Odoo), komponenty shadcn/ui i Storybook, "
-              "przeglądarki bez interfejsu i zrzuty stron, SEO i analiza treści konkurencji, walidacja HTML i CSS, kontrola "
-              "odnośników oraz szablony wiadomości e-mail.", "ProgramsWeb"),
+        "Budowa stron i aplikacji WWW: generatory stron (Hugo, Zola, Starlight), frameworki i systemy CMS (Laravel, "
+        "Symfony, Django, Wagtail, WordPress, Ghost, Odoo), komponenty shadcn/ui i Storybook, przeglądarki bez "
+        "interfejsu i zrzuty stron, SEO i analiza treści konkurencji, walidacja HTML i CSS, kontrola odnośników oraz "
+        "szablony wiadomości e-mail.", "ProgramsWeb"),
     _machine("DanacoVmWindows", "Maszyna Windows",
-             "Maszyna wirtualna Windows 11 uruchamiana jako jednorazowa sesja z czystego wzorca; po zatrzymaniu maszyna i jej "
-             "dane są usuwane. Operacje: Info (skill maszyny, obowiązkowy przed Start i Exec), Status, Start, Exec (PowerShell "
-             "w katalogu C:\\praca), Upload, Get (pobranie wyników przed Stop), Screenshot, Input (mysz i klawiatura) oraz Stop. "
-             "Grupa udostępnia narzędzia VmWindows* i VmCatalog.", "Windows"),
+        "Windows 11 uruchamiany z czystego obrazu na czas pracy; zatrzymanie usuwa maszynę razem z danymi. Operacje: "
+        "Info (skill maszyny, obowiązkowy przed Start i Exec), Status, Start, Exec (polecenia PowerShell w katalogu "
+        "C:\\praca), Upload, Get (pobranie wyników przed Stop), Screenshot, Input (mysz i klawiatura) oraz Stop. "
+        "Otwarcie udostępnia narzędzia VmWindows* i VmCatalog.", "Windows"),
     _machine("DanacoVmAndroid", "Maszyna Android",
-             "Maszyna wirtualna Android 15 w profilu telefonu albo tabletu, uruchamiana jako jednorazowa sesja z czystego wzorca. "
-             "Operacje: Info (skill maszyny, obowiązkowy), Status, Start, Exec (powłoka urządzenia z uprawnieniami root), Upload, "
-             "Install (pliki APK i AAB), Run, Ui (elementy interfejsu ze współrzędnymi), Input (dotyk, tekst, klawisze), "
-             "Screenshot, Logcat, Get i Stop. Grupa udostępnia narzędzia VmAndroid* i VmCatalog.", "Android"),
+        "Android 15 w wariancie telefonu albo tabletu, uruchamiany z czystego obrazu na czas pracy. Operacje: Info "
+        "(skill maszyny, obowiązkowy), Status, Start, Exec (powłoka urządzenia z uprawnieniami root), Upload, Install "
+        "(pliki APK i AAB), Run, Ui (elementy ekranu ze współrzędnymi), Input (dotyk, tekst, klawisze), Screenshot, "
+        "Logcat, Get i Stop. Otwarcie udostępnia narzędzia VmAndroid* i VmCatalog.", "Android"),
     _machine("DanacoVmLinux", "Maszyna Linux",
-             "Maszyna wirtualna Debian 13 bez środowiska graficznego, z sudo bez hasła, uruchamiana jako jednorazowa sesja "
-             "z czystego wzorca; po zatrzymaniu maszyna i jej dane są usuwane. Operacje: Info (skill maszyny, obowiązkowy), "
-             "Status, Start, Exec (bash w katalogu /home/danaco/praca), Upload, Get (pobranie wyników przed Stop) oraz Stop. "
-             "Grupa udostępnia narzędzia VmLinux* i VmCatalog.", "Linux"),
+        "Debian 13 bez środowiska graficznego, z sudo bez hasła, uruchamiany z czystego obrazu na czas pracy; "
+        "zatrzymanie usuwa maszynę razem z danymi. Operacje: Info (skill maszyny, obowiązkowy), Status, Start, Exec "
+        "(bash w katalogu /home/danaco/praca), Upload, Get (pobranie wyników przed Stop) oraz Stop. Otwarcie udostępnia "
+        "narzędzia VmLinux* i VmCatalog.", "Linux"),
     _machine("DanacoVmDesignStudio", "Sandbox projektowy",
-             "Sandbox projektowy z ekranem w profilach graphics, web, 3d, animation i video; katalog projektu jest dostępny "
-             "tylko do odczytu. Operacje: Info (skill, obowiązkowy), Status, Start, Exec (bash w katalogu /praca), Upload, Input, "
-             "Screenshot, Preview (podgląd noVNC), Profile, Sheet (arkusz podglądu, wymagany przed Get), Render (render "
-             "finalny), Get i Stop. Grupa udostępnia narzędzia VmDesignStudio* i VmCatalog.", "DesignStudio"),
+        "Środowisko projektowe z ekranem w wariantach graphics, web, 3d, animation i video; katalog projektu jest "
+        "dostępny tylko do odczytu. Operacje: Info (skill, obowiązkowy), Status, Start, Exec (bash w katalogu /praca), "
+        "Upload, Input, Screenshot, Preview (podgląd przez noVNC), Profile, Sheet (arkusz podglądu, wymagany przed "
+        "Get), Render (render końcowy), Get i Stop. Otwarcie udostępnia narzędzia VmDesignStudio* i VmCatalog.", "DesignStudio"),
 )
 ENTRY_NAMES = tuple(entry.name for entry in ENTRIES)
 INSTRUCTIONS = (
