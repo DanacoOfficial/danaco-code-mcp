@@ -1,0 +1,174 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Pozycje startowe serwera Danaco (moduł `groups`): lista płaska i tryb grup, otwarcie grupy z `list_changed`, kategorie programów,
+pule maszyn, limity opisów i kontrola nazw pozycji."""
+from __future__ import annotations
+
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from danaco_core import groups, mcp_core, naming, registry
+
+LONG = "Pierwsze zdanie opisu kategorii programów. " + "Dalsza treść opisu z instrukcjami. " * 30
+
+
+def _spec(name: str, description: str = "") -> mcp_core.ToolSpec:
+    return mcp_core.ToolSpec(name=name, handler=lambda arg, ctx: mcp_core.ToolResult(text=f"wynik {name}"), title=name,
+                             description=description or f"{name}: opis narzędzia.\n\n# Instrukcje\n- szczegół", properties={})
+
+
+def _server(names: list[str], descriptions: dict[str, str] | None = None, emit=None) -> mcp_core.Server:
+    descriptions = descriptions or {}
+    return mcp_core.Server("t", "1", lambda: {name: _spec(name, descriptions.get(name, "")) for name in names},
+                           f"Instrukcje programu {names[0]}.", emit=emit)
+
+
+class GroupsModuleTests(unittest.TestCase):
+    def test_entry_descriptions_fit_limit(self) -> None:
+        self.assertEqual(len(groups.ENTRIES), 29)
+        self.assertEqual(len(set(groups.ENTRY_NAMES)), 29)
+        for item in groups.ENTRIES:
+            self.assertLessEqual(len(item.description), groups.DESCRIPTION_LIMIT, item.name)
+            self.assertEqual(groups.problems(item.name), [], item.name)
+
+    def test_entry_names_outside_tool_naming(self) -> None:
+        self.assertTrue(groups.problems("Shell"))
+        self.assertTrue(groups.problems("Danaco_shell"))
+        self.assertTrue(naming.problems("DanacoShell"))  # pozycja grupy nie jest nazwą narzędzia programu
+
+    def test_shorten(self) -> None:
+        self.assertEqual(groups.shorten("Krótki opis.\n\n# Instrukcje\n- a"), "Krótki opis.")
+        text = groups.shorten("Słowo " * 200)
+        self.assertLessEqual(len(text), groups.DESCRIPTION_LIMIT)
+        self.assertTrue(text.endswith("…"))
+
+    def test_category_entries_point_to_category_tools(self) -> None:
+        categories = [item for item in groups.ENTRIES if item.category]
+        self.assertEqual(len(categories), 16)
+        self.assertTrue(all(groups.is_category(item.category) for item in categories))
+        self.assertEqual(groups.entry("DanacoWebsites").category, "ProgramsWeb")
+        self.assertEqual(groups.entry("DanacoOwn").category, "ProgramsOwn")
+
+    def test_membership_pools_and_catalog(self) -> None:
+        by_program = {"vm": ["VmCatalog", "VmLinuxStart", "VmLinuxExec"], "programs": ["Programs3d", "ProgramsRun", "ProgramsDescribe"]}
+        members = groups.membership(by_program)
+        self.assertEqual(members["DanacoVmLinux"], ["VmLinuxStart", "VmLinuxExec", "VmCatalog"])
+        self.assertNotIn("DanacoVmWindows", members)  # pula poza przydziałem: brak pozycji, także bez samego VmCatalog
+        self.assertEqual(sorted(members["Programs"]), ["ProgramsDescribe", "ProgramsRun"])
+        self.assertEqual(members["Danaco3d"], ["Programs3d"])
+        self.assertNotIn("DanacoAudio", members)
+        self.assertTrue(groups.is_category("Programs3d"))
+        self.assertFalse(groups.is_category("ProgramsRun"))
+
+
+class AggregateGroupsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.saved = list(registry._PROGRAMS)
+        registry._PROGRAMS.clear()
+        self.messages: list[dict] = []
+        emit = self.messages.append
+        registry.register(registry.ProgramInfo("shell", "Danaco Shell", _server(["Bash", "Jobs"], emit=emit)))
+        registry.register(registry.ProgramInfo("files", "Danaco Files", _server(["Read", "Write"], emit=emit)))
+        registry.register(registry.ProgramInfo("programs", "Danaco Programs", _server(
+            ["ProgramsDescribe", "SearchPrograms", "ProgramsRun", "Programs3d"], {"Programs3d": LONG}, emit=emit)))
+        registry.register(registry.ProgramInfo("vm", "Danaco Vm", _server(["VmCatalog", "VmLinuxStart"], emit=emit)))
+        registry.register(registry.ProgramInfo("misc", "Misc", _server(["Fetch"], emit=emit)))  # program spoza grup: widoczny zawsze
+        self.server = registry.AggregateServer("9", "Wstęp.")
+        self.server._emit = emit
+
+    def tearDown(self) -> None:
+        registry._PROGRAMS[:] = self.saved
+
+    def initialize(self, client: str | None = "claude-code") -> dict:
+        params = {"protocolVersion": "2025-06-18"} | ({"clientInfo": {"name": client, "version": "1"}} if client else {})
+        self.server.handle({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": params})
+        return [m for m in self.messages if m.get("id") == 1][-1]["result"]
+
+    def names(self) -> list[str]:
+        return [tool["name"] for tool in self.server.tools_list()]
+
+    def call(self, id_: int, name: str) -> dict:
+        self.server.handle({"jsonrpc": "2.0", "id": id_, "method": "tools/call", "params": {"name": name, "arguments": {}}}, sync=True)
+        return [m for m in self.messages if m.get("id") == id_][-1]
+
+    def notifications(self) -> list[dict]:
+        return [m for m in self.messages if m.get("method") == "notifications/tools/list_changed"]
+
+    def test_flat_without_client(self) -> None:
+        names = self.names()
+        self.assertEqual(names[:4], ["DanacoShell", "DanacoFiles", "Danaco3d", "DanacoVmLinux"])
+        self.assertTrue({"Bash", "Read", "ProgramsRun", "Programs3d", "VmLinuxStart", "Fetch"} <= set(names))
+
+    def test_flat_for_render_client_and_variable(self) -> None:
+        self.initialize("render")
+        self.assertIn("Read", self.names())
+        self.initialize()
+        with mock.patch.dict(os.environ, {"DCC_TOOLS_CORE_GROUPS": "0"}):
+            self.assertIn("Read", self.names())
+        self.assertNotIn("Read", self.names())
+
+    def test_start_positions_in_group_mode(self) -> None:
+        result = self.initialize()
+        self.assertEqual(result["instructions"], groups.INSTRUCTIONS)
+        self.assertEqual(self.names(), ["DanacoShell", "DanacoFiles", "Danaco3d", "DanacoVmLinux", "Fetch"])
+        tools = {tool["name"]: tool for tool in self.server.tools_list()}
+        self.assertEqual(tools["DanacoFiles"]["inputSchema"], groups.EMPTY_SCHEMA)
+        self.assertEqual(tools["Danaco3d"]["inputSchema"], groups.EMPTY_SCHEMA)
+
+    def test_open_group_notifies_once_and_unlocks_members(self) -> None:
+        self.initialize()
+        reply = self.call(5, "DanacoFiles")
+        text = reply["result"]["content"][0]["text"]
+        self.assertIn("- Read: Read: opis narzędzia.", text)
+        self.assertNotIn("# Instrukcje", text)
+        self.assertIn("Instrukcje programu Read.", text)
+        self.assertEqual(len(self.notifications()), 1)
+        notice_index = self.messages.index(self.notifications()[0])
+        self.assertLess(notice_index, self.messages.index(reply))  # powiadomienie przed odpowiedzią
+        self.assertTrue({"Read", "Write"} <= set(self.names()))
+        self.assertNotIn("Bash", self.names())
+        self.call(6, "DanacoFiles")
+        self.assertEqual(len(self.notifications()), 1)
+
+    def test_shell_group_brings_program_card_tools(self) -> None:
+        self.initialize()
+        self.call(5, "DanacoShell")
+        self.assertTrue({"Bash", "Jobs", "ProgramsDescribe", "SearchPrograms"} <= set(self.names()))
+        self.assertNotIn("ProgramsRun", self.names())
+
+    def test_category_call_unlocks_catalog_and_delegates(self) -> None:
+        self.initialize()
+        reply = self.call(7, "Danaco3d")
+        self.assertIn("wynik Programs3d", reply["result"]["content"][0]["text"])
+        self.assertEqual(len(self.notifications()), 1)
+        self.assertTrue({"ProgramsDescribe", "ProgramsRun", "SearchPrograms"} <= set(self.names()))
+        self.assertNotIn("Programs3d", self.names())  # narzędzie kategorii pozostaje za pozycją Danaco3d
+        self.assertIn("wynik Programs3d", self.call(11, "Programs3d")["result"]["content"][0]["text"])
+
+    def test_vm_group(self) -> None:
+        self.initialize()
+        self.call(8, "DanacoVmLinux")
+        self.assertTrue({"VmLinuxStart", "VmCatalog"} <= set(self.names()))
+
+    def test_hidden_tool_still_callable(self) -> None:
+        self.initialize()
+        self.assertIn("wynik Read", self.call(9, "Read")["result"]["content"][0]["text"])
+
+    def test_group_without_tools(self) -> None:
+        self.initialize()
+        self.assertNotIn("DanacoGit", self.names())
+        reply = self.call(10, "DanacoGit")
+        self.assertTrue(reply["result"]["isError"])
+
+    def test_entry_collision_refused(self) -> None:
+        registry.register(registry.ProgramInfo("bad", "Bad", _server(["DanacoFiles"])))
+        with self.assertRaises(naming.NamingError):
+            self.server.check_names()
+
+
+if __name__ == "__main__":
+    unittest.main()

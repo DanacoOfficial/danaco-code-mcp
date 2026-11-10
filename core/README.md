@@ -1,3 +1,4 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # core — wspólny rdzeń narzędzi MCP Danaco (core v0)
 
 Pakiet `danaco_core` (katalog `core/danaco_core`) zawiera moduły wspólne dla wszystkich programów monorepo. Port z zacommitowanego `HEAD`
@@ -133,5 +134,18 @@ Testy rdzenia, które uruchamiają serwery programów (`test_logging_notify`, `t
 | `registry` | `ProgramInfo`, rejestr programów, `AggregateServer` (jeden serwer `Danaco`, routing `tools/call` do serwera programu) |
 | `preview` | kanał podglądu operatora (C.0): `emit`, `store_diff`, `latest`, zasób `danaco://session/preview` |
 | `assignment` | przydział programów profilu (wspólny dla `programs` i `vm`) |
+| `groups` | pozycje startowe serwera: grupy narzędzi ładowane na żądanie (trzy poziomy), opisy pozycji do 450 znaków |
 
-Kontrakt programu: `docs/kontrakty/program-v1.md`.
+Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/kontrakty/program-v1.md`.
+
+## Pozycje startowe (moduł `groups`, 2026-11-10)
+
+| Poziom | Chwila | Zawartość |
+|---|---|---|
+| 1 | `tools/list` po `initialize` | 9 grup narzędzi (`DanacoShell`, `DanacoFiles`, `DanacoGit`, `DanacoLsp`, `DanacoWeb`, `DanacoTasks`, `DanacoSession`, `DanacoCron`, `DanacoAgents`), kategorie `Programs<Kategoria>` (opis skrócony do 450 znaków), 4 maszyny (`DanacoVmWindows`, `DanacoVmAndroid`, `DanacoVmLinux`, `DanacoVmDesignStudio`); instrukcje serwera: `groups.INSTRUCTIONS` |
+| 2 | `tools/call` pozycji `Danaco*` bez argumentów | wynik: narzędzia grupy z opisami do 450 znaków i instrukcje programu; serwer wysyła `notifications/tools/list_changed` (raz na grupę), po którym `tools/list` zawiera narzędzia grupy z pełnymi schematami. Wywołanie kategorii programów udostępnia `ProgramsDescribe`, `ProgramsRun`, `SearchPrograms`, `ProgramsCatalog`; grupa `DanacoShell` udostępnia także `ProgramsDescribe` i `SearchPrograms` |
+| 3 | definicja narzędzia albo `ProgramsDescribe` | pełny schemat parametrów; karta programu z informacją o obowiązkowym skillu |
+
+Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DCC_TOOLS_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo
+`initialize` bez `clientInfo` (kontrola nazw, program wdrożenia). Narzędzie ukryte pozostaje wywoływalne (serwer nie odrzuca wywołania).
+Narzędzia programów spoza grup są widoczne od startu. Testy: `core/tests/test_groups.py`.
