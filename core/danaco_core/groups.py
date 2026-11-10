@@ -43,6 +43,8 @@ class Entry:
     prefix: str = ""         # przedrostek nazw narzędzi (pule maszyn)
     extra: tuple[str, ...] = ()
     category: str = ""       # narzędzie kategorii programów (`Programs<Kategoria>`), do którego pozycja przekazuje wywołanie
+    subcategory: str = ""    # klucz podkategorii katalogu: pozycja widoczna po otwarciu kategorii `parent`
+    parent: str = ""         # pozycja kategorii nadrzędnej (`Danaco<Kategoria>`) dla podkategorii
 
     def members(self, by_program: dict[str, list[str]]) -> list[str]:
         """Narzędzia grupy obecne w serwerze; grupa bez własnych narzędzi (np. pula spoza przydziału) jest pusta."""
@@ -243,10 +245,52 @@ def entry_definition(entry: Entry) -> dict:
 
 
 def entry(name: str) -> Entry | None:
-    for item in ENTRIES:
+    for item in ENTRIES + sub_entries():
         if item.name == name:
             return item
     return None
+
+
+#: Pozycja kategorii -> klucz kategorii katalogu (`subcategories.json` programu programs).
+CATEGORY_KEYS = {"Danaco3d": "3d", "DanacoAi": "ai", "DanacoAudio": "audio", "DanacoCode": "code", "DanacoData": "data",
+                 "DanacoDevops": "devops", "DanacoDiagnostics": "diagnostics", "DanacoDocuments": "documents",
+                 "DanacoGraphics": "graphics", "DanacoImages": "images", "DanacoMobile": "mobile", "DanacoOwn": "danaco",
+                 "DanacoSecurity": "security", "DanacoTests": "tests", "DanacoVideo": "video", "DanacoWebsites": "web"}
+_SUBCATEGORIES: dict[str, tuple[Entry, ...]] = {}
+
+
+def subcategories_file() -> str:
+    """Ścieżka `subcategories.json` pakietu `danaco_programs` (rdzeń nie importuje programu, tylko odczytuje jego plik danych)."""
+    import importlib.util
+    import os
+    spec = importlib.util.find_spec("danaco_programs")
+    locations = list(spec.submodule_search_locations or []) if spec else []
+    return os.path.join(locations[0], "subcategories.json") if locations else ""
+
+
+def sub_entries() -> tuple[Entry, ...]:
+    """Pozycje podkategorii (poziom 2 kategorii programów): widoczne po otwarciu kategorii nadrzędnej, wywołanie zwraca programy."""
+    import json
+    path = subcategories_file()
+    if path in _SUBCATEGORIES:
+        return _SUBCATEGORIES[path]
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        data = {}
+    parents = {CATEGORY_KEYS[item.name]: item for item in ENTRIES if item.name in CATEGORY_KEYS}
+    found: list[Entry] = []
+    for key, items in (data.items() if isinstance(data, dict) else ()):
+        parent = parents.get(key)
+        if parent is None or not isinstance(items, list):
+            continue
+        for item in items:
+            if isinstance(item, dict) and item.get("tool") and item.get("key"):
+                found.append(Entry(str(item["tool"]), str(item["tool"]), shorten(str(item.get("description", ""))),
+                                   category=parent.category, subcategory=str(item["key"]), parent=parent.name))
+    _SUBCATEGORIES[path] = tuple(found)
+    return _SUBCATEGORIES[path]
 
 
 def membership(by_program: dict[str, list[str]]) -> dict[str, list[str]]:

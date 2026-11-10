@@ -3,8 +3,10 @@
 pule maszyn, limity opisów i kontrola nazw pozycji."""
 from __future__ import annotations
 
+import json
 import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -65,7 +67,7 @@ class GroupsModuleTests(unittest.TestCase):
         self.assertFalse(groups.is_category("ProgramsRun"))
 
 
-class AggregateGroupsTests(unittest.TestCase):
+class GroupsHarness(unittest.TestCase):
     def setUp(self) -> None:
         self.saved = list(registry._PROGRAMS)
         registry._PROGRAMS.clear()
@@ -79,8 +81,13 @@ class AggregateGroupsTests(unittest.TestCase):
         registry.register(registry.ProgramInfo("misc", "Misc", _server(["Fetch"], emit=emit)))  # program spoza grup: widoczny zawsze
         self.server = registry.AggregateServer("9", "Wstęp.")
         self.server._emit = emit
+        self.no_subcategories = mock.patch.object(groups, "subcategories_file", return_value="")  # bez pliku katalogu produkcyjnego
+        self.no_subcategories.start()
+        groups._SUBCATEGORIES.clear()
 
     def tearDown(self) -> None:
+        self.no_subcategories.stop()
+        groups._SUBCATEGORIES.clear()
         registry._PROGRAMS[:] = self.saved
 
     def initialize(self, client: str | None = "claude-code") -> dict:
@@ -98,6 +105,7 @@ class AggregateGroupsTests(unittest.TestCase):
     def notifications(self) -> list[dict]:
         return [m for m in self.messages if m.get("method") == "notifications/tools/list_changed"]
 
+class AggregateGroupsTests(GroupsHarness):
     def test_flat_without_client(self) -> None:
         names = self.names()
         self.assertEqual(names[:4], ["DanacoShell", "DanacoFiles", "Danaco3d", "DanacoVmLinux"])
@@ -171,6 +179,52 @@ class AggregateGroupsTests(unittest.TestCase):
         registry.register(registry.ProgramInfo("bad", "Bad", _server(["DanacoFiles"])))
         with self.assertRaises(naming.NamingError):
             self.server.check_names()
+
+
+class SubcategoryTests(GroupsHarness):
+    """Podkategorie katalogu: widoczne po otwarciu kategorii, wywołanie przekazuje klucz podkategorii narzędziu kategorii."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.tmp = tempfile.TemporaryDirectory()
+        path = os.path.join(self.tmp.name, "subcategories.json")
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump({"3d": [{"key": "3d-cad", "tool": "Danaco3dCad", "description": "Modele CAD.", "programs": ["freecad"]},
+                              {"key": "3d-render", "tool": "Danaco3dRendering", "description": "Rendery.", "programs": ["blender"]}]},
+                      handle)
+        self.patch = mock.patch.object(groups, "subcategories_file", return_value=path)
+        self.patch.start()
+        groups._SUBCATEGORIES.clear()
+        echo = mcp_core.ToolSpec(name="Programs3d", handler=lambda arg, ctx: mcp_core.ToolResult(text=f"argumenty {json.dumps(arg)}"),
+                                 title="Programs3d", description="Programy 3D.",
+                                 properties={"subcategory": {"type": "string", "description": "Podkategoria."}})
+        registry.register(registry.ProgramInfo("programs", "Danaco Programs", mcp_core.Server(
+            "t", "1", lambda: {"Programs3d": echo, "ProgramsDescribe": _spec("ProgramsDescribe")}, "", emit=self.messages.append)))
+
+    def tearDown(self) -> None:
+        self.patch.stop()
+        groups._SUBCATEGORIES.clear()
+        self.tmp.cleanup()
+        super().tearDown()
+
+    def test_subcategories_appear_after_opening_the_category(self) -> None:
+        self.initialize()
+        self.assertNotIn("Danaco3dCad", self.names())
+        self.call(20, "Danaco3d")
+        self.assertTrue({"Danaco3dCad", "Danaco3dRendering"} <= set(self.names()))
+
+    def test_subcategory_call_passes_the_key(self) -> None:
+        self.initialize()
+        self.call(21, "Danaco3d")
+        reply = self.call(22, "Danaco3dCad")
+        self.assertIn('"subcategory": "3d-cad"', reply["result"]["content"][0]["text"])
+
+    def test_flat_list_contains_subcategories(self) -> None:
+        self.assertIn("Danaco3dRendering", self.names())
+
+    def test_subcategory_names_are_checked(self) -> None:
+        self.server.check_names()
+        self.assertEqual({item.parent for item in groups.sub_entries()}, {"Danaco3d"})
 
 
 if __name__ == "__main__":

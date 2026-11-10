@@ -125,8 +125,10 @@ class AggregateServer(mcp_core.Server):
     def check_names(self) -> None:
         naming.require(names_by_program())
         tools = {name for names in names_by_program().values() for name in names}
-        found = [problem for name in groups.ENTRY_NAMES for problem in groups.problems(name)]
-        found += [f"{name}: kolizja pozycji grupy z narzędziem" for name in groups.ENTRY_NAMES if name in tools]
+        names = list(groups.ENTRY_NAMES) + [item.name for item in groups.sub_entries()]
+        found = [problem for name in names for problem in groups.problems(name)]
+        found += [f"{name}: kolizja pozycji grupy z narzędziem" for name in names if name in tools]
+        found += [f"{name}: powtórzona pozycja grupy" for name in sorted({n for n in names if names.count(n) > 1})]
         if found:
             raise naming.NamingError("Naruszenia nazw pozycji grup:\n" + "\n".join(f"- {item}" for item in found))
 
@@ -163,12 +165,14 @@ class AggregateServer(mcp_core.Server):
         flat, by_program = self._flat_tools()
         membership = groups.membership(by_program)
         entries = [groups.entry_definition(item) for item in groups.ENTRIES if item.name in membership]
+        subcategories = [item for item in groups.sub_entries() if item.parent in membership]
         if not self.grouping():
-            return entries + flat
+            return entries + [groups.entry_definition(item) for item in subcategories] + flat
         with self._groups_lock:
             opened = set(self._opened)
         hidden = groups.grouped_names(by_program) - {name for key in opened for name in membership.get(key, [])}
-        return entries + [tool for tool in flat if tool["name"] not in hidden]
+        opened_subcategories = [groups.entry_definition(item) for item in subcategories if item.parent in opened]
+        return entries + opened_subcategories + [tool for tool in flat if tool["name"] not in hidden]
 
     def _open(self, key: str) -> bool:
         """Otwiera grupę; True, gdy grupa była zamknięta (serwer wysyła wtedy `notifications/tools/list_changed`)."""
@@ -222,9 +226,12 @@ class AggregateServer(mcp_core.Server):
             if item is not None and not item.category:
                 self._call_entry(id_, item)
                 return
-            if item is not None:  # pozycja kategorii: wywołanie narzędzia kategorii z wykazem programów (bez argumentów)
+            if item is not None:  # pozycja kategorii albo podkategorii: wywołanie narzędzia kategorii (wykaz podkategorii albo programów)
                 name = item.category
-                message = {**message, "params": {**params, "name": name, "arguments": {}}}
+                arguments = {"subcategory": item.subcategory} if item.subcategory else {}
+                message = {**message, "params": {**params, "name": name, "arguments": arguments}}
+                if not item.subcategory and any(sub.parent == item.name for sub in groups.sub_entries()):
+                    self._open(item.name)  # otwarcie kategorii udostępnia pozycje jej podkategorii
             if groups.is_category(name):
                 self._open(groups.PROGRAMS_COMMON_KEY)  # kategoria programów udostępnia narzędzia katalogu (opis, uruchomienie)
             target = self._owner(name)
