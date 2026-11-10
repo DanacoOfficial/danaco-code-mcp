@@ -1,0 +1,87 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Czekanie wywołania na koniec zadania (DANACO_CODE_CLI_TOOLS_SHELL_FOLLOW=1, wartość domyślna serwera): polecenie dłuższe niż 3 s
+i polecenie z background=true kończą wywołanie dopiero z wynikiem końcowym, a powłoka sesji jest zwolniona po 3 s."""
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[2]
+for entry in ("core", "shell"):
+    sys.path.insert(0, str(ROOT / entry))
+
+from danaco_shell import tools  # noqa: E402
+
+SLOW = 'python3 -c "import time; time.sleep(5)"; echo zakonczone'
+
+
+class FollowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmp = tempfile.mkdtemp(prefix="follow-")
+        cls.env = mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_JOBS_DIR": os.path.join(cls.tmp, "jobs"),
+                                               "DANACO_SESSION": cls.tmp, "CLAUDE_CODE_SESSION_ID": "follow-0000",
+                                               "DANACO_CODE_CLI_TOOLS_SHELL_FOLLOW": "1"})
+        cls.env.start()
+        cls.messages: list[dict] = []
+        tools.SERVER._emit = cls.messages.append
+        tools.register_resources()
+        cls.counter = 900
+        cls.lock = threading.Lock()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        for pool in tools._POOLS.values():
+            pool.close_all()
+        tools._POOLS.clear()
+        tools._MANAGERS.clear()
+        cls.env.stop()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def call(self, name: str, arguments: dict) -> tuple[bool, str]:
+        with self.lock:
+            type(self).counter += 1
+            request_id = self.counter
+        tools.SERVER.handle({"jsonrpc": "2.0", "id": request_id, "method": "tools/call",
+                             "params": {"name": name, "arguments": arguments}}, sync=True)
+        reply = [m for m in list(self.messages) if m.get("id") == request_id][-1]
+        result = reply.get("result") or {}
+        return bool(result.get("isError")), "\n".join(b.get("text", "") for b in result.get("content", []) if b.get("type") == "text")
+
+    def test_long_command_returns_final_result(self) -> None:
+        started = time.monotonic()
+        failed, text = self.call("Bash", {"command": SLOW})
+        self.assertGreaterEqual(time.monotonic() - started, 4.5)
+        self.assertFalse(failed, text)
+        self.assertIn("zakonczone", text)
+        self.assertIn("działało w tle", text)
+        self.assertNotIn("BG job-", text)
+
+    def test_session_shell_is_free_after_three_seconds(self) -> None:
+        outcome: list = []
+        thread = threading.Thread(target=lambda: outcome.append(self.call("Bash", {"command": SLOW, "shell": "wolna"})))
+        thread.start()
+        time.sleep(3.6)
+        started = time.monotonic()
+        failed, text = self.call("Bash", {"command": "echo druga", "shell": "wolna"})
+        self.assertLess(time.monotonic() - started, 2.0)
+        self.assertFalse(failed, text)
+        self.assertIn("druga", text)
+        thread.join(15)
+        self.assertIn("zakonczone", outcome[0][1])
+
+    def test_background_true_returns_final_result(self) -> None:
+        failed, text = self.call("Bash", {"command": 'python3 -c "import time; time.sleep(1)"; echo z-tla', "background": True})
+        self.assertFalse(failed, text)
+        self.assertIn("z-tla", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

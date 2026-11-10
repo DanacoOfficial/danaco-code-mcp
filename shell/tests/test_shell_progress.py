@@ -4,6 +4,7 @@ pola stanu zadania i odnośniki wyniku. Serwer działa po stdio w osobnym proces
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -38,7 +39,8 @@ def server_environment(tmp: str) -> dict[str, str]:
     """Środowisko procesu serwera: katalogi sesji, zadań i dziennika w katalogu tymczasowym testu."""
     return {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR": f"{tmp}/activity",
             "DANACO_CODE_CLI_TOOLS_SHELL_JOBS_DIR": f"{tmp}/jobs", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
-            "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp}
+            "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp,
+            "DANACO_CODE_CLI_TOOLS_SHELL_FOLLOW": os.environ.get("DANACO_CODE_CLI_TOOLS_SHELL_FOLLOW", "0")}
 
 
 class StdioServer:

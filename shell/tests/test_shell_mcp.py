@@ -34,7 +34,8 @@ ONLY_SHELL = {f"DANACO_CODE_CLI_TOOLS_{key}_ENABLED": "0" for key in
 DURATION = r"(<0\.1|\d+\.\d)s"
 SHELL_ENDED = r"\[powłoka zakończyła pracę; [^\]]+\]"  # uwaga dopisywana, gdy polecenie zakończyło proces powłoki sesji (exit, set -e, sygnał)
 OWN_VARIABLES = ("DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DANACO_CODE_CLI_MAIN_AGENT_")
-KEEP_VARIABLES = ("DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE", "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR")
+KEEP_VARIABLES = ("DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE", "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR",
+                  "DANACO_CODE_CLI_TOOLS_SHELL_FOLLOW")  # conftest.py: testy bez czekania wywołania na koniec zadania
 
 
 class ShellCase(unittest.TestCase):
