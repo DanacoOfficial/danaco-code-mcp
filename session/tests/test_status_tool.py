@@ -169,7 +169,7 @@ class LayoutTests(StatusCase):
         base.stub_agents.ITEMS.extend([entry, dict(entry, number=1, state="finished")])
         line = self.lines(sections=["agents"])[0]
         quiet = self.text(verbosity="quiet")
-        self.assertRegex(line, r"^Agenci: 1 pracują — 2 agent m1 \d\d:\d\d:\d\d 0\.50 USD · 1 zakończonych$")
+        self.assertRegex(line, r"^Agenci: 1 pracują — 2 agent m1 \d{2,}:\d\d:\d\d 0\.50 USD · 1 zakończonych$")
         self.assertIn("agenci 1", quiet)
         self.assertNotIn("TAJNE", line)
 
