@@ -18,6 +18,9 @@ VERSION = "1.0.0"
 PROGRAMS = ("shell", "files", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git")
 INSTRUCTIONS = ("Serwer Danaco łączy programy narzędzi Danaco Code CLI. Nazwy narzędzi: mcp__Danaco__<Narzędzie>. "
                 "Polecenia powłoki wykonuje Bash, procesy w tle obsługuje Jobs, obserwację strumieniową Monitor.")
+#: Deskryptor katalogu wydania otwarty przez cały czas pracy procesu: wdrożenie (`releases_in_use`) widzi go w /proc/<pid>/fd
+#: i nie usuwa wydania, z którego proces importuje moduły (wiersz polecenia wskazuje dowiązanie, nie wydanie).
+RELEASE_FD: int | None = None
 
 
 def setup_path() -> None:
@@ -40,7 +43,17 @@ def load_programs() -> list:
     return loaded
 
 
+def hold_release() -> None:
+    global RELEASE_FD
+    if RELEASE_FD is None:
+        try:
+            RELEASE_FD = os.open(ROOT, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+        except OSError:
+            RELEASE_FD = None
+
+
 def server():
+    hold_release()
     setup_path()
     from danaco_core import registry
     load_programs()

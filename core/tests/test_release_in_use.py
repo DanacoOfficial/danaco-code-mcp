@@ -1,0 +1,57 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Ochrona wydań: proces serwera trzyma deskryptor katalogu wydania, a wdrożenie (`releases_in_use`) widzi to wydanie w /proc."""
+from __future__ import annotations
+
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+INITIALIZE = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}) + "\n"
+
+
+def load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def release_detected(entrypoint: Path) -> bool:
+    """Uruchamia `entrypoint` jako serwer z katalogu wydania przez dowiązanie i sprawdza `releases_in_use` po odpowiedzi na initialize."""
+    deploy = load("deploy_under_test", ROOT / "deploy" / "danaco_code_mcp_deploy.py")
+    with tempfile.TemporaryDirectory() as base:
+        release = Path(base) / "danaco-code-mcp-releases" / "20990101-000000-test"
+        (release / "build").mkdir(parents=True)
+        shutil.copy(entrypoint, release / "build" / "danaco_mcp.py")
+        for part in ("core", "shell"):
+            os.symlink(ROOT / part, release / part)
+        link = Path(base) / "danaco-code-mcp"
+        os.symlink(release, link)
+        process = subprocess.Popen([sys.executable, str(link / "build" / "danaco_mcp.py")], stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        try:
+            process.stdin.write(INITIALIZE)
+            process.stdin.flush()
+            process.stdout.readline()  # odpowiedź na initialize: serwer wystartował
+            deploy.RELEASES_DIRECTORY = release.parent
+            return release.name in deploy.releases_in_use()
+        finally:
+            process.stdin.close()
+            process.wait(timeout=20)
+            process.stdout.close()
+
+
+class ReleaseInUseTests(unittest.TestCase):
+    def test_server_process_marks_its_release_in_use(self) -> None:
+        self.assertTrue(release_detected(ROOT / "build" / "danaco_mcp.py"))
+
+
+if __name__ == "__main__":
+    unittest.main()
