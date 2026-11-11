@@ -19,7 +19,7 @@ import threading
 import time
 from typing import Any
 
-from danaco_core import assignment, mcp_core as core, mcp_environment, mcp_notify, mcp_resources, naming, preview
+from danaco_core import assignment, mcp_core as core, mcp_environment, mcp_guard, mcp_notify, mcp_resources, naming, preview
 from danaco_core.assignment import category_key, fold
 from danaco_programs import machines, prompts as programs_prompts
 from danaco_programs import run as programs_run
@@ -753,6 +753,9 @@ def tool_run(arg: dict) -> tuple[str, dict]:
     timeout = integer_argument(arg, "timeout_s", 3600, 10, 86400)
     keep_job = boolean_argument(arg, "keep_job", False)
     requested_results = text_argument(arg, "results_dir", high=4096)
+    protected = protected_paths(files, requested_results)
+    if protected:
+        return run_outcome("blocked", f"Ścieżka chroniona: {protected} (dostęp odrzucony przez politykę). Nie należy szukać obejścia.")
     account = nexus_account()
     if not account:
         message = (f"Nie można połączyć się z {NEXUS} (ssh {NEXUS} id -un). Należy sprawdzić klucz techniczny "
@@ -778,6 +781,22 @@ def tool_run(arg: dict) -> tuple[str, dict]:
     except Exception as error:
         emit_run_preview(job, "error", f"przerwano: {error.__class__.__name__}; katalog zadania: {job.job_dir}"[:300])
         raise
+
+
+def protected_paths(files: list[str], results_dir: str) -> str:
+    """Pierwsze pole odrzucone przez politykę ścieżek (`mcp_guard`): plik wejściowy (odczyt) albo katalog wyników (zapis); pusty napis,
+    gdy wszystkie ścieżki są dozwolone."""
+    for path in files:
+        try:
+            mcp_guard.check_path("read", path, tool=TOOL_NAMES["run"])
+        except mcp_guard.PolicyDenied:
+            return f"files: {os.path.basename(path.rstrip('/')) or path}"
+    if results_dir:
+        try:
+            mcp_guard.check_path("write", os.path.abspath(os.path.expanduser(results_dir)), tool=TOOL_NAMES["run"])
+        except mcp_guard.PolicyDenied:
+            return "results_dir"
+    return ""
 
 
 def finish_job(job: RunJob, keep_job: bool) -> tuple[str, dict]:
