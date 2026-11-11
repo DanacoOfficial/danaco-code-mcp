@@ -143,7 +143,7 @@ Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/kontrakty
 | Poziom | Chwila | Zawartość |
 |---|---|---|
 | 1 | `tools/list` po `initialize` | 9 grup narzędzi (`DanacoShell`, `DanacoFiles`, `DanacoGit`, `DanacoLsp`, `DanacoWeb`, `DanacoTasks`, `DanacoSession`, `DanacoCron`, `DanacoAgents`), kategorie `Programs<Kategoria>` (opis skrócony do 450 znaków), 4 maszyny (`DanacoVmWindows`, `DanacoVmAndroid`, `DanacoVmLinux`, `DanacoVmDesignStudio`); instrukcje serwera: `groups.INSTRUCTIONS` |
-| 2 | `tools/call` pozycji `Danaco*` bez argumentów | wynik: narzędzia grupy z opisami do 450 znaków i instrukcje programu; serwer wysyła `notifications/tools/list_changed` (raz na grupę), po którym `tools/list` zawiera narzędzia grupy z pełnymi schematami. Wywołanie kategorii programów udostępnia `ProgramsDescribe`, `ProgramsRun`, `SearchPrograms`, `ProgramsCatalog`; grupa `DanacoShell` udostępnia także `ProgramsDescribe` i `SearchPrograms` |
+| 2 | `tools/call` pozycji `Danaco*` bez argumentów | wynik: narzędzia grupy z opisami do 450 znaków i instrukcje programu, bez udostępniania schematów; wywołanie z polem `tool` udostępnia tylko to narzędzie (`notifications/tools/list_changed`, pełny schemat jednego narzędzia) |
 | 3 | definicja narzędzia albo `ProgramsDescribe` | pełny schemat parametrów; karta programu z informacją o obowiązkowym skillu |
 
 Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DANACO_TOOLS_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo

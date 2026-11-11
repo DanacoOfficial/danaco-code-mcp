@@ -98,8 +98,9 @@ class GroupsHarness(unittest.TestCase):
     def names(self) -> list[str]:
         return [tool["name"] for tool in self.server.tools_list()]
 
-    def call(self, id_: int, name: str) -> dict:
-        self.server.handle({"jsonrpc": "2.0", "id": id_, "method": "tools/call", "params": {"name": name, "arguments": {}}}, sync=True)
+    def call(self, id_: int, name: str, arguments: dict | None = None) -> dict:
+        self.server.handle({"jsonrpc": "2.0", "id": id_, "method": "tools/call",
+                            "params": {"name": name, "arguments": arguments or {}}}, sync=True)
         return [m for m in self.messages if m.get("id") == id_][-1]
 
     def notifications(self) -> list[dict]:
@@ -124,10 +125,10 @@ class AggregateGroupsTests(GroupsHarness):
         self.assertEqual(result["instructions"], groups.INSTRUCTIONS)
         self.assertEqual(self.names(), ["DanacoShell", "DanacoFiles", "Danaco3d", "DanacoVmLinux", "Fetch"])
         tools = {tool["name"]: tool for tool in self.server.tools_list()}
-        self.assertEqual(tools["DanacoFiles"]["inputSchema"], groups.EMPTY_SCHEMA)
+        self.assertEqual(tools["DanacoFiles"]["inputSchema"], groups.tool_group_schema())
         self.assertEqual(tools["Danaco3d"]["inputSchema"], groups.EMPTY_SCHEMA)
 
-    def test_open_group_notifies_once_and_unlocks_members(self) -> None:
+    def test_group_listing_then_single_tool(self) -> None:
         self.initialize()
         reply = self.call(5, "DanacoFiles")
         text = reply["result"]["content"][0]["text"]
@@ -137,19 +138,26 @@ class AggregateGroupsTests(GroupsHarness):
                           "description": "Read: opis narzędzia.\n\n# Instrukcje\n- szczegół"}]))  # bez wpisu: pierwszy akapit
         self.assertNotIn("# Instrukcje", text)
         self.assertIn("Instrukcje programu Read.", text)
+        self.assertEqual(self.notifications(), [])  # sam wykaz nie udostępnia schematów narzędzi grupy
+        self.assertNotIn("Read", self.names())
+        enabled = self.call(6, "DanacoFiles", {"tool": "Read"})
+        self.assertIn("mcp__Danaco__Read", enabled["result"]["content"][0]["text"])
         self.assertEqual(len(self.notifications()), 1)
-        notice_index = self.messages.index(self.notifications()[0])
-        self.assertLess(notice_index, self.messages.index(reply))  # powiadomienie przed odpowiedzią
-        self.assertTrue({"Read", "Write"} <= set(self.names()))
-        self.assertNotIn("Bash", self.names())
-        self.call(6, "DanacoFiles")
+        self.assertLess(self.messages.index(self.notifications()[0]), self.messages.index(enabled))
+        self.assertIn("Read", self.names())
+        self.assertNotIn("Write", self.names())  # tylko wybrane narzędzie, nie cała grupa
+        self.call(7, "DanacoFiles", {"tool": "Read"})
         self.assertEqual(len(self.notifications()), 1)
+        self.assertTrue(self.call(8, "DanacoFiles", {"tool": "Bash"})["result"]["isError"])
 
     def test_shell_group_brings_program_card_tools(self) -> None:
         self.initialize()
-        self.call(5, "DanacoShell")
-        self.assertTrue({"Bash", "Jobs", "ProgramsDescribe", "SearchPrograms"} <= set(self.names()))
-        self.assertNotIn("ProgramsRun", self.names())
+        listing = self.call(5, "DanacoShell")["result"]["content"][0]["text"]
+        self.assertIn("- ProgramsDescribe:", listing)
+        self.call(6, "DanacoShell", {"tool": "Bash"})
+        self.call(7, "DanacoShell", {"tool": "ProgramsDescribe"})
+        self.assertTrue({"Bash", "ProgramsDescribe"} <= set(self.names()))
+        self.assertFalse({"Jobs", "SearchPrograms", "ProgramsRun"} & set(self.names()))
 
     def test_category_call_unlocks_catalog_and_delegates(self) -> None:
         self.initialize()
@@ -162,8 +170,10 @@ class AggregateGroupsTests(GroupsHarness):
 
     def test_vm_group(self) -> None:
         self.initialize()
-        self.call(8, "DanacoVmLinux")
-        self.assertTrue({"VmLinuxStart", "VmCatalog"} <= set(self.names()))
+        self.assertIn("- VmLinuxStart:", self.call(8, "DanacoVmLinux")["result"]["content"][0]["text"])
+        self.call(9, "DanacoVmLinux", {"tool": "VmLinuxStart"})
+        self.assertIn("VmLinuxStart", self.names())
+        self.assertNotIn("VmCatalog", self.names())
 
     def test_hidden_tool_still_callable(self) -> None:
         self.initialize()

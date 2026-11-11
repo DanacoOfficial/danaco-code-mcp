@@ -91,7 +91,8 @@ class AggregateServer(mcp_core.Server):
         self._owners: dict[str, str] = {}  # nazwa narzędzia -> klucz programu, odświeżane przy tools/list
         self._assignment_stat = assignment.signature()
         self._client: str | None = None    # clientInfo.name z initialize; None = bez klienta (lista płaska)
-        self._opened: set[str] = set()     # grupy otwarte w tej sesji (poziom 2)
+        self._opened: set[str] = set()     # kategorie otwarte w tej sesji (pozycje podkategorii, narzędzia katalogu)
+        self._enabled: set[str] = set()    # pojedyncze narzędzia grup udostępnione polem `tool`
         self._groups_lock = threading.Lock()
 
     def _merged_tools(self) -> dict[str, Any]:
@@ -169,10 +170,19 @@ class AggregateServer(mcp_core.Server):
         if not self.grouping():
             return entries + [groups.entry_definition(item) for item in subcategories] + flat
         with self._groups_lock:
-            opened = set(self._opened)
-        hidden = groups.grouped_names(by_program) - {name for key in opened for name in membership.get(key, [])}
+            opened, enabled = set(self._opened), set(self._enabled)
+        hidden = groups.grouped_names(by_program) - {name for key in opened for name in membership.get(key, [])} - enabled
         opened_subcategories = [groups.entry_definition(item) for item in subcategories if item.parent in opened]
         return entries + opened_subcategories + [tool for tool in flat if tool["name"] not in hidden]
+
+    def _enable(self, name: str) -> None:
+        """Udostępnia jedno narzędzie grupy; nowe udostępnienie wysyła `notifications/tools/list_changed`."""
+        with self._groups_lock:
+            if name in self._enabled:
+                return
+            self._enabled.add(name)
+        if self.grouping():
+            self._send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
 
     def _open(self, key: str) -> bool:
         """Otwiera grupę; True, gdy grupa była zamknięta (serwer wysyła wtedy `notifications/tools/list_changed`)."""
@@ -184,14 +194,23 @@ class AggregateServer(mcp_core.Server):
             self._send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
         return True
 
-    def _call_entry(self, id_: Any, item: groups.Entry) -> None:
-        """Poziom 2: otwarcie grupy i wykaz jej narzędzi z opisami do 450 znaków (instrukcje programu grupy na końcu)."""
+    def _call_entry(self, id_: Any, item: groups.Entry, tool_name: str = "") -> None:
+        """Poziom 2: wykaz narzędzi grupy z opisami do 450 znaków (bez udostępniania schematów); z `tool_name` udostępnia
+        wyłącznie to narzędzie (poziom 3: pełny schemat jednego narzędzia po `notifications/tools/list_changed`)."""
         flat, by_program = self._flat_tools()
         members = groups.membership(by_program).get(item.name, [])
         if not members:
             self.error_result(id_, f"Błąd: grupa {item.name} nie ma narzędzi w tej sesji (program wyłączony albo poza przydziałem).")
             return
-        self._open(item.name)
+        if tool_name:
+            if tool_name not in members:
+                self.error_result(id_, f"Błąd: narzędzie {tool_name} nie należy do grupy {item.name}. Narzędzia grupy: "
+                                       f"{', '.join(members)}.")
+                return
+            self._enable(tool_name)
+            self.respond(id_, {"content": [{"type": "text", "text": f"Narzędzie {tool_name} jest dostępne jako "
+                                                                     f"mcp__Danaco__{tool_name}."}]})
+            return
         tools = [tool for tool in flat if tool["name"] in members]
         program = item.owner_program
         text = groups.listing(item.name, tools, self._program_instructions(program) if program else "")
@@ -224,7 +243,8 @@ class AggregateServer(mcp_core.Server):
                 self._owners = {}
             item = groups.entry(name)
             if item is not None and not item.category:
-                self._call_entry(id_, item)
+                arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+                self._call_entry(id_, item, str(arguments.get("tool") or "").strip())
                 return
             if item is not None:  # pozycja kategorii albo podkategorii: wywołanie narzędzia kategorii (wykaz podkategorii albo programów)
                 name = item.category
