@@ -191,8 +191,8 @@ def index(root: str, glob: str = "", language: str = "") -> tuple[list[dict[str,
                 sources["ast"] = sources.get("ast", 0) + 1
         else:
             other.append(path)
-    if other and ctags_available():
-        tagged = ctags_symbols(other)
+    tagged = ctags_symbols(other) if other and ctags_available() else []
+    if tagged:
         symbols += tagged
         sources["ctags"] = len(other)
     else:
