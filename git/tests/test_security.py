@@ -146,9 +146,13 @@ class CommitPolicyTests(helpers.RepoCase):
         self.assertEqual(helpers.git(self.root, "rev-list", "--count", "HEAD").strip(), "1")
 
     def test_sensitive_names_are_case_insensitive(self) -> None:
-        for name in ("KEY.PEM", "Id_Rsa", ".ENV", "dir/Credentials.json"):
+        for name in ("KEY.PEM", "Id_Rsa", ".ENV", "dir/Credentials.json", ".credentials.json",
+                     "backups/.claude-custom-oauth.json.backup.1794170792405", "Google-OAuth.json"):
             with self.subTest(name=name):
                 self.assertTrue(policy.is_sensitive(name))
+        for name in ("tokenizer.json", "oauth.md", "credentials.example"):
+            with self.subTest(name=name):
+                self.assertFalse(policy.is_sensitive(name))
 
     def test_all_with_protected_path_is_refused(self) -> None:
         helpers.write(self.root, "restricted/data.txt", "x\n")

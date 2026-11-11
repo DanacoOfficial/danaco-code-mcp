@@ -19,7 +19,7 @@ COMMIT_TYPES = ("feat", "fix", "docs", "style", "refactor", "perf", "test", "bui
 HEADER = re.compile(r"^(" + "|".join(COMMIT_TYPES) + r")(\([^)\s]+\))?!?: \S.*$")
 TRAILER = re.compile(r"^[A-Za-z][A-Za-z-]*: \S")
 SENSITIVE = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "id_ed25519*", "id_ecdsa*", ".netrc", "*.kdbx",
-             "credentials", "credentials.*", "secrets.*")
+             "credentials", "credentials.*", "secrets.*", ".credentials.json", ".credentials.json.*", "*oauth*.json", "*oauth*.json.*")
 SENSITIVE_EXEMPT = ("*.example", "*.sample", "*.template", "*.pub")
 
 
