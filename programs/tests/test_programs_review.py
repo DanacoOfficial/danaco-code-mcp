@@ -188,6 +188,22 @@ class RunInputTests(ReviewTestCase):
         self.assertFalse(marker.exists())
         self.assertEqual(preview_events(self.root, "process"), [])
 
+    def test_protected_input_and_results_dir_are_blocked_before_the_command_runs(self):
+        catalog = support.build_catalog(self.root)
+        env = support.base_environment(self.root, catalog)
+        secret = self.root / "secret"
+        secret.mkdir()
+        (secret / "key.txt").write_text("x", encoding="utf-8")
+        env["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = str(secret)
+        client = self.start(env)
+        marker = self.root / "ran"
+        reply = client.call("ProgramsRun", {"command": f"touch {marker}", "files": [str(secret / "key.txt")]})
+        self.assertIn("Ścieżka chroniona: files: key.txt", self.text(reply))
+        reply = client.call("ProgramsRun", {"command": f"touch {marker}", "results_dir": str(secret / "results")})
+        self.assertIn("Ścieżka chroniona: results_dir", self.text(reply))
+        self.assertFalse(marker.exists())
+        self.assertFalse((secret / "results").exists())
+
     def test_fetch_timeout_is_reported_as_fetch_error(self):
         job = server.RunJob("true", [], 10, "j", str(self.root / "job"), str(self.root / "results"), True, {})
         with mock.patch.object(server.subprocess, "run", side_effect=subprocess.TimeoutExpired("rsync", 600)):
