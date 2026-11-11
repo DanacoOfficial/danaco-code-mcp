@@ -130,6 +130,23 @@ class SchedulerTests(helpers.SessionCase):
         self.assertEqual(scheduler.run_once(NOW + datetime.timedelta(minutes=2)), 0)
         self.assertEqual(store.snapshot()[0]["state"], "expired")
 
+    def test_invalid_job_does_not_stop_others(self) -> None:
+        jobs.create({"schedule": "every 1m", "message": "zły"}, NOW)
+        jobs.create({"schedule": "every 1m", "message": "dobry"}, NOW)
+        with store.transaction() as document:
+            document.jobs[0]["schedule"] = "x"
+        self.assertEqual(scheduler.run_once(NOW + datetime.timedelta(minutes=2)), 1)
+        self.assertEqual([entry["text"] for entry in self.inbox()], ["dobry"])
+        self.assertEqual([job["state"] for job in store.snapshot()], ["expired", "active"])
+
+    def test_failed_store_write_releases_run_locks(self) -> None:
+        jobs.create({"schedule": "every 1m", "command": "true", "confirm_command": True}, NOW)
+        with mock.patch.object(store, "_write", side_effect=OSError("disk")), self.assertRaises(OSError):
+            scheduler.claim_due(NOW + datetime.timedelta(minutes=2))
+        lock = actions.acquire_run_lock("cron-1")
+        self.assertIsNotNone(lock)
+        os.close(lock)
+
     def test_bash_action_runs_detached_and_reports(self) -> None:
         jobs.create({"schedule": "every 1m", "command": "echo cron-test; exit 3", "cwd": self.session, "confirm_command": True}, NOW)
         self.assertEqual(scheduler.run_once(NOW + datetime.timedelta(minutes=2)), 1)

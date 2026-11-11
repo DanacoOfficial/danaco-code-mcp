@@ -32,31 +32,51 @@ def claim_due(now: datetime.datetime) -> list[dict[str, Any]]:
     Termin spóźniony o więcej niż `MISSED_GRACE_S` jest pomijany (przeliczany bez uruchomienia). Polecenie, którego poprzednie uruchomienie
     trwa (blokada pliku zadania), jest pomijane bez zużycia licznika uruchomień; kopia zadania do uruchomienia niesie wtedy `lock_fd`."""
     due: list[dict[str, Any]] = []
-    with store.transaction() as document:
-        for job in document.active():
-            if job.get("expires") and store.parse_time(job["expires"]) <= now:
-                job["state"] = "expired"
-                continue
-            planned = store.parse_time(job["next_run"])
-            if planned > now:
-                continue
-            parsed = schedule.parse(job["schedule"])
-            if (now - planned).total_seconds() > MISSED_GRACE_S:
-                job["next_run"] = store.format_time(parsed.next_after(now))
-                continue
-            lock = actions.acquire_run_lock(job["id"]) if job["action"]["type"] == "bash" else None
-            if job["action"]["type"] == "bash" and lock is None:
-                job["next_run"] = store.format_time(parsed.next_after(now))
-                mcp_guard.audit({"event": "cron_skip_overlap", "job": job["id"]})
-                continue
-            job["runs"] = int(job.get("runs", 0)) + 1
-            job["last_run"] = store.format_time(now)
-            job["next_run"] = store.format_time(parsed.next_after(now))
-            limit = job.get("max_runs")
-            if limit and job["runs"] >= int(limit):
-                job["state"] = "completed"
-            due.append({**job, **({"lock_fd": lock} if lock is not None else {})})
+    try:
+        with store.transaction() as document:
+            for job in document.active():
+                try:
+                    claimed = _claim(job, now)
+                except (KeyError, TypeError, ValueError) as caught:
+                    job["state"] = "expired"
+                    mcp_guard.audit({"event": "cron_invalid_job", "job": job.get("id", ""), "error": type(caught).__name__})
+                    continue
+                if claimed is not None:
+                    due.append(claimed)
+    except BaseException:
+        for job in due:
+            if job.get("lock_fd") is not None:
+                os.close(job["lock_fd"])
+        raise
     return due
+
+
+def _claim(job: dict[str, Any], now: datetime.datetime) -> dict[str, Any] | None:
+    """Aktualizuje jedno aktywne zadanie; zwraca kopię do uruchomienia albo None."""
+    if job.get("expires") and store.parse_time(job["expires"]) <= now:
+        job["state"] = "expired"
+        return None
+    planned = store.parse_time(job["next_run"])
+    if planned > now:
+        return None
+    parsed = schedule.parse(job["schedule"])
+    if (now - planned).total_seconds() > MISSED_GRACE_S:
+        job["next_run"] = store.format_time(parsed.next_after(now))
+        return None
+    following = store.format_time(parsed.next_after(now))
+    runs = int(job.get("runs", 0)) + 1
+    limit = int(job["max_runs"]) if job.get("max_runs") else 0
+    bash = job["action"]["type"] == "bash"
+    lock = actions.acquire_run_lock(job["id"]) if bash else None
+    job["next_run"] = following
+    if bash and lock is None:
+        mcp_guard.audit({"event": "cron_skip_overlap", "job": job["id"]})
+        return None
+    job["runs"] = runs
+    job["last_run"] = store.format_time(now)
+    if limit and runs >= limit:
+        job["state"] = "completed"
+    return {**job, **({"lock_fd": lock} if lock is not None else {})}
 
 
 def run_once(now: datetime.datetime | None = None) -> int:

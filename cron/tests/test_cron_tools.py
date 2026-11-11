@@ -25,6 +25,11 @@ class ProgramTests(unittest.TestCase):
             self.assertIn("NIE należy używać", spec.description)
             self.assertIn("Przykład:", spec.description)
 
+    def test_command_text_outputs_are_masked(self) -> None:
+        specs = program.program().server._tools()
+        self.assertTrue(specs["CronCreate"].mask_output)
+        self.assertTrue(specs["CronList"].mask_output)
+
     def test_instructions(self) -> None:
         self.assertIn("CronCreate", tools.instructions())
 
