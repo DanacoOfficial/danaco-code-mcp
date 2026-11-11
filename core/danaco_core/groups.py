@@ -3,8 +3,8 @@
 
 Poziom 1 (start sesji): `tools/list` zawiera wyłącznie 29 pozycji grup: 9 grup narzędzi, 16 kategorii programów i 4 maszyny
 wirtualne; każda pozycja ma nazwę `Danaco<Grupa>` i opis do `DESCRIPTION_LIMIT` znaków.
-Poziom 2 (wywołanie pozycji): grupa narzędzi albo maszyna zwraca wykaz swoich narzędzi z opisami do `DESCRIPTION_LIMIT` znaków,
-a serwer wysyła `notifications/tools/list_changed`, po którym `tools/list` zawiera te narzędzia z pełnymi schematami. Kategoria
+Poziom 2 (wywołanie pozycji): grupa narzędzi albo maszyna zwraca wykaz swoich narzędzi z opisami do `DESCRIPTION_LIMIT` znaków;
+wywołanie z polem `tool` udostępnia tylko to narzędzie (`notifications/tools/list_changed`, pełny schemat jednego narzędzia). Kategoria
 programów zwraca wykaz programów kategorii i udostępnia narzędzia katalogu (`ProgramsDescribe`, `ProgramsRun`, `SearchPrograms`,
 `ProgramsCatalog`).
 Poziom 3: pełny schemat parametrów narzędzia albo karta programu z `ProgramsDescribe` (z informacją o obowiązkowym skillu).
@@ -202,7 +202,7 @@ ENTRY_NAMES = tuple(entry.name for entry in ENTRIES)
 INSTRUCTIONS = (
     "Serwer Danaco udostępnia narzędzia na żądanie. Na starcie sesji widoczne są wyłącznie pozycje grup: grupy narzędzi, "
     "kategorie programów i maszyny wirtualne. Wywołanie pozycji bez argumentów zwraca wykaz jej narzędzi albo programów "
-    "z opisami i udostępnia narzędzia grupy do wywołania jako mcp__Danaco__<Narzędzie>. Kartę programu zwraca "
+    "z opisami; wywołanie grupy z polem tool udostępnia tylko to narzędzie jako mcp__Danaco__<Narzędzie>. Kartę programu zwraca "
     "ProgramsDescribe, a uruchomienie programu wykonuje ProgramsRun.")
 
 
@@ -239,8 +239,16 @@ def is_category(name: str) -> bool:
     return name.startswith(PROGRAMS_COMMON_KEY) and name not in PROGRAMS_COMMON
 
 
+def tool_group_schema() -> dict:
+    """Schemat pozycji grupy narzędzi: bez pola wykaz narzędzi grupy, z polem `tool` udostępnienie tylko tego narzędzia."""
+    return {"type": "object", "properties": {"tool": {"type": "string", "description": (
+        "Nazwa narzędzia grupy z wykazu; udostępnia wyłącznie to narzędzie z pełnym schematem parametrów. Domyślnie brak: "
+        "wynikiem jest wykaz narzędzi grupy.")}}, "additionalProperties": False}
+
+
 def entry_definition(entry: Entry) -> dict:
-    return {"name": entry.name, "title": entry.title, "description": entry.description, "inputSchema": dict(EMPTY_SCHEMA),
+    schema = dict(EMPTY_SCHEMA) if entry.category or entry.parent else tool_group_schema()
+    return {"name": entry.name, "title": entry.title, "description": entry.description, "inputSchema": schema,
             "annotations": {"title": entry.title, **ENTRY_ANNOTATIONS}}
 
 
@@ -395,8 +403,8 @@ LEVEL2: dict[str, str] = {
 
 def listing(name: str, tools: Iterable[dict], instructions: str = "") -> str:
     """Wynik otwarcia grupy (poziom 2): narzędzia z opisami do 450 znaków i sposób wywołania."""
-    rows = [f"Grupa {name} została otwarta. Narzędzia grupy są dostępne do wywołania jako mcp__Danaco__<Narzędzie>; pełny "
-            "schemat parametrów zawiera definicja narzędzia.", ""]
+    rows = [f"Narzędzia grupy {name}. Wybrane narzędzie udostępnia wywołanie {name} z polem tool (np. tool=\"Read\"); "
+            "potem jest ono dostępne jako mcp__Danaco__<Narzędzie> z pełnym schematem parametrów.", ""]
     for tool in tools:
         rows.append(f"- {tool['name']}: {LEVEL2.get(tool['name']) or shorten(tool.get('description', ''))}")
     if instructions.strip():
