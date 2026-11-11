@@ -118,6 +118,12 @@ class IndexTests(helpers.ProjectCase):
             _, sources, _ = symbols.index(self.root)
         self.assertEqual(sources, {"ast": 2, "regex": 1})
 
+    def test_index_failed_ctags_falls_back_to_regex(self) -> None:
+        with mock.patch.object(symbols, "ctags_available", return_value=True), mock.patch.object(symbols, "ctags_symbols", return_value=[]):
+            found, sources, _ = symbols.index(self.root)
+        self.assertEqual(sources, {"ast": 2, "regex": 1})
+        self.assertIn("Widget", names(found))
+
     def test_search_ranking_modes_and_kinds(self) -> None:
         found = symbols.search(self.root, "alpha")
         self.assertEqual(names(found["symbols"]), ["Alpha"])
