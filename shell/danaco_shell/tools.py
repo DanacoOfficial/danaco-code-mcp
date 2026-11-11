@@ -634,9 +634,9 @@ def handed_off_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
 
 
 def follow_enabled() -> bool:
-    """Wywołanie pozostaje otwarte do końca zadania (DANACO_TOOLS_SHELL_FOLLOW, domyślnie tak): po 3 s Code CLI
-    przenosi je w tło (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`) i pokazuje w oknie klienta jako zadanie na żywo, a model pracuje dalej."""
-    return shell_setting("FOLLOW", default=True, kind="bool") is not False
+    """Trzymanie wywołania do końca zadania (DANACO_TOOLS_SHELL_FOLLOW, domyślnie nie): Code CLI nie przenosi wywołania MCP w tło,
+    więc trzymane wywołanie blokuje model; domyślnie wynik wraca po 3 s z numerem zadania."""
+    return shell_setting("FOLLOW", default=False, kind="bool") is True
 
 
 def followed_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: ShellRequest, tool: str,
