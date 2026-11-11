@@ -1055,6 +1055,9 @@ def rerun_job_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, ctx: core.
     """Powtórzenie zadania w tle jak nowe wywołanie `Bash`: polecenie, katalog, wejście, środowisko i limity przechodzą
     tę samą walidację argumentów i ten sam `mcp_guard` (`parse_shell_request`), więc zmiana ustawień po starcie zadania obowiązuje
     także przy powtórzeniu."""
+    if job.internal:
+        raise core.ToolError("invalid_argument", f"Zadanie {job.job_id} to wywołanie narzędzia {job.label} przeniesione w tło; rerun go nie powtarza.",
+                             f"Wywołaj ponownie narzędzie {job.label}.")
     if not os.path.isdir(job.cwd):
         raise core.ToolError("not_found", "Katalog roboczy zadania już nie istnieje.", "Uruchom polecenie od nowa: Bash.")
     if job.stdin_path and not os.path.isfile(job.stdin_path) and not mcp_guard.is_protected(job.stdin_path):
@@ -1379,6 +1382,26 @@ INSTRUCTIONS = ("Bash wykonuje polecenia; katalog i zmienne przechodzą między 
                 "zadań; wynik zawiera początek i koniec wyjścia.")
 
 SERVER = core.Server("Danaco Shell", VERSION, tool_definitions, INSTRUCTIONS, area=AREA)
+
+
+class DetachedCall:
+    """Zadanie job-N wywołania narzędzia przeniesionego w tło przez rdzeń (`mcp_detach`)."""
+
+    def __init__(self, mgr: shell_jobs.JobManager, job: shell_jobs.Job) -> None:
+        self.mgr, self.job, self.job_id = mgr, job, job.job_id
+
+    def finish(self, text: str, failed: bool) -> None:
+        self.mgr.finish_internal(self.job, mcp_guard.mask(text), failed)
+
+
+def start_detached(tool: str, request_id: object, cancel) -> DetachedCall | None:
+    """Obsługa rdzenia: zakłada zadanie w tle dla wywołania `tool`, które nie odpowiedziało w 3 s."""
+    del request_id
+    mgr = manager()
+    return DetachedCall(mgr, mgr.begin_internal(tool, cancel))
+
+
+core.mcp_detach.register(start_detached, exempt=tuple(TOOLS))
 
 
 def tools_list() -> list[dict]:

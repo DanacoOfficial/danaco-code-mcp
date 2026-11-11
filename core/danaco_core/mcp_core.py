@@ -45,6 +45,7 @@ from danaco_core import activity
 from danaco_core import cache
 from danaco_core import mcp_environment
 from danaco_core import mcp_guard
+from danaco_core import mcp_detach
 from danaco_core import mcp_notify
 from danaco_core import results_output
 from danaco_core import session_summary
@@ -172,6 +173,15 @@ def allowed_tools(area: str) -> tuple[str, ...] | None:
 
 
 session_id = mcp_environment.session_id
+
+
+def detach_after_s() -> float:
+    """Po ilu sekundach wywołanie narzędzia przechodzi w tło jako zadanie job-N (DANACO_TOOLS_CORE_DETACH_AFTER_S; domyślnie 3,
+    0 wyłącza). Bash, PowerShell, Jobs i Monitor oddają wynik po 3 s same i są z tego wyłączone."""
+    try:
+        return max(0.0, float(setting("CORE", "DETACH_AFTER_S", default=3, kind="float")))
+    except (TypeError, ValueError):
+        return 3.0
 
 
 def structured_output() -> bool:
@@ -1138,6 +1148,8 @@ class Server:
 
     # -- wyjście
     def respond(self, id_: Any, result: dict[str, Any] | None = None, error: dict[str, Any] | None = None) -> None:
+        if id_ is not None and mcp_detach.capture(id_, result, error):
+            return  # wywołanie przeniesione w tło: odpowiedź trafiła do zadania job-N
         if id_ is not None and mcp_notify.response_suppressed(id_):
             return  # wywołanie anulowane przez klienta (notifications/cancelled): odpowiedź nie jest wysyłana
         message: dict[str, Any] = {"jsonrpc": "2.0", "id": id_}
@@ -1186,6 +1198,28 @@ class Server:
     # -- wywołanie
     def call_tool(self, id_: Any, name: str, arg: dict[str, Any]) -> None:
         session_summary.set_server(self.name)  # proces z kilkoma serwerami (testy) podpisuje pulpit nazwą serwera bieżącego wywołania
+        progress = mcp_notify.current()
+        delay = detach_after_s()
+        opened = mcp_detach.open(id_, name, delay, lambda tool, handle: self._deliver_detached(id_, tool, handle, delay, progress),
+                                 lambda: mcp_notify.cancel(id_))
+        try:
+            self._call_tool(id_, name, arg)
+        finally:
+            if opened:
+                mcp_detach.close(id_)
+
+    def _deliver_detached(self, id_: Any, tool: str, handle: mcp_detach.Handle, delay: float, progress: Any) -> None:
+        """Odpowiedź klientowi po przeniesieniu wywołania w tło; powiadomienia postępu zamkniętego żądania są wstrzymywane."""
+        if progress is not None:
+            with progress.lock:
+                progress.closed = True
+        if mcp_notify.response_suppressed(id_):
+            return
+        text = mcp_detach.detached_notice(tool, handle.job_id, delay)
+        result = {"content": [{"type": "text", "text": text}], "isError": False}
+        self._send({"jsonrpc": "2.0", "id": id_, "result": _stamp_result(result)})
+
+    def _call_tool(self, id_: Any, name: str, arg: dict[str, Any]) -> None:
         if self.gate is not None:
             refusal = self.gate(name)
             if refusal:

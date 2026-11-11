@@ -30,14 +30,18 @@ def encode_cursor(state: dict[str, Any]) -> str:
 
 def decode_cursor(value: str) -> dict[str, Any]:
     if not value:
-        return {"offsets": {}, "reported": []}
+        return {"offsets": {}, "reported": [], "since": 0.0}
     try:
         data = json.loads(base64.urlsafe_b64decode(value + "=" * (-len(value) % 4)))
     except (ValueError, TypeError):
         raise core.ArgumentError("Pole cursor nie pochodzi z wyniku Monitor.") from None
     if not isinstance(data, dict):
         raise core.ArgumentError("Pole cursor nie pochodzi z wyniku Monitor.")
-    return {"offsets": dict(data.get("offsets") or {}), "reported": list(data.get("reported") or [])}
+    try:
+        since = float(data.get("since") or 0.0)
+    except (TypeError, ValueError):
+        since = 0.0
+    return {"offsets": dict(data.get("offsets") or {}), "reported": list(data.get("reported") or []), "since": since}
 
 
 def read_new(path: str, offset: int, final: bool) -> tuple[list[str], int]:
@@ -58,14 +62,18 @@ def read_new(path: str, offset: int, final: bool) -> tuple[list[str], int]:
     return [line for line in text.splitlines() if line.strip()], offset + len(chunk)
 
 
-def watched_jobs(mgr: shell_jobs.JobManager, job_id: str, offsets: dict[str, Any]) -> list[shell_jobs.Job]:
+def watched_jobs(mgr: shell_jobs.JobManager, job_id: str, offsets: dict[str, Any], since: float = 0.0,
+                 reported: list[str] | None = None) -> list[shell_jobs.Job]:
+    """Zadanie wskazane albo działające zadania w tle; z kursorem także zadania zakończone po poprzednim przeglądzie (start i koniec między wywołaniami)."""
     if job_id:
         try:
             return [mgr.get(job_id)]
         except shell_jobs.JobNotFound:
             raise core.ToolError("not_found", f"Zadanie {job_id} nie istnieje w tej sesji.", "Lista zadań: Jobs z action=list.") from None
     jobs = mgr.list_jobs(background_only=True)
-    return [job for job in jobs if not job.finished or job.job_id in offsets]
+    done = set(reported or [])
+    return [job for job in jobs if not job.finished or job.job_id in offsets
+            or (since and job.job_id not in done and (job.ended or time.time()) >= since)]
 
 
 def collect(mgr: shell_jobs.JobManager, jobs: list[shell_jobs.Job], state: dict[str, Any], pattern: re.Pattern[str] | None,
@@ -110,7 +118,8 @@ def run(mgr: shell_jobs.JobManager, arg: dict[str, Any], ctx: core.Context) -> c
     lines: list[str] = []
     events: list[str] = []
     while True:
-        jobs = watched_jobs(mgr, job_id, state["offsets"])
+        scanned = time.time()
+        jobs = watched_jobs(mgr, job_id, state["offsets"], state["since"], state["reported"])
         found, ended = collect(mgr, jobs, state, pattern, limit)
         lines = (lines + found)[-limit:]
         events += ended
@@ -125,6 +134,7 @@ def run(mgr: shell_jobs.JobManager, arg: dict[str, Any], ctx: core.Context) -> c
             break
         time.sleep(POLL_S)
     running = [job.job_id for job in jobs if not job.finished]
+    state["since"] = scanned
     cursor = encode_cursor(state)
     header = f"MONITOR {len(lines)}L {len(events)}E w toku: {', '.join(running) or 'brak'}"
     body = "\n".join(events + lines)
