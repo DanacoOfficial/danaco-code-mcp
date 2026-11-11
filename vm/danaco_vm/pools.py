@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 import time
 
-from danaco_core import mcp_core as core, mcp_environment, naming, preview
+from danaco_core import mcp_core as core, mcp_environment, mcp_guard, naming, preview
 from danaco_vm import catalog, legacy_names as legacy, zones
 
 POOLS = tuple(legacy.POOL_SKILLS)
@@ -119,6 +119,16 @@ def path_arg(value, name: str) -> str:
     if value.startswith("-"):
         raise ArgumentError(f"Pole {name}: ścieżka nie może zaczynać się od „-”.")
     return value
+
+
+def server_path(value, name: str, operation: str) -> str:
+    """Ścieżka po stronie serwera (`path_arg`) po kontroli polityki ścieżek: `read` dla źródła wysyłki, `write` dla celu zapisu."""
+    path = path_arg(value, name)
+    try:
+        mcp_guard.check_path(operation, path, tool="Vm")
+    except mcp_guard.PolicyDenied:
+        raise ArgumentError(f"Pole {name}: ścieżka chroniona, dostęp odrzucony przez politykę. Nie należy szukać obejścia.") from None
+    return path
 
 
 def job_id(arg: dict) -> str:
@@ -241,7 +251,7 @@ def tool_get(pool: str, arg: dict):
     paths = arg.get("paths")
     if not isinstance(paths, list) or not paths or len(paths) > 100:
         raise ArgumentError("Pole paths musi być listą od 1 do 100 ścieżek.")
-    target = path_arg(text_arg(arg, "target_dir", required=True), "target_dir")
+    target = server_path(text_arg(arg, "target_dir", required=True), "target_dir", "write")
     operation = [legacy.OP_DOWNLOAD, *[path_arg(p, "paths") for p in paths], legacy.FLAG_TARGET, target]
     if pool == "design-studio":
         operation += profile_args(arg)
@@ -249,7 +259,7 @@ def tool_get(pool: str, arg: dict):
 
 
 def tool_upload(pool: str, arg: dict):
-    source = path_arg(text_arg(arg, "source_dir", required=True), "source_dir")
+    source = server_path(text_arg(arg, "source_dir", required=True), "source_dir", "read")
     operation = [legacy.OP_UPLOAD, source]
     if bool_arg(arg, "replace", False):
         operation.append(legacy.FLAG_REPLACE)
@@ -306,7 +316,7 @@ def tool_render(pool: str, arg: dict):
         operation += [legacy.FLAG_CANCEL, path_arg(cancel, "cancel_id")]
     elif fetch:
         operation += [legacy.FLAG_FETCH, path_arg(fetch, "fetch_id"), legacy.FLAG_TARGET,
-                      path_arg(text_arg(arg, "target_dir", required=True), "target_dir")]
+                      server_path(text_arg(arg, "target_dir", required=True), "target_dir", "write")]
     else:
         operation.append(path_arg(path, "path"))
         samples, frames = int_arg(arg, "samples", None, 1, 100000), text_arg(arg, "frames", high=40)
@@ -329,7 +339,7 @@ def tool_sheet(pool: str, arg: dict):
     state, target = bool_arg(arg, "state", False), text_arg(arg, "target", high=4096)
     if state == bool(target):
         raise ArgumentError("Podaj dokładnie jedno z pól: target (zapis arkusza, --do) albo state=true (sam JSON, --stan).")
-    operation = [legacy.OP_SHEET, legacy.FLAG_STATE] if state else [legacy.OP_SHEET, legacy.FLAG_TARGET, path_arg(target, "target")]
+    operation = [legacy.OP_SHEET, legacy.FLAG_STATE] if state else [legacy.OP_SHEET, legacy.FLAG_TARGET, server_path(target, "target", "write")]
     file = text_arg(arg, "file", high=4096)
     if file:
         operation += [legacy.FLAG_FILE, path_arg(file, "file")]
@@ -357,7 +367,7 @@ def tool_screenshot(pool: str, arg: dict):
     path = text_arg(arg, "path", high=4096)
     if not path:
         path = str(unique_path(pool, "screenshot", "png"))
-    operation = [legacy.OP_SCREEN, path_arg(path, "path")]
+    operation = [legacy.OP_SCREEN, server_path(path, "path", "write")]
     if pool == "design-studio":
         operation += profile_args(arg)
     code, out = run_vm(pool, arg, operation, 120)
