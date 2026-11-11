@@ -996,10 +996,10 @@ RUN_TEXT = """Wykonuje polecenie bash z programami katalogu Danaco na danaco-nex
 
 # Instrukcje
 - Pliki z `files` trafiają do $INPUT_DIR, polecenie wykonuje się w $OUTPUT_DIR, a zawartość $OUTPUT_DIR wraca do `results_dir`.
-- Narzędzie obsługuje programy katalogu, także obliczenia długie i ciężkie: render, kodowanie, OCR, modele.
+- Narzędzie obsługuje programy katalogu, także obliczenia długie i ciężkie: render, kodowanie, OCR, modele; wywołanie dłuższe niż 3 s działa dalej w tle jako zadanie job-N, a wynik zwraca Jobs.
 - Przed użyciem każdego programu z polecenia należy odczytać jego kartę narzędziem {describe}.
 - Wynik zawiera kod wyjścia, czas, stdout i stderr skrócone do granicy wyniku oraz wykaz pobranych plików; pełne wyjście leży w plikach output-stdout.txt i output-stderr.txt w `results_dir`.
-- Polecenie z programem spoza przydziału profilu albo brak pliku z `files` kończy wywołanie komunikatem błędu bez uruchomienia polecenia.
+- Polecenie z programem spoza przydziału profilu, brak pliku z `files` albo ścieżka chroniona w `files` lub `results_dir` kończy wywołanie komunikatem błędu bez uruchomienia polecenia.
 
 NIE należy używać do zwykłych poleceń systemu sesji (ls, git, edycja plików); służy do tego `Bash`. NIE należy wysyłać programów spoza przydziału profilu; narzędzie je odrzuca.
 
