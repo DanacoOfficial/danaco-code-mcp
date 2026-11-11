@@ -51,7 +51,8 @@ API_V0: dict[str, tuple[str, ...]] = {
 #: Nazwy modułów API_V0 używane przez programy od core v1.2 (dopisane bez zmiany zachowania).
 API_V1_EXTRA: dict[str, tuple[str, ...]] = {
     "activity": ("plural", "clip", "format_duration"),
-    "mcp_core": ("session_id", "MARK_FULL", "short_name", "RESOURCE_METHODS", "resources_enabled", "structured_output", "READ_TOOL"),
+    "mcp_core": ("session_id", "MARK_FULL", "short_name", "RESOURCE_METHODS", "resources_enabled", "structured_output", "READ_TOOL",
+                 "detach_after_s"),
     "mcp_resources": ("SESSION_PREFIX", "is_registered", "session_changed", "watched_path", "CODE_INTERNAL", "LIST_LIMIT", "SMALL_PROVIDER"),
     "session_summary": ("tasks_state_path", "READER_MODULES"),
 }
@@ -65,4 +66,5 @@ API_V1: dict[str, tuple[str, ...]] = {
                  "dump_tools_list"),
     "assignment": ("Assignment", "fold", "category_key", "load", "from_environment", "signature", "changed_since"),
     "preview": ("KINDS", "STATES", "URI", "enabled", "directory", "emit", "store_diff", "latest", "render_markdown", "register_resource", "prune_diffs"),
+    "mcp_detach": ("Handle", "register", "enabled_for", "open", "capture", "close", "result_text", "detached_notice"),
 }

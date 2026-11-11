@@ -1210,13 +1210,14 @@ NIE należy używać do programów katalogu Danaco z plikami wejściowymi i wyj�
 
 Przykład: command „cd /ścieżka/projektu && source .venv/bin/activate”, potem command „pytest -q” (po 3 s przechodzi w tło); w tle: command „make build”, background true, timeout_s 1800."""
 
-SHELL_JOB_TEXT = """Obsługuje zadania w tle z Bash i PowerShell (także polecenia przeniesione w tło po timeout): stan, wyjście przyrostowe, zatrzymanie, ponowienie, usunięcie zakończonych i stan sesji powłok.
+SHELL_JOB_TEXT = """Obsługuje zadania w tle z Bash i PowerShell oraz wywołania innych narzędzi przeniesione w tło po 3 s: stan, wyjście przyrostowe, zatrzymanie, ponowienie, usunięcie zakończonych i stan sesji powłok.
 
 # Instrukcje
 - Bez job_id status i output dotyczą ostatniego job w tle; stop i rerun wymagają job_id.
 - output zwraca nowe wyjście od cursor (pole next_cursor danych strukturalnych) albo od bajtu since.
 - wait_s czeka najwyżej 3 s na koniec job lub nowe wyjście (reguła 3 sekund); dłuższe oczekiwanie wymaga kolejnego wywołania.
 - stop wysyła signal do grupy procesów, a po grace_s sekundach KILL; rerun uruchamia to samo polecenie jako nowy job.
+- Zadanie wywołania narzędzia („BG job-N” z innego narzędzia) zwraca wynik w output; stop anuluje wywołanie, a rerun jest niedostępny.
 - Stan to wiersz: RUN, DONE, FAIL, STOP albo STALL (brak wyjścia dłużej niż 300 s), job_id, kod wyjścia i wiek w sekundach.
 - Zakończone job są usuwane po DANACO_TOOLS_SHELL_JOBS_KEEP_DAYS dobach (domyślnie 2).
 - wait_any czeka do wait_s na zakończenie dowolnego job w tle i zwraca jego stan jak status; po upływie czasu zwraca OK 0 i wiersz „w toku”.
