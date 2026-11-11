@@ -146,6 +146,6 @@ Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/kontrakty
 | 2 | `tools/call` pozycji `Danaco*` bez argumentów | wynik: narzędzia grupy z opisami do 450 znaków i instrukcje programu; serwer wysyła `notifications/tools/list_changed` (raz na grupę), po którym `tools/list` zawiera narzędzia grupy z pełnymi schematami. Wywołanie kategorii programów udostępnia `ProgramsDescribe`, `ProgramsRun`, `SearchPrograms`, `ProgramsCatalog`; grupa `DanacoShell` udostępnia także `ProgramsDescribe` i `SearchPrograms` |
 | 3 | definicja narzędzia albo `ProgramsDescribe` | pełny schemat parametrów; karta programu z informacją o obowiązkowym skillu |
 
-Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DANACO_CODE_CLI_TOOLS_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo
+Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DANACO_TOOLS_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo
 `initialize` bez `clientInfo` (kontrola nazw, program wdrożenia). Narzędzie ukryte pozostaje wywoływalne (serwer nie odrzuca wywołania).
 Narzędzia programów spoza grup są widoczne od startu. Testy: `core/tests/test_groups.py`.

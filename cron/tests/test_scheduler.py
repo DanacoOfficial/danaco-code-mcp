@@ -21,7 +21,7 @@ class StoreTests(helpers.SessionCase):
         self.assertEqual(store.inbox_path(), os.path.join(self.session, "inbox.jsonl"))
 
     def test_directory_without_session_uses_results(self) -> None:
-        with mock.patch.dict(os.environ, {"DANACO_SESSION": "", "DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR": os.path.join(self.session, "results"),
+        with mock.patch.dict(os.environ, {"DANACO_SESSION": "", "DANACO_TOOLS_CORE_RESULTS_DIR": os.path.join(self.session, "results"),
                                           "CLAUDE_CODE_SESSION_ID": "1dd06cdc"}):
             self.assertEqual(store.directory(), os.path.join(self.session, "results", "1dd06cdc", "cron"))
 

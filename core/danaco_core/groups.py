@@ -9,7 +9,7 @@ programów zwraca wykaz programów kategorii i udostępnia narzędzia katalogu (
 `ProgramsCatalog`).
 Poziom 3: pełny schemat parametrów narzędzia albo karta programu z `ProgramsDescribe` (z informacją o obowiązkowym skillu).
 
-Tryb grup działa po `initialize` klienta z `clientInfo` innym niż `render`. `DANACO_CODE_CLI_TOOLS_CORE_GROUPS=0` albo `initialize` bez
+Tryb grup działa po `initialize` klienta z `clientInfo` innym niż `render`. `DANACO_TOOLS_CORE_GROUPS=0` albo `initialize` bez
 `clientInfo` (kontrola nazw, program wdrożenia) daje pełną, płaską listę narzędzi razem z pozycjami grup.
 """
 from __future__ import annotations
@@ -207,7 +207,7 @@ INSTRUCTIONS = (
 
 
 def enabled() -> bool:
-    """Tryb grup: `DANACO_CODE_CLI_TOOLS_CORE_GROUPS` (domyślnie włączony)."""
+    """Tryb grup: `DANACO_TOOLS_CORE_GROUPS` (domyślnie włączony)."""
     return mcp_core.setting("CORE", "GROUPS", default=True, kind="bool") is not False
 
 

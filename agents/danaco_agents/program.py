@@ -132,7 +132,7 @@ RUNNING_STATES = ("starting", "working")
 
 
 def follow_enabled() -> bool:
-    """AgentStart czeka na koniec tury agenta (DANACO_CODE_CLI_TOOLS_AGENTS_FOLLOW, domyślnie tak): po 3 s Code CLI przenosi
+    """AgentStart czeka na koniec tury agenta (DANACO_TOOLS_AGENTS_FOLLOW, domyślnie tak): po 3 s Code CLI przenosi
     wywołanie w tło i pokazuje agenta w oknie klienta jako zadanie na żywo, a model pracuje dalej."""
     return core.setting("AGENTS", "FOLLOW", default=True, kind="bool") is not False
 
@@ -187,7 +187,7 @@ def instructions() -> str:
 
 
 def allowed_tools(module: Any) -> tuple[str, ...] | None:
-    """Lista DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED z nazwami dawnymi albo nowymi (None = wszystkie), jak `main_agent_tools`."""
+    """Lista DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED z nazwami dawnymi albo nowymi (None = wszystkie), jak `main_agent_tools`."""
     variables = module.A.ZK
     if not variables.wlaczona(variables.MAIN_AGENT_TOOLS):
         return None
@@ -204,7 +204,7 @@ def gate(name: str) -> str | None:
     old = {new: OLD_NAMES[key] for key, new in NEW_NAMES.items()}.get(name, name)
     if allowed is not None and name not in allowed and old not in allowed:
         return (f"Błąd: narzędzie {name} jest wyłączone dla agenta głównego w pliku konta Danaco Official "
-                f"(DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED: {', '.join(rename(item) for item in allowed)}). "
+                f"(DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED: {', '.join(rename(item) for item in allowed)}). "
                 "Nie należy szukać obejścia.")
     return None
 

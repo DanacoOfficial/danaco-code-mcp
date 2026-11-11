@@ -38,7 +38,7 @@ class TempCase(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(os.path.realpath(self.tmp.name))
-        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_STATE_DIR": str(self.root / "state"), "TMPDIR": str(self.root)})
+        patcher = mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_STATE_DIR": str(self.root / "state"), "TMPDIR": str(self.root)})
         patcher.start()
         self.addCleanup(patcher.stop)
         self.addCleanup(self.tmp.cleanup)

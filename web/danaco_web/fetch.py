@@ -3,7 +3,7 @@
 """Narzędzie `Fetch` programu Web: schemat i obsługa wywołań na rdzeniu `danaco_core`.
 
 Transport HTTP i ochrona SSRF są w `http.py`, zamiana odpowiedzi na tekst w `render.py`. Po pobraniu narzędzie zgłasza zdarzenie
-podglądu `web`. Zmienne `DANACO_CODE_CLI_TOOLS_WEB_*` wymienia web/PROGRAM.md.
+podglądu `web`. Zmienne `DANACO_TOOLS_WEB_*` wymienia web/PROGRAM.md.
 """
 from __future__ import annotations
 
@@ -221,7 +221,7 @@ def fetch_handler(arg: dict, ctx: core.Context) -> core.ToolResult:
     extra = arg.get("urls")
     if extra is not None:
         if not batch_enabled():
-            raise core.ToolError("disabled", "Pobieranie wsadowe jest wyłączone (DANACO_CODE_CLI_TOOLS_WEB_FETCH_BATCH=0).")
+            raise core.ToolError("disabled", "Pobieranie wsadowe jest wyłączone (DANACO_TOOLS_WEB_FETCH_BATCH=0).")
         return _batch(url, extra, request, cfg, max_bytes)
     resp, rendered = _fetch_one(url, request, cfg)
     text = full_text = rendered.text
@@ -236,7 +236,7 @@ def fetch_handler(arg: dict, ctx: core.Context) -> core.ToolResult:
             overflow_path = core.store_overflow("web", full_text) if offset == 0 else ""
             control.append(f"…[+{omitted}L, offset={next_offset}" + (f", file={overflow_path}" if overflow_path else "") + "]")
     if resp.truncated:
-        control.append(f"warn: pobrano tylko pierwsze {len(resp.body)} B treści (limit DANACO_CODE_CLI_TOOLS_WEB_FETCH_MAX_BYTES)")
+        control.append(f"warn: pobrano tylko pierwsze {len(resp.body)} B treści (limit DANACO_TOOLS_WEB_FETCH_MAX_BYTES)")
     data = {"http_status": resp.status, "content_type": resp.headers.get("content-type", "").split(";")[0].strip(),
             "charset": rendered.charset, "title": rendered.title, "bytes": len(resp.body), "size": size, "offset": offset,
             "next_offset": next_offset, "redirects": len(resp.redirects), "cache": resp.cache,

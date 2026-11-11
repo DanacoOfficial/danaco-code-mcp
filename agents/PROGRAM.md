@@ -29,7 +29,7 @@
 - Obsługa: każde wywołanie przenosi odnośniki narzędzia z rdzenia legacy do `danaco_core.mcp_core.add_call_link`, zamienia dawne nazwy
   w tekście wyniku, w danych strukturalnych i w komunikatach błędów, zamienia `ArgumentError` legacy na `ArgumentError` rdzenia
   i przekazuje kontekst postępu rdzenia do `mcp_notify.ticker` legacy (`wait_s` w `AgentResult` i `AgentList`).
-- Kontrola agenta głównego: `DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_FILTER_ENABLED=1` i `DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED`
+- Kontrola agenta głównego: `DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_FILTER_ENABLED=1` i `DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED`
   z nazwami dawnymi albo nowymi (także mieszanymi); narzędzie jest dozwolone, gdy jego nazwa nowa albo dawna jest na liście. Lista
   z wartością spoza obu zbiorów nazw albo z powtórzeniem = wszystkie narzędzia dozwolone (jak w legacy).
 - `setup()`: dziennik legacy (`notifications/message` o zmianie stanu agenta) wychodzi zapisem rdzenia z nowymi nazwami; zasoby

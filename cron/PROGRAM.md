@@ -32,9 +32,9 @@ Uruchomienia zadań zgłasza wykonawca harmonogramu jako zdarzenia `process` pod
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|
 | `DANACO_CODE_CLI_TOOLS_CRON_ENABLED` | włączenie programu | 1 |
-| `DANACO_CODE_CLI_TOOLS_CRON_MAX_JOBS` | limit aktywnych zadań | 50 |
-| `DANACO_CODE_CLI_TOOLS_CRON_TICK_S` | okres obiegu wykonawcy w sekundach | 1 |
-| `DANACO_CODE_CLI_TOOLS_CRON_TIMEOUT_S` | domyślny limit czasu jednego uruchomienia polecenia (sekundy, do 86400); pole `timeout_s` zadania ma pierwszeństwo | 900 |
+| `DANACO_TOOLS_CRON_MAX_JOBS` | limit aktywnych zadań | 50 |
+| `DANACO_TOOLS_CRON_TICK_S` | okres obiegu wykonawcy w sekundach | 1 |
+| `DANACO_TOOLS_CRON_TIMEOUT_S` | domyślny limit czasu jednego uruchomienia polecenia (sekundy, do 86400); pole `timeout_s` zadania ma pierwszeństwo | 900 |
 | `DANACO_SESSION` | katalog sesji (magazyn w `cron/`, skrzynka `inbox.jsonl`); bez niej katalog wyników sesji rdzenia | — |
 
 ## Testy

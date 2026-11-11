@@ -68,7 +68,7 @@ maszyn (`preview.emit("vm", …)`); `—` brak zdarzenia.
 | `DANACO_CATALOG` | położenie katalogu programów z `vms.json` i skillami maszyn (tylko próby) |
 | `DANACO_PROGRAMS_MODE` | `local` albo `remote`; w trybie remote program czyta kopię katalogu odświeżaną przez program Programs |
 | `CLAUDE_CODE_SESSION_ID` | 8 pierwszych znaków jest domyślnym `job` (`--zadanie`) |
-| `DANACO_CODE_CLI_TOOLS_CORE_PREVIEW_ENABLED` | wyłączenie kanału podglądu operatora (rdzeń) |
+| `DANACO_TOOLS_CORE_PREVIEW_ENABLED` | wyłączenie kanału podglądu operatora (rdzeń) |
 
 ## Podgląd operatora
 

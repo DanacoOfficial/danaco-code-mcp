@@ -25,7 +25,7 @@ CREATE_DESCRIPTION = """Tworzy zadanie cykliczne: harmonogram (wyrażenie cron a
 - Zadanie nie uruchamia agentów AI. Wynik polecenia odczytuje się narzędziem Read z pliku wskazanego w podglądzie, a stan procesu pokazuje podgląd operatora.
 - max_runs kończy zadanie po zadanej liczbie uruchomień (stan completed); expires (czas względny, np. 2h, albo data ISO 8601) kończy je w zadanym terminie (stan expired).
 - Polecenie (command) wymaga jawnej zgody: confirm_command=true. Polecenie crona NIE przechodzi przez hooki PreToolUse w chwili wykonania (były stosowane tylko przy CronCreate), a wykonuje się cyklicznie także po zmianie stanu blokad sesji.
-- Polecenie ma limit czasu (timeout_s, domyślnie 900 s; zmienna DANACO_CODE_CLI_TOOLS_CRON_TIMEOUT_S); po jego przekroczeniu grupa procesów jest kończona. Gdy poprzednie uruchomienie zadania jeszcze trwa, nowy termin jest pomijany.
+- Polecenie ma limit czasu (timeout_s, domyślnie 900 s; zmienna DANACO_TOOLS_CRON_TIMEOUT_S); po jego przekroczeniu grupa procesów jest kończona. Gdy poprzednie uruchomienie zadania jeszcze trwa, nowy termin jest pomijany.
 - Procesy poleceń kończą się razem z serwerem Danaco i po CronDelete (cała grupa procesów).
 - Zadania są trwałe (magazyn JSON sesji) i wykonywane tylko, gdy serwer Danaco działa; ominięte terminy (spóźnione o ponad 2 minuty) nie są nadrabiane. Czasy next_run i last_run są lokalnym czasem serwera, bez przesunięcia strefy. Limit aktywnych zadań wynosi 50.
 

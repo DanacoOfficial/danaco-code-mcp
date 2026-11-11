@@ -1,7 +1,7 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Lista dozwolona zmiennych środowiska serwerów MCP, położenie konfiguracji (`config_root`) i resolver `DANACO_SESSION`.
 
-Ustawienia: `env_get`/`env_int` sprawdzają `DANACO_CODE_CLI_<G>_<P>_<N>`, `DANACO_<G>_<P>_<N>`, alias `DANACO_<N>`
+Ustawienia: `env_get`/`env_int` sprawdzają nazwę podaną (głowa grupy `DANACO_CODE_CLI_…`, zmienna w grupie `DANACO_…`), drugą formę, alias `DANACO_<N>`
 oraz przejściowo `DCC_<G>_<P>_<N>` (do usunięcia na etapie E5).
 """
 from __future__ import annotations
@@ -41,7 +41,8 @@ def env_names(name: str) -> list[str]:
     tail = next((name[len(prefix):] for prefix in NAME_PREFIXES if name.startswith(prefix)), None)
     if not tail:
         return [name]
-    names = [f"DANACO_CODE_CLI_{tail}", f"DANACO_{tail}"]
+    full, short = f"DANACO_CODE_CLI_{tail}", f"DANACO_{tail}"
+    names = [full, short] if name.startswith("DANACO_CODE_CLI_") else [short, full]
     segments = tail.split("_")
     if len(segments) >= 3:
         names.append("DANACO_" + "_".join(segments[2:]))

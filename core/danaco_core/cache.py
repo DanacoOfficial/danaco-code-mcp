@@ -1,12 +1,12 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Pamięć podręczna rdzenia MCP: skrót treści (`etag`), odpowiedź „bez zmian” i migawki stronicowania (`cursor`).
 
-- `etag(content)` = pierwsze `DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN` (12) znaków sha256 treści; `is_unchanged(unchanged_since, etag)` rozstrzyga
+- `etag(content)` = pierwsze `DANACO_TOOLS_CORE_ETAG_LEN` (12) znaków sha256 treści; `is_unchanged(unchanged_since, etag)` rozstrzyga
   odpowiedź `unchanged:true` bez treści.
-- `ContentCache`: LRU w pamięci procesu (limit bajtów) + dysk w `DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR` (limit `DANACO_CODE_CLI_TOOLS_CORE_CACHE_MAX_MB`,
+- `ContentCache`: LRU w pamięci procesu (limit bajtów) + dysk w `DANACO_TOOLS_CORE_CACHE_DIR` (limit `DANACO_TOOLS_CORE_CACHE_MAX_MB`,
   czyszczenie najstarszych). Wpis ma walidator (np. ścieżka, inode, mtime_ns, rozmiar — `file_validator`); zmiana walidatora unieważnia
   wpis.
-- `SnapshotStore`: migawki wyniku dla `cursor` (TTL `DANACO_CODE_CLI_TOOLS_CORE_CURSOR_TTL_S`, najwyżej `DANACO_CODE_CLI_TOOLS_CORE_CURSOR_MAX` migawek
+- `SnapshotStore`: migawki wyniku dla `cursor` (TTL `DANACO_TOOLS_CORE_CURSOR_TTL_S`, najwyżej `DANACO_TOOLS_CORE_CURSOR_MAX` migawek
   na proces). Migawka wypchnięta limitem albo starsza niż TTL znika z pamięci i z dysku; plik na dysku służy tylko do odczytu
   migawki zapisanej przez ten sam proces po jego ponownym uruchomieniu. Wygasły kursor rzuca `CursorExpired` (`cursor_expired`).
 Tylko biblioteka standardowa; pliki dysku 0600, katalog 0700.
@@ -30,7 +30,7 @@ sys.dont_write_bytecode = True
 
 
 def etag_length() -> int:
-    return max(4, min(64, mcp_environment.env_int("DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN", 12)))
+    return max(4, min(64, mcp_environment.env_int("DANACO_TOOLS_CORE_ETAG_LEN", 12)))
 
 
 def etag(content: Any, length: int | None = None) -> str:
@@ -59,7 +59,7 @@ def file_validator(path: str) -> tuple[Any, ...]:
 
 
 def cache_dir() -> str:
-    return mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR") or os.path.join(mcp_environment.temp_dir(), "danaco-tools", "cache")
+    return mcp_environment.env_get("DANACO_TOOLS_CORE_CACHE_DIR") or os.path.join(mcp_environment.temp_dir(), "danaco-tools", "cache")
 
 
 def _private_dir(path: str) -> bool:
@@ -76,7 +76,7 @@ class ContentCache:
     def __init__(self, memory_bytes: int = 32 * 1024 * 1024, directory: str | None = None, disk_bytes: int | None = None):
         self.memory_bytes = memory_bytes
         self.directory = directory
-        self.disk_bytes = disk_bytes if disk_bytes is not None else mcp_environment.env_int("DANACO_CODE_CLI_TOOLS_CORE_CACHE_MAX_MB", 64) * 1024 * 1024
+        self.disk_bytes = disk_bytes if disk_bytes is not None else mcp_environment.env_int("DANACO_TOOLS_CORE_CACHE_MAX_MB", 64) * 1024 * 1024
         self._items: collections.OrderedDict[str, tuple[tuple[Any, ...], str]] = collections.OrderedDict()
         self._size = 0
         self._lock = threading.Lock()
@@ -178,8 +178,8 @@ class SnapshotStore:
     """Migawki wyniku (lista pozycji + opis) dla stronicowania `cursor` bez ponownego przeszukiwania."""
 
     def __init__(self, ttl_s: int | None = None, max_snapshots: int | None = None, directory: str | None = None):
-        self.ttl_s = ttl_s if ttl_s is not None else mcp_environment.env_int("DANACO_CODE_CLI_TOOLS_CORE_CURSOR_TTL_S", 300)
-        self.max_snapshots = max_snapshots if max_snapshots is not None else mcp_environment.env_int("DANACO_CODE_CLI_TOOLS_CORE_CURSOR_MAX", 32)
+        self.ttl_s = ttl_s if ttl_s is not None else mcp_environment.env_int("DANACO_TOOLS_CORE_CURSOR_TTL_S", 300)
+        self.max_snapshots = max_snapshots if max_snapshots is not None else mcp_environment.env_int("DANACO_TOOLS_CORE_CURSOR_MAX", 32)
         self.directory = directory
         self._items: collections.OrderedDict[str, dict[str, Any]] = collections.OrderedDict()
         self._lock = threading.Lock()

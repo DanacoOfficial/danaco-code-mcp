@@ -11,9 +11,9 @@ Tylko biblioteka standardowa. Interfejsy zewnętrzne:
 Zasady wspólne:
 - zapis atomowy: plik tymczasowy w katalogu docelowym + `os.replace`; zachowane prawa, konto i grupa pliku, atrybuty rozszerzone, EOL i BOM;
 - „plik zmieniony od odczytu”: skrót pliku z rejestru odczytów (albo `expect_sha256`) musi zgadzać się z bieżącym; brak odczytu w sesji
-  → odmowa (`DANACO_CODE_CLI_TOOLS_FILES_STALE_CHECK=0` wyłącza); tuż przed podmianą sprawdzana jest niezmienność pliku;
-- kopia zapasowa: pole `backup` (wspólne dla wszystkich trzech narzędzi) albo zmienna `DANACO_CODE_CLI_TOOLS_FILES_BACKUP`; katalog kopii
-  `DANACO_CODE_CLI_TOOLS_FILES_BACKUP_DIR` (domyślnie podkatalog katalogu stanu); żądana kopia, która nie powstała, przerywa zapis;
+  → odmowa (`DANACO_TOOLS_FILES_STALE_CHECK=0` wyłącza); tuż przed podmianą sprawdzana jest niezmienność pliku;
+- kopia zapasowa: pole `backup` (wspólne dla wszystkich trzech narzędzi) albo zmienna `DANACO_TOOLS_FILES_BACKUP`; katalog kopii
+  `DANACO_TOOLS_FILES_BACKUP_DIR` (domyślnie podkatalog katalogu stanu); żądana kopia, która nie powstała, przerywa zapis;
 - edycja transakcyjna: wszystkie zmiany liczone na buforze w pamięci, na dysk trafia wynik albo nic;
 - wynik zgodny z kontraktem czystego wyniku : potwierdzenia jednowierszowe, bez echa wejścia.
 """
@@ -349,7 +349,7 @@ def read_file(path: str, max_bytes: int) -> tuple[bytes, os.stat_result] | None:
     if not stat.S_ISREG(st.st_mode):
         _fail("invalid_argument", "Ścieżka wskazuje obiekt, który nie jest plikiem zwykłym.")
     if st.st_size > max_bytes:
-        _fail("too_large", f"Plik ma {st.st_size} B i przekracza limit {max_bytes} B (DANACO_CODE_CLI_TOOLS_FILES_MAX_BYTES).")
+        _fail("too_large", f"Plik ma {st.st_size} B i przekracza limit {max_bytes} B (DANACO_TOOLS_FILES_MAX_BYTES).")
     try:
         with open(path, "rb") as stream:
             return stream.read(), st
@@ -359,7 +359,7 @@ def read_file(path: str, max_bytes: int) -> tuple[bytes, os.stat_result] | None:
 
 def check_result_size(size: int) -> None:
     if size > max_bytes():
-        _fail("too_large", f"Wynik ma {size} B i przekracza limit {max_bytes()} B (DANACO_CODE_CLI_TOOLS_FILES_MAX_BYTES).")
+        _fail("too_large", f"Wynik ma {size} B i przekracza limit {max_bytes()} B (DANACO_TOOLS_FILES_MAX_BYTES).")
 
 
 def max_bytes() -> int:
@@ -367,12 +367,12 @@ def max_bytes() -> int:
 
 
 def resolve_target(tool: str, file_path: str) -> str:
-    """Ścieżka rozwiązana po `mcp_guard.check_path("write", …)` i kontroli korzeni `DANACO_CODE_CLI_TOOLS_FILES_ROOTS_ALLOWED`."""
+    """Ścieżka rozwiązana po `mcp_guard.check_path("write", …)` i kontroli korzeni `DANACO_TOOLS_FILES_ROOTS_ALLOWED`."""
     real = mcp_guard.check_path("write", file_path, tool=tool)
     roots = _opt("ROOTS_ALLOWED", kind="list")
     if roots and not any(_under(real, os.path.realpath(os.path.expanduser(root))) for root in roots):
         mcp_guard.audit({"event": "path", "tool": tool, "op": "write", "decision": "deny", "reason": "outside_roots"})
-        raise mcp_guard.PolicyDenied("Zapis poza katalogami dozwolonymi (DANACO_CODE_CLI_TOOLS_FILES_ROOTS_ALLOWED).")
+        raise mcp_guard.PolicyDenied("Zapis poza katalogami dozwolonymi (DANACO_TOOLS_FILES_ROOTS_ALLOWED).")
     return real
 
 
@@ -543,7 +543,7 @@ def backup_directory() -> str:
 
 
 def backup_requested(arg: dict) -> bool:
-    """Jedna polityka kopii dla wszystkich narzędzi: pole `backup`, a bez niego zmienna DANACO_CODE_CLI_TOOLS_FILES_BACKUP (domyślnie false)."""
+    """Jedna polityka kopii dla wszystkich narzędzi: pole `backup`, a bez niego zmienna DANACO_TOOLS_FILES_BACKUP (domyślnie false)."""
     return bool(_opt("BACKUP", core.boolean_argument(arg, "backup", None, allow_none=True), False, kind="bool"))
 
 
@@ -700,7 +700,7 @@ class WriteTarget:
 def commit_write(target: WriteTarget, data: bytes, backup: bool, mode: int | None = None) -> list[str]:
     """Kopia (gdy żądana), zapis atomowy i rejestracja odczytu; zwraca ostrzeżenia dla wyniku."""
     if backup and target.raw is not None and not backup_file(target.path, target.raw, backup_directory()):
-        _fail("invalid_argument", "Kopia zapasowa nie powstała; zapis przerwany.", "Sprawdź katalog DANACO_CODE_CLI_TOOLS_FILES_BACKUP_DIR.")
+        _fail("invalid_argument", "Kopia zapasowa nie powstała; zapis przerwany.", "Sprawdź katalog DANACO_TOOLS_FILES_BACKUP_DIR.")
     written, atomic = atomic_write(target.path, data, target.existing, mode)
     _register(target.session, target.path, data, written)
     warnings = [] if atomic else ["warn: zapis nieatomowy (twarde dowiązania, cudze konto pliku albo katalog bez prawa zapisu)"]
@@ -759,7 +759,7 @@ def undo_load(session: str, undo_id: str) -> tuple[dict, bytes | None]:
                 before = stream.read()
     except (OSError, ValueError):
         _fail("not_found", "Nie znaleziono migawki o tym undo_id (wygasła albo pochodzi z innej sesji).",
-              "Migawki są trzymane w liczbie DANACO_CODE_CLI_TOOLS_FILES_EDIT_UNDO_KEEP na sesję.")
+              "Migawki są trzymane w liczbie DANACO_TOOLS_FILES_EDIT_UNDO_KEEP na sesję.")
     return meta, before
 
 
@@ -1603,7 +1603,7 @@ def single_op(arg: dict, base: EditOperation) -> EditOperation:
 
 def batch_ops(edits, base: EditOperation) -> list[EditOperation]:
     if not _opt("EDIT_BATCH", default=True, kind="bool"):
-        raise core.ToolError("disabled", "Pole edits jest wyłączone (DANACO_CODE_CLI_TOOLS_FILES_EDIT_BATCH=0).", "Wykonuj zmiany osobnymi wywołaniami.")
+        raise core.ToolError("disabled", "Pole edits jest wyłączone (DANACO_TOOLS_FILES_EDIT_BATCH=0).", "Wykonuj zmiany osobnymi wywołaniami.")
     if not isinstance(edits, list) or not 1 <= len(edits) <= MAX_EDITS:
         raise core.ArgumentError(f"Pole edits musi być listą od 1 do {MAX_EDITS} zmian.")
     ops = []

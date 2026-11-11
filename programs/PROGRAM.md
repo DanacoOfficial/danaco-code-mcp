@@ -37,7 +37,7 @@ katalogu dostaje narzędzie automatycznie; kolizja z narzędziem wspólnym jest 
 
 | Element | Opis |
 |---|---|
-| `prompts/list`, `prompts/get` | jeden prompt na skill z przydziału; zdolność `prompts.listChanged` deklaruje `ProgramInfo` (tylko gdy `DANACO_CODE_CLI_TOOLS_PROGRAMS_PROMPTS` ≠ 0) |
+| `prompts/list`, `prompts/get` | jeden prompt na skill z przydziału; zdolność `prompts.listChanged` deklaruje `ProgramInfo` (tylko gdy `DANACO_TOOLS_PROGRAMS_PROMPTS` ≠ 0) |
 | `danaco://programs/catalog` | wykaz kategorii i programów przydziału |
 | `danaco://programs/skill/{nazwa}` | SKILL.md skilla z przydziału |
 | `/mcp__Danaco__<nazwa skilla>` | polecenie ukośnikowe klienta dla promptu |
@@ -52,10 +52,10 @@ Zasób `danaco://programs/vms` należy do programu Vm (`VmCatalog`).
 | `DANACO_PROGRAMS_MODE` | `local` (danaco-nexus) albo `remote` (rsync katalogu, wykonanie przez ssh); domyślnie po nazwie hosta |
 | `DANACO_CATALOG` | położenie katalogu programów (tylko próby) |
 | `DANACO_EXCHANGE_DIR` | katalog wymiany zadań ProgramsRun na nexusie |
-| `DANACO_CODE_CLI_TOOLS_PROGRAMS_PROMPTS`, `DANACO_CODE_CLI_TOOLS_PROGRAMS_PROMPTS_MAX` | prompty MCP (domyślnie włączone, najwyżej 100) |
-| `DANACO_CODE_CLI_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD` | przeładowanie przydziału po zmianie pliku, z powiadomieniami `list_changed` |
-| `DANACO_CODE_CLI_TOOLS_PROGRAMS_RUN_PREVIEW_IMAGES` | dołączenie pierwszego obrazu wyniku ProgramsRun jako bloku `image` |
-| `DANACO_CODE_CLI_TOOLS_CORE_PREVIEW_ENABLED` | wyłączenie kanału podglądu operatora (rdzeń) |
+| `DANACO_TOOLS_PROGRAMS_PROMPTS`, `DANACO_TOOLS_PROGRAMS_PROMPTS_MAX` | prompty MCP (domyślnie włączone, najwyżej 100) |
+| `DANACO_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD` | przeładowanie przydziału po zmianie pliku, z powiadomieniami `list_changed` |
+| `DANACO_TOOLS_PROGRAMS_RUN_PREVIEW_IMAGES` | dołączenie pierwszego obrazu wyniku ProgramsRun jako bloku `image` |
+| `DANACO_TOOLS_CORE_PREVIEW_ENABLED` | wyłączenie kanału podglądu operatora (rdzeń) |
 
 ## Podgląd operatora
 

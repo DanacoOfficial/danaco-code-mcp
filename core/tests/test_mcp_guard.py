@@ -26,8 +26,8 @@ class GuardTests(unittest.TestCase):
         (self.root / "innocent").symlink_to(self.root / "private")
         (self.root / "file-link.txt").symlink_to(self.root / "private" / "data.txt")
         self.audit = self.root / "audit.jsonl"
-        self.env = mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED": str(self.root / "private"),
-                                                "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": str(self.audit)})
+        self.env = mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": str(self.root / "private"),
+                                                "DANACO_TOOLS_CORE_AUDIT_FILE": str(self.audit)})
         self.env.start()
         mcp_guard._WARNED["guard_source"] = False
 
@@ -148,7 +148,7 @@ class MaskTests(unittest.TestCase):
                 self.assertEqual(mcp_guard.mask(f"wartość {value} koniec"), f"wartość {mcp_guard.MASK} koniec")
 
     def test_no_false_positives_for_control_variables_and_prose(self):
-        for text in ("DANACO_CODE_CLI_TOOLS_CORE_BUDGET_TOKENS=0", "DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED=/a/b:/c", "TOKEN_FILE=/etc/danaco/file",
+        for text in ("DANACO_TOOLS_CORE_BUDGET_TOKENS=0", "DANACO_TOOLS_FILES_PATHS_PROTECTED=/a/b:/c", "TOKEN_FILE=/etc/danaco/file",
                      "author=Jan Kowalski", "Zwykły tekst o tokenach i hasłach.", "MAX_TOKENS=4000"):
             with self.subTest(text=text):
                 self.assertEqual(mcp_guard.mask(text), text)
@@ -158,17 +158,17 @@ class MaskTests(unittest.TestCase):
 
 
 class RootTreeTests(unittest.TestCase):
-    """Wartość DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED=/root z plików kont zastępuje reguły permissions Read(//root/**) i Edit(//root/**)."""
+    """Wartość DANACO_TOOLS_FILES_PATHS_PROTECTED=/root z plików kont zastępuje reguły permissions Read(//root/**) i Edit(//root/**)."""
 
     def test_root_tree_denied_for_every_operation(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED": "/root", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": os.devnull}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": "/root", "DANACO_TOOLS_CORE_AUDIT_FILE": os.devnull}):
             for operation in ("read", "write", "list", "grep", "stat"):
                 for path in ("/root", "/root/notes.txt", "/root/sub/new.txt", "/root/.bashrc"):
                     with self.subTest(operation=operation, path=path), self.assertRaises(mcp_guard.PolicyDenied):
                         mcp_guard.check_path(operation, path)
 
     def test_other_trees_stay_open(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED": "/root", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": os.devnull}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": "/root", "DANACO_TOOLS_CORE_AUDIT_FILE": os.devnull}):
             for path in ("/rootless/file.txt", "/etc/hostname", tempfile.gettempdir()):
                 with self.subTest(path=path):
                     self.assertEqual(mcp_guard.check_path("read", path), os.path.realpath(path))
@@ -190,7 +190,7 @@ class RemovedPermissionRulesTests(unittest.TestCase):
         return pattern.replace("/**", "/probe.txt").replace(".env.*", ".env.local")
 
     def setUp(self) -> None:
-        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED": "/root", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": os.devnull})
+        patcher = mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": "/root", "DANACO_TOOLS_CORE_AUDIT_FILE": os.devnull})
         patcher.start()
         self.addCleanup(patcher.stop)
         info = mcp_guard.status()

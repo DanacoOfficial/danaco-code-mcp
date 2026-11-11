@@ -343,8 +343,8 @@ class JobLifecycleTests(JobCase):
         job = self.run_job("env", env={"PATH": BASE_ENV["PATH"], "TYLKO_TA": "tak"})
         names = {line.split("=", 1)[0] for line in self.stdout(job).splitlines()}
         self.assertIn("TYLKO_TA", names)
-        self.assertIn("DANACO_CODE_CLI_TOOLS_SHELL_JOB_PROGRESS", names)
-        self.assertFalse({"HOME", "DANACO_CODE_CLI_TOOLS_SHELL_JOBS_MAX", "DANACO_CODE_CLI_TOOLS_SHELL_ENABLED"} & names)
+        self.assertIn("DANACO_TOOLS_SHELL_JOB_PROGRESS", names)
+        self.assertFalse({"HOME", "DANACO_TOOLS_SHELL_JOBS_MAX", "DANACO_CODE_CLI_TOOLS_SHELL_ENABLED"} & names)
 
     def test_cwd_is_used_and_tracked_after_cd(self):
         sub = os.path.join(self.root, "subdir")
@@ -373,7 +373,7 @@ class JobLifecycleTests(JobCase):
         self.assertIn("runnerError", job.result)
 
     def test_progress_file_and_percent(self):
-        job = self.run_job('echo 42% > "$DANACO_CODE_CLI_TOOLS_SHELL_JOB_PROGRESS"; python3 -c "import time; time.sleep(30)" & wait', wait=0, background=True)
+        job = self.run_job('echo 42% > "$DANACO_TOOLS_SHELL_JOB_PROGRESS"; python3 -c "import time; time.sleep(30)" & wait', wait=0, background=True)
         end = time.time() + 5
         while time.time() < end and not Path(job.progress_path).read_text().strip():
             time.sleep(0.05)

@@ -29,10 +29,10 @@ Reguły w `danaco_code_mcp_deploy.py` (`new_name`): narzędzia stałe wg taksono
 `SearchFile`), kategorie programów `danaco_programs_<kategoria>` → `Programs<Kategoria>` (`danaco` → `ProgramsOwn`), narzędzia pul maszyn
 `mcp__danaco-vm-<pula>__<operacja>` → `Vm<Pula><Operacja>`, narzędzia agentów `mcp__danaco-agents-mcp__danaco_agent_<akcja>` →
 `mcp__Danaco__Agent<Akcja>` (`start`, `result`, `send`, `stop`, `list`; inne nazwy tego serwera zostają bez zmian). Każda nazwa docelowa
-jest sprawdzana z odpowiedzią `tools/list` serwera z repozytorium uruchomionego ze zmienną `DANACO_CODE_CLI_TOOLS_CORE_GROUPS=0`; brak odpowiednika
+jest sprawdzana z odpowiedzią `tools/list` serwera z repozytorium uruchomionego ze zmienną `DANACO_TOOLS_CORE_GROUPS=0`; brak odpowiednika
 blokuje `--apply` (kod 2).
 
-## 3. Pozycje startowe i zmienna DANACO_CODE_CLI_TOOLS_CORE_GROUPS
+## 3. Pozycje startowe i zmienna DANACO_TOOLS_CORE_GROUPS
 
 Na starcie sesji serwer Danaco zwraca w `tools/list` 29 pozycji: 9 grup narzędzi, 16 kategorii programów `Programs<Kategoria>` i 4 maszyny.
 Wywołanie pozycji grupy otwiera grupę: serwer wysyła `notifications/tools/list_changed` i od tej chwili `tools/list` zawiera narzędzia
@@ -55,7 +55,7 @@ grupy; wywołanie kategorii programów odblokowuje `ProgramsCatalog`, `SearchPro
 co najmniej jednego członka, o ile serwer wystawia pozycję. Profil z samym `VmCatalog` dostaje cztery pozycje maszyn. Kategorie
 `Programs<Kategoria>` są w profilach od wcześniejszego wdrożenia.
 
-`DANACO_CODE_CLI_TOOLS_CORE_GROUPS=0` (oraz klient `initialize` o `clientInfo.name` równym `render`) daje pełną, płaską listę wszystkich narzędzi razem
+`DANACO_TOOLS_CORE_GROUPS=0` (oraz klient `initialize` o `clientInfo.name` równym `render`) daje pełną, płaską listę wszystkich narzędzi razem
 z pozycjami grup; program wdrożenia używa tej listy do kontroli nazw. Wartość domyślna (grupy włączone) obowiązuje w sesjach.
 
 ## 4. Poprawki konfiguracji (CONFIG_PATCHES)

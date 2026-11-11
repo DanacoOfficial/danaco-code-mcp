@@ -10,11 +10,11 @@ Port narzędzia `danaco_web_fetch` bez zmiany funkcji: wynik jako markdown, teks
 
 Pola: `query` (wymagane), `limit` (1–10, domyślnie 8), `site` (domena), `lang` (kod języka). Wynik: lista pozycji z tytułem, adresem i fragmentem.
 
-- Dostawca: wyszukiwarka HTML DuckDuckGo (`https://html.duckduckgo.com/html/?q=…`), bez klucza API. Adres zmienia `DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL`.
+- Dostawca: wyszukiwarka HTML DuckDuckGo (`https://html.duckduckgo.com/html/?q=…`), bez klucza API. Adres zmienia `DANACO_TOOLS_WEB_SEARCH_URL`.
 - Żądanie przechodzi przez ten sam klient HTTP i te same zabezpieczenia adresów (SSRF, `HOSTS_DENIED`, `LOCAL_ALLOWED`) co `Fetch`.
 - Do dostawcy trafia wyłącznie zapytanie (z operatorem `site:`), region wynikający z `lang` i nagłówek Accept-Language. User-Agent: `Danaco Code CLI`.
 - Parser rozpoznaje układ HTML i lite oraz, przy zmianie układu, odnośniki w nagłówkach h2/h3; odrzuca reklamy i adresy spoza http/https. Gdy nie rozpozna żadnego wyniku ani komunikatu o braku wyników, zwraca błąd `network` z podpowiedzią.
-- `DANACO_CODE_CLI_TOOLS_WEB_SEARCH_ENABLED=0` usuwa `SearchWeb` z listy narzędzi.
+- `DANACO_TOOLS_WEB_SEARCH_ENABLED=0` usuwa `SearchWeb` z listy narzędzi.
 
 ## Podgląd operatora
 

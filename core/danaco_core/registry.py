@@ -101,7 +101,7 @@ class AggregateServer(mcp_core.Server):
         return merged
 
     def grouping(self) -> bool:
-        """Tryb pozycji startowych: klient z `clientInfo` spoza `groups.FLAT_CLIENTS` i `DANACO_CODE_CLI_TOOLS_CORE_GROUPS` różne od 0."""
+        """Tryb pozycji startowych: klient z `clientInfo` spoza `groups.FLAT_CLIENTS` i `DANACO_TOOLS_CORE_GROUPS` różne od 0."""
         return self._client is not None and self._client not in groups.FLAT_CLIENTS and groups.enabled()
 
     def _program_instructions(self, key: str) -> str:

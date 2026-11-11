@@ -23,11 +23,11 @@ class SaveToTests(unittest.TestCase):
         self.results = self.root / "activity"
         self.outside = self.root / "outside"
         self.outside.mkdir()
-        self.env = mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR": str(self.results),
-                                                "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"),
-                                                "DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED": str(self.root / "protected")})
+        self.env = mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_RESULTS_DIR": str(self.results),
+                                                "DANACO_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"),
+                                                "DANACO_TOOLS_FILES_PATHS_PROTECTED": str(self.root / "protected")})
         self.env.start()
-        for name in ("DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_ROOTS", "DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_OVERWRITE", "DANACO_CODE_CLI_TOOLS_CORE_SAVE_PREVIEW_LINES"):
+        for name in ("DANACO_TOOLS_CORE_SAVE_TO_ROOTS", "DANACO_TOOLS_CORE_SAVE_TO_OVERWRITE", "DANACO_TOOLS_CORE_SAVE_PREVIEW_LINES"):
             os.environ.pop(name, None)
 
     def tearDown(self) -> None:
@@ -47,7 +47,7 @@ class SaveToTests(unittest.TestCase):
         text = "\n".join(f"w{i}" for i in range(30))
         short = results_output.save_text(text, "a.txt", "s")
         self.assertEqual(short["preview"].splitlines(), [f"w{i}" for i in range(10)])
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SAVE_PREVIEW_LINES": "3"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SAVE_PREVIEW_LINES": "3"}):
             self.assertEqual(len(results_output.save_text(text, "b.txt", "s")["preview"].splitlines()), 3)
         self.assertEqual(len(results_output.save_text(text, "c.txt", "s", full_preview=True)["preview"].splitlines()), 30)
 
@@ -56,7 +56,7 @@ class SaveToTests(unittest.TestCase):
         second = results_output.save_text("2", "x.txt", "s")["saved_to"]
         third = results_output.save_text("3", "x.txt", "s")["saved_to"]
         self.assertEqual([Path(p).name for p in (first, second, third)], ["x.txt", "x-2.txt", "x-3.txt"])
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_OVERWRITE": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SAVE_TO_OVERWRITE": "1"}):
             again = results_output.save_text("new", "x.txt", "s")["saved_to"]
         self.assertEqual((again, Path(first).read_text(encoding="utf-8").partition("\n")[2]), (first, "new"))
         self.assertEqual(sorted(p.name for p in Path(first).parent.iterdir()), ["x-2.txt", "x-3.txt", "x.txt"])
@@ -79,14 +79,14 @@ class SaveToTests(unittest.TestCase):
             results_output.save_text("x", str(self.outside / "a.txt"), "s")
         inside = results_output.save_text("x", str(self.results / "s" / "custom.txt"), "s")
         self.assertTrue(Path(inside["saved_to"]).is_file())
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_ROOTS": str(self.outside)}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SAVE_TO_ROOTS": str(self.outside)}):
             extra = results_output.save_text("x", str(self.outside / "a.txt"), "s")
         self.assertEqual(extra["saved_to"], str(self.outside / "a.txt"))
 
     def test_protected_path_rejected_through_guard(self):
         protected = self.root / "protected"
         protected.mkdir()
-        with (mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_ROOTS": str(protected)}),
+        with (mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SAVE_TO_ROOTS": str(protected)}),
               self.assertRaises(mcp_guard.PolicyDenied)):
             results_output.save_text("x", str(protected / "a.txt"), "s")
         self.assertEqual(list(protected.iterdir()), [])

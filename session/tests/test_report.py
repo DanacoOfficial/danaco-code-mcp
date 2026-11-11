@@ -149,12 +149,12 @@ class BuildTests(unittest.TestCase):
         self.assertFalse([line for line in problems if "job-3" in line])
 
     def test_config_rows_mask_credentials_and_mark_source(self):
-        rows = {r["name"]: r for r in rt.config_rows({"DANACO_CODE_CLI_TOOLS_TASKS_MAX": "20", "DANACO_CODE_CLI_TOOLS_WEB_SEARCH_API_KEY": "tajne-1234",
-                                                       "DANACO_CODE_CLI_TOOLS_CUSTOM_FLAG": "1", "PATH": "/bin"})}
-        self.assertEqual((rows["DANACO_CODE_CLI_TOOLS_TASKS_MAX"]["value"], rows["DANACO_CODE_CLI_TOOLS_TASKS_MAX"]["source"]), ("20", "env"))
-        self.assertEqual((rows["DANACO_CODE_CLI_TOOLS_TASKS_LIST_FORMAT"]["value"], rows["DANACO_CODE_CLI_TOOLS_TASKS_LIST_FORMAT"]["source"]), ("compact", "default"))
-        self.assertNotIn("tajne-1234", rows["DANACO_CODE_CLI_TOOLS_WEB_SEARCH_API_KEY"]["value"])
-        self.assertEqual(rows["DANACO_CODE_CLI_TOOLS_CUSTOM_FLAG"]["source"], "env")
+        rows = {r["name"]: r for r in rt.config_rows({"DANACO_TOOLS_TASKS_MAX": "20", "DANACO_TOOLS_WEB_SEARCH_API_KEY": "tajne-1234",
+                                                       "DANACO_TOOLS_CUSTOM_FLAG": "1", "PATH": "/bin"})}
+        self.assertEqual((rows["DANACO_TOOLS_TASKS_MAX"]["value"], rows["DANACO_TOOLS_TASKS_MAX"]["source"]), ("20", "env"))
+        self.assertEqual((rows["DANACO_TOOLS_TASKS_LIST_FORMAT"]["value"], rows["DANACO_TOOLS_TASKS_LIST_FORMAT"]["source"]), ("compact", "default"))
+        self.assertNotIn("tajne-1234", rows["DANACO_TOOLS_WEB_SEARCH_API_KEY"]["value"])
+        self.assertEqual(rows["DANACO_TOOLS_CUSTOM_FLAG"]["source"], "env")
         self.assertNotIn("PATH", rows)
 
 
@@ -209,7 +209,7 @@ class ReportServerTests(base.ServerCase):
         report_file = Path(data["report_file"])
         self.assertEqual(report_file, self.session_file("reports") / "report.md")
         self.assertTrue(report_file.read_text(encoding="utf-8").splitlines()[1] == "# Raport sesji")
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_REPORT_AUTOSAVE": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_REPORT_AUTOSAVE": "0"}):
             report_file.unlink()
             self.assertNotIn("report_file", self.data("Report", {"action": "render"}))
         self.assertFalse(report_file.exists())
@@ -218,7 +218,7 @@ class ReportServerTests(base.ServerCase):
         self.create("w tej sesji")
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "other-session"}):
             self.create("w drugiej")
-        (Path(os.environ["DANACO_CODE_CLI_TOOLS_TASKS_DIR"]) / "other-session.json").write_text("{broken", encoding="utf-8")
+        (Path(os.environ["DANACO_TOOLS_TASKS_DIR"]) / "other-session.json").write_text("{broken", encoding="utf-8")
         for action in ("render", "stats"):
             result = self.report(action=action, scope="all")
             lines = core.strip_mark(result["content"][0]["text"]).split("\n")
@@ -256,7 +256,7 @@ class ReportServerTests(base.ServerCase):
 
     def test_render_pages_lines_above_the_section_limit_with_cursor(self):
         self.report(action="add", items=[{"kind": "done", "text": f"a{n}"} for n in range(1, 6)])
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_REPORT_MAX_LINES": "2"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_REPORT_MAX_LINES": "2"}):
             first = self.report(action="render")
             self.assertEqual(core.strip_mark(first["content"][0]["text"]).split("\n"), ["Wykonane", "  a1", "  a2", "  … +3"])
             cursor = first["structuredContent"]["next_cursor"]
@@ -285,11 +285,11 @@ class ReportServerTests(base.ServerCase):
         self.assertEqual(data["by_status"], {"ok": 3, "error": 1})
 
     def test_config_lists_effective_values(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_TASKS_MAX": "12"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_TASKS_MAX": "12"}):
             rows = {line.split("\t")[0]: line.split("\t")[1:] for line in self.report_text(action="config").split("\n")}
-        self.assertEqual(rows["DANACO_CODE_CLI_TOOLS_TASKS_MAX"], ["12", "env"])
-        self.assertEqual(rows["DANACO_CODE_CLI_TOOLS_TASKS_BOARD_SYNC"], ["1", "default"])
-        self.assertEqual(rows["DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL"], ["full", "env"])
+        self.assertEqual(rows["DANACO_TOOLS_TASKS_MAX"], ["12", "env"])
+        self.assertEqual(rows["DANACO_TOOLS_TASKS_BOARD_SYNC"], ["1", "default"])
+        self.assertEqual(rows["DANACO_TOOLS_CORE_SCHEMA_LEVEL"], ["full", "env"])
 
     def test_scopes_cover_other_sessions(self):
         self.create("w tej sesji")
@@ -307,7 +307,7 @@ class ReportServerTests(base.ServerCase):
         self.assertTrue(self.report_text(action="stats", since="wczoraj").startswith("ERR invalid_argument: "))
 
     def test_disabled_by_switches(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_REPORT_ENABLED": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_REPORT_ENABLED": "0"}):
             names = [t["name"] for t in self.server.tools_list()]
             self.assertNotIn("Report", names)
         self.server = self.new_server()
@@ -371,7 +371,7 @@ class PreviewAndSessionCopyTests(base.ServerCase):
         self.assertFalse(missing.exists())
         target = self.root / "danaco-session"
         target.mkdir()
-        with mock.patch.dict(os.environ, {"DANACO_SESSION": str(target), "DANACO_CODE_CLI_TOOLS_CORE_REPORT_AUTOSAVE": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_SESSION": str(target), "DANACO_TOOLS_CORE_REPORT_AUTOSAVE": "0"}):
             self.call("Report", {"action": "render"})
         self.assertFalse((target / "report.md").exists())
 

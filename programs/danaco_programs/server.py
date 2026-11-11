@@ -803,7 +803,7 @@ SUBCATEGORIES_FILE = pathlib.Path(__file__).resolve().with_name("subcategories.j
 
 def load_subcategories() -> dict[str, list[dict]]:
     """Podkategorie katalogu: klucz kategorii -> lista {key, tool, description, programs}; brak pliku = kategorie bez podziału."""
-    path = os.environ.get("DANACO_CODE_CLI_TOOLS_PROGRAMS_SUBCATEGORIES_FILE") or str(SUBCATEGORIES_FILE)  # inny plik: testy
+    path = os.environ.get("DANACO_TOOLS_PROGRAMS_SUBCATEGORIES_FILE") or str(SUBCATEGORIES_FILE)  # inny plik: testy
     try:
         data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):

@@ -1,6 +1,6 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Testy PW-45: `result_format=tables` i pole `table` oraz powiadomienia postępu pobrania `Fetch` (lokalny serwer HTTP
-z `DANACO_CODE_CLI_TOOLS_WEB_LOCAL_ALLOWED=1`)."""
+z `DANACO_TOOLS_WEB_LOCAL_ALLOWED=1`)."""
 from __future__ import annotations
 
 import os
@@ -126,16 +126,16 @@ class ProgressTests(WebServerCase):
         return [m for m in self.out if "result" in m][0]["result"], notices
 
     def run_fetch(self, **env: str) -> list[dict]:
-        os.environ["DANACO_CODE_CLI_TOOLS_WEB_FETCH_MAX_BYTES"] = "4000000"
-        os.environ["DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_AFTER_MS"] = "0"
-        os.environ["DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_INTERVAL_MS"] = "100"
+        os.environ["DANACO_TOOLS_WEB_FETCH_MAX_BYTES"] = "4000000"
+        os.environ["DANACO_TOOLS_CORE_PROGRESS_AFTER_MS"] = "0"
+        os.environ["DANACO_TOOLS_CORE_PROGRESS_INTERVAL_MS"] = "100"
         os.environ.update(env)
         result, notices = self.call_with_token("/big.txt", result_format="raw", cache="bypass")
         self.assertFalse(result["isError"])
         return notices
 
     def test_progress_when_threshold_is_zero(self):
-        messages = self.run_fetch(DANACO_CODE_CLI_TOOLS_WEB_PROGRESS_MIN_BYTES="0")
+        messages = self.run_fetch(DANACO_TOOLS_WEB_PROGRESS_MIN_BYTES="0")
         self.assertGreaterEqual(len(messages), 1)
         texts = [m["params"]["message"] for m in messages]
         self.assertTrue(all(text.startswith("pobieram 127.0.0.1 · ") and "MB" in text for text in texts), texts)
@@ -144,15 +144,15 @@ class ProgressTests(WebServerCase):
         self.assertEqual(messages[-1]["params"]["total"], len(BIG_BODY))
 
     def test_no_progress_below_threshold(self):
-        self.assertEqual(self.run_fetch(DANACO_CODE_CLI_TOOLS_WEB_PROGRESS_MIN_BYTES="10000000"), [])
+        self.assertEqual(self.run_fetch(DANACO_TOOLS_WEB_PROGRESS_MIN_BYTES="10000000"), [])
 
     def test_retry_notification(self):
-        os.environ.update({"DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DANACO_CODE_CLI_TOOLS_WEB_FETCH_RETRIES": "2"})
+        os.environ.update({"DANACO_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DANACO_TOOLS_WEB_FETCH_RETRIES": "2"})
         _result, notices = self.call_with_token("/flaky", cache="bypass")
         self.assertEqual([m["params"]["message"] for m in notices], ["ponawiam (2/3) po 503"])
 
     def test_no_notifications_without_token(self):
-        os.environ.update({"DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DANACO_CODE_CLI_TOOLS_WEB_PROGRESS_MIN_BYTES": "0"})
+        os.environ.update({"DANACO_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DANACO_TOOLS_WEB_PROGRESS_MIN_BYTES": "0"})
         _result, notices = self.call_with_token("/big.txt", token=None, result_format="raw", cache="bypass")
         self.assertEqual(notices, [])
 

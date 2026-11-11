@@ -1,6 +1,6 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_CLI_TOOLS_CORE_ENABLED`: wyłącza je wyłącznie
-`DANACO_CODE_CLI_TOOLS_CORE_MASK_RESULTS=0` (`Read`, `SearchContent`, `Bash`). Głowa CORE nadal wyłącza dziennik aktywności."""
+`DANACO_TOOLS_CORE_MASK_RESULTS=0` (`Read`, `SearchContent`, `Bash`). Głowa CORE nadal wyłącza dziennik aktywności."""
 from __future__ import annotations
 
 import os
@@ -19,7 +19,7 @@ VALUE = "abcdefghijklmnopqrstuvwxyz123456"
 LINE = f"TOKEN={VALUE}\n"
 MARKER = "[ZAMASKOWANO"
 HEAD = "DANACO_CODE_CLI_TOOLS_CORE_ENABLED"
-SWITCH = "DANACO_CODE_CLI_TOOLS_CORE_MASK_RESULTS"
+SWITCH = "DANACO_TOOLS_CORE_MASK_RESULTS"
 
 
 @contextmanager

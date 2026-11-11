@@ -49,7 +49,7 @@ def native_dir(session: str) -> str | None:
 
 
 def progress_bar_enabled() -> bool:
-    """`DANACO_CODE_CLI_TOOLS_TASKS_PROGRESS_BAR` (domyślnie 1): widoki zadań i tablica tasks.md pokazują pasek postępu przy zadaniach z polem progress."""
+    """`DANACO_TOOLS_TASKS_PROGRESS_BAR` (domyślnie 1): widoki zadań i tablica tasks.md pokazują pasek postępu przy zadaniach z polem progress."""
     return bool(core.setting(AREA, "PROGRESS_BAR", default=True, kind="bool"))
 
 
@@ -423,7 +423,7 @@ GET_DESCRIPTION = (
 LIST_DESCRIPTION = (
     "Wypisuje zadania sesji z filtrami oraz widokami list, summary, board i tree; zwraca wiersze zadań albo liczniki.\n\n"
     "# Instrukcje\n"
-    "- Zadania zamknięte (completed, cancelled) starsze niż DANACO_CODE_CLI_TOOLS_TASKS_LIST_DONE_DAYS dni (domyślnie 7) są ukryte; "
+    "- Zadania zamknięte (completed, cancelled) starsze niż DANACO_TOOLS_TASKS_LIST_DONE_DAYS dni (domyślnie 7) są ukryte; "
     "include_done=true albo jawny status pokazuje je.\n"
     "- Wiersz: numer, status, priorytet, temat, potem pary klucz=wartość: przypisanie, wait (zadania blokujące), due i tags. Pusty wynik to 0.\n"
     "- Kolejną stronę widoku list wskazuje offset albo cursor (pole next_cursor danych strukturalnych).\n"
