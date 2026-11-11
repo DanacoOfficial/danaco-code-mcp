@@ -86,7 +86,8 @@ def clean_items(items) -> list[dict]:
         ref = item.get("ref", "")
         if not isinstance(ref, str) or len(ref) > 200:
             raise tf.StoreError("invalid_argument", "Pole ref wpisu musi być napisem do 200 znaków.")
-        cleaned.append({"kind": item["kind"], "text": " ".join(text.split()), **({"ref": ref.strip()} if ref.strip() else {})})
+        cleaned.append({"kind": item["kind"], "text": mcp_guard.mask(" ".join(text.split())),
+                        **({"ref": mcp_guard.mask(ref.strip())} if ref.strip() else {})})
     return cleaned
 
 
@@ -234,10 +235,10 @@ def build_report(events: list[dict], tasks: list[dict], items: list[dict], meta:
         "decision": _item_lines(items, "decision"),
         "next": _item_lines(items, "next") + task_next,
     }
-    report: dict[str, Any] = {"sections": {k: _cap(v, max_lines) for k, v in sections.items() if v}}
+    report: dict[str, Any] = {"sections": {k: [mcp_guard.mask(line) for line in _cap(v, max_lines)] for k, v in sections.items() if v}}
     for key in ("title", "summary"):
         if meta.get(key):
-            report[key] = meta[key]
+            report[key] = mcp_guard.mask(str(meta[key]))
     report["sources"] = {"events": len(events), "tasks": len(tasks), "items": len(items)}
     return report
 

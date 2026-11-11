@@ -338,7 +338,7 @@ def report_spec() -> core.ToolSpec:
             "report", common=["verbosity", "fields", "format", "meta", "budget_tokens", "unchanged_since", "cursor", "save_to"],
             levels={"scope": "S", "since": "S", "title": "S", "summary": "S", "statuses": "S", "tools": "S", "limit": "S",
                     "export_format": "S"},
-            target=lambda a: str(a.get("action") or "-")))
+            target=lambda a: str(a.get("action") or "-"), mask_output=True))
 
 
 def notify_report_changed() -> None:

@@ -197,6 +197,17 @@ class ExportTests(ReportActivityCase):
         self.assertNotIn("abcdef1234567890zzz", html_text)
         self.assertIn("job-1", html_text)
 
+    def test_render_and_exports_mask_credentials_in_items(self):
+        secret = "abcdef1234567890" + "zzz"
+        self.report(action="add", items=[{"kind": "done", "text": "Wdrożono z TOKEN=" + secret}], title="Klucz TOKEN=" + secret)
+        rendered = self.report(action="render")
+        self.assertNotIn(secret, json.dumps(rendered, ensure_ascii=False))
+        for export_format in ("md", "json"):
+            self.report(action="export", export_format=export_format)
+            self.assertNotIn(secret, (self.session_file("reports") / f"report.{export_format}").read_text(encoding="utf-8"))
+        self.assertNotIn(secret, (self.session_file("reports") / "items.jsonl").read_text(encoding="utf-8"))
+        self.assertNotIn(secret, json.dumps(self.report(action="show"), ensure_ascii=False))
+
     def test_export_write_failure_is_an_error(self):
         with mock.patch.object(base.session_tools.tf, "atomic_write", side_effect=OSError(28, "Brak miejsca")):
             text = self.report_text(action="export")
