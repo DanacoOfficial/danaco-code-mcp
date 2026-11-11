@@ -212,12 +212,30 @@ class JobsFixTests(ReviewCase):
 class StartFailureTests(unittest.TestCase):
     def test_failed_start_does_not_leak_descriptors(self):
         import tempfile
+        def descriptors() -> dict[str, str]:
+            links = {}
+            for name in os.listdir("/proc/self/fd"):
+                try:
+                    links[name] = os.readlink(f"/proc/self/fd/{name}")
+                except OSError:
+                    continue
+            return links
+
         with tempfile.TemporaryDirectory() as directory:
-            before = len(os.listdir("/proc/self/fd"))
+            before = descriptors()
             for _ in range(5):
                 with self.assertRaises(OSError):
                     shell_session.ShellSession("t", directory, dict(os.environ), "/nie/istnieje")
-            self.assertEqual(len(os.listdir("/proc/self/fd")), before)
+            # W pełnym przebiegu wątki zadań z innych testów otwierają i zamykają własne pliki; wyciek tej klasy to pliki
+            # katalogu stanu (shell.log) albo potok sygnałów, które nie znikają po chwili.
+            deadline = time.monotonic() + 3
+            while True:
+                leaked = {fd: link for fd, link in descriptors().items()
+                          if before.get(fd) != link and (link.startswith(os.path.realpath(directory)) or link.startswith("pipe:"))}
+                if not leaked or time.monotonic() > deadline:
+                    break
+                time.sleep(0.1)
+            self.assertEqual(leaked, {})
 
 
 if __name__ == "__main__":

@@ -57,6 +57,14 @@ class MonitorTests(base.ShellCase):
         running = self.monitor(wait_s=0, cursor=cursor)["structuredContent"]["running"]
         self.assertEqual(sorted(running), sorted([first, second]))
 
+    def test_cursor_reports_a_job_started_and_finished_between_calls(self):
+        cursor = self.monitor(wait_s=0)["structuredContent"]["next_cursor"]
+        job_id = self.background("echo między")
+        time.sleep(1.0)
+        body = self.body(self.monitor(wait_s=0, cursor=cursor))
+        self.assertIn(f"{job_id} | między", body)
+        self.assertEqual(len([line for line in body if line.startswith(f"DONE {job_id} ")]), 1)
+
     def test_pattern_filters_lines_but_not_end_events(self):
         job_id = self.background("echo szum; echo WAZNE jeden; echo szum; echo WAZNE dwa")
         result = self.monitor(job_id=job_id, pattern="WAZNE", wait_s=3, until="exit")

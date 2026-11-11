@@ -275,6 +275,11 @@ class JsonAndNotebookTests(unittest.TestCase):
         self.assertIn("[komórka 2 raw]", lines)
         self.assertEqual(ops.notebook_lines('{"cells": []}'), [])
 
+    def test_notebook_lines_reject_json_without_notebook_structure(self):
+        for text in ("[1, 2]", '"tekst"', '{"cells": {"a": 1}}', '{"cells": [1]}'):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                ops.notebook_lines(text)
+
 
 if __name__ == "__main__":
     unittest.main()

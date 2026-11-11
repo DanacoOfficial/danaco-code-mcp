@@ -612,6 +612,7 @@ class Job:
     progress_regex: str = ""   # wyrażenie z grupą 1 liczbową (pole `progress_regex` albo DANACO_TOOLS_SHELL_PROGRESS_REGEX przy starcie)
     notify: str = ""           # none|error|exit: powiadomienie o końcu zadania w tle (pole `notify` albo DANACO_TOOLS_SHELL_JOBS_NOTIFY przy starcie)
     handed_off: bool = False   # polecenie pierwszego planu przekazane w tło po upływie `timeout_s` (wtedy `timeout_s` nie jest limitem zadania)
+    internal: bool = False     # wywołanie narzędzia przeniesione w tło przez rdzeń (wątek procesu serwera, bez własnego procesu i sygnałów)
 
     @property
     def progress_pct(self) -> float | None:
@@ -685,7 +686,7 @@ class Job:
     def to_meta(self) -> dict:
         return {k: getattr(self, k) for k in ("job_id", "session", "command", "cwd", "label", "background", "started", "timeout_s",
                                               "merge_stderr", "limits", "extra_env", "rerun_of", "runner_pid", "runner_start",
-                                              "track_cwd", "stdin_path", "progress_regex", "notify", "handed_off")}
+                                              "track_cwd", "stdin_path", "progress_regex", "notify", "handed_off", "internal")}
 
 
 def job_from_directory(directory: str) -> Job | None:
@@ -742,6 +743,7 @@ class JobManager:
         self.on_state = options.get("on_state")    # (zadanie, powód): start, exit, stop, stall — zasób stanu zadania; jego błąd jest pomijany
         self.session_dir = os.path.join(jobs_dir, safe_name(session))
         self._events: dict[str, threading.Event] = {}
+        self._cancels: dict[str, Callable[[], None]] = {}  # zadania wewnętrzne: anulowanie wywołania narzędzia (Jobs action=stop)
         self._lock = threading.Lock()
 
     def _changed(self, reason: str) -> None:
@@ -904,6 +906,52 @@ class JobManager:
         self._changed("job-background")
         self._state_changed(job, "job-background")
 
+    # -- zadania wewnętrzne: wywołanie narzędzia przeniesione w tło przez rdzeń po 3 s (mcp_detach); runnerem jest proces serwera
+    def begin_internal(self, tool: str, cancel: Callable[[], None] | None = None) -> Job:
+        """Zakłada zadanie w tle dla trwającego wywołania narzędzia `tool`; limit zadań w tle go nie dotyczy (wywołanie już trwa)."""
+        job = self._reserve(f"{tool} (wywołanie narzędzia)", {"cwd": os.getcwd(), "env": {}, "label": tool})
+        for name in ("stdout.txt", "stderr.txt", "progress"):
+            os.close(os.open(os.path.join(job.directory, name), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600))
+        job.background, job.handed_off, job.internal = True, True, True
+        job.runner_pid, job.runner_start = os.getpid(), process_start(os.getpid())
+        write_json(os.path.join(job.directory, "meta.json"), job.to_meta())
+        self._events[job.job_id] = threading.Event()
+        if cancel is not None:
+            self._cancels[job.job_id] = cancel
+        self._changed("job-background")
+        self._state_changed(job, "job-background")
+        return job
+
+    def finish_internal(self, job: Job, text: str, failed: bool) -> None:
+        """Wynik wywołania przeniesionego w tło: treść do stdout.txt i `result.json`; zadanie zatrzymane wcześniej zostaje bez zmian."""
+        self._cancels.pop(job.job_id, None)
+        path = os.path.join(job.directory, "result.json")
+        if read_json(path) is None:
+            with open(job.stdout_path, "a", encoding="utf-8") as stream:
+                stream.write(text if text.endswith("\n") or not text else text + "\n")
+            ended = time.time()
+            write_json(path, {"exitCode": 1 if failed else 0, "signal": "", "timedOut": False, "stopped": False, "usage": {},
+                              "ended": ended, "durationMs": int((ended - job.started) * 1000)})
+        self.finish_external(job)
+
+    def _stop_internal(self, job: Job, signal_name: str) -> Job:
+        """Zatrzymanie zadania wewnętrznego: anulowanie wywołania (jak `notifications/cancelled`), bez sygnałów do procesu serwera."""
+        cancel = self._cancels.pop(job.job_id, None)
+        if cancel is not None:
+            with contextlib.suppress(Exception):
+                cancel()
+        path = os.path.join(job.directory, "result.json")
+        if read_json(path) is None:
+            ended = time.time()
+            write_json(path, {"exitCode": None, "signal": signal_name, "timedOut": False, "stopped": True, "usage": {}, "ended": ended,
+                              "durationMs": int((ended - job.started) * 1000)})
+        job.result = None
+        self.refresh(job)
+        self._events.setdefault(job.job_id, threading.Event()).set()
+        self._changed("job-stop")
+        self._state_changed(job, "job-stop")
+        return job
+
     def finish_external(self, job: Job, fallback: dict | None = None) -> None:
         """Koniec polecenia zewnętrznego: brakujący `result.json` uzupełnia `fallback`; zdarzenia jak przy końcu runnera."""
         path = os.path.join(job.directory, "result.json")
@@ -1050,6 +1098,8 @@ class JobManager:
         self.refresh(job)
         if job.finished:
             return job
+        if job.internal:
+            return self._stop_internal(job, signal_name)
         number = SIGNAL_NAMES.get(signal_name, signal.SIGTERM)
         with open(os.path.join(job.directory, "stop"), "w", encoding="utf-8") as stream:
             stream.write(signal_name)

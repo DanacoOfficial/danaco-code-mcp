@@ -705,6 +705,9 @@ def pdf_render(path: str, page: int, dpi: int = 100) -> bytes:
 def notebook_lines(text: str) -> list[str]:
     """Komórki notatnika .ipynb jako wiersze tekstu: nagłówek komórki, źródło, liczba wyjść (bez zawartości wyjść i obrazów)."""
     data = json.loads(text)
+    if not isinstance(data, dict) or not isinstance(data.get("cells", []), list) \
+            or not all(isinstance(cell, dict) for cell in data.get("cells", [])):
+        raise ValueError("brak obiektu notatnika z listą komórek")  # wywołujący zamienia ValueError na błąd argumentu
     rows: list[str] = []
     for index, cell in enumerate(data.get("cells", [])):
         kind = cell.get("cell_type", "?")
