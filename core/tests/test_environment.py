@@ -22,26 +22,28 @@ UUID_SUB = "9c91a0cd-83b1-4cbc-8aa3-2e3e11bda38e"
 class VariableFormTests(unittest.TestCase):
     def test_names_in_priority_order(self) -> None:
         self.assertEqual(env.env_names("DCC_TOOLS_CORE_ETAG_LEN"), [
-            "DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN", "DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_ETAG_LEN", "DCC_TOOLS_CORE_ETAG_LEN"])
-        self.assertEqual(env.env_names("DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN"), env.env_names("DCC_TOOLS_CORE_ETAG_LEN"))
+            "DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN", "DANACO_ETAG_LEN", "DCC_TOOLS_CORE_ETAG_LEN"])
         self.assertEqual(env.env_names("DANACO_TOOLS_CORE_ETAG_LEN"), env.env_names("DCC_TOOLS_CORE_ETAG_LEN"))
+        self.assertEqual(env.env_names("DANACO_CODE_CLI_TOOLS_CORE_ENABLED")[:2], [
+            "DANACO_CODE_CLI_TOOLS_CORE_ENABLED", "DANACO_TOOLS_CORE_ENABLED"])
 
     def test_unprefixed_name_is_unchanged(self) -> None:
         self.assertEqual(env.env_names("MAX_MCP_OUTPUT_TOKENS"), ["MAX_MCP_OUTPUT_TOKENS"])
 
     def test_each_form_is_read(self) -> None:
-        for name in ("DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN", "DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_ETAG_LEN", "DCC_TOOLS_CORE_ETAG_LEN"):
+        for name in ("DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_ETAG_LEN", "DCC_TOOLS_CORE_ETAG_LEN"):
             with self.subTest(name=name), mock.patch.dict(os.environ, {name: "17"}, clear=True):
                 self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "17")
-                self.assertEqual(env.env_int("DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN", 5), 17)
+                self.assertEqual(env.env_int("DANACO_TOOLS_CORE_ETAG_LEN", 5), 17)
 
     def test_precedence_and_default(self) -> None:
-        both = {"DCC_TOOLS_CORE_ETAG_LEN": "1", "DANACO_ETAG_LEN": "2", "DANACO_TOOLS_CORE_ETAG_LEN": "3", "DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN": "4"}
+        both = {"DCC_TOOLS_CORE_ETAG_LEN": "1", "DANACO_ETAG_LEN": "2", "DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN": "3",
+                "DANACO_TOOLS_CORE_ETAG_LEN": "4"}
         with mock.patch.dict(os.environ, both, clear=True):
             self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "4")
-            del os.environ["DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN"]
-            self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "3")
             del os.environ["DANACO_TOOLS_CORE_ETAG_LEN"]
+            self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "3")
+            del os.environ["DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN"]
             self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "2")
             del os.environ["DANACO_ETAG_LEN"]
             self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "1")
@@ -54,7 +56,7 @@ class VariableFormTests(unittest.TestCase):
             self.assertEqual(env.env_int("DCC_TOOLS_CORE_ETAG_LEN", 9), 9)
 
     def test_all_forms_pass_server_filter(self) -> None:
-        source = {"DANACO_CODE_CLI_TOOLS_CORE_X": "1", "DANACO_TOOLS_CORE_X": "1", "DANACO_X": "1", "DCC_TOOLS_CORE_X": "1", "OTHER": "1"}
+        source = {"DANACO_TOOLS_CORE_X": "1", "DANACO_TOOLS_CORE_X": "1", "DANACO_X": "1", "DCC_TOOLS_CORE_X": "1", "OTHER": "1"}
         self.assertEqual(set(env.server_environment(source)), {k for k in source if k != "OTHER"})
 
     def test_core_enabled_in_every_form(self) -> None:

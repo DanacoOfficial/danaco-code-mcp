@@ -102,7 +102,7 @@ class ViewTests(unittest.TestCase):
 
     # 3. sufiks procentu tylko przy jawnym progress_regex
     def test_percent_suffix_only_with_an_explicit_regex(self) -> None:
-        server = self.start(DANACO_CODE_CLI_TOOLS_SHELL_PROGRESS_REGEX=PERCENT_REGEX)
+        server = self.start(DANACO_TOOLS_SHELL_PROGRESS_REGEX=PERCENT_REGEX)
         self.background(server, PERCENT_COMMAND)
         time.sleep(1.0)
         plain, _ = server.call(JOB, action="status", job_id="job-1")
@@ -136,7 +136,7 @@ class ViewTests(unittest.TestCase):
     # 4. plik postępu nie zmienia tekstu, ale jest w session.json
     def test_progress_file_does_not_change_the_text_but_reaches_session_json(self) -> None:
         server = self.start()
-        self.background(server, 'echo "etap 2/5" > "$DANACO_CODE_CLI_TOOLS_SHELL_JOB_PROGRESS"; python3 -c "import time; time.sleep(1.5)"')
+        self.background(server, 'echo "etap 2/5" > "$DANACO_TOOLS_SHELL_JOB_PROGRESS"; python3 -c "import time; time.sleep(1.5)"')
         time.sleep(0.5)
         listing, _ = server.call(JOB, action="list")
         status, _ = server.call(JOB, action="status", job_id="job-1")
@@ -199,7 +199,7 @@ class ViewTests(unittest.TestCase):
         self.assertTrue(all(message["params"]["uri"] == uri for message in updated))
 
     def test_subscription_notifies_stall(self) -> None:
-        server = self.start(DANACO_CODE_CLI_TOOLS_SHELL_JOBS_STALL_S="1")
+        server = self.start(DANACO_TOOLS_SHELL_JOBS_STALL_S="1")
         server.request("resources/subscribe", {"uri": "danaco://job/job-1/status"})
         self.background(server, "python3 -c 'import time; time.sleep(3)'")
         server.finish("job-1")
@@ -241,14 +241,14 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(link_uris(reply), [f"danaco://job/job-1/{kind}" for kind in ("stdout", "stderr", "status")])
 
     def test_links_off_means_no_blocks(self) -> None:
-        server = self.start(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS="0")
+        server = self.start(DANACO_TOOLS_CORE_RESULT_LINKS="0")
         self.background(server, "true")
         server.finish("job-1")
         reply, _ = server.call(JOB, action="status", job_id="job-1")
         self.assertEqual([block["type"] for block in blocks_of(reply)], ["text"])
 
     def test_resources_off_falls_back_to_file_links(self) -> None:
-        server = self.start(DANACO_CODE_CLI_TOOLS_CORE_RESOURCES="0")
+        server = self.start(DANACO_TOOLS_CORE_RESOURCES="0")
         self.background(server, "true")
         server.finish("job-1")
         reply, _ = server.call(JOB, action="status", job_id="job-1")

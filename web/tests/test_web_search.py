@@ -98,13 +98,13 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(search.MAX_LIMIT, 10)
 
     def test_request_address_contains_only_query_and_region(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL": ""}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_WEB_SEARCH_URL": ""}):
             plain = urllib.parse.urlsplit(search.request_address("a b", ""))
             self.assertEqual((plain.scheme, plain.netloc, plain.path), ("https", "html.duckduckgo.com", "/html/"))
             self.assertEqual(urllib.parse.parse_qs(plain.query), {"q": ["a b"]})
             self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(search.request_address("a", "pl")).query), {"q": ["a"], "kl": ["pl-pl"]})
             self.assertEqual(urllib.parse.parse_qs(urllib.parse.urlsplit(search.request_address("a", "sv")).query), {"q": ["a"]})
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL": "http://p.test/s?x=1"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_WEB_SEARCH_URL": "http://p.test/s?x=1"}):
             self.assertEqual(search.request_address("a", ""), "http://p.test/s?x=1&q=a")
 
 
@@ -120,7 +120,7 @@ class SearchToolTests(WebServerCase):
         self.session = self.root / "session"
         self.session.mkdir()
         os.environ["DANACO_SESSION"] = str(self.session)
-        os.environ["DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search/duckduckgo-html.html"
+        os.environ["DANACO_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search/duckduckgo-html.html"
 
     def search(self, **arguments) -> dict:
         return self.call("SearchWeb", arguments)
@@ -171,11 +171,11 @@ class SearchToolTests(WebServerCase):
         self.assertEqual(headers["accept-language"], "pl")
 
     def test_empty_and_unrecognized_pages(self):
-        os.environ["DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search/no-results.html"
+        os.environ["DANACO_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search/no-results.html"
         empty = self.search(query="x")
         self.assertFalse(empty["isError"])
         self.assertEqual((empty["structuredContent"]["count"], self.text(empty)), (0, "Brak wyników."))
-        os.environ["DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search/unrecognized.html"
+        os.environ["DANACO_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search/unrecognized.html"
         broken = self.search(query="x")
         self.assertTrue(broken["isError"])
         self.assertRegex(self.text(broken), r"^ERR network: Nie rozpoznano wyników")
@@ -183,31 +183,31 @@ class SearchToolTests(WebServerCase):
     def test_provider_statuses_map_to_errors(self):
         for status, code in ((202, "limit"), (429, "limit"), (403, "permission"), (404, "not_found")):
             with self.subTest(status=status):
-                os.environ["DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search-status/{status}"
+                os.environ["DANACO_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search-status/{status}"
                 result = self.search(query="x")
                 self.assertTrue(result["isError"])
                 self.assertRegex(self.text(result), rf"^ERR {code}: ")
 
     def test_provider_address_passes_the_same_ssrf_checks_as_fetch(self):
-        os.environ["DANACO_CODE_CLI_TOOLS_WEB_LOCAL_ALLOWED"] = "0"
+        os.environ["DANACO_TOOLS_WEB_LOCAL_ALLOWED"] = "0"
         for provider in (f"{self.base}/search/duckduckgo-html.html", "http://169.254.169.254/latest/", "http://10.0.0.5/html/"):
             with self.subTest(provider=provider):
-                os.environ["DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL"] = provider
+                os.environ["DANACO_TOOLS_WEB_SEARCH_URL"] = provider
                 result = self.search(query="x")
                 self.assertTrue(result["isError"])
                 self.assertRegex(self.text(result), r"^ERR ssrf_blocked: ")
         self.assertEqual(fixtures.Handler.hits, [])
 
     def test_hosts_denied_applies_to_the_provider(self):
-        os.environ["DANACO_CODE_CLI_TOOLS_WEB_HOSTS_DENIED"] = "127.0.0.1"
+        os.environ["DANACO_TOOLS_WEB_HOSTS_DENIED"] = "127.0.0.1"
         self.assertRegex(self.text(self.search(query="x")), r"^ERR ssrf_blocked: ")
 
     def test_search_enabled_variable_removes_the_tool(self):
         self.assertIn("SearchWeb", self.tools())
         for value in ("0", "false"):
-            with self.subTest(value=value), mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_WEB_SEARCH_ENABLED": value}):
+            with self.subTest(value=value), mock.patch.dict(os.environ, {"DANACO_TOOLS_WEB_SEARCH_ENABLED": value}):
                 self.assertEqual(list(self.tools()), ["Fetch"])
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_WEB_SEARCH_ENABLED": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_WEB_SEARCH_ENABLED": "1"}):
             self.assertEqual(list(self.tools()), ["Fetch", "SearchWeb"])
 
     def test_schema(self):
@@ -238,7 +238,7 @@ class SearchToolTests(WebServerCase):
         self.assertEqual(event["hits"]["first"], ["https://h0.test/", "https://h1.test/", "https://h2.test/"])
 
     def test_preview_event_after_failure(self):
-        os.environ["DANACO_CODE_CLI_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search-status/404"
+        os.environ["DANACO_TOOLS_WEB_SEARCH_URL"] = f"{self.base}/search-status/404"
         self.search(query="zły")
         event = self.events()[-1]
         self.assertEqual((event["tool"], event["state"], event["target"]), ("SearchWeb", "error", "zły"))

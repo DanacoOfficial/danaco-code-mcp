@@ -438,7 +438,7 @@ def _read_image(ctx, real: str, scan: dict, mime: str) -> dict:
         prepared = ops.prepare_image(real, mime, _setting_int(ctx, "READ_IMAGE_MAX_BYTES", None, 3_500_000),
                                      _setting_int(ctx, "READ_IMAGE_MAX_DIM", None, 2000))
     if prepared.get("error"):
-        raise core.ToolError("too_large", prepared["error"], "Zmniejsz obraz programem magick albo ustaw DANACO_CODE_CLI_TOOLS_FILES_READ_IMAGE_MODE=describe.")
+        raise core.ToolError("too_large", prepared["error"], "Zmniejsz obraz programem magick albo ustaw DANACO_TOOLS_FILES_READ_IMAGE_MODE=describe.")
     meta.update(width=prepared["width"], height=prepared["height"], mime=prepared["mime"], converted=prepared["converted"])
     return {"meta": meta, "out": ["obraz"], "control": [], "blocks": [_image_block(prepared["data"], prepared["mime"])]}
 
@@ -1016,7 +1016,7 @@ def _run_grep(arg: dict, options: search.GrepOptions, mode: str) -> search.GrepR
     try:
         found = search.run_grep(options, guard.is_protected)
     except FileNotFoundError as error:
-        raise core.ToolError("not_found", str(error), "Ustaw DANACO_CODE_CLI_TOOLS_FILES_GREP_BACKEND na program rg z katalogu programów.") from None
+        raise core.ToolError("not_found", str(error), "Ustaw DANACO_TOOLS_FILES_GREP_BACKEND na program rg z katalogu programów.") from None
     if found.error:
         raise core.ToolError("invalid_argument", f"Wzorzec odrzucony przez {options.backend}: {found.error}",
                              "Tekst dosłowny: fixed_strings=true; lookaround wymaga PCRE2.")
@@ -1068,7 +1068,7 @@ def _grep_handler(arg: dict, ctx) -> core.ToolResult:
 
 def _grep_links(arg: dict, mode: str, options: search.GrepOptions, items: list[str]) -> list[dict[str, str]]:
     """Odnośniki `file://` do plików z trafieniem (kolejność wyniku) przy `files_with_matches`, gdy plików jest najwyżej
-    `DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS_MAX`; przy `content`, `count`, `count_by` i `files_without_match` brak odnośników."""
+    `DANACO_TOOLS_CORE_RESULT_LINKS_MAX`; przy `content`, `count`, `count_by` i `files_without_match` brak odnośników."""
     if mode != "files_with_matches" or options.files_without_match or arg.get("count_by"):
         return []
     if len(items) > max(1, int(core.setting("CORE", "RESULT_LINKS_MAX", default=20, kind="int"))):

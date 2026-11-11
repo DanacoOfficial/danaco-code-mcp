@@ -37,10 +37,10 @@ class SummaryCase(unittest.TestCase):
         self.root = Path(os.path.realpath(self.tmp.name))
         self.env = mock.patch.dict(os.environ, {
             "TMPDIR": str(self.root), "CLAUDE_CODE_SESSION_ID": SESSION, "CLAUDE_CONFIG_DIR": str(self.root / "config"),
-            "DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR": str(self.root / "results"),
-            "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"), "DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"),
-            "DANACO_CODE_CLI_TOOLS_TASKS_DIR": str(self.root / "tasks"), "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full",
-            "DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT": "1"})
+            "DANACO_TOOLS_CORE_RESULTS_DIR": str(self.root / "results"),
+            "DANACO_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"), "DANACO_TOOLS_CORE_CACHE_DIR": str(self.root / "cache"),
+            "DANACO_TOOLS_TASKS_DIR": str(self.root / "tasks"), "DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full",
+            "DANACO_TOOLS_CORE_STRUCTURED_OUTPUT": "1"})
         self.env.start()
         for name in [n for n in os.environ if n.startswith(CONTROL_PREFIXES) and n not in KEEP]:
             os.environ.pop(name)
@@ -283,7 +283,7 @@ class MaskingAndSwitchTests(SummaryCase):
         self.assertIn("ZAMASKOWANO", self.summary()["last_events"][0])
 
     def test_switch_off_creates_no_file(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SESSION_SUMMARY": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SESSION_SUMMARY": "0"}):
             self.tick()
             session_summary.flush()
         self.assertTrue((self.directory / "activity.jsonl").exists())

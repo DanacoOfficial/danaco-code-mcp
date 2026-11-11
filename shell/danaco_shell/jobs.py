@@ -29,7 +29,7 @@ STATE_LABELS = {"running": "RUN", "done": "DONE", "failed": "FAIL", "stopped": "
 TIMEOUT_EXIT = 124
 TERM_GRACE_S = 5
 STARTUP_GRACE_S = 30                # tyle czasu zadanie bez PID runnera jest uznawane za startujące
-PROGRESS_VARIABLE = "DANACO_CODE_CLI_TOOLS_SHELL_JOB_PROGRESS"
+PROGRESS_VARIABLE = "DANACO_TOOLS_SHELL_JOB_PROGRESS"
 READ_CAP = 4 * 1024 * 1024          # ile bajtów wyjścia czyta jedno wywołanie w całości
 READ_HEAD = 1024 * 1024             # przy większym wyjściu: początek...
 CWD_VARIABLE = "__DANACO_CWD_FILE"  # zmienna powłoki (nie środowiska) z plikiem stanu katalogu
@@ -609,8 +609,8 @@ class Job:
     stdin_path: str = ""
     result: dict | None = None
     lost: bool = False
-    progress_regex: str = ""   # wyrażenie z grupą 1 liczbową (pole `progress_regex` albo DANACO_CODE_CLI_TOOLS_SHELL_PROGRESS_REGEX przy starcie)
-    notify: str = ""           # none|error|exit: powiadomienie o końcu zadania w tle (pole `notify` albo DANACO_CODE_CLI_TOOLS_SHELL_JOBS_NOTIFY przy starcie)
+    progress_regex: str = ""   # wyrażenie z grupą 1 liczbową (pole `progress_regex` albo DANACO_TOOLS_SHELL_PROGRESS_REGEX przy starcie)
+    notify: str = ""           # none|error|exit: powiadomienie o końcu zadania w tle (pole `notify` albo DANACO_TOOLS_SHELL_JOBS_NOTIFY przy starcie)
     handed_off: bool = False   # polecenie pierwszego planu przekazane w tło po upływie `timeout_s` (wtedy `timeout_s` nie jest limitem zadania)
 
     @property
@@ -817,7 +817,7 @@ class JobManager:
         background = options.get("background", False)
         with self._lock:
             if background and len(self.running_background()) >= self.jobs_max:
-                raise JobLimit(f"Działa już {self.jobs_max} zadań w tle (limit DANACO_CODE_CLI_TOOLS_SHELL_JOBS_MAX).")
+                raise JobLimit(f"Działa już {self.jobs_max} zadań w tle (limit DANACO_TOOLS_SHELL_JOBS_MAX).")
             job_id, directory = self._allocate()
             stdin_path = os.path.join(directory, "stdin.txt") if options.get("stdin_text") is not None else (options.get("stdin_file") or "")
             job = Job(job_id=job_id, directory=directory, session=self.session, command=command, cwd=options["cwd"],

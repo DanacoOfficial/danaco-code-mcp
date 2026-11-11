@@ -187,12 +187,12 @@ class TimelineLinksTests(TimelineServerCase):
         self.assertEqual(self.links(same), [])
 
     def test_links_disabled(self):
-        server = self.start(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS="0")
+        server = self.start(DANACO_TOOLS_CORE_RESULT_LINKS="0")
         self.make_tasks(server)
         self.assertEqual(self.links(server.call("TaskList", {})), [])
 
     def test_links_capped_by_links_max(self):
-        server = self.start(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS_MAX="3")
+        server = self.start(DANACO_TOOLS_CORE_RESULT_LINKS_MAX="3")
         self.make_tasks(server)
         self.assertEqual(len(self.links(server.call("TaskList", {}))), 3)
 

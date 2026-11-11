@@ -108,7 +108,7 @@ class ReloadAndCatalogChangeTests(ReviewTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.catalog = support.build_catalog(self.root, vms={"command": "danaco-vm", "vms": {"linux": {"system": "Debian 13"}}})
-        self.env = dict(support.base_environment(self.root, self.catalog), DANACO_CODE_CLI_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD="1")
+        self.env = dict(support.base_environment(self.root, self.catalog), DANACO_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD="1")
 
     def assign(self, data: dict) -> Path:
         path = self.root / "assignment.json"

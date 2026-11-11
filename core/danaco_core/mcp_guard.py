@@ -6,10 +6,10 @@ przed otwarciem pliku. Moduł jest wspólny dla wszystkich serwerów MCP (`mcp_c
 
 Lista ścieżek chronionych:
 1. `secrets_guard.secret_path` z katalogu guardów — to samo źródło prawdy co hook (`dcc_access_control_agent.py`, import jak
-   w `secret_attempts`). Katalogi szukane w kolejności: `DANACO_CODE_CLI_TOOLS_CORE_GUARDS_DIR`, `<korzeń konfiguracji>/danaco-server-config/guards`
+   w `secret_attempts`). Katalogi szukane w kolejności: `DANACO_TOOLS_CORE_GUARDS_DIR`, `<korzeń konfiguracji>/danaco-server-config/guards`
    (korzeń: `DANACO_CONFIG_ROOT`, a bez niej `/<serwer>/danaco-config`; `mcp_environment.config_root`); obok katalogu guardów dodawany jest katalog `hooks` (moduł
    `hook_messages`). Ścieżki wyszukiwania są przywracane po imporcie.
-2. `DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED` — dodatkowe ścieżki (lista rozdzielona dwukropkami); zawsze uzupełnia punkt 1.
+2. `DANACO_TOOLS_FILES_PATHS_PROTECTED` — dodatkowe ścieżki (lista rozdzielona dwukropkami); zawsze uzupełnia punkt 1.
 3. Katalogi `.gnupg` zawsze; gdy `secrets_guard` nie da się zaimportować (fallback), także `.sekrety` i `.ssh` jako człony
    ścieżki, pliki środowiska (`.env`, `.env.*` poza szablonami, `*.env`), drzewo `/root` oraz `/etc/shadow` i `/etc/gshadow`.
    Fallback jest jawny: `status()` zwraca `source: "fallback"` z przyczyną, a pierwszy wpis dziennika to zdarzenie
@@ -53,7 +53,7 @@ class PolicyDenied(Exception):
 
 
 def _guard_directories() -> list[str]:
-    candidates = [mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_GUARDS_DIR", ""),
+    candidates = [mcp_environment.env_get("DANACO_TOOLS_CORE_GUARDS_DIR", ""),
                   os.path.join(mcp_environment.config_root(), "danaco-server-config", "guards")]
     result = []
     for directory in candidates:
@@ -97,12 +97,12 @@ def status() -> dict[str, Any]:
 
 
 def protected_entries() -> list[str]:
-    """Ścieżki z DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED (dwukropki; puste elementy pomijane)."""
-    return [p for p in mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED", "").split(":") if p.strip()]
+    """Ścieżki z DANACO_TOOLS_FILES_PATHS_PROTECTED (dwukropki; puste elementy pomijane)."""
+    return [p for p in mcp_environment.env_get("DANACO_TOOLS_FILES_PATHS_PROTECTED", "").split(":") if p.strip()]
 
 
 def audit_file() -> str:
-    explicit = mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE")
+    explicit = mcp_environment.env_get("DANACO_TOOLS_CORE_AUDIT_FILE")
     if explicit:
         return explicit
     return os.path.join(mcp_environment.temp_dir(), "danaco-tools", "audit.jsonl")
@@ -247,7 +247,7 @@ def partition_paths(paths: Iterable[str], cwd: str | None = None) -> tuple[list[
 
 
 def exclusion_globs(root: str) -> list[str]:
-    """Wzorce `!…` dla `rg --glob`: chronione wpisy z DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED leżące w `root` i człony według tej samej reguły co `is_protected`.
+    """Wzorce `!…` dla `rg --glob`: chronione wpisy z DANACO_TOOLS_FILES_PATHS_PROTECTED leżące w `root` i człony według tej samej reguły co `is_protected`.
 
     `rg` liczy wzorce względne od katalogu roboczego procesu, nie od przeszukiwanego katalogu, więc wpisy mają postać `!**/<ścieżka
     względna do root>/**` (niezależną od katalogu roboczego; może też ukryć jednakowo nazwany katalog w innym miejscu drzewa)."""

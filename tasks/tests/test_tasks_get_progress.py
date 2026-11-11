@@ -118,7 +118,7 @@ class LinkTests(ProgressCase):
     def test_links_respect_limit(self):
         server = self.seeded()
         server.call("TaskCreate", {"subject": "Trzecie zadanie"})
-        capped = self.start(DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS_MAX="2")
+        capped = self.start(DANACO_TOOLS_CORE_RESULT_LINKS_MAX="2")
         result = capped.call("TaskGet", {"taskId": "1", "ids": ["2", "3"]})
         self.assertEqual(self.links(result), [tasks_base.ONE, tasks_base.TWO])
 

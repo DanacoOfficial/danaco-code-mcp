@@ -591,7 +591,7 @@ class TaskStore:
         tasks = data["tasks"]
         fresh, duplicates, mapping, next_id = self._assign_ids(tasks, prepared, dedupe, data["next_id"])
         if len(tasks) + len(fresh) > self.max_tasks:
-            raise StoreError("limit", f"Sesja ma już {len(tasks)} zadań, a limit wynosi {self.max_tasks} (DANACO_CODE_CLI_TOOLS_TASKS_MAX).",
+            raise StoreError("limit", f"Sesja ma już {len(tasks)} zadań, a limit wynosi {self.max_tasks} (DANACO_TOOLS_TASKS_MAX).",
                              "Usuń zbędne zadania (status deleted) albo zwiększ limit.")
         if not fresh:
             return {"created": [], "duplicates": duplicates, "refs": mapping}

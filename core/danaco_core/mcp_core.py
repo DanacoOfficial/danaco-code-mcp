@@ -8,17 +8,17 @@ Dwa rodzaje narzędzi w jednym `Server`:
 - LEGACY — krotka `(obsługa, tytuł, opis, schemat, adnotacje, schemat wyniku)`; schemat i odpowiedzi są przekazywane bez zmian,
   więc `tools/list` istniejących serwerów pozostaje identyczny bajt w bajt;
 - `ToolSpec` — narzędzie nowego typu: rdzeń wstrzykuje pola wspólne (verbosity, fields, format, meta, budget_tokens,
-  unchanged_since, cursor, save_to, note) wg macierzy `COMMON_MATRIX` i poziomu schematu `DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL`
+  unchanged_since, cursor, save_to, note) wg macierzy `COMMON_MATRIX` i poziomu schematu `DANACO_TOOLS_CORE_SCHEMA_LEVEL`
   (basic|standard|full), buduje wspólną kopertę wyniku (`outputSchema`, wymagane tylko `ok`), renderuje tekst deterministycznie
   (`render_text`: text|json|markdown|compact, `quiet`, `verbose`, `TEXT_MODE`), liczy `etag`/„bez zmian”, zapisuje `save_to`,
   mierzy czas, składa `meta`, zapisuje zdarzenie w dzienniku aktywności (`activity.record`) i mapuje błędy na zwarte
   `{code, message, hint}` z zamkniętej listy `ERROR_CODES`.
 
 Odnośniki do plików wyniku: po bloku tekstowym i blokach obrazu odpowiedź bez błędu niesie bloki `resource_link` (`ToolResult.links`,
-odnośniki rdzenia do pliku nadwyżki i pliku `save_to`; `DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS`, `DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS_MAX`). Bloki nie wchodzą do
+odnośniki rdzenia do pliku nadwyżki i pliku `save_to`; `DANACO_TOOLS_CORE_RESULT_LINKS`, `DANACO_TOOLS_CORE_RESULT_LINKS_MAX`). Bloki nie wchodzą do
 koperty, `structured.jsonl` ani dziennika aktywności; serwery krotkowe przekazują je kluczem `links` danych albo przez `add_call_link`.
 
-Hierarchia ustawień (`setting`): pole wywołania > `DANACO_CODE_CLI_TOOLS_<OBSZAR>_<PARAMETR>` > `DANACO_CODE_CLI_TOOLS_CORE_<PARAMETR>` > domyślna.
+Hierarchia ustawień (`setting`): pole wywołania > `DANACO_TOOLS_<OBSZAR>_<PARAMETR>` > `DANACO_TOOLS_CORE_<PARAMETR>` > domyślna.
 Głowy grup: `DANACO_CODE_CLI_TOOLS_<OBSZAR>_ENABLED` (obszary FILES, SHELL, WEB, TASKS, CORE; domyślnie 1).
 """
 from __future__ import annotations
@@ -51,11 +51,11 @@ from danaco_core import session_summary
 
 sys.dont_write_bytecode = True
 
-RESULT_LIMIT = 10000  # domyślny sufit znaków wyniku (DANACO_CODE_CLI_TOOLS_CORE_RESULT_MAX_CHARS); reszta w pliku
+RESULT_LIMIT = 10000  # domyślny sufit znaków wyniku (DANACO_TOOLS_CORE_RESULT_MAX_CHARS); reszta w pliku
 OVERFLOW_KEEP_S = 2 * 86400
 SHUTDOWN_GRACE_S = 5.0  # czas oczekiwania na trwające wywołania po zamknięciu wejścia
 MAX_PARALLEL_CALLS = 64  # najwyżej tyle wywołań narzędzi naraz (wątek na wywołanie)
-READ_TOOL = "mcp__Danaco__Read"  # domyślna nazwa narzędzia odczytu w komunikatach (DANACO_CODE_CLI_TOOLS_CORE_READ_TOOL)
+READ_TOOL = "mcp__Danaco__Read"  # domyślna nazwa narzędzia odczytu w komunikatach (DANACO_TOOLS_CORE_READ_TOOL)
 DEFAULT_OVERFLOW_DIR = "danaco-tools-results"
 OUTPUT_LOCK = threading.Lock()
 TOOL_THREADS: list[threading.Thread] = []
@@ -67,7 +67,7 @@ ERROR_CODES = ("not_found", "protected_path", "stale", "no_match", "ambiguous", 
 DENIED_CODES = ("protected_path", "disabled", "ssrf_blocked", "permission")
 LIMIT_CODES = ("limit", "too_large", "timeout")
 AREAS = ("FILES", "SHELL", "WEB", "TASKS", "CORE")
-SEEN_LIMIT = 256  # wpisów pamięci wydanych wyników dla DANACO_CODE_CLI_TOOLS_CORE_DEDUPE=auto
+SEEN_LIMIT = 256  # wpisów pamięci wydanych wyników dla DANACO_TOOLS_CORE_DEDUPE=auto
 RESERVED_KEYS = ("ok", "meta", "activity", "error", "digest", "saved_to", "unchanged", "next_cursor", "danaco")
 #: Oznaczenia modelu i środowiska (specyfikacja oznaczeń): jedna stała na wariant; pozostałe moduły importują je stąd (żaden moduł nie zapisuje brzmienia osobno).
 MARK_FULL = "Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official"
@@ -133,12 +133,12 @@ def _parse(raw: str, kind: str, choices: Collection[str] | None = None) -> Any:
 
 def setting(area: str, param: str, call_value: Any = None, default: Any = None, kind: str = "str",
             choices: Collection[str] | None = None) -> Any:
-    """Wartość efektywna: pole wywołania > DANACO_CODE_CLI_TOOLS_<OBSZAR>_<PARAM> > DANACO_CODE_CLI_TOOLS_CORE_<PARAM> > domyślna z kodu.
+    """Wartość efektywna: pole wywołania > DANACO_TOOLS_<OBSZAR>_<PARAM> > DANACO_TOOLS_CORE_<PARAM> > domyślna z kodu.
 
     Nieczytelna wartość zmiennej → następny poziom hierarchii i wpis ostrzeżenia w dzienniku bezpieczeństwa (bez wartości)."""
     if call_value is not None and call_value != "":
         return call_value
-    for name in dict.fromkeys((f"DANACO_CODE_CLI_TOOLS_{area.upper()}_{param.upper()}", f"DANACO_CODE_CLI_TOOLS_CORE_{param.upper()}")):
+    for name in dict.fromkeys((f"DANACO_TOOLS_{area.upper()}_{param.upper()}", f"DANACO_TOOLS_CORE_{param.upper()}")):
         raw = mcp_environment.env_get(name)
         if raw is None or not raw.strip():
             continue
@@ -155,18 +155,18 @@ def area_enabled(area: str) -> bool:
 
 
 def mask_results_enabled() -> bool:
-    """Czy treść wyniku przechodzi maskowanie poświadczeń: wyłącza je wyłącznie `DANACO_CODE_CLI_TOOLS_CORE_MASK_RESULTS=0`.
+    """Czy treść wyniku przechodzi maskowanie poświadczeń: wyłącza je wyłącznie `DANACO_TOOLS_CORE_MASK_RESULTS=0`.
 
     Głowa `DANACO_CODE_CLI_TOOLS_CORE_ENABLED` nie ma wpływu; nieczytelna wartość zmiennej zostawia maskowanie włączone."""
     return setting("CORE", "MASK_RESULTS", default=True, kind="bool") is not False
 
 
 def allowed_tools(area: str) -> tuple[str, ...] | None:
-    """Narzędzia obszaru dozwolone dla konta; None = wszystkie. Lista `DANACO_CODE_CLI_MAIN_AGENT_<OBSZAR>_TOOLS_ALLOWED` obowiązuje tylko
+    """Narzędzia obszaru dozwolone dla konta; None = wszystkie. Lista `DANACO_MAIN_AGENT_<OBSZAR>_TOOLS_ALLOWED` obowiązuje tylko
     przy włączonej głowie `DANACO_CODE_CLI_MAIN_AGENT_<OBSZAR>_TOOLS_FILTER_ENABLED=1`."""
     if str(mcp_environment.env_get(f"DANACO_CODE_CLI_MAIN_AGENT_{area.upper()}_TOOLS_FILTER_ENABLED", "0")).strip() != "1":
         return None
-    allowed = mcp_environment.env_get(f"DANACO_CODE_CLI_MAIN_AGENT_{area.upper()}_TOOLS_ALLOWED", "")
+    allowed = mcp_environment.env_get(f"DANACO_MAIN_AGENT_{area.upper()}_TOOLS_ALLOWED", "")
     names = [item for item in re.split(r"[,\s]+", str(allowed)) if item]
     return tuple(names) or None
 
@@ -175,7 +175,7 @@ session_id = mcp_environment.session_id
 
 
 def structured_output() -> bool:
-    """Czy odpowiedzi niosą `structuredContent` i `outputSchema` (DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT; domyślnie nie).
+    """Czy odpowiedzi niosą `structuredContent` i `outputSchema` (DANACO_TOOLS_CORE_STRUCTURED_OUTPUT; domyślnie nie).
 
     Code CLI podaje modelowi wyłącznie `structuredContent`, gdy jest w wyniku, a pomija tekst `content`; dlatego domyślnie model
     dostaje sam czysty tekst, a dane strukturalne trafiają do dziennika aktywności (`structured.jsonl`)."""
@@ -184,8 +184,8 @@ def structured_output() -> bool:
 
 def result_limit() -> int:
     """Najwyższa liczba znaków wyniku, którą Code CLI przyjmie: MAX_MCP_OUTPUT_TOKENS (bez zmiennej 25000) razy
-    DANACO_CODE_CLI_TOOLS_CORE_CHARS_PER_TOKEN (2,0) pomniejszone o DANACO_CODE_CLI_TOOLS_CORE_RESULT_MARGIN_PCT (20 %), ale nie więcej niż
-    DANACO_CODE_CLI_TOOLS_CORE_RESULT_MAX_CHARS (10000). Dłuższy wynik Code CLI odrzuca, więc rdzeń sam przelewa nadwyżkę do pliku."""
+    DANACO_TOOLS_CORE_CHARS_PER_TOKEN (2,0) pomniejszone o DANACO_TOOLS_CORE_RESULT_MARGIN_PCT (20 %), ale nie więcej niż
+    DANACO_TOOLS_CORE_RESULT_MAX_CHARS (10000). Dłuższy wynik Code CLI odrzuca, więc rdzeń sam przelewa nadwyżkę do pliku."""
     tokens = mcp_environment.env_int("MAX_MCP_OUTPUT_TOKENS", 25000)
     per_token = float(setting("CORE", "CHARS_PER_TOKEN", default=2.0, kind="float"))
     margin = int(setting("CORE", "RESULT_MARGIN_PCT", default=20, kind="int"))
@@ -195,8 +195,8 @@ def result_limit() -> int:
 
 
 def read_tool_hint() -> str:
-    """Nazwa narzędzia odczytu podawana w komunikatach o przelewie wyniku (DANACO_CODE_CLI_TOOLS_CORE_READ_TOOL; domyślnie `READ_TOOL`)."""
-    return str(mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_READ_TOOL", "")).strip() or READ_TOOL
+    """Nazwa narzędzia odczytu podawana w komunikatach o przelewie wyniku (DANACO_TOOLS_CORE_READ_TOOL; domyślnie `READ_TOOL`)."""
+    return str(mcp_environment.env_get("DANACO_TOOLS_CORE_READ_TOOL", "")).strip() or READ_TOOL
 
 
 def schema(properties: dict[str, Any], required: list[str] | None = None, *, always_required: bool = False,
@@ -352,12 +352,12 @@ RESOURCE_METHODS = ("resources/list", "resources/templates/list", "resources/rea
 
 
 def resources_enabled() -> bool:
-    """`DANACO_CODE_CLI_TOOLS_CORE_RESOURCES` (domyślnie 1): serwer udostępnia zasoby sesji (`resources/*`, zdolność `resources` w `initialize`)."""
+    """`DANACO_TOOLS_CORE_RESOURCES` (domyślnie 1): serwer udostępnia zasoby sesji (`resources/*`, zdolność `resources` w `initialize`)."""
     return bool(setting("CORE", "RESOURCES", default=True, kind="bool") is True)
 
 
 def result_links_enabled() -> bool:
-    """`DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS` (domyślnie 1): wynik niesie bloki `resource_link` po bloku tekstowym."""
+    """`DANACO_TOOLS_CORE_RESULT_LINKS` (domyślnie 1): wynik niesie bloki `resource_link` po bloku tekstowym."""
     return bool(setting("CORE", "RESULT_LINKS", default=True, kind="bool") is True)
 
 
@@ -418,7 +418,7 @@ def _link_block(item: dict[str, str], from_core: bool) -> dict[str, str] | None:
 
 def result_link_blocks(core_links: list[dict[str, str]], tool_links: list[dict[str, str]], failed: bool = False) -> list[dict[str, str]]:
     """Bloki `resource_link` odpowiedzi: najpierw odnośniki rdzenia, potem narzędzia, bez powtórzeń `uri`, najwyżej
-    `DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS_MAX` (20). Pusta lista przy `DANACO_CODE_CLI_TOOLS_CORE_RESULT_LINKS=0` i w odpowiedzi z błędem."""
+    `DANACO_TOOLS_CORE_RESULT_LINKS_MAX` (20). Pusta lista przy `DANACO_TOOLS_CORE_RESULT_LINKS=0` i w odpowiedzi z błędem."""
     if failed or not result_links_enabled():
         return []
     limit = max(1, int(setting("CORE", "RESULT_LINKS_MAX", default=20, kind="int")))
@@ -730,7 +730,7 @@ COMMON_FIELDS: dict[str, tuple[dict[str, Any], str]] = {
                          "description": "Etag poprzedniego wyniku; zgodny daje wynik bez treści. Domyślnie brak."},
                         "Wartość none wymusza pełną treść."),
     "cursor": ({"type": "string", "description": "Wartość cursor lub next_cursor z poprzedniego wyniku. Domyślnie od początku."},
-               "Kursor wygasa po 300 s (DANACO_CODE_CLI_TOOLS_CORE_CURSOR_TTL_S)."),
+               "Kursor wygasa po 300 s (DANACO_TOOLS_CORE_CURSOR_TTL_S)."),
     "save_to": ({"type": "string", "description": "Plik zapisu wyniku; w wyniku tylko ścieżka i podgląd. Domyślnie brak."},
                 "Ścieżka względna wskazuje katalog wyników sesji."),
     "note": ({"type": "string", "maxLength": 160, "description": "Cel wywołania (jedno zdanie, do 160 znaków). Domyślnie brak."},
@@ -862,7 +862,7 @@ class ToolSpec:
     def field_property(self, field: str) -> dict[str, Any]:
         definition, extra = COMMON_FIELDS[field]
         definition = dict(definition)
-        if str(mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_COMPACT", "1")).strip() == "0":
+        if str(mcp_environment.env_get("DANACO_TOOLS_CORE_SCHEMA_COMPACT", "1")).strip() == "0":
             definition["description"] = f"{definition['description']} {extra}"
         return definition
 
@@ -1133,7 +1133,7 @@ class Server:
         self.content_cache = cache.ContentCache()
         self._seen: collections.OrderedDict[tuple[str, str], tuple[str, float]] = collections.OrderedDict()
         self._seen_lock = threading.Lock()
-        self.log_level: str | None = None  # poziom z `logging/setLevel` (ma pierwszeństwo nad DANACO_CODE_CLI_TOOLS_CORE_LOG_NOTIFY_LEVEL)
+        self.log_level: str | None = None  # poziom z `logging/setLevel` (ma pierwszeństwo nad DANACO_TOOLS_CORE_LOG_NOTIFY_LEVEL)
         session_summary.set_server(name)
 
     # -- wyjście
@@ -1286,7 +1286,7 @@ class Server:
         if beyond:
             needed = "full" if any(spec.field_level(k) == "F" for k in beyond) else "standard"
             raise ToolError("invalid_argument", f"Pole {', '.join(beyond)} jest dostępne na poziomie {needed} "
-                                                "(DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL).", "Użyj pól widocznych w schemacie narzędzia.")
+                                                "(DANACO_TOOLS_CORE_SCHEMA_LEVEL).", "Użyj pól widocznych w schemacie narzędzia.")
 
     def _check_enabled(self, spec: ToolSpec) -> None:
         """Obszar narzędzia i samo narzędzie muszą być dozwolone dla konta."""
@@ -1295,7 +1295,7 @@ class Server:
         allowed = allowed_tools(self.area) if self.area else None
         if allowed is not None and spec.name not in allowed and spec.short not in allowed:
             raise ToolError("disabled", f"Narzędzie {spec.name} jest wyłączone dla konta "
-                                        f"(DANACO_CODE_CLI_MAIN_AGENT_{self.area}_TOOLS_ALLOWED: {', '.join(allowed)}).", "Nie należy szukać obejścia.")
+                                        f"(DANACO_MAIN_AGENT_{self.area}_TOOLS_ALLOWED: {', '.join(allowed)}).", "Nie należy szukać obejścia.")
 
     def _start_timer(self, call: _Call) -> threading.Timer | None:
         """Zdarzenie „w toku” dla długich operacji (exec, net) po `ACTIVITY_VIEW_START_AFTER_MS`."""

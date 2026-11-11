@@ -113,18 +113,18 @@ class AgentsProgramTests(unittest.TestCase):
         self.assertNotIn("danaco_agent_", str(caught.exception))
 
     def test_gate_accepts_old_and_new_names(self):
-        with mock.patch.dict(os.environ, {**FILTER, "DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED": "danaco_agent_start,AgentList"}):
+        with mock.patch.dict(os.environ, {**FILTER, "DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED": "danaco_agent_start,AgentList"}):
             self.assertIsNone(agents.gate("AgentStart"))
             self.assertIsNone(agents.gate("AgentList"))
             refusal = agents.gate("AgentStop")
         self.assertIsNotNone(refusal)
         self.assertIn("AgentStop", refusal)
         self.assertNotIn("danaco_agent_", refusal)
-        with mock.patch.dict(os.environ, {**FILTER, "DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED": "AgentResult"}):
+        with mock.patch.dict(os.environ, {**FILTER, "DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED": "AgentResult"}):
             self.assertIsNone(agents.gate("AgentResult"))
             self.assertIsNotNone(agents.gate("AgentStart"))
         with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_FILTER_ENABLED": "0",
-                                          "DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED": "AgentResult"}):
+                                          "DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED": "AgentResult"}):
             self.assertIsNone(agents.gate("AgentStop"))
 
     def test_setup_registers_resources(self):

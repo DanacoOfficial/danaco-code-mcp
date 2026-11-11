@@ -47,7 +47,7 @@ class ProjectCase(unittest.TestCase):
         write(self.root, "pkg/other.py", "from pkg.sample import Alpha\n\nvalue = Alpha()\nvalue.run(1)\n")
         write(self.root, "web/app.js", "export class Widget {}\nexport function render() {}\nconst helper = (a) => a;\nconst LIMIT = 5;\n")
         write(self.root, "web/ignored/node_modules/lib.js", "function hidden() {}\n")
-        patcher = mock.patch.dict(os.environ, {"DANACO_SESSION": self.session, "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": os.path.join(self.session, "audit.jsonl"),
+        patcher = mock.patch.dict(os.environ, {"DANACO_SESSION": self.session, "DANACO_TOOLS_CORE_AUDIT_FILE": os.path.join(self.session, "audit.jsonl"),
                                                servers.SERVERS_VARIABLE: self.servers_mode})
         patcher.start()
         self.addCleanup(patcher.stop)

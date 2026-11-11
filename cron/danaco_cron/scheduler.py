@@ -12,7 +12,7 @@ from danaco_core import mcp_environment, mcp_guard, preview
 
 from danaco_cron import actions, schedule, store
 
-TICK_VARIABLE = "DANACO_CODE_CLI_TOOLS_CRON_TICK_S"
+TICK_VARIABLE = "DANACO_TOOLS_CRON_TICK_S"
 DEFAULT_TICK_S = 1.0
 MISSED_GRACE_S = 120
 _STATE: dict[str, Any] = {"thread": None, "stop": threading.Event()}

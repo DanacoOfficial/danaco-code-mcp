@@ -31,9 +31,9 @@ class ForegroundLimitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.mkdtemp(prefix="bash-limits-")
-        cls.env = mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_SHELL_JOBS_DIR": os.path.join(cls.tmp, "jobs"),
+        cls.env = mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_DIR": os.path.join(cls.tmp, "jobs"),
                                                "DANACO_SESSION": cls.tmp, "CLAUDE_CODE_SESSION_ID": "bashlimits-0000",
-                                               "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"})
+                                               "DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"})
         cls.env.start()
         cls.messages: list[dict] = []
         tools.SERVER._emit = cls.messages.append

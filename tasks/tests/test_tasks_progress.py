@@ -1,6 +1,6 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Pole `progress` w TaskCreate: walidacja, magazyn, kopia natywna, pasek postępu w widokach list|summary|board|tree i w tasks.md
-(DANACO_CODE_CLI_TOOLS_TASKS_PROGRESS_BAR), odnośniki `danaco://task/<numer>` w wyniku."""
+(DANACO_TOOLS_TASKS_PROGRESS_BAR), odnośniki `danaco://task/<numer>` w wyniku."""
 from __future__ import annotations
 
 import json
@@ -122,7 +122,7 @@ class BatchAndViewTests(ProgressCase):
         self.assertEqual(board.count("Postęp"), 1)
 
     def test_bar_switch_off_removes_bars_and_notes_but_keeps_the_field(self):
-        server = self.start_tasks(DANACO_CODE_CLI_TOOLS_TASKS_PROGRESS_BAR="0")
+        server = self.start_tasks(DANACO_TOOLS_TASKS_PROGRESS_BAR="0")
         server.call("TaskCreate", {"tasks": [{"subject": "a", "progress": 40}, {"subject": "b"}]})
         for view in ("list", "board", "tree", "summary"):
             with self.subTest(view=view):
@@ -154,7 +154,7 @@ class LinkAndMirrorTests(ProgressCase):
         self.assertEqual(self.links(cycle), [])
 
     def test_no_board_link_without_board_sync_and_no_links_on_limit_error(self):
-        server = self.start_tasks(DANACO_CODE_CLI_TOOLS_TASKS_BOARD_SYNC="0", DANACO_CODE_CLI_TOOLS_TASKS_MAX="1")
+        server = self.start_tasks(DANACO_TOOLS_TASKS_BOARD_SYNC="0", DANACO_TOOLS_TASKS_MAX="1")
         self.assertEqual(self.links(server.call("TaskCreate", {"subject": "a"})), ["danaco://task/1"])
         over = server.call("TaskCreate", {"subject": "b"})
         self.assertTrue(over["isError"])
@@ -163,7 +163,7 @@ class LinkAndMirrorTests(ProgressCase):
     def test_native_copy_carries_progress_in_metadata(self):
         """Test 7: kopia natywna ma `metadata.progress`, a pozostałe pola kopii są takie jak bez postępu."""
         native = Path(self.tmp) / "native"
-        server = self.start_tasks(DANACO_CODE_CLI_TOOLS_TASKS_NATIVE_DIR=str(native))
+        server = self.start_tasks(DANACO_TOOLS_TASKS_NATIVE_DIR=str(native))
         server.call("TaskCreate", {"tasks": [{"subject": "a", "progress": 40, "metadata": {"k": "v"}}, {"subject": "b"}]})
         copy = json.loads((native / base.SESSION / "1.json").read_text(encoding="utf-8"))
         self.assertEqual(copy["metadata"], {"k": "v", "progress": 40})

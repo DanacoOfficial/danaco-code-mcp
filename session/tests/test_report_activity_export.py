@@ -151,10 +151,10 @@ class ExportTests(ReportActivityCase):
         self.report(action="export")
         text = (self.session_file("reports") / "report.md").read_text(encoding="utf-8")
         self.assertIn("Do podjęcia 2: Drugie", text)
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_REPORT_EXPORT_FORMAT": "json"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_REPORT_EXPORT_FORMAT": "json"}):
             result = self.report(action="export")
         self.assertTrue(core.strip_mark(result["content"][0]["text"]).startswith(f"OK export {self.session_file('reports') / 'report.json'} "))
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_REPORT_EXPORT_FORMAT": "pdf"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_REPORT_EXPORT_FORMAT": "pdf"}):
             self.assertTrue(self.report_text(action="export").startswith(f"OK export {self.session_file('reports') / 'report.md'} "))
 
     def test_html_export_is_one_file_without_scripts_and_escapes_content(self):
@@ -232,7 +232,7 @@ class LinkAndIdentityTests(ReportActivityCase):
         self.assertEqual(self.report_text(action="show"), "T\nWykonane\n  A [1]")
         self.assertEqual(self.report_text(action="add", items=[{"kind": "next", "text": "N"}]), "OK 1")
         names = [line.split("\t")[0] for line in self.report_text(action="config").split("\n")]
-        self.assertNotIn("DANACO_CODE_CLI_TOOLS_CORE_REPORT_EXPORT_FORMAT", names)
+        self.assertNotIn("DANACO_TOOLS_CORE_REPORT_EXPORT_FORMAT", names)
 
 
 class LongReportTests(ReportActivityCase):

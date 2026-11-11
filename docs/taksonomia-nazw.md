@@ -465,8 +465,8 @@ Trzy formy tej samej zmiennej; żadna nie zawiera `DCC_`. Dozwolone są wyłącz
 
 | Forma | Zapis | Zastosowanie |
 |---|---|---|
-| Pełna | `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>` | forma kanoniczna; wszystkie zmienne |
-| Długa-skrócona | `DANACO_<GRUPA>_<PODGRUPA>_<NAZWA>` | skrót pełnej (bez członu `CODE_CLI`); wszystkie zmienne |
+| Pełna | `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>` | wyłącznie głowy grup (przełącznik grupy, np. `DANACO_CODE_CLI_TOOLS_SHELL_ENABLED`); decyzja Danaco Official z 11.11.2026 |
+| Skrócona | `DANACO_<GRUPA>_<PODGRUPA>_<NAZWA>` | zmienne należące do grupy (bez członu `CODE_CLI`), np. `DANACO_TOOLS_SHELL_FOLLOW`; decyzja Danaco Official z 11.11.2026 |
 | Alias | `DANACO_<NAZWA>` | wyłącznie singletony (zmienne o nazwie unikalnej w całym zbiorze) |
 
 Zasady:

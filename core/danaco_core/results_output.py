@@ -1,16 +1,16 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Katalog wyników narzędzi dla Danaco Official (zmienna `DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR`) i zapis wyniku do pliku (`save_to`).
+"""Katalog wyników narzędzi dla Danaco Official (zmienna `DANACO_TOOLS_CORE_RESULTS_DIR`) i zapis wyniku do pliku (`save_to`).
 
 Układ katalogu wyników: katalog sesji z plikami `activity.jsonl`, `activity.md`, `tasks.md` oraz podkatalogami `reports/` i
 `files/`. Domyślnie `$TMPDIR/danaco-tools/activity`; miejsce widoczne dla Danaco Official wskazuje zmienna, nie ten moduł.
 
 `save_to`:
 - ścieżka względna → pod podkatalogiem `files/` katalogu sesji (po rozwiązaniu nie może z niego wyjść, także przez dowiązanie);
-- ścieżka bezwzględna → tylko w korzeniach z `DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_ROOTS` (domyślnie wyłącznie katalog wyników);
+- ścieżka bezwzględna → tylko w korzeniach z `DANACO_TOOLS_CORE_SAVE_TO_ROOTS` (domyślnie wyłącznie katalog wyników);
 - każda ścieżka przechodzi `mcp_guard.check_path("write", …)`;
 - plik 0660 (katalogi 0770), tworzony atomowo (`O_EXCL`); kolizja nazwy → sufiks `-2`, `-3`… (chyba że
-  `DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_OVERWRITE=1`, wtedy nadpisanie przez plik tymczasowy i `os.replace`).
-Odpowiedź po zapisie: `saved_to`, rozmiar, skrót i podgląd `DANACO_CODE_CLI_TOOLS_CORE_SAVE_PREVIEW_LINES` (10) pierwszych wierszy.
+  `DANACO_TOOLS_CORE_SAVE_TO_OVERWRITE=1`, wtedy nadpisanie przez plik tymczasowy i `os.replace`).
+Odpowiedź po zapisie: `saved_to`, rozmiar, skrót i podgląd `DANACO_TOOLS_CORE_SAVE_PREVIEW_LINES` (10) pierwszych wierszy.
 Po zapisie rdzeń dostaje odnośnik do pliku (`zapis save_to (<rozmiar>)`): ścieżka względna → zasób sesji `files/`, bezwzględna → plik.
 """
 from __future__ import annotations
@@ -35,7 +35,7 @@ class SaveError(Exception):
 
 
 def results_dir() -> str:
-    return mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR") or os.path.join(mcp_environment.temp_dir(), "danaco-tools", "activity")
+    return mcp_environment.env_get("DANACO_TOOLS_CORE_RESULTS_DIR") or os.path.join(mcp_environment.temp_dir(), "danaco-tools", "activity")
 
 
 def safe_session(session: str) -> str:
@@ -53,7 +53,7 @@ def session_dir(session: str, create: bool = False) -> str:
 
 def save_roots() -> list[str]:
     roots = [os.path.realpath(results_dir())]
-    for item in mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_ROOTS", "").split(":"):
+    for item in mcp_environment.env_get("DANACO_TOOLS_CORE_SAVE_TO_ROOTS", "").split(":"):
         if item.strip():
             roots.append(os.path.realpath(os.path.expanduser(item.strip())))
     return roots
@@ -71,7 +71,7 @@ def resolve_save_target(save_to: str, session: str, tool: str = "") -> str:
     if os.path.isabs(value):
         target = os.path.realpath(value)
         if not any(_inside(target, root) for root in save_roots()):
-            raise SaveError("Ścieżka bezwzględna save_to leży poza dozwolonymi korzeniami (DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_ROOTS).")
+            raise SaveError("Ścieżka bezwzględna save_to leży poza dozwolonymi korzeniami (DANACO_TOOLS_CORE_SAVE_TO_ROOTS).")
     else:
         base = os.path.realpath(os.path.join(session_dir(session), "files"))
         target = os.path.realpath(os.path.join(base, value))
@@ -120,7 +120,7 @@ def _note_saved_link(core: Any, save_to: str, session: str, written: str, size: 
 def save_text(text: str, save_to: str, session: str, tool: str = "", preview_lines: int | None = None, full_preview: bool = False) -> dict[str, Any]:
     """Zapisuje `text` i zwraca {saved_to, bytes, sha8, lines, preview}; podgląd = pierwsze wiersze (całość przy verbose)."""
     target = resolve_save_target(save_to, session, tool)
-    overwrite = mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_SAVE_TO_OVERWRITE", "0").strip() == "1"
+    overwrite = mcp_environment.env_get("DANACO_TOOLS_CORE_SAVE_TO_OVERWRITE", "0").strip() == "1"
     from danaco_core import mcp_core  # import w funkcji: rdzeń importuje ten moduł (cykl)
     stamped = text if text.startswith(mcp_core.MARK_SHORT) else mcp_core.MARK_FULL + "\n" + text  # pierwszy wiersz pliku wyniku
     data = stamped.encode("utf-8")
@@ -138,7 +138,7 @@ def save_text(text: str, save_to: str, session: str, tool: str = "", preview_lin
             pass
         raise SaveError(f"Zapis save_to nie powiódł się: {error.strerror or error.__class__.__name__}.") from None
     try:
-        count = int(mcp_environment.env_get("DANACO_CODE_CLI_TOOLS_CORE_SAVE_PREVIEW_LINES", "10")) if preview_lines is None else preview_lines
+        count = int(mcp_environment.env_get("DANACO_TOOLS_CORE_SAVE_PREVIEW_LINES", "10")) if preview_lines is None else preview_lines
     except ValueError:
         count = 10
     _note_saved_link(mcp_core, save_to, session, written, len(data))

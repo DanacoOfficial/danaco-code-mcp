@@ -47,7 +47,7 @@ Pozostałe akcje raportu (`add`, `show`, `stats`, `config`, `activity`) oraz str
 | `key` | `session` |
 | `status_renderer` | `danaco_session.status` — funkcja `render_markdown` dla zasobu `danaco://session/status` |
 | `setup` | `register_resources` — powiadomienie o zasobie `danaco://session/report.md` po zapisie raportu |
-| obszar | ustawienia `CORE`: `DANACO_CODE_CLI_TOOLS_CORE_REPORT_ENABLED`, `DANACO_CODE_CLI_TOOLS_CORE_STATUS_ENABLED`, głowa `DANACO_CODE_CLI_TOOLS_CORE_ENABLED` |
+| obszar | ustawienia `CORE`: `DANACO_TOOLS_CORE_REPORT_ENABLED`, `DANACO_TOOLS_CORE_STATUS_ENABLED`, głowa `DANACO_CODE_CLI_TOOLS_CORE_ENABLED` |
 
 ## Moduły
 

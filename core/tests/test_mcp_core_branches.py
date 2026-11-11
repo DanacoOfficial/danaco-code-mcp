@@ -31,10 +31,10 @@ def spec_with(handler, name: str = "danaco_probe") -> core.ToolSpec:
 
 class SettingAndArgumentTests(unittest.TestCase):
     def test_unreadable_boolean_value_falls_back_to_the_default_and_is_logged(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_FLAG": "maybe", "DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE": os.devnull}), \
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_FLAG": "maybe", "DANACO_TOOLS_CORE_AUDIT_FILE": os.devnull}), \
                 mock.patch.object(core.mcp_guard, "audit") as audit:
             self.assertIs(core.setting("CORE", "FLAG", None, True, "bool"), True)
-        audit.assert_called_once_with({"event": "setting_invalid", "variable": "DANACO_CODE_CLI_TOOLS_CORE_FLAG", "kind": "bool"})
+        audit.assert_called_once_with({"event": "setting_invalid", "variable": "DANACO_TOOLS_CORE_FLAG", "kind": "bool"})
 
     def test_integer_argument_accepts_digit_strings_with_sign_and_spaces(self):
         self.assertEqual(core.integer_argument({"n": " 7 "}, "n", 1, 0, 10), 7)
@@ -139,7 +139,7 @@ class ServerBranchTests(base.ServerCase):
         self.server = self.serve_with(legacy, lint_tools=("danaco_l",))
         self.assertEqual(self.server.tools_list()[0]["outputSchema"], {"type": "object"})
         self.assertEqual(self.text("danaco_l"), "wiersz ze spacją \n")
-        events = [json.loads(line) for line in Path(os.environ["DANACO_CODE_CLI_TOOLS_CORE_AUDIT_FILE"]).read_text(encoding="utf-8").splitlines()]
+        events = [json.loads(line) for line in Path(os.environ["DANACO_TOOLS_CORE_AUDIT_FILE"]).read_text(encoding="utf-8").splitlines()]
         self.assertTrue(any(e.get("event") == "lint" and "spacje końcowe" in e["violations"] for e in events))
 
     def test_invalid_common_fields_and_non_object_arguments_are_argument_errors(self):
@@ -153,9 +153,9 @@ class ServerBranchTests(base.ServerCase):
         self.assertEqual(core.strip_mark(self.out[0]["result"]["content"][0]["text"]), "ERR invalid_argument: Argumenty narzędzia muszą być obiektem JSON.")
 
     def test_savings_estimate_can_be_switched_off(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_META": "full", "DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_META": "full", "DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
             self.assertIn("saved_tokens_est", self.result("danaco_read", {"file_path": "ok"})["structuredContent"]["meta"])
-            with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_SAVINGS_STATS": "0"}):
+            with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SAVINGS_STATS": "0"}):
                 self.assertNotIn("saved_tokens_est", self.result("danaco_read", {"file_path": "ok"})["structuredContent"]["meta"])
 
     def test_params_that_are_not_an_object_get_an_error_in_process(self):
