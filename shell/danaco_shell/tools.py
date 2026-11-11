@@ -1391,7 +1391,7 @@ class DetachedCall:
         self.mgr, self.job, self.job_id = mgr, job, job.job_id
 
     def finish(self, text: str, failed: bool) -> None:
-        self.mgr.finish_internal(self.job, mcp_guard.mask(text), failed)
+        self.mgr.finish_internal(self.job, mcp_guard.mask(core.strip_mark(text)), failed)  # oznaczenie dopisuje już wynik Jobs
 
 
 def start_detached(tool: str, request_id: object, cancel) -> DetachedCall | None:
