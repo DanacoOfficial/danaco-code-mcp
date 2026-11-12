@@ -2,7 +2,7 @@
 # Program Tasks (`tasks`)
 
 Manifest programu Danaco Tasks serwera Danaco. Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/kontrakty/program-v1.md`;
-nazwy narzędzi: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/taksonomia-nazw.md` (rozdziały B i C.5).
+nazwy narzędzi: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/naming-taxonomy.md` (rozdziały B i C.5).
 
 ## Narzędzia
 
