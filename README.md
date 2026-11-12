@@ -24,7 +24,7 @@ Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), 
 
 - `core/danaco_core` (core v1.2): protokół MCP, guard, środowisko i `DANACO_SESSION`, zasoby, dziennik, cache, `registry`
   (`ProgramInfo`, `AggregateServer`), `naming` (reguły nazw, kontrola kolizji), `preview` (podgląd operatora). Opis: `core/README.md`.
-- Kontrakt programu: `docs/kontrakty/program-v1.md`. Taksonomia nazw: `docs/taksonomia-nazw.md`.
+- Kontrakt programu: `docs/kontrakty/program-v1.md`. Taksonomia nazw: `docs/naming-taxonomy.md`.
 
 ## Podgląd operatora
 
