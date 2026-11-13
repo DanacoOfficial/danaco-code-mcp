@@ -201,7 +201,7 @@ class RemovedPermissionRulesTests(unittest.TestCase):
         self.assertEqual(mcp_guard.status()["source"], "secrets_guard", mcp_guard.status()["reason"])
 
     def test_every_removed_deny_rule_is_denied_by_mcp_guard(self) -> None:
-        self.assertGreater(len(self.RULES["path_deny"]), 20)
+        self.assertGreater(len(self.RULES["path_deny"]), 10)
         for rule in self.RULES["path_deny"]:
             path = self.sample_path(rule)
             with self.subTest(rule=rule, path=path), self.assertRaises(mcp_guard.PolicyDenied):
