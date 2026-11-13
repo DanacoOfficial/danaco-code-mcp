@@ -41,10 +41,7 @@ def catalog_dir() -> pathlib.Path:
     override = os.environ.get("DANACO_CATALOG")
     if LOCAL:
         return pathlib.Path(override or NEXUS_CATALOG)
-    home = pathlib.Path.home()
-    home_cache = home / ".cache"
-    default_cache = home_cache if (home_cache.is_dir() or os.access(home, os.W_OK)) \
-        else pathlib.Path("/danaco-server/danaco-cache/accounts") / home.name / "cache"
+    default_cache = pathlib.Path.home() / ".cache"
     return pathlib.Path(override or pathlib.Path(os.environ.get("XDG_CACHE_HOME", default_cache)) / "danaco-programs" / "catalog")
 
 

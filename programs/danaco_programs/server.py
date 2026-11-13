@@ -33,9 +33,7 @@ _catalog_override = os.environ.get("DANACO_CATALOG")
 if LOCAL:
     CATALOG = pathlib.Path(_catalog_override or NEXUS_CATALOG)
 else:
-    _home_cache = pathlib.Path.home() / ".cache"
-    _default_cache = _home_cache if (_home_cache.is_dir() or os.access(pathlib.Path.home(), os.W_OK)) \
-        else pathlib.Path("/danaco-server/danaco-cache/accounts") / pathlib.Path.home().name / "cache"
+    _default_cache = pathlib.Path.home() / ".cache"
     CATALOG = pathlib.Path(_catalog_override or
                            pathlib.Path(os.environ.get("XDG_CACHE_HOME", _default_cache)) / "danaco-programs" / "catalog")
 REGISTRY_DIR, SKILLS_DIR = "registry", "skills"
