@@ -7,3 +7,4 @@ __pycache__/
 
 # Kopie poświadczeń OAuth konta (nie wchodzą do repozytorium)
 danaco-official/backups/
+/danaco-official/projects/

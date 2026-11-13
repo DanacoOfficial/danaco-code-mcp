@@ -6,12 +6,12 @@ Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: 
 
 | Nazwa w programie | Po build | Podgląd | Status |
 |---|---|---|---|
-| Git Status | `GitStatus` | podgląd zmian (`git`: gałąź, liczba zmian) | zbudowane |
-| Git Diff | `GitDiff` | podgląd zmian (`git` z `diff_ref`) | zbudowane |
-| Git Log | `GitLog` | podgląd zmian (`git`: liczba rewizji) | zbudowane |
-| Git Show | `GitShow` | podgląd zmian (`git` z `diff_ref`) | zbudowane |
-| Git Commit | `GitCommit` | podgląd zmian (`git` z `diff_ref` rewizji) | zbudowane — pod polityką zapisów w repozytorium |
-| Git Branch | `GitBranch` | podgląd zmian (`git`: gałąź bieżąca) | zbudowane — bez usuwania gałęzi |
+| Git Status | `GitStatus` | Git i diff (`git`: gałąź, liczba zmian) | zbudowane |
+| Git Diff | `GitDiff` | Git i diff (`git` z `diff_ref`) | zbudowane |
+| Git Log | `GitLog` | Git i diff (`git`: liczba rewizji) | zbudowane |
+| Git Show | `GitShow` | Git i diff (`git` z `diff_ref`) | zbudowane |
+| Git Commit | `GitCommit` | Git i diff (`git` z `diff_ref` rewizji) | zbudowane — pod polityką zapisów w repozytorium |
+| Git Branch | `GitBranch` | Git i diff (`git`: gałąź bieżąca) | zbudowane — bez usuwania gałęzi |
 
 ## Polityka zapisów w repozytorium (moduł `policy`)
 

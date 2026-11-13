@@ -59,8 +59,8 @@ Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Prog
   1. `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>`
   2. `DANACO_<GRUPA>_<PODGRUPA>_<NAZWA>`
   3. alias `DANACO_<NAZWA>` (gdy nazwa ma co najmniej trzy człony; `<NAZWA>` to człony po grupie i podgrupie)
-  4. `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>` — forma historyczna, **przejściowa**, wyłącznie zgodność wewnątrz monorepo; do usunięcia na
-     etapie zmiennych (usunięcie: stała `LEGACY_PREFIX` i `"DANACO_CODE_CLI_"` w `NAME_PREFIXES`, `SERVER_PREFIXES`, `FAMILY_PREFIXES`).
+  4. `DCC_<GRUPA>_<PODGRUPA>_<NAZWA>` — forma historyczna, **przejściowa**, wyłącznie zgodność wewnątrz monorepo; do usunięcia na
+     etapie zmiennych (usunięcie: stała `LEGACY_PREFIX` i `"DCC_"` w `NAME_PREFIXES`, `SERVER_PREFIXES`, `FAMILY_PREFIXES`).
 - `env_names(nazwa)`, `env_get(nazwa, default)`, `env_int(nazwa, default)` przyjmują nazwę w dowolnej formie. Nazwa bez znanego prefiksu
   (np. `MAX_MCP_OUTPUT_TOKENS`) jest czytana bez zmian. Wszystkie moduły rdzenia czytają ustawienia wyłącznie przez `env_get`.
 - Filtr procesu: `server_environment`, `command_environment`, `restart_with_allowed_environment`, `is_credential_name`

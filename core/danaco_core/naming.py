@@ -14,9 +14,9 @@ PREFIX = f"mcp__{SERVER_NAME}__"
 MAX_LENGTH = 64 - len(PREFIX)
 NAME_PATTERN = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 
-#: Zamknięty słownik rodzin pojęciowych; pierwszy człon nazwy.
+#: Zamknięty słownik rodzin pojęciowych (B.3.2); pierwszy człon nazwy.
 FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git")
-#: Zamknięta lista nazw bez rodziny („bare”).
+#: Zamknięta lista nazw bez rodziny (B.3.3).
 BARE: tuple[str, ...] = ("Read", "Write", "Edit", "Stat", "NotebookEdit", "Bash", "Jobs", "PowerShell", "Fetch", "Report", "Status",
                          "Monitor", "Lsp")
 
@@ -73,7 +73,7 @@ def problems(name: str) -> list[str]:
 
 
 def check(names_by_program: Mapping[str, Iterable[str]]) -> list[str]:
-    """Naruszenia zbioru nazw wszystkich programów: reguły pojedynczej nazwy oraz kolizje między programami."""
+    """Naruszenia zbioru nazw wszystkich programów: reguły pojedynczej nazwy oraz kolizje między programami (B.5)."""
     owners: dict[str, list[str]] = {}
     found: list[str] = []
     for program, names in names_by_program.items():

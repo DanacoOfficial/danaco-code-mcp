@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Rejestr programów i serwer zagregowany `Danaco` (taksonomia nazw, sekcje „Katalog core” i „Gwarancja globalnej unikalności”).
+"""Rejestr programów i serwer zagregowany `Danaco` (taksonomia A.4, B.5).
 
 Każdy program ma własny `mcp_core.Server` z dotychczasowymi opcjami (obszar, bramka, błędy znane, prompty) i deklaruje się przez
 `ProgramInfo`. `AggregateServer` prowadzi jedną pętlę stdio: `initialize` składa zdolności i instrukcje programów, `tools/list` łączy

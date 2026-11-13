@@ -1482,7 +1482,7 @@ def write_backup_copy(path: str, raw: bytes) -> str:
 
 
 def write_result_links(result: core.ToolResult, report: "WriteReport", size: int) -> None:
-    """Odnośniki `resource_link` do zapisanego pliku (gdy istnieje) i do kopii sprzed zapisu."""
+    """Odnośniki `resource_link` do zapisanego pliku (gdy istnieje) i do kopii sprzed zapisu (PW-34 Z1)."""
     if report.dry_run:
         if report.created:
             return

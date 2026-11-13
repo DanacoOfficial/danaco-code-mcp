@@ -43,7 +43,7 @@ VMS_FILE, CATEGORIES_FILE, ALIASES_FILE = "vms.json", "categories.json", "aliase
 CATEGORY_NAMES_FILE = pathlib.Path(__file__).resolve().with_name("categories-names.json")
 EXCHANGE = os.environ.get("DANACO_EXCHANGE_DIR", "/danaco-nexus/danaco-cache/system/programs-jobs")
 GROUP_LIMIT = 500  # znaków opisu kategorii w ProgramsCatalog bez category
-CATEGORY_TEXT_LIMIT = 160  # opis kategorii widoczny jako opis narzędzia (instrukcja serwera): limit znaków, pierwsze zdanie opisu kategorii
+CATEGORY_TEXT_LIMIT = 160  # etap 1: znaków opisu narzędzia kategorii (pierwsze zdanie opisu kategorii)
 LIST_LIMIT = 500  # wykaz programów: znaków opisu programu w wykazie kategorii i w SearchPrograms (decyzja Danaco Official)
 DESCRIBE_LIMIT = 0  # poziom 3: opis pełny programu w ProgramsDescribe bez skracania (0 = bez limitu; decyzja Danaco Official)
 CATEGORY_QUERY_LIMIT = 30  # pozycji wyniku narzędzia kategorii z polem `query`
@@ -908,7 +908,7 @@ def tool_catalog(arg: dict) -> str:
     """Bez `category` wykaz kategorii, z `category` programy tej kategorii; po tekście odnośniki do zasobu katalogu i skilli."""
     category = text_argument(arg, "category", high=60)
     text = tool_list({"category": category}) if category else tool_categories({})
-    catalog_link(programs_prompts.CATALOG_URI, catalog_path(CATEGORIES_FILE), "kategorie i programy przydziału (instrukcja serwera i wykaz programów kategorii)", "katalog")
+    catalog_link(programs_prompts.CATALOG_URI, catalog_path(CATEGORIES_FILE), "kategorie i programy przydziału (etap 1+2)", "katalog")
     if category:
         catalog_skill_links(category)
     return text
@@ -1134,7 +1134,7 @@ def category_listing(name: str) -> str:
 
 
 def catalog_resource_text() -> str:
-    """Zasób `danaco://programs/catalog`: instrukcja serwera i wykaz programów kategorii dla każdej kategorii przydziału."""
+    """Zasób `danaco://programs/catalog`: instrukcja programu i wykaz programów kategorii dla każdej kategorii przydziału."""
     text = [instructions(), "", catalog_overview()]
     for name, category in sorted(INDEX.categories.items()):
         if category["count"]:

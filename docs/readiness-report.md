@@ -32,7 +32,7 @@ Wszystkie czerwone przypadki mają jedną przyczynę: w katalogu `/danaco-nexus/
 Wnioski:
 - Testy serwerów programs, files, shell, web, tasks i vm (`test_files_*`, `test_shell_*`, `test_web_*`, `test_tasks_*`, `test_vm_server`, `test_programs_*`, `test_resources`, `test_progress_notifications`, `test_report*`) są zielone.
 - Serwer agents jest niezweryfikowany testem w tym środowisku (plik nie został zebrany).
-- Kontrakt README względem `tools/list` (sekcja „Weryfikacja i kryteria odbioru” README) nie został sprawdzony. Liczba 84 narzędzi potwierdzona niezależnie z `git show HEAD:danaco-users-config/danaco-official/tools.json`: 84 nazwy `mcp__…` (agents 5, files 7, programs 21, shell 2, tasks 6, web 1, vm-windows 9, vm-android 13, vm-linux 7, vm-design-studio 13) — zgodnie z README.
+- Kontrakt README względem `tools/list` (rozdział 11 README) nie został sprawdzony. Liczba 84 narzędzi potwierdzona niezależnie z `git show HEAD:danaco-users-config/danaco-official/tools.json`: 84 nazwy `mcp__…` (agents 5, files 7, programs 21, shell 2, tasks 6, web 1, vm-windows 9, vm-android 13, vm-linux 7, vm-design-studio 13) — zgodnie z README.
 - Skutek bezpieczeństwa: przy `guard_source=fallback` dwie reguły ochrony ścieżek (sekrety `/etc/danaco/secrets/**` i `.credentials.json`) nie są egzekwowane przez `mcp_guard`.
 - Brak testów rozwiązywania `DANACO_SESSION`: `ensure_session_directory`, `resolve_session_dir`, `ensure_session_env` mają 0 odwołań w `tests/`.
 
@@ -95,14 +95,14 @@ Uwaga: werdykt „gotowe produkcyjnie” dla programs, shell i web dotyczy funkc
 
 | Priorytet | Zaległość |
 |---|---|
-| **pierwszy** | Przywrócić repozytorium konfiguracji (`/danaco-nexus/danaco-config`): pliki guardów, `variables/code-cli-variables.json`, `danaco-users-config/*`, ustalić przyczynę 1365 brakujących plików; do tego czasu `mcp_guard` działa w `fallback`, a 22 przypadki testowe są czerwone |
-| **pierwszy** | Skierować `tasks.md`, raport, magazyn zadań, `activity.*` i `session.json` do `$DANACO_SESSION` (np. `results_dir()` z `DANACO_SESSION` jako domyślnym), tak aby tablica i raport były widoczne w katalogu sesji |
-| **pierwszy** | Naprawić resolver: obsługa układu podagentów (`…/subagents/…-id8`), jedna implementacja zamiast dwóch, testy jednostkowe; zrestartować działające serwery |
-| **drugi** | Dodać podgląd zmian z diffem: zasób/strumień „zmiany sesji” (pliki zmienione przez `danaco_write`/`edit`/powłokę, `git diff` repozytorium roboczego) z `notifications/resources/updated`; diff domyślnie w wynikach grep/edycji tam, gdzie klient ma go pokazywać |
-| **drugi** | Żywy plan: skreślanie wykonanych punktów w `tasks.md`/zasobie, powiązanie punktu z procesem (zadanie w tle, agent), automatyczne domykanie po zakończeniu procesu |
-| **drugi** | Dowód działania w kliencie desktop winx64 (odczyt zasobów i subskrypcji, widoczność `tasks.md` i raportu) |
-| **trzeci** | Postęp i zasoby dla serwerów VM (`start`, `exec`, `upload`, `get`, `screenshot`) |
-| **trzeci** | Powiadomienia postępu dla `danaco_report`; ustawienie upstream gałęzi `feat/session-visibility`; sprzątanie artefaktów testów w katalogach sesji; ponowne uruchomienie pełnego zestawu testów po przywróceniu konfiguracji (oczekiwany wynik: 0 failed, 0 errors) |
+| **P0** | Przywrócić repozytorium konfiguracji (`/danaco-nexus/danaco-config`): pliki guardów, `variables/code-cli-variables.json`, `danaco-users-config/*`, ustalić przyczynę 1365 brakujących plików; do tego czasu `mcp_guard` działa w `fallback`, a 22 przypadki testowe są czerwone |
+| **P0** | Skierować `tasks.md`, raport, magazyn zadań, `activity.*` i `session.json` do `$DANACO_SESSION` (np. `results_dir()` z `DANACO_SESSION` jako domyślnym), tak aby tablica i raport były widoczne w katalogu sesji |
+| **P0** | Naprawić resolver: obsługa układu podagentów (`…/subagents/…-id8`), jedna implementacja zamiast dwóch, testy jednostkowe; zrestartować działające serwery |
+| **P1** | Dodać podgląd zmian z diffem: zasób/strumień „zmiany sesji” (pliki zmienione przez `danaco_write`/`edit`/powłokę, `git diff` repozytorium roboczego) z `notifications/resources/updated`; diff domyślnie w wynikach grep/edycji tam, gdzie klient ma go pokazywać |
+| **P1** | Żywy plan: skreślanie wykonanych punktów w `tasks.md`/zasobie, powiązanie punktu z procesem (zadanie w tle, agent), automatyczne domykanie po zakończeniu procesu |
+| **P1** | Dowód działania w kliencie desktop winx64 (odczyt zasobów i subskrypcji, widoczność `tasks.md` i raportu) |
+| **P2** | Postęp i zasoby dla serwerów VM (`start`, `exec`, `upload`, `get`, `screenshot`) |
+| **P2** | Powiadomienia postępu dla `danaco_report`; ustawienie upstream gałęzi `feat/session-visibility`; sprzątanie artefaktów testów w katalogach sesji; ponowne uruchomienie pełnego zestawu testów po przywróceniu konfiguracji (oczekiwany wynik: 0 failed, 0 errors) |
 
 ## 8. Ścieżka i streszczenie
 
@@ -112,4 +112,4 @@ Uwaga: werdykt „gotowe produkcyjnie” dla programs, shell i web dotyczy funkc
 2. Testy: 1876 passed, 9 failed, 2 skipped, 13 errors; wszystkie czerwone przypadki wynikają z braku 1365 plików w `/danaco-nexus/danaco-config` (puste `guards/`, brak `code-cli-variables.json`), przez co `mcp_guard` działa w trybie `fallback` i nie egzekwuje dwóch reguł ochrony sekretów.
 3. Podgląd w kliencie: są zasoby `danaco://`, subskrypcje i postęp dla większości serwerów, ale brak diffu zmian w stylu grep/git, skreślania wykonanych punktów, powiązania planu z procesami oraz postępu/zasobów w serwerach VM.
 4. `DANACO_SESSION`: poprawka `c6985fa7` rozpoznaje tylko sesję główną (nie podagentów), nie ma testów, a tablica `tasks.md`, raport i magazyn zadań lądują w `$TMPDIR/danaco-tools/…`, nie w katalogu sesji.
-5. Priorytety: pierwszy — przywrócić repozytorium konfiguracji, przekierować tablicę/raport do katalogu sesji i naprawić resolver (z restartem serwerów); drugi — podgląd zmian z diffem i żywy plan z procesami; trzeci — VM, postęp raportu, porządki.
+5. Priorytety: P0 — przywrócić repozytorium konfiguracji, przekierować tablicę/raport do katalogu sesji i naprawić resolver (z restartem serwerów); P1 — podgląd zmian z diffem i żywy plan z procesami; P2 — VM, postęp raportu, porządki.

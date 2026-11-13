@@ -254,7 +254,7 @@ def render_compact(summary: dict[str, Any], sections: tuple[str, ...] | list[str
 
 
 def render_markdown(summary: dict[str, Any], sections: tuple[str, ...] | list[str] | None = None, now: float | None = None) -> str:
-    """Pulpit jako Markdown: sekcje jako nagłówki `###` z listami; publiczny render także dla zasobu `danaco://session/status`.
+    """Pulpit jako Markdown: sekcje jako nagłówki `###` z listami; publiczny render także dla zasobu `danaco://session/status` (PW-50).
 
     `summary` to obiekt `session_summary.build` (albo zawartość `session.json`); `sections` wybiera podzbiór (None = wszystkie)."""
     now = time.time() if now is None else now

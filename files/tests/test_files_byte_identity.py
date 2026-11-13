@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Tożsamość bajtowa wyników narzędzi programu Files: pierwszy blok `text`, `isError` i typy bloków `content` każdego
+"""Tożsamość bajtowa wyników narzędzi programu Files (PW-01): pierwszy blok `text`, `isError` i typy bloków `content` każdego
 przypadku muszą być identyczne ze zrzutami źródłowego serwera plików (katalog snapshots/results, nazwy narzędzi po zbudowaniu)."""
 from __future__ import annotations
 
