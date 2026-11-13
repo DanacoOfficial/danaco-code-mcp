@@ -992,7 +992,7 @@ NIE należy używać do szukania programu; służy do tego {search}.
 
 Przykłady: name „ffmpeg9”; name „rg”, include_skill false."""
 
-RUN_TEXT = """Wykonuje polecenie bash z programami katalogu Danaco na danaco-nexus; z danaco-server przesyła pliki wejściowe na danaco-nexus i zwraca wyniki.
+RUN_TEXT = """Wykonuje polecenie bash z programami katalogu Danaco na danaco-nexus; z danaco-kvm-gra2 przesyła pliki wejściowe na danaco-nexus i zwraca wyniki.
 
 # Instrukcje
 - Pliki z `files` trafiają do $INPUT_DIR, polecenie wykonuje się w $OUTPUT_DIR, a zawartość $OUTPUT_DIR wraca do `results_dir`.

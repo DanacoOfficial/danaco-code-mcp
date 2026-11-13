@@ -3,14 +3,9 @@
 | | |
 |---|---|
 | **Przedmiot** | Pełna taksonomia nazw narzędzi, programów i zmiennych oraz struktura monorepo pakietu narzędzi MCP „Danaco” dla Danaco Code CLI |
-| **Status** | Projekt do zatwierdzenia przez Danaco Official (nie jest zmianą kodu ani konfiguracji) |
-| **Data** | 2026-11-06 |
-| **Autor** | Danaco Agent [danaco-agent-5-0] · Danaco Code CLI |
-| **Zlecający** | Sesja zlecająca `6fc95fa1-8cb7-4cfa-ad5b-443d23f90686` (konto `danaco-official`) |
-| **Podstawa rozpoznania** | `/danaco-nexus/danaco-programs/agents/danaco-mcp` (`servers.tsv`, `README.md`, `.importlinter`, pliki `*.py`, katalog `tests/`) — odczyt bez zmian; `/danaco-nexus/danaco-config` — odczyt bez zmian |
-| **Zakres zmian w repozytoriach** | Brak. Jedynym zapisanym plikiem jest ten dokument. |
+| **Status** | Obowiązująca taksonomia nazw narzędzi, programów i zmiennych pakietu |
 
-## 0. Streszczenie decyzji i odchylenia od zlecenia
+## 0. Streszczenie decyzji
 
 ### 0.1 Streszczenie
 
@@ -21,15 +16,6 @@
 5. `Bash` wykonuje na pierwszym planie wyłącznie polecenia do 3 s; dłuższe są wymuszone w tło jako proces monitorowany (sekcja „Program Danaco Shell”).
 6. Zmienne środowiskowe mają trzy formy (pełna, długa-skrócona, alias) i nie zawierają prefiksu `DCC_` (sekcja „Zmienne środowiskowe”).
 7. Prymitywy silnika (Agent, Workflow, AskUserQuestion, tryb planu, ToolSearch, Skill) nie są zwykłymi narzędziami MCP; zestawiono je osobno jako „do rozstrzygnięcia / droga przez silnik” (sekcja „Prymitywy silnika — do rozstrzygnięcia / droga przez silnik”).
-
-### 0.2 Odchylenia i ograniczenia rozpoznania (stan faktyczny)
-
-| Lp | Stwierdzenie | Skutek dla dokumentu |
-|---|---|---|
-| 1 | Plik `/danaco-nexus/danaco-config/danaco-users-config/danaco-official/tools.json` **nie istnieje**. Repozytorium `/danaco-nexus/danaco-config` zawiera wyłącznie katalogi `danaco-code-cli-config` i `danaco-server-config`; katalog `danaco-users-config` występuje tylko w kopiach testowych w `/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/config-check-test-*` (bez pliku `tools.json`). Plik `narzedzia.json`, który wskazuje `rules/rename-map.tsv`, także nie istnieje w tym repozytorium. | Tablicy „mcp” (84 pozycje) nie odczytano. Inwentarz 84 narzędzi wyprowadzono z kodu serwerów i `README.md` (rozdział 1 README: 84 narzędzia; sprawdzono sumą: 21 + 5 + 7 + 2 + 1 + 6 + 42 = 84). Przed wdrożeniem inwentarz należy porównać z faktyczną tablicą uprawnień kont. |
-| 2 | Liczba narzędzi kategorii (`danaco_programs_<kategoria>`) zależy od katalogu programów; na danaco-nexus wynosi 16 (`3d`, `ai`, `audio`, `code`, `danaco`, `data`, `devops`, `diagnostics`, `documents`, `graphics`, `images`, `mobile`, `security`, `tests`, `video`, `web`). | Łączna liczba 84 (i 98 po przebudowie) dotyczy katalogu z 16 kategoriami. |
-| 3 | Lista natywnych narzędzi silnika nie jest dostępna w repozytorium. Dokument opiera się na ustaleniach zlecenia i znanych nazwach narzędzi silnika. | Sekcja „Prymitywy silnika — do rozstrzygnięcia / droga przez silnik” wymaga potwierdzenia na odpowiedzi `tools/list` silnika. |
-| 4 | Zmienne `CLAUDE_CODE_*` (np. `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH`, `CLAUDE_CODE_MCP_ALLOWLIST_ENV`) są narzucone przez silnik i nie podlegają konwencji z sekcji „Zmienne środowiskowe” (podobnie jak człon `mcp` małą literą w nazwie narzędzia). | Wyłączone z konwencji; wymienione w sekcji „Decyzje do podjęcia i ryzyka”. |
 
 ---
 
@@ -54,9 +40,7 @@ danaco-mcp/                          korzeń monorepo
 │  └─ tests/                         testy programu (bez importów innych programów)
 ├─ build/
 │  ├─ danaco_mcp.py                  entrypoint serwera `Danaco` (agregacja)
-│  ├─ naming_check.py                kontrola unikalności i reguł nazw
-│  └─ pack/                          opcjonalne pakowanie do jednego artefaktu
-├─ tests-integration/                testy serwera zagregowanego (tools/list, snapshot, uprawnienia)
+│  └─ naming_check.py                kontrola unikalności i reguł nazw
 ├─ deploy/                           wdrożenie (obecny `danaco-mcp-deploy`)
 ├─ servers.tsv                       jeden wiersz: Danaco
 └─ README.md
@@ -103,7 +87,7 @@ Wyjaśnienie decyzji dotyczących podziału:
 | Cache | Etag, odpowiedź „bez zmian”, pamięć podręczna LRU, migawki dla `cursor` | `cache` |
 | Agregacja (nowe) | Rejestr programów, `ProgramInfo`, kontrola nazw (sekcja „Gwarancja globalnej unikalności”), słownik rodzin | nowe: `core/registry`, `core/naming` |
 
-Testy `core/`: `test_mcp_core`, `test_mcp_core_branches`, `test_mcp_guard`, `test_mcp_guard_policy`, `test_guard_mask_independent`, `test_output_masking`, `test_cache`, `test_activity`, `test_logging_notify`, `test_progress_notifications`, `test_resources`, `test_result_links`, `test_results_output`, `test_session_summary`, `test_server`, `test_server_entry_points`, `test_server_shutdown`, `test_tool_contract`, `test_markings`, `test_clean_output`, `test_byte_identity`, `test_import_contract`, `test_builtin_tool_names`; nowe: `test_naming` (sekcja „Gwarancja globalnej unikalności”), `test_env_forms` (sekcja „Kontrola konwencji”). `test_readme_contract` przechodzi do `tests-integration/`, ponieważ porównuje opis z odpowiedzią `tools/list` całego serwera.
+Testy `core/`: `test_mcp_core`, `test_mcp_core_branches`, `test_mcp_guard`, `test_mcp_guard_policy`, `test_guard_mask_independent`, `test_output_masking`, `test_cache`, `test_activity`, `test_logging_notify`, `test_progress_notifications`, `test_resources`, `test_result_links`, `test_results_output`, `test_session_summary`, `test_server`, `test_server_entry_points`, `test_server_shutdown`, `test_tool_contract`, `test_markings`, `test_clean_output`, `test_byte_identity`, `test_import_contract`, `test_builtin_tool_names`; nowe: `test_naming` (sekcja „Gwarancja globalnej unikalności”), `test_env_forms` (sekcja „Kontrola konwencji”).
 
 Kontrakty importów (zastąpienie obecnego `.importlinter`): (1) `core` nie importuje żadnego programu; (2) żaden program nie importuje innego programu; (3) `build` importuje programy i `core`; (4) programy importują wyłącznie `core`.
 
