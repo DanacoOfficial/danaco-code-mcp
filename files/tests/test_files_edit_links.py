@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Testy bloków `resource_link` w wyniku `Edit` (PW-35): zmieniony plik, kopia `backup=true`, `undo`, `dry_run`, błędy bez bloków."""
+"""Testy bloków `resource_link` w wyniku `Edit`: zmieniony plik, kopia `backup=true`, `undo`, `dry_run`, błędy bez bloków."""
 from __future__ import annotations
 
 import hashlib

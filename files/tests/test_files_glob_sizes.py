@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Testy `SearchFile` (PW-31): widok `view=sizes` (agregacja rozmiarów wg katalogów, `razem`, `count_only`, `type=d`, stronicowanie
+"""Testy `SearchFile`: widok `view=sizes` (agregacja rozmiarów wg katalogów, `razem`, `count_only`, `type=d`, stronicowanie
 kursorem) oraz powiadomienia postępu przeszukiwania (`przeszukuję · … wpisów · … trafień · hh:mm:ss`)."""
 from __future__ import annotations
 

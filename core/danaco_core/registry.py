@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Rejestr programów i serwer zagregowany `Danaco` (taksonomia A.4, B.5).
+"""Rejestr programów i serwer zagregowany `Danaco` (taksonomia nazw, sekcje „Katalog core” i „Gwarancja globalnej unikalności”).
 
 Każdy program ma własny `mcp_core.Server` z dotychczasowymi opcjami (obszar, bramka, błędy znane, prompty) i deklaruje się przez
 `ProgramInfo`. `AggregateServer` prowadzi jedną pętlę stdio: `initialize` składa zdolności i instrukcje programów, `tools/list` łączy
@@ -83,7 +83,7 @@ def owner(tool: str) -> ProgramInfo | None:
 
 
 class AggregateServer(mcp_core.Server):
-    """Jeden serwer MCP `Danaco` nad serwerami programów; kontrola nazw (B.5) przy starcie i przy każdym `tools/list`."""
+    """Jeden serwer MCP `Danaco` nad serwerami programów; kontrola nazw (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”) przy starcie i przy każdym `tools/list`."""
 
     def __init__(self, version: str, instructions: str = "") -> None:
         super().__init__(naming.SERVER_NAME, version, self._merged_tools, self._merged_instructions)

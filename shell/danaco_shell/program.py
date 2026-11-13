@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Deklaracja programu Shell dla serwera Danaco (kontrakt `docs/kontrakty/program-v1.md`)."""
+"""Deklaracja programu Shell dla serwera Danaco (kontrakt `docs/contracts/program-v1.md`)."""
 from __future__ import annotations
 
 from danaco_core import registry

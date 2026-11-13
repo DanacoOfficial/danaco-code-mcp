@@ -1,17 +1,17 @@
 # Program lsp
 
-Klucz: `lsp` · pakiet: `danaco_lsp` · tytuł: Danaco Lsp · obszar ustawień: `LSP` · status: nowy (taksonomia C.10, lp 91–92).
+Klucz: `lsp` · pakiet: `danaco_lsp` · tytuł: Danaco Lsp · obszar ustawień: `LSP` · status: nowy (taksonomia nazw, sekcja „Programy nowe: Cron, Lsp”, narzędzia Lsp i Search Code).
 
 ## Narzędzia
 
 | Nazwa w programie | Po build | Podgląd | Status |
 |---|---|---|---|
-| Lsp | `Lsp` | G (`search` z `hits`) | zbudowane — operacje: definition, references, hover, document_symbols, workspace_symbols, diagnostics |
-| Search Code | `SearchCode` | G (`search` z `hits`, `pattern`, `path`) | zbudowane |
+| Lsp | `Lsp` | podgląd wyszukiwania (`search` z `hits`) | zbudowane — operacje: definition, references, hover, document_symbols, workspace_symbols, diagnostics |
+| Search Code | `SearchCode` | podgląd wyszukiwania (`search` z `hits`, `pattern`, `path`) | zbudowane |
 
-Operacje `implementations` z taksonomii (C.10) nie są częścią tego wydania — zakres wg zlecenia E3.
+Operacje `implementations` z taksonomii nazw (sekcja „Programy nowe: Cron, Lsp”) nie są częścią tego wydania — zakres wg zlecenia etapu budowy programów nowych.
 
-## Serwery języków (R12)
+## Serwery języków
 
 | Język | Rozszerzenia | Serwer (kolejność preferencji) |
 |---|---|---|

@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Testy warstwy repozytorium (wywołania git, ścieżki, rewizje) i polityki zapisów R15."""
+"""Testy warstwy repozytorium (wywołania git, ścieżki, rewizje) i polityki zapisów w repozytorium."""
 from __future__ import annotations
 
 import os

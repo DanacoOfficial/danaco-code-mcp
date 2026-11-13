@@ -8,7 +8,7 @@ Wyłączenie programu: `DANACO_CODE_CLI_TOOLS_PROGRAMS_ENABLED=0`.
 
 | Lp | Nazwa w programie | Po build | Źródłowa | Podgląd | Status |
 |---|---|---|---|---|---|
-| 25 | Search Programs | `SearchPrograms` | `danaco_programs_search` | brak zdarzeń (panel G poza zakresem portu) | zbudowane |
+| 25 | Search Programs | `SearchPrograms` | `danaco_programs_search` | brak zdarzeń (panel wyszukiwania poza zakresem portu) | zbudowane |
 | 26 | Programs Catalog | `ProgramsCatalog` | `danaco_programs_catalog` | — | zbudowane |
 | 27 | Programs Describe | `ProgramsDescribe` | `danaco_programs_describe` | — | zbudowane |
 | 28 | Programs Run | `ProgramsRun` | `danaco_programs_run` | `process`: `running` → `ok`/`error`, `target`, `job`, `exit_code`, `tail` | zbudowane — rozszerzone o podgląd |
@@ -16,7 +16,7 @@ Wyłączenie programu: `DANACO_CODE_CLI_TOOLS_PROGRAMS_ENABLED=0`.
 | 30 | Programs Ai | `ProgramsAi` | `danaco_programs_ai` | — | zbudowane |
 | 31 | Programs Audio | `ProgramsAudio` | `danaco_programs_audio` | — | zbudowane |
 | 32 | Programs Code | `ProgramsCode` | `danaco_programs_code` | — | zbudowane |
-| 33 | Programs Own | `ProgramsOwn` | `danaco_programs_danaco` | — | zbudowane — człon z tabeli aliasów (E.2) |
+| 33 | Programs Own | `ProgramsOwn` | `danaco_programs_danaco` | — | zbudowane — człon z tabeli aliasów (taksonomia nazw, sekcja „Kategorie programów”) |
 | 34 | Programs Data | `ProgramsData` | `danaco_programs_data` | — | zbudowane |
 | 35 | Programs Devops | `ProgramsDevops` | `danaco_programs_devops` | — | zbudowane |
 | 36 | Programs Diagnostics | `ProgramsDiagnostics` | `danaco_programs_diagnostics` | — | zbudowane |
@@ -31,7 +31,7 @@ Wyłączenie programu: `DANACO_CODE_CLI_TOOLS_PROGRAMS_ENABLED=0`.
 
 Narzędzia kategorii powstają z katalogu przy starcie (jedno na kategorię objętą przydziałem). Człon nazwy pochodzi z tabeli
 `danaco_programs/categories-names.json` (obecnie `danaco` → `Own`), a dla pozostałych kategorii jest zapisem PascalCase klucza. Nowa kategoria
-katalogu dostaje narzędzie automatycznie; kolizja z narzędziem wspólnym jest pomijana, a naruszenie reguł nazw zatrzymuje start (B.5).
+katalogu dostaje narzędzie automatycznie; kolizja z narzędziem wspólnym jest pomijana, a naruszenie reguł nazw zatrzymuje start (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”).
 
 ## Zasoby i prompty
 

@@ -52,14 +52,14 @@ bramka, `known_errors`, `is_error`, `lint_tools`).
 
 ## 4. Nazwy
 
-- Nazwa po build: PascalCase, rodzina z `naming.FAMILIES` albo nazwa z `naming.BARE` (taksonomia B). Kontrola: `python3 build/naming_check.py`.
+- Nazwa po build: PascalCase, rodzina z `naming.FAMILIES` albo nazwa z `naming.BARE` (taksonomia nazw, sekcja „Reguły nazewnictwa”). Kontrola: `python3 build/naming_check.py`.
 - Odwołania w opisach i instrukcjach do innych narzędzi piszemy nazwą po build (`Jobs`, `Read`), nie nazwą źródłową (`danaco_shell_job`).
-- Pola wejścia (parametry) zachowują nazwy źródłowe (B.4.6).
+- Pola wejścia (parametry) zachowują nazwy źródłowe (taksonomia nazw, sekcja „Zakazy w nazwie narzędzia”, zakaz zmiany nazw pól wejścia).
 - Macierz pól wspólnych rdzenia działa przez `naming.LEGACY_SHORT`; nowe narzędzie bez wpisu dostaje pola wspólne „dla wszystkich”.
 
 ## 5. Podgląd operatora (`danaco_core.preview`)
 
-Narzędzie zasilające panel z taksonomii C.0 woła `preview.emit(kind, tool, state, target, summary, **pola)`:
+Narzędzie zasilające panel z taksonomii nazw (sekcja „Kryterium nadzoru w oknie klienta”) woła `preview.emit(kind, tool, state, target, summary, **pola)`:
 
 | Rodzaj | Kiedy | Pola dodatkowe |
 |---|---|---|

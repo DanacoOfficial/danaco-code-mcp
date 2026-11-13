@@ -60,7 +60,7 @@ Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Prog
   2. `DANACO_<GRUPA>_<PODGRUPA>_<NAZWA>`
   3. alias `DANACO_<NAZWA>` (gdy nazwa ma co najmniej trzy człony; `<NAZWA>` to człony po grupie i podgrupie)
   4. `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>` — forma historyczna, **przejściowa**, wyłącznie zgodność wewnątrz monorepo; do usunięcia na
-     etapie zmiennych E5 (usunięcie: stała `LEGACY_PREFIX` i `"DANACO_CODE_CLI_"` w `NAME_PREFIXES`, `SERVER_PREFIXES`, `FAMILY_PREFIXES`).
+     etapie zmiennych (usunięcie: stała `LEGACY_PREFIX` i `"DANACO_CODE_CLI_"` w `NAME_PREFIXES`, `SERVER_PREFIXES`, `FAMILY_PREFIXES`).
 - `env_names(nazwa)`, `env_get(nazwa, default)`, `env_int(nazwa, default)` przyjmują nazwę w dowolnej formie. Nazwa bez znanego prefiksu
   (np. `MAX_MCP_OUTPUT_TOKENS`) jest czytana bez zmian. Wszystkie moduły rdzenia czytają ustawienia wyłącznie przez `env_get`.
 - Filtr procesu: `server_environment`, `command_environment`, `restart_with_allowed_environment`, `is_credential_name`
@@ -130,13 +130,13 @@ Testy rdzenia, które uruchamiają serwery programów (`test_logging_notify`, `t
 
 | Moduł | Rola |
 |---|---|
-| `naming` | reguły nazw (taksonomia B): `build_name`, `family`, `check`/`require` (kolizje, rodziny, lista bare), `legacy_short` dla macierzy pól wspólnych |
+| `naming` | reguły nazw (taksonomia nazw, sekcja „Reguły nazewnictwa”): `build_name`, `family`, `check`/`require` (kolizje, rodziny, lista bare), `legacy_short` dla macierzy pól wspólnych |
 | `registry` | `ProgramInfo`, rejestr programów, `AggregateServer` (jeden serwer `Danaco`, routing `tools/call` do serwera programu) |
-| `preview` | kanał podglądu operatora (C.0): `emit`, `store_diff`, `latest`, zasób `danaco://session/preview` |
+| `preview` | kanał podglądu operatora (taksonomia nazw, sekcja „Kryterium nadzoru w oknie klienta”): `emit`, `store_diff`, `latest`, zasób `danaco://session/preview` |
 | `assignment` | przydział programów profilu (wspólny dla `programs` i `vm`) |
 | `groups` | pozycje startowe serwera: grupy narzędzi ładowane na żądanie (trzy poziomy), opisy pozycji do 450 znaków |
 
-Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/kontrakty/program-v1.md`.
+Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/contracts/program-v1.md`.
 
 ## Pozycje startowe (moduł `groups`, 2026-11-10)
 

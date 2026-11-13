@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Moduł próbny dla `syntax=symbols` (PW-30): 2 klasy, 3 funkcje i 1 metoda."""
+"""Moduł próbny dla `syntax=symbols` (zarys symboli, postęp i odnośniki do źródeł w `Read`): 2 klasy, 3 funkcje i 1 metoda."""
 
 BODY_MARKER = "tekst, który nie może trafić do wykazu symboli"
 

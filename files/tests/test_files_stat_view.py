@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Testy odnośników `resource_link` i postępu narzędzia `Stat` (PW-33): bloki dla istniejących plików zwykłych spoza listy chronionej,
+"""Testy odnośników `resource_link` i postępu narzędzia `Stat`: bloki dla istniejących plików zwykłych spoza listy chronionej,
 `DANACO_TOOLS_CORE_RESULT_LINKS=0`, odpowiedź „bez zmian” oraz powiadomienie postępu haszowania."""
 from __future__ import annotations
 

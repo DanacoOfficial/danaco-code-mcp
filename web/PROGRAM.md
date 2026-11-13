@@ -1,6 +1,6 @@
 # Program web
 
-Manifest programu Web serwera Danaco (kontrakt programu v1, `docs/kontrakty/program-v1.md`). Klucz programu: `web`; pakiet: `web/danaco_web`.
+Manifest programu Web serwera Danaco (kontrakt programu v1, `docs/contracts/program-v1.md`). Klucz programu: `web`; pakiet: `web/danaco_web`.
 
 ## Narzędzia
 

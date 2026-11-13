@@ -40,7 +40,7 @@ ACTIONS = ("status", "output", "stop", "list", "rerun", "purge", "wait_any", "sh
 UNTIL = ("exit", "output", "any")
 RESULT_LIMIT = core.RESULT_LIMIT
 UNLIMITED_CHARS = 1 << 30
-#: Reguła 3 sekund (taksonomia C.2): stały czas pierwszego planu Bash i PowerShell; dłuższe polecenie przechodzi w tło bez przerywania.
+#: Reguła 3 sekund (taksonomia nazw, sekcja „Program Danaco Shell”): stały czas pierwszego planu Bash i PowerShell; dłuższe polecenie przechodzi w tło bez przerywania.
 FOREGROUND_S = 3
 #: Najdłuższe czekanie jednego wywołania Jobs i Monitor (`wait_s`), zgodne z regułą 3 sekund.
 WAIT_MAX_S = 3
@@ -142,7 +142,7 @@ def tail_lines(job: shell_jobs.Job, count: int = 5) -> list[str]:
 
 
 def emit_process(job: shell_jobs.Job, tool: str, state: str, summary: str = "") -> None:
-    """Zdarzenie podglądu `process` (panel P): stan, kod wyjścia, czas, ostatnie wiersze; błąd podglądu nie przerywa narzędzia."""
+    """Zdarzenie podglądu `process` (panel procesów): stan, kod wyjścia, czas, ostatnie wiersze; błąd podglądu nie przerywa narzędzia."""
     code = job.exit_code if job.finished else None
     preview.emit("process", tool, state=state, target=mcp_guard.mask(job.command)[:300], summary=summary or mcp_guard.mask(job.label or ""),
                  job=job.job_id, exit_code=code, elapsed_s=round(job.duration_ms / 1000, 1), tail=tail_lines(job) if job.finished else [],
@@ -494,7 +494,7 @@ def foreground_links(result: core.ToolResult, job: shell_jobs.Job) -> None:
 
 
 def background_links(result: core.ToolResult, job: shell_jobs.Job) -> None:
-    """Odnośniki zadania w tle: `danaco://job/<id>/stdout|stderr|status`, gdy ten proces obsługuje taki zasób (PW-41), inaczej `file://`
+    """Odnośniki zadania w tle: `danaco://job/<id>/stdout|stderr|status`, gdy ten proces obsługuje taki zasób, inaczej `file://`
     do plików wyjścia w katalogu zadania (status nie ma pliku, więc bez zasobu nie ma odnośnika)."""
     for kind, path in (("stdout", job.stdout_path), ("stderr", job.stderr_path), ("status", "")):
         uri = f"danaco://job/{job.job_id}/{kind}"

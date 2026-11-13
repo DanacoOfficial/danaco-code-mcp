@@ -797,7 +797,7 @@ def _glob_hms(seconds: float) -> str:
 
 
 def _glob_tracked_search(options: search.GlobOptions, root: str) -> search.GlobResult:
-    """Przebieg wyszukiwania z powiadomieniami postępu (PW-01): ticker opisuje liczniki aktualizowane przez pętlę przeszukiwania."""
+    """Przebieg wyszukiwania z powiadomieniami postępu: ticker opisuje liczniki aktualizowane przez pętlę przeszukiwania."""
     state = {"seen": 0, "matched": 0}
     started = time.monotonic()
     options.on_progress = lambda seen, matched: state.update(seen=seen, matched=matched)

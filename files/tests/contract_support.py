@@ -1,7 +1,7 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 """Reguły kontraktu opisu i schematu jednego narzędzia MCP (port `ContractMixin` z testu kontraktu źródła).
 
-Nazwa narzędzia po zbudowaniu musi spełniać reguły taksonomii B (`danaco_core.naming`), a pełna nazwa `mcp__Danaco__<Narzędzie>`
+Nazwa narzędzia po zbudowaniu musi spełniać reguły nazewnictwa z taksonomii nazw (`danaco_core.naming`), a pełna nazwa `mcp__Danaco__<Narzędzie>`
 zawiera wyłącznie znaki `[a-zA-Z0-9_-]` i najwyżej 64 znaki.
 """
 from __future__ import annotations

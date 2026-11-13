@@ -1,14 +1,14 @@
 # Program cron
 
-Klucz: `cron` · pakiet: `danaco_cron` · tytuł: Danaco Cron · obszar ustawień: `CRON` · status: nowy (taksonomia C.10, lp 88–90).
+Klucz: `cron` · pakiet: `danaco_cron` · tytuł: Danaco Cron · obszar ustawień: `CRON` · status: nowy (taksonomia nazw, sekcja „Programy nowe: Cron, Lsp”, narzędzia Cron Create, Cron List i Cron Delete).
 
 ## Narzędzia
 
 | Nazwa w programie | Po build | Podgląd | Status |
 |---|---|---|---|
-| Cron Create | `CronCreate` | Z, P (`task` przy tworzeniu; `process` przy każdym uruchomieniu) | zbudowane |
-| Cron List | `CronList` | Z | zbudowane |
-| Cron Delete | `CronDelete` | Z (`task` przy usunięciu) | zbudowane |
+| Cron Create | `CronCreate` | plan i zadania, procesy (`task` przy tworzeniu; `process` przy każdym uruchomieniu) | zbudowane |
+| Cron List | `CronList` | plan i zadania | zbudowane |
+| Cron Delete | `CronDelete` | plan i zadania (`task` przy usunięciu) | zbudowane |
 
 Uruchomienia zadań zgłasza wykonawca harmonogramu jako zdarzenia `process` pod nazwą pomocniczą `CronRun` (rodzina `Cron`); nie jest to narzędzie MCP.
 

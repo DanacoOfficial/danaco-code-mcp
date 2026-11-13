@@ -12,7 +12,7 @@ maszyn wirtualnych, które przeszło do programu Vm). Manifest narzędzi: `PROGR
 | `danaco_programs/server.py` | indeks katalogu, narzędzia wspólne i narzędzia kategorii, `ProgramsServer` (prompty, przeładowanie przydziału) |
 | `danaco_programs/prompts.py` | prompty MCP i zasoby `danaco://programs/catalog`, `danaco://programs/skill/{nazwa}` |
 | `danaco_programs/run.py` | ucięcie i zapis wyjścia, konto na nexusie, odnośniki do wyników, wiersze `tail` podglądu |
-| `danaco_programs/categories-names.json` | tabela członów nazw narzędzi kategorii (E.2): `danaco` → `Own` |
+| `danaco_programs/categories-names.json` | tabela członów nazw narzędzi kategorii (taksonomia nazw, sekcja „Kategorie programów”): `danaco` → `Own` |
 | `danaco_programs/legacy_names.py` | literały interfejsu zgodne z klientami MCP (argument promptu `zadanie`, zmienna szablonu `nazwa`) |
 | `tests/` | testy programu (serwer Danaco w osobnym procesie, katalog próbny w trybie local) |
 

@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Polityka zapisów w repozytorium (R15): gałęzie chronione, konwencja komunikatów, stopka autorstwa, pliki z poświadczeniami."""
+"""Polityka zapisów w repozytorium: gałęzie chronione, konwencja komunikatów, stopka autorstwa, pliki z poświadczeniami."""
 from __future__ import annotations
 
 import fnmatch
