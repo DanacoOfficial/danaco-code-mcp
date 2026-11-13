@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
 # Bramka monorepo danaco-code-mcp: testy rdzenia i każdego programu w osobnym procesie pytest (programy mają stan globalny procesu:
-# rejestr zasobów, serwery), kontrola nazw narzędzi (taksonomia B.5) i start serwera Danaco z odpowiedzią tools/list.
+# rejestr zasobów, serwery), kontrola nazw narzędzi (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”) i start serwera Danaco z odpowiedzią tools/list.
 # Użycie: scripts/gate.sh [program ...]; kod wyjścia 0 = bramka zielona.
 set -u
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

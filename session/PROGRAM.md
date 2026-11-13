@@ -1,8 +1,8 @@
 <!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program Session (`session`)
 
-Manifest programu Danaco Session serwera Danaco. Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/kontrakty/program-v1.md`;
-nazwy narzędzi: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/taksonomia-nazw.md` (rozdziały B i C.6).
+Manifest programu Danaco Session serwera Danaco. Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/contracts/program-v1.md`;
+nazwy narzędzi: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/naming-taxonomy.md` (sekcje „Reguły nazewnictwa” i „Program Danaco Session”).
 
 ## Narzędzia
 

@@ -1,19 +1,19 @@
 # Program git
 
-Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: `GIT` · status: propozycja, faza 1 (taksonomia C.11, lp 93–98).
+Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: `GIT` · status: propozycja, faza odczytu (taksonomia nazw, sekcja „Program propozycji: Git”, narzędzia od Git Status do Git Branch).
 
 ## Narzędzia
 
 | Nazwa w programie | Po build | Podgląd | Status |
 |---|---|---|---|
-| Git Status | `GitStatus` | D (`git`: gałąź, liczba zmian) | zbudowane |
-| Git Diff | `GitDiff` | D (`git` z `diff_ref`) | zbudowane |
-| Git Log | `GitLog` | D (`git`: liczba rewizji) | zbudowane |
-| Git Show | `GitShow` | D (`git` z `diff_ref`) | zbudowane |
-| Git Commit | `GitCommit` | D (`git` z `diff_ref` rewizji) | zbudowane — pod polityką R15 |
-| Git Branch | `GitBranch` | D (`git`: gałąź bieżąca) | zbudowane — bez usuwania gałęzi |
+| Git Status | `GitStatus` | podgląd zmian (`git`: gałąź, liczba zmian) | zbudowane |
+| Git Diff | `GitDiff` | podgląd zmian (`git` z `diff_ref`) | zbudowane |
+| Git Log | `GitLog` | podgląd zmian (`git`: liczba rewizji) | zbudowane |
+| Git Show | `GitShow` | podgląd zmian (`git` z `diff_ref`) | zbudowane |
+| Git Commit | `GitCommit` | podgląd zmian (`git` z `diff_ref` rewizji) | zbudowane — pod polityką zapisów w repozytorium |
+| Git Branch | `GitBranch` | podgląd zmian (`git`: gałąź bieżąca) | zbudowane — bez usuwania gałęzi |
 
-## Polityka zapisów (R15, moduł `policy`)
+## Polityka zapisów w repozytorium (moduł `policy`)
 
 - `GitCommit` wymaga dokładnie jednego z: `files` (jawna lista) albo `all=true`; komunikat zgodny z Conventional Commits; stopka `Co-Authored-By: Danaco Agent in Danaco Code CLI [danaco-agent-5-0] <support@danaco-group.pl>` jest dopisywana, gdy jej brak.
 - Odmowa na gałęziach chronionych (`main`, `master`, `release/*`), dla plików z poświadczeniami (`.env`, `*.pem`, `*.key`, `id_rsa*`…) i ścieżek chronionych przez `mcp_guard.check_path`.

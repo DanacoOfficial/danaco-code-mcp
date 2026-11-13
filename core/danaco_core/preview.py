@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Kanał zdarzeń podglądu dla operatora (taksonomia C.0): procesy, wyszukiwania, zmiany plików z diffem, zadania, agenci, sieć.
+"""Kanał zdarzeń podglądu dla operatora (taksonomia nazw, sekcja „Kryterium nadzoru w oknie klienta”): procesy, wyszukiwania, zmiany plików z diffem, zadania, agenci, sieć.
 
 Zdarzenie trafia do `<katalog podglądu>/events.jsonl` (dopisywanie, rotacja po `PREVIEW_MAX_BYTES`), stan ostatnich zdarzeń każdego
 rodzaju do `<katalog podglądu>/<rodzaj>.json`, a widok Markdown do zasobu `danaco://session/preview`. Katalog podglądu to

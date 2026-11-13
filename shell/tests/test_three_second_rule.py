@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Reguła 3 sekund (taksonomia C.2): pierwszy plan Bash i PowerShell najwyżej 3 s, przejście w tło bez przerywania, `timeout_s` jako limit
+"""Reguła 3 sekund (taksonomia nazw, sekcja „Program Danaco Shell”): pierwszy plan Bash i PowerShell najwyżej 3 s, przejście w tło bez przerywania, `timeout_s` jako limit
 zadania w tle, zakaz poleceń czekających na pierwszym planie, `wait_s` w Jobs i Monitor najwyżej 3 s, opisy narzędzi."""
 from __future__ import annotations
 

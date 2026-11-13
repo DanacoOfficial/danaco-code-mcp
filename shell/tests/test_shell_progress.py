@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""`Bash` (PW-40): pola `progress_regex` i `notify`, procent w powiadomieniach postępu, filtr powiadomienia o końcu zadania w tle,
+"""`Bash`: pola `progress_regex` i `notify`, procent w powiadomieniach postępu, filtr powiadomienia o końcu zadania w tle,
 pola stanu zadania i odnośniki wyniku. Serwer działa po stdio w osobnym procesie; funkcje czyste i odnośniki sprawdza się w procesie testu."""
 from __future__ import annotations
 

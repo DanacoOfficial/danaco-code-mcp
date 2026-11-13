@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Operacje na zadaniach cyklicznych: tworzenie z walidacją i limitami (R13), wykaz, usuwanie."""
+"""Operacje na zadaniach cyklicznych: tworzenie z walidacją i limitami (ryzyko „Cron uruchamia zadania poza sesją”), wykaz, usuwanie."""
 from __future__ import annotations
 
 import datetime

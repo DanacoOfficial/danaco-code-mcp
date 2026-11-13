@@ -623,7 +623,7 @@ def _list_status() -> list[dict[str, Any]]:
 
 
 def _read_status(uri: str, params: dict[str, str]) -> ReadResult:
-    """Stan sesji z `session_summary.build()` w renderze Markdown `status_tool.render_markdown` (PW-50/PW-56); gdy modułu renderu nie da się
+    """Stan sesji z `session_summary.build()` w renderze Markdown `status_tool.render_markdown`; gdy modułu renderu nie da się
     załadować, treść `session.json` w bloku kodu."""
     document = mcp_core.session_summary.build(_session_dir())
     from danaco_core import registry
@@ -673,7 +673,7 @@ def _read_files(uri: str, params: dict[str, str]) -> ReadResult:
 
 
 def register_core() -> None:
-    """Rejestruje zasoby wspólne rdzenia (PW-04 2.4): nadwyżka, pliki, stan i raport katalogu wyników sesji; idempotentnie."""
+    """Rejestruje zasoby wspólne rdzenia (moduł zasobów): nadwyżka, pliki, stan i raport katalogu wyników sesji; idempotentnie."""
     session_files = (("activity.md", "dziennik aktywności sesji (czytelny)", "text/markdown", True),
                      ("activity.jsonl", "dziennik aktywności sesji (JSON Lines)", "application/x-ndjson", False),
                      ("tasks.md", "tablica zadań sesji", "text/markdown", True),

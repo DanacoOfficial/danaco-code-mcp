@@ -18,13 +18,13 @@ Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), 
 | `cron/` | Danaco Cron | `CronCreate`, `CronList`, `CronDelete` |
 | `lsp/` | Danaco Lsp | `Lsp`, `SearchCode` |
 | `git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit` |
-| `agents/` | Danaco Agents | port wstrzymany; narzędzia agentów działają na serwerze `danaco-agents-mcp` (`deploy/README.md`, rozdział 5) |
+| `agents/` | Danaco Agents | port wstrzymany; narzędzia agentów działają na serwerze `danaco-agents-mcp` (`deploy/README.md`, sekcja „Procedura”) |
 
 ## Rdzeń i kontrakty
 
 - `core/danaco_core` (core v1.2): protokół MCP, guard, środowisko i `DANACO_SESSION`, zasoby, dziennik, cache, `registry`
   (`ProgramInfo`, `AggregateServer`), `naming` (reguły nazw, kontrola kolizji), `preview` (podgląd operatora). Opis: `core/README.md`.
-- Kontrakt programu: `docs/kontrakty/program-v1.md`. Taksonomia nazw: `docs/naming-taxonomy.md`.
+- Kontrakt programu: `docs/contracts/program-v1.md`. Taksonomia nazw: `docs/naming-taxonomy.md`.
 
 ## Podgląd operatora
 
@@ -46,7 +46,7 @@ Polecenia pierwszego planu działają w sesji bash (stan przechodzi między wywo
 
 - Nazwy narzędzi: PascalCase, pierwszy człon = rodzina pojęciowa (Search, Task, Agent, Vm, Programs, Cron, Git) albo nazwa z listy
   bare (`naming.BARE`); kontrola: `python3 build/naming_check.py --list`.
-- Zmienne środowiskowe: `DANACO_CODE_CLI_*` (pełna) i `DANACO_*` (krótka); forma `DANACO_CODE_CLI_*` przejściowo do etapu E5.
+- Zmienne środowiskowe: `DANACO_CODE_CLI_*` (pełna) i `DANACO_*` (krótka); forma `DANACO_CODE_CLI_*` przejściowo do etapu zmiennych.
 - Identyfikatory kodu po angielsku; teksty dla modelu i dokumentacja po polsku.
 
 Repozytorium zdalne: GitHub `DanacoGroup/danaco-code-mcp` (prywatne).

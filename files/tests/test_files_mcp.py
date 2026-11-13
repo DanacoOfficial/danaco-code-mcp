@@ -778,7 +778,7 @@ class VerbatimContentTests(FilesCase):
 
 
 class CleanOutputTests(FilesCase):
-    """Czysty wynik (D-12): brak nalotu w trybach text i compact oraz verbosity normal i quiet, dwa kanały danych."""
+    """Czysty wynik (decyzja o dwóch kanałach danych): brak nalotu w trybach text i compact oraz verbosity normal i quiet, dwa kanały danych."""
 
     def test_outputs_are_lint_clean_in_all_modes(self):
         path = self.put("a.txt", "one\ntwo\n")

@@ -2,7 +2,7 @@
 """Akcje zadań cyklicznych: polecenie bash w tle (własna grupa procesów, wyjście do pliku, limit czasu, blokada nakładania) albo wpis do
 skrzynki sesji `inbox.jsonl`.
 
-Akcje nie uruchamiają agentów AI (polityka R13)."""
+Akcje nie uruchamiają agentów AI (ryzyko „Cron uruchamia zadania poza sesją”)."""
 from __future__ import annotations
 
 import datetime

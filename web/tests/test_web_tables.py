@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Testy PW-45: `result_format=tables` i pole `table` oraz powiadomienia postępu pobrania `Fetch` (lokalny serwer HTTP
+"""Testy formatu tabel: `result_format=tables` i pole `table` oraz powiadomienia postępu pobrania `Fetch` (lokalny serwer HTTP
 z `DANACO_TOOLS_WEB_LOCAL_ALLOWED=1`)."""
 from __future__ import annotations
 

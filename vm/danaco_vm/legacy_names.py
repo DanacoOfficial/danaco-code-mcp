@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Interfejs zgodny z hookami /danaco-nexus/danaco-config i klientem `danaco-vm`; zmiana nazw w etapie E5.
+"""Interfejs zgodny z hookami /danaco-nexus/danaco-config i klientem `danaco-vm`; zmiana nazw w etapie zmiennych.
 
 Zbiera literały współdzielone z zewnętrznymi konsumentami: operacje i flagi polecenia `danaco-vm`, wartości profili klienta oraz nazwy
 katalogów skilli maszyn w katalogu programów.

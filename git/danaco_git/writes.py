@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Operacje zapisu pod polityką R15: wykaz, tworzenie i przełączanie gałęzi oraz rewizja z jawną listą plików albo `all`.
+"""Operacje zapisu pod polityką zapisów w repozytorium: wykaz, tworzenie i przełączanie gałęzi oraz rewizja z jawną listą plików albo `all`.
 
 Moduł nie wykonuje push, force, usuwania gałęzi ani obejścia haków (`--no-verify`)."""
 from __future__ import annotations

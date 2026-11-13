@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Nazwy narzędzi programu Programs (taksonomia B, C.8, E.2): narzędzia wspólne, narzędzia kategorii z tabeli aliasów, brak dawnych nazw
+"""Nazwy narzędzi programu Programs (taksonomia nazw, sekcje „Reguły nazewnictwa”, „Program Danaco Programs” i „Kategorie programów”): narzędzia wspólne, narzędzia kategorii z tabeli aliasów, brak dawnych nazw
 w opisach i instrukcjach oraz deklaracja `ProgramInfo`."""
 from __future__ import annotations
 

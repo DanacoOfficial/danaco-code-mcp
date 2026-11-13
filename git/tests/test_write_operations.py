@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Testy operacji zapisu: gałęzie i rewizje pod polityką R15."""
+"""Testy operacji zapisu: gałęzie i rewizje pod polityką zapisów w repozytorium."""
 from __future__ import annotations
 
 import os

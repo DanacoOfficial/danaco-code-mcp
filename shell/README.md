@@ -14,7 +14,7 @@ Program `shell` serwera MCP `Danaco` (`mcp__Danaco__Bash`, `mcp__Danaco__Jobs`, 
 - Po każdym poleceniu powłoka zapisuje migawkę stanu w katalogu `shells/<nazwa>` katalogu zadań sesji: `state.sh` (aliasy, funkcje,
   zmienne, lista eksportów, `shopt`, `set +o` bez `errexit`) i `cwd`.
   Plik `state.sh` ma prawa 0600 (zawiera wartości zmiennych), zapisuje go tylko bieżąca powłoka (`shell.pid`), a nieużywaną migawkę usuwa sprzątanie po `JOBS_KEEP_DAYS`.
-- Reguła 3 sekund (taksonomia C.2): pierwszy plan `Bash` i `PowerShell` trwa najwyżej 3 s (`FOREGROUND_S`, stała, bez zmiennej i pola).
+- Reguła 3 sekund (taksonomia nazw, sekcja „Program Danaco Shell”): pierwszy plan `Bash` i `PowerShell` trwa najwyżej 3 s (`FOREGROUND_S`, stała, bez zmiennej i pola).
   Dłuższe polecenie nie jest przerywane: zadanie staje się zadaniem w tle (`BG job-N po 3s`), powłoka kończy się po nim, a następne
   wywołanie dostaje nową powłokę odtworzoną z migawki.
 - `timeout_s` (`timeout` w ms) jest wyłącznie limitem całego zadania w tle; po nim zadanie jest zatrzymywane. Domyślnie bez limitu.

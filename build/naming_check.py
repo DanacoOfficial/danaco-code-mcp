@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Kontrola reguł i unikalności nazw narzędzi serwera Danaco (taksonomia B.5) bez uruchamiania pętli stdio.
+"""Kontrola reguł i unikalności nazw narzędzi serwera Danaco (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”) bez uruchamiania pętli stdio.
 
 Użycie: `python3 build/naming_check.py [--list] [--json]`. Kod wyjścia 0 = nazwy poprawne, 1 = naruszenia (wypisane na stderr).
 """
@@ -31,7 +31,7 @@ def main(argv: list[str]) -> int:
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1
-    print(f"OK: {total} narzędzi w {len(by_program)} programach, nazwy zgodne z regułami B.", file=sys.stderr)
+    print(f"OK: {total} narzędzi w {len(by_program)} programach, nazwy zgodne z regułami nazewnictwa.", file=sys.stderr)
     return 0
 
 

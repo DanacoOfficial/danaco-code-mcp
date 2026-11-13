@@ -2,7 +2,7 @@
 """Lista dozwolona zmiennych środowiska serwerów MCP, położenie konfiguracji (`config_root`) i resolver `DANACO_SESSION`.
 
 Ustawienia: `env_get`/`env_int` sprawdzają nazwę podaną (głowa grupy `DANACO_CODE_CLI_…`, zmienna w grupie `DANACO_…`), drugą formę, alias `DANACO_<N>`
-oraz przejściowo `DCC_<G>_<P>_<N>` (do usunięcia na etapie E5).
+oraz przejściowo `DCC_<G>_<P>_<N>` (do usunięcia w etapie zmiennych).
 """
 from __future__ import annotations
 

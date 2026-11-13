@@ -1,8 +1,8 @@
 <!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program Tasks (`tasks`)
 
-Manifest programu Danaco Tasks serwera Danaco. Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/kontrakty/program-v1.md`;
-nazwy narzędzi: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/naming-taxonomy.md` (rozdziały B i C.5).
+Manifest programu Danaco Tasks serwera Danaco. Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/contracts/program-v1.md`;
+nazwy narzędzi: `/danaco-nexus/danaco-projects/danaco-code-mcp/docs/naming-taxonomy.md` (sekcje „Reguły nazewnictwa” i „Program Danaco Tasks”).
 
 ## Narzędzia
 
@@ -61,7 +61,7 @@ Program nie importuje innych programów. Program Session czyta stan zadań z pli
 
 ## Zmienne
 
-Bez zmian względem źródła (`DANACO_CODE_CLI_TOOLS_TASKS_*`, `DANACO_CODE_CLI_TOOLS_TASKS_ENABLED`); przemianowanie zmiennych należy do etapu E5. Dodatkowo
+Bez zmian względem źródła (`DANACO_CODE_CLI_TOOLS_TASKS_*`, `DANACO_CODE_CLI_TOOLS_TASKS_ENABLED`); przemianowanie zmiennych należy do etapu zmiennych. Dodatkowo
 program odczytuje `DANACO_SESSION` (katalog kopii tablicy i katalog stanu zadań, gdy `DANACO_TOOLS_TASKS_DIR` jest pusta) oraz
 `DANACO_TOOLS_CORE_PREVIEW_ENABLED` (przełącznik podglądu rdzenia).
 

@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Testy odnośników `resource_link` w wyniku `Write` (PW-34): zapis, brak zmian, dry_run, kopia, odrzucenia."""
+"""Testy odnośników `resource_link` w wyniku `Write`: zapis, brak zmian, dry_run, kopia, odrzucenia."""
 from __future__ import annotations
 
 import sys

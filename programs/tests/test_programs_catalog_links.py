@@ -10,7 +10,7 @@ from pathlib import Path
 import programs_support as support
 from programs_support import Client, write_json
 
-CATALOG_DESCRIPTION = "kategorie i programy przydziału (etap 1+2)"
+CATALOG_DESCRIPTION = "kategorie i programy przydziału (instrukcja serwera i wykaz programów kategorii)"
 
 
 def links_of(result: dict) -> list[dict]:

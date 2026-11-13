@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Widok wyniku `SearchContent` (PW-32): odnośniki `file://` przy `files_with_matches` (PW-03) i powiadomienia postępu `przeszukuję` (PW-01).
+"""Widok wyniku `SearchContent`: odnośniki `file://` przy `files_with_matches` i powiadomienia postępu `przeszukuję`.
 
 Tekst wyniku pozostaje bez zmian: test porównuje go z tekstem tego samego wywołania przy wyłączonych odnośnikach, a zrzuty
 `result_snapshot.py` pilnują tożsamości bajtowej.
@@ -38,7 +38,7 @@ class GrepViewCase(base.FilesCase):
         return self.ok("SearchContent", {"pattern": PATTERN, "path": str(self.tree), "sort": "path", **arguments})
 
     def plain_text(self, **arguments: object) -> str:
-        """Tekst wyniku z wyłączonymi odnośnikami (stan sprzed PW-32)."""
+        """Tekst wyniku z wyłączonymi odnośnikami (stan sprzed dodania widoku wyniku)."""
         with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_RESULT_LINKS": "0"}):
             return self.grep(**arguments)["content"][0]["text"]
 
