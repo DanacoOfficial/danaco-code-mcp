@@ -26,23 +26,23 @@
 
 | Lp | Stwierdzenie | Skutek dla dokumentu |
 |---|---|---|
-| 1 | Plik `/danaco-nexus/danaco-config/danaco-users-config/danaco-official/tools.json` **nie istnieje**. Repozytorium `/danaco-nexus/danaco-config` zawiera wyłącznie katalogi `danaco-code-cli-config` i `danaco-server-config`; katalog `danaco-users-config` występuje tylko w kopiach testowych w `/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/config-check-test-*` (bez pliku `tools.json`). Plik `narzedzia.json`, który wskazuje `rules/rename-map.tsv`, także nie istnieje w tym repozytorium. | Tablicy „mcp” (84 pozycje) nie odczytano. Inwentarz 84 narzędzi wyprowadzono z kodu serwerów i `README.md` (sekcja „Przeznaczenie i zakres” README: 84 narzędzia; sprawdzono sumą: 21 + 5 + 7 + 2 + 1 + 6 + 42 = 84). Przed wdrożeniem inwentarz należy porównać z faktyczną tablicą uprawnień kont. |
+| 1 | Plik `/danaco-nexus/danaco-config/danaco-users-config/danaco-official/tools.json` **nie istnieje**. Repozytorium `/danaco-nexus/danaco-config` zawiera wyłącznie katalogi `danaco-code-cli-config` i `danaco-server-config`; katalog `danaco-users-config` występuje tylko w kopiach testowych w `/danaco-nexus/danaco-cache/accounts/danaco-official/tmp/config-check-test-*` (bez pliku `tools.json`). Plik `narzedzia.json`, który wskazuje `rules/rename-map.tsv`, także nie istnieje w tym repozytorium. | Tablicy „mcp” (84 pozycje) nie odczytano. Inwentarz 84 narzędzi wyprowadzono z kodu serwerów i `README.md` (rozdział 1 README: 84 narzędzia; sprawdzono sumą: 21 + 5 + 7 + 2 + 1 + 6 + 42 = 84). Przed wdrożeniem inwentarz należy porównać z faktyczną tablicą uprawnień kont. |
 | 2 | Liczba narzędzi kategorii (`danaco_programs_<kategoria>`) zależy od katalogu programów; na danaco-nexus wynosi 16 (`3d`, `ai`, `audio`, `code`, `danaco`, `data`, `devops`, `diagnostics`, `documents`, `graphics`, `images`, `mobile`, `security`, `tests`, `video`, `web`). | Łączna liczba 84 (i 98 po przebudowie) dotyczy katalogu z 16 kategoriami. |
 | 3 | Lista natywnych narzędzi silnika nie jest dostępna w repozytorium. Dokument opiera się na ustaleniach zlecenia i znanych nazwach narzędzi silnika. | Sekcja „Prymitywy silnika — do rozstrzygnięcia / droga przez silnik” wymaga potwierdzenia na odpowiedzi `tools/list` silnika. |
 | 4 | Zmienne `CLAUDE_CODE_*` (np. `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH`, `CLAUDE_CODE_MCP_ALLOWLIST_ENV`) są narzucone przez silnik i nie podlegają konwencji z sekcji „Zmienne środowiskowe” (podobnie jak człon `mcp` małą literą w nazwie narzędzia). | Wyłączone z konwencji; wymienione w sekcji „Decyzje do podjęcia i ryzyka”. |
 
 ---
 
-## Struktura monorepo
+## A. Struktura monorepo
 
-### Zasady architektury
+### A.1 Zasady architektury
 
 1. **Jedno repozytorium (monorepo).** Katalog główny zawiera katalog `core/` oraz po jednym katalogu na program deweloperski (DEV).
 2. **DEV.** Każdy program odpowiada jednemu podsystemowi i ma własny katalog, własne moduły, własne testy oraz manifest (`PROGRAM.md` z listą narzędzi i ich nazw). Programy nie importują się wzajemnie; mogą importować wyłącznie `core/` (rozszerzenie obecnych kontraktów `.importlinter`, które dziś zakazują importów między grupami narzędzi).
 3. **BUILD.** Entrypoint agreguje wszystkie programy do jednego serwera MCP `Danaco`: importuje pakiet każdego programu, odczytuje jego manifest i funkcję `tool_specs()`, montuje narzędzia pod nazwami wynikającymi z reguł sekcji „Reguły nazewnictwa”. Agregacja odbywa się w kodzie; nie jest to kompilacja binarna. Opcjonalnie wynik może zostać spakowany do jednego artefaktu (np. archiwum `zipapp` z sumą SHA-256 i podpisem zgodnie z zasadami wydawania artefaktów Danaco Official).
 4. **Jeden proces, jedna rejestracja.** `servers.tsv` ma jeden wiersz (`Danaco`); dziesięć obecnych rejestracji serwerów przestaje istnieć po wdrożeniu.
 
-### Układ katalogów
+### A.2 Układ katalogów
 
 ```
 danaco-mcp/                          korzeń monorepo
@@ -64,7 +64,7 @@ danaco-mcp/                          korzeń monorepo
 
 Nazwa programu deweloperskiego (np. „Danaco Files”) odpowiada katalogowi (`files/`) i pakietowi (`danaco_files`). Myślniki dopuszczalne są wyłącznie w nazwach katalogów i programów DEV; w nazwach narzędzi BUILD nie występują.
 
-### Tabela programów deweloperskich
+### A.3 Tabela programów deweloperskich
 
 Legenda statusu: **istniejący** — kod istnieje w obecnym katalogu i podlega przeniesieniu; **nowy** — do utworzenia; **propozycja** — poza ustaleniami, wynika z kryterium nadzoru.
 
@@ -91,7 +91,7 @@ Wyjaśnienie decyzji dotyczących podziału:
 - **Cron osobno.** Harmonogram ma własny magazyn, planistę i politykę wykonania (sekcja „Decyzje do podjęcia i ryzyka”, ryzyko zadań cyklicznych poza aktywną sesją); rodzina `Cron` nie ma wspólnej logiki z `Task*`.
 - **Git jako propozycja.** Kryterium nadzoru (sekcja „Kryterium nadzoru w oknie klienta i oznaczenia podglądu”) wymaga stałego podglądu git z diffem każdej zmiany. Dedykowane narzędzia `Git*` dają ustrukturyzowane dane; alternatywą jest wykrywanie poleceń git w `Bash`, co jest mniej niezawodne.
 
-### Katalog `core/`
+### A.4 Katalog `core/`
 
 | Obszar | Zawartość | Obecne moduły |
 |---|---|---|
@@ -109,21 +109,21 @@ Kontrakty importów (zastąpienie obecnego `.importlinter`): (1) `core` nie impo
 
 ---
 
-## Reguły nazewnictwa
+## B. Reguły nazewnictwa
 
-### Przestrzeń nazw w czasie działania
+### B.1 Przestrzeń nazw w czasie działania
 
 Pełna nazwa narzędzia: **`mcp__Danaco__<Narzędzie>`**.
 
 | Człon | Zapis | Źródło reguły |
 |---|---|---|
 | `mcp` | małymi literami | narzuca silnik; nie podlega zmianie |
-| `Danaco` | wielka litera `D`; nazwa serwera MCP (klucz w `launch.json`) | ustalenie zlecenia o nazwie serwera |
-| `<Narzędzie>` | PascalCase, jeden człon, bez podkreślników i myślników | ustalenie zlecenia o nazwie narzędzia w PascalCase |
+| `Danaco` | wielka litera `D`; nazwa serwera MCP (klucz w `launch.json`) | ustalenie 2 |
+| `<Narzędzie>` | PascalCase, jeden człon, bez podkreślników i myślników | ustalenie 3 |
 
 Ograniczenia silnika: pełna nazwa zawiera wyłącznie znaki `[a-zA-Z0-9_-]` i ma najwyżej 64 znaki. Przedrostek `mcp__Danaco__` zajmuje 13 znaków; nazwa narzędzia może mieć do 51 znaków (najdłuższa planowana: `VmDesignStudioScreenshot`, 24 znaki).
 
-### Reguła budowania nazwy (BUILD)
+### B.2 Reguła budowania nazwy (BUILD)
 
 1. Program deklaruje w manifeście (`PROGRAM.md`) i w `ToolSpec` **nazwę narzędzia w programie** jako ciąg słów rozdzielonych spacją, np. `Agent Start`, `Search Content`, `Read`.
 2. Build tworzy nazwę po zbudowaniu przez zapisanie każdego słowa wielką literą na początku i połączenie bez separatora: `Agent Start` → `AgentStart`.
@@ -140,7 +140,7 @@ Przykłady kluczowe:
 | Danaco Lsp | `Search Code` | `SearchCode` | `mcp__Danaco__SearchCode` |
 | Danaco Vm | `Vm Windows Start` | `VmWindowsStart` | `mcp__Danaco__VmWindowsStart` |
 
-### Zasada rodzin pojęciowych
+### B.3 Zasada rodzin pojęciowych
 
 1. **Pierwszy człon nazwy = rodzina pojęciowa**, pozostała część = rozróżnik. Rodzina jednoznacznie wskazuje pojęcie, nie program.
 2. **Zamknięty słownik rodzin** (rozszerzany wyłącznie decyzją Danaco Official):
@@ -168,7 +168,7 @@ Przykłady kluczowe:
 | `SearchPrograms` | Search | `programs` | dzisiejsze `danaco_programs_search`; dostęp do katalogu i przydziału |
 | `SearchCode` | Search | `lsp` | indeks symboli serwerów języków |
 
-### Zakazy w nazwie narzędzia
+### B.4 Zakazy w nazwie narzędzia
 
 1. Pojedyncze podkreślniki — zakaz (`danaco_read` → `Read`).
 2. Myślniki — zakaz (myślniki dopuszczalne tylko w nazwach programów i katalogów DEV, np. `design-studio` w nazwie puli jako człon `DesignStudio`).
@@ -177,7 +177,7 @@ Przykłady kluczowe:
 5. Nazwa „bare” spoza listy nazw „bare” z sekcji „Zasada rodzin pojęciowych” — zakaz.
 6. Zmiana nazw pól wejścia nie jest częścią tej przebudowy: parametry zachowują obecną konwencję (snake_case oraz wyjątki zgodne z narzędziami wbudowanymi: `taskId`, `blockedBy`, `activeForm`, `addBlockedBy`, `removeBlockedBy`, `addBlocks`, `removeBlocks`, `-A`, `-B`, `-C`, `-i`, `-n`).
 
-### Gwarancja globalnej unikalności (obowiązek BUILD)
+### B.5 Gwarancja globalnej unikalności (obowiązek BUILD)
 
 Build **musi** zapewnić unikalność nazw między wszystkimi programami. Mechanizm:
 
@@ -190,15 +190,15 @@ Build **musi** zapewnić unikalność nazw między wszystkimi programami. Mechan
 3. **Test CI** (`core/tests/test_naming`): wczytuje manifesty wszystkich programów i sprawdza zbiór nazw bez uruchamiania serwera; drugi test porównuje odpowiedź `tools/list` zagregowanego serwera z sumą manifestów.
 4. **Zakres wyłączania.** Wyłączenie programu zmienną grupy (`DANACO_CODE_CLI_TOOLS_<PROGRAM>_ENABLED=0`) usuwa jego narzędzia z montażu; nazwy pozostałych narzędzi nie zmieniają się.
 
-### Konwencja zmiennych środowiskowych (skrót)
+### B.6 Konwencja zmiennych środowiskowych (skrót)
 
 Trzy formy, brak `DCC_`, dozwolone wyłącznie prefiksy `DANACO_CODE_CLI_` i `DANACO_`; pełny opis i przykłady w sekcji „Zmienne środowiskowe”.
 
 ---
 
-## Pełna mapa narzędzi
+## C. Pełna mapa narzędzi
 
-### Kryterium nadzoru w oknie klienta i oznaczenia podglądu
+### C.0 Kryterium nadzoru w oknie klienta i oznaczenia podglądu
 
 Podstawowe kryterium oceny każdego narzędzia: nadzór w oknie klienta (desktop, winx64) — lepszy verbose, czyste wyniki, stały podgląd na żywo wyszukiwania i git z diffem każdej zmiany, żywy podgląd planu i zadań z procesami i skreślaniem wykonanych punktów. Czystość wyniku dla agenta jest celem drugorzędnym względem czytelności nadzoru.
 
@@ -208,28 +208,28 @@ Podstawowe kryterium oceny każdego narzędzia: nadzór w oknie klienta (desktop
 
 **Kontrakt zdarzeń podglądu (propozycja, do uzgodnienia z zespołem aplikacji desktop).** Zdarzenie zawiera: `ts`, `tool` (nazwa po zbudowaniu), `family`, `kind` (`task`, `process`, `search`, `change`, `agent`, `vm`, `report`, `web`), `state` (`running`, `ok`, `error`, `stopped`), `target`, `summary`, `progress`, `diff_ref` (plik `.diff` w katalogu wyników albo zasób `danaco://diff/<id>`), `hits` (liczba trafień i pierwsze pozycje `plik:wiersz`), `task_ref` (powiązanie z zadaniem). Aplikacja desktop wymaga odrębnej pracy; wdrożenie po stronie serwera bez niej daje wyłącznie dane.
 
-Panele w kolumnie „Podgląd” tabel programów w sekcji „Pełna mapa narzędzi”:
+Oznaczenia w kolumnie „Podgląd” tabel C.1–C.11:
 
-| Panel w oknie klienta | Narzędzia zasilające |
-|---|---|
-| Plan i zadania: lista na żywo, pasek postępu, skreślanie wykonanych punktów (status `completed` → przekreślenie), zależności | `Task*`, `Status` |
-| Procesy: polecenia pierwszoplanowe i w tle, kod wyjścia, ostatnie wiersze, czas, powiązanie z zadaniem | `Bash`, `Jobs`, `Monitor`, `PowerShell`, `Status` |
-| Stały podgląd wyszukiwania: ostatnie zestawy trafień (wzorzec, ścieżka, liczba, pierwsze `plik:wiersz`), odświeżany po każdym wywołaniu | `SearchContent`, `SearchFile`, `SearchCode` |
-| Git i diff: stan repozytorium oraz diff (unified) każdej zmiany pliku | `Edit`, `Write`, `NotebookEdit`, `Git*` |
-| Agenci: stan, ostatni krok, czas, koszt | `Agent*`, `Status` |
-| Maszyny wirtualne: zrzut ekranu, arkusz podglądu, adres podglądu, stan sesji | `Vm*` (`Screenshot`, `Sheet`, `Preview`, `Status`) |
-| Dostęp do sieci: adresy, źródła, wyniki wyszukiwania | `Fetch`, `SearchWeb` |
-| Pulpit sesji i raport | `Status`, `Report` |
-| Verbose: pełna koperta wyniku w oknie klienta | wszystkie narzędzia (nie powtarzano w kolumnie „Podgląd”) |
+| Kod | Panel w oknie klienta | Narzędzia zasilające |
+|---|---|---|
+| **Z** | Plan i zadania: lista na żywo, pasek postępu, skreślanie wykonanych punktów (status `completed` → przekreślenie), zależności | `Task*`, `Status` |
+| **P** | Procesy: polecenia pierwszoplanowe i w tle, kod wyjścia, ostatnie wiersze, czas, powiązanie z zadaniem | `Bash`, `Jobs`, `Monitor`, `PowerShell`, `Status` |
+| **G** | Stały podgląd wyszukiwania: ostatnie zestawy trafień (wzorzec, ścieżka, liczba, pierwsze `plik:wiersz`), odświeżany po każdym wywołaniu | `SearchContent`, `SearchFile`, `SearchCode` |
+| **D** | Git i diff: stan repozytorium oraz diff (unified) każdej zmiany pliku | `Edit`, `Write`, `NotebookEdit`, `Git*` |
+| **A** | Agenci: stan, ostatni krok, czas, koszt | `Agent*`, `Status` |
+| **M** | Maszyny wirtualne: zrzut ekranu, arkusz podglądu, adres podglądu, stan sesji | `Vm*` (`Screenshot`, `Sheet`, `Preview`, `Status`) |
+| **W** | Dostęp do sieci: adresy, źródła, wyniki wyszukiwania | `Fetch`, `SearchWeb` |
+| **S** | Pulpit sesji i raport | `Status`, `Report` |
+| **V** | Verbose: pełna koperta wyniku w oknie klienta | wszystkie narzędzia (nie powtarzano w kolumnie) |
 
-### Zasady odczytu tabel
+### C.1 Zasady odczytu tabel
 
 - **Nazwa w programie** — nazwa deklarowana w manifeście; w nawiasie dotychczasowa nazwa narzędzia (dla stanu „zbudowane”).
 - **Nazwa po build** — pełna nazwa w sesji `mcp__Danaco__<X>` (w tabelach podano człon `<X>`; przedrostek jest stały).
 - **Status** — „zbudowane”: funkcja istnieje w obecnym kodzie i zmienia się wyłącznie nazwa (oraz zmiany wskazane w opisie); „do zbudowania”: narzędzie nowe.
 - Parametry wejścia pozostają bez zmian (sekcja „Zakazy w nazwie narzędzia”, zakaz zmiany nazw pól wejścia), o ile opis nie wskazuje inaczej.
 
-### Program Danaco Shell (`shell/`)
+### C.2 Program Danaco Shell (`shell/`)
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|
@@ -238,7 +238,7 @@ Panele w kolumnie „Podgląd” tabel programów w sekcji „Pełna mapa narzę
 | 3 | Monitor | `Monitor` | do zbudowania | Obserwuje proces w tle lub plik i zwraca zdarzenia (wiersze zgodne z wyrażeniem regularnym, zmiana stanu, postęp) bez blokowania; zasila panel procesów | Procesy |
 | 4 | PowerShell | `PowerShell` | do zbudowania | Wykonuje polecenia PowerShell z tym samym modelem 3 s i tła co `Bash`; wymaga powłoki `pwsh` na hoście (ryzyko: PowerShell na hoście Linux) | Procesy |
 
-**Wiążące ograniczenie projektowe programu Shell (ustalenie zlecenia o regule 3 s).** Front (`Bash`, `PowerShell`) wykonuje na pierwszym planie wyłącznie polecenia, które kończą się w ciągu 3 sekund. Każde polecenie trwające dłużej jest **wymuszone w tło** jako proces monitorowany; wywołanie wraca wtedy natychmiast z identyfikatorem zadania (`job-N`), dotychczasowym wyjściem i wskazaniem narzędzi `Jobs` oraz `Monitor`. Skutki wiążące dla projektu:
+**Wiążące ograniczenie projektowe programu Shell (ustalenie 5).** Front (`Bash`, `PowerShell`) wykonuje na pierwszym planie wyłącznie polecenia, które kończą się w ciągu 3 sekund. Każde polecenie trwające dłużej jest **wymuszone w tło** jako proces monitorowany; wywołanie wraca wtedy natychmiast z identyfikatorem zadania (`job-N`), dotychczasowym wyjściem i wskazaniem narzędzi `Jobs` oraz `Monitor`. Skutki wiążące dla projektu:
 
 1. Granica 3 s jest stała dla frontu; nie podlega zwiększeniu parametrem wywołania. `timeout_s` dotyczy całkowitego czasu zadania, a nie frontu. Tryb `background=true` pozostaje (natychmiastowe wydzielenie).
 2. Przejście do tła nie przerywa procesu: proces jest uruchamiany od początku we własnej grupie procesów pod nadzorem; po 3 s serwer przekazuje go pod zarządzanie zadaniami. Zakończenie wywołuje powiadomienie (istniejące `notify`: `exit`, `error`, `none`).
@@ -248,7 +248,7 @@ Panele w kolumnie „Podgląd” tabel programów w sekcji „Pełna mapa narzę
 6. Opcja wyłączająca pierwszy plan (obecna `DCC_TOOLS_SHELL_FOREGROUND=0`) staje się zbędna; jej odpowiednik w nowej konwencji zmiennych jest wycofywany (sekcja „Zmienne, których semantyka zmienia się wraz z przebudową”).
 7. Konsekwencje dla agenta: łańcuchy poleceń zależnych od wyniku dłuższego kroku wymagają `Jobs` (`wait_for`, `wait_any`) lub `Monitor`. Ryzyka (reguła 3 sekund w Bash): zwiększenie liczby wywołań, wyścigi w skryptach zakładających zakończenie przed następnym krokiem; wymagana aktualizacja skilla i wskazówek w opisie narzędzia.
 
-### Program Danaco Files (`files/`)
+### C.3 Program Danaco Files (`files/`)
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|
@@ -260,14 +260,14 @@ Panele w kolumnie „Podgląd” tabel programów w sekcji „Pełna mapa narzę
 | 10 | Search File (`danaco_glob`) | `SearchFile` | zbudowane | Wyszukuje pliki po nazwie i wzorcu (`pattern`, `path`), stronicowanie `cursor`, rozmiary | Stały podgląd wyszukiwania |
 | 11 | Search Content (`danaco_grep`) | `SearchContent` | zbudowane | Wyszukuje w treści plików (wyrażenia regularne, `output_mode`, kontekst `-A`/`-B`/`-C`, `glob`, `cursor`); **zasila stały podgląd grep** (zdarzenie `search` z `hits`) | Stały podgląd wyszukiwania |
 
-### Program Danaco Web (`web/`)
+### C.4 Program Danaco Web (`web/`)
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|
 | 12 | Fetch (`danaco_web_fetch`) | `Fetch` | zbudowane | Pobiera stronę lub dane spod adresu http/https; wynik jako markdown, tekst, nagłówki, odnośniki, metadane lub tabele; kontrola adresów (`ssrf_blocked`), cache, `find`, `json_path`, `section` | Dostęp do sieci |
 | 13 | Search Web | `SearchWeb` | do zbudowania | Wyszukiwanie w sieci (zapytanie → lista wyników z tytułem, adresem i fragmentem); wymaga wskazania dostawcy wyszukiwania oraz zgodności z polityką danych (ryzyko: dane wychodzące SearchWeb); dotychczas `danaco_web_search` nie istnieje | Dostęp do sieci |
 
-### Program Danaco Tasks (`tasks/`)
+### C.5 Program Danaco Tasks (`tasks/`)
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|
@@ -278,14 +278,14 @@ Panele w kolumnie „Podgląd” tabel programów w sekcji „Pełna mapa narzę
 
 Propozycje rozszerzeń (bez zmiany nazw): powiązanie procesu z zadaniem przez pole `taskId` w `Bash`, `Jobs`, `Monitor` i `AgentStart` (panel planu i zadań pokazuje procesy pod zadaniem).
 
-### Program Danaco Session (`session/`)
+### C.6 Program Danaco Session (`session/`)
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|
 | 18 | Report (`danaco_report`) | `Report` | zbudowane | Składa raport sesji (wykonane, problemy, decyzje, następne) z dziennika aktywności i zadań; operacje `add`, `show`, `render`, `stats`, `config`, `activity`, `export` (md, html, json) | Pulpit sesji i raport |
 | 19 | Status (`danaco_status`) | `Status` | zbudowane | Pulpit sesji w jednym wywołaniu: zadania, zadania powłoki w tle, agenci, ostatnie zdarzenia, katalog wyników, ostrzeżenia; tanie odpytywanie przez `unchanged_since`; **główne źródło danych paneli planu i zadań, procesów, agentów oraz pulpitu sesji i raportu** | Plan i zadania, Procesy, Agenci, Pulpit sesji i raport |
 
-### Program Danaco Agents (`agents/`)
+### C.7 Program Danaco Agents (`agents/`)
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|
@@ -295,7 +295,7 @@ Propozycje rozszerzeń (bez zmiany nazw): powiązanie procesu z zadaniem przez p
 | 23 | Agent Stop (`danaco_agent_stop`) | `AgentStop` | zbudowane | Kończy proces agenta z zachowaniem sesji do wznowienia | Agenci |
 | 24 | Agent List (`danaco_agent_list`) | `AgentList` | zbudowane | Wykaz agentów sesji: numer, stan, cel, typ, model, czas, koszt, plik wyniku; `wait_s` | Agenci |
 
-### Program Danaco Programs (`programs/`)
+### C.8 Program Danaco Programs (`programs/`)
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|
@@ -320,7 +320,7 @@ Propozycje rozszerzeń (bez zmiany nazw): powiązanie procesu z zadaniem przez p
 | 43 | Programs Video (`danaco_programs_video`) | `ProgramsVideo` | zbudowane | Wykaz programów kategorii `video` | — |
 | 44 | Programs Web (`danaco_programs_web`) | `ProgramsWeb` | zbudowane | Wykaz programów kategorii `web` | — |
 
-### Program Danaco Vm (`vm/`)
+### C.9 Program Danaco Vm (`vm/`)
 
 Dotychczasowe narzędzia maszyn wirtualnych miały krótkie nazwy (`info`, `start`, …) rozróżniane przedrostkiem serwera `danaco-vm-<pula>`. W jednym serwerze `Danaco` nazwy muszą być unikalne, dlatego nazwa = rodzina `Vm` + pula + operacja. Operacje realizuje polecenie `danaco-vm [--zadanie ID] <pula> <operacja>`; sesja jest jednorazowa, po `Stop` dane znikają.
 
@@ -392,7 +392,7 @@ Dotychczasowe narzędzia maszyn wirtualnych miały krótkie nazwy (`info`, `star
 | 86 | Vm Design Studio Preview (`preview`) | `VmDesignStudioPreview` | zbudowane | Tunel SSH i adres noVNC podglądu | Maszyny wirtualne |
 | 87 | Vm Design Studio Profile (`profile`) | `VmDesignStudioProfile` | zbudowane | Zmiana narzędzia głównego sandboxa w obrębie rodzaju | Maszyny wirtualne |
 
-### Programy nowe: Cron, Lsp
+### C.10 Programy nowe: Cron, Lsp
 
 | Lp | Program (katalog) | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|---|
@@ -402,7 +402,7 @@ Dotychczasowe narzędzia maszyn wirtualnych miały krótkie nazwy (`info`, `star
 | 91 | Danaco Lsp (`lsp/`) | Lsp | `Lsp` | do zbudowania | Operacje serwerów języków: definicja, referencje, hover, symbole dokumentu i obszaru, implementacje, diagnostyka; wybór serwera po rozszerzeniu pliku | Stały podgląd wyszukiwania |
 | 92 | Danaco Lsp (`lsp/`) | Search Code | `SearchCode` | do zbudowania | Wyszukiwanie symboli i użyć w kodzie na podstawie indeksu serwerów języków (nazwa, rodzaj, ścieżka); zasila panel wyszukiwania | Stały podgląd wyszukiwania |
 
-### Program propozycji: Git
+### C.11 Program propozycji: Git
 
 | Lp | Program (katalog) | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
 |---|---|---|---|---|---|---|
@@ -415,7 +415,7 @@ Dotychczasowe narzędzia maszyn wirtualnych miały krótkie nazwy (`info`, `star
 
 (Numeracja Lp jest ciągła: 98 pozycji. Kolejność tabel w sekcjach od „Program Danaco Shell” do „Program propozycji: Git” jest tematyczna; numery 1–4 odpowiadają programowi `shell`, 5–11 — `files`, itd.)
 
-### Podsumowanie liczbowe
+### C.12 Podsumowanie liczbowe
 
 | Program (dev) | Zbudowane | Do zbudowania | Razem |
 |---|---|---|---|
@@ -434,9 +434,9 @@ Dotychczasowe narzędzia maszyn wirtualnych miały krótkie nazwy (`info`, `star
 
 Weryfikacja zgodności z obecnym stanem: serwer `danaco-programs-mcp` (21: 5 stałych + 16 kategorii) → 20 w `programs` + `VmCatalog` w `vm`; `danaco-agents-mcp` 5; `danaco-files-mcp` 7; `danaco-shell-mcp` 2; `danaco-web-mcp` 1; `danaco-tasks-mcp` 6 (4 zadania → `tasks`, 2 → `session`); serwery maszyn: 9 + 13 + 7 + 13 = 42. Suma 21 + 5 + 7 + 2 + 1 + 6 + 42 = 84.
 
-### Zestawienie zastąpienia narzędzi natywnych silnika
+### C.13 Zestawienie zastąpienia narzędzi natywnych silnika
 
-Ustalenie zlecenia o zastąpieniu wszystkich narzędzi natywnych: wszystkie narzędzia natywne silnika mają zostać zastąpione narzędziami Danaco (liczba narzędzi rośnie). Zestawienie dotyczy narzędzi, które da się zastąpić zwykłym narzędziem MCP; lista natywnych narzędzi wymaga potwierdzenia na odpowiedzi `tools/list` silnika (sekcja „Odchylenia i ograniczenia rozpoznania”, odchylenie o braku listy natywnych narzędzi silnika).
+Ustalenie 7: wszystkie narzędzia natywne silnika mają zostać zastąpione narzędziami Danaco (liczba narzędzi rośnie). Zestawienie dotyczy narzędzi, które da się zastąpić zwykłym narzędziem MCP; lista natywnych narzędzi wymaga potwierdzenia na odpowiedzi `tools/list` silnika (sekcja „Odchylenia i ograniczenia rozpoznania”, odchylenie o braku listy natywnych narzędzi silnika).
 
 | Narzędzie natywne silnika (nazwa robocza) | Zastąpienie w pakiecie `Danaco` | Uwagi |
 |---|---|---|
@@ -457,9 +457,9 @@ Ustalenie zlecenia o zastąpieniu wszystkich narzędzi natywnych: wszystkie narz
 
 ---
 
-## Zmienne środowiskowe
+## D. Zmienne środowiskowe
 
-### Konwencja
+### D.1 Konwencja
 
 Trzy formy tej samej zmiennej; żadna nie zawiera `DCC_`. Dozwolone są wyłącznie prefiksy `DANACO_CODE_CLI_` i `DANACO_`.
 
@@ -480,7 +480,7 @@ Zasady:
 7. **Znaczniki protokołu** `[DCC_*_AGENT]` podlegają tej samej konwencji (sekcja „Znaczniki protokołu `[DCC_*_AGENT]`”).
 8. **Zmienne wrażliwe.** Reguła blokowania zmiennych niosących poświadczenia (`TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `AUTH`) nie zmienia się; dopasowanie członów dotyczy wszystkich trzech form.
 
-### Tabela przykładów mapowania `DCC_*` → trzy formy
+### D.2 Tabela przykładów mapowania `DCC_*` → trzy formy
 
 Nazwy zmiennych pochodzą z rozpoznania kodu (`mcp_core`, `cache`, `mcp_guard`, `danaco-shell-mcp`, `web_http`, `tasks_store`, `background_agents`, `danaco-agents-mcp`). „—” oznacza brak aliasu (zmienna nie jest singletonem).
 
@@ -524,7 +524,7 @@ Uwagi do tabeli:
 - Zmienne `DANACO_SESSION`, `DANACO_ACCOUNT`, `DANACO_CONFIG_ROOT`, `DANACO_ASSIGNMENT`, `DANACO_CATALOG`, `DANACO_PROGRAMS_MODE`, `DANACO_WRITE_SCOPE` są już dziś w postaci aliasu (prefiks `DANACO_`); przebudowa dodaje im formę pełną i długą-skróconą bez usuwania aliasu.
 - `DANACO_CODE_CLI_SESSION_ID` jest dziś w postaci pełnej bez grupy `RUNTIME`; wyrównanie do układu grupa/podgrupa/nazwa wymaga zmiany zapisu u odbiorców (programy odczytujące identyfikator sesji, w tym `danaco-session-title` i `danaco-session-takeover`).
 
-### Znaczniki protokołu `[DCC_*_AGENT]`
+### D.3 Znaczniki protokołu `[DCC_*_AGENT]`
 
 Znaczniki wstrzykiwane przez hooki do kontekstu agenta (zaobserwowane: `[DCC_SESSION_AGENT]`, `[DCC_ACCESS_AGENT]`, `[DCC_GATE_AGENT]`, `[DCC_WORK_AGENT]`) mają tę samą trzyformową konwencję: grupa `PROTOCOL`, podgrupa `HOOK`, nazwa `<ZNACZNIK>_AGENT`. Znacznik jest singletonem, więc alias jest dozwolony.
 
@@ -537,13 +537,13 @@ Znaczniki wstrzykiwane przez hooki do kontekstu agenta (zaobserwowane: `[DCC_SES
 
 Zalecenie: hooki emitują formę **alias** (najkrótszą, czytelną w oknie klienta); parsery agentów i skille rozpoznają wszystkie trzy formy. Wcześniejsza forma `[DCC_…]` zostaje usunięta bez okresu zgodności (sekcja „Decyzje do podjęcia i ryzyka”, ryzyko braku okresu zgodności zmiennych). Znaczniki nie są zmiennymi środowiskowymi; reguła dotyczy wyłącznie zapisu.
 
-### Kontrola konwencji
+### D.4 Kontrola konwencji
 
 1. `core/tests/test_env_forms`: każda zmienna rejestru ma trzy formy zgodne z wyrażeniem `^DANACO_(CODE_CLI_)?[A-Z0-9]+(_[A-Z0-9]+)+$`; brak `DCC_`; aliasy unikalne i wyłącznie dla singletonów.
 2. Skan repozytorium (CI) odrzuca ciąg `DCC_` w kodzie, testach, dokumentach i konfiguracji.
 3. `mcp_environment` przepuszcza wszystkie trzy formy zmiennych sterujących programów.
 
-### Zmienne, których semantyka zmienia się wraz z przebudową
+### D.5 Zmienne, których semantyka zmienia się wraz z przebudową
 
 | Obecna zmienna | Zmiana |
 |---|---|
@@ -554,9 +554,9 @@ Zalecenie: hooki emitują formę **alias** (najkrótszą, czytelną w oknie klie
 
 ---
 
-## Otwarte kwestie i rekomendacje
+## E. Otwarte kwestie i rekomendacje
 
-### Prymitywy silnika — „do rozstrzygnięcia / droga przez silnik”
+### E.1 Prymitywy silnika — „do rozstrzygnięcia / droga przez silnik”
 
 Poniższe elementy **nie są zwykłymi narzędziami MCP**. Wynikają ze stanu wewnętrznego silnika (pętla agenta, interfejs użytkownika, tryb uprawnień, ładowanie schematów, wstrzykiwanie instrukcji). Zwykły serwer MCP, który jedynie odpowiada na `tools/call`, nie może ich zastąpić w pełnym zakresie. Ich zastąpienie wymaga drogi przez silnik (rozszerzenie lub konfiguracja silnika, hooki, mechanizmy protokołu MCP po stronie klienta). Nie wliczono ich do 98 narzędzi.
 
@@ -571,12 +571,12 @@ Poniższe elementy **nie są zwykłymi narzędziami MCP**. Wynikają ze stanu we
 
 Dodatkowo do rozstrzygnięcia: `ListMcpResources`/`ReadMcpResource` (odczyt zasobów `danaco://…` realizuje silnik) oraz `EnterWorktree`/`ExitWorktree` (częściowo pokryte parametrem `worktree` w `AgentStart`; brak odpowiednika dla sesji głównej).
 
-### Kategorie programów: `Programs3d`/`ProgramsAi` albo jedno `ProgramsCategory`
+### E.2 Kategorie programów: `Programs3d`/`ProgramsAi` albo jedno `ProgramsCategory`
 
 | Kryterium | Wariant osobnych narzędzi: osobne narzędzie na kategorię (`Programs3d`, `ProgramsAi`, …, 16 narzędzi) | Wariant jednego narzędzia: jedno `ProgramsCategory` z parametrem `category` |
 |---|---|---|
-| Liczba narzędzi | rośnie (zgodnie z ustaleniem zlecenia o zastąpieniu wszystkich narzędzi natywnych: więcej narzędzi, nie mniej) | maleje o 15 |
-| Odkrywalność (pierwszy etap ujawniania katalogu: opis kategorii widoczny jako opis narzędzia) | wysoka: opis każdej kategorii jest w `tools/list` | niższa: kategorie w jednym opisie lub w instrukcji serwera |
+| Liczba narzędzi | rośnie (zgodnie z ustaleniem 7: więcej narzędzi, nie mniej) | maleje o 15 |
+| Odkrywalność (etap 1 katalogu: opis kategorii widoczny jako opis narzędzia) | wysoka: opis każdej kategorii jest w `tools/list` | niższa: kategorie w jednym opisie lub w instrukcji serwera |
 | Limit opisów serwera (ryzyko limitu opisów serwera) | zużywa budżet (16 opisów do 160 znaków pierwszego zdania) | oszczędza budżet |
 | Zgodność z obecnym zachowaniem | pełna | zmiana kontraktu |
 | Dynamika katalogu | narzędzia generowane przy starcie; kontrola unikalności nazw (sekcja „Gwarancja globalnej unikalności”) | brak generowania; walidacja wartości `category` |
@@ -590,7 +590,7 @@ Dodatkowo do rozstrzygnięcia: `ListMcpResources`/`ReadMcpResource` (odczyt zaso
 
 Wariant jednego narzędzia pozostaje rozwiązaniem awaryjnym, jeśli łączny budżet opisów (ryzyko limitu opisów serwera) okaże się niewystarczający — wówczas `ProgramsCategory` zastępuje 16 narzędzi, a lista kategorii trafia do instrukcji serwera.
 
-### Decyzje do podjęcia i ryzyka
+### E.3 Decyzje do podjęcia i ryzyka
 
 **Decyzje do podjęcia przez Danaco Official**
 
@@ -603,7 +603,7 @@ Wariant jednego narzędzia pozostaje rozwiązaniem awaryjnym, jeśli łączny bu
 | Dostawca i polityka SearchWeb | Dostawca i polityka `SearchWeb` | wskazać dostawcę, zakres danych wychodzących i koszty przed implementacją |
 | Miejsce wykonania PowerShell | Miejsce wykonania `PowerShell` (host serwera, maszyna `windows`, klient desktop) | rozstrzygnąć przed implementacją (ryzyko: PowerShell na hoście Linux) |
 | Miejsce repozytorium monorepo | Miejsce repozytorium monorepo (obecny katalog `agents/danaco-mcp` w repozytorium programów czy odrębne repozytorium) | odrębny korzeń zachowujący historię; do uzgodnienia |
-| Okres zgodności nazw | Okres zgodności nazw (`danaco-*` równolegle z `Danaco`) | brak okresu zgodności dla zmiennych (ustalenie zlecenia o braku okresu zgodności zmiennych); dla narzędzi — jednorazowe przełączenie z regułami przemianowania |
+| Okres zgodności nazw | Okres zgodności nazw (`danaco-*` równolegle z `Danaco`) | brak okresu zgodności dla zmiennych (ustalenie 6); dla narzędzi — jednorazowe przełączenie z regułami przemianowania |
 
 **Ryzyka**
 
@@ -627,16 +627,16 @@ Wariant jednego narzędzia pozostaje rozwiązaniem awaryjnym, jeśli łączny bu
 | Przepisanie testów kontraktowych | Przepisanie testów kontraktowych (`test_readme_contract`, `tools_list_snapshot`, `test_byte_identity`, `test_builtin_tool_names`) | utrata gwarancji niezmienności | przepisać wokół serwera zagregowanego; zachować porównanie bajtowe dla nazw po zbudowaniu |
 | Zmienne CLAUDE_CODE_ poza konwencją | Zmienne `CLAUDE_CODE_*` poza konwencją | niejednolity zbiór zmiennych | wyodrębnić w rejestrze jako „narzucone przez silnik”; nie mapować |
 
-### Zalecana kolejność wdrożenia
+### E.4 Zalecana kolejność wdrożenia
 
-1. **Przygotowanie.** Wydzielenie `core/` bez zmiany zachowania; manifesty programów; `build/naming_check.py`; rejestr zmiennych z trzema formami.
-2. **Agregacja bez nowych funkcji.** Serwer `Danaco` z 84 narzędziami pod nowymi nazwami; migracja hooków, reguł i uprawnień; wyłączenie dziesięciu dawnych rejestracji.
-3. **Shell.** Reguła 3 s w `Bash`, `Jobs`, `Monitor`; powiązanie procesów z zadaniami (`taskId`).
-4. **Nadzór.** Kontrakt zdarzeń podglądu (sekcja „Kryterium nadzoru w oknie klienta i oznaczenia podglądu”), zdarzenia `change` z diffem z `Write`/`Edit`/`NotebookEdit`, zdarzenia `search` z `SearchContent`/`SearchFile`; `GitStatus`, `GitDiff`, `GitLog`, `GitShow`.
-5. **Nowe narzędzia.** `SearchWeb`, `Lsp`, `SearchCode`, `CronCreate`/`CronList`/`CronDelete`, `PowerShell`.
-6. **Faza zapisu w Git i prymitywy silnika.** `GitCommit`, `GitBranch`; rozstrzygnięcia z sekcji „Prymitywy silnika — do rozstrzygnięcia / droga przez silnik”.
+1. **F0 — przygotowanie.** Wydzielenie `core/` bez zmiany zachowania; manifesty programów; `build/naming_check.py`; rejestr zmiennych z trzema formami.
+2. **F1 — agregacja bez nowych funkcji.** Serwer `Danaco` z 84 narzędziami pod nowymi nazwami; migracja hooków, reguł i uprawnień; wyłączenie dziesięciu dawnych rejestracji.
+3. **F2 — Shell.** Reguła 3 s w `Bash`, `Jobs`, `Monitor`; powiązanie procesów z zadaniami (`taskId`).
+4. **F3 — nadzór.** Kontrakt zdarzeń podglądu (sekcja „Kryterium nadzoru w oknie klienta i oznaczenia podglądu”), zdarzenia `change` z diffem z `Write`/`Edit`/`NotebookEdit`, zdarzenia `search` z `SearchContent`/`SearchFile`; `GitStatus`, `GitDiff`, `GitLog`, `GitShow`.
+5. **F4 — nowe narzędzia.** `SearchWeb`, `Lsp`, `SearchCode`, `CronCreate`/`CronList`/`CronDelete`, `PowerShell`.
+6. **F5 — faza 2.** `GitCommit`, `GitBranch`; rozstrzygnięcia z sekcji „Prymitywy silnika — do rozstrzygnięcia / droga przez silnik”.
 
-### Kryteria odbioru dokumentu po zatwierdzeniu
+### E.5 Kryteria odbioru dokumentu po zatwierdzeniu
 
 1. Test `test_naming` przechodzi dla manifestów wszystkich 11 programów (98 nazw, brak kolizji).
 2. `tools/list` serwera `Danaco` zawiera dokładnie nazwy z tabel programów w sekcji „Pełna mapa narzędzi” (przy katalogu z 16 kategoriami).

@@ -276,7 +276,7 @@ class OutputBudgetTests(base.FilesCase):
         self.assertRegex(text.split("\n")[-1], r"^…\[\+\d+L, cursor=\S+\]$")
 
     def test_glob_lines_column_reads_only_the_shown_page_not_every_match(self):
-        """Przy kolumnie lines odczyt plików (liczenie wierszy) następuje tylko dla wpisów renderowanej strony, nie dla wszystkich dopasowań."""
+        """WYD-2: przy kolumnie lines odczyt plików (liczenie wierszy) następuje tylko dla wpisów renderowanej strony, nie dla wszystkich dopasowań."""
         for index in range(200):
             self.put(f"many/f-{index:04d}.txt", "a\nb\nc\n")
         calls: list[str] = []
@@ -289,7 +289,7 @@ class OutputBudgetTests(base.FilesCase):
         self.assertLess(len(calls), 200)
 
     def test_glob_lines_column_renders_only_the_budget_page_without_limit(self):
-        """Bez pola limit (domyślnie 1000) odczyt plików obejmuje tylko wiersze mieszczące się w budżecie strony, nie całe okno limitu."""
+        """WYD-1: bez pola limit (domyślnie 1000) odczyt plików obejmuje tylko wiersze mieszczące się w budżecie strony, nie całe okno limitu."""
         for index in range(400):
             self.put(f"many/file-with-a-fairly-long-name-{index:04d}.txt", "a\nb\n")
         calls: list[str] = []
@@ -302,7 +302,7 @@ class OutputBudgetTests(base.FilesCase):
         self.assertLessEqual(len(calls), len(rows) + 1)
 
     def test_glob_columns_second_cursor_page_renders_rows_and_reads_only_its_page(self):
-        """Druga strona kursora z columns odtwarza render z migawki — wiersze z kolumnami, odczyt tylko dla pokazanych wpisów."""
+        """WYD-2: druga strona kursora z columns odtwarza render z migawki — wiersze z kolumnami, odczyt tylko dla pokazanych wpisów."""
         for index in range(30):
             self.put(f"many/f-{index:02d}.txt", "a\nb\nc\n")
         first = self.ok("SearchFile", {"pattern": "many/*.txt", "path": str(self.work), "columns": ["size", "lines"], "limit": 4, "sort": "name"})

@@ -88,7 +88,7 @@ class ContractTests(ServerCase):
         self.assertEqual(sorted(self.tools()), ["TaskCreate", "TaskGet", "TaskList", "TaskUpdate"])
 
     def test_input_names_match_builtin_task_tools(self):
-        """Decyzja o zachowaniu pól wejścia narzędzi wbudowanych: pola wejścia wbudowanych TaskCreate/TaskGet/TaskUpdate zachowane w schematach."""
+        """D-11: pola wejścia wbudowanych TaskCreate/TaskGet/TaskUpdate zachowane w schematach."""
         tools = self.tools()
         create = set(tools["TaskCreate"]["inputSchema"]["properties"])
         update = set(tools["TaskUpdate"]["inputSchema"]["properties"])

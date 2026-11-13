@@ -228,7 +228,7 @@ class JsonSelectTests(unittest.TestCase):
         self.assertEqual(web_render.json_select(data, '["a.b"][*]'), [10, 20, 30])
 
     def test_literal_star_in_key_stays_scalar(self):
-        """Poprawka wieloznacznika: dosłowna gwiazdka w kluczu nie jest wieloznacznikiem [*] — wynik jest skalarem, nie listą."""
+        """POPR-3: dosłowna gwiazdka w kluczu nie jest wieloznacznikiem [*] — wynik jest skalarem, nie listą."""
         self.assertEqual(web_render.json_select({"a*b": 42}, '["a*b"]'), 42)
         self.assertEqual(web_render.json_select({"a*b": 42}, "a*b"), 42)
         self.assertEqual(web_render.json_select({"x": [1, 2]}, "x[*]"), [1, 2])

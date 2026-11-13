@@ -1,8 +1,8 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Testy bloków `resource_link` w wyniku narzędzia: odnośniki rdzenia (nadwyżka, `save_to`), `ToolResult.links`, serwery krotkowe,
+"""Testy bloków `resource_link` w wyniku narzędzia (PW-03): odnośniki rdzenia (nadwyżka, `save_to`), `ToolResult.links`, serwery krotkowe,
 zmienne `DANACO_TOOLS_CORE_RESULT_LINKS` i `DANACO_TOOLS_CORE_RESULT_LINKS_MAX`, kolejność bloków oraz zasada adresów `danaco://`.
 
-Adresy `danaco://` są emitowane tylko do zasobów zarejestrowanych w procesie (`mcp_resources.is_registered`); moduł zasobów
+Adresy `danaco://` są emitowane tylko do zasobów zarejestrowanych w procesie (`mcp_resources.is_registered`); moduł zasobów (PW-04)
 nie jest częścią tego testu, więc rejestr zastępuje moduł próbny wstawiony do `sys.modules`.
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ OVERFLOW_PATH = re.compile(r"plik=(\S+?)\]")
 
 
 def served(*prefixes: str):
-    """Moduł rejestru zasobów obsługujący adresy z podanymi przedrostkami (zamiast modułu `mcp_resources`)."""
+    """Moduł rejestru zasobów obsługujący adresy z podanymi przedrostkami (zamiast `mcp_resources` z PW-04)."""
     return mock.patch.dict(sys.modules, {"mcp_resources": types.SimpleNamespace(is_registered=lambda uri: uri.startswith(prefixes))})
 
 

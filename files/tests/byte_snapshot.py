@@ -1,5 +1,5 @@
 # Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-"""Zrzut wyników narzędzi programu Files do porównania bajt w bajt ze zrzutami źródłowego serwera plików.
+"""Zrzut wyników narzędzi programu Files do porównania bajt w bajt ze zrzutami źródłowego serwera plików (PW-01).
 
 Serwer startuje jak w produkcji (`env -i`, `/usr/bin/python3 -I`, punkt wejścia serwera zagregowanego) w ustalonym środowisku próbnym.
 Dla przypadku zapisywany jest pierwszy blok `text` odpowiedzi (`<narzędzie>-<nr>.txt`) oraz `isError` i typy bloków `content`

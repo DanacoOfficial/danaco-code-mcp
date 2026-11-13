@@ -119,7 +119,7 @@ def _progress_message(host: str, received: int, total: int | None) -> str:
 
 
 class _Progress:
-    """Powiadomienia postępu jednego pobrania: bajty po przekroczeniu progu i ponowienia; wartość `progress` rośnie."""
+    """Powiadomienia postępu jednego pobrania (PW-01): bajty po przekroczeniu progu i ponowienia; wartość `progress` rośnie."""
 
     def __init__(self, url: str) -> None:
         self.host = urllib.parse.urlsplit(url.strip()).hostname or "host"

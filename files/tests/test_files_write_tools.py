@@ -1199,7 +1199,7 @@ class SchemaContract(contract.ContractMixin, Base):
         self.assertLessEqual({"file_path", "old_string", "new_string", "replace_all"}, set(tools["Edit"]))
 
     def test_notebook_field_names_differ_from_builtin_by_design(self):
-        """Decyzja o polach NotebookEdit: file_path, source, action (wyjątek od decyzji o zachowaniu pól wejścia narzędzi wbudowanych)."""
+        """Decyzja T-1 pkt 6: pola NotebookEdit to file_path, source, action (wyjątek od D-11)."""
         properties = {tool.name: tool.definition()["inputSchema"] for tool in fw.build_tools()}["NotebookEdit"]
         self.assertLessEqual({"file_path", "action", "source", "cell_id", "cell_type"}, set(properties["properties"]))
         self.assertEqual(properties["required"], ["file_path", "action"])
