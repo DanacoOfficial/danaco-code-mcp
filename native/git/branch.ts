@@ -10,6 +10,8 @@ import { COMMON, INTENDED, PLAN, REPO, alarm, capped, finish, flag, isQuiet, isV
 import type { Input } from "./common.ts";
 import { createCheckpoint } from "./checkpoint.ts";
 import { isProtectedBranch } from "./policy.ts";
+import { deleteRefs, listRefs } from "./refs.ts";
+import type { RefEntry } from "./refs.ts";
 import { Git } from "./runner.ts";
 import { changedPaths } from "./status.ts";
 
@@ -23,6 +25,11 @@ interface BranchEntry {
   subject: string;
   merged: boolean;
   protected: boolean;
+}
+
+interface PurgePlan {
+  root: string;
+  entries: Array<{ ref: string; name: string; hash: string }>;
 }
 
 interface DeletePlan {
@@ -44,8 +51,7 @@ async function mergedBranches(git: Git, root: string): Promise<Set<string>> {
 }
 
 async function listBranches(git: Git, root: string): Promise<BranchEntry[]> {
-  const merged = await mergedBranches(git, root);
-  const output = await git.run(root, ["for-each-ref", "--format=" + BRANCH_FORMAT, "refs/heads"]);
+  const [merged, output] = await Promise.all([mergedBranches(git, root), git.run(root, ["for-each-ref", "--format=" + BRANCH_FORMAT, "refs/heads"])]);
   return output.split("\n").filter((line) => line !== "").map((line) => {
     const [head = "", name = "", hash = "", upstream = "", track = "", date = "", subject = ""] = line.split("\x1f");
     return { name, current: head === "*", hash, upstream, track, date, subject, merged: merged.has(name), protected: isProtectedBranch(name, git.settings) };
@@ -79,16 +85,20 @@ async function runList(input: Input, context: ToolContext): Promise<ToolResult> 
   return finish(input, lines.join("\n"), { root, current: entries.find((entry) => entry.current)?.name ?? "", branches: entries, protected_patterns: git.settings.protectedBranches });
 }
 
+/** Pełny skrót rewizji początkowej: pole `start_point` albo HEAD; pusty napis w repozytorium bez rewizji. */
+async function startCommit(git: Git, root: string, start: string): Promise<string> {
+  return start === "" ? git.head(root) : git.commitOf(root, start, "start_point");
+}
+
 async function runCreate(input: Input, context: ToolContext): Promise<ToolResult> {
   const git = new Git(context);
   const root = await git.resolve(input["repo"], "write");
-  const name = await git.branchName(root, text(input, "name"));
-  const start = text(input, "start_point");
-  const base = start === "" ? [] : [await git.commitOf(root, start, "start_point")];
+  const [name, base, previous] = await Promise.all([git.branchName(root, text(input, "name")), startCommit(git, root, text(input, "start_point")), git.headBranch(root)]);
   const switchTo = flag(input, "switch");
-  await git.run(root, switchTo ? ["switch", "-c", name, ...base] : ["branch", name, ...base], { mode: "write" });
-  const hash = (await git.run(root, ["rev-parse", "--short", "--verify", "--quiet", "refs/heads/" + name], { allowFailure: true })).trim();
-  const current = await git.headBranch(root);
+  const origin = base === "" ? [] : [base];
+  await git.run(root, switchTo ? ["switch", "-c", name, ...origin] : ["branch", name, ...origin], { mode: "write" });
+  const hash = base.slice(0, 7);
+  const current = switchTo ? name : previous;
   context.audit({ event: "branch_create", name });
   return finish(input, "utworzono " + name + (hash === "" ? "" : " z " + hash) + (switchTo ? " | bieżąca: " + current : ""), { root, action: "create", name, hash, current });
 }
@@ -139,10 +149,10 @@ async function existingBranch(git: Git, root: string, value: string): Promise<{ 
 
 async function previewDelete(input: Input, git: Git, root: string): Promise<ToolResult> {
   const { name, hash } = await existingBranch(git, root, text(input, "name"));
-  if ((await git.headBranch(root)) === name) throw new ToolError("invalid_argument", "Nie można usunąć gałęzi bieżącej.", "Przełącz gałąź: GitBranch action=switch.");
-  const merged = (await mergedBranches(git, root)).has(name);
+  const [current, mergedNames, found] = await Promise.all([git.headBranch(root), mergedBranches(git, root), references(git, root, name)]);
+  if (current === name) throw new ToolError("invalid_argument", "Nie można usunąć gałęzi bieżącej.", "Przełącz gałąź: GitBranch action=switch.");
+  const merged = mergedNames.has(name);
   const ahead = merged ? 0 : Number((await git.run(root, ["rev-list", "--count", "HEAD.." + hash], { allowFailure: true })).trim() || 0);
-  const found = await references(git, root, name);
   const payload: DeletePlan = { root, name, hash, merged };
   const summary = "usunięcie gałęzi " + name + " (" + hash.slice(0, 7) + ")";
   const plan = openSafety(git.context).plans.create({ tool: TOOL, kind: "branch_delete", summary, files: [], payload });
@@ -219,6 +229,46 @@ async function runWorktreeList(input: Input, context: ToolContext): Promise<Tool
   return finish(input, lines.join("\n"), { root, worktrees });
 }
 
+function trashLine(entry: RefEntry): string {
+  return entry.name + " " + entry.hash.slice(0, 7) + " " + entry.date.slice(0, 10) + " " + entry.subject;
+}
+
+async function runTrashList(input: Input, context: ToolContext): Promise<ToolResult> {
+  const git = new Git(context);
+  const root = await git.resolve(input["repo"]);
+  const entries = await listRefs(git, root, TRASH_PREFIX);
+  const lines = entries.length === 0 ? ["kosz odwołań jest pusty"] : [...entries.map(trashLine), "przywrócenie gałęzi: GitBranch action=create name=<nazwa> start_point=<skrót>"];
+  return finish(input, (isQuiet(input) ? lines.slice(0, Math.max(entries.length, 1)) : lines).join("\n"), { root, count: entries.length, trash: entries.map((entry) => ({ name: entry.name, hash: entry.hash, date: entry.date, subject: entry.subject })) });
+}
+
+async function previewPurge(input: Input, context: ToolContext, git: Git): Promise<ToolResult> {
+  const root = await git.resolve(input["repo"], "write");
+  const all = await listRefs(git, root, TRASH_PREFIX);
+  const names = list(input, "names");
+  const missing = names.filter((name) => !all.some((entry) => entry.name === name));
+  if (missing.length > 0) throw new ToolError("not_found", "Nie ma w koszu odwołań: " + missing.join(", ") + ".", "Wykaz: GitBranch action=trash_list.");
+  const targets = names.length === 0 ? all : all.filter((entry) => names.includes(entry.name));
+  if (targets.length === 0) return finish(input, "bez zmian: kosz odwołań jest pusty", { root, purged: 0 });
+  const payload: PurgePlan = { root, entries: targets.map((entry) => ({ ref: entry.ref, name: entry.name, hash: entry.hash })) };
+  const summary = "opróżnienie kosza odwołań: " + String(targets.length) + ", pozostaje " + String(all.length - targets.length);
+  const plan = openSafety(context).plans.create({ tool: TOOL, kind: "trash_purge", summary, files: [], payload });
+  const lines = [plan.id + " " + summary + " (usunięcia nie da się cofnąć narzędziem)", "wykonanie: GitBranch action=trash_purge plan_id=" + plan.id, ...capped(targets.map((entry) => "  " + trashLine(entry)), SHOWN_FILES)];
+  return finish(input, lines.join("\n"), { root, plan_id: plan.id, names: targets.map((entry) => entry.name), remaining: all.length - targets.length });
+}
+
+async function runTrashPurge(input: Input, context: ToolContext): Promise<ToolResult> {
+  const git = new Git(context);
+  if (text(input, "plan_id") === "") return previewPurge(input, context, git);
+  const plan = openSafety(context).plans.redeem<PurgePlan>(text(input, "plan_id"), TOOL).payload;
+  const root = await git.resolve(plan.root, "write");
+  const decision = await context.permission({ tool: TOOL, sideEffects: "write", input, target: plan.entries.map((entry) => entry.name).join(", ") });
+  if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na opróżnienie kosza odwołań.");
+  if (!(await deleteRefs(git, root, plan.entries))) throw new ToolError("plan_stale", "Kosz odwołań zmienił się po podglądzie; nic nie usunięto.", "Powtórz podgląd: GitBranch action=trash_purge.");
+  context.audit({ event: "trash_purge", count: plan.entries.length });
+  const shown = plan.entries.map((entry) => entry.name + " " + entry.hash.slice(0, 7));
+  return finish(input, "usunięto z kosza odwołań: " + String(shown.length) + " (" + capped(shown, SHOWN_FILES).join(", ") + ")", { root, action: "trash_purge", purged: plan.entries });
+}
+
 const NAME = { type: "string" as const, minLength: 1, maxLength: 200, description: "Nazwa gałęzi. Domyślnie brak." };
 const START_POINT = { type: "string" as const, description: "Rewizja początkowa nowej gałęzi. Domyślnie HEAD." };
 
@@ -261,8 +311,14 @@ const gitBranch = defineCommandTool({
       run: runWorktreeAdd,
     },
     worktree_list: { description: "wykaz drzew roboczych", sideEffects: "read", run: runWorktreeList },
+    trash_list: { description: "wykaz kosza odwołań: kopie usuniętych gałęzi i wpisów schowka", sideEffects: "read", run: runTrashList },
+    trash_purge: {
+      description: "usuwa pozycje kosza odwołań: bez plan_id podgląd, z plan_id wykonanie",
+      properties: { names: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 200, description: "Nazwy pozycji kosza do usunięcia. Domyślnie wszystkie." }, ...PLAN },
+      run: runTrashPurge,
+    },
   },
 });
 
-export { gitBranch, listBranches };
+export { gitBranch, listBranches, TRASH_PREFIX };
 export type { BranchEntry };

@@ -2,11 +2,12 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { join } from "node:path";
 import { ToolError, defineTool } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
-import { COMMON, FIELDS, PATHS, REPO, finish, flag, integer, isQuiet, isVerbose, list, signed, text } from "./common.ts";
+import { COMMON, PATHS, REPO, finish, flag, integer, isQuiet, isVerbose, list, signed, text } from "./common.ts";
 import type { Input } from "./common.ts";
-import { saveDiff } from "./diff.ts";
+import { newSide, saveDiff, singlePath, symbolRange } from "./diff.ts";
 import { buildPatch, fileData, renderFiles, splitPatch } from "./patch.ts";
 import type { PatchFile } from "./patch.ts";
 import { DIFF_FLAGS, Git } from "./runner.ts";
@@ -40,6 +41,7 @@ const SHOW_FORMAT = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1f%D%x1e";
 const EMPTY_HISTORY = "does not have any commits yet";
 const SIGNATURE = /^(signed-off-by|co-authored-by):/i;
 const FILE_LINES_DEFAULT = 200;
+const UNKNOWN_REVISION = /bad revision|unknown revision|bad object|ambiguous argument|expected commit type/;
 
 function numstatLines(body: string): PatchFile[] {
   const files: PatchFile[] = [];
@@ -90,6 +92,15 @@ function logFilters(input: Input): string[] {
   return args;
 }
 
+/** Opcje `git log -L` śledzące historię wierszy elementu strukturalnego; granice pochodzą z pliku w rewizji końcowej zakresu. */
+async function symbolTrace(git: Git, root: string, input: Input, paths: readonly string[], range: string): Promise<string[]> {
+  const path = singlePath(paths, "symbol");
+  if (flag(input, "follow") || flag(input, "stat")) throw new ToolError("invalid_argument", "Pole symbol wyklucza pola follow i stat.");
+  const tip = await git.commitOf(root, range.split(/\.{2,3}/).pop() || "HEAD", "range");
+  const found = symbolRange(join(root, path), await newSide(git, root, path, false, tip), text(input, "symbol"));
+  return ["-s", "-L" + String(found.line) + "," + String(found.endLine) + ":" + path];
+}
+
 /** Czyta stronę historii; repozytorium bez rewizji daje pusty wykaz. */
 async function readLog(git: Git, root: string, input: Input, count: number, skip: number): Promise<LogEntry[]> {
   const paths = git.relativePaths(root, list(input, "paths"));
@@ -97,9 +108,11 @@ async function readLog(git: Git, root: string, input: Input, count: number, skip
   if (follow && (paths.length !== 1 || paths[0] === ".")) throw new ToolError("invalid_argument", "Pole follow wymaga dokładnie jednego pliku w polu paths.");
   const range = text(input, "range");
   const args = ["log", "--format=" + LOG_FORMAT, "--extended-regexp", "--max-count=" + String(count), "--skip=" + String(skip), ...logFilters(input)];
-  if (flag(input, "stat")) args.push("--numstat");
+  const symbol = text(input, "symbol");
+  if (symbol !== "") args.push(...(await symbolTrace(git, root, input, paths, range)));
+  else if (flag(input, "stat")) args.push("--numstat");
   if (follow) args.push("--follow");
-  args.push("--end-of-options", ...(range === "" ? [] : [git.revision(range, "range")]), "--", ...(follow ? paths : git.specs(paths)));
+  args.push("--end-of-options", ...(range === "" ? [] : [git.revision(range, "range")]), "--", ...(symbol !== "" ? [] : follow ? paths : git.specs(paths)));
   const done = await git.exec(root, args);
   if (done.code !== 0 && !done.stderr.includes(EMPTY_HISTORY)) throw new ToolError("git_failed", done.stderr.trim().slice(0, 400));
   return done.code === 0 ? parseLog(done.stdout) : [];
@@ -124,7 +137,7 @@ async function runLog(input: Input, context: ToolContext): Promise<ToolResult> {
 const gitLog = defineTool<Input>({
   name: "GitLog",
   description:
-    "Zwraca historię rewizji w wierszach „skrót data temat (autor)” z filtrami: zakres, ścieżki, autor, daty, fragment komunikatu, treść zmiany (pickaxe, regex) i śledzenie zmian nazwy pliku. Pole stat dodaje liczbę plików i wierszy każdej rewizji, group_by zwraca liczniki zamiast listy; max_count i skip stronicują wynik. Treść zmian pokazują GitShow i GitDiff.",
+    "Zwraca historię rewizji w wierszach „skrót data temat (autor)” z filtrami: zakres, ścieżki, autor, daty, fragment komunikatu, treść zmiany (pickaxe, regex), śledzenie zmian nazwy pliku i historia jednego elementu kodu (symbol). Pole stat dodaje liczbę plików i wierszy każdej rewizji, group_by zwraca liczniki zamiast listy; max_count i skip stronicują wynik. Treść zmian pokazują GitShow i GitDiff.",
   sideEffects: "read",
   annotations: { readOnlyHint: true },
   inputSchema: {
@@ -140,12 +153,12 @@ const gitLog = defineTool<Input>({
       pickaxe: { type: "string", description: "Rewizje zmieniające liczbę wystąpień podanego napisu w treści plików. Domyślnie brak." },
       regex: { type: "string", description: "Rewizje, których zmienione wiersze pasują do wyrażenia regularnego. Domyślnie brak." },
       follow: { type: "boolean", description: "Śledzi historię jednego pliku przez zmiany nazwy. Domyślnie false." },
+      symbol: { type: "string", description: "Nazwa albo ścieżka elementu (funkcja, klasa, klucz): historia rewizji zmieniających jego wiersze; wymaga jednego pliku w paths, wyklucza follow i stat. Domyślnie brak." },
       stat: { type: "boolean", description: "Dodaje liczbę plików i wierszy każdej rewizji. Domyślnie false." },
       group_by: { type: "string", enum: ["type", "author", "day"], description: "Liczniki zamiast listy: type (typ Conventional Commits), author albo day. Domyślnie brak." },
       max_count: { type: "integer", minimum: 1, maximum: 500, description: "Liczba rewizji. Domyślnie 30." },
       skip: { type: "integer", minimum: 0, maximum: 1000000, description: "Liczba pomijanych rewizji (strona). Domyślnie 0." },
       ...COMMON,
-      ...FIELDS,
     },
     additionalProperties: false,
   },
@@ -165,11 +178,18 @@ function metaLines(meta: Meta, input: Input): string[] {
   return body === "" ? [first, meta.subject] : [first, meta.subject, body];
 }
 
+/** Błąd polecenia `git show`: nazwa nieznana i obiekt inny niż rewizja to błąd pola `rev`, pozostałe to błąd git. */
+function showFailure(rev: string, stderr: string): ToolError {
+  if (UNKNOWN_REVISION.test(stderr)) return new ToolError("invalid_argument", "Pole rev nie wskazuje rewizji: " + JSON.stringify(rev) + ".");
+  return new ToolError("git_failed", stderr.trim().slice(0, 400));
+}
+
 async function showRevision(git: Git, root: string, rev: string, paths: string[], input: Input, suffix: string): Promise<{ body: string; data: Record<string, unknown> }> {
-  const commit = await git.commitOf(root, rev);
   const statOnly = flag(input, "stat");
   const shape = statOnly ? ["--numstat"] : ["-U" + String(integer(input, "context", 3))];
-  const output = await git.run(root, ["show", ...DIFF_FLAGS, "-M", "--format=" + SHOW_FORMAT, ...shape, commit, "--", ...git.specs(paths)]);
+  const done = await git.exec(root, ["show", ...DIFF_FLAGS, "-M", "--format=" + SHOW_FORMAT, ...shape, "--end-of-options", git.revision(rev) + "^{commit}", "--", ...git.specs(paths)]);
+  if (done.code !== 0) throw showFailure(rev, done.stderr);
+  const output = done.stdout;
   const cut = output.indexOf("\x1e");
   const meta = parseMeta(output.slice(0, Math.max(cut, 0)));
   const all = statOnly ? numstatLines(output.slice(cut + 1)) : splitPatch(output.slice(cut + 1).replace(/^\n+/, ""));
@@ -232,7 +252,6 @@ const gitShow = defineTool<Input>({
       stat: { type: "boolean", description: "Tylko zestawienie zmian zamiast fragmentów. Domyślnie false." },
       context: { type: "integer", minimum: 0, maximum: 100, description: "Liczba wierszy kontekstu. Domyślnie 3." },
       ...COMMON,
-      ...FIELDS,
     },
     additionalProperties: false,
   },
