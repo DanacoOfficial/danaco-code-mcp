@@ -2,7 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { isAbsolute, relative, sep } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { matchesAny } from "./common.ts";
 
 interface FileCoverage {
@@ -62,8 +63,20 @@ function parseLcov(text: string, dir: string): FileCoverage[] {
   return [...files.values()];
 }
 
-/** Czyta profil `go test -coverprofile`; bloki powtórzone między pakietami liczone są raz. */
+/** Ścieżka modułu Go z pliku `go.mod` katalogu projektu zakończona ukośnikiem albo pusty napis. */
+function goModulePrefix(dir: string): string {
+  const path = join(dir, "go.mod");
+  const name = existsSync(path) ? /^module\s+(\S+)/m.exec(readFileSync(path, "utf8"))?.[1] : undefined;
+  return name === undefined ? "" : name + "/";
+}
+
+/**
+ * Czyta profil `go test -coverprofile`; bloki powtórzone między pakietami liczone są raz, a ścieżki
+ * importu są sprowadzane do ścieżek względem katalogu projektu.
+ */
 function parseGoProfile(text: string, dir: string): FileCoverage[] {
+  const prefix = goModulePrefix(dir);
+  const local = (file: string): string => (prefix !== "" && file.startsWith(prefix) ? file.slice(prefix.length) : normalizeFile(file, dir));
   const blocks = new Map<string, { file: string; statements: number; count: number }>();
   for (const line of text.split("\n")) {
     const match = /^(.+):(\d+\.\d+,\d+\.\d+) (\d+) (\d+)$/.exec(line.trim());
@@ -71,7 +84,7 @@ function parseGoProfile(text: string, dir: string): FileCoverage[] {
     const key = (match[1] as string) + ":" + (match[2] as string);
     const known = blocks.get(key);
     const count = Number(match[4]);
-    if (known === undefined) blocks.set(key, { file: normalizeFile(match[1] as string, dir), statements: Number(match[3]), count });
+    if (known === undefined) blocks.set(key, { file: local(match[1] as string), statements: Number(match[3]), count });
     else known.count = Math.max(known.count, count);
   }
   const files = new Map<string, FileCoverage>();

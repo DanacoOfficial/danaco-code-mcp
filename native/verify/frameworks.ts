@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { EnvSource } from "../core/index.ts";
 import { commandLineArgv, findProgram, readJson } from "./common.ts";
@@ -46,6 +46,8 @@ interface TestPlan {
   /** Plik raportu pokrycia, który powstanie po przebiegu. */
   coverageFile: string | null;
   notes: string[];
+  /** Zmienne środowiska procesu testów; kierują pliki robocze frameworka do katalogu sesji. */
+  env?: Record<string, string>;
 }
 
 interface PackageManifest {
@@ -85,7 +87,17 @@ function nodeFrameworks(dir: string): FrameworkId[] {
   if ("vitest" in packages || hasAny(dir, ["vitest.config.ts", "vitest.config.js", "vitest.config.mts"])) found.push("vitest");
   if ("jest" in packages || manifest?.jest !== undefined || hasAny(dir, ["jest.config.js", "jest.config.ts", "jest.config.mjs", "jest.config.cjs"])) found.push("jest");
   if (found.length === 0 && script !== "" && !/no test specified/.test(script)) found.push("npm");
+  if (found.length === 0 && hasScriptTests(dir)) found.push("bun");
   return found;
+}
+
+/** Pliki testów JavaScript albo TypeScript w katalogu projektu i w zwyczajowych podkatalogach. */
+function hasScriptTests(dir: string): boolean {
+  for (const folder of [".", "test", "tests", "__tests__", "src"]) {
+    const path = join(dir, folder);
+    if (existsSync(path) && statSync(path).isDirectory() && readdirSync(path).some((name) => /\.(?:test|spec)\.[cm]?[jt]sx?$/.test(name))) return true;
+  }
+  return false;
 }
 
 function hasPythonTests(dir: string): boolean {
@@ -132,8 +144,9 @@ function vitestPlan(request: PlanRequest): TestPlan {
 function jestPlan(request: PlanRequest): TestPlan {
   const program = findProgram(request.env, "jest", request.dir) ?? "jest";
   const argv = [program, ...(request.only.length > 0 ? filesOf(request.only) : request.targets), "--json", "--outputFile=" + request.report];
-  if (request.only.length > 0) argv.push("-t", namesPattern(request.only));
-  else if (request.filter !== null) argv.push("-t", request.filter);
+  const named = request.only.filter((item) => item.name !== JEST_FILE);
+  if (named.length > 0) argv.push("-t", namesPattern(named));
+  else if (request.only.length === 0 && request.filter !== null) argv.push("-t", request.filter);
   if (request.bail) argv.push("--bail");
   if (request.coverage !== null) argv.push("--coverage", "--coverageReporters=lcov", "--coverageDirectory=" + request.coverage);
   return { framework: "jest", argv, report: request.report, coverageFile: request.coverage === null ? null : join(request.coverage, "lcov.info"), notes: [] };
@@ -145,8 +158,9 @@ function pytestPlan(request: PlanRequest): TestPlan {
   const argv = [...base, "-q", "--junitxml=" + request.report, "-o", "junit_family=xunit2", ...targets];
   if (request.only.length === 0 && request.filter !== null) argv.push("-k", request.filter);
   if (request.bail) argv.push("-x");
-  if (request.coverage !== null) argv.push("--cov=.", "--cov-report=lcov:" + request.coverage);
-  return { framework: "pytest", argv, report: request.report, coverageFile: request.coverage, notes: [] };
+  if (request.coverage === null) return { framework: "pytest", argv, report: request.report, coverageFile: null, notes: [] };
+  argv.push("--cov=.", "--cov-report=lcov:" + request.coverage);
+  return { framework: "pytest", argv, report: request.report, coverageFile: request.coverage, notes: [], env: { COVERAGE_FILE: request.coverage + ".data" } };
 }
 
 /** Identyfikator węzła pytest odtworzony z pliku, klas i nazwy przypadku. */
@@ -159,8 +173,9 @@ function goPlan(request: PlanRequest): TestPlan {
   const only = request.only;
   const packages = only.length > 0 ? [...new Set(only.map((item) => item.file))] : request.targets.length > 0 ? request.targets : ["./..."];
   const argv = ["go", "test", "-json"];
-  if (only.length > 0) argv.push("-run", "^(" + [...new Set(only.map((item) => escapePattern(item.name.split("/")[0] ?? item.name)))].join("|") + ")$");
-  else if (request.filter !== null) argv.push("-run", request.filter);
+  const names = [...new Set(only.filter((item) => item.name !== GO_PACKAGE).map((item) => escapePattern(item.name.split("/")[0] ?? item.name)))];
+  if (names.length > 0) argv.push("-run", "^(" + names.join("|") + ")$");
+  else if (only.length === 0 && request.filter !== null) argv.push("-run", request.filter);
   if (request.bail) argv.push("-failfast");
   if (request.coverage !== null) argv.push("-coverprofile=" + request.coverage);
   return { framework: "go", argv: [...argv, ...packages], report: null, coverageFile: request.coverage, notes: [] };
@@ -171,7 +186,7 @@ function cargoPlan(request: PlanRequest): TestPlan {
     return { framework: "cargo", argv: ["cargo", "llvm-cov", "--lcov", "--output-path", request.coverage], report: null, coverageFile: request.coverage, notes: [] };
   const argv = ["cargo", "test", ...request.targets];
   if (request.only.length > 0) argv.push("--", ...request.only.map((item) => item.name), "--exact");
-  else if (request.filter !== null) argv.push(request.filter);
+  else if (request.filter !== null) argv.push(...(request.filter.startsWith("-") ? ["--", request.filter] : [request.filter]));
   return { framework: "cargo", argv, report: null, coverageFile: null, notes: request.bail ? ["cargo przerywa po pierwszym nieudanym celu samoczynnie"] : [] };
 }
 
@@ -237,45 +252,92 @@ function pytestLocation(dir: string, classname: string): { file: string; group: 
 
 const JUNIT_TAG = /<(\/?)(testsuite|testcase|failure|error|skipped)\b((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
 
-/** Czyta raport JUnit XML (bun, pytest, vitest); `dir` służy do odtworzenia plików pytest. */
-function parseJunit(xml: string, dir: string | null = null): TestCase[] {
-  const cases: TestCase[] = [];
-  const used = new Map<string, number>();
-  const suiteFiles: string[] = [];
-  let current: TestCase | null = null;
-  const finish = (): void => {
-    if (current === null) return;
-    current.id = uniqueId([current.file, current.group, current.name].join("::"), used);
-    cases.push(current);
-    current = null;
-  };
+/** Odmiana raportu JUnit: frameworki różnie zapisują plik i grupę przypadku. */
+type JunitFlavor = "bun" | "vitest" | "pytest" | "generic";
+
+interface JunitSuite {
+  name: string;
+  file: string;
+}
+
+interface JunitState {
+  flavor: JunitFlavor;
+  dir: string | null;
+  cases: TestCase[];
+  used: Map<string, number>;
+  /** Otwarte elementy `testsuite` od zewnętrznego. */
+  suites: JunitSuite[];
+  current: TestCase | null;
+}
+
+function finishCase(state: JunitState): void {
+  const current = state.current;
+  if (current === null) return;
+  current.id = uniqueId([current.file, current.group, current.name].join("::"), state.used);
+  state.cases.push(current);
+  state.current = null;
+}
+
+function suiteTag(state: JunitState, closing: boolean, selfClosing: boolean, fields: Record<string, string>): void {
+  if (closing) state.suites.pop();
+  else if (!selfClosing) state.suites.push({ name: fields["name"] ?? "", file: fields["file"] ?? state.suites[state.suites.length - 1]?.file ?? "" });
+}
+
+function caseTag(state: JunitState, closing: boolean, selfClosing: boolean, fields: Record<string, string>): void {
+  finishCase(state);
+  if (closing) return;
+  state.current = junitCase(state, fields);
+  if (selfClosing) finishCase(state);
+}
+
+/**
+ * Czyta raport JUnit XML. Odmiana `bun` bierze grupę z zagnieżdżenia zestawów, `vitest` plik z nazwy
+ * klasy i grupę z nazwy przypadku, a `pytest` odtwarza plik z nazwy klasy względem katalogu `dir`.
+ */
+function parseJunit(xml: string, dir: string | null = null, flavor: JunitFlavor = "generic"): TestCase[] {
+  const state: JunitState = { flavor, dir, cases: [], used: new Map(), suites: [], current: null };
   for (const match of xml.matchAll(JUNIT_TAG)) {
     const closing = match[1] === "/";
     const tag = match[2] as string;
     const fields = attributes(match[3] ?? "");
     const selfClosing = match[4] === "/";
-    if (tag === "testsuite") {
-      if (closing) suiteFiles.pop();
-      else if (!selfClosing) suiteFiles.push(fields["file"] ?? suiteFiles[suiteFiles.length - 1] ?? "");
-    } else if (tag === "testcase") {
-      if (closing) finish();
-      else {
-        finish();
-        current = junitCase(fields, suiteFiles[suiteFiles.length - 1] ?? "", dir);
-        if (selfClosing) finish();
-      }
-    } else if (current !== null && !closing) markCase(current, tag, fields, selfClosing ? "" : bodyAfter(xml, match, tag));
+    if (tag === "testsuite") suiteTag(state, closing, selfClosing, fields);
+    else if (tag === "testcase") caseTag(state, closing, selfClosing, fields);
+    else if (state.current !== null && !closing) markCase(state.current, tag, fields, selfClosing ? "" : bodyAfter(xml, match, tag));
   }
-  finish();
-  return cases;
+  finishCase(state);
+  return state.cases;
 }
 
-function junitCase(fields: Record<string, string>, suiteFile: string, dir: string | null): TestCase {
-  const classname = fields["classname"] ?? "";
-  let file = fields["file"] ?? suiteFile;
-  let group = classname;
-  if (file === "" && dir !== null && classname !== "") ({ file, group } = pytestLocation(dir, classname));
-  return { id: "", name: fields["name"] ?? "", group, file, status: "pass", ms: Math.round(Number(fields["time"] ?? "0") * 1000 * 100) / 100, message: "" };
+interface CasePlace {
+  file: string;
+  group: string;
+  name: string;
+}
+
+/** Grupa przypadku bun: nazwy zestawów zagnieżdżonych bez zestawu pliku; nazwa klasy ma w tym raporcie odwrócony porządek. */
+function bunPlace(place: CasePlace, suites: readonly JunitSuite[]): CasePlace {
+  const groups = suites.filter((suite, index) => index > 0 || suite.name !== suite.file).map((suite) => suite.name);
+  return groups.length === 0 ? place : { ...place, group: groups.join(" > ") };
+}
+
+/** Przypadek vitest: nazwa klasy jest plikiem, a nazwa niesie grupy rozdzielone znakiem `>`. */
+function vitestPlace(place: CasePlace): CasePlace {
+  const parts = place.name.split(" > ");
+  return { file: place.file !== "" ? place.file : place.group, group: parts.slice(0, -1).join(" > "), name: parts[parts.length - 1] ?? place.name };
+}
+
+function junitPlace(state: JunitState, place: CasePlace): CasePlace {
+  if (state.flavor === "bun") return bunPlace(place, state.suites);
+  if (state.flavor === "vitest") return vitestPlace(place);
+  if (place.file === "" && state.dir !== null && place.group !== "") return { ...place, ...pytestLocation(state.dir, place.group) };
+  return place;
+}
+
+function junitCase(state: JunitState, fields: Record<string, string>): TestCase {
+  const suiteFile = state.suites[state.suites.length - 1]?.file ?? "";
+  const place = junitPlace(state, { file: fields["file"] ?? suiteFile, group: fields["classname"] ?? "", name: fields["name"] ?? "" });
+  return { id: "", name: place.name, group: place.group, file: place.file, status: "pass", ms: Math.round(Number(fields["time"] ?? "0") * 1000 * 100) / 100, message: "" };
 }
 
 function bodyAfter(xml: string, match: RegExpMatchArray, tag: string): string {
@@ -297,36 +359,81 @@ function markCase(current: TestCase, tag: string, fields: Record<string, string>
 interface GoEvent {
   Action?: string;
   Package?: string;
+  ImportPath?: string;
   Test?: string;
   Elapsed?: number;
   Output?: string;
+  FailedBuild?: string;
 }
 
-/** Czyta strumień `go test -json`; przypadki nadrzędne podtestów są pomijane. */
-function parseGoJson(text: string): TestCase[] {
-  const outputs = new Map<string, string[]>();
-  const cases = new Map<string, TestCase>();
-  for (const line of text.split("\n")) {
-    if (!line.startsWith("{")) continue;
-    let event: GoEvent;
-    try {
-      event = JSON.parse(line) as GoEvent;
-    } catch {
-      continue;
-    }
-    const key = (event.Package ?? "") + "::" + (event.Test ?? "");
-    if (event.Action === "output" && event.Output !== undefined) outputs.set(key, [...(outputs.get(key) ?? []), event.Output]);
-    const status = event.Action === "pass" ? "pass" : event.Action === "fail" ? "fail" : event.Action === "skip" ? "skip" : null;
-    if (status === null || (event.Test === undefined && status !== "fail")) continue;
-    const message = status === "fail" ? (outputs.get(key) ?? []).join("").trim() : "";
-    cases.set(key, { id: key, name: event.Test ?? "(pakiet)", group: "", file: event.Package ?? "", status, ms: Math.round((event.Elapsed ?? 0) * 1000), message });
+interface GoState {
+  /** Wyjście przypadków pod kluczem `pakiet::test` oraz wyjście budowania pod kluczem `build::ścieżka`. */
+  outputs: Map<string, string[]>;
+  cases: Map<string, TestCase>;
+}
+
+const GO_PACKAGE = "(pakiet)";
+const GO_NOISE = /^(?:=== (?:RUN|PAUSE|CONT|NAME)\b.*|--- (?:FAIL|PASS|SKIP): .*|FAIL|PASS)$/;
+
+function goEvent(line: string): GoEvent | null {
+  if (!line.startsWith("{")) return null;
+  try {
+    return JSON.parse(line) as GoEvent;
+  } catch {
+    return null;
   }
-  const all = [...cases.values()];
-  const failedTests = new Set(all.filter((item) => item.status === "fail" && item.name !== "(pakiet)").map((item) => item.file));
-  return all.filter((item) => {
-    if (item.name === "(pakiet)") return !failedTests.has(item.file);
-    return !all.some((other) => other.file === item.file && other.name.startsWith(item.name + "/"));
-  });
+}
+
+function goKey(event: GoEvent): string {
+  return (event.Package ?? "") + "::" + (event.Test ?? "");
+}
+
+function goOutput(state: GoState, event: GoEvent): void {
+  if (event.Output === undefined) return;
+  const key = event.Action === "build-output" ? "build::" + (event.ImportPath ?? "") : event.Action === "output" ? goKey(event) : null;
+  if (key !== null) state.outputs.set(key, [...(state.outputs.get(key) ?? []), event.Output]);
+}
+
+/** Treść awarii: błędy budowania pakietu i wyjście przypadku bez wierszy stanu przebiegu. */
+function goFailure(state: GoState, event: GoEvent): string {
+  const build = event.FailedBuild === undefined ? [] : (state.outputs.get("build::" + event.FailedBuild) ?? []);
+  const lines = [...build, ...(state.outputs.get(goKey(event)) ?? [])].join("").split("\n");
+  return lines.filter((line) => !GO_NOISE.test(line.trim())).join("\n").trim();
+}
+
+function goResult(state: GoState, event: GoEvent): void {
+  const action = event.Action;
+  if (action !== "pass" && action !== "fail" && action !== "skip") return;
+  if (event.Test === undefined && action !== "fail") return;
+  const key = goKey(event);
+  state.cases.set(key, { id: key, name: event.Test ?? GO_PACKAGE, group: "", file: event.Package ?? "", status: action, ms: Math.round((event.Elapsed ?? 0) * 1000), message: action === "fail" ? goFailure(state, event) : "" });
+}
+
+/** Klucze przypadków mających podtesty. */
+function goParents(cases: readonly TestCase[]): Set<string> {
+  const parents = new Set<string>();
+  for (const item of cases) {
+    for (let cut = item.name.lastIndexOf("/"); cut > 0; cut = item.name.lastIndexOf("/", cut - 1)) parents.add(item.file + "::" + item.name.slice(0, cut));
+  }
+  return parents;
+}
+
+/**
+ * Czyta strumień `go test -json`. Przypadki nadrzędne podtestów są pomijane, awaria pakietu zostaje
+ * tylko wtedy, gdy nie wskazuje jej żaden przypadek (błąd budowania, panika poza testem).
+ */
+function parseGoJson(text: string): TestCase[] {
+  const state: GoState = { outputs: new Map(), cases: new Map() };
+  for (const line of text.split("\n")) {
+    const event = goEvent(line);
+    if (event === null) continue;
+    goOutput(state, event);
+    goResult(state, event);
+  }
+  const all = [...state.cases.values()];
+  const parents = goParents(all);
+  const failing = new Set(all.filter((item) => item.status === "fail" && item.name !== GO_PACKAGE).map((item) => item.file));
+  return all.filter((item) => (item.name === GO_PACKAGE ? !failing.has(item.file) : !parents.has(item.id)));
 }
 
 /** Czyta tekstowe wyjście `cargo test`. */
@@ -343,32 +450,59 @@ function parseCargo(text: string): TestCase[] {
   return cases;
 }
 
-interface JestReport {
-  testResults?: Array<{ name?: string; message?: string; assertionResults?: Array<{ fullName?: string; title?: string; ancestorTitles?: string[]; status?: string; duration?: number | null; failureMessages?: string[] }> }>;
+interface JestAssertion {
+  fullName?: string;
+  title?: string;
+  ancestorTitles?: string[];
+  status?: string;
+  duration?: number | null;
+  failureMessages?: string[];
+}
+
+interface JestSuite {
+  name?: string;
+  message?: string;
+  assertionResults?: JestAssertion[];
+}
+
+const JEST_FILE = "(plik)";
+const JEST_FRAME_NOISE = /^\s+at .*(?:node_modules\/|\(node:|<anonymous>\)$)/;
+
+/** Treść awarii jest bez ramek stosu z katalogów zależności, ze ścieżkami względem katalogu projektu. */
+function jestMessage(text: string, dir: string): string {
+  const lines = text.split("\n").filter((line) => !JEST_FRAME_NOISE.test(line));
+  return lines.join("\n").split(dir + "/").join("").trim();
+}
+
+function jestStatus(status: string | undefined): CaseStatus {
+  if (status === "passed") return "pass";
+  return status === "failed" ? "fail" : "skip";
+}
+
+/** Przypadki jednego pliku raportu jest; plik bez przypadków z komunikatem jest awarią całego pliku. */
+function jestSuite(suite: JestSuite, dir: string, used: Map<string, number>): TestCase[] {
+  const path = suite.name ?? "";
+  const file = path.startsWith(dir + "/") ? path.slice(dir.length + 1) : path;
+  const assertions = suite.assertionResults ?? [];
+  const message = jestMessage(suite.message ?? "", dir);
+  if (assertions.length === 0 && message !== "") return [{ id: uniqueId(file + "::::" + JEST_FILE, used), name: JEST_FILE, group: "", file, status: "fail", ms: 0, message }];
+  return assertions.map((item) => {
+    const group = (item.ancestorTitles ?? []).join(" > ");
+    const name = item.title ?? item.fullName ?? "";
+    return { id: uniqueId([file, group, name].join("::"), used), name, group, file, status: jestStatus(item.status), ms: item.duration ?? 0, message: jestMessage((item.failureMessages ?? []).join("\n"), dir) };
+  });
 }
 
 /** Czyta raport `jest --json`. */
 function parseJest(text: string, dir: string): TestCase[] {
-  let report: JestReport;
+  let report: { testResults?: JestSuite[] };
   try {
-    report = JSON.parse(text) as JestReport;
+    report = JSON.parse(text) as { testResults?: JestSuite[] };
   } catch {
     return [];
   }
-  const cases: TestCase[] = [];
   const used = new Map<string, number>();
-  for (const suite of report.testResults ?? []) {
-    const file = (suite.name ?? "").startsWith(dir + "/") ? (suite.name ?? "").slice(dir.length + 1) : (suite.name ?? "");
-    const assertions = suite.assertionResults ?? [];
-    if (assertions.length === 0 && (suite.message ?? "") !== "") cases.push({ id: uniqueId(file + "::::(plik)", used), name: "(plik)", group: "", file, status: "fail", ms: 0, message: suite.message ?? "" });
-    for (const item of assertions) {
-      const status: CaseStatus = item.status === "passed" ? "pass" : item.status === "failed" ? "fail" : "skip";
-      const group = (item.ancestorTitles ?? []).join(" > ");
-      const name = item.title ?? item.fullName ?? "";
-      cases.push({ id: uniqueId([file, group, name].join("::"), used), name, group, file, status, ms: item.duration ?? 0, message: (item.failureMessages ?? []).join("\n").trim() });
-    }
-  }
-  return cases;
+  return (report.testResults ?? []).flatMap((suite) => jestSuite(suite, dir, used));
 }
 
 /** Czyta wyjście tekstowe: TAP (`ok`, `not ok`) oraz wiersze `(pass)`, `(fail)`, `(skip)`. */
@@ -397,8 +531,8 @@ function parseCases(framework: FrameworkId, dir: string, output: string, report:
   if (framework === "jest") return report === null ? [] : parseJest(report, dir);
   if (framework === "npm" || framework === "custom") return parsePlain(output);
   if (report === null) return parsePlain(output);
-  return parseJunit(report, framework === "pytest" ? dir : null);
+  return parseJunit(report, framework === "pytest" ? dir : null, framework as JunitFlavor);
 }
 
 export { FRAMEWORKS, detectFrameworks, buildPlan, parseCases, parseJunit, parseGoJson, parseCargo, parseJest, parsePlain, pytestNode, readPackage, hasAny };
-export type { FrameworkId, CaseStatus, TestCase, PlanRequest, TestPlan, PackageManifest };
+export type { FrameworkId, CaseStatus, TestCase, PlanRequest, TestPlan, PackageManifest, JunitFlavor };
