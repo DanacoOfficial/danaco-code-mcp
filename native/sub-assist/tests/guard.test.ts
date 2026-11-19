@@ -567,13 +567,14 @@ describe("odporność sterownika", () => {
     expect(() => f.sim.startTurn("zadanie")).not.toThrow();
     expect(f.sim.events).toHaveLength(2);
     await tick();
-    expect(f.window.filter((event) => event.type === "error" && event.data["code"] === "event_failed")).toHaveLength(2);
-    expect(f.audit().filter((row) => row["event"] === "sub_assist_guard_error")).toHaveLength(2);
+    expect(f.window.filter((event) => event.type === "error" && event.data["code"] === "ledger_unreadable")).toHaveLength(1);
+    expect(f.audit().filter((row) => row["event"] === "sub_assist_guard_error")).toHaveLength(1);
+    expect(f.state("subcor").interventions[0]).toMatchObject({ type: "escalation", origin: "rule", state: "done" });
     await f.idle();
     expect(f.state("subcor").assessments[0]).toMatchObject({ state: "failed" });
     f.wiring.stop();
     f.sim.agentText("po zatrzymaniu odbioru");
     await tick();
-    expect(f.window.filter((event) => event.type === "error" && event.data["code"] === "event_failed")).toHaveLength(2);
+    expect(f.window.filter((event) => event.type === "error" && event.data["code"] === "ledger_unreadable")).toHaveLength(1);
   });
 });

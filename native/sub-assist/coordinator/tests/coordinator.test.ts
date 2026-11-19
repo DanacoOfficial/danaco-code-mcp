@@ -259,7 +259,7 @@ describe("czuwanie: koordynator reaguje sam w trakcie tury", () => {
       ["escalation", "model", "agreement-1"],
       ["escalation", "rule", "agreement-2"],
     ]);
-    expect(f.state().interventions[1]?.text).toBe("Pozycja agreement-2 („Zmiany także w /repo/native/core.”) jest sprzeczna z pozycją agreement-1: rozłączne zakresy zapisu: /repo/native/cron oraz /repo/native/core. Popraw albo uchyl jedną z nich (ledger_edit, ledger_revoke).");
+    expect(f.state().interventions[1]?.text).toBe("Pozycja agreement-2 („Zmiany także w /repo/native/core.”) jest sprzeczna z pozycją agreement-1: rozłączne zakresy zapisu: /repo/native/cron oraz /repo/native/core. Pozycja czeka na potwierdzenie; popraw, potwierdź albo uchyl jedną z nich (ledger_edit, ledger_confirm, ledger_revoke).");
     const listed = await f.operator({ action: "ledger" });
     expect(listed.text).toContain("agreement-2 scope (do potwierdzenia): Zmiany także w /repo/native/core.");
     const overview = (await f.operator({ action: "process" })).data as { process: ProcessOverview };

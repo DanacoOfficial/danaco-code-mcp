@@ -38,15 +38,26 @@ function tryLock(path: string, now: number): boolean {
   }
 }
 
-function breakStale(path: string, options: LockOptions): void {
-  let holder: { pid?: unknown; at?: unknown };
+/** Treść pliku blokady; plik powstaje kompletny, więc treść nieczytelna nie pochodzi od tego programu. */
+function holderOf(raw: string): { pid?: unknown; at?: unknown } {
   try {
-    holder = JSON.parse(readFileSync(path, "utf8")) as { pid?: unknown; at?: unknown };
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null ? (parsed as { pid?: unknown; at?: unknown }) : {};
+  } catch {
+    return {};
+  }
+}
+
+function breakStale(path: string, options: LockOptions): void {
+  let raw: string;
+  try {
+    raw = readFileSync(path, "utf8");
   } catch {
     return;
   }
-  const dead = typeof holder.pid === "number" && holder.pid !== process.pid && !processAlive(holder.pid);
-  const old = typeof holder.at === "number" && options.now() - holder.at > options.staleMs;
+  const holder = holderOf(raw);
+  const dead = typeof holder.pid !== "number" || (holder.pid !== process.pid && !processAlive(holder.pid));
+  const old = typeof holder.at !== "number" || Math.abs(options.now() - holder.at) > options.staleMs;
   if (dead || old) rmSync(path, { force: true });
 }
 

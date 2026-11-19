@@ -59,6 +59,8 @@ interface InterventionDeps {
 
 const ORDER: readonly InterventionType[] = ["stop", "rollback", "correction", "escalation"];
 const ROLLBACK_TOOLS: readonly string[] = ["Undo", "GitCheckpoint"];
+/** Identyfikator interwencji wykonanej bez wpisu w stanie okna. */
+const UNRECORDED_ID = "intervention-0";
 const TYPE_LABELS: Record<InterventionType, string> = { correction: "KOREKTA", stop: "ZATRZYMANIE", rollback: "COFNIĘCIE", escalation: "ESKALACJA" };
 
 function ordered(plans: readonly InterventionPlan[]): InterventionPlan[] {
@@ -71,16 +73,35 @@ function controlText(profile: AssistantProfile, item: Intervention): string {
   return "[" + TYPE_LABELS[item.type] + " · " + profile.tool + " w imieniu Operatora" + agreement + "]\n" + item.text;
 }
 
+/** Identyfikator planu z wyniku będącego podglądem (`Undo`, `GitCheckpoint restore`) albo `null`, gdy wynik jest wykonaniem. */
+function previewPlan(step: RollbackStep, text: string): string | null {
+  if (typeof step.input["plan_id"] === "string") return null;
+  const preview = text.includes("PODGLĄD") || text.includes("plan_id=") || /^plan-\d+\b/m.test(text);
+  return preview ? (/\bplan-\d+\b/.exec(text)?.[0] ?? "") : null;
+}
+
+/** Wykonuje krok cofnięcia; podgląd z planem jest wykonywany drugim wywołaniem z `plan_id`, a podgląd bez wykonania jest błędem. */
+async function runStep(step: RollbackStep, actuators: Actuators & { tools: AssistantTools }): Promise<string> {
+  const first = await actuators.tools.call(step.tool, step.input, actuators.signal);
+  if (first.is_error) throw new Error(step.tool + ": " + first.text.slice(0, 300));
+  const plan = previewPlan(step, first.text);
+  if (plan === null) return first.text;
+  if (plan === "" || first.text.includes("Konflikt wstrzymuje")) throw new Error(step.tool + ": podgląd bez wykonania: " + first.text.slice(0, 300));
+  const action = typeof step.input["action"] === "string" ? { action: step.input["action"] } : {};
+  const second = await actuators.tools.call(step.tool, { ...action, plan_id: plan }, actuators.signal);
+  if (second.is_error) throw new Error(step.tool + " " + plan + ": " + second.text.slice(0, 300));
+  return second.text;
+}
+
 async function rollback(profile: AssistantProfile, item: Intervention, actuators: Actuators): Promise<string> {
   if (item.steps.length === 0) throw new Error("cofnięcie nie ma kroków");
-  if (actuators.tools === null) throw new Error("narzędzia cofnięcia nie są podłączone");
+  const { tools } = actuators;
+  if (tools === null) throw new Error("narzędzia cofnięcia nie są podłączone");
   const results: string[] = [];
   for (const step of item.steps) {
     const denial = ROLLBACK_TOOLS.includes(step.tool) ? denialReason(profile, step.tool, step.input) : "cofnięcie wykonują wyłącznie " + ROLLBACK_TOOLS.join(" i ");
     if (denial !== null) throw new Error(denial);
-    const outcome = await actuators.tools.call(step.tool, step.input, actuators.signal);
-    if (outcome.is_error) throw new Error(step.tool + ": " + outcome.text.slice(0, 300));
-    results.push(step.tool + ": " + outcome.text.slice(0, 200));
+    results.push(step.tool + ": " + (await runStep(step, { ...actuators, tools })).slice(0, 200));
   }
   return results.join("\n");
 }
@@ -170,11 +191,32 @@ class Interventions {
     return closed;
   }
 
+  /** Stan okna niedostępny: interwencja samodzielna jest wykonywana bez wpisu w stanie i trafia do dziennika audytu. */
+  async #unrecorded(plan: InterventionPlan, meta: InterventionMeta, autonomy: GuardAutonomy, actuators: Actuators, cause: unknown): Promise<Intervention> {
+    if (autonomy === "consent" && meta.origin !== "operator") throw cause;
+    const { profile, store, audit, lastSeq } = this.#deps;
+    const item: Intervention = { id: UNRECORDED_ID, type: plan.type, agreement_id: plan.agreement_id, text: plan.text, steps: plan.steps ?? [], origin: meta.origin, state: "done", turn: meta.turn, event_seq: meta.event_seq, executed_seq: lastSeq(), assessment_id: meta.assessment_id, created_at: store.now(), executed_at: store.now(), result: null };
+    try {
+      item.result = await perform(profile, item, actuators);
+    } catch (error) {
+      item.state = "failed";
+      item.result = error instanceof Error ? error.message : String(error);
+    }
+    audit({ event: "sub_assist_intervention", assistant: profile.id, id: item.id, type: item.type, agreement: item.agreement_id, origin: item.origin, state: item.state, turn: item.turn, event_seq: item.event_seq, unrecorded: cause instanceof Error ? cause.message.slice(0, 200) : String(cause) });
+    return item;
+  }
+
   /** Przyjmuje interwencje: w trybie samodzielnym wykonuje je od razu, w trybie zgody zostawia do decyzji Operatora. */
   async submit(plans: readonly InterventionPlan[], meta: InterventionMeta, autonomy: GuardAutonomy, actuators: Actuators): Promise<Intervention[]> {
     const outcome: Intervention[] = [];
     for (const plan of ordered(plans)) {
-      const created = this.#create(plan, meta);
+      let created: Intervention;
+      try {
+        created = this.#create(plan, meta);
+      } catch (error) {
+        outcome.push(await this.#unrecorded(plan, meta, autonomy, actuators, error));
+        continue;
+      }
       if (autonomy === "consent" && meta.origin !== "operator") {
         this.#record(created, meta.work_id);
         outcome.push(created);
@@ -203,5 +245,5 @@ class Interventions {
   }
 }
 
-export { ORDER, ROLLBACK_TOOLS, TYPE_LABELS, Interventions, controlText, pendingActions };
+export { ORDER, ROLLBACK_TOOLS, TYPE_LABELS, UNRECORDED_ID, Interventions, controlText, pendingActions };
 export type { ControlMeta, MainControl, InterventionPlan, InterventionMeta, Actuators, InterventionDeps };

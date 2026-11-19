@@ -51,8 +51,22 @@ function isChangingEvent(event: MainEvent): boolean {
   return !isReadEvent(event);
 }
 
+const TEXT_FLOOR = 160;
+
 function cut(text: string, limit: number): string {
   return text.length <= limit ? text : text.slice(0, limit) + "…[+" + (text.length - limit) + " zn.]";
+}
+
+/** Skrót zachowujący początek i koniec. */
+function cutMiddle(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const half = Math.floor(limit / 2);
+  return text.slice(0, half) + "…[+" + (text.length - 2 * half) + " zn.]…" + text.slice(text.length - half);
+}
+
+/** Treść jako dane: bez znaków znaczników zlecenia. */
+function inert(text: string): string {
+  return text.replace(/</g, "‹").replace(/>/g, "›");
 }
 
 function trimmed(event: MainEvent, textLimit: number): MainEvent {
@@ -108,23 +122,31 @@ class EventQueue {
 function eventLine(event: MainEvent, textLimit: number): string {
   const head = "#" + event.seq + " t" + event.turn + " " + event.kind;
   const tool = event.tool === undefined ? "" : " " + event.tool + (event.command === undefined ? "" : "." + event.command) + (event.side_effects === undefined ? "" : " [" + event.side_effects + "]");
-  const input = event.input === undefined ? "" : " " + cut(JSON.stringify(event.input), textLimit);
-  const paths = event.paths === undefined || event.paths.length === 0 ? "" : " ścieżki: " + event.paths.join(", ");
+  const input = event.input === undefined ? "" : " " + inert(cutMiddle(JSON.stringify(event.input), textLimit));
+  const paths = event.paths === undefined || event.paths.length === 0 ? "" : " ścieżki: " + inert(event.paths.join(", "));
   const failed = event.is_error === true ? " (błąd)" : "";
-  const text = event.text === undefined || event.text === "" ? "" : "\n" + cut(event.text, textLimit);
+  const text = event.text === undefined || event.text === "" ? "" : "\n" + inert(cut(event.text, textLimit));
   return head + tool + failed + input + paths + text;
 }
 
-function renderBatch(batch: Batch, textLimit: number): string {
+function fittedLimit(batch: Batch, textLimit: number, budget: number): number {
+  const fields = batch.events.reduce((sum, event) => sum + (event.text === undefined ? 0 : 1) + (event.input === undefined ? 0 : 1), 0);
+  if (fields === 0) return textLimit;
+  return Math.min(textLimit, Math.max(TEXT_FLOOR, Math.floor(budget / fields)));
+}
+
+/** Po przekroczeniu budżetu skracane są teksty zdarzeń, nie ich lista. */
+function renderBatch(batch: Batch, textLimit: number, budget: number = Number.MAX_SAFE_INTEGER): string {
+  const limit = fittedLimit(batch, textLimit, budget);
   const lines: string[] = [];
   const summary = batch.summary;
   if (summary !== null) {
     const tools = Object.entries(summary.tools).map(([name, count]) => name + "×" + count);
     lines.push("[streszczono " + summary.count + " zdarzeń odczytu #" + summary.first_seq + "–#" + summary.last_seq + ": " + tools.join(", ") + "]");
   }
-  for (const event of batch.events) lines.push(eventLine(event, textLimit));
+  for (const event of batch.events) lines.push(eventLine(event, limit));
   return lines.join("\n");
 }
 
-export { EventQueue, isReadEvent, isChangingEvent, trimmed, renderBatch };
+export { TEXT_FLOOR, EventQueue, isReadEvent, isChangingEvent, trimmed, inert, cutMiddle, renderBatch };
 export type { MainEventKind, MainEvent, MainListener, MainSessionStream, ReadSummary, Batch };

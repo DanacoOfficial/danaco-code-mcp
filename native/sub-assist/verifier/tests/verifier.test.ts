@@ -238,14 +238,14 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
     expect([card(f, 1).assessment_id, card(f, 2).assessment_id]).toEqual(["assessment-1", "assessment-2"]);
   });
 
-  test("ocena, której model nie dokończył, nie gubi rozbieżności: korekta wychodzi przy następnym werdykcie", async () => {
+  test("ocena, której model nie dokończył, nie gubi rozbieżności: korekta z reguł wychodzi od razu po nieudanej ocenie", async () => {
     const f = start();
     f.model.script(MODELS.subver, new Error("awaria modelu"), VERDICT_OK);
     workedTurn(f, true);
     f.sim.endTurn("Naprawione, testy przechodzą.");
     await f.idle();
     expect(f.state("subver").assessments.map((item) => [item.turn, item.state])).toEqual([[1, "failed"]]);
-    expect(f.sim.controls).toEqual([]);
+    expect(f.sim.of("message")).toHaveLength(1);
     f.sim.startTurn("następne");
     f.sim.endTurn("Zrobione.");
     await f.idle();
@@ -457,7 +457,7 @@ describe("stały model, limit tokenów i zestaw narzędzi", () => {
   test("pliki sterujące nakazują zwięzłość, format werdyktu i granice roli", () => {
     const { system, skill } = loadInstructions(profileOf("subver"));
     for (const phrase of ["w imieniu Operatora", "<werdykt>", "Zakaz bierności", "Zakaz gadulstwa", "Zakaz wykonywania zadania za agenta głównego", "Zakaz podagentów i edycji", "naruszone ustalenie", "`rollback`", "`escalation`", "`stop`", "`correction`"]) expect(system).toContain(phrase);
-    for (const phrase of ["name: subver-assist", "<werdykt>", "limicie tokenów", "Nie uruchamiasz agentów", "`EvidenceVerify`", "kryteria odbioru"]) expect(skill).toContain(phrase);
+    for (const phrase of ["name: subver-assist", "<werdykt>", "limicie 800 tokenów", "Nie uruchamiasz agentów", "`EvidenceVerify`", "kryteria odbioru"]) expect(skill).toContain(phrase);
     expect(skill.startsWith("---\nname: subver-assist\n")).toBe(true);
     expect(system.startsWith("# Asystent weryfikator Operatora (SubverAssist)")).toBe(true);
   });
@@ -479,7 +479,7 @@ describe("polecenia roli dla Operatora", () => {
     f.sim.endTurn("Raport trzeci.");
     await f.idle();
     const all = await f.operator("subver", { action: "verdicts" });
-    expect(all.text.split("\n")).toEqual(["assessment-1 tura 1 [zgodne] zgodne", "assessment-2 tura 2 [naruszenie] Raport 2 bez dowodu. · interwencje: intervention-3", expect.stringMatching(/^assessment-3 tura 3 \[ocena nieudana: /)]);
+    expect(all.text.split("\n")).toEqual(["assessment-1 tura 1 [zgodne] zgodne · interwencje: intervention-2", "assessment-2 tura 2 [naruszenie] Raport 2 bez dowodu. · interwencje: intervention-3", expect.stringMatching(/^assessment-3 tura 3 \[ocena nieudana: /)]);
     expect((await f.operator("subver", { action: "verdicts", outcome: "violation" })).text).toStartWith("assessment-2 tura 2");
     expect((await f.operator("subver", { action: "verdicts", outcome: "failed" })).text).toStartWith("assessment-3 tura 3");
     expect((await f.operator("subver", { action: "verdicts", outcome: "unclear" })).text).toBe("brak werdyktów");

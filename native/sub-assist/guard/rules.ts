@@ -2,6 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { posix } from "node:path";
 import type { MainEvent } from "./events.ts";
 import type { Agreement, Matcher } from "./ledger.ts";
 
@@ -18,6 +19,9 @@ interface RuleMemory {
   reported: Set<string>;
 }
 
+/** Limit tekstu wywołania porównywanego ze wzorcem. */
+const MATCH_CHARS = 20_000;
+
 function emptyMemory(): RuleMemory {
   return { done: new Set(), reported: new Set() };
 }
@@ -26,8 +30,15 @@ function escapeRegex(text: string): string {
   return text.replace(/[.+^${}()|[\]\\]/g, "\\$&");
 }
 
+/** Ścieżka bez odcinków `.` i `..`. */
+function cleanPath(path: string): string {
+  const clean = posix.normalize(path.replace(/\\/g, "/"));
+  return clean.length > 1 && clean.endsWith("/") ? clean.slice(0, -1) : clean;
+}
+
 /** Wzorzec ścieżki: `**` dowolny ciąg, `*` ciąg bez ukośnika; wpis bez gwiazdki obejmuje plik albo katalog z zawartością. */
-function pathMatches(entry: string, path: string): boolean {
+function pathMatches(entry: string, raw: string): boolean {
+  const path = cleanPath(raw);
   if (!entry.includes("*")) {
     const base = entry.endsWith("/") ? entry.slice(0, -1) : entry;
     return path === base || path.startsWith(base + "/");
@@ -37,7 +48,7 @@ function pathMatches(entry: string, path: string): boolean {
 }
 
 function callText(event: MainEvent): string {
-  return (event.tool ?? "") + (event.command === undefined ? "" : "." + event.command) + " " + JSON.stringify(event.input ?? {});
+  return ((event.tool ?? "") + (event.command === undefined ? "" : "." + event.command) + " " + JSON.stringify(event.input ?? {})).slice(0, MATCH_CHARS);
 }
 
 function matches(matcher: Matcher, event: MainEvent): boolean {
@@ -81,5 +92,5 @@ function checkRules(agreements: readonly Agreement[], event: MainEvent, memory: 
   return found;
 }
 
-export { emptyMemory, pathMatches, checkRules };
+export { MATCH_CHARS, emptyMemory, cleanPath, pathMatches, checkRules };
 export type { Violation, RuleMemory };

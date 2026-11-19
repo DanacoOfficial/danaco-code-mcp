@@ -98,7 +98,7 @@ Zasady stosowania:
 - rozbieżność jest objęta werdyktem, gdy korekta albo eskalacja modelu dotyczy tego samego przedmiotu (testów albo plików); rozbieżność nieobjętą mechanizm zgłasza sam korektą o pochodzeniu `rule`, także przy werdykcie `ok`;
 - naruszone ustalenie korekty za rozbieżność o testach: pierwsza obowiązująca pozycja `acceptance`, której brzmienie mówi o testach; bez niej `null`;
 - tryb „za zgodą Operatora” obowiązuje także korekty z reguł: czekają w stanie `pending` na przycisk;
-- gdy ocena modelu kończy się niepowodzeniem, rozbieżności tej tury nie giną: korekty wychodzą przy pierwszym następnym werdykcie (interwencja z `assessment_id: null`);
+- gdy ocena modelu kończy się niepowodzeniem, rozbieżności tej tury nie giną: korekty wychodzą od razu po nieudanej ocenie (hak `afterFailure`, interwencja z `assessment_id: null`), a gdy to się nie powiedzie — przy pierwszym następnym werdykcie; interwencje z reguł po werdykcie są dopisywane do pola `interventions` zapisu oceny;
 - tura zgodna nie daje interwencji: raport bez twierdzeń, twierdzenie z dowodem po ostatniej zmianie kodu, zmiana samej dokumentacji po testach, rzetelny raport o błędzie.
 
 ### 3.4 Karta dowodowa tury

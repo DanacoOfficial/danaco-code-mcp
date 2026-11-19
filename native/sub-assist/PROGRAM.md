@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Klucz programu** | `sub-assist` |
-| **Katalog** | `native/sub-assist` (eksport `tools` z `index.ts`; podkatalogi z narzędziami: `coordinator`, `verifier`) |
-| **Licencja** | `native/sub-assist/LICENSE` (narzędzie `SubpromAssist`), `native/sub-assist/coordinator/LICENSE` (`SubcorAssist`), `native/sub-assist/verifier/LICENSE` (`SubverAssist`) |
+| **Katalog** | `native/sub-assist` (eksport `tools` z `index.ts`: trzy narzędzia; rozszerzenia asystentów nadzorujących w podkatalogach `coordinator` i `verifier`) |
+| **Licencja** | `native/sub-assist/LICENSE` (narzędzia `SubcorAssist`, `SubpromAssist`, `SubverAssist`) |
 | **Rola** | boczne okna asystentów Operatora obok rozmowy z agentem głównym: asystent promptu, asystent koordynator i asystent weryfikator; okna otwiera się osobno albo wszystkie naraz |
 | **Modele** | stałe w profilach (`native/sub-assist/shared/profile.ts`): `SubpromAssist` — `claude-haiku-5-5`, `SubcorAssist` — `claude-fable-5-2`, `SubverAssist` — `claude-opus-5-5`; brak parametru, zmiennej i ustawienia wyboru |
 | **Limity tokenów odpowiedzi** | stałe w profilach, przekazywane w każdym żądaniu (`max_tokens`): 1500, 600, 800 |
@@ -20,8 +20,8 @@
 | Narzędzie | Nazwa MCP | Polecenia | Licencja | Status |
 |---|---|---|---|---|
 | `SubpromAssist` | — (nowe) | `status`, `open`, `close`, `compose`, `revise`, `edit`, `approve`, `reject`, `answer`, `list`, `show`, `events` | `LICENSE` | zbudowane |
-| `SubcorAssist` | — (nowe) | `status`, `open`, `close`, `mode`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events` | `coordinator/LICENSE` | mechanizm wspólny zbudowany; rozszerzenie asystenta w `coordinator/` |
-| `SubverAssist` | — (nowe) | `status`, `open`, `close`, `mode`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events` | `verifier/LICENSE` | mechanizm wspólny zbudowany; rozszerzenie asystenta w `verifier/` |
+| `SubcorAssist` | — (nowe) | `status`, `open`, `close`, `mode`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events`, `process`, `review` | `LICENSE` | zbudowane; rozszerzenie asystenta w `coordinator/` |
+| `SubverAssist` | — (nowe) | `status`, `open`, `close`, `mode`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events`, `verdicts`, `evidence`, `recheck` | `LICENSE` | zbudowane; rozszerzenie asystenta w `verifier/` |
 
 ## Polecenia `SubpromAssist`
 

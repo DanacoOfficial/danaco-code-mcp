@@ -61,7 +61,7 @@ class SerialPump {
 
   #run(): void {
     if (this.#busy) return;
-    const assignment = this.#options.active() ? this.#next() : null;
+    const assignment = this.#active() ? this.#next() : null;
     if (assignment === null) {
       if (this.#scheduled === 0) for (const waiter of this.#waiters.splice(0)) waiter();
       return;
@@ -79,6 +79,15 @@ class SerialPump {
         this.#busy = false;
         this.#run();
       });
+  }
+
+  /** Błąd odczytu trybu nie przerywa pracy: ocena jest pomijana do następnego zdarzenia. */
+  #active(): boolean {
+    try {
+      return this.#options.active();
+    } catch {
+      return false;
+    }
   }
 
   settled(): Promise<void> {

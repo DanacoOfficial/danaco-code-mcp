@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { effectiveModes, loadInstructions, profileOf } from "../../index.ts";
 import type { Agreement, Assessment, Intervention, LedgerRule, MainEvent, Verdict } from "../../index.ts";
-import { conflictPlans, conflictsOf, conflictsWith, coordinatorBrief, createCoordinatorRules, extension, processOverview, processText, repeatPlans, rules, tools } from "../index.ts";
+import { conflictPlans, conflictsOf, conflictsWith, coordinatorBrief, createCoordinatorRules, extension, processOverview, processText, repeatPlans, rules, subcorAssist } from "../index.ts";
 import { CALLS_KEEP } from "../rules.ts";
 
 function agreement(id: number, rule: LedgerRule | null, patch: Partial<Agreement> = {}): Agreement {
@@ -260,11 +260,11 @@ describe("pliki sterujące i definicja narzędzia", () => {
   });
 
   test("narzędzie SubcorAssist: jedno w podkatalogu, polecenia własne obok wspólnych, opisy bez nazw zakazanych", () => {
-    expect(tools.map((tool) => tool.name)).toEqual(["SubcorAssist"]);
+    expect(subcorAssist.name).toBe("SubcorAssist");
     expect(Object.keys(extension.commands ?? {})).toEqual(["process", "review"]);
     expect(typeof extension.brief).toBe("function");
     expect(typeof extension.afterVerdict).toBe("function");
-    const text = JSON.stringify(tools[0]?.inputSchema) + String(tools[0]?.description);
+    const text = JSON.stringify(subcorAssist.inputSchema) + String(subcorAssist.description);
     expect(text).not.toMatch(/Danaco|Shell|Job/);
     expect(typeof rules).toBe("function");
   });

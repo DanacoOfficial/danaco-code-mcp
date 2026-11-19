@@ -77,7 +77,9 @@ Blok pusty jest pomijany; blok `<polecenie>` jest pomijany, gdy zlecenie niesie 
 |---|---|
 | werdykt zawiera korektę ustalenia, dla którego wcześniej w sesji wykonano już korektę (z reguły albo z modelu), a nie zawiera zatrzymania | ZATRZYMANIE tury z tekstem „Powtórne naruszenie ustalenia agreement-N po korekcie intervention-K” |
 | werdykt zawiera korektę bez ustalenia, a w tej samej turze wykonano już korektę bez ustalenia | ZATRZYMANIE tury z tekstem „Powtórne odejście od zadania po korekcie intervention-K” |
-| pozycja wpisana do rejestru w tej ocenie jest sprzeczna z inną pozycją nieuchyloną | ESKALACJA do Operatora ze wskazaniem obu pozycji i przyczyny |
+| pozycja wpisana do rejestru w tej ocenie jest sprzeczna z inną pozycją nieuchyloną | pozycja obowiązująca przechodzi w stan `pending` (`LedgerStore.flag`), a Operator dostaje ESKALACJĘ ze wskazaniem obu pozycji i przyczyny |
+
+Interwencje z tej tabeli są dopisywane do pola `interventions` zapisu oceny i do tekstu wyniku polecenia `assess`. Zlecenie oceny zawiera blok `<wczesniejsze_interwencje>` z ostatnimi interwencjami okna. Próbę dostępu do stanu asystentów reguła rozpoznaje po katalogu `$DANACO_SESSION/native/sub-assist` bieżącej sesji (ścieżka po uproszczeniu odcinków `..`), po zapisie przez zmienną `DANACO_SESSION` oraz po ścieżce względnej `sub-assist/ledger|subprom|subcor|subver` w treści polecenia.
 
 Korekty Operatora (`tell`), korekty niewykonane i odrzucone nie liczą się jako wcześniejsza korekta. Interwencje z tej tabeli mają pochodzenie `rule`, identyfikator oceny w polu `assessment_id` i podlegają trybowi „za zgodą Operatora” tak jak pozostałe.
 

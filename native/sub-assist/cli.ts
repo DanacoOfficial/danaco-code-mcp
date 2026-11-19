@@ -46,9 +46,12 @@ const USAGE = [
   "  ledger_add TREŚĆ          nowa pozycja (--kind RODZAJ, --rule JSON)",
   "  ledger_edit TREŚĆ         poprawka pozycji (--agreement agreement-N, --kind RODZAJ, --rule JSON)",
   "  ledger_confirm | ledger_revoke ID   potwierdzenie albo uchylenie pozycji (--reason POWÓD)",
+  "  process | review          koordynator: stan nadzorowanego procesu; przegląd rozmowy i uzupełnienie rejestru",
+  "  verdicts [WYNIK]          weryfikator: wykaz werdyktów tur: all | ok | violation | unclear | failed",
+  "  evidence | recheck        weryfikator: karta dowodowa tury; żądanie ponownej weryfikacji (--turn N)",
   "",
   "Opcje: --session KATALOG, --proposal proposal-N, --question question-N, --position N, --version N, --after N,",
-  "       --handoff, --stop, --kind RODZAJ, --rule JSON, --agreement agreement-N, --reason POWÓD,",
+  "       --handoff, --stop, --kind RODZAJ, --rule JSON, --agreement agreement-N, --reason POWÓD, --turn N,",
   "       --context PLIK.json (kontekst sesji głównej), --queue-command POLECENIE (dodanie do kolejki).",
   "Sesję wskazuje --session albo zmienna DANACO_SESSION. Polecenia wymagają terminala Operatora.",
 ].join("\n");
@@ -58,7 +61,9 @@ const PROMPT_COMMANDS: readonly string[] = [...COMMON, "compose", "revise", "edi
 const GUARD_COMMANDS: readonly string[] = [...COMMON, "mode", "assess", "tell", "approve", "dismiss", "interventions", "ledger", "ledger_add", "ledger_edit", "ledger_confirm", "ledger_revoke"];
 /** Polecenia z argumentem tekstowym i nazwa parametru narzędzia, do którego trafia. */
 const PROMPT_TEXT: Record<string, string> = { compose: "content", revise: "remarks", edit: "content", approve: "target", reject: "reason", answer: "answer", list: "scope" };
-const GUARD_TEXT: Record<string, string> = { assess: "question", tell: "content", approve: "intervention_id", dismiss: "intervention_id", ledger: "scope", ledger_add: "content", ledger_edit: "content", ledger_confirm: "agreement_id", ledger_revoke: "agreement_id" };
+/** Polecenia własne asystentów nadzorujących, poza poleceniami wspólnymi. */
+const ROLE_COMMANDS: Record<string, readonly string[]> = { subcor: ["process", "review"], subver: ["verdicts", "evidence", "recheck"] };
+const GUARD_TEXT: Record<string, string> = { verdicts: "outcome", assess: "question", tell: "content", approve: "intervention_id", dismiss: "intervention_id", ledger: "scope", ledger_add: "content", ledger_edit: "content", ledger_confirm: "agreement_id", ledger_revoke: "agreement_id" };
 const VALUE_OPTIONS: Record<string, string> = {
   "--assistant": "assistant",
   "--session": "session",
@@ -71,11 +76,12 @@ const VALUE_OPTIONS: Record<string, string> = {
   "--rule": "rule",
   "--agreement": "agreement_id",
   "--reason": "reason",
+  "--turn": "turn",
   "--context": "context",
   "--queue-command": "queue_command",
 };
 const FLAG_OPTIONS: Record<string, string> = { "--handoff": "handoff", "--stop": "stop" };
-const NUMERIC: readonly string[] = ["position", "version", "after"];
+const NUMERIC: readonly string[] = ["position", "version", "after", "turn"];
 const LOCAL_OPTIONS: readonly string[] = ["assistant", "session", "context", "queue_command"];
 const MODE_WORDS: Record<string, [string, string]> = { watch: ["mode", "watch"], on_demand: ["mode", "on_demand"], auto: ["autonomy", "auto"], consent: ["autonomy", "consent"] };
 const CLI_LIMIT = 200_000;
@@ -136,7 +142,8 @@ function parse(argv: readonly string[]): Parsed {
   }
   if (parsed.help) return parsed;
   parsed.assistants = assistantsOf(parsed);
-  const commands = parsed.assistants[0] === "subprom" ? PROMPT_COMMANDS : GUARD_COMMANDS;
+  const first = parsed.assistants[0] ?? "subprom";
+  const commands = first === "subprom" ? PROMPT_COMMANDS : [...GUARD_COMMANDS, ...(ROLE_COMMANDS[first] ?? [])];
   if (!commands.includes(parsed.command)) throw new UsageError(parsed.command === "" ? "Brak polecenia." : "Nieznane polecenie " + parsed.command + ".");
   return parsed;
 }

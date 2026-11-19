@@ -38,23 +38,26 @@ function repeatPlans(verdict: Verdict, assessment: Assessment, history: readonly
 }
 
 /** Pozycje wpisane przez koordynatora w tej ocenie, sprzeczne z rejestrem: sprawa do decyzji Operatora. */
-function conflictPlans(assessment: Assessment, agreements: readonly Agreement[]): InterventionPlan[] {
+function conflictPlans(assessment: Assessment, agreements: readonly Agreement[], flag: (id: string) => void = () => undefined): InterventionPlan[] {
   const added = agreements.filter((item) => item.author === "coordinator" && item.state !== "revoked" && item.created_at >= assessment.started_at);
   const plans: InterventionPlan[] = [];
   for (const item of added) {
-    for (const conflict of conflictsWith(item, agreements)) {
-      plans.push({ type: "escalation", agreement_id: item.id, text: "Pozycja " + item.id + " („" + item.text + "”) jest sprzeczna z pozycją " + conflict.first + ": " + conflict.reason + ". Popraw albo uchyl jedną z nich (ledger_edit, ledger_revoke)." });
+    const conflicts = conflictsWith(item, agreements);
+    if (conflicts.length > 0 && item.state === "active") flag(item.id);
+    for (const conflict of conflicts) {
+      plans.push({ type: "escalation", agreement_id: item.id, text: "Pozycja " + item.id + " („" + item.text + "”) jest sprzeczna z pozycją " + conflict.first + ": " + conflict.reason + ". Pozycja czeka na potwierdzenie; popraw, potwierdź albo uchyl jedną z nich (ledger_edit, ledger_confirm, ledger_revoke)." });
     }
   }
   return plans;
 }
 
-/** Czynności po werdykcie: reakcja na powtórzenie naruszenia i zgłoszenie sprzecznych pozycji rejestru. */
-async function afterVerdict(verdict: Verdict, assessment: Assessment, runtime: GuardRuntime): Promise<void> {
-  const plans = [...repeatPlans(verdict, assessment, runtime.store.read().interventions), ...conflictPlans(assessment, runtime.ledger.read().agreements)];
-  if (plans.length === 0) return;
+/** Po werdykcie: zatrzymanie przy powtórzeniu naruszenia; pozycja sprzeczna z rejestrem czeka na Operatora. */
+async function afterVerdict(verdict: Verdict, assessment: Assessment, runtime: GuardRuntime): Promise<Intervention[]> {
+  const flag = (id: string): void => void runtime.ledger.flag("coordinator", id);
+  const plans = [...repeatPlans(verdict, assessment, runtime.store.read().interventions), ...conflictPlans(assessment, runtime.ledger.read().agreements, flag)];
+  if (plans.length === 0) return [];
   const meta = { origin: "rule" as const, turn: assessment.turn, event_seq: assessment.last_seq, assessment_id: assessment.id, work_id: runtime.context.call.id };
-  await runtime.interventions.submit(plans, meta, runtime.modes().autonomy, actuatorsOf(runtime));
+  return runtime.interventions.submit(plans, meta, runtime.modes().autonomy, actuatorsOf(runtime));
 }
 
 export { afterVerdict, conflictPlans, repeatPlans };

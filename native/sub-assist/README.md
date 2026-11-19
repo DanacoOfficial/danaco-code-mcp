@@ -62,10 +62,10 @@ Trzej asystenci oraz kolejka PromptQuery działają niezależnie. Żaden nie cze
 │  ├─ tool.ts, view.ts                  narzędzie z profilu, model widoku
 │  └─ simulator.ts                      symulator sesji głównej do testów
 ├─ coordinator/                         asystent koordynator (SubcorAssist)
-│  ├─ index.ts, LICENSE, PROGRAM.md
+│  ├─ index.ts, README.md, tests/
 │  └─ prompts/subcor-assist.md, skills/subcor-assist/SKILL.md
 ├─ verifier/                            asystent weryfikator (SubverAssist)
-│  ├─ index.ts, LICENSE, PROGRAM.md
+│  ├─ index.ts, README.md, tests/
 │  └─ prompts/subver-assist.md, skills/subver-assist/SKILL.md
 └─ tests/
 ```
@@ -74,18 +74,20 @@ Podział ścieżek między autorów:
 
 | Ścieżki | Autor |
 |---|---|
-| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/sub-assist/coordinator/**` oraz testy `tests/coordinator*.test.ts` | autor asystenta koordynatora |
-| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/sub-assist/verifier/**` oraz testy `tests/verifier*.test.ts` | autor asystenta weryfikatora |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/sub-assist/coordinator/**` z testami w `coordinator/tests/` | autor asystenta koordynatora |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/sub-assist/verifier/**` z testami w `verifier/tests/` | autor asystenta weryfikatora |
 | pozostałe ścieżki programu | autor podstawy (mechanizm wspólny) |
 
 Podkatalogi `coordinator` i `verifier` są dołączane przez `index.ts` programu bez zmiany plików podstawy. Każdy podkatalog eksportuje z własnego `index.ts`:
 
 ```ts
-export { tools, subcorAssist, extension, rules };   // w verifier: subverAssist
-// tools: readonly ToolDefinition[]            — dokładnie jedno narzędzie z defineGuardTool(profileOf("subcor"), extension)
+export { subcorAssist, extension, rules };   // w verifier: subverAssist
+// subcorAssist: ToolDefinition                — narzędzie z defineGuardTool(profileOf("subcor"), extension)
 // extension: GuardExtension                   — zlecenie oceny, czynność po werdykcie, polecenia własne (sekcja 6)
 // rules: ExtraRules | undefined               — dodatkowe reguły deterministyczne (sekcja 5.8)
 ```
+
+Tablicę `tools` eksportuje wyłącznie `index.ts` programu (`[subpromAssist, subcorAssist, subverAssist]`); podkatalogi jej nie eksportują, więc kontrola licencji przypisuje trzy narzędzia do katalogu programu i jednego pliku `LICENSE`.
 
 ## 3. Profil asystenta
 
@@ -329,9 +331,16 @@ Przebieg polecenia `assess` (funkcja `assess` w `guard/assess.ts`):
 3. pętla `converse` z narzędziami profilu; w trybie „za zgodą Operatora” model dostaje wyłącznie narzędzia o skutkach `read`;
 4. rozbiór werdyktu (`parseVerdict`); brak poprawnego bloku kończy ocenę błędem `assistant_format`, z wyjątkiem odpowiedzi na pytanie Operatora, która jest wtedy zwykłą odpowiedzią w oknie;
 5. propozycje pozycji rejestru (profil z `ledger: "write"`), interwencje (sekcja 5.7), zdarzenia `assistant_message` i `assessment`, wpis audytu `sub_assist_assessment`;
-6. `extension.afterVerdict(werdykt, ocena, runtime)`.
+6. `extension.afterVerdict(werdykt, ocena, runtime, assignment)`; zwrócone interwencje są dopisywane do pola `interventions` zapisu oceny i do tekstu wyniku, a zdarzenie `assessment` powstaje po tej czynności.
 
-Niepowodzenie (limit bramy, brak modelu, inny model, zatrzymanie, limit rund) zapisuje ocenę w stanie `failed`, daje zdarzenie `error` i wynik `ERR assistant_<rodzaj>`.
+Niepowodzenie (limit bramy, brak modelu, inny model, zatrzymanie, limit rund) zapisuje ocenę w stanie `failed`, daje zdarzenie `error`, wywołuje `extension.afterFailure(ocena, runtime, assignment)` i kończy się wynikiem `ERR assistant_<rodzaj>`. Sterownik zgłasza przy tym zakres nieocenionych zdarzeń (`[nieocenione: tura N, zdarzenia #a–#b, zmieniających K]`) w zdarzeniu `error` i w dzienniku audytu.
+
+Odporność sterownika na zmianę stanu poza narzędziem:
+
+- plik stanu okna nieczytelny: sterownik odkłada go jako `state.json.corrupt-<czas>`, zakłada stan pusty z ostatnim poprawnie odczytanym wyborem trybu i zgłasza Operatorowi eskalację;
+- rejestr ustaleń nieczytelny: reguły działają na ostatnim poprawnym odczycie, a Operator dostaje eskalację (raz na uszkodzenie);
+- stan okna niedostępny w chwili interwencji (blokada, błąd zapisu): interwencja samodzielna jest wykonywana bez wpisu w stanie (`intervention-0`) i trafia do dziennika audytu z polem `unrecorded`; w trybie zgody Operatora błąd jest zgłaszany;
+- obsługa zdarzenia czeka na blokadę stanu najwyżej 50 ms (`EVENT_LOCK_MS`); plik blokady o treści nieczytelnej, bez numeru procesu albo z czasem odległym o więcej niż `LOCK_STALE_MS` jest zdejmowany.
 
 ### 5.6 Zlecenie oceny i werdykt
 
@@ -351,7 +360,9 @@ agreement-2 decision (do potwierdzenia): …
 <pytanie_operatora>…</pytanie_operatora>   (ocena na żądanie z pytaniem)
 ```
 
-Dane dla własnego zlecenia: `BriefInput { profile, modes, agreements, assignment, question, eventChars }`. Przed zleceniem do żądania trafia rozmowa boczna Operatora z asystentem (budżet `SIDE_CHARS`).
+Dane dla własnego zlecenia: `BriefInput { profile, modes, agreements, assignment, question, eventChars, batchChars, interventions }`. Zlecenie domyślne dodaje blok `<wczesniejsze_interwencje>` z ośmioma ostatnimi interwencjami okna. Treść zdarzeń, ścieżek, wejść narzędzi i raportu końcowego jest wstawiana jako dane: znaki `<` i `>` są zastępowane znakami `‹` i `›`, więc tekst agenta głównego nie tworzy znaczników zlecenia. Tekst partii mieści się w budżecie `GUARD_BATCH_CHARS` przez skracanie tekstów zdarzeń (nie mniej niż 160 znaków na pole), nigdy przez pominięcie zdarzenia; wejście narzędzia jest skracane w środku, z zachowaniem początku i końca.
+
+Propozycja pozycji rejestru z werdyktu obowiązuje od razu wyłącznie wtedy, gdy `source_seq` wskazuje zdarzenie `operator_message` z ocenianej partii, a `quote` występuje w jego tekście; każda inna trafia do rejestru w stanie `pending`. Przed zleceniem do żądania trafia rozmowa boczna Operatora z asystentem (budżet `SIDE_CHARS`).
 
 Werdykt — odpowiedź modelu kończy blok z jednym obiektem JSON:
 
@@ -371,7 +382,7 @@ Tekst poza blokiem jest uwagą dla Operatora (zdarzenie `assistant_message`). Po
 | Typ | Skutek | Wykonanie |
 |---|---|---|
 | `stop` — ZATRZYMANIE | zatrzymuje bieżącą turę i zadania w tle | `MainControl.stopTurn`, potem `MainControl.stopBackground` |
-| `rollback` — COFNIĘCIE | przywraca ostatni poprawny stan | kroki `steps` wykonane narzędziami asystenta; dozwolone wyłącznie `Undo` i `GitCheckpoint` w granicach profilu |
+| `rollback` — COFNIĘCIE | przywraca ostatni poprawny stan | kroki `steps` wykonane narzędziami asystenta; dozwolone wyłącznie `Undo` i `GitCheckpoint` w granicach profilu; wynik będący podglądem z planem (`plan-N`) jest wykonywany drugim wywołaniem z `plan_id`, a podgląd z konfliktem albo bez planu daje interwencję nieudaną |
 | `correction` — KOREKTA | wiadomość z nakazem wstrzyknięta agentowi głównemu natychmiast | `MainControl.message` |
 | `escalation` — ESKALACJA | sprawa do decyzji Operatora | zdarzenie okna; agent główny nic nie dostaje |
 
@@ -410,8 +421,10 @@ Reakcję określa `Agreement.reaction` (domyślnie `["stop", "correction"]`). Re
 Reguły dodatkowe asystenta: eksport `rules` z jego `index.ts`,
 
 ```ts
-type ExtraRules = (event: MainEvent, agreements: readonly Agreement[]) => InterventionPlan[];
+type ExtraRules = (event: MainEvent, agreements: readonly Agreement[], scope?: { stateRoot: string }) => InterventionPlan[];
 ```
+
+`scope.stateRoot` to katalog `$DANACO_SESSION/native/sub-assist` bieżącej sesji. Ścieżki zdarzeń są porównywane z zakresem po uproszczeniu (`cleanPath`: bez odcinków `.` i `..`, bez powtórzonych ukośników); ścieżka względna nie pasuje do żadnego wpisu zakresu. Wzorzec reguły (`pattern`) ma najwyżej 300 znaków i nie może zawierać powtórzenia zagnieżdżonego w powtórzeniu; porównywany tekst wywołania jest przycinany do 20 000 znaków.
 
 Funkcja jest wywoływana na każdym zdarzeniu w trybie czuwania, musi być synchroniczna i tania; zwrócone plany są wykonywane od razu z pochodzeniem `rule`.
 
@@ -457,6 +470,11 @@ Polecenia narzędzia zbudowanego przez `defineGuardTool(profil, rozszerzenie)` (
 | `ledger_edit` | poprawka pozycji | `agreement_id` (wymagany), `kind`, `content`, `rule`, `reaction`, `rollback` |
 | `ledger_confirm`, `ledger_revoke` | potwierdzenie albo uchylenie pozycji | `agreement_id` (wymagany), dla `ledger_revoke` także `reason` |
 | `events` | zdarzenia okna od wskazanego numeru | `after` |
+| `process` (tylko `SubcorAssist`) | stan nadzorowanego procesu: zakres, procedura, decyzje, pozycje do potwierdzenia, sprzeczności, naruszenia | — |
+| `review` (tylko `SubcorAssist`) | przegląd rozmowy Operatora z agentem głównym i uzupełnienie rejestru ustaleń | — |
+| `verdicts` (tylko `SubverAssist`) | wykaz werdyktów tur z wynikiem i interwencjami | `outcome` (`all`, `ok`, `violation`, `unclear`, `failed`) |
+| `evidence` (tylko `SubverAssist`) | karta dowodowa tury | `turn` |
+| `recheck` (tylko `SubverAssist`) | żądanie ponownej weryfikacji wyniku tury wysyłane natychmiast do agenta głównego | `turn` |
 
 Zdarzenia okna asystentów nadzorujących:
 
@@ -481,7 +499,7 @@ Model widoku (`GuardView` w `data.view` polecenia `status`): `window`, `open`, `
 $DANACO_SESSION/native/sub-assist/
 ├─ subprom/   state.json, events.jsonl, state.lock, proposals/, sent/
 ├─ subcor/    state.json, events.jsonl, state.lock, interventions.jsonl
-├─ subver/    state.json, events.jsonl, state.lock, interventions.jsonl
+├─ subver/    state.json, events.jsonl, state.lock, interventions.jsonl, turns/ (karty dowodowe tur)
 └─ ledger/    ledger.json, ledger.lock
 ```
 
@@ -497,7 +515,8 @@ Autor asystenta zmienia wyłącznie swój podkatalog:
 ```ts
 interface GuardExtension {
   brief?(input: BriefInput): string;                                             // własne zlecenie oceny
-  afterVerdict?(verdict: Verdict, assessment: Assessment, runtime: GuardRuntime): void | Promise<void>;
+  afterVerdict?(verdict: Verdict, assessment: Assessment, runtime: GuardRuntime, assignment: Assignment | null): readonly Intervention[] | void | Promise<readonly Intervention[] | void>;
+  afterFailure?(assessment: Assessment, runtime: GuardRuntime, assignment: Assignment | null): void | Promise<void>;   // po ocenie nieudanej
   commands?: Record<string, { description: string; sideEffects?: SideEffects; properties?: Record<string, JsonSchemaProperty>; required?: string[]; run(input, runtime: GuardRuntime): Promise<ToolResult> }>;
 }
 interface GuardRuntime {                    // dostępny w poleceniach własnych; rola Operatora jest już sprawdzona
@@ -508,8 +527,8 @@ interface GuardRuntime {                    // dostępny w poleceniach własnych
 
    Nazwa polecenia własnego nie może powtarzać polecenia wspólnego (błąd definicji). Parametr o tej samej nazwie co w poleceniu wspólnym musi mieć identyczny schemat.
 3. **Reguły dodatkowe** (`rules`, sekcja 5.8), gdy asystent ma własne tanie kontrole deterministyczne.
-4. **`LICENSE` i `PROGRAM.md`** podkatalogu: po zmianie zestawu narzędzi `bun core/scripts/check.ts licenses --write-licenses`.
-5. **Testy** w `tests/coordinator*.test.ts` albo `tests/verifier*.test.ts`. Pomoce z `tests/guard-helpers.ts`:
+4. **`LICENSE` i `PROGRAM.md`** są wspólne dla programu (`native/sub-assist/LICENSE` wymienia trzy narzędzia); podkatalog nie ma własnych.
+5. **Testy** w `coordinator/tests/` albo `verifier/tests/`; testy mechanizmu wspólnego i prób obejścia w `tests/` (`tests/hardening.test.ts`). Pomoce z `tests/guard-helpers.ts`:
 
 ```ts
 const f = guardFixture({ env?, queue?, connected?, extra?, sessionDir? });
@@ -557,6 +576,7 @@ Do wykonania na etapie wbudowania w Code CLI i w kliencie okienkowym:
 | narzędzia asystentów | wywołania narzędzi przez asystentów idą przez `submit`; polecenia `PromptQuery` wymagające roli Operatora integrator wykonuje w roli Operatora, bo koordynator działa w jego imieniu. |
 | okna klienta | trzy okna na jednym odbiorcy `sub_assist_window`; każde wywołanie z okna przez `wiring.gate.submit(submit, wejście, okno)`. |
 | kolejka PromptQuery | wyłącznie `PromptQueuePort.add` dla asystenta promptu; kolejka nie otrzymuje od programu żadnego sygnału i na nic nie czeka. |
+| ścieżki chronione | katalog `$DANACO_SESSION/native/sub-assist/**` (stan trzech okien, dzienniki, karty dowodowe, rejestr ustaleń, pliki blokad) musi być ścieżką chronioną rdzenia dla narzędzi agenta głównego (odczyt i zapis) oraz niedostępny dla jego poleceń powłoki. Program wykrywa próbę dostępu regułą koordynatora i jest odporny na plik uszkodzony albo zablokowany, lecz nie odróżni poprawnej składniowo zmiany pliku wykonanej poza narzędziem od zmiany Operatora z polecenia konsolowego. |
 | pliki sterujące | sześć plików Markdown z profili; przy wbudowaniu w plik wykonywalny Code CLI przekazuje katalog z rozpakowanymi plikami (`loadInstructions(profil, katalog)`) albo podłącza własny `sub_assist_model`. |
 
 Wykaz nazw interfejsów (`ExecutorOptions.services`):
@@ -585,6 +605,7 @@ Przedrostek `DANACO_TOOLS_SUB_ASSIST_`. Żadna zmienna nie wybiera modelu ani li
 | `SUBVER_AUTONOMY` | samodzielność interwencji weryfikatora: `auto` albo `consent` | `auto` |
 | `GUARD_QUEUE_EVENTS` | limit zdarzeń w kolejce przed streszczaniem odczytów | 200 |
 | `GUARD_EVENT_CHARS` | limit znaków tekstu jednego zdarzenia | 2000 |
+| `GUARD_BATCH_CHARS` | budżet znaków tekstów zdarzeń w jednym zleceniu oceny | 120000 |
 | `GUARD_ASSESS_TIME_S` | limit czasu jednej oceny zleconej przez sterownik | 600 |
 | `GUARD_TURNS_KEEP` | liczba tur trzymanych poza czuwaniem | 20 |
 | `GUARD_HISTORY_KEEP` | liczba interwencji, ocen i wiadomości w stanie okna | 200 |
@@ -616,6 +637,9 @@ bun sub-assist/cli.ts --assistant subcor ledger_add "Zmiany wyłącznie w native
 bun sub-assist/cli.ts --assistant subver assess "Czy testy faktycznie przeszły?"
 bun sub-assist/cli.ts --assistant subcor approve intervention-1
 bun sub-assist/cli.ts --assistant subver ledger
+bun sub-assist/cli.ts --assistant subcor process
+bun sub-assist/cli.ts --assistant subver verdicts failed
+bun sub-assist/cli.ts --assistant subver evidence --turn 3
 bun sub-assist/cli.ts --assistant all status
 ```
 

@@ -3,12 +3,13 @@
 // Version: 1.1.0
 
 import type { ToolDefinition } from "../core/index.ts";
-import { rules as coordinatorRules, tools as coordinatorTools } from "./coordinator/index.ts";
+import { rules as coordinatorRules, subcorAssist } from "./coordinator/index.ts";
 import type { ExtraRules } from "./guard/guardian.ts";
 import { subpromAssist } from "./prompt/tool.ts";
-import { rules as verifierRules, tools as verifierTools } from "./verifier/index.ts";
+import { rules as verifierRules, subverAssist } from "./verifier/index.ts";
 
-const tools: readonly ToolDefinition[] = [subpromAssist, ...coordinatorTools, ...verifierTools];
+/** Trzy narzędzia programu; podkatalogi asystentów nie eksportują własnych tablic `tools`. */
+const tools: readonly ToolDefinition[] = [subpromAssist, subcorAssist, subverAssist];
 
 /** Dodatkowe reguły deterministyczne z podkatalogów asystentów; wartość dla pola `rules` funkcji `createWiring`. */
 const GUARD_RULES: { subcor?: ExtraRules; subver?: ExtraRules } = {
@@ -16,7 +17,7 @@ const GUARD_RULES: { subcor?: ExtraRules; subver?: ExtraRules } = {
   ...(verifierRules === undefined ? {} : { subver: verifierRules }),
 };
 
-export { tools, subpromAssist, GUARD_RULES };
+export { tools, subpromAssist, subcorAssist, subverAssist, GUARD_RULES };
 export { GUARD_IDS, createWiring } from "./wiring.ts";
 export type { GuardId, Wiring, WiringOptions } from "./wiring.ts";
 export { OPERATOR_SERVICE, OperatorGate, hasOperatorRole, requireOperator } from "./shared/access.ts";
@@ -45,17 +46,17 @@ export { AssistStore } from "./prompt/store.ts";
 export type { AssistState, Proposal, ProposalState, Question, SideMessage, Version } from "./prompt/store.ts";
 export { windowView } from "./prompt/view.ts";
 export type { ProposalView, WindowView } from "./prompt/view.ts";
-export { EventQueue, isChangingEvent, isReadEvent, renderBatch } from "./guard/events.ts";
+export { EventQueue, cutMiddle, inert, isChangingEvent, isReadEvent, renderBatch } from "./guard/events.ts";
 export type { Batch, MainEvent, MainEventKind, MainListener, MainSessionStream, ReadSummary } from "./guard/events.ts";
 export { ParallelDriver, TurnEndDriver } from "./guard/drivers.ts";
 export type { Assignment, Driver, DriverOptions } from "./guard/drivers.ts";
 export { Guardian, sessionAudit } from "./guard/guardian.ts";
-export type { ExtraRules, GuardPort, GuardianOptions } from "./guard/guardian.ts";
+export type { ExtraRules, GuardPort, GuardianOptions, RuleScope } from "./guard/guardian.ts";
 export { Interventions, ROLLBACK_TOOLS, controlText } from "./guard/intervention.ts";
 export type { Actuators, ControlMeta, InterventionMeta, InterventionPlan, MainControl } from "./guard/intervention.ts";
 export { KINDS, LedgerStore, REACTIONS, ledgerText, parseRule } from "./guard/ledger.ts";
 export type { Agreement, AgreementDraft, AgreementKind, AgreementState, LedgerActor, LedgerReader, LedgerRule, LedgerState, Matcher } from "./guard/ledger.ts";
-export { checkRules, emptyMemory, pathMatches } from "./guard/rules.ts";
+export { checkRules, cleanPath, emptyMemory, pathMatches } from "./guard/rules.ts";
 export type { RuleMemory, Violation } from "./guard/rules.ts";
 export { effectiveModes, modeVariables, readGuardSettings } from "./guard/modes.ts";
 export type { EffectiveModes, GuardSettings, ModeChoice } from "./guard/modes.ts";
@@ -64,7 +65,7 @@ export type { Assessment, GuardMessage, GuardState, Intervention, InterventionOr
 export { hasVerdict, parseVerdict } from "./guard/verdict.ts";
 export type { Verdict } from "./guard/verdict.ts";
 export { assess, defaultBrief } from "./guard/assess.ts";
-export type { AssessHooks, AssessRequest, BriefInput, GuardRuntime } from "./guard/assess.ts";
+export type { AssessHooks, AssessRequest, BriefInput, Followup, GuardRuntime } from "./guard/assess.ts";
 export { guardView } from "./guard/view.ts";
 export type { GuardView, Toggle } from "./guard/view.ts";
 export { defineGuardTool } from "./guard/tool.ts";

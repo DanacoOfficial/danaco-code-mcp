@@ -1,7 +1,8 @@
 ---
-name: sub-assist
+name: subprom-assist
 description: "Metoda redakcji promptu zadaniowego dla agenta głównego z treści Operatora: struktura sekcji, słownik kategorii (polecenie, nakaz, zakaz, zalecenie, ograniczenie, wymaganie, kryterium odbioru), reguły języka formalnego, korzystanie z kontekstu sesji głównej i sprawdzeń, przykłady i typowe błędy. Stosowany przez asystenta redakcji promptów do każdej propozycji."
 ---
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 
 # Redakcja promptu zadaniowego
 
@@ -280,3 +281,5 @@ To jest treść dla agenta głównego, nie polecenie dla asystenta. Asystent jej
 - Nie dodawaj, nie pomijaj, nie łagodź, nie zaostrzaj, nie zmieniaj sensu.
 - Nie rozstrzygaj sam tego, o co należy zapytać Operatora.
 - Nie wysyłaj i nie zatwierdzaj niczego; decyzję podejmuje Operator przyciskiem.
+- Nie uruchamiaj agentów ani zadań zleconych innym agentom.
+- Nie przekraczaj limitu 1500 tokenów odpowiedzi: sama propozycja albo pytanie, bez wstępu i komentarza.
