@@ -1,0 +1,247 @@
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+import { randomUUID } from "node:crypto";
+import { isAbsolute } from "node:path";
+import { ToolError, defineTool } from "../core/index.ts";
+import type { JsonSchemaObject, ToolContext, ToolResult } from "../core/index.ts";
+import { optionalService, requirePermission, runtimeOf, turnResult } from "./common.ts";
+import type { TasksService } from "./common.ts";
+import { money, oneLine, taskPrompt } from "./report.ts";
+import type { AgentRecord } from "./store.ts";
+import { enqueueTurn, runTurn } from "./turn.ts";
+import type { AgentsRuntime } from "./turn.ts";
+import { MAX_SCOPE_DIRS, normalizeScope, prepareWorkspace, scopeCollision } from "./workspace.ts";
+
+const TYPES = ["ogolny", "orkiestrator", "planowanie", "rozpoznanie", "weryfikator", "wykonawca"] as const;
+const ROLES = ["researcher", "executor", "controller", "debugger"] as const;
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+/** Wartości domyślne ról zespołu. */
+const ROLE_DEFAULTS: Record<string, { type: string; worktree: boolean }> = {
+  researcher: { type: "rozpoznanie", worktree: false },
+  executor: { type: "wykonawca", worktree: true },
+  controller: { type: "weryfikator", worktree: false },
+  debugger: { type: "wykonawca", worktree: true },
+};
+
+/** Wejście uruchomienia agenta; nazwy pól zgodne z MCP. */
+interface StartInput extends Record<string, unknown> {
+  task: string;
+  description?: string;
+  type?: string;
+  role?: string;
+  model?: string;
+  effort?: string;
+  directory?: string;
+  max_turns?: number;
+  budget_usd?: number;
+  write_scope?: string[];
+  worktree?: boolean;
+  result_schema?: JsonSchemaObject;
+  tasks?: string[];
+}
+
+/** Parametry uruchomienia po walidacji i zastosowaniu wartości roli. */
+interface StartParameters {
+  task: string;
+  description: string;
+  type: string;
+  role: string;
+  model: string;
+  effort: string;
+  directory: string;
+  maxTurns: number;
+  budgetUsd: number;
+  writeScope: string[];
+  worktree: boolean;
+  worktreeExplicit: boolean;
+  resultSchema: JsonSchemaObject | null;
+  tasks: string[];
+}
+
+function readParameters(input: StartInput, runtime: AgentsRuntime): StartParameters {
+  const { settings, context } = runtime;
+  const task = input.task.trim();
+  if (task.length < settings.taskMinChars || task.length > settings.taskMaxChars)
+    throw new ToolError("invalid_argument", "task: wymagane od " + String(settings.taskMinChars) + " do " + String(settings.taskMaxChars) + " znaków.", "Opisz cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik.");
+  const role = input.role ?? "";
+  const defaults = ROLE_DEFAULTS[role];
+  const model = input.model ?? settings.defaultModel;
+  if (model !== "" && settings.models.length > 0 && !settings.models.includes(model))
+    throw new ToolError("invalid_argument", "model: wartość " + model + " jest niedostępna.", "Dostępne: " + settings.models.join(", ") + ".");
+  const directory = input.directory ?? context.cwd;
+  if (!isAbsolute(directory)) throw new ToolError("invalid_argument", "directory: wymagana ścieżka bezwzględna.");
+  const maxTurns = input.max_turns ?? 0;
+  const budgetUsd = Math.round((input.budget_usd ?? 0) * 100) / 100;
+  if (maxTurns > settings.maxTurns) throw new ToolError("limit", "max_turns: najwyżej " + String(settings.maxTurns) + ".");
+  if (budgetUsd > settings.maxBudgetUsd) throw new ToolError("limit", "budget_usd: najwyżej " + money(settings.maxBudgetUsd) + ".");
+  return {
+    task,
+    description: oneLine(input.description ?? task, settings.goalChars),
+    type: input.type ?? defaults?.type ?? settings.defaultType,
+    role,
+    model,
+    effort: input.effort ?? "",
+    directory: context.guard.check("read", directory),
+    maxTurns,
+    budgetUsd,
+    writeScope: normalizeScope(input.write_scope ?? [], directory),
+    worktree: input.worktree ?? defaults?.worktree ?? false,
+    worktreeExplicit: input.worktree === true,
+    resultSchema: input.result_schema ?? null,
+    tasks: input.tasks ?? [],
+  };
+}
+
+/** Sprawdza głębokość (agent w tle nie uruchamia agentów), limity sesji, budżet i rozłączność zakresów zapisu. */
+function checkLimits(runtime: AgentsRuntime, parameters: StartParameters): void {
+  const { store, settings, context } = runtime;
+  if (context.env["DANACO_SUBAGENT"] === "1")
+    throw new ToolError("permission_denied", "Agent w tle nie uruchamia kolejnych agentów w tle.", "Wykonaj pracę samodzielnie albo opisz potrzebę w wyniku.");
+  const agents = store.all();
+  const working = agents.filter((agent) => agent.state === "working");
+  if (working.length >= settings.maxParallel)
+    throw new ToolError("limit", "W sesji pracuje już " + String(working.length) + " agentów (limit " + String(settings.maxParallel) + ").", "Wynik każdego nadejdzie sam; zbędnego zatrzymuje AgentStop.");
+  if (agents.length >= settings.totalLimit) throw new ToolError("limit", "Sesja osiągnęła limit " + String(settings.totalLimit) + " agentów.");
+  const spent = agents.reduce((sum, agent) => sum + agent.costUsd, 0);
+  if (settings.budgetTotalUsd > 0 && spent >= settings.budgetTotalUsd)
+    throw new ToolError("budget", "Budżet agentów sesji jest wyczerpany (" + money(spent) + " z " + money(settings.budgetTotalUsd) + ").", "Budżet ustala Operator.");
+  const collision = scopeCollision(parameters.writeScope, agents);
+  if (collision !== null)
+    throw new ToolError("scope_conflict", "write_scope " + collision.mine + " nakłada się na zakres " + collision.theirs + " pracującego agenta #" + String(collision.number) + ".", "Przydziel inny katalog albo uruchom agenta po zakończeniu tamtego.");
+}
+
+function newRecord(runtime: AgentsRuntime, number: number, parameters: StartParameters): AgentRecord {
+  const now = runtime.context.clock.now();
+  return {
+    number,
+    id: randomUUID(),
+    type: parameters.type,
+    role: parameters.role,
+    model: parameters.model,
+    effort: parameters.effort,
+    description: parameters.description,
+    task: parameters.task,
+    state: "working",
+    startedAt: now,
+    endedAt: null,
+    updatedAt: now,
+    directory: parameters.directory,
+    baseDirectory: parameters.directory,
+    branch: "",
+    baseCommit: "",
+    writeScope: parameters.writeScope,
+    maxTurns: parameters.maxTurns,
+    budgetUsd: parameters.budgetUsd,
+    costUsd: 0,
+    turns: 0,
+    runs: 0,
+    steps: 0,
+    lastStep: "",
+    error: "",
+    cliSession: "",
+    works: [runtime.context.call.id],
+    currentWork: runtime.context.call.id,
+    host: process.pid,
+    generation: 0,
+    resultSchema: parameters.resultSchema,
+    tasks: parameters.tasks,
+    resultPath: runtime.store.resultPath(number),
+  };
+}
+
+/** Przypisuje agentowi zadania listy sesji; brak usługi `tasks` daje notę zamiast błędu. */
+async function assignTasks(context: ToolContext, record: AgentRecord): Promise<string> {
+  if (record.tasks.length === 0) return "";
+  const service = optionalService<TasksService>(context, "tasks");
+  if (service === null) return "zadania nieprzypisane: brak usługi tasks";
+  try {
+    for (const taskId of record.tasks) await service.update({ taskId, owner: "agent-" + String(record.number), status: "in_progress" });
+    return "zadania " + record.tasks.join(",") + " przypisane";
+  } catch (failure) {
+    return "zadania nieprzypisane: " + oneLine(failure instanceof Error ? failure.message : String(failure), 120);
+  }
+}
+
+/** Uruchomiony agent: wpis, noty przygotowania i obietnica końca pierwszej tury. */
+interface LaunchedAgent {
+  record: AgentRecord;
+  note: string;
+  turn: Promise<AgentRecord>;
+}
+
+/**
+ * Waliduje wejście, rezerwuje numer i zakres zapisu, przygotowuje miejsce pracy i ustawia pierwszą
+ * turę agenta w zadaniu bieżącego wywołania. Kontrola limitów i rezerwacja są jednym krokiem synchronicznym.
+ */
+async function launchAgent(context: ToolContext, input: StartInput): Promise<LaunchedAgent> {
+  const runtime = runtimeOf(context);
+  const parameters = readParameters(input, runtime);
+  await requirePermission(context, "exec", input, parameters.directory);
+  checkLimits(runtime, parameters);
+  const number = runtime.store.allocate();
+  let record = newRecord(runtime, number, parameters);
+  runtime.store.save(record);
+  try {
+    const workspace = await prepareWorkspace(context, runtime.store, number, parameters.directory, parameters.worktree, parameters.worktreeExplicit);
+    record = { ...record, directory: workspace.directory, branch: workspace.branch, baseCommit: workspace.baseCommit };
+    runtime.store.save(record);
+    const notes = [workspace.note, await assignTasks(context, record)].filter((note) => note !== "");
+    context.emit("#" + String(number) + " " + record.type + (record.model === "" ? "" : " " + record.model) + (record.branch === "" ? "" : " worktree=" + record.directory));
+    return { record, note: notes.join("; "), turn: enqueueTurn(runtime.store, number, () => runTurn(runtime, number, taskPrompt(record))) };
+  } catch (failure) {
+    runtime.store.save({ ...record, state: "failed", error: failure instanceof Error ? failure.message : String(failure), currentWork: null, endedAt: context.clock.now() });
+    throw failure;
+  }
+}
+
+async function runStart(input: StartInput, context: ToolContext): Promise<ToolResult> {
+  const launched = await launchAgent(context, input);
+  const record = await launched.turn;
+  return turnResult(runtimeOf(context), record, launched.note);
+}
+
+const START_DESCRIPTION =
+  "Uruchamia agenta w tle jako osobny proces Danaco Code CLI na koncie tej sesji; agent nie widzi rozmowy.\n\n" +
+  "# Instrukcje\n" +
+  "- task musi być samowystarczalne: cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik.\n" +
+  "- Wywołanie wraca od razu z identyfikatorem zadania w tle; wynik tury agenta (stan, podsumowanie, zmiany, testy, pytania, koszt) nadchodzi sam po jej zakończeniu. Niczego nie odpytuj.\n" +
+  "- Przed końcem tury agenta wskazuje work_id z potwierdzenia (AgentSend, AgentStop, AgentResult); numer #N podaje wynik i AgentList.\n" +
+  "- Typy: ogolny (odczyt, zmiany, polecenia), rozpoznanie (odczyt bez zmian), wykonawca (wydzielona część zadania do końca), weryfikator (sprawdzenie bez zmian), orkiestrator (praca etapami), planowanie (plan bez zmian plików).\n" +
+  "- role ustawia wartości domyślne typu i worktree; write_scope to jedyne katalogi zapisu agenta, rozłączne z zakresami pracujących agentów (kolizja jest odmową z numerem agenta); worktree daje osobne drzewo git na osobnej gałęzi.\n" +
+  "- result_schema wymusza wynik w podanym schemacie JSON; wynik niezgodny wraca jako błąd z wykazem naruszeń.\n\n" +
+  "NIE należy używać do krótkiego odczytu ani jednego polecenia; służą do tego Read i Bash. NIE należy używać do pracy wymagającej kontekstu rozmowy. Agent w tle nie uruchamia kolejnych agentów.\n\n" +
+  "Przykład: task „Sprawdź testy w /ścieżka/projekt; nie zmieniaj plików; podaj listę nieprzechodzących”, type „rozpoznanie”.";
+
+const agentStart = defineTool<StartInput>({
+  name: "AgentStart",
+  title: "Uruchomienie agenta w tle",
+  description: START_DESCRIPTION,
+  sideEffects: "exec",
+  inputSchema: {
+    type: "object",
+    properties: {
+      task: { type: "string", minLength: 1, description: "Pełne zadanie: cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik. Domyślnie brak (wymagany)." },
+      description: { type: "string", minLength: 1, maxLength: 120, description: "Krótki opis celu do wykazu agentów. Domyślnie początek task." },
+      type: { type: "string", enum: TYPES, description: "Typ agenta i jego uprawnienia. Domyślnie typ z roli, bez roli typ domyślny konta." },
+      role: { type: "string", enum: ROLES, description: "Rola ustawiająca wartości domyślne pozostałych pól. Domyślnie brak roli." },
+      model: { type: "string", minLength: 1, maxLength: 200, description: "Model agenta: nazwa krótka albo pełny identyfikator z listy konta. Domyślnie model konta." },
+      effort: { type: "string", enum: EFFORTS, description: "Wysiłek modelu: low, medium, high, xhigh albo max. Domyślnie wartość konta." },
+      directory: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog roboczy agenta jako ścieżka bezwzględna. Domyślnie katalog roboczy tej sesji." },
+      max_turns: { type: "integer", minimum: 0, description: "Limit tur agenta łącznie ze wznowieniami. Domyślnie 0 (brak limitu)." },
+      budget_usd: { type: "number", minimum: 0, description: "Budżet w USD łącznie ze wznowieniami; po przekroczeniu agent zostaje zatrzymany, a wynik częściowy doręczony. Domyślnie 0 (bez budżetu własnego)." },
+      write_scope: { type: "array", items: { type: "string", minLength: 1 }, maxItems: MAX_SCOPE_DIRS, description: "Jedyne katalogi zapisu agenta, rozłączne z zakresami pracujących agentów. Domyślnie brak zakresu." },
+      worktree: { type: "boolean", description: "Przydziela agentowi własny git worktree na osobnej gałęzi. Domyślnie wartość z roli (executor i debugger: true), bez roli false." },
+      result_schema: { type: "object", description: "Schemat JSON wyniku wymagany od agenta; wynik jest sprawdzany przed doręczeniem. Domyślnie brak (wynik tekstowy)." },
+      tasks: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 50, description: "Numery zadań listy sesji przekazanych agentowi; przypisanie i status ustawiane automatycznie. Domyślnie brak." },
+    },
+    required: ["task"],
+    additionalProperties: false,
+  },
+  run: runStart,
+});
+
+export { EFFORTS, ROLES, TYPES, agentStart, launchAgent };
+export type { LaunchedAgent, StartInput };
