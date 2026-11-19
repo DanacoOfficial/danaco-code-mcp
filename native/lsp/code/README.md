@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Narzędzia `CodeRename` i `CodeProfile` (`native/lsp/code`)
 
 Oba narzędzia działają w tle; wynik trafia do kontekstu agenta sam, ucięty do 1000 znaków (parametr `max_chars`), a pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`. Polecenie wybiera parametr `action`.
@@ -125,13 +124,13 @@ Zwraca profil projektu potrzebny przed pierwszą zmianą w nieznanym repozytoriu
 | punkty wejścia | `package.json` (`main`, `module`, `bin`, `exports`), `pyproject.toml` (`project.scripts`), `Cargo.toml` (`bin`), nazwy umowne (`main.py`, `main.go`, `index.ts`, `cli.ts` i podobne) |
 | polecenia | `package.json` (`scripts`, menedżer pakietów z pliku blokady), `Makefile`, `justfile`, `pyproject.toml` (`tool.pytest`, `tool.ruff`, `tool.mypy`, `tool.pyright`, `build-system`), `Cargo.toml`, `go.mod`, `tsconfig.json`, `pytest.ini`, `tox.ini`, pliki CI (`.github/workflows/*.yml`, `.gitlab-ci.yml`) |
 | instrukcje | `CLAUDE.md`, `AGENTS.md`, `DANACO.md`, `GEMINI.md`, `.cursorrules`, `.github/copilot-instructions.md`, `CONTRIBUTING.md`, `README.md`, `PROGRAM.md`, dokumenty `docs/*.md`; rozmiar i pierwszy nagłówek |
-| ogniska zmian | `git log` z ostatnich `days` dni (liczba rewizji na plik) i `git status` (zmiany niezatwierdzone); poza repozytorium pliki kodu ostatnio modyfikowane |
+| ogniska zmian | `git log` z ostatnich `days` dni (liczba rewizji na plik, bez plików blokad zależności i plików wytwarzanych: `package-lock.json`, `bun.lock`, `yarn.lock`, `pnpm-lock.yaml`, `Cargo.lock`, `go.sum`, `poetry.lock`, `uv.lock`, `*.min.js`, `*.map`, `*.snap` i podobne) i `git status` (zmiany niezatwierdzone); poza repozytorium pliki kodu ostatnio modyfikowane |
 
 Pliki chronione przez strażnicę nie są czytane i nie pojawiają się w punktach wejścia, instrukcjach ani ogniskach zmian.
 
 ### Pamięć podręczna
 
-Profil w formacie JSON leży w `$DANACO_SESSION/native/lsp/profile/<skrót korzenia>.json`; ścieżkę podaje ostatni wiersz wyniku. Profil jest zwracany z pamięci, dopóki: nie upłynął czas ważności, rewizja git jest ta sama, okres `days` jest ten sam i żaden odczytany manifest nie zmienił czasu modyfikacji. Parametry `sections` i `limit` zmieniają tylko widok, nie unieważniają pamięci. Nagłówek wyniku podaje `[odczyt bieżący]` albo `[z pamięci podręcznej sesji, wiek N s]`.
+Profil w formacie JSON leży w `$DANACO_SESSION/native/lsp/profile/<skrót korzenia>.json`; ścieżkę podaje ostatni wiersz wyniku. Profil jest zwracany z pamięci, dopóki: nie upłynął czas ważności, rewizja git jest ta sama, okres `days` jest ten sam i żaden odczytany manifest nie zmienił czasu modyfikacji. Parametry `sections` i `limit` zmieniają tylko widok, nie unieważniają pamięci. Wykaz zmian niezatwierdzonych jest odczytywany przy każdym wywołaniu (`git status`), także gdy pozostałe sekcje pochodzą z pamięci. Nagłówek wyniku podaje `[odczyt bieżący]` albo `[z pamięci podręcznej sesji, wiek N s]`.
 
 ### Sterowanie Operatora
 
@@ -164,6 +163,14 @@ Ogniska zmian (git, 90 dni) (38):
 Pełny profil: /danaco-nexus/danaco-cache/accounts/danaco-official/sessions/s1/native/lsp/profile/5cfa52cbd814de15.json
 ```
 
+## Ograniczenia
+
+| Ograniczenie | Uzasadnienie |
+|---|---|
+| Przy wielu elementach alarmu `CodeRename` lista `intended` może przekroczyć 1000 znaków wyniku w kontekście. | Limit wyniku jest wymaganiem nadrzędnym; pełna treść alarmu jest w pliku wyniku `$DANACO_SESSION/native/results/work-N.txt`, a parametr `max_chars` podnosi limit jednego wywołania. |
+| Serwer języka, który dopiero ładuje projekt, może zwrócić zmiany niepełne. | Program `lsp` otwiera w serwerze pliki zawierające nazwę i ponawia żądanie po zakończeniu ładowania; niezależnie od tego kontrola kompletności wypisuje pozostałe odwołania w podglądzie i w wyniku. |
+| Okno czasowe pamięci podręcznej `CodeProfile` (600 s) obejmuje języki, moduły, polecenia i ogniska z historii. | Sekcje te zależą od rewizji i manifestów, które unieważniają pamięć; `refresh` wymusza odczyt bieżący. |
+
 ## Interfejsy z kontekstu
 
 | Nazwa | Typ | Użycie |
@@ -171,7 +178,7 @@ Pełny profil: /danaco-nexus/danaco-cache/accounts/danaco-official/sessions/s1/n
 | `lsp` | `LanguageService`: `rename(żądanie)` → `{ edits, server }` albo `null`; opcjonalnie `diagnostics(żądanie)` → problemy albo `null` | `CodeRename` |
 | `files` | `ProjectFilesService`: `list({ root, limit })` → ścieżki względne albo `null` | `CodeProfile` |
 
-Oba interfejsy są opcjonalne. Typy eksportuje `/danaco-nexus/danaco-projects/danaco-code-mcp/native/lsp/code/index.ts`; w testach podaje się zaślepki w `services` (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/lsp/code/tests/support.ts`).
+Oba interfejsy są opcjonalne. Interfejs `lsp` dostarcza program `lsp` funkcją `languageService(api)` z `/danaco-nexus/danaco-projects/danaco-code-mcp/native/lsp/index.ts`; ścieżka semantyczna jest sprawdzona z rzeczywistymi serwerami `pyright-langserver` i `typescript-language-server` w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/lsp/tests/real.test.ts`. Typy eksportuje `/danaco-nexus/danaco-projects/danaco-code-mcp/native/lsp/code/index.ts`; w testach podaje się zaślepki w `services` (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/lsp/code/tests/support.ts`).
 
 ## Pliki
 
