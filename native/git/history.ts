@@ -1,0 +1,243 @@
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+import { ToolError, defineTool } from "../core/index.ts";
+import type { ToolContext, ToolResult } from "../core/index.ts";
+import { COMMON, FIELDS, PATHS, REPO, finish, flag, integer, isQuiet, isVerbose, list, signed, text } from "./common.ts";
+import type { Input } from "./common.ts";
+import { saveDiff } from "./diff.ts";
+import { buildPatch, fileData, renderFiles, splitPatch } from "./patch.ts";
+import type { PatchFile } from "./patch.ts";
+import { DIFF_FLAGS, Git } from "./runner.ts";
+
+interface LogEntry {
+  hash: string;
+  short: string;
+  author: string;
+  email: string;
+  date: string;
+  subject: string;
+  refs: string;
+  files: number;
+  added: number;
+  removed: number;
+}
+
+interface Meta {
+  hash: string;
+  short: string;
+  author: string;
+  email: string;
+  date: string;
+  subject: string;
+  body: string;
+  refs: string;
+}
+
+const LOG_FORMAT = "%x1e%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%D";
+const SHOW_FORMAT = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%s%x1f%b%x1f%D%x1e";
+const EMPTY_HISTORY = "does not have any commits yet";
+const SIGNATURE = /^(signed-off-by|co-authored-by):/i;
+const FILE_LINES_DEFAULT = 200;
+
+function numstatLines(body: string): PatchFile[] {
+  const files: PatchFile[] = [];
+  for (const line of body.split("\n")) {
+    const match = /^(-|\d+)\t(-|\d+)\t(.+)$/.exec(line);
+    if (match === null) continue;
+    const binary = match[1] === "-";
+    files.push({ path: match[3] ?? "", from: "", status: "M", binary, header: [], hunks: [], added: binary ? 0 : Number(match[1]), removed: binary ? 0 : Number(match[2]) });
+  }
+  return files;
+}
+
+function parseLog(output: string): LogEntry[] {
+  return output.split("\x1e").slice(1).map((record) => {
+    const cut = record.indexOf("\n");
+    const [hash = "", short = "", author = "", email = "", date = "", subject = "", refs = ""] = (cut < 0 ? record : record.slice(0, cut)).split("\x1f");
+    const files = cut < 0 ? [] : numstatLines(record.slice(cut + 1));
+    return { hash, short, author, email, date, subject, refs, files: files.length, added: files.reduce((sum, file) => sum + file.added, 0), removed: files.reduce((sum, file) => sum + file.removed, 0) };
+  });
+}
+
+function logLine(entry: LogEntry, input: Input, withStat: boolean): string {
+  if (isQuiet(input)) return entry.short + " " + entry.subject;
+  const stat = withStat ? " | pliki " + String(entry.files) + " " + signed(entry.added, entry.removed) : "";
+  const refs = entry.refs === "" ? "" : " [" + entry.refs + "]";
+  if (isVerbose(input)) return entry.hash + " " + entry.date + " " + entry.subject + " (" + entry.author + " <" + entry.email + ">)" + refs + stat;
+  return entry.short + " " + entry.date.slice(0, 10) + " " + entry.subject + " (" + entry.author + ")" + refs + stat;
+}
+
+function groupKey(entry: LogEntry, mode: string): string {
+  if (mode === "author") return entry.author;
+  if (mode === "day") return entry.date.slice(0, 10);
+  return /^([a-z]+)(\([^)]*\))?!?:/.exec(entry.subject)?.[1] ?? "inne";
+}
+
+function groupCounts(entries: LogEntry[], mode: string): Array<[string, number]> {
+  const counts = new Map<string, number>();
+  for (const entry of entries) counts.set(groupKey(entry, mode), (counts.get(groupKey(entry, mode)) ?? 0) + 1);
+  return [...counts].sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]));
+}
+
+function logFilters(input: Input): string[] {
+  const args: string[] = [];
+  for (const [field, option] of [["author", "--author="], ["since", "--since="], ["until", "--until="], ["grep", "--grep="], ["regex", "-G"], ["pickaxe", "-S"]] as const) {
+    const value = text(input, field);
+    if (value !== "") args.push(option + value);
+  }
+  return args;
+}
+
+/** Czyta stronę historii; repozytorium bez rewizji daje pusty wykaz. */
+async function readLog(git: Git, root: string, input: Input, count: number, skip: number): Promise<LogEntry[]> {
+  const paths = git.relativePaths(root, list(input, "paths"));
+  const follow = flag(input, "follow");
+  if (follow && (paths.length !== 1 || paths[0] === ".")) throw new ToolError("invalid_argument", "Pole follow wymaga dokładnie jednego pliku w polu paths.");
+  const range = text(input, "range");
+  const args = ["log", "--format=" + LOG_FORMAT, "--extended-regexp", "--max-count=" + String(count), "--skip=" + String(skip), ...logFilters(input)];
+  if (flag(input, "stat")) args.push("--numstat");
+  if (follow) args.push("--follow");
+  args.push("--end-of-options", ...(range === "" ? [] : [git.revision(range, "range")]), "--", ...(follow ? paths : git.specs(paths)));
+  const done = await git.exec(root, args);
+  if (done.code !== 0 && !done.stderr.includes(EMPTY_HISTORY)) throw new ToolError("git_failed", done.stderr.trim().slice(0, 400));
+  return done.code === 0 ? parseLog(done.stdout) : [];
+}
+
+async function runLog(input: Input, context: ToolContext): Promise<ToolResult> {
+  const git = new Git(context);
+  const root = await git.resolve(input["repo"]);
+  const count = Math.min(integer(input, "max_count", git.settings.logMaxCount), git.settings.logMaxCountMax);
+  const skip = integer(input, "skip", 0);
+  const withStat = flag(input, "stat");
+  const entries = await readLog(git, root, input, count, skip);
+  const nextSkip = entries.length === count ? skip + count : null;
+  const mode = text(input, "group_by");
+  const groups = mode === "" ? null : groupCounts(entries, mode);
+  const lines = groups === null ? entries.map((entry) => logLine(entry, input, withStat)) : ["rewizje " + String(entries.length), ...groups.map(([key, total]) => key + " " + String(total))];
+  if (entries.length === 0) lines.push("brak rewizji");
+  if (nextSkip !== null) lines.push("dalej: skip=" + String(nextSkip));
+  return finish(input, lines.join("\n"), { root, count: entries.length, entries, groups: groups === null ? null : Object.fromEntries(groups), next_skip: nextSkip });
+}
+
+const gitLog = defineTool<Input>({
+  name: "GitLog",
+  description:
+    "Zwraca historię rewizji w wierszach „skrót data temat (autor)” z filtrami: zakres, ścieżki, autor, daty, fragment komunikatu, treść zmiany (pickaxe, regex) i śledzenie zmian nazwy pliku. Pole stat dodaje liczbę plików i wierszy każdej rewizji, group_by zwraca liczniki zamiast listy; max_count i skip stronicują wynik. Treść zmian pokazują GitShow i GitDiff.",
+  sideEffects: "read",
+  annotations: { readOnlyHint: true },
+  inputSchema: {
+    type: "object",
+    properties: {
+      ...REPO,
+      ...PATHS,
+      range: { type: "string", description: "Rewizja lub zakres (a..b). Domyślnie HEAD." },
+      author: { type: "string", description: "Filtr autora (wyrażenie regularne). Domyślnie brak." },
+      since: { type: "string", description: "Rewizje od daty (2026-11-01, „2 weeks ago”). Domyślnie brak." },
+      until: { type: "string", description: "Rewizje do daty. Domyślnie brak." },
+      grep: { type: "string", description: "Filtr komunikatu (wyrażenie regularne). Domyślnie brak." },
+      pickaxe: { type: "string", description: "Rewizje zmieniające liczbę wystąpień podanego napisu w treści plików. Domyślnie brak." },
+      regex: { type: "string", description: "Rewizje, których zmienione wiersze pasują do wyrażenia regularnego. Domyślnie brak." },
+      follow: { type: "boolean", description: "Śledzi historię jednego pliku przez zmiany nazwy. Domyślnie false." },
+      stat: { type: "boolean", description: "Dodaje liczbę plików i wierszy każdej rewizji. Domyślnie false." },
+      group_by: { type: "string", enum: ["type", "author", "day"], description: "Liczniki zamiast listy: type (typ Conventional Commits), author albo day. Domyślnie brak." },
+      max_count: { type: "integer", minimum: 1, maximum: 500, description: "Liczba rewizji. Domyślnie 30." },
+      skip: { type: "integer", minimum: 0, maximum: 1000000, description: "Liczba pomijanych rewizji (strona). Domyślnie 0." },
+      ...COMMON,
+      ...FIELDS,
+    },
+    additionalProperties: false,
+  },
+  run: runLog,
+});
+
+function parseMeta(head: string): Meta {
+  const [hash = "", short = "", author = "", email = "", date = "", subject = "", body = "", refs = ""] = head.split("\x1f");
+  return { hash, short, author, email, date, subject, body: body.trim(), refs: refs.trim() };
+}
+
+function metaLines(meta: Meta, input: Input): string[] {
+  const refs = meta.refs === "" ? "" : " [" + meta.refs + "]";
+  const first = isVerbose(input) ? meta.hash + " " + meta.date + " " + meta.author + " <" + meta.email + ">" + refs : meta.short + " " + meta.date.slice(0, 10) + " " + meta.author + refs;
+  if (isQuiet(input)) return [first, meta.subject];
+  const body = meta.body.split("\n").filter((line) => isVerbose(input) || !SIGNATURE.test(line)).join("\n").trim();
+  return body === "" ? [first, meta.subject] : [first, meta.subject, body];
+}
+
+async function showRevision(git: Git, root: string, rev: string, paths: string[], input: Input, suffix: string): Promise<{ body: string; data: Record<string, unknown> }> {
+  const commit = await git.commitOf(root, rev);
+  const statOnly = flag(input, "stat");
+  const shape = statOnly ? ["--numstat"] : ["-U" + String(integer(input, "context", 3))];
+  const output = await git.run(root, ["show", ...DIFF_FLAGS, "-M", "--format=" + SHOW_FORMAT, ...shape, commit, "--", ...git.specs(paths)]);
+  const cut = output.indexOf("\x1e");
+  const meta = parseMeta(output.slice(0, Math.max(cut, 0)));
+  const all = statOnly ? numstatLines(output.slice(cut + 1)) : splitPatch(output.slice(cut + 1).replace(/^\n+/, ""));
+  const files = all.filter((file) => !git.isHidden(root, file.path) && (file.from === "" || !git.isHidden(root, file.from)));
+  const hidden = all.length - files.length;
+  const diffPath = statOnly ? "" : saveDiff(git.context, files.map((file) => buildPatch(file, file.hunks)).join(""), suffix);
+  const body = [...metaLines(meta, input), renderFiles(files, { statOnly, hidden, quiet: isQuiet(input) })].join("\n");
+  return { body, data: { ...meta, files: files.map(fileData), hidden_by_policy: hidden, diff_path: diffPath } };
+}
+
+async function showFile(git: Git, root: string, rev: string, input: Input): Promise<ToolResult> {
+  const commit = await git.commitOf(root, rev);
+  const [path = ""] = git.relativePaths(root, [text(input, "file")]);
+  if (git.isHidden(root, path)) throw new ToolError("permission", "Plik jest chroniony polityką: " + path + ".");
+  const content = await git.run(root, ["cat-file", "blob", commit + ":" + path]);
+  const lines = content.split("\n");
+  if (lines[lines.length - 1] === "") lines.pop();
+  const offset = Math.max(integer(input, "offset", 1), 1);
+  const limit = integer(input, "limit", FILE_LINES_DEFAULT);
+  const shown = lines.slice(offset - 1, offset - 1 + limit);
+  const last = offset + shown.length - 1;
+  const header = path + "@" + commit.slice(0, 7) + " wiersze " + String(offset) + "–" + String(last) + " z " + String(lines.length);
+  return finish(input, [header, ...shown.map((line, index) => String(offset + index) + "\t" + line)].join("\n"), { root, rev: commit, path, lines: lines.length, offset, shown: shown.length, next_offset: last < lines.length ? last + 1 : null });
+}
+
+async function runShow(input: Input, context: ToolContext): Promise<ToolResult> {
+  const git = new Git(context);
+  const root = await git.resolve(input["repo"]);
+  const revs = list(input, "revs");
+  const targets = revs.length > 0 ? revs : [text(input, "rev") || "HEAD"];
+  if (text(input, "file") !== "") return showFile(git, root, targets[0] ?? "HEAD", input);
+  const paths = git.relativePaths(root, list(input, "paths"));
+  const sections: string[] = [];
+  const revisions: Array<Record<string, unknown>> = [];
+  for (const [index, rev] of targets.entries()) {
+    const shown = await showRevision(git, root, rev, paths, input, targets.length > 1 ? "-" + String(index + 1) : "");
+    sections.push(shown.body);
+    revisions.push(shown.data);
+  }
+  const first = revisions[0];
+  return finish(input, sections.join("\n\n"), targets.length > 1 || first === undefined ? { root, revisions } : { root, ...first });
+}
+
+const gitShow = defineTool<Input>({
+  name: "GitShow",
+  description:
+    "Zwraca zawartość rewizji: metadane w dwóch wierszach, treść komunikatu i zwięzłą różnicę (zestawienie plików, fragmenty bez nagłówków git; pliki chronione polityką pomijane). Pole revs pokazuje kilka rewizji jednym wywołaniem, file zwraca treść pliku w rewizji z zakresem wierszy, stat samo zestawienie. Wykaz wielu rewizji daje GitLog, zmiany niezatwierdzone GitDiff.",
+  sideEffects: "read",
+  annotations: { readOnlyHint: true },
+  inputSchema: {
+    type: "object",
+    properties: {
+      ...REPO,
+      ...PATHS,
+      rev: { type: "string", description: "Rewizja do pokazania. Domyślnie HEAD." },
+      revs: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 20, description: "Kilka rewizji pokazywanych jednym wywołaniem; zastępuje rev. Domyślnie brak." },
+      file: { type: "string", description: "Plik, którego treść w rewizji ma być zwrócona zamiast różnicy. Domyślnie brak." },
+      offset: { type: "integer", minimum: 1, description: "Numer pierwszego wiersza treści pliku (z polem file). Domyślnie 1." },
+      limit: { type: "integer", minimum: 1, maximum: 5000, description: "Liczba wierszy treści pliku (z polem file). Domyślnie 200." },
+      stat: { type: "boolean", description: "Tylko zestawienie zmian zamiast fragmentów. Domyślnie false." },
+      context: { type: "integer", minimum: 0, maximum: 100, description: "Liczba wierszy kontekstu. Domyślnie 3." },
+      ...COMMON,
+      ...FIELDS,
+    },
+    additionalProperties: false,
+  },
+  run: runShow,
+});
+
+export { gitLog, gitShow, parseLog, numstatLines };
+export type { LogEntry };
