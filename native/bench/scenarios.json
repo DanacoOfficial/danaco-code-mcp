@@ -250,6 +250,45 @@
       }
     },
     {
+      "id": "status-unchanged",
+      "title": "Status: ponowne wywołanie z etagiem poprzedniego wyniku, stan bez zmian",
+      "mcp": {
+        "tool": "Status",
+        "arguments": {
+          "verbosity": "verbose",
+          "unchanged_since": "{etag}"
+        },
+        "setup": [
+          {
+            "tool": "Status",
+            "arguments": {
+              "verbosity": "verbose"
+            },
+            "capture": {
+              "name": "etag",
+              "pattern": "etag=(\\S+)"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "Status",
+        "arguments": {
+          "unchanged_since": "{etag}"
+        },
+        "setup": [
+          {
+            "tool": "Status",
+            "arguments": {},
+            "capture": {
+              "name": "etag",
+              "pattern": "etag=(\\S+)"
+            }
+          }
+        ]
+      }
+    },
+    {
       "id": "task-list",
       "title": "TaskList: lista zadań sesji",
       "mcp": {
@@ -585,6 +624,47 @@
           "work_id": "{last}",
           "pattern": "tick"
         },
+        "setup": [
+          {
+            "tool": "Bash",
+            "arguments": {
+              "command": "i=0; while [ $i -lt 60000 ]; do i=$((i+1)); [ $((i%20000)) -ne 0 ] || echo tick $i; done"
+            },
+            "detach": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "monitor-first-hit",
+      "title": "Monitor: czas do pierwszego trafienia w kontekście; MCP blokuje do trafienia, natywne doręcza je zdarzeniem stanu po zwrocie sterowania",
+      "mcp": {
+        "tool": "Monitor",
+        "arguments": {
+          "job_id": "{last}",
+          "pattern": "tick",
+          "until": "match",
+          "wait_s": 3
+        },
+        "setup": [
+          {
+            "tool": "Bash",
+            "arguments": {
+              "command": "i=0; while [ $i -lt 60000 ]; do i=$((i+1)); [ $((i%20000)) -ne 0 ] || echo tick $i; done",
+              "background": true
+            },
+            "detach": true
+          }
+        ]
+      },
+      "native": {
+        "tool": "Monitor",
+        "arguments": {
+          "action": "subscribe",
+          "work_id": "{last}",
+          "pattern": "tick"
+        },
+        "awaitStatus": true,
         "setup": [
           {
             "tool": "Bash",
@@ -1447,44 +1527,41 @@
     },
     {
       "id": "fetch-cached",
-      "title": "Fetch: strona z pamięci podręcznej",
-      "repeat": 3,
+      "title": "Fetch: strona z pamięci podręcznej (lokalny serwer pomiaru)",
       "mcp": {
         "tool": "Fetch",
         "arguments": {
-          "url": "https://example.com/"
+          "url": "{web}/page"
         }
       },
       "native": {
         "tool": "Fetch",
         "arguments": {
-          "url": "https://example.com/"
+          "url": "{web}/page"
         }
       }
     },
     {
-      "id": "fetch-network",
-      "title": "Fetch: strona pobierana z sieci",
-      "repeat": 3,
+      "id": "fetch-local",
+      "title": "Fetch: strona pobierana z lokalnego serwera pomiaru, bez pamięci podręcznej",
       "mcp": {
         "tool": "Fetch",
         "arguments": {
-          "url": "https://example.com/",
+          "url": "{web}/page",
           "cache": "bypass"
         }
       },
       "native": {
         "tool": "Fetch",
         "arguments": {
-          "url": "https://example.com/",
+          "url": "{web}/page",
           "cache": "bypass"
         }
       }
     },
     {
       "id": "search-web",
-      "title": "SearchWeb: pięć wyników",
-      "repeat": 3,
+      "title": "SearchWeb: pięć wyników, powtórzone zapytanie (lokalny serwer pomiaru)",
       "mcp": {
         "tool": "SearchWeb",
         "arguments": {
@@ -1498,6 +1575,1290 @@
           "query": "bun test runner",
           "limit": 5
         }
+      }
+    },
+    {
+      "id": "search-web-fresh",
+      "title": "SearchWeb: pięć wyników, zapytanie nowe w każdym pomiarze (lokalny serwer pomiaru)",
+      "mcp": {
+        "tool": "SearchWeb",
+        "arguments": {
+          "query": "pomiar {side} {n}",
+          "limit": 5
+        }
+      },
+      "native": {
+        "tool": "SearchWeb",
+        "arguments": {
+          "query": "pomiar {side} {n}",
+          "limit": 5
+        }
+      }
+    },
+    {
+      "id": "vm-linux-start",
+      "title": "VmLinuxStart: start sesji (zamiennik klienta maszyn)",
+      "mcp": {
+        "tool": "VmLinuxStart",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmLinuxStart",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmLinuxInfo",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-linux-exec",
+      "title": "VmLinuxExec: polecenie w maszynie",
+      "mcp": {
+        "tool": "VmLinuxExec",
+        "arguments": {
+          "command": "echo bench"
+        },
+        "setup": [
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmLinuxExec",
+        "arguments": {
+          "command": "echo bench"
+        },
+        "setup": [
+          {
+            "tool": "VmLinuxInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-linux-upload",
+      "title": "VmLinuxUpload: pierwsza wysyłka katalogu 20 plików",
+      "mcp": {
+        "tool": "VmLinuxUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-00"
+        },
+        "setup": [
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmLinuxUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-00"
+        },
+        "setup": [
+          {
+            "tool": "VmLinuxInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-linux-get",
+      "title": "VmLinuxGet: pobranie pliku wyniku",
+      "mcp": {
+        "tool": "VmLinuxGet",
+        "arguments": {
+          "paths": [
+            "wynik.txt"
+          ],
+          "target_dir": "{fixture}/vm/{side}/get-linux-{n}"
+        },
+        "setup": [
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmLinuxGet",
+        "arguments": {
+          "paths": [
+            "wynik.txt"
+          ],
+          "target_dir": "{fixture}/vm/{side}/get-linux-{n}"
+        },
+        "setup": [
+          {
+            "tool": "VmLinuxInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-linux-stop",
+      "title": "VmLinuxStop: zatrzymanie sesji; natywne w dwóch krokach (plan z wykazem niepobranych plików, wykonanie)",
+      "mcp": {
+        "tool": "VmLinuxStop",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmLinuxStop",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmLinuxInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          }
+        ],
+        "capture": {
+          "name": "plan",
+          "pattern": "PLAN (\\S+):"
+        },
+        "follow": [
+          {
+            "tool": "VmLinuxStop",
+            "arguments": {
+              "plan_id": "{plan}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-windows-start",
+      "title": "VmWindowsStart: start sesji (zamiennik klienta maszyn)",
+      "mcp": {
+        "tool": "VmWindowsStart",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmWindowsStart",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmWindowsInfo",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-windows-exec",
+      "title": "VmWindowsExec: polecenie w maszynie",
+      "mcp": {
+        "tool": "VmWindowsExec",
+        "arguments": {
+          "command": "echo bench"
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmWindowsExec",
+        "arguments": {
+          "command": "echo bench"
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-windows-upload",
+      "title": "VmWindowsUpload: pierwsza wysyłka katalogu 20 plików",
+      "mcp": {
+        "tool": "VmWindowsUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-00"
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmWindowsUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-00"
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-windows-get",
+      "title": "VmWindowsGet: pobranie pliku wyniku",
+      "mcp": {
+        "tool": "VmWindowsGet",
+        "arguments": {
+          "paths": [
+            "wynik.txt"
+          ],
+          "target_dir": "{fixture}/vm/{side}/get-windows-{n}"
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmWindowsGet",
+        "arguments": {
+          "paths": [
+            "wynik.txt"
+          ],
+          "target_dir": "{fixture}/vm/{side}/get-windows-{n}"
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-windows-stop",
+      "title": "VmWindowsStop: zatrzymanie sesji; natywne w dwóch krokach (plan z wykazem niepobranych plików, wykonanie)",
+      "mcp": {
+        "tool": "VmWindowsStop",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmWindowsStop",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmWindowsInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ],
+        "capture": {
+          "name": "plan",
+          "pattern": "PLAN (\\S+):"
+        },
+        "follow": [
+          {
+            "tool": "VmWindowsStop",
+            "arguments": {
+              "plan_id": "{plan}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-windows-screenshot",
+      "title": "VmWindowsScreenshot: zrzut ekranu 320x240 do pliku",
+      "mcp": {
+        "tool": "VmWindowsScreenshot",
+        "arguments": {
+          "path": "{fixture}/vm/{side}/shot-windows-{n}.png"
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmWindowsScreenshot",
+        "arguments": {
+          "path": "{fixture}/vm/{side}/shot-windows-{n}.png"
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-windows-input",
+      "title": "VmWindowsInput: trzy akcje",
+      "mcp": {
+        "tool": "VmWindowsInput",
+        "arguments": {
+          "actions": [
+            {
+              "action": "move",
+              "x": 160,
+              "y": 120
+            },
+            {
+              "action": "click"
+            },
+            {
+              "action": "type",
+              "text": "bench"
+            }
+          ]
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmWindowsInput",
+        "arguments": {
+          "actions": [
+            {
+              "action": "move",
+              "x": 160,
+              "y": 120
+            },
+            {
+              "action": "click"
+            },
+            {
+              "action": "type",
+              "text": "bench"
+            }
+          ]
+        },
+        "setup": [
+          {
+            "tool": "VmWindowsInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmWindowsStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-start",
+      "title": "VmAndroidStart: start sesji (zamiennik klienta maszyn)",
+      "mcp": {
+        "tool": "VmAndroidStart",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmAndroidStart",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-exec",
+      "title": "VmAndroidExec: polecenie w maszynie",
+      "mcp": {
+        "tool": "VmAndroidExec",
+        "arguments": {
+          "command": "echo bench"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidExec",
+        "arguments": {
+          "command": "echo bench"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-upload",
+      "title": "VmAndroidUpload: pierwsza wysyłka katalogu 20 plików",
+      "mcp": {
+        "tool": "VmAndroidUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-00"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-00"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-get",
+      "title": "VmAndroidGet: pobranie pliku wyniku",
+      "mcp": {
+        "tool": "VmAndroidGet",
+        "arguments": {
+          "paths": [
+            "wynik.txt"
+          ],
+          "target_dir": "{fixture}/vm/{side}/get-android-{n}"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidGet",
+        "arguments": {
+          "paths": [
+            "wynik.txt"
+          ],
+          "target_dir": "{fixture}/vm/{side}/get-android-{n}"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-stop",
+      "title": "VmAndroidStop: zatrzymanie sesji; natywne w dwóch krokach (plan z wykazem niepobranych plików, wykonanie)",
+      "mcp": {
+        "tool": "VmAndroidStop",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidStop",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ],
+        "capture": {
+          "name": "plan",
+          "pattern": "PLAN (\\S+):"
+        },
+        "follow": [
+          {
+            "tool": "VmAndroidStop",
+            "arguments": {
+              "plan_id": "{plan}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-screenshot",
+      "title": "VmAndroidScreenshot: zrzut ekranu 320x240 do pliku",
+      "mcp": {
+        "tool": "VmAndroidScreenshot",
+        "arguments": {
+          "path": "{fixture}/vm/{side}/shot-android-{n}.png"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidScreenshot",
+        "arguments": {
+          "path": "{fixture}/vm/{side}/shot-android-{n}.png"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-input",
+      "title": "VmAndroidInput: trzy akcje",
+      "mcp": {
+        "tool": "VmAndroidInput",
+        "arguments": {
+          "actions": [
+            {
+              "action": "tap",
+              "x": 160,
+              "y": 200
+            },
+            {
+              "action": "type",
+              "text": "bench"
+            },
+            {
+              "action": "key",
+              "key": "ENTER"
+            }
+          ]
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidInput",
+        "arguments": {
+          "actions": [
+            {
+              "action": "tap",
+              "x": 160,
+              "y": 200
+            },
+            {
+              "action": "type",
+              "text": "bench"
+            },
+            {
+              "action": "key",
+              "key": "ENTER"
+            }
+          ]
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-start",
+      "title": "VmDesignStudioStart: start sesji (zamiennik klienta maszyn)",
+      "mcp": {
+        "tool": "VmDesignStudioStart",
+        "arguments": {
+          "profile": "graphics",
+          "project": "{fixture}/vm/project"
+        }
+      },
+      "native": {
+        "tool": "VmDesignStudioStart",
+        "arguments": {
+          "profile": "graphics",
+          "project": "{fixture}/vm/project"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-exec",
+      "title": "VmDesignStudioExec: polecenie w maszynie",
+      "mcp": {
+        "tool": "VmDesignStudioExec",
+        "arguments": {
+          "command": "echo bench"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioExec",
+        "arguments": {
+          "command": "echo bench"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-upload",
+      "title": "VmDesignStudioUpload: pierwsza wysyłka katalogu 20 plików",
+      "mcp": {
+        "tool": "VmDesignStudioUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-00"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-00"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-get",
+      "title": "VmDesignStudioGet: pobranie pliku wyniku",
+      "mcp": {
+        "tool": "VmDesignStudioGet",
+        "arguments": {
+          "paths": [
+            "wynik.txt"
+          ],
+          "target_dir": "{fixture}/vm/{side}/get-designstudio-{n}"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioGet",
+        "arguments": {
+          "paths": [
+            "wynik.txt"
+          ],
+          "target_dir": "{fixture}/vm/{side}/get-designstudio-{n}"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-stop",
+      "title": "VmDesignStudioStop: zatrzymanie sesji; natywne w dwóch krokach (plan z wykazem niepobranych plików, wykonanie)",
+      "mcp": {
+        "tool": "VmDesignStudioStop",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioStop",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ],
+        "capture": {
+          "name": "plan",
+          "pattern": "PLAN (\\S+):"
+        },
+        "follow": [
+          {
+            "tool": "VmDesignStudioStop",
+            "arguments": {
+              "plan_id": "{plan}"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-screenshot",
+      "title": "VmDesignStudioScreenshot: zrzut ekranu 320x240 do pliku",
+      "mcp": {
+        "tool": "VmDesignStudioScreenshot",
+        "arguments": {
+          "path": "{fixture}/vm/{side}/shot-designstudio-{n}.png"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioScreenshot",
+        "arguments": {
+          "path": "{fixture}/vm/{side}/shot-designstudio-{n}.png"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-input",
+      "title": "VmDesignStudioInput: trzy akcje",
+      "mcp": {
+        "tool": "VmDesignStudioInput",
+        "arguments": {
+          "actions": [
+            {
+              "action": "move",
+              "x": 160,
+              "y": 120
+            },
+            {
+              "action": "click"
+            },
+            {
+              "action": "type",
+              "text": "bench"
+            }
+          ]
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioInput",
+        "arguments": {
+          "actions": [
+            {
+              "action": "move",
+              "x": 160,
+              "y": 120
+            },
+            {
+              "action": "click"
+            },
+            {
+              "action": "type",
+              "text": "bench"
+            }
+          ]
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-install",
+      "title": "VmAndroidInstall: instalacja pliku APK",
+      "mcp": {
+        "tool": "VmAndroidInstall",
+        "arguments": {
+          "file": "{fixture}/vm/app.apk"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidInstall",
+        "arguments": {
+          "file": "{fixture}/vm/app.apk"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-run",
+      "title": "VmAndroidRun: uruchomienie aplikacji",
+      "mcp": {
+        "tool": "VmAndroidRun",
+        "arguments": {
+          "package": "pl.danaco.bench"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidRun",
+        "arguments": {
+          "package": "pl.danaco.bench"
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-ui",
+      "title": "VmAndroidUi: elementy interfejsu",
+      "mcp": {
+        "tool": "VmAndroidUi",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidUi",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-android-logcat",
+      "title": "VmAndroidLogcat: dziennik urządzenia, 30 wierszy",
+      "mcp": {
+        "tool": "VmAndroidLogcat",
+        "arguments": {
+          "lines": 30
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmAndroidLogcat",
+        "arguments": {
+          "lines": 30
+        },
+        "setup": [
+          {
+            "tool": "VmAndroidInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStart",
+            "arguments": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-sheet",
+      "title": "VmDesignStudioSheet: stan arkusza podglądu",
+      "mcp": {
+        "tool": "VmDesignStudioSheet",
+        "arguments": {
+          "state": true
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioSheet",
+        "arguments": {
+          "state": true
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-render",
+      "title": "VmDesignStudioRender: wykaz renderów",
+      "mcp": {
+        "tool": "VmDesignStudioRender",
+        "arguments": {
+          "list": true
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioRender",
+        "arguments": {
+          "list": true
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-preview",
+      "title": "VmDesignStudioPreview: tunel i adres podglądu",
+      "mcp": {
+        "tool": "VmDesignStudioPreview",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioPreview",
+        "arguments": {},
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-designstudio-profile",
+      "title": "VmDesignStudioProfile: zmiana profilu sandboxa",
+      "mcp": {
+        "tool": "VmDesignStudioProfile",
+        "arguments": {
+          "new_profile": "web"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmDesignStudioProfile",
+        "arguments": {
+          "new_profile": "web"
+        },
+        "setup": [
+          {
+            "tool": "VmDesignStudioInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStart",
+            "arguments": {
+              "profile": "graphics",
+              "project": "{fixture}/vm/project"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "vm-linux-upload-repeat",
+      "title": "VmLinuxUpload: ponowna wysyłka katalogu bez zmian; natywne pomija klienta",
+      "mcp": {
+        "tool": "VmLinuxUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-01"
+        },
+        "setup": [
+          {
+            "tool": "VmLinuxUpload",
+            "arguments": {
+              "source_dir": "{tree}/module-01"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmLinuxUpload",
+        "arguments": {
+          "source_dir": "{tree}/module-01"
+        },
+        "setup": [
+          {
+            "tool": "VmLinuxInfo",
+            "arguments": {}
+          },
+          {
+            "tool": "VmLinuxStart",
+            "arguments": {}
+          },
+          {
+            "tool": "VmLinuxUpload",
+            "arguments": {
+              "source_dir": "{tree}/module-01"
+            }
+          }
+        ]
       }
     }
   ],
@@ -1510,7 +2871,7 @@
     "CronCreate": "Obie strony odpowiadają w ok. 1 ms; narzędzie natywne dodatkowo zapisuje migawkę i wpis dziennika operacji (Undo).",
     "CronDelete": "Narzędzie natywne przenosi definicję do kosza sesji i zapisuje wpis dziennika operacji (Undo); MCP usuwa wpis bez możliwości cofnięcia.",
     "Edit": "Narzędzie natywne wykonuje przed zapisem analizę wpływu na elementy poza celem, migawkę i wpis dziennika operacji, a po zapisie kontrolę składni (wymaganie 7); MCP zapisuje bez tych kroków. Czas bezwzględny ok. 1,3 ms.",
-    "Fetch": "Pobranie z sieci trwa 25–40 ms po obu stronach i wyznacza czas; odczyt z pamięci podręcznej jest ok. dwukrotnie szybszy.",
+    "Fetch": "Pobranie z lokalnego serwera pomiaru: czas wyznaczają zapytanie HTTP i wyodrębnienie treści strony; odczyt z pamięci podręcznej jest szybszy.",
     "GitBranch": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
     "GitLog": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
     "GitStatus": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
@@ -1523,83 +2884,67 @@
     "Report": "Obie strony odpowiadają w ok. 1 ms; statystyki natywne obejmują dodatkowo czasy i rozmiary wyników każdego narzędzia.",
     "SearchCode": "Indeks symboli jest odświeżany przy każdym wywołaniu (kontrola czasów modyfikacji 200 plików).",
     "SearchContent": "Czas wyznacza proces ripgrep, jednakowy po obu stronach.",
-    "VmAndroidStatus": "Czas wyznacza proces klienta danaco-vm (40–80 ms), jednakowy po obu stronach; przewaga natywna to wynik krótszy kilkukrotnie.",
-    "VmLinuxStatus": "Czas wyznacza proces klienta danaco-vm (40–80 ms), jednakowy po obu stronach; przewaga natywna to wynik krótszy kilkukrotnie.",
-    "VmWindowsStatus": "Czas wyznacza proces klienta danaco-vm (40–80 ms), jednakowy po obu stronach; przewaga natywna to wynik krótszy kilkukrotnie.",
-    "VmDesignStudioStatus": "Czas wyznacza proces klienta danaco-vm (40–80 ms), jednakowy po obu stronach; przewaga natywna to wynik krótszy kilkukrotnie.",
-    "VmCatalog": "Narzędzie natywne dołącza do wykazu bieżącą zajętość pul (wolne gniazda, kolejka), co wymaga procesu klienta danaco-vm (ok. 120 ms); wykaz MCP jest statyczny. Scenariusz równoważny (wykaz i zajętość: jedno wywołanie natywne wobec pięciu MCP) daje przewagę natywną.",
+    "VmAndroidStatus": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Przewaga natywna to wynik krótszy kilkukrotnie.",
+    "VmLinuxStatus": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Przewaga natywna to wynik krótszy kilkukrotnie.",
+    "VmWindowsStatus": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Przewaga natywna to wynik krótszy kilkukrotnie.",
+    "VmDesignStudioStatus": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Przewaga natywna to wynik krótszy kilkukrotnie.",
+    "VmCatalog": "Narzędzie natywne dołącza do wykazu bieżącą zajętość pul (wolne gniazda, kolejka), co wymaga jednego uruchomienia klienta maszyn (z rzeczywistym klientem ok. 0,1 s; w pomiarze zamiennik, ok. 1–2 ms); wykaz MCP jest statyczny. Scenariusz równoważny (wykaz i zajętość: jedno wywołanie natywne wobec pięciu MCP) daje przewagę natywną.",
     "Work": "Obie strony odpowiadają w ok. 1 ms; iloraz zależy od szumu pomiaru.",
     "Write": "Narzędzie natywne zapisuje migawkę i wpis dziennika operacji oraz sprawdza składnię; czas bezwzględny poniżej 1 ms.",
     "Lsp": "Obie strony korzystają z tego samego serwera języka; czas wyznacza odpowiedź serwera.",
-    "TaskUpdate": "Obie strony odpowiadają w ok. 1 ms; narzędzie natywne dodatkowo odświeża tablicę zadań w katalogu sesji."
+    "TaskUpdate": "Obie strony odpowiadają w ok. 1 ms; narzędzie natywne dodatkowo odświeża tablicę zadań w katalogu sesji.",
+    "VmLinuxStart": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmLinuxExec": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmLinuxUpload": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne przed wysyłką liczy skróty plików (wysyłka przyrostowa) i zapisuje wykaz wysłanych plików w katalogu sesji.",
+    "VmLinuxGet": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne pobiera do katalogu sesji, porównuje pliki z katalogiem docelowym (alarm przed nadpisaniem) i podaje skróty plików.",
+    "VmLinuxStop": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne zatrzymuje w dwóch krokach (wymaganie 5): plan z wykazem niepobranych plików i wykonanie z kontrolą aktualności wykazu, co daje dodatkowe wywołania klienta maszyn; MCP zatrzymuje jednym wywołaniem bez kontroli.",
+    "VmWindowsStart": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmWindowsExec": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmWindowsScreenshot": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmWindowsInput": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmWindowsUpload": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne przed wysyłką liczy skróty plików (wysyłka przyrostowa) i zapisuje wykaz wysłanych plików w katalogu sesji.",
+    "VmWindowsGet": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne pobiera do katalogu sesji, porównuje pliki z katalogiem docelowym (alarm przed nadpisaniem) i podaje skróty plików.",
+    "VmWindowsStop": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne zatrzymuje w dwóch krokach (wymaganie 5): plan z wykazem niepobranych plików i wykonanie z kontrolą aktualności wykazu, co daje dodatkowe wywołania klienta maszyn; MCP zatrzymuje jednym wywołaniem bez kontroli.",
+    "VmAndroidStart": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmAndroidExec": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmAndroidScreenshot": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmAndroidInput": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmAndroidInstall": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmAndroidRun": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmAndroidUi": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmAndroidLogcat": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmAndroidUpload": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne przed wysyłką liczy skróty plików (wysyłka przyrostowa) i zapisuje wykaz wysłanych plików w katalogu sesji.",
+    "VmAndroidGet": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne pobiera do katalogu sesji, porównuje pliki z katalogiem docelowym (alarm przed nadpisaniem) i podaje skróty plików.",
+    "VmAndroidStop": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne zatrzymuje w dwóch krokach (wymaganie 5): plan z wykazem niepobranych plików i wykonanie z kontrolą aktualności wykazu, co daje dodatkowe wywołania klienta maszyn; MCP zatrzymuje jednym wywołaniem bez kontroli.",
+    "VmDesignStudioStart": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmDesignStudioExec": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmDesignStudioScreenshot": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmDesignStudioInput": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmDesignStudioSheet": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmDesignStudioRender": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmDesignStudioPreview": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmDesignStudioProfile": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta.",
+    "VmDesignStudioUpload": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne przed wysyłką liczy skróty plików (wysyłka przyrostowa) i zapisuje wykaz wysłanych plików w katalogu sesji.",
+    "VmDesignStudioGet": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne pobiera do katalogu sesji, porównuje pliki z katalogiem docelowym (alarm przed nadpisaniem) i podaje skróty plików.",
+    "VmDesignStudioStop": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne zatrzymuje w dwóch krokach (wymaganie 5): plan z wykazem niepobranych plików i wykonanie z kontrolą aktualności wykazu, co daje dodatkowe wywołania klienta maszyn; MCP zatrzymuje jednym wywołaniem bez kontroli.",
+    "SearchWeb": "Zapytanie do lokalnego serwera pomiaru w układzie strony dostawcy wyszukiwania: czas wyznaczają zapytanie HTTP i rozbiór strony wyników."
   },
   "unmeasured": [
     {
       "tools": [
         "AgentStart"
       ],
-      "reason": "Uruchamia rzeczywistego agenta Code CLI: czas wyznacza tura modelu (dziesiątki sekund), a każde powtórzenie pomiaru ma koszt wywołania modelu. Testy programu agents sprawdzają narzędzie na zamienniku Code CLI."
-    },
-    {
-      "tools": [
-        "VmLinuxStart",
-        "VmLinuxStop",
-        "VmLinuxExec",
-        "VmLinuxUpload",
-        "VmLinuxGet"
-      ],
-      "reason": "Operacja wymaga uruchomionej maszyny puli (start trwa od kilkudziesięciu sekund do minut i zajmuje gniazdo wspólne dla wszystkich sesji serwera); czas wyznacza maszyna i klient danaco-vm, jednakowe po obu stronach. Zmierzono Info i Status każdej puli oraz VmCatalog."
-    },
-    {
-      "tools": [
-        "VmWindowsStart",
-        "VmWindowsStop",
-        "VmWindowsExec",
-        "VmWindowsUpload",
-        "VmWindowsGet",
-        "VmWindowsScreenshot",
-        "VmWindowsInput"
-      ],
-      "reason": "Operacja wymaga uruchomionej maszyny puli (start trwa od kilkudziesięciu sekund do minut i zajmuje gniazdo wspólne dla wszystkich sesji serwera); czas wyznacza maszyna i klient danaco-vm, jednakowe po obu stronach. Zmierzono Info i Status każdej puli oraz VmCatalog."
-    },
-    {
-      "tools": [
-        "VmAndroidStart",
-        "VmAndroidStop",
-        "VmAndroidExec",
-        "VmAndroidUpload",
-        "VmAndroidGet",
-        "VmAndroidScreenshot",
-        "VmAndroidInput",
-        "VmAndroidInstall",
-        "VmAndroidRun",
-        "VmAndroidUi",
-        "VmAndroidLogcat"
-      ],
-      "reason": "Operacja wymaga uruchomionej maszyny puli (start trwa od kilkudziesięciu sekund do minut i zajmuje gniazdo wspólne dla wszystkich sesji serwera); czas wyznacza maszyna i klient danaco-vm, jednakowe po obu stronach. Zmierzono Info i Status każdej puli oraz VmCatalog."
-    },
-    {
-      "tools": [
-        "VmDesignStudioStart",
-        "VmDesignStudioStop",
-        "VmDesignStudioExec",
-        "VmDesignStudioUpload",
-        "VmDesignStudioGet",
-        "VmDesignStudioScreenshot",
-        "VmDesignStudioInput",
-        "VmDesignStudioSheet",
-        "VmDesignStudioRender",
-        "VmDesignStudioPreview",
-        "VmDesignStudioProfile"
-      ],
-      "reason": "Operacja wymaga uruchomionej maszyny puli (start trwa od kilkudziesięciu sekund do minut i zajmuje gniazdo wspólne dla wszystkich sesji serwera); czas wyznacza maszyna i klient danaco-vm, jednakowe po obu stronach. Zmierzono Info i Status każdej puli oraz VmCatalog."
+      "reason": "Strona MCP uruchamia agenta wyłącznie przez launcher Code CLI z profilem podagenta i kontem modelu (stały program, stała ścieżka systemowa, wspólny rejestr agentów wszystkich sesji) i nie przyjmuje zamiennika, więc pomiar wymagałby rzeczywistej tury modelu: dziesiątki sekund i koszt wywołania modelu przy każdym powtórzeniu. Strona natywna przyjmuje zamiennik (DANACO_TOOLS_AGENTS_CLI_COMMAND) i jest sprawdzona testami programu agents; bez strony MCP nie ma ilorazu."
     }
   ],
   "notes": [
-    "Metoda: serwer MCP uruchomiony raz i wywoływany przez JSON-RPC na stdio; narzędzia natywne wywoływane w procesie przez `createNative` z `native/index.ts` (ta sama droga co w Code CLI). Każdy scenariusz to 1 wywołanie rozgrzewające i 7 pomiarów (3 dla scenariuszy sieci, PowerShell i zadania w tle); tabele podają medianę.",
+    "Metoda: serwer MCP uruchomiony raz i wywoływany przez JSON-RPC na stdio; narzędzia natywne wywoływane w procesie przez `createNative` z `native/index.ts` (ta sama droga co w Code CLI). Każdy scenariusz to 1 wywołanie rozgrzewające i 7 pomiarów (3 dla PowerShell i zadania w tle); tabele podają medianę.",
     "Zwrot sterowania: narzędzie natywne oddaje sterowanie po przyjęciu zadania, a wynik doręcza zdarzeniem; MCP wstrzymuje model do końca wywołania, więc po stronie MCP zwrot równa się doręczeniu.",
     "Pomiary poniżej 1 ms mają rozrzut porównywalny z różnicą stron; ilorazy takich narzędzi są orientacyjne.",
-    "Monitor: iloraz wynika z modelu pracy, nie z szybkości kodu. MCP blokuje do zakończenia obserwowanego zadania (ok. 250 ms), narzędzie natywne rejestruje subskrypcję, wraca od razu i doręcza trafienia zdarzeniami.",
-    "Usprawnienia wdrożone przy pomiarze (każde z testem): SearchContent uruchamia ripgrep z jednym wątkiem dla drzewa do 400 wpisów (scenariusz 200 plików: 5,7 → 2,5 ms); kontrola składni Pythona startuje interpreter w trybie izolowanym bez modułu site, zapamiętuje wynik dla tej samej treści w obrębie wywołania i sprawdza treść przed zmianą i po zmianie równolegle (NotebookEdit, zamiana komórki: 12,6 → 6,5 ms); narzędzia Git odczytują sterowniki filtrów równolegle z ustaleniem katalogu repozytorium (GitStatus: 2,6 → 2,4 ms)."
+    "Monitor: scenariusz monitor-pattern mierzy samo wywołanie (MCP blokuje do pierwszego trafienia, narzędzie natywne rejestruje subskrypcję i wraca od razu), więc jego iloraz wynika z modelu pracy, nie z szybkości kodu. Scenariusz monitor-first-hit porównuje czas do pojawienia się pierwszego trafienia w kontekście: po stronie natywnej dolicza pierwsze zdarzenie stanu subskrypcji i jego znaki.",
+    "Usprawnienia wdrożone przy pomiarze (każde z testem): SearchContent uruchamia ripgrep z jednym wątkiem dla drzewa do 400 wpisów (scenariusz 200 plików: 5,7 → 2,5 ms); kontrola składni Pythona startuje interpreter w trybie izolowanym bez modułu site, zapamiętuje wynik dla tej samej treści w obrębie wywołania i sprawdza treść przed zmianą i po zmianie równolegle (NotebookEdit, zamiana komórki: 12,6 → 6,5 ms); narzędzia Git odczytują sterowniki filtrów równolegle z ustaleniem katalogu repozytorium (GitStatus: 2,6 → 2,4 ms).",
+    "Maszyny: pomiar nie uruchamia maszyn. Obie strony wywołują zamiennik klienta maszyn podstawiony na początku `PATH` (stałe odpowiedzi w układzie klienta, osobny egzemplarz i licznik uruchomień dla każdej strony). Mierzony jest narzut narzędzia (złożenie polecenia klienta, obróbka wyniku, stan sesji, kroki bezpieczeństwa) i liczba znaków; czasu pracy maszyny pomiar nie obejmuje. Tabela szczegółów podaje liczbę uruchomień klienta na pomiar: przy rzeczywistym kliencie to ona wyznacza czas.",
+    "Sieć: Fetch i SearchWeb korzystają z lokalnego serwera stron próbnych (127.0.0.1, osobny proces) wskazanego obu stronom zmiennymi `DANACO_TOOLS_WEB_LOCAL_ALLOWED` i `DANACO_TOOLS_WEB_SEARCH_URL`; pomiar nie wysyła zapytań do internetu.",
+    "Agenci: AgentResult, AgentSend i AgentStop są mierzone na ścieżce odmowy (agent nie istnieje), bo agenta po stronie MCP tworzy wyłącznie AgentStart z rzeczywistą turą modelu."
   ]
 }

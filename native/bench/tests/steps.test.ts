@@ -37,7 +37,7 @@ function recordingSide(calls: Step[], reply: (call: Step) => Partial<Measurement
 
 function side(tool: string, delivery: number, chars: number, errors = 0): SideOutcome {
   const spread = { median: delivery, min: delivery, max: delivery };
-  return { available: true, reason: "", tool, samples: [{ returnMs: 1, deliveryMs: delivery, chars, textChars: chars, fullChars: null, extraCalls: 0, isError: false }], returnMs: { median: 1, min: 1, max: 1 }, deliveryMs: spread, chars, textChars: chars, fullChars: null, extraCalls: 0, errors, preview: "" };
+  return { available: true, reason: "", tool, samples: [{ returnMs: 1, deliveryMs: delivery, chars, textChars: chars, fullChars: null, extraCalls: 0, clientCalls: 0, isError: false }], returnMs: { median: 1, min: 1, max: 1 }, deliveryMs: spread, chars, textChars: chars, fullChars: null, extraCalls: 0, clientCalls: 0, errors, preview: "" };
 }
 
 function outcome(id: string, mcp: SideOutcome, native: SideOutcome): ScenarioOutcome {
