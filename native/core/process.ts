@@ -92,7 +92,7 @@ class StreamSink {
 function runProcess(request: SpawnRequest, host: ProcessHost): Promise<SpawnOutcome> {
   const program = request.argv[0];
   if (program === undefined || program === "") return Promise.reject(new ToolError("invalid_argument", "argv: wymagany program"));
-  if (host.signal.aborted) return Promise.reject(new ToolError("stopped", "Zadanie zostało zatrzymane przed uruchomieniem procesu."));
+  if (host.signal.aborted || request.signal?.aborted === true) return Promise.reject(new ToolError("stopped", "Zadanie zostało zatrzymane przed uruchomieniem procesu."));
   const base = WORK_DIRECTORY + "/" + host.workId + "." + host.sequence;
   const onLine = request.onLine;
   const stdout = new StreamSink(host.store.target(base + ".stdout"), request.captureChars ?? DEFAULT_CAPTURE_CHARS, onLine && ((line) => onLine("stdout", line)));
@@ -123,11 +123,13 @@ function runProcess(request: SpawnRequest, host: ProcessHost): Promise<SpawnOutc
       if (released) return;
       released = true;
       host.signal.removeEventListener("abort", onAbort);
+      request.signal?.removeEventListener("abort", onAbort);
       for (const cancel of cancels) cancel();
       stdout.close();
       stderr.close();
     };
     host.signal.addEventListener("abort", onAbort, { once: true });
+    request.signal?.addEventListener("abort", onAbort, { once: true });
     if (request.timeoutMs !== undefined)
       cancels.push(
         host.clock.setTimeout(

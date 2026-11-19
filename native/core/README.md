@@ -105,7 +105,7 @@ Kontrole rdzenia odnajdują narzędzia po tym eksporcie. Gdy `index.ts` programu
 | `permission(prośba)` | Bramka uprawnień Code CLI; zgodę zgłasza samo narzędzie przed skutkiem ubocznym. |
 | `audit(zdarzenie)` | Wpis do dziennika audytu z nazwą narzędzia i identyfikatorem zadania. |
 | `spawn(żądanie)` | Proces potomny (sekcja 5). |
-| `service<T>(nazwa)` | Wąski interfejs innego programu podłączony przez integratora; brak daje `ERR service_missing`. |
+| `service<T>(nazwa)` | Wąski interfejs innego programu podłączony przez integratora; brak daje `ERR service_missing`. Interfejs podłączony jako `contextual((context) => …)` powstaje dla kontekstu zadania, które o niego prosi. |
 
 Zależność od innego programu deklaruje się typem interfejsu we własnym programie i pobiera przez `context.service<Typ>("nazwa")`; w testach podaje się zaślepkę w `services`.
 
@@ -145,6 +145,7 @@ const outcome = await context.spawn({
   stdin: "tekst",             // opcjonalnie
   timeoutMs: 30_000,          // opcjonalnie; po limicie TERM, po karencji KILL całej grupy
   captureChars: 100_000,      // ile znaków początku każdego strumienia trzymać w pamięci
+  signal: own.signal,         // opcjonalnie; zatrzymuje sam proces (stopped: true), zadanie trwa dalej
   onLine: (stream, line) => context.emit(line),
 });
 // outcome: pid, exitCode, signal, timedOut, stopped, stdout, stderr, stdoutPath, stderrPath, stdoutChars, stderrChars, durationMs

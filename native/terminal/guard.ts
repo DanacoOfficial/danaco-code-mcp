@@ -265,5 +265,17 @@ function guardCommand(request: GuardRequest): GuardVerdict {
   return assessDestructive(request);
 }
 
-export { guardCommand, rejectWaiting, rejectInteractive, assessDestructive, splitSegments, programOf, resolveTarget };
+/** Powód odrzucenia polecenia czekającego albo interaktywnego dla innych programów; `null`, gdy polecenie wolno uruchomić. */
+function reviewCommand(command: string, dialect: CommandDialect = "bash"): string | null {
+  try {
+    rejectWaiting(command, dialect);
+    rejectInteractive(command, dialect, false);
+    return null;
+  } catch (failure) {
+    if (failure instanceof ToolError) return failure.message + (failure.hint === "" ? "" : " " + failure.hint);
+    throw failure;
+  }
+}
+
+export { reviewCommand, guardCommand, rejectWaiting, rejectInteractive, assessDestructive, splitSegments, programOf, resolveTarget };
 export type { GuardRequest, GuardVerdict, Segment };

@@ -8,7 +8,7 @@
 | **Licencja** | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/LICENSE` |
 | **Rola** | odczyt plików i wyszukiwanie: treść tekstu, obrazu, PDF i notebooka, lista plików, przeszukiwanie treści, metadane ścieżek |
 | **Obszar sesji** | `$DANACO_SESSION/native/files/` (stan odczytów `read-state.json`, pełna treść odczytu wielu celów `read-work-N.txt`, obrazy stron PDF `pdf-work-N-pK.png`) |
-| **Podkatalogi z narzędziami** | `write` (`Write`, `Edit`, `NotebookEdit`) i `delete` (`Delete`) — osobne manifesty i pliki licencji w tych katalogach |
+| **Podkatalogi programu** | `write` (`Write`, `Edit`, `NotebookEdit`) i `delete` (`Delete`) — manifesty szczegółowe i pliki licencji w tych katalogach |
 | **Opis parametrów i ulepszeń** | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/README.md` |
 
 ## Narzędzia
@@ -19,6 +19,22 @@
 | `SearchFile` | `SearchFile` (`danaco_glob`) | — | `LICENSE` | zbudowane |
 | `SearchContent` | `SearchContent` (`danaco_grep`) | — | `LICENSE` | zbudowane |
 | `Stat` | `Stat` | — | `LICENSE` | zbudowane |
+| `Write` | `Write` (`danaco_write`) | — | `write/LICENSE` | zbudowane |
+| `Edit` | `Edit` (`danaco_edit`) | `edit`, `plan`, `apply` | `write/LICENSE` | zbudowane |
+| `NotebookEdit` | `NotebookEdit` (`danaco_notebook_edit`) | `read`, `replace`, `insert`, `delete`, `move`, `copy`, `clear_outputs`, `normalize`, `export`, `ops`, `apply` | `write/LICENSE` | zbudowane |
+| `Delete` | brak (nowe; zastępuje `rm` w `Bash` i `Remove-Item` w `PowerShell`) | `plan`, `apply`, `restore`, `list` | `delete/LICENSE` | zbudowane |
+
+Tabela obejmuje cały program. Parametry, polecenia i odstępstwa narzędzi podkatalogów opisują manifesty szczegółowe `write/PROGRAM.md` i `delete/PROGRAM.md`.
+
+## Interfejsy między programami
+
+Łączy je `native/index.ts` (adaptery w `native/services.ts`).
+
+| Interfejs | Kierunek | Zakres |
+|---|---|---|
+| `reads` | udostępniany (`filesApi.seen`, `filesApi.note` z `api.ts`) | stan odczytów narzędzia `Read` dla wymogu odczytu przed zmianą w `Write`, `Edit`, `NotebookEdit` |
+| `files` | udostępniany (`filesApi.list`) | wykaz plików projektu dla `CodeProfile` |
+| `lsp` | pobierany przez `write` | diagnostyka serwera języka przed zapisem i po zapisie |
 
 Narzędzia tego katalogu nie mają poleceń: każde wykonuje jedną operację, a jej wariant wybierają parametry (selektor zakresu w `Read`, `output_mode` w `SearchContent`, `view` w `SearchFile`, `columns` w `Stat`).
 

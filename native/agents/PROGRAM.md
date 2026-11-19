@@ -8,7 +8,7 @@
 | **Licencja** | `native/agents/LICENSE` |
 | **Rola** | agenci w tle: osobne procesy Danaco Code CLI prowadzone turami w zadaniach `work-N` |
 | **Obszar sesji** | `$DANACO_SESSION/native/agents/` (wpisy, wyniki, kroki, wiadomości, worktree agentów) |
-| **Podkatalogi innych autorów** | `native/agents/orchestration` (`AgentWorkflow`, `AgentWait`), `native/agents/review` (`AgentHandback`, `AgentReview`, `AgentMerge`) — własne manifesty i licencje |
+| **Podkatalogi programu** | `native/agents/orchestration` (`AgentWorkflow`, `AgentWait`), `native/agents/review` (`AgentHandback`, `AgentReview`, `AgentMerge`) — manifesty szczegółowe i pliki licencji w tych katalogach |
 | **Opis interfejsu** | `native/agents/README.md` |
 
 ## Narzędzia
@@ -20,6 +20,26 @@
 | `AgentSend` | `AgentSend` (`danaco_agent_send`) | — | `LICENSE` | zbudowane |
 | `AgentStop` | `AgentStop` (`danaco_agent_stop`) | — | `LICENSE` | zbudowane |
 | `AgentList` | `AgentList` (`danaco_agent_list`) | — | `LICENSE` | zbudowane |
+| `AgentWorkflow` | brak odpowiednika (nowe); uzupełnia `AgentStart` | `run`, `plan`, `resume`, `status`, `list`, `stop` | `orchestration/LICENSE` | zbudowane |
+| `AgentWait` | brak odpowiednika (nowe); zastępuje parametr `wait_s` narzędzi `AgentResult` i `AgentList` | `register`, `status`, `list`, `cancel` | `orchestration/LICENSE` | zbudowane |
+| `AgentHandback` | brak odpowiednika (nowe); zastępuje skracany tekst `AgentResult` | `submit`, `expect`, `read`, `schema`, `list` | `review/LICENSE` | zbudowane |
+| `AgentReview` | brak odpowiednika (nowe); uzupełnia `AgentStart` typu `weryfikator` | `start`, `combine`, `show`, `list` | `review/LICENSE` | zbudowane |
+| `AgentMerge` | brak odpowiednika (nowe); uzupełnia `AgentStart` z `worktree` | `preview`, `apply`, `diff` | `review/LICENSE` | zbudowane |
+
+Tabela obejmuje cały program. Polecenia i parametry narzędzi podkatalogów opisują manifesty szczegółowe `orchestration/PROGRAM.md` i `review/PROGRAM.md`.
+
+## Interfejsy między programami
+
+Łączy je `native/index.ts` (adaptery w `native/services.ts`).
+
+| Interfejs | Kierunek | Zakres |
+|---|---|---|
+| `agents` | udostępniany (`agentsService` z `api.ts`) | `start`, `get`, `list`, `stop`, `subscribe` dla `AgentWorkflow`, `AgentWait` i `TaskDispatch`; `describe` i `run` dla `AgentReview` i `AgentMerge`; `describe` przypisania dla `TaskGet`; `list` dla `Status` |
+| `tasks` | pobierany | przypisanie zadań agentowi (`AgentStart` z `tasks`) |
+| `git` | pobierany | punkt kontrolny zmian przy `AgentStop` |
+| `executor` | pobierany przez `orchestration` | zdarzenie po rozstrzygnięciu bariery `AgentWait` |
+
+Agent uruchomiony przez interfejs `agents` pracuje w zadaniu narzędzia wywołującego i ma własny sygnał zatrzymania: `AgentStop` kończy samą turę agenta, a nie całe zadanie `AgentWorkflow` albo `TaskDispatch`. `AgentStart` z `result_schema` rejestruje schemat dla `AgentHandback` i ustawia procesowi agenta zmienną `DANACO_TOOLS_AGENTS_NUMBER`; wynik przyjęty przez `AgentHandback` ma pierwszeństwo przed wynikiem odczytanym z tekstu tury.
 
 Każde narzędzie ma jedną operację, więc nie ma parametru `action`.
 

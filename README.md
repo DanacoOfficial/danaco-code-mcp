@@ -20,6 +20,22 @@ Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), 
 | `git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit` |
 | `agents/` | Danaco Agents | port wstrzymany; narzędzia agentów działają na serwerze `danaco-agents-mcp` (`deploy/README.md`, sekcja „Procedura”) |
 
+## Narzędzia natywne (`native/`)
+
+Katalog `native/` zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym przez Bun: 119 narzędzi w 13 programach
+(`safety`, `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`) na wspólnym
+rdzeniu `native/core`. Są narzędziami bratnimi serwera MCP: kod MCP pozostaje bez zmian i jest specyfikacją zachowania, a narzędzia
+natywne nie są jeszcze wbudowane w Danaco Code CLI.
+
+- Każde wywołanie działa w tle i wraca natychmiast; wynik jest doręczany zdarzeniem, bez narzędzi i parametrów oczekiwania.
+- W kontekście najwyżej 1000 znaków wyniku; pełny wynik zawsze w `$DANACO_SESSION/native/results/`.
+- Zmiany i usunięcia: plan i wykonanie, alarm przed ingerencją poza cel, kontrola po zapisie z wycofaniem, `Undo`, kosz sesji.
+- Zmiany nazw względem MCP: `Jobs` → `Work`, program `shell` → `terminal`; 20 nowych narzędzi (rodziny `Test`, `Evidence`, `Code`,
+  `Session` oraz `Delete`, `GitCheckpoint`, `GitStage`, `GitReview`, `AgentWorkflow`, `AgentHandback`, `AgentWait`, `AgentReview`,
+  `AgentMerge`, `TaskDispatch`) i `Undo`.
+- Rejestr zbiorczy i połączenia między programami: `native/index.ts`; wykaz narzędzi, zasady i polecenia testów: `native/README.md`.
+- Testy: `cd native && bun install --frozen-lockfile && bun test && bun run typecheck && bun run check`.
+
 ## Rdzeń i kontrakty
 
 - `core/danaco_core` (core v1.2): protokół MCP, guard, środowisko i `DANACO_SESSION`, zasoby, dziennik, cache, `registry`

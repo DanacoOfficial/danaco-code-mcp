@@ -13,6 +13,6 @@ const tools: readonly ToolDefinition[] = [agentStart, agentResult, agentSend, ag
 
 export { tools };
 export { agentsService } from "./api.ts";
-export type { AgentsCost, AgentsService, StartedAgent } from "./api.ts";
+export type { AgentWorkspace, AgentsCost, AgentsService, StartedAgent } from "./api.ts";
 export type { AgentView, GitService, TasksService } from "./common.ts";
 export type { StartInput } from "./start.ts";

@@ -11,7 +11,7 @@
 | **Rola** | wykonanie poleceń bash i PowerShell w tle z trwałą sesją terminala, strażnicą poleceń i wynikiem ograniczonym do istotnych wierszy |
 | **Obszar sesji** | `$DANACO_SESSION/native/terminal/sessions/<dialekt>-<nazwa>/` (migawka stanu, katalog roboczy, identyfikator zadania uprawnionego do zapisu) |
 | **Zależności** | `native/core` (wykonanie w tle, proces, doręczenie), `native/safety` (wzorce poleceń, obserwacja plików, alarm) |
-| **Podkatalog** | `native/terminal/work` — narzędzia `Work` i `Monitor` z własnym manifestem i plikiem licencji |
+| **Podkatalogi programu** | `native/terminal/work` — narzędzia `Work` i `Monitor` z manifestem szczegółowym i plikiem licencji |
 
 ## Narzędzia
 
@@ -19,6 +19,19 @@
 |---|---|---|---|---|
 | `Bash` | `Bash` (`danaco_shell`) | — | `LICENSE` | zbudowane |
 | `PowerShell` | `PowerShell` | — | `LICENSE` | zbudowane |
+| `Work` | `Jobs` | `list`, `status`, `output`, `result`, `stop`, `rerun`, `purge`, `sessions`, `timers`, `pause`, `resume`, `limits`, `priority` | `work/LICENSE` | zbudowane |
+| `Monitor` | `Monitor` | `subscribe`, `list`, `cancel` | `work/LICENSE` | zbudowane |
+
+Tabela obejmuje cały program. Polecenia i parametry narzędzi `Work` i `Monitor` opisuje manifest szczegółowy `work/PROGRAM.md`.
+
+## Interfejsy między programami
+
+Łączy je `native/index.ts` (adaptery w `native/services.ts`).
+
+| Interfejs | Kierunek | Zakres |
+|---|---|---|
+| `terminal` | udostępniany (`sessionsService`, `reviewCommand`) | wykaz sesji terminala dla `Work sessions`; strażnica poleceń czekających i interaktywnych dla `ProgramsRun` |
+| `work` | udostępniany (`createWorkHost` z `work/index.ts`) | zapis wejść wywołań dla `Work rerun`, sterowanie kolejką i limitami, centrala subskrypcji `Monitor` |
 
 Oba narzędzia mają jedną operację, więc nie mają parametru `action`.
 

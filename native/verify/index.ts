@@ -12,5 +12,5 @@ const tools: readonly ToolDefinition[] = [testRun, testGate, evidenceRecord, evi
 
 export { tools, testRun, testGate, evidenceRecord, evidenceVerify, codeAnalyze };
 export { verifyService } from "./api.ts";
-export type { VerifyApi, EvidenceView, DoneWhenView, RunView, VerdictView } from "./api.ts";
+export type { VerifyApi, EvidenceView, SessionEvidenceView, DoneWhenView, RunView, VerdictView } from "./api.ts";
 export type { TasksApi, TaskView } from "./evidencetools.ts";

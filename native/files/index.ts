@@ -11,5 +11,7 @@ import { stat } from "./stat.ts";
 const tools: readonly ToolDefinition[] = [read, searchFile, searchContent, stat];
 
 export { tools, read, searchFile, searchContent, stat };
+export { filesApi } from "./api.ts";
+export type { FilesApi } from "./api.ts";
 export { lastRead, recordRead, readState } from "./state.ts";
 export type { ReadRecord } from "./state.ts";

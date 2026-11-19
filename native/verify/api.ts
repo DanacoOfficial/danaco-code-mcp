@@ -20,6 +20,12 @@ interface EvidenceView {
   changed: string[];
 }
 
+/** Dowód z powiązaniem z zadaniem i poleceniem dowodowym. */
+interface SessionEvidenceView extends EvidenceView {
+  taskId: string | null;
+  command: string | null;
+}
+
 interface DoneWhenView {
   verdict: DoneVerdict;
   met: number;
@@ -50,6 +56,8 @@ interface VerdictView {
  */
 interface VerifyApi {
   taskEvidence(context: ToolContext, taskId: string): Promise<EvidenceView[]>;
+  /** Dowody sesji od najnowszego z bieżącym stanem: najnowszy każdej nazwy, opcjonalnie jednego zadania. */
+  evidence(context: ToolContext, filter?: { taskId?: string; limit?: number }): Promise<SessionEvidenceView[]>;
   doneWhen(context: ToolContext, taskId: string | null, doneWhen: unknown, dir?: string): Promise<DoneWhenView>;
   lastTestRun(context: ToolContext, dir?: string): RunView | null;
   lastGate(context: ToolContext, dir?: string): VerdictView | null;
@@ -75,6 +83,20 @@ const verifyService: VerifyApi = {
     const states = await evaluate(context, findEvidence(context, { taskId, latestPerName: true }));
     return states.map((state) => ({ id: state.evidence.id, name: state.evidence.name, claim: state.evidence.claim, status: state.status, at: state.evidence.at, changed: state.changed }));
   },
+  async evidence(context, filter = {}) {
+    const found = findEvidence(context, { taskId: filter.taskId, latestPerName: true }).slice(0, filter.limit ?? 50);
+    const states = await evaluate(context, found);
+    return states.map((state) => ({
+      id: state.evidence.id,
+      name: state.evidence.name,
+      claim: state.evidence.claim,
+      status: state.status,
+      at: state.evidence.at,
+      changed: state.changed,
+      taskId: state.evidence.taskId,
+      command: state.evidence.command,
+    }));
+  },
   async doneWhen(context, taskId, doneWhen, dir) {
     const results = await evaluateDoneWhen(context, parseDoneWhen(doneWhen), { taskId, dir: dir ?? context.cwd, execute: false, input: {} });
     return { verdict: doneVerdict(results), met: results.filter((item) => item.met).length, total: results.length, missing: results.filter((item) => !item.met).map((item) => describeCondition(item.condition) + ": " + item.detail) };
@@ -88,4 +110,4 @@ const verifyService: VerifyApi = {
 };
 
 export { verifyService };
-export type { VerifyApi, EvidenceView, DoneWhenView, RunView, VerdictView };
+export type { VerifyApi, EvidenceView, SessionEvidenceView, DoneWhenView, RunView, VerdictView };
