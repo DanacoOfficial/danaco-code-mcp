@@ -41,7 +41,7 @@
     },
     {
       "name": "assess",
-      "description": "ocena wynik: pokrycie twierdzeń dowodami i zgodność raportu końcowego ze stanem faktycznym i ewentualne interwencje",
+      "description": "ocena pracy agenta głównego (wynik: pokrycie twierdzeń dowodami i zgodność raportu końcowego ze stanem faktycznym) i ewentualne interwencje",
       "side_effects": "network",
       "operator": false
     },

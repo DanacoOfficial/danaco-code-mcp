@@ -11,7 +11,7 @@ import { CATALOG_AREA } from "../definitions.ts";
 import type { DefinitionEvent, DeliveryEvent } from "../delivery.ts";
 import { Executor, HEADER, ToolError, defineCommandTool, defineTool, eventHeading, licenseText } from "../index.ts";
 import type { ToolDefinition } from "../index.ts";
-import { checkPlugins, generatePlugins, licenseReference, planPlugins, readmeVariables, shortProblems } from "../plugins.ts";
+import { checkPlugins, generatePlugins, licenseReference, planPlugins, pluginVariables, readmeVariables, shortProblems } from "../plugins.ts";
 import { main as checkMain } from "../scripts/check.ts";
 import { main as pluginsMain } from "../scripts/plugins.ts";
 import { MemoryChannel, createHarness, temporarySession } from "../testing.ts";
@@ -519,10 +519,39 @@ describe("kontrola pluginów", () => {
       { name: "files", tools: 2 },
       { name: "search", tools: 1 },
     ]);
-    expect(report.content).toHaveLength(9);
+    expect(report.content).toHaveLength(10);
+    expect(report.content).toContain("files/plugin.source.json: brak tabeli doboru narzędzia (pole selection)");
     expect(report.content).toContain("files/tools/Stat/tool.json: pusty opis krótki (pole short)");
     expect(report.content).toContain("files/tools/Stat/tool.json: puste pole related (narzędzia powiązane)");
     expect(report.content).toContain("files/tools/Stat/SKILL.md: skill zawiera znacznik szkieletu SZKIELET");
+  });
+
+  test("tabela doboru i zasady wspólne z plugin.source.json trafiają do README pluginu i są sprawdzane", () => {
+    const { root, plugins } = tree();
+    const source = join(plugins, "files", "plugin.source.json");
+    const gaps = (): string[] => checkPlugins(root, locate(root)).content.filter((problem) => problem.startsWith("files/plugin.source.json"));
+    expect(gaps()).toEqual(["files/plugin.source.json: brak tabeli doboru narzędzia (pole selection)"]);
+    editJson(source, (value) => Object.assign(value, { selection: [{ task: "metadane ścieżki", tool: "Stat" }, { task: "zadania | w tle", tool: "Work, Brak3d" }, { task: "", tool: "Stat" }], rules: ["Każde wywołanie działa w tle.", " "] }));
+    expect(gaps()).toEqual(["files/plugin.source.json: wiersz pola selection wymaga niepustych pól task i tool", "files/plugin.source.json: pusta pozycja pola rules", "files/plugin.source.json: pole selection wskazuje Brak3d, którego nie ma w rejestrze"]);
+    editJson(source, (value) => Object.assign(value, { selection: [{ task: "metadane ścieżki", tool: "Stat" }, { task: "zadania | w tle", tool: "Work, Vm<Pula>Info" }], rules: ["Każde wywołanie działa w tle.", "Zakazane słowo silnik."] }));
+    expect(gaps()).toEqual(["files/plugin.source.json: tekst zawiera zakazane słowo (silnik)"]);
+    editJson(source, (value) => Object.assign(value, { rules: ["Każde wywołanie działa w tle."] }));
+    expect(gaps()).toEqual([]);
+    generatePlugins(root, locate(root));
+    const readme = readFileSync(join(plugins, "files", "README.md"), "utf8");
+    expect(readme).toContain("## Dobór narzędzia\n\n| Zadanie | Narzędzie |\n|---|---|\n| metadane ścieżki | Stat |\n| zadania \\| w tle | Work, Vm<Pula>Info |\n\n## Zasady wspólne\n\n1. Każde wywołanie działa w tle.\n\n## Narzędzia");
+    expect(checkPlugins(root, locate(root)).structure).toEqual([]);
+  });
+
+  test("zmienne programu pochodzą także z tabel PROGRAM.md, a zapis power-shell nie jest słowem zakazanym", () => {
+    const { root } = tree();
+    put(join(root, "files", "PROGRAM.md"), "| Zmienna | Znaczenie | Domyślnie |\n|---|---|---|\n| `DANACO_TOOLS_FILES_FROM_PROGRAM` | zmienna z opisu programu | `7` |\n");
+    const variables = planPlugins(locate(root)).flatMap((plan) => (plan.name === "files" ? pluginVariables(root, plan) : []));
+    expect(variables.find((item) => item.name === "DANACO_TOOLS_FILES_FROM_PROGRAM")).toMatchObject({ default: "7", source: "files/PROGRAM.md" });
+    complete(root, { sections: { "Do czego służy": "Zwraca metadane ścieżki; zapis power-shell jest nazwą skilla narzędzia PowerShell." } });
+    expect(statGaps(root)).toEqual([]);
+    complete(root, { sections: { "Do czego służy": "Zwraca metadane ścieżki przez shell." } });
+    expect(statGaps(root)).toEqual(["files/tools/Stat/SKILL.md: opis zawiera zakazane słowo (Shell albo Job)"]);
   });
 
   test("uzupełnione narzędzie nie ma braków treści", () => {
@@ -665,9 +694,9 @@ describe("skrypty generatora i kontroli", () => {
       expect(await pluginsMain(["generate", "--json", "--root", root])).toBe(0);
       expect(JSON.parse(String(output.mock.calls.at(-1)?.[0]))).toEqual({ written: [], plugins: [{ name: "files", tools: 2 }] });
       expect(await pluginsMain(["--check", "--root", root])).toBe(0);
-      expect(errors.mock.calls.at(-1)?.[0]).toBe("OK (plugins): 1 pluginów, rozjazd z kodem: 0, braki treści: 6");
+      expect(errors.mock.calls.at(-1)?.[0]).toBe("OK (plugins): 1 pluginów, rozjazd z kodem: 0, braki treści: 7");
       expect(await pluginsMain(["check", "--strict", "--json", "--root", root])).toBe(1);
-      expect(errors.mock.calls.at(-1)?.[0]).toBe("NARUSZENIA (plugins): 1 pluginów, rozjazd z kodem: 0, braki treści: 6 (tryb ścisły)");
+      expect(errors.mock.calls.at(-1)?.[0]).toBe("NARUSZENIA (plugins): 1 pluginów, rozjazd z kodem: 0, braki treści: 7 (tryb ścisły)");
       expect(await pluginsMain(["measure", "--root", root])).toBe(0);
       expect(output.mock.calls.map((call) => String(call[0]))).toContain("narzędzia: 2 w 1 pluginach");
       expect(await pluginsMain(["measure", "--json", "--root", root])).toBe(0);
@@ -675,10 +704,10 @@ describe("skrypty generatora i kontroli", () => {
       expect(await pluginsMain(["catalog", "--root", root])).toBe(0);
       expect(String(output.mock.calls.at(-1)?.[0])).toContain("- Read: Opis narzędzia.");
       expect(await pluginsMain(["--nieznane"])).toBe(2);
-      expect(await checkMain(["all", "--root", root])).toBe(0);
-      expect(errors.mock.calls.at(-2)?.[0]).toBe("plugins: braki treści: 6 (wykaz: bun core/scripts/check.ts plugins; tryb ścisły: --strict)");
-      expect(await checkMain(["plugins", "--root", root])).toBe(0);
-      expect(String(errors.mock.calls.at(-2)?.[0])).toContain("plugins (treść): files/tools/Edit/tool.json: pusty opis krótki (pole short)");
+      expect(await checkMain(["all", "--root", root])).toBe(1);
+      expect(String(errors.mock.calls.at(-1)?.[0])).toContain("plugins (treść): files/tools/Edit/tool.json: pusty opis krótki (pole short)");
+      expect(await checkMain(["plugins", "--root", root])).toBe(1);
+      expect(String(errors.mock.calls.at(-1)?.[0])).toContain("plugins (treść): files/tools/Edit/tool.json: pusty opis krótki (pole short)");
       expect(await checkMain(["all", "--strict", "--root", root])).toBe(1);
       expect(await checkMain(["names", "--strict", "--root", root])).toBe(0);
       rmSync(join(root, "plugins", "files", "tools", "Read", "schema.json"));

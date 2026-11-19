@@ -5,7 +5,7 @@
 import type { AssistantId, AssistantProfile, GuardAutonomy, GuardDriver, GuardMode } from "../shared/profile.ts";
 import { guardOf } from "../shared/profile.ts";
 import type { WindowAction } from "../shared/window.ts";
-import { interventionLine } from "./assess.ts";
+import { STATUS_LABELS, interventionLine } from "./assess.ts";
 import { pendingActions } from "./intervention.ts";
 import type { Agreement } from "./ledger.ts";
 import { AUTONOMY_LABELS, MODE_LABELS, PERIODIC, TRIGGER_LABELS, modesText, triggerText, triggersOf } from "./modes.ts";
@@ -111,7 +111,7 @@ function statusText(input: ViewInput): string {
     "interwencje: " + state.interventions.length + ", czekające na Operatora: " + pending.length + "; pozycje rejestru: " + input.agreements.length,
     triggerText(input.trigger),
   ];
-  if (last !== undefined) lines.push("ostatnia ocena: " + last.id + " [" + (last.state === "done" ? (last.status ?? "odpowiedź") : last.state) + "] " + last.summary);
+  if (last !== undefined) lines.push("ostatnia ocena: " + last.id + " [" + (last.state === "done" ? (last.status === null || last.status === undefined ? "odpowiedź" : STATUS_LABELS[last.status]) : last.state) + "] " + last.summary);
   return [...lines, ...pending.map(interventionLine)].join("\n");
 }
 

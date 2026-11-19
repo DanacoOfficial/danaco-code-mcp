@@ -28,7 +28,7 @@
           "minLength": 1
         },
         "maxItems": 20,
-        "description": "Nazwy pól wyniku do zwrócenia w postaci pole=wartość. Domyślnie wiersz zwięzły."
+        "description": "Nazwy pól wyniku do zwrócenia w postaci pole=wartość, na przykład id, name, state, schedule, next_run, last_run, last_exit; nieznana nazwa jest odrzucana z wykazem dostępnych pól. Domyślnie wiersz zwięzły."
       },
       "format": {
         "type": "string",

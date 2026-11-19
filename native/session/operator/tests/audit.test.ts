@@ -268,7 +268,7 @@ test("verify ze skrótem przechowanym poza sesją wykrywa przepisanie dziennika 
   const silent = await session.call("SessionAudit");
   expect(silent.text).toStartWith("OK ");
   const alarm = await session.call("SessionAudit", { anchor_hash: kept.toUpperCase() });
-  expect(alarm.text).toStartWith("ALARM ");
+  expect(alarm.text).toStartWith("ALARM dziennik niezgodny ze skrótem zewnętrznym: ");
   expect(alarm.text).toContain("skrót zewnętrzny: NIEZGODNY — brak wpisu o skrócie " + kept);
   expect(alarm.data).toMatchObject({ ok: false });
   const rejected = harness?.executor.submit("SessionAudit", { anchor_hash: "xyz" });

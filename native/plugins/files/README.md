@@ -10,6 +10,27 @@ Praca na plikach projektu: Read czyta treść i jej fragmenty, Stat podaje metad
 | **Programy** | `files` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| odczyt treści znanego pliku, zakresu wierszy, symbolu albo sekcji | Read |
+| metadane ścieżek bez czytania treści: istnienie, rozmiar, skrót, stan git | Stat |
+| nowy plik albo wymiana całej treści pliku | Write |
+| zmiana fragmentu istniejącego pliku, także w wielu plikach | Edit |
+| zmiana komórek notatnika .ipynb | NotebookEdit |
+| usunięcie pliku albo katalogu do kosza sesji i przywrócenie z kosza | Delete |
+| cofnięcie zapisu, edycji albo usunięcia | Undo |
+| plik o nieznanej ścieżce albo miejsce w treści | SearchFile, SearchContent |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Zmiana wielu plików i usunięcie przebiegają w dwóch krokach: podgląd zwraca plan, a wykonanie wymaga identyfikatora planu.
+4. Zapis, który usunąłby elementy pliku (funkcje, klucze, sekcje), jest wstrzymywany alarmem do jawnego potwierdzenia parametrem intended.
+5. Każda operacja zapisu ma migawkę: cofa ją Undo, a pozycje usunięte leżą w koszu sesji.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |

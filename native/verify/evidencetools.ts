@@ -25,6 +25,8 @@ interface TaskView {
 
 const TASK_PROPERTY: JsonSchemaProperty = { type: "string", minLength: 1, maxLength: 64, description: "Identyfikator zadania z listy zadań sesji. Domyślnie brak." };
 const NAME_PROPERTY: JsonSchemaProperty = { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", description: "Nazwa dowodu, do której odwołuje się done_when {evidence}; nowszy dowód tej nazwy zastępuje starszy. Domyślnie identyfikator dowodu." };
+/** Nazwa dowodu jako filtr odczytu i kontroli; nie nadaje nazwy. */
+const NAME_FILTER: JsonSchemaProperty = { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$", description: "Zawęża dowody do nazwy nadanej przy zapisie. Domyślnie wszystkie dowody." };
 const EVIDENCE_ID_PROPERTY: JsonSchemaProperty = { type: "string", pattern: "^ev-[0-9]+(\\.[0-9]+)?$", description: "Identyfikator dowodu. Domyślnie brak." };
 const TIMEOUT_PROPERTY: JsonSchemaProperty = { type: "integer", minimum: 1, maximum: 86_400, description: "Limit czasu polecenia dowodowego w sekundach, najwyżej limit Operatora. Domyślnie limit Operatora (600)." };
 
@@ -227,7 +229,7 @@ const evidenceVerify = defineCommandTool({
   sideEffects: "exec",
   pool: POOL,
   defaultCommand: "check",
-  shared: { taskId: TASK_PROPERTY, evidence_id: EVIDENCE_ID_PROPERTY, name: NAME_PROPERTY },
+  shared: { taskId: TASK_PROPERTY, evidence_id: EVIDENCE_ID_PROPERTY, name: NAME_FILTER },
   commands: {
     check: {
       description: "ocenia aktualność dowodów i spełnienie done_when",

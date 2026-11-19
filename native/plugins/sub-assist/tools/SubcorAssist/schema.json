@@ -25,7 +25,7 @@
           "process",
           "review"
         ],
-        "description": "Polecenie: status (stan okna, trybu, sterownika, interwencji i ocen); open (otwiera okno boczne); close (zamyka okno boczne; nadzór i stan pozostają); mode (przełącznik trybu i samodzielności interwencji; działa od razu, bez restartu); trigger (przełącznik sposobu uruchamiania ocen i odstępu oceny okresowej; działa od razu, bez restartu); assess (ocena proces: zgodność z procedurą, zakresem i decyzjami Operatora i ewentualne interwencje); tell (wiadomość Operatora natychmiast do agenta głównego, opcjonalnie z zatrzymaniem tury); approve (przycisk Wykonaj: zgoda Operatora na interwencję oczekującą); dismiss (przycisk Odrzuć: zamyka interwencję oczekującą bez wykonania); interventions (wykaz interwencji i ścieżka dziennika interwencji); ledger (wykaz rejestru ustaleń sesji); ledger_add (Operator dodaje pozycję rejestru ustaleń); ledger_edit (Operator poprawia pozycję rejestru ustaleń); ledger_confirm (Operator potwierdza pozycję oznaczoną jako niejednoznaczna); ledger_revoke (Operator uchyla pozycję rejestru ustaleń); events (zdarzenia okna bocznego); process (stan nadzorowanego procesu: zakres, procedura, decyzje, pozycje do potwierdzenia, sprzeczności rejestru i naruszenia); review (przegląd rozmowy Operatora z agentem głównym i uzupełnienie rejestru ustaleń o brakujące pozycje). Domyślnie status."
+        "description": "Polecenie: status (stan okna, trybu, sterownika, interwencji i ocen); open (otwiera okno boczne); close (zamyka okno boczne; nadzór i stan pozostają); mode (przełącznik trybu i samodzielności interwencji; działa od razu, bez restartu); trigger (przełącznik sposobu uruchamiania ocen i odstępu oceny okresowej; działa od razu, bez restartu); assess (ocena pracy agenta głównego (proces: zgodność z procedurą, zakresem i decyzjami Operatora) i ewentualne interwencje); tell (wiadomość Operatora natychmiast do agenta głównego, opcjonalnie z zatrzymaniem tury); approve (przycisk Wykonaj: zgoda Operatora na interwencję oczekującą); dismiss (przycisk Odrzuć: zamyka interwencję oczekującą bez wykonania); interventions (wykaz interwencji i ścieżka dziennika interwencji); ledger (wykaz rejestru ustaleń sesji); ledger_add (Operator dodaje pozycję rejestru ustaleń); ledger_edit (Operator poprawia pozycję rejestru ustaleń); ledger_confirm (Operator potwierdza pozycję oznaczoną jako niejednoznaczna); ledger_revoke (Operator uchyla pozycję rejestru ustaleń); events (zdarzenia okna bocznego); process (stan nadzorowanego procesu: zakres, procedura, decyzje, pozycje do potwierdzenia, sprzeczności rejestru i naruszenia); review (przegląd rozmowy Operatora z agentem głównym i uzupełnienie rejestru ustaleń o brakujące pozycje). Domyślnie status."
       },
       "mode": {
         "type": "string",
@@ -75,7 +75,7 @@
       "agreement_id": {
         "type": "string",
         "pattern": "^agreement-[0-9]+$",
-        "description": "Identyfikator pozycji rejestru ustaleń. Domyślnie brak (wymagany)."
+        "description": "Identyfikator pozycji rejestru ustaleń; wymagany w poleceniach ledger_edit, ledger_confirm i ledger_revoke, w poleceniu tell opcjonalny (pozycja, której dotyczy korekta). Domyślnie brak."
       },
       "stop": {
         "type": "boolean",
@@ -187,7 +187,7 @@
         ]
       },
       "assess": {
-        "description": "ocena proces: zgodność z procedurą, zakresem i decyzjami Operatora i ewentualne interwencje",
+        "description": "ocena pracy agenta głównego (proces: zgodność z procedurą, zakresem i decyzjami Operatora) i ewentualne interwencje",
         "required": [],
         "parameters": [
           "question",

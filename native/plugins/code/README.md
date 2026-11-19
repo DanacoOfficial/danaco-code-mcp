@@ -10,6 +10,22 @@ Analiza i przekształcenia kodu całego projektu: analiza statyczna z werdyktem 
 | **Programy** | `lsp`, `verify` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| rozpoznanie nieznanego repozytorium: języki, moduły, polecenia budowania i testów | CodeProfile |
+| ocena jakości projektu linterem, kontrolą typów, formatowaniem, złożonością i duplikacją | CodeAnalyze |
+| zmiana nazwy symbolu wraz ze wszystkimi odwołaniami w projekcie | CodeRename |
+| błędy jednego pliku po edycji, definicja i odwołania symbolu | Lsp |
+| uruchomienie testów po zmianie | TestRun |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. CodeRename i formatowanie w CodeAnalyze pokazują podgląd zmian przed zapisem, a wykonany zapis cofa Undo.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |
@@ -38,5 +54,18 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_LSP_SERVERS` | all | `off` albo lista dozwolonych serwerów lub języków | `lsp/README.md` |
 | `DANACO_TOOLS_LSP_TIMEOUT_MAX_S` | 120 | górna granica `timeout_s` | `lsp/README.md` |
 | `DANACO_TOOLS_LSP_TIMEOUT_S` | 20 | domyślny limit pracy serwera | `lsp/README.md` |
+| `DANACO_TOOLS_VERIFY_ANALYZE_FAIL_ON` | error | najniższa waga ustalenia dająca werdykt negatywny analizy: `error` albo `warning` | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_COMMAND_TIMEOUT_S` | 600 | limit czasu polecenia dowodowego i kontrolnego w sekundach (1–86400) | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_COMPLEXITY_MAX` | 15 | największa złożoność cyklomatyczna funkcji w `CodeAnalyze` (1–1000) | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_COVERAGE_CRITICAL_MIN` | 90 | najniższe łączne pokrycie plików ścieżek krytycznych w procentach (0–100) | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_COVERAGE_MIN` | 80 | najniższe pokrycie wierszy w procentach wymagane przez `TestGate` (0–100) | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_COVERAGE_REGRESSION_MAX` | 2 | największy dopuszczalny spadek pokrycia względem poprzedniej bramki w punktach procentowych | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_CRITICAL_PATHS` | brak | wzorce ścieżek krytycznych rozdzielone dwukropkami | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_DUPLICATION_MAX_PERCENT` | 5 | największy udział duplikatów w procentach (0–100) | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_DUPLICATION_MIN_LINES` | 8 | najkrótszy blok liczony jako duplikat, w wierszach (3–1000) | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_GATE_STRICT` | 1 | `0` sprawia, że werdykt `INCOMPLETE` nie jest błędem wywołania | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_MANIFEST_MAX_FILES` | 20000 | największa liczba plików, dla której zapisywany jest wykaz odcisku (0–1000000) | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_TEST_TIMEOUT_S` | 1800 | limit czasu przebiegu testów w sekundach (1–86400) | `verify/README.md` |
+| `DANACO_TOOLS_VERIFY_VULNERABILITY_LEVEL` | high | najniższa waga podatności zależności, która daje przekroczenie w `TestGate` | `verify/README.md` |
 
 Plik generowany poleceniem `bun core/scripts/plugins.ts`; zmiany wprowadza się w `plugin.source.json`, `tool.json` i `SKILL.md`.

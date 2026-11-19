@@ -3,10 +3,12 @@
 // Version: 1.1.0
 
 import { afterAll, expect, test } from "bun:test";
-import { rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { discoverTools } from "../core/index.ts";
 import type { DefinitionEvent } from "../core/index.ts";
+import { ESSENTIAL_SECTIONS, schemaDocument, serialize } from "../core/catalog.ts";
+import { DEFAULTS } from "../core/settings.ts";
 import { checkPlugins } from "../core/plugins.ts";
 import { MemoryChannel, temporarySession } from "../core/testing.ts";
 import { createNative } from "../index.ts";
@@ -23,7 +25,69 @@ test("pluginy repozytorium są zgodne z kodem i obejmują każde narzędzie dok�
   const report = checkPlugins(NATIVE_ROOT, discovery.located);
   expect(report.structure).toEqual([]);
   expect(report.plugins.reduce((sum, plugin) => sum + plugin.tools, 0)).toBe(discovery.located.length);
-  expect(report.content.filter((problem) => problem.startsWith("files/tools/Stat/"))).toEqual([]);
+  expect(report.content).toEqual([]);
+  expect(report.plugins).toHaveLength(19);
+});
+
+function nativeSession(): { native: ReturnType<typeof createNative>; channel: MemoryChannel } {
+  const sessionDir = temporarySession();
+  sessions.push(sessionDir);
+  const channel = new MemoryChannel();
+  return { native: createNative({ env: { PATH: process.env["PATH"], HOME: sessionDir, TMPDIR: sessionDir, DANACO_SESSION: sessionDir }, cwd: sessionDir, channel }), channel };
+}
+
+/** Oddaje sterowanie pętli zdarzeń, aby rdzeń doręczył zdarzenia odroczone. */
+function settle(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
+test("każde narzędzie rejestru ma opis krótki do 500 znaków, schemat z pluginu zgodny z kodem i kompletny skill", async () => {
+  const { native } = nativeSession();
+  try {
+    const start = native.executor.catalog();
+    const shorts = new Map(start.plugins.flatMap((plugin) => plugin.tools.map((tool) => [tool.name, tool.short] as const)));
+    expect([...shorts.keys()].sort()).toEqual(native.registry.names());
+    expect(new Set(shorts.values()).size).toBe(shorts.size);
+    for (const tool of native.registry.list()) {
+      const loaded = native.executor.load(tool.name);
+      const short = shorts.get(tool.name) ?? "";
+      expect([tool.name, short.length >= 40 && short.length <= 500]).toEqual([tool.name, true]);
+      expect([tool.name, start.text.includes("- " + tool.name + ": " + short)]).toEqual([tool.name, true]);
+      expect([tool.name, loaded.schemaSource]).toEqual([tool.name, "plugin"]);
+      expect(serialize(loaded.schema)).toBe(serialize(schemaDocument(tool)));
+      expect([tool.name, loaded.skill !== null && loaded.skillPath !== null]).toEqual([tool.name, true]);
+      expect([tool.name, loaded.essential.length > 0 && loaded.essential.length <= DEFAULTS.definitionSkillLimit]).toEqual([tool.name, true]);
+      for (const heading of ESSENTIAL_SECTIONS) expect([tool.name, loaded.essential.includes("## " + heading)]).toEqual([tool.name, true]);
+    }
+  } finally {
+    await native.shutdown();
+  }
+});
+
+test("pierwsze wywołanie każdego narzędzia doręcza schemat i skill dokładnie raz, kolejne sam schemat", async () => {
+  const { native, channel } = nativeSession();
+  try {
+    const names = native.registry.names();
+    for (const name of names) {
+      const first = native.submit(name, { nieznany_parametr: true });
+      expect([name, first.accepted, first.text.startsWith("ERR invalid_argument")]).toEqual([name, false, true]);
+    }
+    await settle();
+    for (const name of names) expect(native.submit(name, { nieznany_parametr: true }).accepted).toBe(false);
+    await settle();
+    const events = channel.events.filter((event): event is DefinitionEvent => event.type === "definition");
+    expect(native.executor.definitions()).toEqual(names);
+    for (const name of names) {
+      const own = events.filter((event) => event.tool === name);
+      expect([name, own.map((event) => event.skill)]).toEqual([name, [true, false]]);
+      expect([name, own.map((event) => event.reason)]).toEqual([name, ["invalid_arguments", "invalid_arguments"]]);
+      expect([name, own[0]?.text.includes("Schemat wejścia:") && own[0]?.text.includes("Skill, część zasadnicza:")]).toEqual([name, true]);
+      expect([name, own[1]?.text.includes("Schemat wejścia:") && !own[1]?.text.includes("Skill, część zasadnicza:")]).toEqual([name, true]);
+      expect([name, readFileSync(own[0]?.definitionPath ?? "", "utf8").includes("## Narzędzia powiązane")]).toEqual([name, true]);
+    }
+  } finally {
+    await native.shutdown();
+  }
 });
 
 test("sesja dostaje wykaz całego rejestru bez parametrów, a pierwsze wywołanie doręcza definicję i wykonuje się od razu", async () => {

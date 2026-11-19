@@ -48,9 +48,11 @@ Razem 19 pluginów i 130 narzędzi. Aktualny wykaz z liczbami wypisuje generator
 
 ```
 native/plugins/<plugin>/
-├─ plugin.source.json        pola opisowe pluginu: title, description, version      PISANY RĘCZNIE
+├─ plugin.source.json        pola opisowe pluginu: title, description, version,
+│                            selection (tabela doboru), rules (zasady wspólne)       PISANY RĘCZNIE
 ├─ plugin.json               manifest pluginu                                        GENEROWANY
-├─ README.md                 opis pluginu z tabelą narzędzi i zmiennych              GENEROWANY
+├─ README.md                 opis pluginu: tabela doboru, zasady wspólne,
+│                            tabela narzędzi i zmiennych                             GENEROWANY
 ├─ LICENSE                   licencja z wykazem narzędzi pluginu                     GENEROWANY
 └─ tools/<Narzędzie>/
    ├─ tool.json              pola short i related PISANE RĘCZNIE, pozostałe pola     GENEROWANE
@@ -66,7 +68,12 @@ Zasada pracy równoległej: autor zmienia wyłącznie `tools/<Narzędzie>/tool.j
 {
   "title": "Pliki",
   "description": "Odczyt, zapis, edycja, metadane i usuwanie plików oraz edycja notatników, z podglądem zmiany i możliwością cofnięcia.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    { "task": "odczyt treści znanego pliku", "tool": "Read" },
+    { "task": "zmiana fragmentu istniejącego pliku", "tool": "Edit" }
+  ],
+  "rules": ["Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem."]
 }
 ```
 
@@ -75,6 +82,10 @@ Zasada pracy równoległej: autor zmienia wyłącznie `tools/<Narzędzie>/tool.j
 | `title` | niepusty tytuł pluginu, kilka słów |
 | `description` | niepusty opis zakresu pluginu, jedno–dwa zdania, bez słów zakazanych (sekcja 6) |
 | `version` | wersja zgodna z Semantic Versioning (`1.1.0`); ta sama wartość musi stać w `metadata.version` każdego skilla pluginu |
+| `selection` | tabela doboru narzędzia: wiersze `{ "task", "tool" }` z niepustymi polami; wymagana w pluginie o co najmniej dwóch narzędziach; pole `tool` wymienia narzędzia rejestru (także spoza pluginu, gdy bywają mylone) albo wzorzec z `<…>` lub `…` dla grupy narzędzi; bez słów zakazanych |
+| `rules` | zasady wspólne narzędzi pluginu jako lista zdań; pole opcjonalne; bez słów zakazanych |
+
+Generator przenosi `selection` do sekcji „Dobór narzędzia”, a `rules` do sekcji „Zasady wspólne” pliku `README.md` pluginu. Innych pól plik nie zawiera.
 
 Pliki `plugin.source.json` wszystkich pluginów są już wypełnione. Autor skilla ich nie zmienia.
 
@@ -89,7 +100,7 @@ Pliki `plugin.source.json` wszystkich pluginów są już wypełnione. Autor skil
 | `skills` | wykaz skilli: `name`, `tool`, `path` (`tools/<Narzędzie>/SKILL.md`), `description` z nagłówka skilla |
 | `variables` | zmienne środowiska `DANACO_…` programów pluginu: `name`, `default`, `description`, `source` (plik README, z którego pochodzi wiersz) |
 
-Wykaz zmiennych powstaje z tabel README programów (`native/<program>/README.md` i README podkatalogu narzędzia): tabela musi mieć kolumny „Zmienna” i „Domyślnie”, a nazwa skrócona (`READ_MAX_BYTES`) dostaje przedrostek z ostatniego wcześniejszego zapisu `DANACO_TOOLS_<PROGRAM>_<NAZWA>` w tym pliku. Błędną wartość poprawia się w README programu, nie w `plugin.json`.
+Wykaz zmiennych powstaje z tabel README i `PROGRAM.md` programów (`native/<program>/README.md`, `native/<program>/PROGRAM.md` oraz te same pliki podkatalogu narzędzia): tabela musi mieć kolumny „Zmienna” i „Domyślnie”, a nazwa skrócona (`READ_MAX_BYTES`) dostaje przedrostek z ostatniego wcześniejszego zapisu `DANACO_TOOLS_<PROGRAM>_<NAZWA>` w tym pliku. Przy tej samej nazwie w obu plikach wygrywa wiersz README. Błędną wartość poprawia się w pliku programu, nie w `plugin.json`.
 
 ### 3.3 `tool.json`
 
@@ -220,7 +231,7 @@ await harness.executor.shutdown(); harness.cleanup();'
 
 ## 6. Słowa zakazane
 
-W polu `short`, w `plugin.source.json` i w całym `SKILL.md` nie występują słowa „Danaco”, „Shell” ani „Job” (wielkość liter bez znaczenia) oraz słowo „silnik”. Dozwolone są: nazwa `PowerShell`, nazwy zmiennych `DANACO_…` i ścieżki zawierające człon `danaco`. Zamiast słowa „silnik” stosuje się „Code CLI” albo nazwę modułu.
+W polu `short`, w `plugin.source.json` i w całym `SKILL.md` nie występują słowa „Danaco”, „Shell” ani „Job” (wielkość liter bez znaczenia) oraz słowo „silnik”. Dozwolone są: nazwa `PowerShell` i jej zapis z łącznikiem `power-shell` (pole `name` skilla), nazwy zmiennych `DANACO_…` i ścieżki zawierające człon `danaco`. Zamiast słowa „silnik” stosuje się „Code CLI” albo nazwę modułu.
 
 ## 7. Generator
 
@@ -228,7 +239,7 @@ W polu `short`, w `plugin.source.json` i w całym `SKILL.md` nie występują sł
 cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun core/scripts/plugins.ts                    # generate: tworzy brakujące szkielety, odświeża pliki generowane
 bun core/scripts/plugins.ts --check            # kontrola bez zapisu; kod 1 przy rozjeździe z kodem
-bun core/scripts/plugins.ts --check --strict   # kod 1 także przy brakach treści
+bun core/scripts/plugins.ts --check --strict   # kod 1 także przy brakach treści (tak działa `check.ts`)
 bun core/scripts/plugins.ts measure            # rozmiar wykazu startowego wobec pełnych definicji
 bun core/scripts/plugins.ts catalog            # tekst wykazu startowego
 bun core/scripts/plugins.ts generate --root /inny/katalog/native --json
@@ -249,9 +260,8 @@ Nowe narzędzie w rejestrze dostaje szkielet przy następnym uruchomieniu genera
 Kontrola pluginów jest częścią `plugins` skryptu kontroli rdzenia:
 
 ```bash
-bun core/scripts/check.ts all                # nazwy, nagłówki, licencje, pluginy; braki treści tylko policzone
-bun core/scripts/check.ts plugins            # wykaz braków treści wiersz po wierszu
-bun core/scripts/check.ts plugins --strict   # braki treści kończą kontrolę kodem 1
+bun core/scripts/check.ts all                # nazwy, nagłówki, licencje, pluginy; rozjazd z kodem i braki treści kończą kontrolę kodem 1
+bun core/scripts/check.ts plugins            # sama kontrola pluginów, naruszenia wiersz po wierszu
 ```
 
 Rozjazd z kodem i układem (zawsze kod 1; naprawia go generator):
@@ -265,11 +275,13 @@ Rozjazd z kodem i układem (zawsze kod 1; naprawia go generator):
 | katalog narzędzia albo pluginu spoza rejestru | `narzędzie spoza rejestru albo spoza tego pluginu`, `plugin bez narzędzi rejestru` |
 | parametr `definition` w schemacie narzędzia (zastrzeżony dla prośby o definicję) | `parametr definition jest zastrzeżony` |
 
-Braki treści (kod 1 w trybie `--strict`):
+Kontrola pluginów w `check.ts` działa zawsze w trybie ścisłym; flaga `--strict` jest przyjmowana i niczego nie zmienia. Tryb bez naruszeń za braki treści ma wyłącznie `bun core/scripts/plugins.ts --check` (praca nad szkieletami).
+
+Braki treści (zawsze kod 1 w `check.ts`):
 
 | Plik | Kontrola |
 |---|---|
-| `plugin.source.json` | niepusty tytuł i opis, bez słów zakazanych |
+| `plugin.source.json` | niepusty tytuł i opis, bez słów zakazanych; tabela `selection` w pluginie o co najmniej dwóch narzędziach, wiersze z niepustymi polami, nazwy narzędzi z rejestru; niepuste pozycje `rules` |
 | `tool.json` | `short` niepusty, 40–500 znaków, jeden wiersz, jedno–trzy zdania zakończone kropką, bez słów zakazanych i bez znacznika szkieletu; `related` niepuste i wskazujące inne narzędzia rejestru; brak pól spoza standardu |
 | `SKILL.md` | brak znacznika `SZKIELET` i dopisku hooka zapisu; pola nagłówka według sekcji 4.1; komplet sekcji w kolejności, żadna pusta; wymagania treści sekcji z tabeli 4.2; część zasadnicza do 3000 znaków; bez słów zakazanych |
 
@@ -277,4 +289,4 @@ Te same kontrole jako funkcje do testów: `checkPlugins(katalogNative, narzędzi
 
 ## 9. Pomiar
 
-`bun core/scripts/plugins.ts measure` podaje rozmiar wykazu startowego oraz sumę pełnych definicji (nazwa, opis z kodu i schemat każdego narzędzia) i skilli. Stan po utworzeniu szkieletów: wykaz startowy 21 015 znaków wobec 348 705 znaków pełnych definicji 130 narzędzi (5,93% łącznie ze skillami). Do czasu uzupełnienia pola `short` wykaz podaje pierwsze zdanie opisu narzędzia z kodu.
+`bun core/scripts/plugins.ts measure` podaje rozmiar wykazu startowego oraz sumę pełnych definicji (nazwa, opis z kodu i schemat każdego narzędzia) i skilli. Stan po uzupełnieniu treści wszystkich narzędzi: wykaz startowy 48 290 znaków wobec 351 922 znaków pełnych definicji 130 narzędzi i 1 087 502 znaków skilli (3,35% łącznie ze skillami, 13,72% samych definicji). Narzędzie bez pola `short` dostaje w wykazie pierwsze zdanie opisu z kodu; kontrola zgłasza taki brak jako naruszenie. Wynik przeglądu jakości opisów i skilli: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/plugins-review.md`.

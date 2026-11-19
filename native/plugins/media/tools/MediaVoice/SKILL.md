@@ -196,7 +196,7 @@ Zmienne Operatora `DANACO_TOOLS_MEDIA_<NAZWA>`: `VOICE` (głos domyślny, `gosia
 - `ERR service_missing: Strumień dźwięku wymaga podłączonego klienta z mikrofonem.` — bez klienta wypowiedź podaje się plikiem (`file_path`).
 - `ERR invalid_argument: Polecenie listen wymaga parametru file_path albo stream.`
 - `ERR empty_text`, `ERR too_long` — pusty tekst albo tekst ponad limit odczytu (20000 znaków).
-- `ERR backend_unavailable: … nieznany głos ania; dostępne: gosia, darkman, mc_speech.` — identyfikator spoza wykazu `voices`; ten sam kod oznacza brak zasobów modeli (stan podaje `status`).
+- `ERR invalid_argument: Synteza mowy: nieznany głos ania; dostępne: gosia, darkman, mc_speech.` — identyfikator spoza wykazu `voices`. Kod `backend_unavailable` oznacza brak zasobów modeli (stan podaje `status`).
 - `ERR not_found: Sesja głosowa voice-99 nie istnieje.` — identyfikatory podaje `status`.
 - Dyktowanie z `target: "send"` bez podłączonego kanału agenta kończy się bez błędu, z dopiskiem „treść nie została wysłana”.
 

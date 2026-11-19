@@ -6,7 +6,7 @@
       "task": {
         "type": "string",
         "minLength": 1,
-        "description": "Pełne zadanie: cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik. Domyślnie brak (wymagany)."
+        "description": "Pełne zadanie: cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik; długość w granicach Operatora (zmienne DANACO_TOOLS_AGENTS_TASK_MIN_CHARS i DANACO_TOOLS_AGENTS_TASK_MAX_CHARS, domyślnie od 20 do 100000 znaków), krótsze zadanie jest odrzucane. Domyślnie brak (wymagany)."
       },
       "description": {
         "type": "string",

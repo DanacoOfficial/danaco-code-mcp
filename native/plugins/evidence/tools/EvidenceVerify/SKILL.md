@@ -36,7 +36,7 @@ Parametry wspólne obu poleceń (wybór dowodów; bez nich oceniany jest najnows
 | `action` | `check`, `refresh` | nie | Polecenie. Domyślnie `check`. |
 | `taskId` | string, do 64 znaków | nie | Tylko dowody tego zadania; w `check` także źródło kryteriów `done_when`. Domyślnie brak. |
 | `evidence_id` | string `ev-N` albo `ev-N.M` | nie | Jeden dowód. Domyślnie brak. |
-| `name` | string, wzorzec `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` | nie | Dowody o tej nazwie. Domyślnie brak. |
+| `name` | string, wzorzec `[A-Za-z0-9][A-Za-z0-9._-]{0,63}` | nie | Zawęża dowody do nazwy nadanej przy zapisie. Domyślnie wszystkie dowody. |
 | `max_chars` | integer ≥ 0 | nie | Limit znaków wyniku w kontekście. Domyślnie 1000. |
 
 ### `check`

@@ -52,7 +52,7 @@ Akcje puli `design-studio` (pole `action`):
 | `key_combo` | `keys` | skrót z 2–5 klawiszy wciskanych razem, na przykład `["ctrl", "s"]` |
 | `pause` | `seconds` | krótka pauza między akcjami: domyślnie 1 s, najwyżej 1 s (`DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S`) |
 
-Współrzędne `x` i `y` to liczby całkowite od 0 do 10000 w pikselach ekranu. Schemat elementu `actions` dopuszcza też pola `x2`, `y2`, `direction` i `amount`; w puli `design-studio` żadna akcja ich nie używa.
+Współrzędne `x` i `y` to liczby całkowite od 0 do 10000 w pikselach ekranu. Schemat elementu `actions` zawiera wyłącznie pola używane przez akcje tej puli: `action`, `x`, `y`, `button`, `text`, `key`, `keys`, `seconds`.
 
 ## Przykłady
 
@@ -109,7 +109,7 @@ ERR waiting_command: Akcja pause może trwać najwyżej 1 s. Wynik kolejnego wyw
 
 ## Pułapki i typowe błędy
 
-- `ERR invalid_argument: Akcja …: x=… poza ekranem SZERxWYS.` — punkt poza ostatnim zrzutem. Gdy ostatni zrzut był wycinkiem albo miał `scale`, wymiary są zaniżone: wykonaj `VmDesignStudioScreenshot` bez `region` i `scale`.
+- `ERR invalid_argument: Akcja …: x=… poza ekranem SZERxWYS.` — punkt poza rozdzielczością pełnego ekranu z ostatniego zrzutu; zrzut z `region` albo `scale` tej granicy nie zmienia.
 - `ERR invalid_argument: Akcja click wymaga pól x i y albo wcześniejszej akcji move w tej samej serii.` — położenie wskaźnika nie przechodzi między wywołaniami.
 - `ERR invalid_argument: actions[0].action: dozwolone: move, click, type, paste, key, pause, key_combo` — akcje dotyku (`tap`, `swipe`, `drag`, `scroll`) nie istnieją w tej puli; przeciągania myszą nie ma.
 - `ERR invalid_argument: Akcja type przyjmuje do 500 znaków bez znaków sterujących.` — dłuższy albo wielowierszowy tekst wyślij akcją `paste`.

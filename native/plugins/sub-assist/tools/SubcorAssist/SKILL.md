@@ -166,7 +166,7 @@ okno otwarte; tryb: na żądanie; interwencje: za zgodą Operatora
 sterownik: niepodłączony
 interwencje: 2, czekające na Operatora: 0; pozycje rejestru: 1
 oceny: równolegle z turą
-ostatnia ocena: assessment-2 [ok] brak naruszeń ustaleń
+ostatnia ocena: assessment-2 [zgodne] brak naruszeń ustaleń
 ```
 
 ## Obsługa przez Operatora

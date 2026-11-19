@@ -1,5 +1,37 @@
 {
   "title": "Terminal i zadania w tle",
   "description": "Wykonywanie poleceń bash i PowerShell na hoście sesji jako zadań w tle ze strażnicą poleceń czekających, interaktywnych i zmieniających pliki oraz nadzór nad zadaniami w tle wszystkich narzędzi. Polecenie uruchamia Bash albo PowerShell, stan, wynik, zatrzymanie i ponowienie zadania daje Work, a bieżące wyjście zdarzeniami dostarcza Monitor; każde wywołanie wraca natychmiast, wynik przychodzi zdarzeniem i ma w kontekście do 1000 znaków.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "polecenie bash na hoście sesji",
+      "tool": "Bash"
+    },
+    {
+      "task": "cmdlety, skrypty ps1 i potoki obiektów na hoście sesji",
+      "tool": "PowerShell"
+    },
+    {
+      "task": "stan, wyjście, zatrzymanie i ponowienie zadań w tle",
+      "tool": "Work"
+    },
+    {
+      "task": "bieżące wyjście długiego zadania doręczane zdarzeniami",
+      "tool": "Monitor"
+    },
+    {
+      "task": "odczyt, zmiana i usunięcie plików",
+      "tool": "Read, Edit, Delete"
+    },
+    {
+      "task": "program katalogu programów na plikach",
+      "tool": "ProgramsRun"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "Polecenia czekające (sleep, pętle odpytujące, śledzenie pliku) i interaktywne są odrzucane kodem waiting_command; wynik długiego polecenia przychodzi sam.",
+    "Polecenia nadpisujące albo usuwające pliki są wstrzymywane alarmem albo odrzucane; pliki zmienia się narzędziami Edit, Write i Delete."
+  ]
 }
