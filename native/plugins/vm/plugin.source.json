@@ -1,5 +1,83 @@
 {
   "title": "Maszyny wirtualne",
-  "description": "Sesje maszyn Linux, Windows, Android i Design Studio: start, polecenia, pliki, ekran i zatrzymanie.",
-  "version": "1.1.0"
+  "description": "Sesje odizolowanych maszyn wirtualnych Linux, Windows, Android i sandboxa projektowego: wykaz pul, opis i stan puli, start z czystego wzorca, polecenia, przesył plików, ekran i zatrzymanie w dwóch krokach. Użyj, gdy praca wymaga czystego systemu innego niż serwer, programu z oknem, urządzenia z Androidem albo narzędzi graficznych; sesja zajmuje gniazdo puli do zatrzymania i znika wraz z danymi.",
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "wybór maszyny do zadania, wykaz pul, zajętość wszystkich pul jednym wywołaniem",
+      "tool": "VmCatalog"
+    },
+    {
+      "task": "czysty Debian 13 bez ekranu: budowa, instalacja i testy poleceniami bash",
+      "tool": "narzędzia VmLinux…"
+    },
+    {
+      "task": "Windows 11: polecenia PowerShell i programy z oknem obsługiwane przez ekran",
+      "tool": "narzędzia VmWindows…"
+    },
+    {
+      "task": "Android 15: instalacja, uruchomienie i test aplikacji na telefonie albo tablecie",
+      "tool": "narzędzia VmAndroid…"
+    },
+    {
+      "task": "sandbox projektowy: grafika, strony, modele 3D, animacja i wideo z ekranem i renderem",
+      "tool": "narzędzia VmDesignStudio…"
+    },
+    {
+      "task": "zasoby, limity, katalog pracy i skill maszyny; odczyt wymagany przed Start i Exec",
+      "tool": "Vm<Pula>Info"
+    },
+    {
+      "task": "wolne gniazda, kolejka, stan własnej sesji i czas do samoczynnego zatrzymania",
+      "tool": "Vm<Pula>Status"
+    },
+    {
+      "task": "uruchomienie sesji z czystego wzorca, opcjonalnie z wysyłką katalogu i limitem bezczynności",
+      "tool": "Vm<Pula>Start"
+    },
+    {
+      "task": "polecenie albo seria poleceń w maszynie",
+      "tool": "Vm<Pula>Exec"
+    },
+    {
+      "task": "wysłanie katalogu z serwera do katalogu pracy maszyny",
+      "tool": "Vm<Pula>Upload"
+    },
+    {
+      "task": "pobranie wyników z maszyny na serwer",
+      "tool": "Vm<Pula>Get"
+    },
+    {
+      "task": "obraz ekranu w pliku PNG i ocena zmiany ekranu",
+      "tool": "VmWindowsScreenshot, VmAndroidScreenshot, VmDesignStudioScreenshot"
+    },
+    {
+      "task": "akcje myszy i klawiatury albo dotyku",
+      "tool": "VmWindowsInput, VmAndroidInput, VmDesignStudioInput"
+    },
+    {
+      "task": "instalacja i uruchomienie aplikacji, elementy interfejsu i dziennik urządzenia",
+      "tool": "VmAndroidInstall, VmAndroidRun, VmAndroidUi, VmAndroidLogcat"
+    },
+    {
+      "task": "arkusz kontrolny, render, podgląd i zmiana profilu sandboxa",
+      "tool": "VmDesignStudioSheet, VmDesignStudioRender, VmDesignStudioPreview, VmDesignStudioProfile"
+    },
+    {
+      "task": "zakończenie sesji i zwolnienie gniazda, opcjonalnie z pobraniem plików",
+      "tool": "Vm<Pula>Stop"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik, także gotowość maszyny po starcie z kolejki, przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt, a stan, opisy pul, zrzuty i wykazy wysyłek w $DANACO_SESSION/native/vm/.",
+    "Kolejność pracy: VmCatalog albo Info (odczyt skilla maszyny), Start, Upload, Exec, Get, Stop; Start i Exec bez odczytu skilla zwracają skill_required.",
+    "Sesja startuje z czystego wzorca i po Stop znika wraz z danymi; wyniki trzeba pobrać przed zatrzymaniem.",
+    "Stop działa w dwóch krokach: wywołanie bez plan_id zwraca plan z wykazem niepobranych plików, wywołanie z plan_id zatrzymuje maszynę.",
+    "Get nie nadpisuje po cichu: plik o innej treści w katalogu docelowym wstrzymuje zapis alarmem, a nadpisanie z replace daje się cofnąć narzędziem Undo.",
+    "Polecenia czekające i pauzy dłuższe niż 1 s są odrzucane kodem waiting_command.",
+    "Parametr vm_session wskazuje sesję maszyny; domyślnie jest to 8 pierwszych znaków identyfikatora sesji Code CLI, a inna wartość oznacza osobną maszynę. Jedna sesja Code CLI ma naraz najwyżej 4 sesje maszyn.",
+    "Start z ttl_min ustawia samoczynne zatrzymanie po bezczynności; bez niego sesja zajmuje gniazdo do wywołania Stop.",
+    "Przydział maszyn profilu ogranicza wykaz i narzędzia; pula spoza przydziału zwraca pool_not_assigned."
+  ]
 }
