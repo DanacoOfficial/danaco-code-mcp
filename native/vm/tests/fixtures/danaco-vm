@@ -1,0 +1,6 @@
+#!/bin/sh
+# Zaślepka klienta maszyn do testu klienta procesowego: wypisuje argumenty jako JSON.
+case "$*" in *"uruchom padnij"*) echo "danaco-vm: blad" >&2; exit 3;; esac
+echo "… krok pierwszy" >&2
+printf '{"argumenty": "%s"}\n' "$*"
+echo "ostrzezenie" >&2
