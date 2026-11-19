@@ -1,0 +1,26 @@
+{
+  "name": "EvidenceVerify",
+  "plugin": "evidence",
+  "short": "",
+  "program": {
+    "key": "verify",
+    "directory": "verify"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [
+    {
+      "name": "check",
+      "description": "ocenia aktualność dowodów i spełnienie done_when",
+      "side_effects": "exec",
+      "operator": false
+    },
+    {
+      "name": "refresh",
+      "description": "wykonuje ponownie polecenia dowodów nieaktualnych i niepotwierdzonych, zapisując nowe dowody",
+      "side_effects": "exec",
+      "operator": false
+    }
+  ],
+  "related": []
+}

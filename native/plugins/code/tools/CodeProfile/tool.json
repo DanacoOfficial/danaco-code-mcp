@@ -1,0 +1,26 @@
+{
+  "name": "CodeProfile",
+  "plugin": "code",
+  "short": "",
+  "program": {
+    "key": "lsp",
+    "directory": "lsp/code"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [
+    {
+      "name": "show",
+      "description": "profil z pamięci podręcznej sesji, a gdy jej brak albo jest nieaktualna — odczyt bieżący",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "refresh",
+      "description": "odczytuje profil od nowa z pominięciem pamięci podręcznej",
+      "side_effects": "read",
+      "operator": false
+    }
+  ],
+  "related": []
+}

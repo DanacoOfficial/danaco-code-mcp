@@ -1,0 +1,13 @@
+{
+  "name": "Status",
+  "plugin": "session",
+  "short": "",
+  "program": {
+    "key": "session",
+    "directory": "session"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

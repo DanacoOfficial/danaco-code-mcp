@@ -1,0 +1,843 @@
+{
+  "name": "vm",
+  "title": "Maszyny wirtualne",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Vm",
+  "programs": [
+    "vm"
+  ],
+  "description": "Sesje maszyn Linux, Windows, Android i Design Studio: start, polecenia, pliki, ekran i zatrzymanie.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "VmAndroidExec",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidExec",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidGet",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidGet",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidInfo",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidInfo",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidInput",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidInput",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidInstall",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidInstall",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidLogcat",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidLogcat",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidRun",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidRun",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidScreenshot",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidScreenshot",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidStart",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidStart",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidStatus",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidStatus",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidStop",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidStop",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidUi",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidUi",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmAndroidUpload",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmAndroidUpload",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmCatalog",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmCatalog",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioExec",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioExec",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioGet",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioGet",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioInfo",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioInfo",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioInput",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioInput",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioPreview",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioPreview",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioProfile",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioProfile",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioRender",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioRender",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioScreenshot",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioScreenshot",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioSheet",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioSheet",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioStart",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioStart",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioStatus",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioStatus",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioStop",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioStop",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmDesignStudioUpload",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmDesignStudioUpload",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmLinuxExec",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmLinuxExec",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmLinuxGet",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmLinuxGet",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmLinuxInfo",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmLinuxInfo",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmLinuxStart",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmLinuxStart",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmLinuxStatus",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmLinuxStatus",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmLinuxStop",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmLinuxStop",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmLinuxUpload",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmLinuxUpload",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsExec",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsExec",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsGet",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsGet",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsInfo",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsInfo",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsInput",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsInput",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsScreenshot",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsScreenshot",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsStart",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsStart",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsStatus",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsStatus",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsStop",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsStop",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "VmWindowsUpload",
+      "short": "",
+      "program": "vm",
+      "path": "tools/VmWindowsUpload",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    }
+  ],
+  "skills": [
+    {
+      "name": "vm-android-exec",
+      "tool": "VmAndroidExec",
+      "path": "tools/VmAndroidExec/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-get",
+      "tool": "VmAndroidGet",
+      "path": "tools/VmAndroidGet/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-info",
+      "tool": "VmAndroidInfo",
+      "path": "tools/VmAndroidInfo/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-input",
+      "tool": "VmAndroidInput",
+      "path": "tools/VmAndroidInput/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-install",
+      "tool": "VmAndroidInstall",
+      "path": "tools/VmAndroidInstall/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-logcat",
+      "tool": "VmAndroidLogcat",
+      "path": "tools/VmAndroidLogcat/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-run",
+      "tool": "VmAndroidRun",
+      "path": "tools/VmAndroidRun/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-screenshot",
+      "tool": "VmAndroidScreenshot",
+      "path": "tools/VmAndroidScreenshot/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-start",
+      "tool": "VmAndroidStart",
+      "path": "tools/VmAndroidStart/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-status",
+      "tool": "VmAndroidStatus",
+      "path": "tools/VmAndroidStatus/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-stop",
+      "tool": "VmAndroidStop",
+      "path": "tools/VmAndroidStop/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-ui",
+      "tool": "VmAndroidUi",
+      "path": "tools/VmAndroidUi/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-android-upload",
+      "tool": "VmAndroidUpload",
+      "path": "tools/VmAndroidUpload/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-catalog",
+      "tool": "VmCatalog",
+      "path": "tools/VmCatalog/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-exec",
+      "tool": "VmDesignStudioExec",
+      "path": "tools/VmDesignStudioExec/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-get",
+      "tool": "VmDesignStudioGet",
+      "path": "tools/VmDesignStudioGet/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-info",
+      "tool": "VmDesignStudioInfo",
+      "path": "tools/VmDesignStudioInfo/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-input",
+      "tool": "VmDesignStudioInput",
+      "path": "tools/VmDesignStudioInput/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-preview",
+      "tool": "VmDesignStudioPreview",
+      "path": "tools/VmDesignStudioPreview/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-profile",
+      "tool": "VmDesignStudioProfile",
+      "path": "tools/VmDesignStudioProfile/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-render",
+      "tool": "VmDesignStudioRender",
+      "path": "tools/VmDesignStudioRender/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-screenshot",
+      "tool": "VmDesignStudioScreenshot",
+      "path": "tools/VmDesignStudioScreenshot/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-sheet",
+      "tool": "VmDesignStudioSheet",
+      "path": "tools/VmDesignStudioSheet/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-start",
+      "tool": "VmDesignStudioStart",
+      "path": "tools/VmDesignStudioStart/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-status",
+      "tool": "VmDesignStudioStatus",
+      "path": "tools/VmDesignStudioStatus/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-stop",
+      "tool": "VmDesignStudioStop",
+      "path": "tools/VmDesignStudioStop/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-design-studio-upload",
+      "tool": "VmDesignStudioUpload",
+      "path": "tools/VmDesignStudioUpload/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-linux-exec",
+      "tool": "VmLinuxExec",
+      "path": "tools/VmLinuxExec/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-linux-get",
+      "tool": "VmLinuxGet",
+      "path": "tools/VmLinuxGet/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-linux-info",
+      "tool": "VmLinuxInfo",
+      "path": "tools/VmLinuxInfo/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-linux-start",
+      "tool": "VmLinuxStart",
+      "path": "tools/VmLinuxStart/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-linux-status",
+      "tool": "VmLinuxStatus",
+      "path": "tools/VmLinuxStatus/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-linux-stop",
+      "tool": "VmLinuxStop",
+      "path": "tools/VmLinuxStop/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-linux-upload",
+      "tool": "VmLinuxUpload",
+      "path": "tools/VmLinuxUpload/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-exec",
+      "tool": "VmWindowsExec",
+      "path": "tools/VmWindowsExec/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-get",
+      "tool": "VmWindowsGet",
+      "path": "tools/VmWindowsGet/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-info",
+      "tool": "VmWindowsInfo",
+      "path": "tools/VmWindowsInfo/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-input",
+      "tool": "VmWindowsInput",
+      "path": "tools/VmWindowsInput/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-screenshot",
+      "tool": "VmWindowsScreenshot",
+      "path": "tools/VmWindowsScreenshot/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-start",
+      "tool": "VmWindowsStart",
+      "path": "tools/VmWindowsStart/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-status",
+      "tool": "VmWindowsStatus",
+      "path": "tools/VmWindowsStatus/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-stop",
+      "tool": "VmWindowsStop",
+      "path": "tools/VmWindowsStop/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "vm-windows-upload",
+      "tool": "VmWindowsUpload",
+      "path": "tools/VmWindowsUpload/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": [
+    {
+      "name": "DANACO_TOOLS_VM_CAPTURE_CHARS",
+      "default": "2000000",
+      "description": "długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_CATALOG_DIR",
+      "default": "katalog nexusa",
+      "description": "położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_CATALOG_MODE",
+      "default": "katalog nexusa",
+      "description": "położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_CLIENT",
+      "default": "danaco-vm",
+      "description": "polecenie klienta maszyn",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_CLIENT_MARGIN_S",
+      "default": "60",
+      "description": "limity poleceń",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S",
+      "default": "1800",
+      "description": "limity poleceń",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_EXEC_TIMEOUT_MAX_S",
+      "default": "7200",
+      "description": "limity poleceń",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_IMAGE_LIMIT_BYTES",
+      "default": "3000000",
+      "description": "największy obraz dołączany przy `attach=true`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S",
+      "default": "1",
+      "description": "najdłuższa akcja `pause`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_INSTALL_TIMEOUT_S",
+      "default": "900",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_LISTING_MAX_FILES",
+      "default": "5000",
+      "description": "limity liczby plików wysyłki i wykazu planu zatrzymania",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_MAX_SESSIONS",
+      "default": "4",
+      "description": "najwyższa liczba sesji maszyn jednej sesji Code CLI",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_MAX_TTL_MIN",
+      "default": "240",
+      "description": "górna granica `ttl_min`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_NEXUS_CATALOG",
+      "default": "katalog nexusa",
+      "description": "położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_NEXUS_HOST",
+      "default": "katalog nexusa",
+      "description": "położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_RENDER_TIMEOUT_S",
+      "default": "600",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_RUN_TIMEOUT_S",
+      "default": "300",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_SESSION_CHARS",
+      "default": "8",
+      "description": "długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_SHEET_TIMEOUT_S",
+      "default": "210",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_SHORT_TIMEOUT_S",
+      "default": "120",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_SKILL_GUARD",
+      "default": "włączona",
+      "description": "wymóg odczytu skilla przed `Start` i `Exec`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_START_QUEUE_S",
+      "default": "21600",
+      "description": "czas w kolejce i margines startu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_START_TIMEOUT_S",
+      "default": "300",
+      "description": "czas w kolejce i margines startu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_STATUS_TIMEOUT_S",
+      "default": "60",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_STOP_TIMEOUT_S",
+      "default": "120",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_SYNC_INTERVAL_S",
+      "default": "600",
+      "description": "długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_SYNC_TIMEOUT_S",
+      "default": "300",
+      "description": "długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_TOUCH_TIMEOUT_S",
+      "default": "60",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S",
+      "default": "1800",
+      "description": "limity czasu klienta w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_UPLOAD_MAX_FILES",
+      "default": "20000",
+      "description": "limity liczby plików wysyłki i wykazu planu zatrzymania",
+      "source": "vm/README.md"
+    }
+  ]
+}

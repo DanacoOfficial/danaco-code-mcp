@@ -1,0 +1,38 @@
+{
+  "name": "safety",
+  "title": "Cofanie zmian",
+  "version": "1.1.0",
+  "kind": "program",
+  "family": null,
+  "programs": [
+    "safety"
+  ],
+  "description": "Cofanie operacji zmieniających pliki wykonanych w sesji, także usunięć i operacji wieloplikowych.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "Undo",
+      "short": "",
+      "program": "safety",
+      "path": "tools/Undo",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "last",
+        "operation",
+        "file",
+        "list",
+        "show"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "undo",
+      "tool": "Undo",
+      "path": "tools/Undo/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": []
+}

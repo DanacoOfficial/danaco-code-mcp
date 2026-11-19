@@ -1,0 +1,32 @@
+{
+  "name": "TestGate",
+  "plugin": "test",
+  "short": "",
+  "program": {
+    "key": "verify",
+    "directory": "verify"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [
+    {
+      "name": "check",
+      "description": "uruchamia testy z pokryciem i audyt zależności, potem wydaje werdykt",
+      "side_effects": "exec",
+      "operator": false
+    },
+    {
+      "name": "policy",
+      "description": "pokazuje obowiązujące progi polityki Operatora",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "show",
+      "description": "pokazuje zapisany werdykt z pełnym wykazem podatności",
+      "side_effects": "read",
+      "operator": false
+    }
+  ],
+  "related": []
+}

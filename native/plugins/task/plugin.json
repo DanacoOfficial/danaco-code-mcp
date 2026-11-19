@@ -1,0 +1,195 @@
+{
+  "name": "task",
+  "title": "Zadania sesji",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Task",
+  "programs": [
+    "tasks"
+  ],
+  "description": "Lista zadań sesji: tworzenie, odczyt, wykaz, zmiana i rozdział zadań.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "TaskCreate",
+      "short": "",
+      "program": "tasks",
+      "path": "tools/TaskCreate",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "TaskDispatch",
+      "short": "",
+      "program": "tasks",
+      "path": "tools/TaskDispatch",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": [
+        "plan",
+        "run",
+        "resume",
+        "status",
+        "list",
+        "stop"
+      ]
+    },
+    {
+      "name": "TaskGet",
+      "short": "",
+      "program": "tasks",
+      "path": "tools/TaskGet",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "TaskList",
+      "short": "",
+      "program": "tasks",
+      "path": "tools/TaskList",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "TaskUpdate",
+      "short": "",
+      "program": "tasks",
+      "path": "tools/TaskUpdate",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "update",
+        "plan",
+        "apply",
+        "restore"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "task-create",
+      "tool": "TaskCreate",
+      "path": "tools/TaskCreate/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "task-dispatch",
+      "tool": "TaskDispatch",
+      "path": "tools/TaskDispatch/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "task-get",
+      "tool": "TaskGet",
+      "path": "tools/TaskGet/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "task-list",
+      "tool": "TaskList",
+      "path": "tools/TaskList/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "task-update",
+      "tool": "TaskUpdate",
+      "path": "tools/TaskUpdate/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": [
+    {
+      "name": "DANACO_TOOLS_TASKS_AUTO_UNBLOCK",
+      "default": "włączone",
+      "description": "wiersz „odblokowane” w potwierdzeniu",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_BOARD_SYNC",
+      "default": "włączone",
+      "description": "zapis tablicy `tasks.md`",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_DEDUPE",
+      "default": "wyłączone",
+      "description": "domyślna wartość `dedupe`",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_DISPATCH_BUDGET_TOTAL_USD",
+      "default": "0 (brak)",
+      "description": "górna granica budżetu łącznego i budżet łączny domyślny",
+      "source": "tasks/dispatch/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_DISPATCH_BUDGET_USD_MAX",
+      "default": "0 (brak)",
+      "description": "górna granica budżetu jednego zadania i budżet domyślny",
+      "source": "tasks/dispatch/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_DISPATCH_MAX_AGENTS",
+      "default": "4",
+      "description": "górna granica `max_agents`",
+      "source": "tasks/dispatch/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_DISPATCH_MAX_WAVES",
+      "default": "5",
+      "description": "górna granica `waves`",
+      "source": "tasks/dispatch/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_HISTORY_KEEP",
+      "default": "50",
+      "description": "liczba wpisów historii zadania",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_LIST_DONE_DAYS",
+      "default": "7",
+      "description": "po ilu dniach zadania zamknięte znikają z widoków",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_LOCK_WAIT_MS",
+      "default": "250",
+      "description": "najdłuższy czas prób przejęcia blokady pliku stanu przy zapisie, gdy trzyma ją inny żywy proces sesji; potem `ERR busy`",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_MAX",
+      "default": "500",
+      "description": "najwyższa liczba zadań",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_PROGRESS_BAR",
+      "default": "wyłączone",
+      "description": "pasek postępu zamiast liczby",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_READY_LIMIT",
+      "default": "10",
+      "description": "liczba zadań gotowych w podsumowaniu",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_REQUIRE_EVIDENCE",
+      "default": "włączone",
+      "description": "wymóg dowodu przy zamknięciu zadania ze sprawdzalnym `done_when`",
+      "source": "tasks/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TASKS_TRASH_KEEP",
+      "default": "200",
+      "description": "liczba zadań w koszu",
+      "source": "tasks/README.md"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "SearchFile",
+  "plugin": "search",
+  "short": "",
+  "program": {
+    "key": "files",
+    "directory": "files"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

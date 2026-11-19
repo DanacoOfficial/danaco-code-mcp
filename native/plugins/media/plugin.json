@@ -1,0 +1,163 @@
+{
+  "name": "media",
+  "title": "Multimedia",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Media",
+  "programs": [
+    "media"
+  ],
+  "description": "Odczyt treści obrazów, skanów, plików PDF, dźwięku i wideo oraz obsługa głosu: dyktowanie, odczyt tekstu i rozmowa.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "MediaRead",
+      "short": "",
+      "program": "media",
+      "path": "tools/MediaRead",
+      "side_effects": "read",
+      "operator": false,
+      "commands": [
+        "ocr",
+        "image",
+        "audio",
+        "video",
+        "info"
+      ]
+    },
+    {
+      "name": "MediaVoice",
+      "short": "",
+      "program": "media",
+      "path": "tools/MediaVoice",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "listen",
+        "speak",
+        "talk",
+        "stop",
+        "status",
+        "voices"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "media-read",
+      "tool": "MediaRead",
+      "path": "tools/MediaRead/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "media-voice",
+      "tool": "MediaVoice",
+      "path": "tools/MediaVoice/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": [
+    {
+      "name": "DANACO_TOOLS_MEDIA_ASSETS_DIR",
+      "default": "native/media/assets/store",
+      "description": "katalog zasobów modeli",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_ASSETS_VERIFY",
+      "default": "full",
+      "description": "`full` (rozmiar i SHA-256) albo `size`",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_AUDIO_CHUNK_S",
+      "default": "28",
+      "description": "długość odcinka transkrypcji",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_AUDIO_MAX_S",
+      "default": "14400",
+      "description": "najdłuższy zakres transkrypcji",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_CACHE",
+      "default": "włączona",
+      "description": "`0` wyłącza pamięć podręczną wyników",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_MAX_FILE_MB",
+      "default": "2048",
+      "description": "największy plik wejściowy",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_OCR_LANGUAGES",
+      "default": "pol,eng",
+      "description": "domyślne języki rozpoznawania tekstu",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_OCR_MAX_PAGES",
+      "default": "50",
+      "description": "najwyższa liczba stron PDF w jednym wywołaniu",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_PARTIAL_MS",
+      "default": "2000",
+      "description": "odstęp transkrypcji częściowej",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_PDF_DPI",
+      "default": "200",
+      "description": "domyślna rozdzielczość rasteryzacji",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_TALK_IDLE_S",
+      "default": "300",
+      "description": "bezczynność kończąca dyktowanie i rozmowę",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_TALK_MAX_UTTERANCE_S",
+      "default": "60",
+      "description": "najdłuższa wypowiedź",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_TALK_SILENCE_MS",
+      "default": "800",
+      "description": "cisza kończąca wypowiedź",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_THREADS",
+      "default": "4",
+      "description": "liczba wątków obliczeń modeli mowy",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_VIDEO_MAX_FRAMES",
+      "default": "60",
+      "description": "górna granica `max_frames`",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_VOICE",
+      "default": "gosia",
+      "description": "głos domyślny",
+      "source": "media/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_MEDIA_VOICE_MAX_CHARS",
+      "default": "20000",
+      "description": "najdłuższy tekst odczytu",
+      "source": "media/README.md"
+    }
+  ]
+}

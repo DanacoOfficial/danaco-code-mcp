@@ -6,6 +6,7 @@ import { afterAll, afterEach, describe, expect, spyOn, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { HEADER, LICENSE_HEADING, checkAll, checkHeaders, checkLicenses, discoverTools, headerProblem, licenseText, writeLicenses } from "../index.ts";
+import { generatePlugins } from "../plugins.ts";
 import { main } from "../scripts/check.ts";
 import { temporarySession } from "../testing.ts";
 
@@ -150,8 +151,13 @@ describe("skrypt kontroli", () => {
 
   test("drzewo poprawne daje kod 0 i wykaz narzędzi", async () => {
     const root = tree();
+    expect(await main(["all", "--root", root])).toBe(1);
+    expect(String(errors.mock.calls[0]?.[0])).toContain("plugins: Read: narzędzie należy do 0 pluginów (brak), wymagany dokładnie jeden");
+    generatePlugins(root, (await discoverTools(root)).located);
+    errors.mockClear();
     expect(await main(["all", "--root", root, "--list"])).toBe(0);
-    expect(errors.mock.calls[0]?.[0]).toBe("OK (names, headers, licenses): 2 narzędzi w 1 programach");
+    expect(errors.mock.calls[0]?.[0]).toBe("plugins: braki treści: 6 (wykaz: bun core/scripts/check.ts plugins; tryb ścisły: --strict)");
+    expect(errors.mock.calls[1]?.[0]).toBe("OK (names, headers, licenses, plugins): 2 narzędzi w 1 programach");
     expect(output.mock.calls.map((call) => call[0])).toEqual(["files\tRead", "files\tEdit"]);
     expect(await main(["names", "--root", root, "--json"])).toBe(0);
     expect(JSON.parse(String(output.mock.calls.at(-1)?.[0]))).toHaveLength(2);

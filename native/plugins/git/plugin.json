@@ -1,0 +1,177 @@
+{
+  "name": "git",
+  "title": "Repozytorium git",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Git",
+  "programs": [
+    "git"
+  ],
+  "description": "Stan, różnice, historia, gałęzie, przygotowanie i zapis rewizji, punkty kontrolne oraz przegląd zmian w repozytorium git.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "GitBranch",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitBranch",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "list",
+        "create",
+        "switch",
+        "delete",
+        "rename",
+        "worktree_add",
+        "worktree_list",
+        "trash_list",
+        "trash_purge"
+      ]
+    },
+    {
+      "name": "GitCheckpoint",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitCheckpoint",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "create",
+        "list",
+        "compare",
+        "restore",
+        "delete"
+      ]
+    },
+    {
+      "name": "GitCommit",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitCommit",
+      "side_effects": "write",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "GitDiff",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitDiff",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "GitLog",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitLog",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "GitReview",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitReview",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "GitShow",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitShow",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "GitStage",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitStage",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "list",
+        "add",
+        "unstage",
+        "stash_push",
+        "stash_list",
+        "stash_apply",
+        "stash_drop",
+        "restore"
+      ]
+    },
+    {
+      "name": "GitStatus",
+      "short": "",
+      "program": "git",
+      "path": "tools/GitStatus",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    }
+  ],
+  "skills": [
+    {
+      "name": "git-branch",
+      "tool": "GitBranch",
+      "path": "tools/GitBranch/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "git-checkpoint",
+      "tool": "GitCheckpoint",
+      "path": "tools/GitCheckpoint/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "git-commit",
+      "tool": "GitCommit",
+      "path": "tools/GitCommit/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "git-diff",
+      "tool": "GitDiff",
+      "path": "tools/GitDiff/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "git-log",
+      "tool": "GitLog",
+      "path": "tools/GitLog/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "git-review",
+      "tool": "GitReview",
+      "path": "tools/GitReview/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "git-show",
+      "tool": "GitShow",
+      "path": "tools/GitShow/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "git-stage",
+      "tool": "GitStage",
+      "path": "tools/GitStage/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "git-status",
+      "tool": "GitStatus",
+      "path": "tools/GitStatus/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": []
+}

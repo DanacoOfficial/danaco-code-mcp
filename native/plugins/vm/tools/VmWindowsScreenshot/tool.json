@@ -1,0 +1,13 @@
+{
+  "name": "VmWindowsScreenshot",
+  "plugin": "vm",
+  "short": "",
+  "program": {
+    "key": "vm",
+    "directory": "vm"
+  },
+  "side_effects": "write",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

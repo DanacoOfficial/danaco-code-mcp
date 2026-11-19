@@ -1,0 +1,38 @@
+{
+  "name": "AgentReview",
+  "plugin": "agent",
+  "short": "",
+  "program": {
+    "key": "agents",
+    "directory": "agents/review"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [
+    {
+      "name": "start",
+      "description": "uruchamia panel i zwraca werdykt",
+      "side_effects": "exec",
+      "operator": false
+    },
+    {
+      "name": "combine",
+      "description": "scala gotowe raporty recenzentów w werdykt",
+      "side_effects": "write",
+      "operator": false
+    },
+    {
+      "name": "show",
+      "description": "ponowny odczyt werdyktu z filtrem ustaleń",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "list",
+      "description": "wykaz przeglądów sesji",
+      "side_effects": "read",
+      "operator": false
+    }
+  ],
+  "related": []
+}

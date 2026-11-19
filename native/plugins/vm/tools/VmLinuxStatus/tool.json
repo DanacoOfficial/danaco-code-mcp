@@ -1,0 +1,13 @@
+{
+  "name": "VmLinuxStatus",
+  "plugin": "vm",
+  "short": "",
+  "program": {
+    "key": "vm",
+    "directory": "vm"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

@@ -156,4 +156,4 @@ function requireNames(byProgram: Record<string, readonly ToolDefinition[]>): voi
   if (found.length > 0) throw new NamingError(found);
 }
 
-export { FAMILIES, BARE, PROGRAMS, ANNOUNCED_PROGRAMS, FORBIDDEN_WORDS, PARAMETER_EXCEPTIONS, NamingError, family, nameProblems, programProblems, toolProblems, checkNames, requireNames };
+export { FAMILIES, BARE, PROGRAMS, ANNOUNCED_PROGRAMS, FORBIDDEN_WORDS, PARAMETER_EXCEPTIONS, NamingError, family, nameProblems, programProblems, textProblems, toolProblems, checkNames, requireNames };

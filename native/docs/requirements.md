@@ -163,3 +163,17 @@ Pełne reguły: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/namin
 | R3 | Rewizja obejmuje wyłącznie ścieżki przydzielone autorowi. | `git diff --stat danacotools-integration...<gałąź>`. |
 | R4 | Gałąź `main` bez zmian; nic nie jest wypychane do repozytorium zdalnego. | `git log main -1` oraz `git status -sb`. |
 | R5 | Przed rewizją przechodzą: testy własne, kontrola typów, `bun core/scripts/check.ts all`. | Kody wyjścia 0. |
+
+## 14. Katalog narzędzi z ładowaniem na żądanie
+
+Standard plików: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/README.md`. Mechanizm: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/core/README.md`, sekcja 12.
+
+| Nr | Wymaganie | Sprawdzenie |
+|---|---|---|
+| K1 | Na starcie sesji agent dostaje pełny wykaz narzędzi wyłącznie z opisami krótkimi do 500 znaków, bez parametrów. | `executor.catalog()`; testy `core/tests/catalog.test.ts` i `tests/catalog.test.ts`. |
+| K2 | Pełny schemat i skill narzędzia są doręczane jednym zdarzeniem `definition` przy pierwszym wywołaniu w sesji; wywołanie z poprawnymi argumentami wykonuje się od razu. | Test „ładuje schemat i skill raz i wykonuje się bez dodatkowej rundy”. |
+| K3 | Błędne argumenty zwracają schemat z wykazem błędów; kolejne wywołania niczego nie ładują ponownie; stan załadowania jest trwały w katalogu sesji. | Testy „błędne argumenty…” i „stan załadowania przetrwa ponowne uruchomienie…”. |
+| K4 | Agent może pobrać definicję bez wykonania (`{"definition": true}`), a Code CLI ponawia doręczenie po kompakcji (`executor.compacted`). | Testy „jawna prośba…” i „kompakcja…”. |
+| K5 | Zdarzenie `definition` ma własny limit i plik pełnej treści; limit 1000 znaków wyniku pozostaje bez zmian. | Test „limity zdarzenia ucinają skill i całość…”. |
+| K6 | Każde narzędzie ma opis krótki, `schema.json` generowany z kodu i `SKILL.md`; każda rodzina i każdy program z narzędziami bez rodziny ma plugin z `plugin.json` i `LICENSE`. | `bun core/scripts/check.ts plugins --strict` (kod 0 po uzupełnieniu treści). |
+| K7 | Pliki generowane są zgodne z kodem. | `bun core/scripts/plugins.ts --check` (kod 0); część `plugins` w `bun core/scripts/check.ts all`. |

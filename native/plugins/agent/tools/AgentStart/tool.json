@@ -1,0 +1,13 @@
+{
+  "name": "AgentStart",
+  "plugin": "agent",
+  "short": "",
+  "program": {
+    "key": "agents",
+    "directory": "agents"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

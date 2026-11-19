@@ -1,0 +1,13 @@
+{
+  "name": "AgentResult",
+  "plugin": "agent",
+  "short": "",
+  "program": {
+    "key": "agents",
+    "directory": "agents"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

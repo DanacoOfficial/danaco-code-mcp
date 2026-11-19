@@ -1,0 +1,5 @@
+{
+  "title": "Cofanie zmian",
+  "description": "Cofanie operacji zmieniających pliki wykonanych w sesji, także usunięć i operacji wieloplikowych.",
+  "version": "1.1.0"
+}

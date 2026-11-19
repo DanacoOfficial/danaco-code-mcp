@@ -60,7 +60,20 @@ interface OperatorEvent extends EventBase {
   data?: unknown;
 }
 
-type DeliveryEvent = ResultEvent | TimerEvent | StatusEvent | NoticeEvent | OperatorEvent;
+type DefinitionReason = "first_call" | "invalid_arguments" | "explicit" | "compaction";
+
+/** Schemat i skill narzędzia doręczane na żądanie; `id` to identyfikator zadania albo `definition-N`. */
+interface DefinitionEvent extends EventBase {
+  type: "definition";
+  plugin: string;
+  reason: DefinitionReason;
+  chars: number;
+  omitted: number;
+  definitionPath: string;
+  skill: boolean;
+}
+
+type DeliveryEvent = ResultEvent | TimerEvent | StatusEvent | NoticeEvent | OperatorEvent | DefinitionEvent;
 
 interface DeliveryChannel {
   deliver(event: DeliveryEvent): void;
@@ -75,6 +88,8 @@ interface Receipt {
   state: "queued" | "running" | "rejected";
   text: string;
   error?: { code: string; message: string; hint: string };
+  /** Plik definicji doręczonej zdarzeniem `definition`. */
+  definitionPath?: string;
 }
 
 interface OperatorMessage {
@@ -102,10 +117,11 @@ function statusText(event: Omit<StatusEvent, "text">): string {
 function eventHeading(event: DeliveryEvent): string {
   if (event.type === "operator") return "Operator " + event.id;
   if (event.type === "notice") return label(event) + " [" + (event.topic === "" ? "notice" : event.topic) + "]";
+  if (event.type === "definition") return event.id + " " + event.tool + " [definicja]";
   if (event.type !== "result") return "";
   const exit = event.exitCode === undefined || event.exitCode === null ? "" : ", kod " + event.exitCode;
   return label(event) + " [" + event.state + exit + ", " + formatDuration(event.durationMs) + "]";
 }
 
 export { timerText, statusText, eventHeading };
-export type { ResultEvent, TimerEvent, StatusEvent, NoticeEvent, OperatorEvent, OperatorMessage, DeliveryEvent, DeliveryChannel, Receipt };
+export type { ResultEvent, TimerEvent, StatusEvent, NoticeEvent, OperatorEvent, DefinitionEvent, DefinitionReason, OperatorMessage, DeliveryEvent, DeliveryChannel, Receipt };

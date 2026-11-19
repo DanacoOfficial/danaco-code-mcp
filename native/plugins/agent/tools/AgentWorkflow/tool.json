@@ -1,0 +1,50 @@
+{
+  "name": "AgentWorkflow",
+  "plugin": "agent",
+  "short": "",
+  "program": {
+    "key": "agents",
+    "directory": "agents/orchestration"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [
+    {
+      "name": "run",
+      "description": "uruchamia drzewo workflow",
+      "side_effects": "exec",
+      "operator": false
+    },
+    {
+      "name": "plan",
+      "description": "waliduje drzewo i pokazuje plan bez uruchamiania agentów",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "resume",
+      "description": "wznawia workflow od węzłów niezakończonych",
+      "side_effects": "exec",
+      "operator": false
+    },
+    {
+      "name": "status",
+      "description": "zwraca zapisany stan workflow albo wynik jednego węzła",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "list",
+      "description": "wykaz workflow sesji",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "stop",
+      "description": "zatrzymuje workflow i jego agentów",
+      "side_effects": "exec",
+      "operator": false
+    }
+  ],
+  "related": []
+}

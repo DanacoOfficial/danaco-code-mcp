@@ -1,0 +1,13 @@
+{
+  "name": "GitCommit",
+  "plugin": "git",
+  "short": "",
+  "program": {
+    "key": "git",
+    "directory": "git"
+  },
+  "side_effects": "write",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

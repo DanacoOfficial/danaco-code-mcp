@@ -12,6 +12,7 @@ Katalog zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym prz
 | `native/safety/` | Wspólne zabezpieczenia operacji zmieniających treść (adresowanie strukturalne, analiza wpływu, plany, migawki, kosz sesji) i narzędzie `Undo`. |
 | `native/<program>/` | Programy: `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`, `prompt-query`, `sub-assist`, `media`. Każdy katalog z narzędziami ma `index.ts` (eksport `tools`), `PROGRAM.md`, `LICENSE` i `tests/`. |
 | `native/tests/` | Testy zbiorcze: rejestr, przejście każdego narzędzia przez wykonawcę, połączenia między programami, połączenia programów `prompt-query` i `sub-assist` (`prompt.test.ts`), połączenia programów dołączonych po przebiegu poprawek: przestrzeń robocza, załączniki, punkty kontrolne, multimedia, agent debugowania, ocena okresowa asystentów (`extra.test.ts`). |
+| `native/plugins/` | Katalog narzędzi z ładowaniem na żądanie: jeden plugin na rodzinę pojęciową albo program, a w nim manifest `plugin.json`, licencja oraz dla każdego narzędzia `tool.json` (opis krótki do wykazu startowego sesji), `schema.json` (pełny schemat generowany z kodu) i `SKILL.md`. Standard, generator i kontrola: `native/plugins/README.md`; mechanizm w rdzeniu: `native/core/README.md`, sekcja 12. |
 | `native/bench/` | Pomiar porównawczy z serwerem MCP (`native/bench/README.md`). |
 | `native/docs/` | Wymagania (`requirements.md`), mapa zgodności z MCP (`parity.md`), nazwy (`naming.md`), ustalenia przeglądu ze stanem i miejscem w kodzie (`review.md`), zgłoszenia agentów budowy ze stanem każdej pozycji (`open-issues.md`), pomiar względem MCP (`benchmark.md`, `benchmark.json`), odbiór z wynikami kontroli, sprawami otwartymi i decyzjami Operatora (`acceptance.md`). |
 | `native/LICENSE` | Licencja; treść identyczna z `/danaco-nexus/danaco-projects/danaco-code/LICENSE`. |
@@ -264,7 +265,9 @@ bun test ./tests                         # testy zbiorcze rejestru i połączeń
 bun test files                           # testy jednego programu
 bun test core --coverage                 # z pokryciem
 bun run typecheck                        # tsc --noEmit -p tsconfig.json
-bun run check                            # nazwy, nagłówki, licencje (kod wyjścia 1 przy naruszeniu)
+bun run check                            # nazwy, nagłówki, licencje, pluginy (kod wyjścia 1 przy naruszeniu)
+bun core/scripts/plugins.ts              # generator pluginów: szkielety, schema.json, plugin.json
+bun core/scripts/check.ts plugins --strict   # pluginy z brakami treści jako naruszeniami
 bun core/scripts/check.ts names --list   # wykaz program<TAB>narzędzie
 bun bench/run.ts --out "$TMPDIR/bench"   # pomiar porównawczy z serwerem MCP
 ```

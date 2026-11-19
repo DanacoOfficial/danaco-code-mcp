@@ -1,0 +1,13 @@
+{
+  "name": "SearchCode",
+  "plugin": "search",
+  "short": "",
+  "program": {
+    "key": "lsp",
+    "directory": "lsp"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

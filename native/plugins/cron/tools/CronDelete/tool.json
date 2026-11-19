@@ -1,0 +1,32 @@
+{
+  "name": "CronDelete",
+  "plugin": "cron",
+  "short": "",
+  "program": {
+    "key": "cron",
+    "directory": "cron"
+  },
+  "side_effects": "write",
+  "operator": false,
+  "commands": [
+    {
+      "name": "delete",
+      "description": "usuwa zadania do kosza sesji; kolejne terminy nie są uruchamiane",
+      "side_effects": "write",
+      "operator": false
+    },
+    {
+      "name": "pause",
+      "description": "wstrzymuje zadania aktywne bez usuwania; terminy z czasu wstrzymania przepadają",
+      "side_effects": "write",
+      "operator": false
+    },
+    {
+      "name": "resume",
+      "description": "wznawia zadania wstrzymane; następny termin liczony od chwili wznowienia",
+      "side_effects": "write",
+      "operator": false
+    }
+  ],
+  "related": []
+}

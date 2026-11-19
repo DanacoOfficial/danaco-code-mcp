@@ -1,0 +1,13 @@
+{
+  "name": "TaskList",
+  "plugin": "task",
+  "short": "",
+  "program": {
+    "key": "tasks",
+    "directory": "tasks"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

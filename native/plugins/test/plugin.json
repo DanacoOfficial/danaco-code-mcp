@@ -1,0 +1,56 @@
+{
+  "name": "test",
+  "title": "Testy",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Test",
+  "programs": [
+    "verify"
+  ],
+  "description": "Uruchamianie testów projektu oraz bramka porównująca pokrycie i kontrole jakości z progami Operatora.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "TestGate",
+      "short": "",
+      "program": "verify",
+      "path": "tools/TestGate",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": [
+        "check",
+        "policy",
+        "show"
+      ]
+    },
+    {
+      "name": "TestRun",
+      "short": "",
+      "program": "verify",
+      "path": "tools/TestRun",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": [
+        "run",
+        "failed",
+        "show",
+        "list"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "test-gate",
+      "tool": "TestGate",
+      "path": "tools/TestGate/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "test-run",
+      "tool": "TestRun",
+      "path": "tools/TestRun/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": []
+}
