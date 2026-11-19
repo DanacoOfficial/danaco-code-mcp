@@ -9,7 +9,7 @@ import type { JsonSchemaProperty, ToolContext, ToolDefinition, ToolResult } from
 import { sha256 } from "../../safety/index.ts";
 import { collectManifestFacts } from "./profile-manifests.ts";
 import type { ProfileCommand, ProfileEntry, ProjectReader } from "./profile-manifests.ts";
-import { findHotspots, findInstructions, findModules, headOf, languageShares, listFiles } from "./profile-scan.ts";
+import { findHotspots, findInstructions, findModules, findUncommitted, headOf, languageShares, listFiles } from "./profile-scan.ts";
 import type { LanguageShare, ProfileHotspots, ProfileInstruction, ProfileModule } from "./profile-scan.ts";
 import { projectRoot } from "./rename-edits.ts";
 
@@ -187,13 +187,20 @@ function sectionsOf(input: Record<string, unknown>): Section[] {
   return chosen.length > 0 ? chosen : [...SECTIONS];
 }
 
+/** Profil z pamięci podręcznej z bieżącym wykazem zmian niezatwierdzonych; pozostałe sekcje zależą od rewizji i manifestów. */
+async function withCurrentChanges(profile: Profile, context: ToolContext): Promise<Profile> {
+  if (profile.hotspots.origin !== "git") return profile;
+  const uncommitted = await findUncommitted(context, profile.root);
+  return uncommitted === null ? profile : { ...profile, hotspots: { ...profile.hotspots, uncommitted } };
+}
+
 async function runProfile(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const settings = readSettings(context, input);
   const root = resolveRoot(input, context);
   const head = await headOf(context, root);
   const cached = context.call.command === "refresh" ? null : readCache(context, root);
   const fresh = cached !== null && isFresh(cached, context, settings, head);
-  const profile = fresh ? cached : await buildProfile(context, root, settings, head);
+  const profile = fresh ? await withCurrentChanges(cached, context) : await buildProfile(context, root, settings, head);
   const cachePath = fresh ? context.session.path(...cacheName(root).split("/")) : context.session.write(cacheName(root), JSON.stringify(profile));
   const origin = fresh ? "z pamięci podręcznej sesji, wiek " + String(Math.round((context.clock.now() - profile.generatedAt) / 1000)) + " s" : "odczyt bieżący";
   const limit = typeof input["limit"] === "number" ? input["limit"] : LIMIT;

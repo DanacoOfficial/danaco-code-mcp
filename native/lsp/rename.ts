@@ -109,7 +109,8 @@ async function planRename(bench: Workbench, target: Target, newName: string): Pr
   if (target.word === newName) throw new ToolError("invalid_argument", "new_name: nowa nazwa jest taka sama jak obecna.");
   const served = await bench.withServer(target.language, target.root, async (client) => {
     bench.open(client, target.path);
-    const raw = (await client.request("textDocument/rename", { ...lspPosition(target), newName }, bench.remainingMs())) as RawWorkspaceEdit | null;
+    await bench.openCandidates(client, target);
+    const raw = (await bench.ask(client, "textDocument/rename", { ...lspPosition(target), newName })) as RawWorkspaceEdit | null;
     return { files: fromWorkspaceEdit(bench, raw), server: client.name };
   });
   const scan = await bench.scan(target.word, target.root, SCAN_MAX);
@@ -127,7 +128,7 @@ function renameReport(plan: RenamePlan, bench: Workbench, limit: number): Report
   const conflict = plan.conflicts.length === 0 ? [] : ["UWAGA: nazwa " + plan.new_name + " już istnieje: " + plan.conflicts.join("; ")];
   const leftovers = formatReferences(plan.leftovers, 8).split(plan.root + "/").join("").split("\n");
   return {
-    summary: "zmiana nazwy " + plan.symbol + " → " + plan.new_name + ": " + String(plan.total) + " zmian w " + String(plan.files.length) + " plikach (" + plan.analysis + notes + ") w " + plan.root + "; podgląd, niczego nie zapisano",
+    summary: "zmiana nazwy " + plan.symbol + " → " + plan.new_name + ": " + String(plan.total) + " zmian w " + String(plan.files.length) + " plikach (" + plan.analysis + notes + ")" + bench.inPlace(plan.root) + "; podgląd, niczego nie zapisano",
     body: [...conflict, ...fileLines, ...leftovers],
     brief: [...conflict, leftovers[0] ?? ""],
     data: { ...plan, count: plan.total, items: shown },
