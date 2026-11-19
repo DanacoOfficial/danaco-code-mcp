@@ -1,5 +1,5 @@
 {
   "title": "Asystenci boczni",
-  "description": "Asystenci Operatora w oknach bocznych: redakcja promptów, koordynator i weryfikator.",
+  "description": "Trzy okna boczne asystentów Operatora: asystent promptu redaguje treść Operatora w prompt i wysyła go po zatwierdzeniu, koordynator nadzoruje proces pracy agenta głównego, a weryfikator ocenia jej wynik. Wszystkie polecenia wymagają roli Operatora; agent główny nie steruje asystentami i nie czyta ich stanu.",
   "version": "1.1.0"
 }

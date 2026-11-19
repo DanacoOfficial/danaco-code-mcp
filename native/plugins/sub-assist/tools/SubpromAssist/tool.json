@@ -1,7 +1,7 @@
 {
   "name": "SubpromAssist",
   "plugin": "sub-assist",
-  "short": "",
+  "short": "Okno boczne asystenta promptu Operatora: redaguje treść Operatora w propozycję promptu zadaniowego, a po zatwierdzeniu wysyła ją do kolejki PromptQuery albo od razu do agenta głównego. Każde polecenie wymaga roli Operatora; agent główny nie może go wywołać i otrzymuje wyłącznie zatwierdzoną treść jako wiadomość Operatora.",
   "program": {
     "key": "sub-assist",
     "directory": "sub-assist"
@@ -82,5 +82,9 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "PromptQuery",
+    "SubcorAssist",
+    "SubverAssist"
+  ]
 }

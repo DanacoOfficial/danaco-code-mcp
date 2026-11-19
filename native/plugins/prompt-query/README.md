@@ -1,6 +1,6 @@
 # Plugin prompt-query — Kolejka wiadomości Operatora
 
-Kolejka wiadomości Operatora wydawanych agentowi pojedynczo po zakończonej turze.
+Kolejka wiadomości Operatora wydawanych agentowi pojedynczo po każdej turze zakończonej raportem końcowym. Kolejkę prowadzi wyłącznie Operator; agent odczytuje jedynie liczbę pozycji oczekujących i stan wydawania.
 
 | | |
 |---|---|
@@ -14,7 +14,7 @@ Kolejka wiadomości Operatora wydawanych agentowi pojedynczo po zakończonej tur
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `PromptQuery` | `prompt-query` | `count`, `list`, `show`, `add`, `edit`, `move`, `first`, `last`, `swap`, `order`, `remove`, `skip`, `requeue`, `clear`, `pause`, `resume` | — |
+| `PromptQuery` | `prompt-query` | `count`, `list`, `show`, `add`, `edit`, `move`, `first`, `last`, `swap`, `order`, `remove`, `skip`, `requeue`, `clear`, `pause`, `resume` | Kolejka wiadomości Operatora: po każdej turze agenta zakończonej raportem końcowym wydaje mu jedną pozycję jako kolejną wiadomość Operatora. Agent może wyłącznie odczytać liczbę pozycji oczekujących i stan wydawania; dodawanie, podgląd, zmiana kolejności i usuwanie są zastrzeżone dla Operatora. Własne zadania agent prowadzi w TaskCreate i TaskList. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 
