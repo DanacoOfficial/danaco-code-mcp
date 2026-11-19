@@ -1,0 +1,114 @@
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+import { existsSync } from "node:fs";
+import { basename, dirname, extname, join, relative } from "node:path";
+import type { ToolContext } from "../../core/index.ts";
+import { candidateFiles, contextRunner, findReferences, formatReferences, unconfirmedItems } from "../../safety/index.ts";
+import type { AlarmGroup, ImpactItem, Reference, ReferenceCategory, ReferenceReport } from "../../safety/index.ts";
+import { contains } from "./targets.ts";
+import type { Target } from "./targets.ts";
+
+/** Pozostawione odwołania do jednej usuwanej pozycji. */
+interface Leftover {
+  target: string;
+  report: ReferenceReport;
+}
+
+interface LeftoverSummary {
+  leftovers: Leftover[];
+  /** Liczba pozycji pominiętych w kontroli po przekroczeniu limitu Operatora. */
+  unchecked: number;
+}
+
+const MODULE_EXTENSIONS = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".py", ".pyi", ".go", ".rs", ".rb", ".php", ".java", ".kt", ".swift", ".c", ".h", ".cpp", ".hpp", ".cs", ".scala", ".dart", ".sh"]);
+const GENERIC_STEMS = new Set(["index", "main", "mod", "init", "__init__", "lib", "app", "test", "utils", "types"]);
+const IMPORT_WORDS = /\b(?:import|from|require|include|use|source|load|mod)\b/;
+const STEM_LENGTH_MIN = 3;
+const ROOT_LEVELS_MAX = 16;
+const EMPTY_COUNTS: Readonly<Record<ReferenceCategory, number>> = { code: 0, import: 0, config: 0, docs: 0, test: 0, filename: 0 };
+
+/** Nazwa wyszukiwana dla pozycji: nazwa modułu bez rozszerzenia dla plików kodu, w pozostałych przypadkach pełna nazwa. */
+function searchName(target: Target): string {
+  const name = basename(target.path);
+  const stem = basename(name, extname(name));
+  const usable = target.kind !== "directory" && MODULE_EXTENSIONS.has(extname(name).toLowerCase()) && stem.length >= STEM_LENGTH_MIN && !GENERIC_STEMS.has(stem.toLowerCase());
+  return usable ? stem : name;
+}
+
+function escaped(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Czy wiersz odwołuje się do pozycji jako do ścieżki albo modułu, a nie do przypadkowego słowa o tej samej nazwie. */
+function pointsAtTarget(reference: Reference, target: Target, name: string): boolean {
+  if (reference.line === 0) return true;
+  const full = basename(target.path);
+  if (full !== name && reference.text.includes(full)) return true;
+  const pathLike = new RegExp("(?:[/'\"`]" + escaped(name) + "(?:[/'\"`.]|$))|(?:" + escaped(name) + "/)");
+  if (pathLike.test(reference.text)) return true;
+  return target.kind !== "directory" && full !== name && IMPORT_WORDS.test(reference.text);
+}
+
+function filtered(report: ReferenceReport, references: Reference[], label: string): ReferenceReport {
+  const counts = { ...EMPTY_COUNTS };
+  for (const reference of references) counts[reference.category] += 1;
+  return { name: label, references, counts, total: references.length, truncated: report.truncated, filesScanned: report.filesScanned };
+}
+
+/** Najbliższy katalog nadrzędny z repozytorium git; bez repozytorium katalog roboczy. */
+function projectRoot(start: string, fallback: string): string {
+  let current = start;
+  for (let level = 0; level < ROOT_LEVELS_MAX; level += 1) {
+    if (existsSync(join(current, ".git"))) return current;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  return fallback;
+}
+
+/** Wyszukuje odwołania do usuwanych pozycji pozostające w plikach, które nie są usuwane. */
+async function leftoverReferences(context: ToolContext, targets: readonly Target[], root: string, limit: number): Promise<LeftoverSummary> {
+  const runner = contextRunner(context);
+  const leftovers: Leftover[] = [];
+  for (const target of targets.slice(0, limit)) {
+    if (context.signal.aborted) break;
+    const name = searchName(target);
+    const candidates = await candidateFiles(name, [root], runner);
+    const request = { name, roots: [root], guard: context.guard };
+    const report = findReferences(candidates === null ? request : { ...request, candidates });
+    const kept = report.references.filter((reference) => !targets.some((item) => contains(item.path, reference.path)) && pointsAtTarget(reference, target, name));
+    if (kept.length > 0) leftovers.push({ target: target.path, report: filtered(report, kept, basename(target.path)) });
+  }
+  return { leftovers, unchecked: Math.max(0, targets.length - limit) };
+}
+
+/** Grupy alarmu: dla każdej usuwanej pozycji pliki, w których zostają odwołania; nazwą potwierdzenia jest ścieżka pliku względem korzenia. */
+function referenceGroups(leftovers: readonly Leftover[], root: string, intended: readonly string[]): AlarmGroup[] {
+  const groups: AlarmGroup[] = [];
+  for (const leftover of leftovers) {
+    const byFile = new Map<string, ImpactItem>();
+    for (const reference of leftover.report.references) {
+      const path = relative(root, reference.path) || reference.path;
+      const item = byFile.get(path);
+      if (item === undefined) byFile.set(path, { path, kind: "odwołanie w", line: reference.line, endLine: reference.line, effect: "reference", weight: 1 });
+      else item.weight += 1;
+    }
+    const items = unconfirmedItems(leftover.target, [...byFile.values()], intended);
+    if (items.length > 0) groups.push({ file: leftover.target, items });
+  }
+  return groups;
+}
+
+/** Zwięzły wykaz pozostawionych odwołań do wyniku i podglądu. */
+function describeLeftovers(summary: LeftoverSummary, checked: boolean, perTarget: number): string[] {
+  if (!checked) return ["Kontrola kompletności: wyłączona."];
+  const lines = summary.leftovers.length === 0 ? ["Kontrola kompletności: brak pozostałych odwołań do usuwanych pozycji."] : summary.leftovers.map((leftover) => formatReferences(leftover.report, perTarget));
+  if (summary.unchecked > 0) lines.push("Kontrola kompletności nie objęła " + String(summary.unchecked) + " pozycji (limit Operatora).");
+  return lines;
+}
+
+export { leftoverReferences, referenceGroups, describeLeftovers, projectRoot, searchName };
+export type { Leftover, LeftoverSummary };
