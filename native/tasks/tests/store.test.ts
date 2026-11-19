@@ -15,7 +15,7 @@ import type { TaskMap, TaskRecord } from "../model.ts";
 import { applyCreate } from "../mutations.ts";
 import { dueEpoch } from "../render.ts";
 import { openStore } from "../runtime.ts";
-import { requireTask } from "../store.ts";
+import { requireTask, startMark } from "../store.ts";
 import type { StoreHost } from "../store.ts";
 
 let directory: string;
@@ -107,6 +107,41 @@ test("porzucona blokada jest przejmowana, blokada żywego procesu daje błąd bu
   writeFileSync(store.path + ".lock", "1");
   expect(() => store.mutate(() => null)).toThrow("Magazyn zadań jest zajęty");
   rmSync(store.path + ".lock");
+});
+
+test("blokada po procesie o tym samym numerze i innym znaczniku startu jest przejmowana", () => {
+  host = { ...host, env: { DANACO_TOOLS_TASKS_LOCK_WAIT_MS: "20" } };
+  const store = openStore(host);
+  const mark = startMark(process.ppid);
+  expect(mark).not.toBe("");
+  writeFileSync(store.path + ".lock", String(process.ppid) + " " + mark);
+  expect(() => store.mutate(() => null)).toThrow("Magazyn zadań jest zajęty");
+  writeFileSync(store.path + ".lock", String(process.ppid) + " 1");
+  create(["A"]);
+  expect(existsSync(store.path + ".lock")).toBe(false);
+  expect(readTasksSettings({}).lockWaitMs).toBe(250);
+});
+
+test("usługa tasks nie zamyka zadania ze sprawdzalnym kryterium bez kontroli dowodu", () => {
+  const service = createTasksService(host);
+  openStore(host).mutate((state, now) => applyCreate(state, [{ subject: "A", blockedBy: [], blocks: [], done_when: { evidence: "testy" } }], false, LIMITS, now));
+  expect(() => service.update("1", { status: "completed" })).toThrow("Zamknięcie zadania #1 wymaga aktualnego dowodu.");
+  expect(service.update("1", { status: "in_progress", owner: "7" }).rev).toBe(2);
+  expect(service.get("1")).toMatchObject({ status: "in_progress", owner: "7" });
+  const relaxed = createTasksService({ ...host, env: { DANACO_TOOLS_TASKS_REQUIRE_EVIDENCE: "0" } });
+  expect(relaxed.update("1", { status: "completed" }).rev).toBe(3);
+});
+
+test("zmiana pliku stanu poza magazynem odświeża tablicę przy pierwszym odczycie", () => {
+  const store = openStore(host);
+  create(["A"]);
+  const before = readFileSync(store.path, "utf8");
+  create(["B"]);
+  const board = join(directory, "native", "tasks", "tasks.md");
+  expect(readFileSync(board, "utf8")).toContain("2. B");
+  writeFileSync(store.path, before + " ");
+  expect(Object.keys(openStore(host).read().tasks)).toEqual(["1"]);
+  expect(readFileSync(board, "utf8")).not.toContain("2. B");
 });
 
 test("historia zadania i kosz są ograniczane ustawieniami", () => {
