@@ -93,7 +93,7 @@ Parametry MCP pominięte: `save_to` i `max_bytes` (limit znaków i plik pełnego
 | Adres wejściowy | schemat wyłącznie http/https, bez danych uwierzytelniających i znaków sterujących; host normalizowany (zapis dziesiętny i szesnastkowy IPv4 staje się adresem IP) |
 | Przed pamięcią podręczną | listy hostów Operatora, nazwy `localhost` i metadanych chmury oraz adres IP podany wprost; trafienie w pamięci podręcznej nie rozwiązuje nazwy i nie otwiera połączenia |
 | Po rozwiązaniu nazwy | każdy adres IP odpowiedzi DNS: prywatny, lokalny, pętli zwrotnej, łącza lokalnego, metadanych chmury, IPv4 ukryty w IPv6 (mapowany, 6to4, Teredo, NAT64); jeden adres niepubliczny blokuje całość |
-| Połączenie | wyłącznie do adresów sprawdzonych (`lookup` połączenia zwraca listę z kontroli), więc zmiana odpowiedzi DNS między kontrolą a połączeniem nie zmienia celu |
+| Połączenie | wyłącznie do adresów sprawdzonych (`lookup` połączenia zwraca listę z kontroli), więc zmiana odpowiedzi DNS między kontrolą a połączeniem nie zmienia celu; każde żądanie otwiera własne połączenie (bez puli połączeń), a zmienne serwera pośredniczącego nie zmieniają trasy |
 | Przekierowanie | adres z `Location` przechodzi całą kontrolę od nowa (schemat, nazwa, rozwiązanie, adresy); niepoprawny `Location` to `ERR network` |
 | Ponowienie | każda próba rozwiązuje nazwę i sprawdza adresy od nowa |
 
