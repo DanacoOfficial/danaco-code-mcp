@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { ToolError, cleanOutput, defineCommandTool } from "../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../core/index.ts";
-import { PATH_PROPERTY, headLines, optionalNumber, optionalString, projectDir, strings } from "./common.ts";
+import { PATH_PROPERTY, POOL, headLines, optionalNumber, optionalString, projectDir, strings } from "./common.ts";
 import { describeResult, doneVerdict, evaluateDoneWhen, parseDoneWhen } from "./donewhen.ts";
 import type { ConditionResult, DoneVerdict } from "./donewhen.ts";
 import { describeEvidence, describeState, evaluate, findEvidence, recordCommand, recordReference, revocations, revoke } from "./evidence.ts";
@@ -46,7 +46,7 @@ function recordResult(evidence: Evidence): ToolResult {
     if (tail !== "") lines.push(tail);
     lines.push("wyjście: " + evidence.outputPath);
   }
-  return { text: lines.join("\n"), isError: !evidence.confirmed, data: { evidence_id: evidence.id, confirmed: evidence.confirmed, exit_code: evidence.exitCode, output_sha256: evidence.outputSha, fingerprint: evidence.fingerprint, output_path: evidence.outputPath } };
+  return { text: lines.join("\n"), isError: !evidence.confirmed, data: { evidence_id: evidence.id, confirmed: evidence.confirmed, exit_code: evidence.exitCode, output_sha256: evidence.outputSha, fingerprint: evidence.fingerprint, output_path: evidence.outputPath }, exitCode: evidence.exitCode };
 }
 
 async function record(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -91,6 +91,7 @@ const evidenceRecord = defineCommandTool({
   description:
     "Zapisuje twierdzenie o wykonanej pracy razem z dowodem: narzędzie samo wykonuje polecenie dowodowe i utrwala kod wyjścia, skrót SHA-256 wyjścia oraz odcisk stanu kodu, albo wskazuje zapisany przebieg TestRun, bramkę TestGate lub analizę CodeAnalyze. Dowód niepotwierdzony jest zapisywany jako błąd. Polecenia zmieniające pliki i czekające na proces są odrzucane.",
   sideEffects: "exec",
+  pool: POOL,
   defaultCommand: "record",
   commands: {
     record: {
@@ -113,6 +114,7 @@ const evidenceRecord = defineCommandTool({
     list: {
       description: "wykaz dowodów sesji od najnowszego",
       sideEffects: "read",
+      control: true,
       properties: { taskId: TASK_PROPERTY, name: NAME_PROPERTY, limit: { type: "integer", minimum: 1, maximum: 200, description: "Liczba dowodów. Domyślnie 20." } },
       run: list,
     },
@@ -189,6 +191,7 @@ async function check(input: Record<string, unknown>, context: ToolContext): Prom
   return {
     text: lines.join("\n"),
     isError: failed,
+    exitCode: null,
     data: { verdict: done.verdict, done_when: done.results.map((item) => ({ met: item.met, checkable: item.checkable, evidence: item.evidence })), evidence: states.map((state) => ({ id: state.evidence.id, status: state.status, changed: state.changed })) },
   };
 }
@@ -222,6 +225,7 @@ const evidenceVerify = defineCommandTool({
   description:
     "Sprawdza, czy dowody zapisane przez EvidenceRecord są aktualne dla bieżącego stanu kodu (porównanie odcisku, wykaz plików zmienionych od zapisu, kontrola pieczęci rekordu) oraz czy kryteria done_when zadania są spełnione: {command, expect_exit} przez aktualny dowód albo wykonanie polecenia, {evidence} przez aktualny dowód o podanej nazwie.",
   sideEffects: "exec",
+  pool: POOL,
   defaultCommand: "check",
   shared: { taskId: TASK_PROPERTY, evidence_id: EVIDENCE_ID_PROPERTY, name: NAME_PROPERTY },
   commands: {

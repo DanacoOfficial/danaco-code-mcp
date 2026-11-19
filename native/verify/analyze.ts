@@ -11,7 +11,7 @@ import { CHECK_KINDS, analysisData, analyze, renderAnalysis, resolveScope, toolP
 import type { AnalysisRecord, AnalysisRequest, Scope } from "./analysis.ts";
 import { detectTools } from "./analyzers.ts";
 import type { AnalyzerTool } from "./analyzers.ts";
-import { PATH_PROPERTY, fullOutput, headLines, plainOutput, optionalNumber, optionalString, projectDir, readPolicy, recordId, requirePermission, requireRecord, saveRecord, strings } from "./common.ts";
+import { PATH_PROPERTY, POOL, fullOutput, headLines, plainOutput, optionalNumber, optionalString, projectDir, readPolicy, recordId, requirePermission, requireRecord, saveRecord, strings } from "./common.ts";
 import type { CheckKind, Severity } from "./metrics.ts";
 
 const ANALYSES = "analyses";
@@ -57,7 +57,7 @@ async function check(input: Record<string, unknown>, context: ToolContext): Prom
   const record: AnalysisRecord = { ...result, id: recordId("an", context), at: context.clock.now(), durationMs: Math.round(context.clock.monotonicNow() - started) };
   saveRecord(context, ANALYSES, record.id, record);
   context.audit({ event: "code_analyze", analysis: record.id, verdict: record.verdict, errors: record.counts.error, fingerprint: record.fingerprint.id });
-  return { text: renderAnalysis(record, filterOf(input)), isError: record.verdict === "FAIL", data: analysisData(record) };
+  return { text: renderAnalysis(record, filterOf(input)), isError: record.verdict === "FAIL", data: analysisData(record), exitCode: null };
 }
 
 async function show(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -217,6 +217,7 @@ const codeAnalyze = defineCommandTool({
   description:
     "Analizuje kod narzędziami projektu (linter, kontrola typów, formatowanie: biome, eslint, tsc, prettier, ruff, mypy, go vet, gofmt, clippy, rustfmt) oraz kontrolami wbudowanymi złożoności cyklomatycznej i duplikacji. Doręcza werdykt bramki PASS albo FAIL i ustalenia bez powtórzeń, posortowane według wagi. Polecenie format zmienia pliki w dwóch krokach: podgląd z identyfikatorem planu, potem wykonanie z migawką i możliwością cofnięcia.",
   sideEffects: "exec",
+  pool: POOL,
   defaultCommand: "check",
   shared: { path: PATH_PROPERTY },
   commands: {
@@ -237,6 +238,7 @@ const codeAnalyze = defineCommandTool({
     show: {
       description: "pokazuje ustalenia zapisanej analizy z filtrem i przesunięciem",
       sideEffects: "read",
+      control: true,
       properties: {
         analysis_id: { type: "string", pattern: "^an-[0-9]+$", description: "Identyfikator analizy. Domyślnie ostatnia analiza sesji." },
         check: { type: "string", enum: [...CHECK_KINDS], description: "Rodzaj kontroli pokazywanych ustaleń. Domyślnie wszystkie." },
