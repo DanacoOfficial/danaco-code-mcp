@@ -1,6 +1,6 @@
 # Plugin programs — Katalog programów
 
-Wykaz, karty i uruchamianie programów katalogu według dziedzin.
+Rodzina narzędzi do pracy z katalogiem programów zainstalowanych na serwerze programów: ProgramsCatalog i 16 narzędzi kategorii pokazują, jakie programy są dostępne, ProgramsDescribe zwraca kartę i instrukcję wybranego programu, a ProgramsRun uruchamia go na plikach i zwraca wyniki. Dobór: nieznana dziedzina to ProgramsCatalog, znana dziedzina to narzędzie kategorii (także ze słowami kluczowymi), znana nazwa to ProgramsDescribe przed pierwszym użyciem i ProgramsRun do wykonania; wszystkie wywołania działają w tle, a wykazy obejmują programy przydziału profilu.
 
 | | |
 |---|---|
@@ -14,25 +14,25 @@ Wykaz, karty i uruchamianie programów katalogu według dziedzin.
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `Programs3d` | `programs` | — | — |
-| `ProgramsAi` | `programs` | — | — |
-| `ProgramsAudio` | `programs` | — | — |
-| `ProgramsCatalog` | `programs` | — | — |
-| `ProgramsCode` | `programs` | — | — |
-| `ProgramsData` | `programs` | — | — |
-| `ProgramsDescribe` | `programs` | — | — |
-| `ProgramsDevops` | `programs` | — | — |
-| `ProgramsDiagnostics` | `programs` | — | — |
-| `ProgramsDocuments` | `programs` | — | — |
-| `ProgramsGraphics` | `programs` | — | — |
-| `ProgramsImages` | `programs` | — | — |
-| `ProgramsMobile` | `programs` | — | — |
-| `ProgramsOwn` | `programs` | — | — |
-| `ProgramsRun` | `programs` | — | — |
-| `ProgramsSecurity` | `programs` | — | — |
-| `ProgramsTests` | `programs` | — | — |
-| `ProgramsVideo` | `programs` | — | — |
-| `ProgramsWeb` | `programs` | — | — |
+| `Programs3d` | `programs` | — | Wykaz programów do grafiki 3D: sceny i rendery w Blenderze, odtwarzanie modeli ze zdjęć, parametryczny CAD we FreeCAD i OpenSCAD oraz modele do stron internetowych i druku. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy zadanie wymaga sceny, renderu, bryły albo modelu 3D; montaż i kodowanie filmu z renderu są w ProgramsVideo. |
+| `ProgramsAi` | `programs` | — | Wykaz programów z modelami AI działającymi lokalnie: modele językowe Bielik, PLLuM i llama.cpp, generowanie, edycja i opisywanie obrazów oraz budowa agentów i serwerów MCP. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy potrzebny jest model lokalny albo dane nie mogą opuścić serwera; mowa i muzyka są w ProgramsAudio, a retusz zdjęć w ProgramsImages. |
+| `ProgramsAudio` | `programs` | — | Wykaz programów do dźwięku: synteza mowy po polsku, rozpoznawanie mowy, generowanie muzyki, odszumianie, normalizacja głośności, konwersja kodeków, analiza nagrań oraz instrumenty i nuty. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy zadanie dotyczy nagrania, lektora, transkrypcji albo muzyki; montaż filmu z dźwiękiem jest w ProgramsVideo. |
+| `ProgramsCatalog` | `programs` | — | Przegląda katalog programów zainstalowanych na serwerze programów: zwraca wykaz kategorii z liczbą programów, podkategorie wskazanej kategorii albo programy podkategorii, po jednym wierszu z opisem. Użyj, gdy nie wiadomo, w jakiej dziedzinie szukać, oraz przed uznaniem, że programu do zadania nie ma. Program według opisu zadania znajduje SearchPrograms. |
+| `ProgramsCode` | `programs` | — | Wykaz programów do programowania: środowiska i kompilatory języków Python, JavaScript, TypeScript, Go, Rust, Java, C, C++, Ruby i PHP, systemy budowania i pakowania, lintery, formatery, git, wyszukiwanie w kodzie i debugery. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy trzeba zbudować, sprawdzić, sformatować albo zdebugować kod; testy są w ProgramsTests, a skanery podatności w ProgramsSecurity. |
+| `ProgramsData` | `programs` | — | Wykaz programów do danych: przetwarzanie tekstu w potokach, JSON, YAML i CSV, PostgreSQL z kopiami i diagnostyką, pozostałe bazy i wyszukiwarki, analiza i raporty, dane geograficzne oraz pobieranie danych ze stron. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy zadanie dotyczy zapytania, konwersji albo analizy danych; wdrożenie i utrzymanie usług jest w ProgramsDevops. |
+| `ProgramsDescribe` | `programs` | — | Zwraca kartę programu katalogu i jego skill: wersję, ścieżkę, wywołanie przykładowe, pułapki, spis sekcji i treść instrukcji, w całości albo jako wybrany fragment. Użyj przed pierwszym użyciem programu w sesji, bo odczyt karty jest warunkiem jego uruchomienia, oraz gdy trzeba sprawdzić opcje albo pułapki programu. Wymaga dokładnej nazwy, którą podaje SearchPrograms albo wykaz kategorii. |
+| `ProgramsDevops` | `programs` | — | Wykaz programów do pracy na serwerach: kontenery i infrastruktura jako kod, transfer plików, zdalny dostęp, poczta, serwery aplikacji, kolejki i obserwowalność, operacje na plikach, archiwa oraz procesy systemu. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy zadanie dotyczy wdrożenia, utrzymania usługi albo plików na serwerze; ustalanie przyczyny awarii i spowolnień jest w ProgramsDiagnostics. |
+| `ProgramsDiagnostics` | `programs` | — | Wykaz programów do diagnozy serwera: obciążenie procesora, pamięci i procesów, śledzenie jądra i wywołań systemowych, dyski i sprzęt, sieć oraz dzienniki i stan usług. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy serwer działa wolno albo wadliwie i trzeba ustalić przyczynę; zmiany w usługach i wdrożenia są w ProgramsDevops. |
+| `ProgramsDocuments` | `programs` | — | Wykaz programów do dokumentów i języka polskiego: obróbka i podpis PDF, rozpoznawanie tekstu ze skanów, skład w Typst i LaTeX, konwersja dokumentów biurowych, e-booki i XML, teksty marketingowe, korekta, tłumaczenie i analiza polszczyzny. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy zadanie dotyczy dokumentu albo tekstu; grafika do publikacji jest w ProgramsGraphics. |
+| `ProgramsGraphics` | `programs` | — | Wykaz programów do grafiki: diagramy z tekstu, edytory wektorowe i rastrowe, skład do druku, wektoryzacja bitmap, tworzenie i użycie krojów pisma, kolor, kontrast i profile ICC, ikony, favicony, kody QR i kreskowe oraz zdjęcia stockowe. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy powstaje albo zmienia się projekt graficzny; obróbka i optymalizacja zdjęć są w ProgramsImages. |
+| `ProgramsImages` | `programs` | — | Wykaz programów do zdjęć: skalowanie, konwersja i wywoływanie RAW, usuwanie tła i retusz modelami, kodowanie do AVIF, WebP i JPEG XL, zmniejszanie rozmiaru plików oraz metadane EXIF i ocena jakości. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy trzeba przetworzyć albo zoptymalizować gotowe zdjęcia; projektowanie grafiki jest w ProgramsGraphics, a generowanie obrazów z opisu w ProgramsAi. |
+| `ProgramsMobile` | `programs` | — | Wykaz programów do aplikacji mobilnych na Androida i iOS: budowa we Flutterze, Capacitorze, .NET MAUI i Expo, pakiety APK i AAB, podpis, emulator Androida oraz aplikacje PWA dla sklepu. Zwraca programy z opisem w jednym wierszu. Użyj, gdy trzeba zbudować, podpisać, sprawdzić albo opublikować aplikację mobilną; maszyny do jej uruchomienia podaje VmCatalog. |
+| `ProgramsOwn` | `programs` | — | Wykaz programów własnych oraz polskich interfejsów urzędowych i publicznych: odpis z KRS, wykaz podatników VAT, e-faktury KSeF, kursy walut NBP, wyszukiwanie ikon i zasobów serwera oraz kontrola opisów katalogu programów. Zwraca programy z opisem w jednym wierszu. Użyj, gdy zadanie wymaga danych z polskiego rejestru urzędowego albo zasobu własnego serwera. |
+| `ProgramsRun` | `programs` | — | Wykonuje polecenie bash z programami katalogu na serwerze programów: udostępnia poleceniu pliki wejściowe, a pliki, które polecenie utworzy, przenosi do katalogu wyników i zwraca kod wyjścia, czas, wykaz plików oraz wyjście. Użyj do pracy programem katalogu na plikach, także długiej i ciężkiej (render, kodowanie, OCR, modele), również z innego serwera. Zwykłe polecenia systemu sesji i git wykonuje Bash. |
+| `ProgramsSecurity` | `programs` | — | Wykaz programów do bezpieczeństwa: analiza kodu, sekretów i zależności, audyt infrastruktury, stron i ruchu sieciowego, szyfrowanie i podpisy oraz analiza plików binarnych bez uruchamiania. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy trzeba wykryć podatność, wyciek sekretu albo błąd konfiguracji lub zaszyfrować plik; zwykłe lintery jakości kodu są w ProgramsCode. |
+| `ProgramsTests` | `programs` | — | Wykaz programów do testowania: testy jednostkowe i pomiar pokrycia, testy mutacyjne i fuzzing, testy API i obciążenia, testy interfejsu w przeglądarce i aplikacjach oraz kontrola jakości stron, dostępności i wyglądu. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy trzeba napisać, uruchomić albo ocenić testy; skanery podatności są w ProgramsSecurity, a budowa strony w ProgramsWeb. |
+| `ProgramsVideo` | `programs` | — | Wykaz programów do wideo: FFmpeg i kontenery, kodowanie AV1 z pomiarem jakości, strumienie DASH i HLS, montaż i automatyczna obróbka filmów, animacje renderowane z kodu oraz generowanie wideo i mówiące awatary. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy zadanie dotyczy pliku filmowego albo animacji; sama ścieżka dźwiękowa jest w ProgramsAudio, a sceny 3D w Programs3d. |
+| `ProgramsWeb` | `programs` | — | Wykaz programów do stron i aplikacji WWW: SEO i treść, przeglądarki bez okna i kontrola stron, witryny statyczne i systemy CMS, frameworki serwerowe oraz frontend i komponenty interfejsu. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy trzeba zbudować, sprawdzić albo zmierzyć stronę; testy przeglądarkowe są w ProgramsTests, a treść jednej strony pobiera Fetch. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 
