@@ -45,7 +45,7 @@ const SEARCH_DESCRIPTION = `Wyszukuje w sieci i zwraca wyniki w dwóch wierszach
 - site zawęża wyszukiwanie do domeny, exclude_sites pomija domeny, since ogranicza wiek wyników, lang ustawia język i region.
 - Adres wyniku jest zapisany bez https:// i bez parametrów śledzących; Fetch przyjmuje go w tej postaci.
 - Powtórzone zapytanie wraca z pamięci podręcznej sesji; cache=bypass wymusza nowe wyszukiwanie.
-- Gdy wyników jest więcej niż limit, ostatni wiersz podaje cursor kolejnej strony.
+- Gdy wyników jest więcej niż limit, ostatni wiersz „+N: cursor=K” podaje liczbę pozostałych wyników i cursor kolejnej strony.
 - Do dostawcy trafia wyłącznie zapytanie z operatorami site: oraz język, region i okres, gdy je podano.
 
 NIE należy używać do pobierania znanego adresu; służy do tego Fetch. NIE należy umieszczać w zapytaniu haseł, tokenów ani danych poufnych.
@@ -375,7 +375,7 @@ async function searchHandler(args: Args, context: ToolContext, deps: WebDeps): P
   const lines = outcomes.flatMap((outcome, index) => (outcome.error ? [queries[index] + ": " + errorText(outcome.error)] : []));
   lines.push(resultsText(rows, contents, input.start, shape.verbosity === "quiet"));
   const next = String(input.start + rows.length);
-  if (rest > 0) lines.push("dalej: cursor=" + next + " (+" + rest + ")");
+  if (rest > 0) lines.push("+" + rest + ": cursor=" + next);
   const body = lines.join("\n");
   const etag = etagOf(body, settings.ETAG_LENGTH);
   const provider = hostOf(settings.SEARCH_URL);

@@ -83,11 +83,11 @@ test("SearchWeb stronicuje wyniki polem cursor bez ponownego żądania do dostaw
   const created = harness();
   const first = await call(created, "SearchWeb", { query: "strony", limit: 2 });
   const lines = first.text.split("\n");
-  expect(lines.at(-1)).toBe("dalej: cursor=2 (+1)");
+  expect(lines.at(-1)).toBe("+1: cursor=2");
   expect(first.data["next_cursor"]).toBe("2");
   const second = await call(created, "SearchWeb", { query: "strony", limit: 2, cursor: "2" });
   expect(second.text.split("\n")[1]).toBe("3. Strona z błędem — " + server.pages + "/status/500");
-  expect(second.text).not.toContain("dalej:");
+  expect(second.text).not.toContain("cursor=");
   expect(second.data["next_cursor"]).toBeUndefined();
   expect(server.hits.filter((hit) => hit[1].startsWith("/find")).length).toBe(1);
   expect((await call(created, "SearchWeb", { query: "strony", cursor: "9" })).text).toContain("ERR invalid_argument: Pole cursor wykracza poza wyniki (3).");

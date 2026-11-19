@@ -313,6 +313,8 @@ function singleRequest(target: Target, ips: string[], headers: Record<string, st
       headers,
       ...(plan.ca !== undefined ? { ca: plan.ca } : {}),
       lookup: pinnedLookup(ips) as never,
+      // Bez puli połączeń: połączenie z puli omija `lookup` i bywa już zamknięte przez serwer.
+      agent: false,
     });
     const exchange = openExchange(req, plan, left);
     req.on("error", (error) => exchange.settle(() => reject(exchange.failure(error, "connect"))));

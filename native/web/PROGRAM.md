@@ -50,12 +50,15 @@ Parametry dodane względem MCP: `urls`, `query`, `query_limit`, `charset` (`Fetc
 
 ## Pomiar względem MCP
 
-Pomiar `bun bench/run.ts --only fetch-cached,fetch-network,search-web --repeat 7` (mediany, czas do doręczenia wyniku):
+Pomiar `bun bench/run.ts --only fetch-cached,fetch-local,search-web,search-web-fresh --repeat 9` na lokalnym serwerze pomiaru (mediany, czas do doręczenia wyniku):
 
 | Scenariusz | MCP | Natywnie przed poprawkami | Natywnie po poprawkach | Znaki MCP / natywnie |
 |---|---|---|---|---|
-| `fetch-cached` | 2,03–2,42 ms | 0,92 ms | 0,74 ms | 226 / 182 |
-| `fetch-network` | 35,55–41,09 ms | 38,32 ms | 37,61 ms | 226 / 182 |
-| `search-web` | 4,83–5,44 ms | 0,44 ms | 0,42 ms | 1357–1509 / 1159 |
+| `fetch-cached` | 2,18–2,73 ms | 0,66 ms | 0,59–0,76 ms | 1726 / 442 |
+| `fetch-local` | 2,60–3,01 ms | 504,65 ms | 1,14–1,51 ms | 1726 / 444 |
+| `search-web` | 2,04–2,11 ms | 0,36 ms | 0,38–0,39 ms | 818 / 779 |
+| `search-web-fresh` | 2,30–2,43 ms | 503,79 ms | 1,16–1,24 ms | 788 / 779 |
 
-Trafienie w pamięci podręcznej nie rozwiązuje już nazwy hosta. Czas pobrania z sieci wyznacza odpowiedź serwera (ok. 25 ms na żądanie do `example.com`); próba z połączeniami podtrzymywanymi nie skróciła go, więc każde żądanie otwiera własne połączenie do adresów sprawdzonych.
+Przyczyna 500 ms przed poprawką: żądanie korzystało z puli połączeń modułu `node:http`, kolejne żądanie do tego samego hosta trafiało na połączenie zamknięte przez serwer (`ECONNRESET`) i było ponawiane po przerwie 0,5 s. Każde żądanie otwiera teraz własne połączenie do adresów sprawdzonych (`agent: false`).
+
+Pobranie z sieci publicznej (`https://example.com/`, 7 pomiarów): MCP 35,55–41,09 ms, natywnie 37,61–38,32 ms; czas wyznacza odpowiedź serwera (ok. 25 ms na samo żądanie), a próba z połączeniami podtrzymywanymi go nie skróciła. Trafienie w pamięci podręcznej nie rozwiązuje nazwy hosta (dla `example.com`: 0,92 ms przed, 0,74 ms po).
