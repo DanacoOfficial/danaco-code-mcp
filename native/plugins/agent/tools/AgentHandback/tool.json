@@ -1,7 +1,7 @@
 {
   "name": "AgentHandback",
   "plugin": "agent",
-  "short": "",
+  "short": "Przyjmuje od agenta w tle wynik jako obiekt JSON i sprawdza go względem schematu zarejestrowanego przez zlecającego, a przy niezgodności podaje wszystkie naruszenia naraz. Zlecający rejestruje nim schemat i odczytuje przyjęty wynik albo jedno jego pole. Użyj, gdy wynik agenta ma być przetwarzany jako dane, a nie czytany jako tekst z AgentResult.",
   "program": {
     "key": "agents",
     "directory": "agents/review"
@@ -40,5 +40,9 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "AgentStart",
+    "AgentResult",
+    "AgentReview"
+  ]
 }
