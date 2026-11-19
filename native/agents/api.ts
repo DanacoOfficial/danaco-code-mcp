@@ -39,6 +39,8 @@ interface AgentsService {
   stop(context: ToolContext, number: number, reason: string): boolean;
   result(context: ToolContext, number: number): string;
   workspace(context: ToolContext, number: number): AgentWorkspace | null;
+  /** Zgłasza każdą zmianę stanu agenta sesji tego kontekstu; odbiorcy innych sesji procesu jej nie widzą. */
+  subscribe(context: ToolContext, listener: (view: AgentView) => void): () => void;
 }
 
 const agentsService: AgentsService = {
@@ -70,6 +72,7 @@ const agentsService: AgentsService = {
     const record = runtimeOf(context).store.find(number);
     return record === null ? null : { directory: record.directory, baseDirectory: record.baseDirectory, branch: record.branch, task: record.task };
   },
+  subscribe: (context, listener) => runtimeOf(context).store.subscribe((record) => listener(agentView(record))),
 };
 
 export { agentsService };

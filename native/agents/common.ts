@@ -7,6 +7,7 @@ import type { JsonSchemaProperty, SideEffects, ToolContext, ToolResult } from ".
 import { agentReport, checkResultSchema } from "./report.ts";
 import { readHandback } from "./review/handback.ts";
 import { readAgentsSettings } from "./settings.ts";
+import type { AgentsSettings } from "./settings.ts";
 import { AgentStore } from "./store.ts";
 import type { AgentRecord } from "./store.ts";
 import type { AgentsRuntime } from "./turn.ts";
@@ -21,6 +22,9 @@ interface GitService {
   checkpoint(request: { directory: string; label: string }): Promise<{ id: string }> | { id: string };
 }
 
+/** Pula równoległości rdzenia dla zadań prowadzących tury agentów; nie zajmuje limitu wspólnego pozostałych narzędzi. */
+const AGENT_POOL = "agent";
+
 const NUMBER_PROPERTY: JsonSchemaProperty = { type: "integer", minimum: 1, description: "Numer agenta w tej sesji z wyniku uruchomienia albo wykazu. Domyślnie brak (wymagany, gdy pominięto pozostałe wskazania agenta)." };
 const WORK_ID_PROPERTY: JsonSchemaProperty = {
   type: "string",
@@ -29,8 +33,17 @@ const WORK_ID_PROPERTY: JsonSchemaProperty = {
 };
 const NUMBERS_PROPERTY: JsonSchemaProperty = { type: "array", items: { type: "integer", minimum: 1 }, minItems: 1, maxItems: 50, description: "Numery wielu agentów obsługiwanych jednym wywołaniem. Domyślnie brak." };
 
+/** Zależności wywołania; ustawienia Operatora są czytane dopiero przy pierwszym użyciu. */
 function runtimeOf(context: ToolContext): AgentsRuntime {
-  return { context, store: new AgentStore(context.session), settings: readAgentsSettings(context.env) };
+  let settings: AgentsSettings | undefined;
+  return {
+    context,
+    store: new AgentStore(context.session),
+    get settings(): AgentsSettings {
+      settings ??= readAgentsSettings(context.env);
+      return settings;
+    },
+  };
 }
 
 /** Usługa innego programu albo `null`, gdy integrator jej nie podłączył. */
@@ -127,5 +140,5 @@ function turnResult(runtime: AgentsRuntime, record: AgentRecord, note = "", summ
   return isError ? { text, data, isError } : { text, data };
 }
 
-export { NUMBERS_PROPERTY, NUMBER_PROPERTY, WORK_ID_PROPERTY, agentView, optionalService, requirePermission, resolveAgent, resolveAgents, runtimeOf, turnResult };
+export { AGENT_POOL, NUMBERS_PROPERTY, NUMBER_PROPERTY, WORK_ID_PROPERTY, agentView, optionalService, requirePermission, resolveAgent, resolveAgents, runtimeOf, turnResult };
 export type { AgentView, GitService, TasksService };
