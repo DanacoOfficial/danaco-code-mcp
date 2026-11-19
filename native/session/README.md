@@ -88,7 +88,7 @@ Zmienne `DANACO_TOOLS_SESSION_<NAZWA>`; agent nie ma parametru, który je znosi.
 
 Program importuje wyłącznie `native/core` i `native/safety`. Dane innych programów pobiera przez `context.service` pod nazwami `tasks`, `agents`, `verify`, `git`, `cost`; typy interfejsów (`TasksReader`, `AgentsReader`, `VerifyReader`, `GitReader`, `CostReader`) eksportuje `index.ts`. Bez podłączenia odpowiednia sekcja jest pomijana.
 
-Interfejsy łączy `native/index.ts` adapterami z `native/services.ts` (pole przypisania zadania jest przepisywane na `assignee`). Scenariusze pomiaru w `native/bench/scenarios.json`: `status-default`, `report-render`, `report-add`, `report-stats`; wyniki pomiaru przed poprawkami i po nich podaje `PROGRAM.md`. Do dopisania przez autora pomiaru pozostaje `status-unchanged` (`Status` z `unchanged_since`).
+Interfejsy łączy `native/index.ts` adapterami z `native/services.ts` (pole przypisania zadania jest przepisywane na `assignee`). Scenariusze pomiaru w `native/bench/scenarios.json`: `status-default`, `status-unchanged`, `report-render`, `report-add`, `report-stats`; wyniki pomiaru przed poprawkami i po nich podaje `PROGRAM.md`.
 
 ## Testy
 
