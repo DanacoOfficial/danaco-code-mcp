@@ -73,6 +73,10 @@ const FIELD_PATTERN = /([A-Za-z_$][\w$]*)\s*(?:=[^=]|;)/;
 const CONTROL = new Set("if for while switch catch return else do try with synchronized using lock foreach when match loop unless until function new throw await yield typeof sizeof defer go select case import super this extends implements".split(" "));
 const RESERVED = new Set([...CONTROL, ...MODIFIER_WORDS]);
 const RECURSE_CLASS = new Set(["class", "interface", "trait", "impl", "object", "extension", "protocol", "record", "struct"]);
+/** Słowa deklaracji wewnątrz struktury o składowych w osobnych wierszach (Swift, Go); ich brak oznacza pola oddzielone przecinkami. */
+const DECLARATION_WORD = /\b(?:var|let|func|fn|init|def|case)\b/;
+/** Funkcja C zwracająca strukturę (`struct node *make(void)`): słowo `struct` należy do typu zwracanego. */
+const RETURNED_RECORD = /^(?:struct|enum|union) [A-Za-z_]\w*[\s*&]+[A-Za-z_]\w*\s*\(/;
 const RECURSE_TOP = new Set(["namespace", "module", "mod"]);
 const NEWLINE_CONTINUES = /(?:[,=+\-*/%&|^.\\]|=>)$/;
 const NEXT_CONTINUES = /^(?:[{.?:|&=)\],]|(?:extends|implements|where|throws|with)\b)/;
@@ -102,10 +106,17 @@ function matchBrace(code: string, open: number, to: number): number {
   return to;
 }
 
+/** Wiersz z samym typem zwracanym (C, C++): deklaracja funkcji ma nazwę w następnym wierszu. */
+const TYPE_ONLY_LINE = /^(?!(?:import|package|use|using|return|export|from|goto|throw|new|delete|namespace|module|typedef|case|default|else|do)\b)(?:[A-Za-z_][\w:]*(?:<[^<>]*>)?[\s*&]+)*[A-Za-z_][\w:]*(?:<[^<>]*>)?[\s*&]*$/;
+const NAME_WITH_PARAMETERS = /^[*&\s]*[A-Za-z_~][\w:]*\s*\([^;{}]*\)[^;{}=]*\{/;
+
 function endsAtNewline(code: string, from: number, index: number, to: number): boolean {
-  if (NEWLINE_CONTINUES.test(code.slice(from, index).trimEnd())) return false;
+  const line = code.slice(from, index).trimEnd();
+  if (NEWLINE_CONTINUES.test(line)) return false;
   const next = skipSpace(code, index, to);
-  return next >= to || !NEXT_CONTINUES.test(code.slice(next, next + 12));
+  if (next >= to) return true;
+  if (TYPE_ONLY_LINE.test(line) && NAME_WITH_PARAMETERS.test(code.slice(next, Math.min(to, next + 400)))) return false;
+  return !NEXT_CONTINUES.test(code.slice(next, next + 12));
 }
 
 /** Koniec instrukcji po zamknięciu bloku albo -1, gdy instrukcja trwa dalej. */
@@ -116,25 +127,80 @@ function endAfterBlock(code: string, close: number, to: number): number {
   return Math.min(close + 1, to);
 }
 
+const PAREN_DELTA: Readonly<Record<string, number>> = { "(": 1, "[": 1, ")": -1, "]": -1 };
+
+/**
+ * Koniec instrukcji po bloku otwartym na pozycji `open` albo -1, gdy instrukcja trwa dalej.
+ * Klamra po dwukropku przed pierwszym blokiem jest literałem typu (typ zwracany, adnotacja), a nie blokiem instrukcji.
+ */
+function blockEnd(code: string, statement: Statement, open: number, close: number, to: number): number {
+  if (statement.block === -1 && /:\s*$/.test(code.slice(statement.start, open))) return -1;
+  if (statement.block === -1) Object.assign(statement, { block: open, blockEnd: close });
+  return endAfterBlock(code, close, to);
+}
+
 /** Czyta jedną instrukcję poziomu deklaracji z tekstu bez komentarzy i napisów. */
 function readStatement(code: string, from: number, to: number): Statement {
   const statement: Statement = { start: from, block: -1, blockEnd: -1, end: to };
   let paren = 0;
   for (let index = from; index < to; index += 1) {
     const char = code.charAt(index);
-    if (char === "(" || char === "[") paren += 1;
-    else if (char === ")" || char === "]") paren = Math.max(0, paren - 1);
-    else if (char === "{") {
+    if (char === "{") {
       const close = matchBrace(code, index, to);
-      if (paren === 0 && statement.block === -1) Object.assign(statement, { block: index, blockEnd: close });
+      const end = paren === 0 ? blockEnd(code, statement, index, close, to) : -1;
       index = close;
-      const end = paren === 0 ? endAfterBlock(code, close, to) : -1;
       if (end !== -1) return { ...statement, end };
     } else if (paren === 0 && (char === ";" || (char === "\n" && endsAtNewline(code, from, index, to)))) {
       return { ...statement, end: char === ";" ? index + 1 : index };
+    } else {
+      paren = Math.max(0, paren + (PAREN_DELTA[char] ?? 0));
     }
   }
   return statement;
+}
+
+/** Pozycja za nawiasem zamykającym dla nawiasu otwartego na pozycji `open`. */
+function balancedEnd(text: string, open: number, opening: string, closing: string): number {
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    const char = text.charAt(index);
+    if (char === opening) depth += 1;
+    else if (char === closing && (depth -= 1) === 0) return index + 1;
+  }
+  return text.length;
+}
+
+/** Usuwa z początku nagłówka dekoratory (`@nazwa(…)`) i atrybuty (`#[…]`), także z argumentami zagnieżdżonymi i wielowierszowymi. */
+function stripDecorators(head: string): string {
+  let text = head;
+  for (;;) {
+    const match = /^(?:@[\w.]+|#!?\[)/.exec(text);
+    if (match === null) return text;
+    let end = match[0].length;
+    if (match[0].endsWith("[")) end = balancedEnd(text, end - 1, "[", "]");
+    else if (text.charAt(end) === "(") end = balancedEnd(text, end, "(", ")");
+    text = text.slice(end).trimStart();
+  }
+}
+
+const DEPTH_DELTA: Readonly<Record<string, number>> = { "(": 1, "[": 1, "{": 1, "<": 1, ")": -1, "]": -1, "}": -1, ">": -1 };
+const FIELD_NAME = /(?:^|[\s\]])(?:pub(?:\([a-z: ]*\))?\s+)?([A-Za-z_]\w*)\s*:/;
+
+/** Pola struktury oddzielone przecinkami (Rust) w zakresie `[from, to)`: każde pole jest elementem `property`. */
+function commaFields(code: string, from: number, to: number): Raw[] {
+  const found: Raw[] = [];
+  let depth = 0;
+  let start = from;
+  for (let index = from; index <= to; index += 1) {
+    const char = index === to ? "," : code.charAt(index);
+    if (char !== ">" || !"-=".includes(code.charAt(index - 1))) depth += DEPTH_DELTA[char] ?? 0;
+    if (char !== "," || (depth !== 0 && index !== to)) continue;
+    const begin = skipSpace(code, start, index);
+    const name = FIELD_NAME.exec(code.slice(begin, index))?.[1];
+    if (name !== undefined) found.push({ kind: "property", name, start: begin, end: lineEndAfter(code, Math.min(index + 1, to)), children: [] });
+    start = index + 1;
+  }
+  return found;
 }
 
 function lineEndAfter(code: string, end: number): number {
@@ -156,13 +222,15 @@ function classifyType(code: string, statement: Statement, head: string, end: num
   const match = TYPE_PATTERN.exec(head);
   if (match === null) return null;
   const keyword = match[1] as string;
+  if (RETURNED_RECORD.test(keyword + " " + (match[2] as string))) return null;
   const name = typeName(keyword, match[2] as string);
   if (name === null || RESERVED.has(name)) return null;
   const raw: Raw = { kind: keyword === "type" ? "type" : "class", name, start: statement.start, end, children: [] };
   if (keyword === "impl") Object.assign(raw, { name: "impl " + name, scope: name });
   if (statement.block === -1) return raw;
-  const commaFields = keyword === "struct" && !code.slice(statement.block, statement.blockEnd).includes(";");
-  if (RECURSE_CLASS.has(keyword) && !commaFields) raw.children = braceElements(code, statement.block + 1, statement.blockEnd, true);
+  const body = code.slice(statement.block + 1, statement.blockEnd);
+  if (keyword === "struct" && !body.includes(";") && !DECLARATION_WORD.test(body)) raw.children = commaFields(code, statement.block + 1, statement.blockEnd);
+  else if (RECURSE_CLASS.has(keyword)) raw.children = braceElements(code, statement.block + 1, statement.blockEnd, true);
   else if (RECURSE_TOP.has(keyword)) raw.children = braceElements(code, statement.block + 1, statement.blockEnd, false);
   return raw;
 }
@@ -200,7 +268,7 @@ function classifyProperty(statement: Statement, head: string, end: number): Raw 
 
 function classify(code: string, statement: Statement, inClass: boolean): Raw | null {
   const cut = statement.block === -1 ? statement.end : statement.block;
-  const head = code.slice(statement.start, cut).replace(/\s+/g, " ").trim().replace(/^(?:@[\w.]+(?:\([^)]*\))?\s*)+/, "");
+  const head = stripDecorators(code.slice(statement.start, cut).replace(/\s+/g, " ").trim());
   if (head === "") return null;
   const end = lineEndAfter(code, statement.end);
   return (
@@ -216,14 +284,21 @@ function classify(code: string, statement: Statement, inClass: boolean): Raw | n
 function braceElements(code: string, from: number, to: number, inClass: boolean): Raw[] {
   const found: Raw[] = [];
   let index = from;
+  /** Początek dekoratorów albo atrybutów stojących w osobnych wierszach przed elementem. */
+  let lead = -1;
   for (;;) {
     let start = skipSpace(code, index, to);
     while (start < to && ";}".includes(code.charAt(start))) start = skipSpace(code, start + 1, to);
     if (start >= to) return found;
     const statement = readStatement(code, start, to);
-    const raw = classify(code, statement, inClass);
-    if (raw !== null) found.push(raw);
     index = Math.max(statement.end, start + 1);
+    if (statement.block === -1 && stripDecorators(code.slice(start, statement.end).replace(/\s+/g, " ").trim()) === "") {
+      lead = lead === -1 ? start : lead;
+      continue;
+    }
+    const raw = classify(code, statement, inClass);
+    if (raw !== null) found.push(lead === -1 ? raw : { ...raw, start: lead });
+    lead = -1;
   }
 }
 
@@ -549,6 +624,21 @@ interface FlattenState {
   used: Map<string, number>;
 }
 
+const DECORATOR_LINES_MAX = 60;
+
+/** Indeks wiersza otwierającego dekorator wielowierszowy, który kończy się w wierszu `last`; -1, gdy wiersz nie zamyka dekoratora. */
+function decoratorStart(state: FlattenState, code: string, last: number, floor: number): number {
+  let balance = 0;
+  for (let index = last; index >= 0 && last - index < DECORATOR_LINES_MAX; index -= 1) {
+    const from = state.starts[index] ?? 0;
+    if (from < floor) return -1;
+    const line = code.slice(from, state.starts[index + 1] ?? code.length);
+    balance += (line.match(/[)\]}]/g)?.length ?? 0) - (line.match(/[([{]/g)?.length ?? 0);
+    if (balance <= 0) return balance === 0 && index !== last && /^\s*(?:@|#!?\[)/.test(line) ? index : -1;
+  }
+  return -1;
+}
+
 /** Przesuwa początek elementu kodu na początek wiersza i w górę o przylegające komentarze, dekoratory i atrybuty. */
 function attachLeading(state: FlattenState, code: string, start: number, floor: number): number {
   let row = lineAt(state.starts, start) - 1;
@@ -560,8 +650,13 @@ function attachLeading(state: FlattenState, code: string, start: number, floor: 
     const to = state.starts[row] ?? state.text.length;
     const original = state.text.slice(from, to).trim();
     const isComment = original !== "" && code.slice(from, to).trim() === "";
-    if (from < floor || !(isComment || original.startsWith("@") || original.startsWith("#["))) break;
-    result = from;
+    if (from < floor) break;
+    if (!(isComment || original.startsWith("@") || original.startsWith("#["))) {
+      const begin = decoratorStart(state, code, row - 1, floor);
+      if (begin === -1) break;
+      row = begin + 1;
+    }
+    result = state.starts[row - 1] ?? 0;
   }
   return result;
 }

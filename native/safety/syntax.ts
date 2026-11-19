@@ -159,7 +159,7 @@ class RegionScanner {
   #regexLiteral(): boolean {
     if (!this.#spec.regexLiteral || this.#text.charAt(this.#position) !== "/") return false;
     const before = this.#text.slice(Math.max(0, this.#position - 24), this.#position).trimEnd();
-    if (before !== "" && !REGEX_PRECEDING.test(before)) return false;
+    if (before !== "" && !REGEX_PRECEDING.test(before) && !afterCondition(this.#text, this.#position)) return false;
     const end = regexEnd(this.#text, this.#position);
     if (end === -1) return false;
     this.#emit(this.#position, end, "string");
@@ -260,6 +260,22 @@ class RegionScanner {
 
 /** Koniec kodu, po którym ukośnik otwiera literał wyrażenia regularnego, a nie jest dzieleniem. */
 const REGEX_PRECEDING = /(?:[(,=:[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|in|of|delete|void|throw|new|instanceof|yield|await|else|do))$/;
+
+const CONDITION_SCAN_MAX = 600;
+
+/** Czy ukośnik stoi po nawiasie zamykającym warunek instrukcji (`if (…) /re/.test(x)`), gdzie składnia oczekuje wyrażenia. */
+function afterCondition(text: string, position: number): boolean {
+  let index = position - 1;
+  while (index >= 0 && /\s/.test(text.charAt(index))) index -= 1;
+  if (text.charAt(index) !== ")") return false;
+  let depth = 0;
+  for (const floor = Math.max(0, index - CONDITION_SCAN_MAX); index >= floor; index -= 1) {
+    const char = text.charAt(index);
+    if (char === ")") depth += 1;
+    else if (char === "(" && (depth -= 1) === 0) return /\b(?:if|while|for|with)\s*$/.test(text.slice(Math.max(0, index - 12), index));
+  }
+  return false;
+}
 
 /** Pozycja za literałem wyrażenia regularnego (z flagami) albo -1, gdy ukośnik nie zamyka się w wierszu. */
 function regexEnd(text: string, start: number): number {

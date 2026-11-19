@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { ALARM_MARK, WHOLE_STRUCTURE, applyChanges, findElement, openSafety, outline, replaceTolerant } from "../index.ts";
 import type { Safety } from "../index.ts";
 import { createWorkspace, processRunner } from "./helpers.ts";
@@ -184,4 +184,15 @@ test("znacznik BOM istniejącego pliku zostaje zachowany po zmianie treści odcz
   const plain = space.file("c.ts", CODE);
   await applyChanges(safety.changes, { summary: "alpha", edits: [{ path: plain, content: CODE.replace("x + 1", "x + 3"), target: ["alpha"] }] });
   expect(readFileSync(plain)[0]).toBe("e".charCodeAt(0));
+});
+
+test("prawa nowego pliku pochodzą z żądania i trafiają do dziennika operacji; plik istniejący zachowuje własne", async () => {
+  const script = space.path("bin/run.sh");
+  const created = await applyChanges(safety.changes, { summary: "nowy skrypt", edits: [{ path: script, content: "#!/bin/sh\necho ok\n", mode: 0o750 }] });
+  expect(created.status).toBe("applied");
+  expect(statSync(script).mode & 0o777).toBe(0o750);
+  expect(created.operation?.files[0]?.mode).toBe(0o750);
+  const changed = await applyChanges(safety.changes, { summary: "zmiana skryptu", edits: [{ path: script, content: "#!/bin/sh\necho dwa\n", mode: 0o600 }] });
+  expect(changed.status).toBe("applied");
+  expect(statSync(script).mode & 0o777).toBe(0o750);
 });
