@@ -311,13 +311,14 @@ interface CatalogInput extends Input {
   pools?: string[];
   include_skill?: boolean;
   section?: string;
+  occupancy?: boolean;
 }
 
 const vmCatalog: ToolDefinition = defineTool<CatalogInput>({
   name: "VmCatalog",
   title: "Wykaz maszyn wirtualnych",
   description:
-    "Zwraca wykaz pul maszyn wirtualnych Danaco: jeden wiersz na pulę z systemem, wolnymi gniazdami, długością kolejki i znacznikiem odczytu skilla. Z pool albo pools zwraca skrócony opis puli (zasoby, limity, role, katalog pracy); pełny opis i skill maszyny zapisuje w pliku sesji, a section zwraca jedną sekcję skilla. Odczyt skilla jest wymagany przed Start i Exec puli. NIE należy używać do operacji na maszynie; służą do tego narzędzia Vm<Pula><Operacja>.",
+    "Zwraca wykaz pul maszyn wirtualnych Danaco: jeden wiersz na pulę z systemem, liczbą gniazd i znacznikiem odczytu skilla; occupancy=true dodaje wolne gniazda i długość kolejki każdej puli. Z pool albo pools zwraca skrócony opis puli (zasoby, limity, role, katalog pracy); pełny opis i skill maszyny zapisuje w pliku sesji, a section zwraca jedną sekcję skilla. Odczyt skilla jest wymagany przed Start i Exec puli. NIE należy używać do operacji na maszynie; służą do tego narzędzia Vm<Pula><Operacja>.",
   sideEffects: "read",
   annotations: { readOnlyHint: true, idempotentHint: true },
   inputSchema: {
@@ -327,6 +328,7 @@ const vmCatalog: ToolDefinition = defineTool<CatalogInput>({
       pools: { type: "array", items: { type: "string", minLength: 1, maxLength: 60 }, minItems: 1, maxItems: 10, description: "Kilka pul do opisu szczegółowego w jednym wywołaniu. Domyślnie brak." },
       include_skill: { type: "boolean", description: "Zapisuje skill maszyny w pliku sesji i oznacza go jako odczytany; działa z pool albo pools. Domyślnie true." },
       section: { type: "string", minLength: 1, maxLength: 120, description: "Fragment nagłówka sekcji skilla zwracanej w wyniku zamiast opisu puli. Domyślnie brak." },
+      occupancy: { type: "boolean", description: "Dołącza do wykazu bieżącą zajętość pul (wolne gniazda, kolejka) jednym zapytaniem zamiast odczytu stanu każdej puli; działa bez pool i pools. Domyślnie false." },
     },
     additionalProperties: false,
   },
@@ -338,7 +340,7 @@ const vmCatalog: ToolDefinition = defineTool<CatalogInput>({
     if (textOf(input, "section") !== "") throw invalid("Pole section wymaga pola pool albo pools.");
     const data = loadVms(settings, context.env);
     if (data === undefined || Object.keys(data.vms).length === 0) throw missingCatalog(settings, context.env);
-    const live = await liveOccupancy(context, settings, resolveClient(context, settings));
+    const live = flagOf(input, "occupancy") ? await liveOccupancy(context, settings, resolveClient(context, settings)) : {};
     return { text: overview(data, live, loadState(context).skills), data: { pools: Object.keys(data.vms) } };
   },
 });

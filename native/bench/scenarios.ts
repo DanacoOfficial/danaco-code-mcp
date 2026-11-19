@@ -39,6 +39,7 @@ function parseStep(value: unknown, label: string): Step {
   const step: Step = { tool: value["tool"], arguments: input };
   if (value["capture"] !== undefined) step.capture = parseCapture(value["capture"], label);
   if (value["detach"] === true) step.detach = true;
+  if (value["awaitStatus"] === true) step.awaitStatus = true;
   return step;
 }
 
@@ -149,7 +150,7 @@ function substitute(value: unknown, values: Record<string, string | null>, missi
 function resolveCall(call: Step, values: Record<string, string | null>): { call: Step; missing: string[] } {
   const missing = new Set<string>();
   const input = substitute(call.arguments, values, missing) as Record<string, unknown>;
-  return { call: { tool: call.tool, arguments: input, ...(call.detach === true ? { detach: true } : {}) }, missing: [...missing] };
+  return { call: { tool: call.tool, arguments: input, ...(call.detach === true ? { detach: true } : {}), ...(call.awaitStatus === true ? { awaitStatus: true } : {}) }, missing: [...missing] };
 }
 
 export { ScenarioError, parseScenarioFile, loadScenarioFile, resolveCall, DEFAULT_REPEAT, DEFAULT_WARMUP };

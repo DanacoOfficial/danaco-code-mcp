@@ -4,7 +4,9 @@
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { getPriority } from "node:os";
 import { join } from "node:path";
+import type { WorkRecord } from "../../core/index.ts";
 import { programsHarness } from "./helpers.ts";
 import type { ProgramsHarness } from "./helpers.ts";
 
@@ -170,4 +172,99 @@ test("zadania ponad limit równoległości czekają w kolejce i kończą się po
   const receipts = [1, 2, 3, 4].map((number) => harness.executor.submit("ProgramsRun", { command: "echo " + String(number) + " > n.txt", results_dir: results() }));
   const events = await Promise.all(receipts.map((receipt) => harness.channel.result(receipt.id)));
   expect(events.map((event) => event.text.split(" ·")[0])).toEqual(["EXIT 0", "EXIT 0", "EXIT 0", "EXIT 0"]);
+});
+
+async function settled(target: ProgramsHarness, id: string | null): Promise<WorkRecord> {
+  for (;;) {
+    const record = target.executor.work(id ?? "");
+    if (record !== null && record !== undefined && record.state !== "running" && record.state !== "queued") return record;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+test("pusty katalog wyników założony domyślnie jest usuwany razem z pustym katalogiem nadrzędnym", async () => {
+  const parent = join(harness.sessionDir, "nexus-results");
+  const before = readdirSync(parent);
+  const event = await harness.call("ProgramsRun", { command: "echo nic" });
+  expect(event.text).toMatch(/^EXIT 0 · \d+,\d s · 0 plików\nnic$/);
+  expect((event.data as { resultsDir: string | null }).resultsDir).toBeNull();
+  expect(readdirSync(parent)).toEqual(before);
+  const fresh = programsHarness();
+  try {
+    await fresh.call("ProgramsRun", { command: "echo nic" });
+    expect(existsSync(join(fresh.sessionDir, "nexus-results"))).toBe(false);
+  } finally {
+    await fresh.close();
+  }
+  const kept = results();
+  const explicit = await harness.call("ProgramsRun", { command: "echo nic", results_dir: kept });
+  expect(explicit.text.split("\n")[0]).toEndWith(" · 0 plików → " + kept);
+  expect(existsSync(kept)).toBe(true);
+});
+
+test("katalog wyników, którego nie da się założyć, kończy wywołanie błędem z podpowiedzią", async () => {
+  const blocker = input("zwykły-plik.txt", "x");
+  const event = await harness.call("ProgramsRun", { command: "echo nic", results_dir: join(blocker, "pod") });
+  expect(event.text).toStartWith("ERR results_dir: Nie można założyć katalogu wyników " + join(blocker, "pod") + ": ");
+  expect(event.text).toEndWith("Podaj inny results_dir.");
+});
+
+test("limity zasobów trafiają do polecenia, a limit Operatora obniża żądanie", async () => {
+  const free = await harness.call("ProgramsRun", { command: "ulimit -t; ulimit -v; nice", max_cpu_s: 77, max_mem_mb: 8192, nice: 3 });
+  expect(free.text.split("\n").slice(1)).toEqual(["77", String(8192 * 1024), String(Math.min(19, getPriority() + 3))]);
+  const limited = programsHarness({ DANACO_TOOLS_PROGRAMS_RUN_MAX_CPU_S: "50", DANACO_TOOLS_PROGRAMS_RUN_NICE: "4" });
+  try {
+    const clamped = await limited.call("ProgramsRun", { command: "ulimit -t; nice", max_cpu_s: 100, nice: 1 });
+    expect(clamped.text.split("\n").slice(1)).toEqual(["limit Operatora: max_cpu_s", "50", String(Math.min(19, getPriority() + 4))]);
+    const inherited = await limited.call("ProgramsRun", { command: "ulimit -t" });
+    expect(inherited.text.split("\n").slice(1)).toEqual(["50"]);
+  } finally {
+    await limited.close();
+  }
+  const exceeded = await harness.call("ProgramsRun", { command: "i=0; while [ $i -lt 2000000000 ]; do i=$((i+1)); done", max_cpu_s: 1 });
+  expect(exceeded.isError).toBe(true);
+  expect(exceeded.text).toMatch(/^(SIG (KILL|XCPU)|EXIT 1(37|52)) · /);
+});
+
+test("kod wyjścia i sygnał polecenia trafiają do rekordu zadania", async () => {
+  const failed = await harness.call("ProgramsRun", { command: "exit 7" });
+  expect(harness.executor.work(failed.id)).toMatchObject({ exitCode: 7, signal: null, pool: "programs" });
+  const killed = await harness.call("ProgramsRun", { command: "kill -9 $$" });
+  expect(killed.text).toStartWith("SIG KILL · ");
+  expect(harness.executor.work(killed.id)).toMatchObject({ exitCode: null, signal: "SIGKILL" });
+  expect((killed.data as { signal: string }).signal).toBe("SIGKILL");
+});
+
+test("notify ogranicza zdarzenie wyniku, a odrzucenie przed uruchomieniem jest doręczane zawsze", async () => {
+  const quiet = harness.executor.submit("ProgramsRun", { command: "echo cicho", notify: "none" });
+  const record = await settled(harness, quiet.id);
+  expect(record).toMatchObject({ state: "done", delivery: "none", delivered: false });
+  expect(readFileSync(join(harness.sessionDir, "native", "results", (quiet.id ?? "") + ".txt"), "utf8")).toContain("cicho");
+  const success = harness.executor.submit("ProgramsRun", { command: "echo dobrze", notify: "error" });
+  expect(await settled(harness, success.id)).toMatchObject({ state: "done", delivered: false });
+  const failure = await harness.call("ProgramsRun", { command: "exit 2", notify: "error" });
+  expect(failure.text).toStartWith("EXIT 2 · ");
+  const rejected = await harness.call("ProgramsRun", { command: "true", files: [join(harness.root, "brak.bin")], notify: "none" });
+  expect(rejected.text).toStartWith("ERR not_found: ");
+  const unstaged = await harness.call("ProgramsRun", { command: "true", results_dir: join(input("zapora.txt", "x"), "pod"), notify: "none" });
+  expect(unstaged.text).toStartWith("ERR results_dir: ");
+});
+
+test("uruchomienie czekające w kolejce zadań ciężkich nie zajmuje wspólnego limitu równoległości", async () => {
+  const narrow = programsHarness({ DANACO_TOOLS_CORE_WORK_PARALLEL: "1", DANACO_TOOLS_PROGRAMS_RUN_PARALLEL: "1", DANACO_TOOLS_CORE_WORK_STOP_GRACE_MS: "100" });
+  try {
+    const long = narrow.executor.submit("ProgramsRun", { command: "echo start; i=0; while [ $i -lt 2000000000 ]; do i=$((i+1)); done" });
+    while (narrow.executor.work(long.id ?? "")?.note !== "start") await new Promise((resolve) => setImmediate(resolve));
+    const queued = narrow.executor.submit("ProgramsRun", { command: "echo drugi" });
+    while (narrow.executor.work(queued.id ?? "")?.note !== "w kolejce zadań ciężkich: 1") await new Promise((resolve) => setImmediate(resolve));
+    const listing = await narrow.call("ProgramsCatalog", {});
+    expect(listing.text).toStartWith("video (3) — ");
+    expect(narrow.executor.work(long.id ?? "")?.state).toBe("running");
+    narrow.executor.stop(queued.id ?? "", "test");
+    expect((await narrow.channel.result(queued.id)).text).toBe("STOP · zatrzymano przed uruchomieniem polecenia");
+    narrow.executor.stop(long.id ?? "", "test");
+    expect((await narrow.channel.result(long.id)).text).toStartWith("STOP · ");
+  } finally {
+    await narrow.close();
+  }
 });
