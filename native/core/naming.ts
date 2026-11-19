@@ -31,7 +31,7 @@ const BARE: readonly string[] = [
   "PromptQuery",
 ];
 
-const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify", "prompt-query"];
+const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify", "prompt-query", "prompt-assist"];
 
 const FORBIDDEN_WORDS: readonly string[] = ["Danaco", "Shell", "Job"];
 
@@ -55,7 +55,7 @@ const PARAMETER_EXCEPTIONS: readonly string[] = [
  * Programy nadane przez Operatora, budowane na osobnych gałęziach; kontrola nazw je dopuszcza,
  * a lista `PROGRAMS` obejmuje je po scaleniu gałęzi programu.
  */
-const ANNOUNCED_PROGRAMS: readonly string[] = ["prompt-query", "prompt-assist"];
+const ANNOUNCED_PROGRAMS: readonly string[] = [];
 
 const PARAMETER_PATTERN = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 const FORBIDDEN_PARAMETER = /(?:^|_)(?:jobs?|shell)(?:_|$)/;
