@@ -1,0 +1,13 @@
+{
+  "name": "Fetch",
+  "plugin": "web",
+  "short": "",
+  "program": {
+    "key": "web",
+    "directory": "web"
+  },
+  "side_effects": "network",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

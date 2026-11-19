@@ -1,0 +1,13 @@
+{
+  "name": "ProgramsRun",
+  "plugin": "programs",
+  "short": "",
+  "program": {
+    "key": "programs",
+    "directory": "programs"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

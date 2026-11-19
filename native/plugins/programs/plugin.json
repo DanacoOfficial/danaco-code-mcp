@@ -1,0 +1,405 @@
+{
+  "name": "programs",
+  "title": "Katalog programów",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Programs",
+  "programs": [
+    "programs"
+  ],
+  "description": "Wykaz, karty i uruchamianie programów katalogu według dziedzin.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "Programs3d",
+      "short": "",
+      "program": "programs",
+      "path": "tools/Programs3d",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsAi",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsAi",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsAudio",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsAudio",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsCatalog",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsCatalog",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsCode",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsCode",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsData",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsData",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsDescribe",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsDescribe",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsDevops",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsDevops",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsDiagnostics",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsDiagnostics",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsDocuments",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsDocuments",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsGraphics",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsGraphics",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsImages",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsImages",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsMobile",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsMobile",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsOwn",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsOwn",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsRun",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsRun",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsSecurity",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsSecurity",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsTests",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsTests",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsVideo",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsVideo",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "ProgramsWeb",
+      "short": "",
+      "program": "programs",
+      "path": "tools/ProgramsWeb",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    }
+  ],
+  "skills": [
+    {
+      "name": "programs3d",
+      "tool": "Programs3d",
+      "path": "tools/Programs3d/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-ai",
+      "tool": "ProgramsAi",
+      "path": "tools/ProgramsAi/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-audio",
+      "tool": "ProgramsAudio",
+      "path": "tools/ProgramsAudio/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-catalog",
+      "tool": "ProgramsCatalog",
+      "path": "tools/ProgramsCatalog/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-code",
+      "tool": "ProgramsCode",
+      "path": "tools/ProgramsCode/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-data",
+      "tool": "ProgramsData",
+      "path": "tools/ProgramsData/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-describe",
+      "tool": "ProgramsDescribe",
+      "path": "tools/ProgramsDescribe/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-devops",
+      "tool": "ProgramsDevops",
+      "path": "tools/ProgramsDevops/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-diagnostics",
+      "tool": "ProgramsDiagnostics",
+      "path": "tools/ProgramsDiagnostics/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-documents",
+      "tool": "ProgramsDocuments",
+      "path": "tools/ProgramsDocuments/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-graphics",
+      "tool": "ProgramsGraphics",
+      "path": "tools/ProgramsGraphics/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-images",
+      "tool": "ProgramsImages",
+      "path": "tools/ProgramsImages/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-mobile",
+      "tool": "ProgramsMobile",
+      "path": "tools/ProgramsMobile/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-own",
+      "tool": "ProgramsOwn",
+      "path": "tools/ProgramsOwn/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-run",
+      "tool": "ProgramsRun",
+      "path": "tools/ProgramsRun/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-security",
+      "tool": "ProgramsSecurity",
+      "path": "tools/ProgramsSecurity/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-tests",
+      "tool": "ProgramsTests",
+      "path": "tools/ProgramsTests/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-video",
+      "tool": "ProgramsVideo",
+      "path": "tools/ProgramsVideo/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "programs-web",
+      "tool": "ProgramsWeb",
+      "path": "tools/ProgramsWeb/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": [
+    {
+      "name": "DANACO_ASSIGNMENT",
+      "default": "cały katalog",
+      "description": "plik przydziału programów profilu",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_CATALOG",
+      "default": "/danaco-nexus/danaco-programs/catalog; zdalnie $DANACO_SESSION/native/programs/catalog",
+      "description": "katalog programów",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_EXCHANGE_DIR",
+      "default": "/danaco-nexus/danaco-cache/system/programs-jobs",
+      "description": "katalog wymiany zadań zdalnych (ścieżka serwera wspólna z MCP, uzasadnienie w `PROGRAM.md`)",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_NEXUS_HOST",
+      "default": "danaco-nexus",
+      "description": "serwer programów",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_PROGRAMS_MODE",
+      "default": "według nazwy hosta",
+      "description": "`local` albo `remote`",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_CORE_WORK_POOL_LIMIT_PROGRAMS",
+      "default": "16 (WORK_POOL_LIMIT)",
+      "description": "limit rdzenia dla puli `programs` (uruchomienia działające i czekające w kolejce)",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_CARD_GATE",
+      "default": "block",
+      "description": "kontrola kart: `block`, `warn`, `off`",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_LINE_CHARS",
+      "default": "90",
+      "description": "długość opisu w wierszu wykazu",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_NEXUS_CATALOG",
+      "default": "/danaco-nexus/danaco-programs/catalog",
+      "description": "katalog źródłowy kopii zdalnej",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_RUN_LOGIN",
+      "default": "1",
+      "description": "`0` wyłącza powłokę logowania (`bash -c`)",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_RUN_MAX_CPU_S",
+      "default": "0",
+      "description": "limit Operatora pamięci wirtualnej (MB) i czasu CPU procesu (s) jednego uruchomienia; 0 oznacza brak limitu",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_RUN_MAX_MEM_MB",
+      "default": "0",
+      "description": "limit Operatora pamięci wirtualnej (MB) i czasu CPU procesu (s) jednego uruchomienia; 0 oznacza brak limitu",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_RUN_NICE",
+      "default": "0",
+      "description": "najmniejsze obniżenie priorytetu uruchomień (0–19)",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_RUN_PARALLEL",
+      "default": "1",
+      "description": "liczba równoległych uruchomień",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_SUBCATEGORIES_FILE",
+      "default": "data/subcategories.json",
+      "description": "plik podkategorii",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_SYNC_INTERVAL_S",
+      "default": "600",
+      "description": "odstęp odświeżeń kopii i ponowienia po błędzie",
+      "source": "programs/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_PROGRAMS_SYNC_RETRY_S",
+      "default": "180",
+      "description": "odstęp odświeżeń kopii i ponowienia po błędzie",
+      "source": "programs/README.md"
+    }
+  ]
+}

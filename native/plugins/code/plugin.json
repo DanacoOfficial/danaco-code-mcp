@@ -1,0 +1,159 @@
+{
+  "name": "code",
+  "title": "Analiza i przekształcenia kodu",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Code",
+  "programs": [
+    "lsp",
+    "verify"
+  ],
+  "description": "Analiza kodu narzędziami projektu, profil projektu oraz zmiana nazwy symbolu wraz z odwołaniami.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "CodeAnalyze",
+      "short": "",
+      "program": "verify",
+      "path": "tools/CodeAnalyze",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": [
+        "check",
+        "show",
+        "format",
+        "tools"
+      ]
+    },
+    {
+      "name": "CodeProfile",
+      "short": "",
+      "program": "lsp",
+      "path": "tools/CodeProfile",
+      "side_effects": "read",
+      "operator": false,
+      "commands": [
+        "show",
+        "refresh"
+      ]
+    },
+    {
+      "name": "CodeRename",
+      "short": "",
+      "program": "lsp",
+      "path": "tools/CodeRename",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "plan",
+        "apply"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "code-analyze",
+      "tool": "CodeAnalyze",
+      "path": "tools/CodeAnalyze/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "code-profile",
+      "tool": "CodeProfile",
+      "path": "tools/CodeProfile/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "code-rename",
+      "tool": "CodeRename",
+      "path": "tools/CodeRename/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": [
+    {
+      "name": "DANACO_TOOLS_LSP_FILE_BYTES_MAX",
+      "default": "1048576",
+      "description": "limit rozmiaru pliku",
+      "source": "lsp/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_IDLE_S",
+      "default": "600",
+      "description": "wygaszenie serwera po bezczynności",
+      "source": "lsp/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_INDEX_MAX_FILES",
+      "default": "20000",
+      "description": "limit plików indeksu",
+      "source": "lsp/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_MAX_SERVERS",
+      "default": "4",
+      "description": "limit serwerów w puli",
+      "source": "lsp/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_PROFILE_HOTSPOT_DAYS",
+      "default": "90",
+      "description": "domyślny okres historii zmian",
+      "source": "lsp/code/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_PROFILE_MAX_FILES",
+      "default": "50000",
+      "description": "najwyższa liczba plików wykazu",
+      "source": "lsp/code/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_PROFILE_TTL_S",
+      "default": "600",
+      "description": "czas ważności pamięci podręcznej w sekundach",
+      "source": "lsp/code/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_RENAME_MAX_FILES",
+      "default": "500",
+      "description": "najwyższa liczba plików jednej zmiany",
+      "source": "lsp/code/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_RENAME_TEXT",
+      "default": "włączona",
+      "description": "`0` wyłącza analizę tekstową (pozostaje wyłącznie serwer języka)",
+      "source": "lsp/code/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_RENAME_TIMEOUT_S",
+      "default": "20",
+      "description": "domyślny limit pracy serwera języka",
+      "source": "lsp/code/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_RETRY_S",
+      "default": "300",
+      "description": "czas bez ponownych prób po nieudanym uruchomieniu serwera",
+      "source": "lsp/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_SERVERS",
+      "default": "all",
+      "description": "`off` albo lista dozwolonych serwerów lub języków",
+      "source": "lsp/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_TIMEOUT_MAX_S",
+      "default": "120",
+      "description": "górna granica `timeout_s`",
+      "source": "lsp/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_LSP_TIMEOUT_S",
+      "default": "20",
+      "description": "domyślny limit pracy serwera",
+      "source": "lsp/README.md"
+    }
+  ]
+}

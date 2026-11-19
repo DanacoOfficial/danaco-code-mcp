@@ -1,0 +1,32 @@
+{
+  "name": "CronCreate",
+  "plugin": "cron",
+  "short": "",
+  "program": {
+    "key": "cron",
+    "directory": "cron"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [
+    {
+      "name": "create",
+      "description": "tworzy zadanie i zwraca wiersz: identyfikator, harmonogram, następny termin",
+      "side_effects": "exec",
+      "operator": false
+    },
+    {
+      "name": "run",
+      "description": "uruchamia istniejące zadanie od razu, poza terminami i limitem max_runs; wynik jest doręczany zawsze",
+      "side_effects": "exec",
+      "operator": false
+    },
+    {
+      "name": "tick",
+      "description": "termin zadania zgłaszany przez zegar harmonogramu; poza terminem niczego nie uruchamia (do uruchomienia ręcznego służy run)",
+      "side_effects": "exec",
+      "operator": false
+    }
+  ],
+  "related": []
+}

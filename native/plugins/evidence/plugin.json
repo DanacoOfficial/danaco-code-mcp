@@ -1,0 +1,54 @@
+{
+  "name": "evidence",
+  "title": "Dowody wykonania",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Evidence",
+  "programs": [
+    "verify"
+  ],
+  "description": "Zapis twierdzeń o wykonanej pracy razem z dowodem oraz kontrola, czy dowody są aktualne dla bieżącego stanu kodu.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "EvidenceRecord",
+      "short": "",
+      "program": "verify",
+      "path": "tools/EvidenceRecord",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": [
+        "record",
+        "list",
+        "revoke"
+      ]
+    },
+    {
+      "name": "EvidenceVerify",
+      "short": "",
+      "program": "verify",
+      "path": "tools/EvidenceVerify",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": [
+        "check",
+        "refresh"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "evidence-record",
+      "tool": "EvidenceRecord",
+      "path": "tools/EvidenceRecord/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "evidence-verify",
+      "tool": "EvidenceVerify",
+      "path": "tools/EvidenceVerify/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": []
+}

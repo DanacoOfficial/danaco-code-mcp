@@ -1,0 +1,13 @@
+{
+  "name": "CronList",
+  "plugin": "cron",
+  "short": "",
+  "program": {
+    "key": "cron",
+    "directory": "cron"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

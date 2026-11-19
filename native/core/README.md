@@ -148,6 +148,7 @@ Zdarzenia kanału doręczeń (`DeliveryChannel.deliver(event)`); pole `text` jes
 | `status` | co okres po rejestracji timera | `state`, `elapsedMs`, `note` |
 | `notice` | `context.notify(…)` narzędzia: zdarzenie subskrypcji, rozstrzygnięcie bariery | `topic`, `chars`, `omitted`, `noticePath`, `data` |
 | `operator` | `executor.operatorMessage(…)` wywołane przez Code CLI: wiadomość Operatora dla agenta | `chars`, `messagePath`, `data` |
+| `definition` | schemat i skill narzędzia doręczane na żądanie (sekcja 12) | `plugin`, `reason` (`first_call`, `invalid_arguments`, `explicit`, `compaction`), `chars`, `omitted`, `definitionPath`, `skill` |
 
 Zdarzenie `notice` ma `id`, `tool` i `command` wywołania, które je wysłało. Treść jest maskowana i ucinana do limitu znaków wywołania; treść ucięta trafia w całości do `$DANACO_SESSION/native/results/work-N.notice-K.txt` (`noticePath`). Jedno wywołanie ma nadal dokładnie jedno zdarzenie `result`; zdarzenia pośrednie i późniejsze są typu `notice`.
 
@@ -316,6 +317,8 @@ $DANACO_SESSION/native/
 ├─ work/work-N.<k>.stdout      wyjście k-tego procesu zadania (.stderr analogicznie)
 ├─ services/<nazwa>.json       stan procesu usługowego (.stdout i .stderr obok)
 ├─ deferred/<nazwa>.json       zadanie odroczone albo okresowe
+├─ catalog/<Narzędzie>.md      pełna definicja narzędzia: schemat i cały skill (sekcja 12)
+├─ catalog/loaded-<klucz>.json stan załadowania definicji zlecającego
 ├─ audit.jsonl                 dziennik audytu z łańcuchem skrótów
 ├─ metrics.jsonl               pomiary wywołań
 └─ <program>/…                 obszar programu z context.session.area("<program>")
@@ -376,6 +379,9 @@ Zmienne `DANACO_TOOLS_CORE_<NAZWA>`; agent nie ma parametru, który je zmienia (
 | `SERVICE_MAX` | `serviceMax` | 16 |
 | `DEFERRED_MAX` | `deferredMax` | 64 |
 | `DEFERRED_MIN_INTERVAL_MS` | `deferredMinIntervalMs` | 1000 |
+| `DEFINITION_DELIVERY` | `definitionDelivery` | włączone (doręczanie definicji przy pierwszym wywołaniu; sekcja 12) |
+| `DEFINITION_LIMIT` | `definitionLimit` | 24000 (limit znaków zdarzenia `definition`, minimum 200) |
+| `DEFINITION_SKILL_LIMIT` | `definitionSkillLimit` | 3000 (limit części zasadniczej skilla w zdarzeniu) |
 
 `<NARZĘDZIE>` to nazwa wielkimi literami (`DANACO_TOOLS_CORE_WORK_PARALLEL_BASH=2`). Ustawienia własne programu czyta program z `context.env` pod przedrostkiem `DANACO_TOOLS_<PROGRAM>_`.
 
@@ -425,7 +431,9 @@ Kontrole (kod wyjścia 0 bez naruszeń, 1 z naruszeniami na stderr, 2 przy błę
 
 ```bash
 cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
-bun core/scripts/check.ts all                 # nazwy, nagłówki, licencje
+bun core/scripts/check.ts all                 # nazwy, nagłówki, licencje, pluginy (braki treści tylko policzone)
+bun core/scripts/check.ts plugins --strict    # pluginy; braki treści kończą kontrolę kodem 1
+bun core/scripts/plugins.ts                   # generator pluginów: szkielety i pliki generowane
 bun core/scripts/check.ts names --list        # wykaz program<TAB>narzędzie
 bun core/scripts/check.ts headers
 bun core/scripts/check.ts licenses --write-licenses   # zapis plików LICENSE i ponowna kontrola
@@ -433,6 +441,8 @@ bun core/scripts/check.ts all --root /inny/katalog/native --json
 ```
 
 Te same kontrole jako funkcje do testów: `checkNames`, `toolProblems`, `checkHeaders(katalog)`, `headerProblem(ścieżka, treść)`, `discoverTools(katalogNative)`, `checkLicenses(katalogNative, narzędzia)`, `checkAll(katalogNative)`.
+
+Kontrola `plugins` (układ `native/plugins`, zgodność `schema.json` i `plugin.json` z kodem, opisy krótkie, skille) oraz generator są opisane w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/README.md`; funkcje `checkPlugins` i `generatePlugins` eksportuje `native/core/plugins.ts`.
 
 ## 11. Zastosowanie nowości w programach
 
@@ -450,3 +460,69 @@ Wykaz zmian, które zamykają braki zgłoszone wobec rdzenia; każda korzysta wy
 | `web` | Znacznik ciasteczka przez `maskMarker("ciasteczko")` zamiast stałej `MASK`. |
 | `prompt-query`, `sub-assist` | Rola z `context.call.role` (`hasOperatorRole`, `requireOperator` rdzenia), wiadomość Operatora przez `executor.operatorMessage`. |
 | integrator (`native/index.ts`) | `new Executor({ origin, pools, control })`; nadanie roli wyłącznie w kodzie obsługi poleceń Operatora. |
+
+## 12. Katalog narzędzi i definicje na żądanie
+
+Na starcie sesji agent dostaje wykaz wszystkich narzędzi z opisami krótkimi, bez schematów. Schemat i skill narzędzia trafiają do kontekstu dopiero przy pierwszym wywołaniu tego narzędzia. Treści leżą w `native/plugins` (standard: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/README.md`).
+
+### 12.1 Interfejs dla Code CLI
+
+```ts
+const executor = new Executor({ registry, env, channel, definitions: true, plugins: "/ścieżka/native/plugins" });
+
+const start = executor.catalog();
+// { plugins: [{ name: "files", title: "Pliki", tools: [{ name: "Read", short: "…" }] }], tools: 130, text: "…", chars: 21015 }
+const loaded = executor.load("Stat");       // schemat i skill z plików pluginu, bez doręczania
+const event = executor.describe("Stat");    // doręcza zdarzenie definition bez wykonania narzędzia
+const reset = executor.compacted(["Stat"]); // po kompakcji kontekstu; zwraca narzędzia, których stan wyzerowano
+executor.definitions();                     // narzędzia z definicją w kontekście
+executor.catalogMeasure();                  // { tools, plugins, catalogChars, wireChars, skillChars, fullChars, ratio }
+```
+
+| Element | Działanie |
+|---|---|
+| Opcja `definitions` | `true` włącza doręczanie definicji w `submit`; domyślnie `false` (wykonawca z `createHarness` działa bez zmian). `createNative` włącza je, chyba że dostanie `definitions: false`. Operator wyłącza je zmienną `DANACO_TOOLS_CORE_DEFINITION_DELIVERY=0`. |
+| Opcja `plugins` | Katalog pluginów; domyślnie `plugins` obok katalogu `core`. |
+| `catalog()` | Wykaz startowy: każde narzędzie rejestru z nazwą i opisem krótkim, pogrupowane według pluginu (`pluginOf(nazwa, program)`), bez parametrów. `text` jest gotową treścią do kontekstu, `chars` jej rozmiarem. Opis krótki pochodzi z `plugin.json`; pusty zastępuje pierwsze zdanie opisu z kodu (do 500 znaków). |
+| `load(nazwa)` | `{ tool, plugin, program, short, schema, schemaSource, skill, skillPath, essential }`. `schema` z `schema.json` pluginu (`schemaSource: "plugin"`); gdy pliku nie ma albo jest uszkodzony, schemat powstaje z definicji w kodzie (`"code"`). `skill` ma wartość `null`, gdy pliku nie ma albo jest szkieletem. `essential` to sekcje „Do czego służy”, „Zasady działania” i „Pułapki i typowe błędy”. Nieznane narzędzie: `ERR unknown_tool`. |
+| `describe(nazwa)` | Składa i doręcza zdarzenie `definition` z powodem `explicit`; oznacza narzędzie jako załadowane. Działa także przy wyłączonym doręczaniu. |
+| `compacted(nazwy?)` | Zeruje stan załadowania zlecającego (każde narzędzie dostanie definicję ponownie przy następnym wywołaniu) i od razu doręcza definicje wskazanych narzędzi z powodem `compaction`. Nazwy spoza rejestru są pomijane. |
+
+### 12.2 Zachowanie `submit`
+
+| Wywołanie | Skutek |
+|---|---|
+| pierwsze poprawne wywołanie narzędzia w sesji | zadanie `work-N` jest przyjęte i wykonywane od razu; potwierdzenie ma pole `definitionPath`; kanał dostaje zdarzenie `definition` (`id` zadania, `reason: "first_call"`) przed zdarzeniem `result` |
+| kolejne wywołania tego narzędzia | bez zdarzenia `definition` |
+| błędne argumenty (`invalid_argument`) | odrzucenie; tekst potwierdzenia kończy się wierszem `Schemat narzędzia doręczono zdarzeniem definition; pełna definicja: <ścieżka>`; zdarzenie `definition` (`id` `definition-N`, `reason: "invalid_arguments"`) niesie wiersz `Błędy wywołania: …` i schemat; skill jest dołączony tylko wtedy, gdy narzędzie nie było załadowane |
+| wejście `{"definition": true}` (jedyne pole) | narzędzie nie jest wykonywane i nie powstaje zadanie; potwierdzenie `{ accepted: true, id: "definition-N", state: "running", text: "definition-N (definicja narzędzia X, bez wykonania)" }`; zdarzenie `definition` z powodem `explicit` |
+| `submit(…, { definition: false })`, rola Operatora, wywołanie z zegara (`context.deferred`) | bez zdarzeń `definition`: wywołanie nie należy do kontekstu agenta |
+| nieznane narzędzie, `operator_required`, pełna kolejka | odrzucenie bez zdarzenia `definition` |
+
+Nazwa parametru `definition` jest zastrzeżona: narzędzie nie może jej deklarować (kontrola `plugins`). Zdarzenie jest doręczane po zwrocie potwierdzenia (`setImmediate`), przed startem `run` narzędzia.
+
+### 12.3 Zdarzenie `definition`
+
+Pole `text`:
+
+```
+Definicja narzędzia Stat (plugin files): pierwsze wywołanie w sesji; wywołanie work-3 zostało przyjęte i jest wykonywane.
+Schemat wejścia:
+{"type":"object","properties":{…},"required":["paths"],"additionalProperties":false}
+Polecenia (parametr action, domyślnie list):          ← tylko narzędzie z poleceniami
+- stop: zatrzymuje zadanie; wymagane: work_id; parametry: work_id
+Skill, część zasadnicza:
+## Do czego służy
+…
+Pełna definicja (schemat i cały skill): /…/native/catalog/Stat.md
+```
+
+Schemat trafia do kontekstu w całości. Część zasadnicza skilla jest ucinana do `DEFINITION_SKILL_LIMIT` (3000), a całe zdarzenie do `DEFINITION_LIMIT` (24000); treść ucięta kończy się wierszem `[pominięto N zn.; pełny wynik: <ścieżka>]`. Pełna definicja (schemat z wcięciami i cały skill bez nagłówka YAML) jest zapisywana przy każdym doręczeniu w `$DANACO_SESSION/native/catalog/<Narzędzie>.md` (`definitionPath`). Pola: `chars` to rozmiar pliku pełnej definicji, `omitted` liczba znaków, które nie trafiły do kontekstu, `skill` informuje, czy zdarzenie niesie skill. Zdarzenie nie podlega limitowi `max_chars` wyniku ani maskowaniu (treść pochodzi z plików repozytorium) i nie zmienia limitu 1000 znaków zdarzenia `result`. `eventHeading` daje `work-N Narzędzie [definicja]`. Dziennik: `definition` (`tool`, `reason`, `chars`, `delivered`), `definition_state_failed`.
+
+### 12.4 Stan załadowania
+
+Stan jest trwały w `$DANACO_SESSION/native/catalog/loaded-<klucz>.json` (`{ seq, tools: { Narzędzie: { at, by } } }`); `<klucz>` to `session` dla wykonawcy bez znacznika zlecającego albo 12 znaków skrótu SHA-256 znacznika `origin`, więc każda rozmowa Code CLI w tej samej sesji ma własny stan. Następny wykonawca tej sesji i tego zlecającego odczytuje stan przy starcie: narzędzie załadowane przed ponownym uruchomieniem nie dostaje definicji drugi raz. Plik uszkodzony jest traktowany jak pusty. Błąd zapisu w katalogu sesji nie przerywa wywołania (`definitionPath` jest wtedy pusty).
+
+### 12.5 Pomiar
+
+`executor.catalogMeasure()` i `bun core/scripts/plugins.ts measure` porównują rozmiar wykazu startowego (`catalogChars`) z sumą pełnych definicji: `wireChars` (nazwa, opis z kodu i schemat każdego narzędzia w zapisie JSON) oraz `skillChars` (skille bez nagłówka YAML); `ratio` to `catalogChars / (wireChars + skillChars)`.

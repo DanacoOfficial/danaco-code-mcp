@@ -1,0 +1,13 @@
+{
+  "name": "VmWindowsExec",
+  "plugin": "vm",
+  "short": "",
+  "program": {
+    "key": "vm",
+    "directory": "vm"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

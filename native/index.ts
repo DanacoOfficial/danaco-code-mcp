@@ -100,6 +100,8 @@ interface NativeOptions {
   turnSignal?: TurnSignal;
   /** Interfejsy dostarczane przez Code CLI (`usage`, `hooks`, `vm_client`, `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window`, `sub_assist_main_stream`, `sub_assist_main_control`) albo zastępujące domyślne. */
   services?: Record<string, unknown>;
+  definitions?: boolean;
+  plugins?: string;
 }
 
 /** Złożone narzędzia natywne jednej sesji: rejestr, wykonawca w tle i interfejsy między programami. */
@@ -203,7 +205,7 @@ function assistantWiring(options: NativeOptions, executor: Executor, registry: T
     session: executor.session,
     clock: parts.clock,
     submit: (tool, input, role) => {
-      const receipt = executor.submit(tool, input, role ?? (tool === QUEUE_TOOL ? { role: "operator" } : {}));
+      const receipt = executor.submit(tool, input, { ...(role ?? (tool === QUEUE_TOOL ? { role: "operator" } : {})), definition: false });
       if (receipt.id !== null) parts.internal.add(receipt.id);
       return receipt;
     },
@@ -238,6 +240,8 @@ function createNative(options: NativeOptions): Native {
     ...(options.permission === undefined ? {} : { permission: options.permission }),
     ...(options.secrets === undefined ? {} : { secrets: options.secrets }),
     workspace: (host) => createWorkspaceAccess(host),
+    definitions: options.definitions ?? true,
+    ...(options.plugins === undefined ? {} : { plugins: options.plugins }),
   });
   const work = createWorkHost({ executor, channel: relay, env, clock });
   const submit = (tool: string, input: unknown): Receipt => work.submit(tool, input);

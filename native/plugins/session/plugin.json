@@ -1,0 +1,471 @@
+{
+  "name": "session",
+  "title": "Sesja",
+  "version": "1.1.0",
+  "kind": "family",
+  "family": "Session",
+  "programs": [
+    "session"
+  ],
+  "description": "Stan i raport sesji, załączniki, punkty kontrolne, cofanie tur, koszt, dziennik, zasady i przestrzeń robocza.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "Report",
+      "short": "",
+      "program": "session",
+      "path": "tools/Report",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "render",
+        "add",
+        "show",
+        "stats",
+        "config",
+        "activity",
+        "export"
+      ]
+    },
+    {
+      "name": "SessionAttach",
+      "short": "",
+      "program": "session",
+      "path": "tools/SessionAttach",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "add",
+        "list",
+        "show",
+        "remove",
+        "export"
+      ]
+    },
+    {
+      "name": "SessionAudit",
+      "short": "",
+      "program": "session",
+      "path": "tools/SessionAudit",
+      "side_effects": "read",
+      "operator": false,
+      "commands": [
+        "verify",
+        "extract",
+        "denials",
+        "anomalies",
+        "stats",
+        "anchor",
+        "export"
+      ]
+    },
+    {
+      "name": "SessionCheckpoint",
+      "short": "",
+      "program": "session",
+      "path": "tools/SessionCheckpoint",
+      "side_effects": "write",
+      "operator": false,
+      "commands": [
+        "create",
+        "list",
+        "show",
+        "diff",
+        "restore",
+        "pin",
+        "label",
+        "remove",
+        "settings"
+      ]
+    },
+    {
+      "name": "SessionCost",
+      "short": "",
+      "program": "session",
+      "path": "tools/SessionCost",
+      "side_effects": "read",
+      "operator": false,
+      "commands": [
+        "summary",
+        "breakdown",
+        "budget",
+        "timeline",
+        "export"
+      ]
+    },
+    {
+      "name": "SessionPolicy",
+      "short": "",
+      "program": "session",
+      "path": "tools/SessionPolicy",
+      "side_effects": "read",
+      "operator": false,
+      "commands": [
+        "check",
+        "batch",
+        "paths",
+        "rules"
+      ]
+    },
+    {
+      "name": "SessionRewind",
+      "short": "",
+      "program": "session",
+      "path": "tools/SessionRewind",
+      "side_effects": "write",
+      "operator": true,
+      "commands": [
+        "retry",
+        "change",
+        "list",
+        "compare",
+        "adopt",
+        "preview"
+      ]
+    },
+    {
+      "name": "SessionWorkspace",
+      "short": "",
+      "program": "session",
+      "path": "tools/SessionWorkspace",
+      "side_effects": "read",
+      "operator": false,
+      "commands": [
+        "add",
+        "remove",
+        "list",
+        "status",
+        "set",
+        "resolve",
+        "search",
+        "diff",
+        "checkpoint"
+      ]
+    },
+    {
+      "name": "Status",
+      "short": "",
+      "program": "session",
+      "path": "tools/Status",
+      "side_effects": "read",
+      "operator": false,
+      "commands": []
+    }
+  ],
+  "skills": [
+    {
+      "name": "report",
+      "tool": "Report",
+      "path": "tools/Report/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "session-attach",
+      "tool": "SessionAttach",
+      "path": "tools/SessionAttach/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "session-audit",
+      "tool": "SessionAudit",
+      "path": "tools/SessionAudit/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "session-checkpoint",
+      "tool": "SessionCheckpoint",
+      "path": "tools/SessionCheckpoint/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "session-cost",
+      "tool": "SessionCost",
+      "path": "tools/SessionCost/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "session-policy",
+      "tool": "SessionPolicy",
+      "path": "tools/SessionPolicy/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "session-rewind",
+      "tool": "SessionRewind",
+      "path": "tools/SessionRewind/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "session-workspace",
+      "tool": "SessionWorkspace",
+      "path": "tools/SessionWorkspace/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "status",
+      "tool": "Status",
+      "path": "tools/Status/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": [
+    {
+      "name": "DANACO_TOOLS_SESSION_ACTIVITY_LIMIT_DEFAULT",
+      "default": "50",
+      "description": "zdarzenia polecenia `activity`",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ACTIVITY_LIMIT_MAX",
+      "default": "500",
+      "description": "zdarzenia polecenia `activity`",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ACTIVITY_LINES_DEFAULT",
+      "default": "3",
+      "description": "wiersze dziennika w pulpicie",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ACTIVITY_LINES_MAX",
+      "default": "50",
+      "description": "wiersze dziennika w pulpicie",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ATTACH_MAX_BATCH",
+      "default": "50",
+      "description": "najwyższa liczba plików jednego wywołania",
+      "source": "session/attach/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ATTACH_MAX_BYTES",
+      "default": "67108864 (64 MiB)",
+      "description": "najwyższy rozmiar jednego pliku w bajtach",
+      "source": "session/attach/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ATTACH_MAX_FILES",
+      "default": "200",
+      "description": "najwyższa liczba załączników sesji",
+      "source": "session/attach/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ATTACH_MAX_TOTAL_BYTES",
+      "default": "1073741824 (1 GiB)",
+      "description": "najwyższy rozmiar łączny w bajtach",
+      "source": "session/attach/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ATTENTION_SHOWN",
+      "default": "3",
+      "description": "liczba pozycji wymagających uwagi i okno błędów zadań w tle",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ATTENTION_WINDOW_S",
+      "default": "1800",
+      "description": "liczba pozycji wymagających uwagi i okno błędów zadań w tle",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_AUDIT_BURST_COUNT",
+      "default": "5",
+      "description": "liczba odmów tworząca serię",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_AUDIT_BURST_WINDOW_S",
+      "default": "60",
+      "description": "okno serii w sekundach",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_AUDIT_REPEAT_COUNT",
+      "default": "3",
+      "description": "liczba powtórzeń odrzuconego wywołania",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_CHECKPOINT_EXCLUDE",
+      "default": "node_modules,.venv,venv,__pycache__,.cache,dist,build,target,.next",
+      "description": "nazwy katalogów i plików pomijanych, po przecinku",
+      "source": "session/checkpoint/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_CHECKPOINT_FILE_MAX_MB",
+      "default": "16",
+      "description": "największy plik z treścią w magazynie",
+      "source": "session/checkpoint/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_CHECKPOINT_MAX_FILES",
+      "default": "50000",
+      "description": "największa liczba plików korzeni",
+      "source": "session/checkpoint/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_CHECKPOINT_MAX_POINTS",
+      "default": "100",
+      "description": "limit liczby punktów",
+      "source": "session/checkpoint/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_CHECKPOINT_MAX_SIZE_MB",
+      "default": "2048",
+      "description": "limit rozmiaru treści w magazynie",
+      "source": "session/checkpoint/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_CHECKPOINT_MODE",
+      "default": "turn",
+      "description": "`turn` (punkt po każdej turze), `manual` (tylko polecenie `create`), `off` (wyłączone; `create` daje `ERR checkpoint_disabled`)",
+      "source": "session/checkpoint/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_CHECKPOINT_ROOTS",
+      "default": "katalog roboczy",
+      "description": "korzenie po dwukropku, gdy brak interfejsu `workspace`",
+      "source": "session/checkpoint/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_COST_BUDGET_USD",
+      "default": "nieustawiony",
+      "description": "budżet sesji w USD",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_COST_CHARS_PER_TOKEN",
+      "default": "4",
+      "description": "liczba znaków na token w szacunku kosztu narzędzi",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_COST_CONTEXT_MODEL",
+      "default": "model o największym wejściu",
+      "description": "model, którego ceną wejścia wycenia się wyniki narzędzi",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_COST_LIMITS",
+      "default": "brak limitów",
+      "description": "JSON: `{\"session\": n, \"model\": {\"<model>\": n}, \"agent\": {\"<agent>\": n}, \"tool\": {\"<Narzędzie>\": n}}`",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_COST_PRICES",
+      "default": "brak cennika",
+      "description": "JSON: `{\"<model>\": {\"input\": n, \"output\": n, \"cache_read\": n, \"cache_write\": n}}`, ceny w USD za milion tokenów; klucz zakończony `*` jest przedrostkiem, klucz `*` ceną domyślną",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_COST_WARN_RATIO",
+      "default": "0.8",
+      "description": "część limitu, od której stan to `ostrzeżenie`",
+      "source": "session/operator/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ETAG_LEN",
+      "default": "12",
+      "description": "długość etagu",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_EXPORT_DIR",
+      "default": "brak",
+      "description": "katalog kopii eksportu poza sesją; zapis po zgodzie bramki uprawnień",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ITEM_REF_MAX",
+      "default": "200",
+      "description": "limity wpisów ręcznych",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ITEM_TEXT_MAX",
+      "default": "500",
+      "description": "limity wpisów ręcznych",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ITEMS_PER_CALL",
+      "default": "50",
+      "description": "limity wpisów ręcznych",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_ITEMS_SHOWN",
+      "default": "8",
+      "description": "pozycje sekcji przy `verbosity=verbose`",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_RECENT_SHOWN",
+      "default": "5",
+      "description": "ostatnie pozycje w streszczeniu `render`",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_REPORT_ENABLED",
+      "default": "1",
+      "description": "wyłączenie narzędzia",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_REPORT_EXPORT_FORMAT",
+      "default": "md",
+      "description": "domyślna postać eksportu (zapasowo `DANACO_TOOLS_CORE_REPORT_EXPORT_FORMAT`)",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_REPORT_MAX_LINES",
+      "default": "40",
+      "description": "pozycje jednej sekcji w pliku `md` i `html` (0: bez limitu; `json` zawsze pełny)",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_SESSIONS_DIR",
+      "default": "katalog nadrzędny sesji",
+      "description": "katalog sesji dla zakresów `today` i `all`",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_STATS_TOOLS_SHOWN",
+      "default": "5",
+      "description": "narzędzia w `stats`",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_STATUS_ENABLED",
+      "default": "1",
+      "description": "wyłączenie narzędzia",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_SUMMARY_MAX",
+      "default": "600",
+      "description": "limity wpisów ręcznych",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_TITLE_MAX",
+      "default": "120",
+      "description": "limity wpisów ręcznych",
+      "source": "session/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_WORKSPACE_EXTRA_WRITE",
+      "default": "brak (obowiązują katalog sesji i $TMPDIR)",
+      "description": "katalogi zapisu pomocniczego poza korzeniami, rozdzielone dwukropkiem",
+      "source": "session/workspace/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_SESSION_WORKSPACE_MAX_ROOTS",
+      "default": "16",
+      "description": "najwyższa liczba korzeni",
+      "source": "session/workspace/README.md"
+    }
+  ]
+}

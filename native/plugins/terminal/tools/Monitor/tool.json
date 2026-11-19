@@ -1,0 +1,32 @@
+{
+  "name": "Monitor",
+  "plugin": "terminal",
+  "short": "",
+  "program": {
+    "key": "terminal",
+    "directory": "terminal/work"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [
+    {
+      "name": "subscribe",
+      "description": "rejestracja subskrypcji wyjścia",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "list",
+      "description": "wykaz aktywnych subskrypcji",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "cancel",
+      "description": "anulowanie subskrypcji",
+      "side_effects": "read",
+      "operator": false
+    }
+  ],
+  "related": []
+}

@@ -1,0 +1,38 @@
+{
+  "name": "AgentWait",
+  "plugin": "agent",
+  "short": "",
+  "program": {
+    "key": "agents",
+    "directory": "agents/orchestration"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [
+    {
+      "name": "register",
+      "description": "rejestruje barierę i kończy wywołanie",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "status",
+      "description": "zwraca bieżący stan bariery i agentów",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "list",
+      "description": "wykaz barier sesji",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "cancel",
+      "description": "anuluje barierę bez zdarzenia",
+      "side_effects": "read",
+      "operator": false
+    }
+  ],
+  "related": []
+}

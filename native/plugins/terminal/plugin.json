@@ -1,0 +1,324 @@
+{
+  "name": "terminal",
+  "title": "Terminal i zadania w tle",
+  "version": "1.1.0",
+  "kind": "program",
+  "family": null,
+  "programs": [
+    "terminal"
+  ],
+  "description": "Polecenia bash i PowerShell, nadzór nad zadaniami w tle oraz obserwacja ich wyjścia.",
+  "license": "LICENSE",
+  "tools": [
+    {
+      "name": "Bash",
+      "short": "",
+      "program": "terminal",
+      "path": "tools/Bash",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "Monitor",
+      "short": "",
+      "program": "terminal",
+      "path": "tools/Monitor",
+      "side_effects": "read",
+      "operator": false,
+      "commands": [
+        "subscribe",
+        "list",
+        "cancel"
+      ]
+    },
+    {
+      "name": "PowerShell",
+      "short": "",
+      "program": "terminal",
+      "path": "tools/PowerShell",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": []
+    },
+    {
+      "name": "Work",
+      "short": "",
+      "program": "terminal",
+      "path": "tools/Work",
+      "side_effects": "exec",
+      "operator": false,
+      "commands": [
+        "list",
+        "status",
+        "output",
+        "result",
+        "stop",
+        "rerun",
+        "purge",
+        "sessions",
+        "timers",
+        "pause",
+        "resume",
+        "limits",
+        "priority"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "name": "bash",
+      "tool": "Bash",
+      "path": "tools/Bash/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "monitor",
+      "tool": "Monitor",
+      "path": "tools/Monitor/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "power-shell",
+      "tool": "PowerShell",
+      "path": "tools/PowerShell/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    },
+    {
+      "name": "work",
+      "tool": "Work",
+      "path": "tools/Work/SKILL.md",
+      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+    }
+  ],
+  "variables": [
+    {
+      "name": "DANACO_TOOLS_TERMINAL_BASH_PROGRAM",
+      "default": "bash",
+      "description": "programy interpretera",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_CHANGED_FILES",
+      "default": "wyłączone",
+      "description": "domyślna wartość `changed_files`",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_DEFAULT_TIMEOUT_S",
+      "default": "3600",
+      "description": "limit czasu polecenia bez parametru `timeout_s`; `0` wyłącza limit domyślny",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_DESTRUCTIVE",
+      "default": "reject",
+      "description": "`reject` (odrzucenie masowej edycji i usuwania) albo `alarm` (alarm z potwierdzeniem i migawką)",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_ENV_ALLOWED",
+      "default": "DANACO_SESSION,TMPDIR",
+      "description": "nazwy dozwolone w parametrze `env`; wartości trafiają do procesu polecenia, a strażnica wyznacza katalogi robocze i katalog sesji wyłącznie ze środowiska sesji",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_ERROR_CONTEXT",
+      "default": "2",
+      "description": "liczba wierszy otoczenia wiersza błędu",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MAX_CPU_S",
+      "default": "0 (brak)",
+      "description": "limity zasobów każdego polecenia; parametr agenta może je tylko zmniejszyć",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MAX_MEM_MB",
+      "default": "0 (brak)",
+      "description": "limity zasobów każdego polecenia; parametr agenta może je tylko zmniejszyć",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MONITOR_INTERVAL_MIN_S",
+      "default": "1",
+      "description": "najmniejszy dopuszczalny `min_interval_s`",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MONITOR_INTERVAL_S",
+      "default": "30",
+      "description": "domyślny odstęp zdarzeń z wierszami",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MONITOR_LINES",
+      "default": "50",
+      "description": "domyślna i najwyższa liczba wierszy zdarzenia",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MONITOR_LINES_MAX",
+      "default": "500",
+      "description": "domyślna i najwyższa liczba wierszy zdarzenia",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MONITOR_MAX",
+      "default": "8",
+      "description": "limit aktywnych subskrypcji",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MONITOR_POLL_MS",
+      "default": "500",
+      "description": "okres odczytu plików wyjścia przez centralę subskrypcji",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_MONITOR_READ_BYTES",
+      "default": "262144",
+      "description": "najwyższa liczba bajtów pliku czytana w jednym odczycie",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_NICE",
+      "default": "0",
+      "description": "najmniejsze obniżenie priorytetu",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_NOTIFY",
+      "default": "exit",
+      "description": "domyślna wartość parametru `notify`: `exit`, `error` albo `none`",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_POWERSHELL_IDLE_S",
+      "default": "900",
+      "description": "sekundy bez polecenia, po których trwały proces `pwsh` jest kończony; `0` wyłącza",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_POWERSHELL_PERSISTENT",
+      "default": "włączone",
+      "description": "trwały proces `pwsh` na sesję; `0` oznacza osobny proces na polecenie ze stanem z migawki",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_POWERSHELL_PROGRAM",
+      "default": "pwsh",
+      "description": "programy interpretera",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_PROGRESS_REGEX",
+      "default": "puste",
+      "description": "domyślne wyrażenie postępu",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_QUIET_COMMANDS",
+      "default": "make, npm install, npm ci, bun install, cargo build, pip install i podobne",
+      "description": "początki poleceń z cichym powodzeniem",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_SCRATCH_PATHS",
+      "default": "$TMPDIR:/tmp:/var/tmp",
+      "description": "katalogi zwolnione ze strażnicy plików, rozdzielone dwukropkiem",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_SESSION_PATIENCE_MS",
+      "default": "3000",
+      "description": "najdłuższe oczekiwanie polecenia na poprzednie w tej samej sesji",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_TIMEOUT_S",
+      "default": "0 (brak)",
+      "description": "limit czasu każdego polecenia; parametr agenta może go tylko skrócić",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_TIMER_INTERVAL_MAX_S",
+      "default": "600",
+      "description": "największy okres zdarzeń stanu ustawiany parametrem `timer_interval_s`; wartość większą narzędzie obniża i odnotowuje w wierszu stanu",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_TIMER_INTERVAL_MIN_S",
+      "default": "10",
+      "description": "najmniejszy okres zdarzeń stanu ustawiany parametrem `timer_interval_s`",
+      "source": "terminal/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_FILTER_MAX",
+      "default": "200",
+      "description": "najwyższa liczba trafień `output_filter`",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_INPUTS_MAX",
+      "default": "500",
+      "description": "liczba wejść trzymanych w pamięci",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_KEEP_INPUT",
+      "default": "włączone",
+      "description": "zapis wejścia wywołań na dysku sesji",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_LIST_FINISHED_MAX",
+      "default": "5",
+      "description": "najwyższa liczba ostatnio zakończonych zadań w wykazie domyślnym; nadwyżka trafia do licznika",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_LIST_FOLD_S",
+      "default": "600",
+      "description": "wiek zakończonego zadania, po którym wykaz zwija je do licznika",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_LIST_MAX",
+      "default": "30",
+      "description": "najwyższa liczba wierszy wykazu",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_OPERATOR_CONTROL",
+      "default": "ask",
+      "description": "wywołania bez roli Operatora: `ask` — sterowanie za zgodą kontroli uprawnień; `off` — odrzucane",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_PROGRESS_REGEX",
+      "default": "brak",
+      "description": "domyślne wyrażenie postępu",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_READ_MAX_BYTES",
+      "default": "1048576",
+      "description": "najwyższa liczba bajtów strumienia czytana w jednym wywołaniu",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_STALL_S",
+      "default": "300",
+      "description": "sekundy bez wyjścia do stanu `STALL`",
+      "source": "terminal/work/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_TERMINAL_WORK_SUMMARY_LINES",
+      "default": "5",
+      "description": "liczba wierszy trybu `summary` i końca wyjścia w `status`",
+      "source": "terminal/work/README.md"
+    }
+  ]
+}

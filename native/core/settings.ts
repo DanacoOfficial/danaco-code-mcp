@@ -33,6 +33,11 @@ interface CoreSettings {
   serviceMax: number;
   deferredMax: number;
   deferredMinIntervalMs: number;
+  /** Doręczanie schematu i skilla narzędzia przy pierwszym wywołaniu; działa, gdy integrator włączył katalog. */
+  definitionDelivery: boolean;
+  /** Limit znaków zdarzenia `definition` i części zasadniczej skilla w tym zdarzeniu. */
+  definitionLimit: number;
+  definitionSkillLimit: number;
 }
 
 const DEFAULTS: CoreSettings = {
@@ -57,6 +62,9 @@ const DEFAULTS: CoreSettings = {
   serviceMax: 16,
   deferredMax: 64,
   deferredMinIntervalMs: 1_000,
+  definitionDelivery: true,
+  definitionLimit: 24_000,
+  definitionSkillLimit: 3_000,
 };
 
 function integer(env: EnvSource, name: string, fallback: number, minimum = 0): number {
@@ -119,6 +127,9 @@ function readSettings(env: EnvSource): CoreSettings {
     serviceMax: integer(env, "SERVICE_MAX", DEFAULTS.serviceMax, 1),
     deferredMax: integer(env, "DEFERRED_MAX", DEFAULTS.deferredMax, 1),
     deferredMinIntervalMs: integer(env, "DEFERRED_MIN_INTERVAL_MS", DEFAULTS.deferredMinIntervalMs, 1),
+    definitionDelivery: flag(env, "DEFINITION_DELIVERY", DEFAULTS.definitionDelivery),
+    definitionLimit: integer(env, "DEFINITION_LIMIT", DEFAULTS.definitionLimit, 200),
+    definitionSkillLimit: integer(env, "DEFINITION_SKILL_LIMIT", DEFAULTS.definitionSkillLimit),
   };
 }
 

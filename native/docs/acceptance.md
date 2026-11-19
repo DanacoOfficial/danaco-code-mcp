@@ -299,3 +299,21 @@ Sprawy tych programów ze stanem po scaleniu: `native/docs/open-issues.md`, sekc
 | Worktree gałęzi scalonych | usunięto `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/promptquery` (gałąź `danacotools-promptquery` scalona, drzewo bez zmian); pozostałe worktree należą do gałęzi niescalonych (decyzja nr 16) |
 | Worktree gałęzi programów dodatkowych | po scaleniu usunięto `subassist`, `extra-media`, `extra-session-files`, `extra-session-restore`, `extra-agent-debug` z `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees` (drzewa bez zmian); gałęzie `danacotools-subassist` i `danacotools-extra-*` pozostają |
 | Katalogi `danaco-native-*` w `$TMPDIR` | usunięto 134 katalogi starsze niż początek przebiegu, nieużywane przez żaden działający proces konta |
+
+## 12. Katalog narzędzi z ładowaniem na żądanie (standard, mechanizm, kontrola)
+
+Stan po zbudowaniu standardu `native/plugins`, mechanizmu w rdzeniu i kontroli `plugins`; treści narzędzi (opisy krótkie, skille) są do uzupełnienia w następnym kroku.
+
+| Pozycja | Wynik |
+|---|---|
+| Pluginy i narzędzia | 19 pluginów, 130 narzędzi: `agent` 11, `code` 3, `cron` 3, `evidence` 2, `files` 6, `git` 9, `lsp` 1, `media` 2, `programs` 19, `prompt-query` 1, `safety` 1, `search` 5, `session` 9, `sub-assist` 3, `task` 5, `terminal` 4, `test` 2, `vm` 43, `web` 1 |
+| Pliki w `native/plugins` | 467: standard `README.md`, 19 × (`plugin.json`, `plugin.source.json`, `README.md`, `LICENSE`), 130 × (`tool.json`, `schema.json`, `SKILL.md`) |
+| `bun core/scripts/check.ts all` | kod 0: `OK (names, headers, licenses, plugins): 130 narzędzi w 16 programach`; rozjazd z kodem 0, braki treści 387 (129 narzędzi × opis krótki, pole `related`, skill) |
+| Narzędzie wzorcowe | `Stat`: opis krótki, `related` i skill bez braków w trybie ścisłym |
+| `bun test` | 2284 testy zaliczone, 0 niezaliczonych, 166 plików testów, 17426 sprawdzeń, 120,99 s |
+| Pokrycie mechanizmu | `core/catalog.ts`, `core/definitions.ts`, `core/plugins.ts`, `core/scripts/plugins.ts`, `core/scripts/check.ts`: 100% wierszy i funkcji |
+| `tsc --noEmit -p tsconfig.json` | kod 0 |
+| Złożoność cyklomatyczna | najwyższa w plikach mechanizmu: `ToolCatalog.load` 14, `Executor.submit` 13, `structureProblems` 13 (próg 15) |
+| Pomiar | wykaz startowy 21 015 znaków wobec 348 705 znaków pełnych definicji (nazwa, opis, schemat) i 5575 znaków skilli: 5,93% |
+
+Do wykonania w następnych krokach: uzupełnienie pola `short`, pola `related` i skilla 129 narzędzi (kontrola `bun core/scripts/check.ts plugins --strict`); wpięcie w Code CLI wykazu `executor.catalog()` w miejsce pełnych definicji z `executor.tools()` oraz wywołanie `executor.compacted()` po kompakcji kontekstu.

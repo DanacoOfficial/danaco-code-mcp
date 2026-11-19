@@ -1,0 +1,13 @@
+{
+  "name": "PowerShell",
+  "plugin": "terminal",
+  "short": "",
+  "program": {
+    "key": "terminal",
+    "directory": "terminal"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

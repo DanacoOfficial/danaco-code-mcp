@@ -1,0 +1,63 @@
+# Plugin files — Pliki
+
+Odczyt, zapis, edycja, metadane i usuwanie plików oraz edycja notatników, z podglądem zmiany i możliwością cofnięcia.
+
+| | |
+|---|---|
+| **Nazwa** | `files` |
+| **Wersja** | 1.1.0 |
+| **Zakres** | program `files` |
+| **Programy** | `files` |
+| **Licencja** | `LICENSE` |
+
+## Narzędzia
+
+| Narzędzie | Program | Polecenia | Opis krótki |
+|---|---|---|---|
+| `Delete` | `files` | `plan`, `apply`, `restore`, `list` | — |
+| `Edit` | `files` | `edit`, `plan`, `apply` | — |
+| `NotebookEdit` | `files` | `read`, `replace`, `insert`, `delete`, `move`, `copy`, `clear_outputs`, `normalize`, `export`, `ops`, `apply` | — |
+| `Read` | `files` | — | — |
+| `Stat` | `files` | — | Zwraca metadane wielu ścieżek jednym wywołaniem: istnienie, typ, rozmiar, czas zmiany, prawa, skrót sha256, liczbę wierszy i stan git, bez czytania treści do kontekstu. Użyj, aby sprawdzić, czy plik istnieje i jak jest duży przed odczytem albo czy zmienił się od ostatniego odczytu. |
+| `Write` | `files` | — | — |
+
+Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
+
+## Zmienne środowiska
+
+| Zmienna | Domyślnie | Znaczenie | Źródło |
+|---|---|---|---|
+| `DANACO_TOOLS_FILES_DELETE_MAX_BYTES` | 1073741824 | najwyższy łączny rozmiar planu w bajtach | `files/delete/README.md` |
+| `DANACO_TOOLS_FILES_DELETE_MAX_ENTRIES` | 5000 | najwyższa liczba plików w jednym planie | `files/delete/README.md` |
+| `DANACO_TOOLS_FILES_DELETE_REFERENCE_TARGETS` | 20 | liczba pozycji objętych kontrolą odwołań: pozycje planu, a po nich pliki modułów z wnętrza usuwanych katalogów | `files/delete/README.md` |
+| `DANACO_TOOLS_FILES_DELETE_REFERENCES` | włączona | `0` wyłącza kontrolę odwołań | `files/delete/README.md` |
+| `DANACO_TOOLS_FILES_DELETE_ROOTS` | bez ograniczenia | katalogi, w których usuwanie jest dozwolone (rozdzielone dwukropkiem) | `files/delete/README.md` |
+| `DANACO_TOOLS_FILES_PROGRAM_TIMEOUT_S` | 30 | limit czasu `pdfinfo`, `pdftotext`, `pdftoppm`, `git status` | `files/README.md` |
+| `DANACO_TOOLS_FILES_READ_IMAGE_MAX_BYTES` | 5000000 | największy obraz dołączany jako podgląd | `files/README.md` |
+| `DANACO_TOOLS_FILES_READ_LINE_MAX` | 2000 | największa długość wiersza w wyniku (minimum 20) | `files/README.md` |
+| `DANACO_TOOLS_FILES_READ_MAX_BYTES` | 10000000 | największy plik czytany bez selektora | `files/README.md` |
+| `DANACO_TOOLS_FILES_READ_MAX_LINES` | 2000 | domyślna wartość `limit` | `files/README.md` |
+| `DANACO_TOOLS_FILES_READ_PDF_DPI` | 100 | rozdzielczość obrazów stron | `files/README.md` |
+| `DANACO_TOOLS_FILES_READ_PDF_IMAGE_PAGES` | 3 | strony PDF jako obrazy na odczyt | `files/README.md` |
+| `DANACO_TOOLS_FILES_READ_PDF_MAX_PAGES` | 20 | strony PDF na odczyt | `files/README.md` |
+| `DANACO_TOOLS_FILES_READ_SELECT_MAX_BYTES` | 200000000 | największy plik czytany z selektorem zakresu; większy jest odrzucany (`ERR too_large`) przed wczytaniem | `files/README.md` |
+| `DANACO_TOOLS_FILES_SEARCH_ADAPTIVE_THRESHOLD` | 50 | liczba trafień, od której wynik `content` dostaje liczniki | `files/README.md` |
+| `DANACO_TOOLS_FILES_SEARCH_MAX_ENTRIES` | 200000 | limit przeglądanych wpisów drzewa | `files/README.md` |
+| `DANACO_TOOLS_FILES_SEARCH_MAX_FILESIZE` | 5M | największy przeszukiwany plik (`rg --max-filesize`) | `files/README.md` |
+| `DANACO_TOOLS_FILES_SEARCH_MAX_ROWS` | 50000 | liczba wierszy treści, po której proces `rg` jest przerywany; pierwszy wiersz wyniku dostaje notę „przerwano po limicie wierszy treści (liczniki częściowe)”, a `data.cut_short` wartość `true` | `files/README.md` |
+| `DANACO_TOOLS_FILES_SEARCH_STRUCTURE_MAX_BYTES` | 1000000 | największy plik analizowany dla `scope` i `enclosing` | `files/README.md` |
+| `DANACO_TOOLS_FILES_SEARCH_TIMEOUT_S` | 30 | limit czasu `rg` i `git ls-files` | `files/README.md` |
+| `DANACO_TOOLS_FILES_STAT_MAX_PATHS` | 200 | największa liczba ścieżek po rozwinięciu wzorców | `files/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_DIFF_LINES` | 6 | liczba wierszy różnicy w wyniku | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_MASS_ELEMENTS` | 3 | liczba elementów, powyżej której `replace_all` jednym krokiem bez celu wymaga potwierdzenia elementów w `intended` albo planu | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_MASS_MAX_FILES` | 500 | największa liczba plików planu | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_MAX_BYTES` | 8388608 | największy plik dopuszczony do zmiany | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_MAX_EDITS` | 200 | największa liczba pozycji `edits` | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_PYTHON_IDLE_S` | 300 | czas bezczynności, po którym proces kontroli składni Pythona jest zatrzymywany | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_PYTHON_SERVICE` | 1 | `0` wyłącza trwały proces kontroli składni Pythona; kontrola startuje wtedy interpreter przy każdej zmianie | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_REQUIRE_READ` | 1 | wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`); obejmuje `Write`, `NotebookEdit` oraz polecenia `edit`, `plan` i `apply` narzędzia `Edit` | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_SCOPE` | brak ograniczenia | korzenie zapisu rozdzielone dwukropkiem; zapis poza nimi trafia do `context.permission` z polem `outside_scope=true` i wymaga odpowiedzi `allow` | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_SCOPE_MODE` | pytanie o zgodę | `deny`: zapis poza korzeniami `SCOPE` jest odrzucany (`ERR outside_scope`) bez pytania o zgodę, o ile wywołanie nie ma roli Operatora; każda inna wartość zostawia decyzję bramce zgody | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_VALIDATE` | off | najniższy poziom kontroli po zapisie (`off`, `warn`, `reject`); niższa wartość parametru `validate` jest podnoszona | `files/write/README.md` |
+
+Plik generowany poleceniem `bun core/scripts/plugins.ts`; zmiany wprowadza się w `plugin.source.json`, `tool.json` i `SKILL.md`.

@@ -4,6 +4,8 @@
 
 import { createHash } from "node:crypto";
 import { AuditLog } from "./audit.ts";
+import { DEFINITION_PARAMETER, ToolCatalog } from "./catalog.ts";
+import type { CatalogMeasure, LoadedDefinition, StartCatalog } from "./catalog.ts";
 import { defer, systemClock } from "./clock.ts";
 import type { Clock } from "./clock.ts";
 import { ContextualService, ToolError, errorText, operatorRequired } from "./contract.ts";
@@ -27,8 +29,9 @@ import type {
   WorkState,
 } from "./contract.ts";
 import { DeferredManager } from "./deferred.ts";
+import { DefinitionLoader } from "./definitions.ts";
 import { statusText, timerText } from "./delivery.ts";
-import type { DeliveryChannel, DeliveryEvent, NoticeEvent, OperatorMessage, Receipt, ResultEvent } from "./delivery.ts";
+import type { DefinitionEvent, DeliveryChannel, DeliveryEvent, NoticeEvent, OperatorMessage, Receipt, ResultEvent } from "./delivery.ts";
 import { Guard } from "./guard.ts";
 import type { SecretsGuard, WorkspaceGate } from "./guard.ts";
 import { mask, maskResult, maskValue } from "./mask.ts";
@@ -63,12 +66,18 @@ interface ExecutorOptions {
   control?: readonly string[];
   /** Przestrzeń robocza sesji dla strażnicy ścieżek: adresy `alias:ścieżka` i tryb zapisu korzeni. */
   workspace?: (host: { session: SessionStore; env: EnvSource; cwd: string }) => WorkspaceGate;
+  /** Katalog pluginów ze schematami i skillami; domyślnie `plugins` obok rdzenia. */
+  plugins?: string;
+  /** `true` włącza doręczanie definicji narzędzia przy pierwszym wywołaniu w sesji. */
+  definitions?: boolean;
 }
 
 /** Opcje wywołania podawane wyłącznie przez kod Code CLI; wejście narzędzia ich nie niesie. */
 interface SubmitOptions {
   role?: CallRole;
   delivery?: DeliveryMode;
+  /** `false`: wywołanie spoza kontekstu agenta, bez doręczania definicji narzędzia. */
+  definition?: boolean;
 }
 
 /** Limity i progi zmieniane przez Operatora w trakcie sesji. */
@@ -125,6 +134,13 @@ function killGroups(pids: number[], token: string): void {
   for (const pid of pids) killTree(pid, "SIGTERM", token);
 }
 
+/** Czy wejście jest prośbą o definicję narzędzia bez wykonania: jedyne pole `definition` o wartości `true`. */
+function asksDefinition(input: unknown): boolean {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
+  const keys = Object.keys(input);
+  return keys.length === 1 && keys[0] === DEFINITION_PARAMETER && (input as Record<string, unknown>)[DEFINITION_PARAMETER] === true;
+}
+
 function requireMode(mode: DeliveryMode): DeliveryMode {
   if (!DELIVERY_MODES.includes(mode)) throw new ToolError("invalid_argument", "delivery: dozwolone: " + DELIVERY_MODES.join(", "));
   return mode;
@@ -159,6 +175,8 @@ class Executor {
   readonly #works: WorkRegistry;
   readonly #services: ServiceManager;
   readonly #deferred: DeferredManager;
+  readonly #catalog: ToolCatalog;
+  readonly #definitions: DefinitionLoader;
   readonly #signalListeners = new Set<(name: string) => void>();
   readonly #running = new Map<string, Entry>();
   readonly #queue: Entry[] = [];
@@ -188,8 +206,17 @@ class Executor {
       limits: () => ({ max: this.settings.deferredMax, minIntervalMs: this.settings.deferredMinIntervalMs }),
       audit,
       check: (tool, input) => this.#checkCall(tool, input, {}),
-      submit: (tool, input, delivery) => this.submit(tool, input, { delivery }),
+      submit: (tool, input, delivery) => this.submit(tool, input, { delivery, definition: false }),
       signal: (name) => this.#signalListeners.forEach((listener) => listener(name)),
+    });
+    this.#catalog = new ToolCatalog(options.registry, options.plugins);
+    this.#definitions = new DefinitionLoader({
+      catalog: this.#catalog,
+      session: this.session,
+      clock: this.#clock,
+      origin: this.origin,
+      limits: () => ({ total: this.settings.definitionLimit, skill: this.settings.definitionSkillLimit }),
+      audit,
     });
     for (const lost of this.#works.recoverLost()) this.#reportLost(lost);
     this.#services.recover();
@@ -201,25 +228,86 @@ class Executor {
    * Opcje (rola Operatora, doręczanie) podaje wyłącznie kod Code CLI.
    */
   submit(name: string, input: unknown, options: SubmitOptions = {}): Receipt {
+    if (this.#known(name, options) && asksDefinition(input)) return this.#definitionReceipt(name);
     try {
       const { tool, command, traits } = this.#checkCall(name, input, options);
       const immediate = traits.control || this.#hasCapacity(tool.name, traits.pool);
       if (!immediate && this.#queue.length >= this.settings.queueMax) throw new ToolError("queue_full", "Kolejka zadań w tle jest pełna (" + this.settings.queueMax + ").");
       const entry = this.#accept(tool, command, input as Record<string, unknown>, traits, options);
+      const definition = this.#firstCall(entry, options);
       if (immediate) this.#launch(entry);
       else this.#queue.push(entry);
       const position = immediate ? "" : " (kolejka: " + this.#queue.length + ")";
-      return { accepted: true, id: entry.record.id, tool: name, command, state: entry.record.state as "queued" | "running", text: entry.record.id + position };
+      return { accepted: true, id: entry.record.id, tool: name, command, state: entry.record.state as "queued" | "running", text: entry.record.id + position, ...definition };
     } catch (failure) {
       const error = failure instanceof ToolError ? failure : new ToolError("internal", failure instanceof Error ? failure.message : String(failure));
       this.#metrics.rejected();
       this.#audit.append({ event: "reject", tool: name, code: error.code, input: inputDigest(input) });
-      return this.#rejection(name, error);
+      const explain = error.code === "invalid_argument" && this.#known(name, options);
+      return this.#rejection(name, error, explain ? this.#send(name, { reason: "invalid_arguments", problems: error.message, skill: !this.#definitions.isLoaded(name) }) : null);
     }
   }
 
+  /** Czy wywołanie zarejestrowanego narzędzia należy do kontekstu agenta, któremu doręcza się definicje. */
+  #known(name: string, options: SubmitOptions): boolean {
+    const enabled = this.#options.definitions === true && this.settings.definitionDelivery;
+    return enabled && options.definition !== false && options.role !== "operator" && this.#options.registry.get(name) !== undefined;
+  }
+
+  /** Pierwsze wywołanie narzędzia w sesji: definicja doręczana przed wynikiem. */
+  #firstCall(entry: Entry, options: SubmitOptions): { definitionPath?: string } {
+    const { tool, id, command } = entry.record;
+    if (!this.#known(tool, options) || this.#definitions.isLoaded(tool)) return {};
+    return { definitionPath: this.#send(tool, { reason: "first_call", id, command }) };
+  }
+
+  /** Składa zdarzenie `definition` i doręcza je po zwrocie potwierdzenia; zwraca plik pełnej definicji. */
+  #send(name: string, request: Parameters<DefinitionLoader["event"]>[1]): string {
+    const event = this.#definitions.event(name, request);
+    defer(() => this.#deliver(event));
+    return event.definitionPath;
+  }
+
+  #definitionReceipt(name: string): Receipt {
+    const event = this.describe(name);
+    return { accepted: true, id: event.id, tool: name, command: null, state: "running", text: event.id + " (definicja narzędzia " + name + ", bez wykonania)", definitionPath: event.definitionPath };
+  }
+
+  /** Wykaz startowy sesji: nazwy i opisy krótkie narzędzi według pluginu, bez parametrów. */
+  catalog(): StartCatalog {
+    return this.#catalog.catalog();
+  }
+
+  /** Pełny schemat i skill narzędzia z plików pluginu, bez doręczania. */
+  load(name: string): LoadedDefinition {
+    return this.#catalog.load(name);
+  }
+
+  catalogMeasure(): CatalogMeasure {
+    return this.#catalog.measure();
+  }
+
+  /** Doręcza definicję narzędzia bez jego wykonania; nieznane narzędzie zgłasza `unknown_tool`. */
+  describe(name: string): DefinitionEvent {
+    const event = this.#definitions.event(name, { reason: "explicit" });
+    defer(() => this.#deliver(event));
+    return event;
+  }
+
+  /** Narzędzia, których definicję doręczono w tej sesji. */
+  definitions(): string[] {
+    return this.#definitions.loaded();
+  }
+
+  /** Kompakcja kontekstu: zeruje stan załadowania i od razu doręcza definicje wskazanych narzędzi. */
+  compacted(redeliver: readonly string[] = []): string[] {
+    const { reset, events } = this.#definitions.compacted(redeliver.filter((name) => this.#options.registry.get(name) !== undefined));
+    for (const event of events) defer(() => this.#deliver(event));
+    return reset;
+  }
+
   /** Potwierdzenie odrzucenia w granicach limitu znaków; pełna treść ponad limit trafia do katalogu sesji. */
-  #rejection(name: string, error: ToolError): Receipt {
+  #rejection(name: string, error: ToolError, definitionPath: string | null = null): Receipt {
     const limit = this.settings.resultLimit;
     const full = errorText(error);
     const tool = clip(String(name), NAME_LIMIT);
@@ -234,7 +322,9 @@ class Executor {
       }
       text = shapeResult(full, limit, path, "head").text;
     }
-    return { accepted: false, id: null, tool, command: null, state: "rejected", text, error: { code: error.code, message: clip(error.message, limit), hint: clip(error.hint, limit) } };
+    const receipt: Receipt = { accepted: false, id: null, tool, command: null, state: "rejected", text, error: { code: error.code, message: clip(error.message, limit), hint: clip(error.hint, limit) } };
+    if (definitionPath === null) return receipt;
+    return { ...receipt, text: text + "\nSchemat narzędzia doręczono zdarzeniem definition; pełna definicja: " + definitionPath, definitionPath };
   }
 
   /** Zatrzymuje zadanie: oczekujące od razu, działające sygnałem anulowania z wymuszeniem po karencji. */

@@ -1,0 +1,38 @@
+{
+  "name": "CodeAnalyze",
+  "plugin": "code",
+  "short": "",
+  "program": {
+    "key": "verify",
+    "directory": "verify"
+  },
+  "side_effects": "exec",
+  "operator": false,
+  "commands": [
+    {
+      "name": "check",
+      "description": "uruchamia kontrole i zapisuje analizę z werdyktem",
+      "side_effects": "exec",
+      "operator": false
+    },
+    {
+      "name": "show",
+      "description": "pokazuje ustalenia zapisanej analizy z filtrem i przesunięciem",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "format",
+      "description": "formatuje pliki narzędziem projektu: bez plan_id podgląd, z plan_id wykonanie",
+      "side_effects": "write",
+      "operator": false
+    },
+    {
+      "name": "tools",
+      "description": "wykaz narzędzi analizy wykrytych w projekcie, bez uruchamiania",
+      "side_effects": "read",
+      "operator": false
+    }
+  ],
+  "related": []
+}

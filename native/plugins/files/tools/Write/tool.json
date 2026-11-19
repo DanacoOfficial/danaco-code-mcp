@@ -1,0 +1,13 @@
+{
+  "name": "Write",
+  "plugin": "files",
+  "short": "",
+  "program": {
+    "key": "files",
+    "directory": "files/write"
+  },
+  "side_effects": "write",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

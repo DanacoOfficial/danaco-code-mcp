@@ -1,0 +1,13 @@
+{
+  "name": "GitShow",
+  "plugin": "git",
+  "short": "",
+  "program": {
+    "key": "git",
+    "directory": "git"
+  },
+  "side_effects": "read",
+  "operator": false,
+  "commands": [],
+  "related": []
+}

@@ -1,0 +1,13 @@
+{
+  "name": "TaskCreate",
+  "plugin": "task",
+  "short": "",
+  "program": {
+    "key": "tasks",
+    "directory": "tasks"
+  },
+  "side_effects": "write",
+  "operator": false,
+  "commands": [],
+  "related": []
+}
