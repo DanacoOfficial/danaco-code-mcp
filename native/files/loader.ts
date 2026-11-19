@@ -56,6 +56,8 @@ function loadText(context: ToolContext, settings: FilesSettings, located: Locate
   if (cached !== undefined) return { ...cached, path, fromCache: true };
   if (stats.size > settings.readMaxBytes && !selective)
     throw new ToolError("too_large", "Plik ma " + formatSize(stats.size) + ", więcej niż limit odczytu w całości (" + formatSize(settings.readMaxBytes) + ").", "Podaj selektor: offset z limit, ranges, tail, around, symbol, section albo key.");
+  if (stats.size > settings.readSelectMaxBytes)
+    throw new ToolError("too_large", "Plik ma " + formatSize(stats.size) + ", więcej niż limit odczytu z selektorem (" + formatSize(settings.readSelectMaxBytes) + ").", "Fragment tak dużego pliku wskazuje SearchContent z path i kontekstem -C.");
   const data = readFileSync(path);
   const text = decode(path, data);
   const entry: CachedFile = { mtimeMs: stats.mtimeMs, size: stats.size, sha256: sha256(data), text, lines: splitLines(text) };

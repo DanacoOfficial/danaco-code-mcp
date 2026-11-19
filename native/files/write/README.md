@@ -89,8 +89,11 @@ Zmienne `DANACO_TOOLS_FILES_WRITE_<NAZWA>`; agent nie ma parametru, który je zn
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|
 | `SCOPE` | korzenie zapisu rozdzielone dwukropkiem; zapis poza nimi trafia do `context.permission` z polem `outside_scope=true` i wymaga odpowiedzi `allow` | brak ograniczenia |
+| `SCOPE_MODE` | `deny`: zapis poza korzeniami `SCOPE` jest odrzucany (`ERR outside_scope`) bez pytania o zgodę, o ile wywołanie nie ma roli Operatora; każda inna wartość zostawia decyzję bramce zgody | pytanie o zgodę |
 | `VALIDATE` | najniższy poziom kontroli po zapisie (`off`, `warn`, `reject`); niższa wartość parametru `validate` jest podnoszona | `off` |
-| `REQUIRE_READ` | wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`) | `1` |
+| `REQUIRE_READ` | wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`); obejmuje `Write`, `NotebookEdit` oraz polecenia `edit`, `plan` i `apply` narzędzia `Edit` | `1` |
+| `PYTHON_SERVICE` | `0` wyłącza trwały proces kontroli składni Pythona; kontrola startuje wtedy interpreter przy każdej zmianie | `1` |
+| `PYTHON_IDLE_S` | czas bezczynności, po którym proces kontroli składni Pythona jest zatrzymywany | 300 |
 | `MAX_BYTES` | największy plik dopuszczony do zmiany | 8388608 |
 | `MAX_EDITS` | największa liczba pozycji `edits` | 200 |
 | `MASS_MAX_FILES` | największa liczba plików planu | 500 |
@@ -110,3 +113,40 @@ cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun test files/write --coverage
 bun run typecheck
 ```
+
+## 9. Zmiany po przeglądzie
+
+### 9.1 Wymóg odczytu w `plan` i `apply` (O5)
+
+- `Edit action=plan`: każdy plik, który plan zmienia, musi mieć aktualny odczyt narzędziem `Read` w tej sesji albo zgodną sumę kontrolną. Sumy podaje `known` (`{ścieżka: początek sha256}`, ścieżki względne liczone od katalogu roboczego) albo `expect_sha256` dla planu jednego pliku. Pliki zakresu bez dopasowania nie wymagają odczytu.
+- Brak odczytu wielu plików jest jednym błędem: `ERR not_read: Plików bez aktualnego odczytu w tej sesji: N w /katalog/: a.ts, b.ts.`; plan nie powstaje.
+- Plan zapisuje sumę każdego zmienianego pliku z chwili podglądu (`sources`). `Edit action=apply` sprawdza te sumy przed zapisem, więc wykonanie zawsze ma zgodną sumę kontrolną albo kończy się odmową (`ERR plan_stale` albo `ERR stale`).
+- Wyliczanie planu oddaje sterowanie co 25 plików; zatrzymanie zadania kończy je wynikiem `ERR stopped: Zatrzymano przed zapisem; pliki bez zmian.`
+
+### 9.2 Kontrola składni Pythona bez startu interpretera
+
+Kontrola składni plików `.py`, `.pyi` i komórek notebooka idzie do trwałego procesu usługowego sesji `files-python-check` (`context.processes` rdzenia; plik `pycheck.ts`). Proces startuje przy pierwszej kontroli, kończy się po `PYTHON_IDLE_S` sekundach bezczynności i przy zamknięciu wykonawcy. Brak procesu, brak odpowiedzi w 5 s albo błąd inny niż składniowy dają zwykłe uruchomienie `python3` — wynik kontroli jest taki sam w obu drogach.
+
+### 9.3 Kontrola kompletności i treść poboczna
+
+- `NotebookEdit replace` (także z `find`): definicja, która znika ze zmienianej komórki, a jest używana w innych komórkach, daje wiersz `POZOSTAŁE UŻYCIA nazw usuniętych definicji: nazwa — komórki N` w wyniku i w podglądzie planu.
+- Cel `key` w YAML i TOML: zakres wartości nie obejmuje komentarza kończącego wiersz; znak `#` w napisie nie jest komentarzem. Dotyczy `Edit` z `target` bez `old_string` oraz `Write` z `target`.
+- `NotebookEdit action=read`: pierwszy wiersz nie powtarza ścieżki z wywołania (`komórek 3 etag=…`).
+- Plik ze znacznikiem BOM przechodzi pełną kontrolę po zapisie z wycofaniem: znacznik przywraca warstwa `native/safety`.
+
+### 9.4 Macierz scenariuszy psucia treści pobocznej
+
+Plik `tests/sidecontent.test.ts` sprawdza dla każdego trybu, że alarm powstaje przed zapisem (plik znak w znak, brak operacji w dzienniku sesji), także przy `dry_run=true`.
+
+| Narzędzie | Tryby objęte testem |
+|---|---|
+| `Edit` | `old_string` przez granicę funkcji, `regex`, `line_range`, `insert_after`, `insert_before` z `at_line`, `target` z treścią połykającą sąsiada, seria `edits`, `occurrence`, `replace_all` z celem, `in_lines`, pusty `old_string` na istniejącym pliku, `undo` po późniejszej zmianie, `plan` wielu plików, kontrola kompletności w `plan` i `apply` |
+| `Write` | `content_from`, `dry_run`, wsad `files`, `append`, `prepend`, `create`, `target` |
+| `NotebookEdit` | `replace`, `replace` z `find`, `clear_outputs`, `insert`, `copy`, `move`, rozbieżne `cell_id` i `index`, `delete`, `ops`, zamiana w wielu komórkach, `normalize` |
+
+### 9.5 Ograniczenia pozostawione świadomie
+
+- `mode_octal` ustawia prawa po transakcji, poza dziennikiem operacji: `FileEdit` warstwy `native/safety` nie przyjmuje praw pliku.
+- Nowa treść zaczynająca się znacznikiem BOM w pliku bez znacznika jest zapisywana bez kontroli po zapisie (błąd składni jest odrzucany przed zapisem).
+- Wsad `files` narzędzia `Write` jest jednokrokowy (transakcja bez planu) — do decyzji Operatora.
+- Czas `Edit` wyznaczają kroki warstwy `native/safety` i rdzenia (migawka, dziennik, zapis atomowy, numer operacji); w `native/files/write` nie ma kroku do skrócenia bez utraty ochrony.

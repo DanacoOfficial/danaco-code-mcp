@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program Files
 
 | | |
@@ -7,7 +6,7 @@
 | **Katalog** | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files` (eksport `tools` z `index.ts`) |
 | **Licencja** | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/LICENSE` |
 | **Rola** | odczyt plików i wyszukiwanie: treść tekstu, obrazu, PDF i notebooka, lista plików, przeszukiwanie treści, metadane ścieżek |
-| **Obszar sesji** | `$DANACO_SESSION/native/files/` (stan odczytów `read-state.json`, pełna treść odczytu wielu celów `read-work-N.txt`, obrazy stron PDF `pdf-work-N-pK.png`) |
+| **Obszar sesji** | `$DANACO_SESSION/native/files/` (stan odczytów `read-state.json`, pełna treść odczytu wielu celów `read-work-N.txt`, obrazy stron PDF `pdf-work-N-pK.png`); proces usługowy `files-python-check` (stan w `$DANACO_SESSION/native/services/`) |
 | **Podkatalogi programu** | `write` (`Write`, `Edit`, `NotebookEdit`) i `delete` (`Delete`) — manifesty szczegółowe i pliki licencji w tych katalogach |
 | **Opis parametrów i ulepszeń** | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/README.md` |
 
@@ -49,7 +48,14 @@ Narzędzia tego katalogu nie mają poleceń: każde wykonuje jedną operację, a
 | `path_style` domyślnie `absolute` (`SearchFile`) | domyślnie `factored` | wspólny katalog wypisany raz |
 | `respect_gitignore` domyślnie `false` (`SearchFile`) | domyślnie `true` w repozytorium git | pliki ignorowane nie zajmują wyniku |
 | `adaptive` domyślnie `false` (`SearchContent`) | bez wartości: liczniki przed treścią, gdy treść przekracza limit znaków | wynik rozstrzygający mieści się w limicie |
+| `fields` z dowolnym `format` | `fields` włącza postać `json` | wybór pól dotyczy danych strukturalnych |
+| obraz ponad limit skalowany programem zewnętrznym (`Read`) | sam opis z wymiarami (PNG, GIF, BMP, JPEG, WebP) | brak gwarantowanego programu skalującego; pełny plik pozostaje pod ścieżką |
+| `exclude` bez negacji | wzorzec z `!` przywraca wpis (składnia gitignore) | zgodność ze składnią opisaną w parametrze |
 
 ## Ustawienia Operatora
 
 Zmienne `DANACO_TOOLS_FILES_<NAZWA>`; wykaz z wartościami domyślnymi zawiera `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/README.md`, sekcja „Ustawienia Operatora”.
+
+## Zgodność z MCP po przeglądzie
+
+Każdy parametr MCP narzędzi `Read`, `SearchFile`, `SearchContent` i `Stat` z `native/docs/parity.md` ma odpowiednik w schemacie natywnym; jedyne usunięcia to `save_to` oraz własny `max_chars` narzędzia `Read` (tabela wyżej). Parametry dodane: `Read` — `section`, `key`, `cell`, `targets`; `SearchFile` — `patterns`, `query`; `SearchContent` — `patterns`, `scope`, `include_hidden`. Zmiany po przeglądzie i ograniczenia pozostawione świadomie opisuje `README.md`, sekcja 9.

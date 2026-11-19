@@ -6,7 +6,7 @@ import { ToolError, defineCommandTool } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
 import { openSafety, unifiedDiff } from "../../safety/index.ts";
 import type { UndoSelector } from "../../safety/index.ts";
-import { DIFF, DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY, changedRange, checkFresh, commit, diffSample, loadFile, okLine, outcomeResult, readWriteSettings, requireWrite, stringList, validateMode, withMark } from "./common.ts";
+import { DIFF, DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY, changedRange, checkFresh, commit, diffSample, loadFile, okLine, outcomeResult, readWriteSettings, requireWrite, stringList, validateMode, contentFor } from "./common.ts";
 import type { CommitResult, LoadedFile, WriteSettings } from "./common.ts";
 import { changedNames, computeChange, leftoverReferences, stepNotes } from "./compute.ts";
 import type { FileComputation } from "./compute.ts";
@@ -107,7 +107,7 @@ async function runEdit(input: Record<string, unknown>, context: ToolContext): Pr
   if (!preview) await requireWrite(context, [file.path], settings);
   const result = await commit(context, {
     summary: "zmiana " + String(change.step.replaced) + " fragmentów",
-    edits: [{ path: file.path, content: withMark(file, change.after), target: change.target }],
+    edits: [{ path: file.path, content: contentFor(file, change.after), target: change.target }],
     before: new Map([[file.path, file.exists ? file.text : null]]),
     intended: stringList(input["intended"]),
     validate: validateMode(input, settings),
@@ -140,13 +140,15 @@ const edit = defineCommandTool({
       run: runEdit,
     },
     plan: {
-      description: "podgląd zamiany masowej albo zmiany wielu plików, zwraca plan_id",
+      description: "podgląd zamiany masowej albo zmiany wielu plików, zwraca plan_id; każdy zmieniany plik wymaga wcześniejszego odczytu albo zgodnej sumy",
       sideEffects: "read",
       properties: {
         ...EDIT_PROPERTIES,
         files: { type: "array", items: { type: "string", minLength: 1 }, minItems: 1, maxItems: 500, description: "Pliki objęte zmianą. Domyślnie brak." },
         glob: { type: "string", minLength: 1, description: "Wzorzec nazw plików objętych zmianą (na przykład src/**/*.ts), względem path. Domyślnie brak." },
         path: { type: "string", minLength: 1, description: "Katalog, względem którego rozwijany jest glob. Domyślnie katalog roboczy." },
+        expect_sha256: EXPECT_SHA,
+        known: { type: "object", description: "Sumy kontrolne zmienianych plików {ścieżka: początek sha256, 8–64 znaki}; zgodna suma zastępuje odczyt pliku narzędziem Read. Domyślnie brak." },
       },
       run: planEdit,
     },
