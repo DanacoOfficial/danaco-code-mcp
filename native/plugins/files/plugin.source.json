@@ -1,5 +1,5 @@
 {
   "title": "Pliki",
-  "description": "Odczyt, zapis, edycja, metadane i usuwanie plików oraz edycja notatników, z podglądem zmiany i możliwością cofnięcia.",
+  "description": "Praca na plikach projektu: Read czyta treść i jej fragmenty, Stat podaje metadane, Write zapisuje całą treść, Edit zmienia fragment, NotebookEdit komórki notatnika, a Delete usuwa do kosza sesji. Każda zmiana ma alarm przed naruszeniem treści poza celem, samoczynne wycofanie po nowym błędzie składni i cofanie narzędziem Undo.",
   "version": "1.1.0"
 }

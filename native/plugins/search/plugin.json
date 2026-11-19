@@ -10,12 +10,12 @@
     "programs",
     "web"
   ],
-  "description": "Wyszukiwanie plików po nazwie, treści wyrażeniem regularnym, symboli kodu, programów katalogu oraz informacji w sieci.",
+  "description": "Wyszukiwanie dobierane według przedmiotu pytania: SearchFile znajduje pliki po nazwie, SearchContent tekst w treści plików, SearchCode definicje symboli kodu, SearchPrograms programy katalogu, a SearchWeb informacje w sieci. Narzędzia niczego nie zmieniają w plikach; SearchWeb wykonuje żądanie sieciowe.",
   "license": "LICENSE",
   "tools": [
     {
       "name": "SearchCode",
-      "short": "",
+      "short": "Wyszukuje definicje symboli kodu po nazwie albo jej fragmencie: funkcje, klasy, metody, typy, zmienne i stałe, i zwraca rodzaj, nazwę oraz plik z numerem wiersza, na żądanie z sygnaturą i liczbą odwołań. Użyj, gdy pytanie brzmi „gdzie jest zdefiniowane”; każde wystąpienie tekstu znajduje SearchContent, pliki po nazwie SearchFile, a odwołania i typy z serwera języka podaje Lsp.",
       "program": "lsp",
       "path": "tools/SearchCode",
       "side_effects": "read",
@@ -24,7 +24,7 @@
     },
     {
       "name": "SearchContent",
-      "short": "",
+      "short": "Przeszukuje treść plików wyrażeniem regularnym albo tekstem dosłownym i zwraca pliki z trafieniami, wiersze z kontekstem albo liczniki; potrafi ograniczyć trafienia do kodu, komentarzy albo napisów i podać obejmującą funkcję. Użyj, gdy szukasz miejsc wystąpienia tekstu w wielu plikach; pliki po nazwie znajduje SearchFile, definicję symbolu SearchCode, a treść znanego pliku czyta Read.",
       "program": "files",
       "path": "tools/SearchContent",
       "side_effects": "read",
@@ -33,7 +33,7 @@
     },
     {
       "name": "SearchFile",
-      "short": "",
+      "short": "Wyszukuje pliki i katalogi po nazwie: wzorcem glob albo zapytaniem rozmytym, z filtrem czasu i typu, i zwraca listę ścieżek, drzewo, liczniki albo rozmiary katalogów. Użyj, gdy nie znasz ścieżki pliku albo chcesz poznać układ katalogu; treść plików przeszukuje SearchContent, definicje funkcji i klas znajduje SearchCode, a metadane znanych ścieżek podaje Stat.",
       "program": "files",
       "path": "tools/SearchFile",
       "side_effects": "read",
@@ -42,7 +42,7 @@
     },
     {
       "name": "SearchPrograms",
-      "short": "",
+      "short": "Wyszukuje programy i skille katalogu programów według słów kluczowych zadania po polsku albo angielsku i zwraca nazwy z kategorią oraz jednowierszowym przeznaczeniem. Użyj, gdy zadanie wymaga programu spoza narzędzi sesji, a jego nazwa nie jest znana; pełny wykaz kategorii zwraca ProgramsCatalog, kartę programu ProgramsDescribe, a uruchomienie wykonuje ProgramsRun.",
       "program": "programs",
       "path": "tools/SearchPrograms",
       "side_effects": "read",
@@ -51,7 +51,7 @@
     },
     {
       "name": "SearchWeb",
-      "short": "",
+      "short": "Wyszukuje informacje w sieci i zwraca listę wyników: tytuł, adres i fragment, na żądanie z treścią pierwszych stron. Użyj, gdy potrzebne są aktualne informacje spoza repozytorium, a adres strony nie jest znany; stronę o znanym adresie pobiera Fetch, pliki projektu przeszukują SearchFile i SearchContent, a programy katalogu SearchPrograms.",
       "program": "web",
       "path": "tools/SearchWeb",
       "side_effects": "network",
@@ -64,31 +64,31 @@
       "name": "search-code",
       "tool": "SearchCode",
       "path": "tools/SearchCode/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Wyszukiwanie definicji symboli kodu po nazwie albo jej fragmencie: funkcje, klasy, metody, interfejsy, typy, zmienne i stałe, z dopasowaniem podciągu, przedrostka, dokładnym, wyrażeniem regularnym albo rozmytym, opcjonalnie z sygnaturą i liczbą odwołań. Używaj, gdy pada „gdzie jest zdefiniowana funkcja”, „znajdź klasę”, „w którym pliku jest ten typ”, „jakie symbole pasują do nazwy”, „ile razy jest używana ta funkcja”."
     },
     {
       "name": "search-content",
       "tool": "SearchContent",
       "path": "tools/SearchContent/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Przeszukiwanie treści plików wyrażeniem regularnym albo tekstem dosłownym: pliki z trafieniami, wiersze z kontekstem, liczniki według pliku, katalogu i rozszerzenia, kilka wzorców naraz, zawężenie do kodu, komentarzy albo napisów, nazwa obejmującej funkcji. Używaj, gdy pada „gdzie jest używane”, „znajdź w kodzie”, „które pliki zawierają”, „ile razy występuje”, „pokaż wystąpienia z kontekstem”, „znajdź TODO”."
     },
     {
       "name": "search-file",
       "tool": "SearchFile",
       "path": "tools/SearchFile/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Wyszukiwanie plików i katalogów po nazwie: wzorzec glob, kilka wzorców naraz albo zapytanie rozmyte z rankingiem, filtr typu, czasu zmiany i głębokości, wykluczenia, widok listy, drzewa, liczników według katalogu i rozszerzenia oraz rozmiarów katalogów. Używaj, gdy pada „znajdź plik”, „gdzie leży plik”, „jakie pliki są w katalogu”, „pokaż strukturę projektu”, „co zmieniono w ostatniej godzinie”, „co zajmuje miejsce”."
     },
     {
       "name": "search-programs",
       "tool": "SearchPrograms",
       "path": "tools/SearchPrograms/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Wyszukiwanie programów i skilli katalogu programów według słów kluczowych zadania, tematu albo nazwy po polsku lub angielsku, z zawężeniem do kategorii i rodzaju pozycji oraz kilkoma zapytaniami naraz. Używaj, gdy pada „jakim programem to zrobić”, „czy mamy narzędzie do”, „znajdź program do konwersji”, „czym zrobić OCR”, „jaki program do transkrypcji”."
     },
     {
       "name": "search-web",
       "tool": "SearchWeb",
       "path": "tools/SearchWeb/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Wyszukiwanie informacji w sieci: lista wyników z tytułem, adresem i fragmentem, kilka zapytań scalanych w jedną listę, zawężenie do domeny, wykluczenie domen, ograniczenie wieku i języka wyników, opcjonalnie treść pierwszych stron dobrana do zapytania. Używaj, gdy pada „wyszukaj w internecie”, „sprawdź w sieci”, „znajdź dokumentację”, „jaka jest aktualna wersja”, „poszukaj informacji o”."
     }
   ],
   "variables": [

@@ -1,6 +1,6 @@
 # Plugin files — Pliki
 
-Odczyt, zapis, edycja, metadane i usuwanie plików oraz edycja notatników, z podglądem zmiany i możliwością cofnięcia.
+Praca na plikach projektu: Read czyta treść i jej fragmenty, Stat podaje metadane, Write zapisuje całą treść, Edit zmienia fragment, NotebookEdit komórki notatnika, a Delete usuwa do kosza sesji. Każda zmiana ma alarm przed naruszeniem treści poza celem, samoczynne wycofanie po nowym błędzie składni i cofanie narzędziem Undo.
 
 | | |
 |---|---|
@@ -14,12 +14,12 @@ Odczyt, zapis, edycja, metadane i usuwanie plików oraz edycja notatników, z po
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `Delete` | `files` | `plan`, `apply`, `restore`, `list` | — |
-| `Edit` | `files` | `edit`, `plan`, `apply` | — |
-| `NotebookEdit` | `files` | `read`, `replace`, `insert`, `delete`, `move`, `copy`, `clear_outputs`, `normalize`, `export`, `ops`, `apply` | — |
-| `Read` | `files` | — | — |
+| `Delete` | `files` | `plan`, `apply`, `restore`, `list` | Usuwa pliki i katalogi do kosza sesji w dwóch krokach: podgląd z wykazem pozycji i odwołań pozostających w innych plikach, potem wykonanie; pokazuje też zawartość kosza i przywraca z niego pozycje. Użyj zamiast polecenia rm w terminalu, gdy plik albo katalog ma zniknąć z możliwością przywrócenia; fragment treści pliku usuwa Edit, a zmianę treści cofa Undo. |
+| `Edit` | `files` | `edit`, `plan`, `apply` | Zmienia fragment istniejącego pliku: zamienia tekst dopasowany odpornie na różnice wcięć, zastępuje zakres wierszy, wstawia tekst przy kotwicy albo zmienia wskazaną funkcję, klucz lub sekcję; zmianę wielu plików i usunięcie elementu prowadzi w dwóch krokach z podglądem. Użyj do każdej poprawki w istniejącym pliku; całą treść zapisuje Write, komórki notatnika NotebookEdit, a zmianę nazwy symbolu z odwołaniami CodeRename. |
+| `NotebookEdit` | `files` | `read`, `replace`, `insert`, `delete`, `move`, `copy`, `clear_outputs`, `normalize`, `export`, `ops`, `apply` | Czyta i zmienia notatnik Jupyter na poziomie komórek: zarys i źródła komórek, zamiana treści, wstawienie, usunięcie, przeniesienie, kopia, czyszczenie wyjść, eksport do skryptu albo Markdown. Użyj do każdej zmiany pliku .ipynb zamiast Edit i Write, ponieważ komórki nietknięte wracają do pliku znak w znak; usunięcia i zmiany wielu komórek mają podgląd przed zapisem, a operacje cofa Undo. |
+| `Read` | `files` | — | Czyta treść pliku tekstowego, obrazu, PDF albo notatnika i zwraca ją z numerami wierszy oraz skrótem sha256; zakres wskazują wiersze, symbol kodu, sekcja Markdown, klucz konfiguracji albo komórka, także dla wielu plików naraz. Użyj, gdy potrzebna jest treść znanego pliku i przed każdą jego zmianą; plik o nieznanej ścieżce znajdzie SearchFile, miejsce w treści SearchContent, a same metadane poda Stat. |
 | `Stat` | `files` | — | Zwraca metadane wielu ścieżek jednym wywołaniem: istnienie, typ, rozmiar, czas zmiany, prawa, skrót sha256, liczbę wierszy i stan git, bez czytania treści do kontekstu. Użyj, aby sprawdzić, czy plik istnieje i jak jest duży przed odczytem albo czy zmienił się od ostatniego odczytu. |
-| `Write` | `files` | — | — |
+| `Write` | `files` | — | Zapisuje całą treść pliku: tworzy nowy plik, nadpisuje istniejący, dopisuje na początku albo na końcu, zastępuje wartość klucza, sekcję albo symbol, a kilka plików zapisuje jedną transakcją. Użyj do nowych plików i do wymiany całej treści; zmianę fragmentu istniejącego pliku wykonuje Edit, a komórki notatnika NotebookEdit. Zapis, który usunąłby elementy pliku, jest wstrzymywany alarmem, a każdą operację cofa Undo. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 
