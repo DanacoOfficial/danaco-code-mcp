@@ -1,0 +1,207 @@
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+import { ToolError } from "../../core/index.ts";
+import type { AssistantTools } from "../shared/checks.ts";
+import { denialReason } from "../shared/profile.ts";
+import type { AssistantId, AssistantProfile, GuardAutonomy, InterventionType } from "../shared/profile.ts";
+import type { WindowAction } from "../shared/window.ts";
+import type { GuardStore, Intervention, InterventionOrigin, RollbackStep } from "./store.ts";
+import { trimHistory } from "./store.ts";
+
+interface ControlMeta {
+  window: AssistantId;
+  intervention_id: string;
+  agreement_id: string | null;
+}
+
+/** Sterowanie sesją główną; podłącza je Code CLI. Żadna metoda nie wstrzymuje agenta głównego do czasu oceny. */
+interface MainControl {
+  /** Wiadomość natychmiastowa: trafia do trwającej tury, a bez niej otwiera następną. */
+  message(text: string, meta: ControlMeta): void | Promise<void>;
+  stopTurn(reason: string, meta: ControlMeta): void | Promise<void>;
+  /** Zatrzymuje zadania w tle agenta głównego. */
+  stopBackground(reason: string, meta: ControlMeta): void | Promise<void>;
+}
+
+/** Zamiar interwencji przed nadaniem identyfikatora. */
+interface InterventionPlan {
+  type: InterventionType;
+  agreement_id: string | null;
+  text: string;
+  steps?: RollbackStep[];
+}
+
+interface InterventionMeta {
+  origin: InterventionOrigin;
+  turn: number | null;
+  event_seq: number | null;
+  assessment_id: string | null;
+  work_id: string;
+}
+
+/** Wykonawcy interwencji dostępni w chwili wykonania; brak daje interwencję nieudaną z podaniem przyczyny. */
+interface Actuators {
+  control: MainControl | null;
+  tools: AssistantTools | null;
+  signal: AbortSignal;
+}
+
+interface InterventionDeps {
+  profile: AssistantProfile;
+  store: GuardStore;
+  audit(event: Record<string, unknown>): void;
+  /** Numer ostatniego zdarzenia sesji głównej; `null` bez działającego sterownika. */
+  lastSeq(): number | null;
+  historyKeep: number;
+}
+
+const ORDER: readonly InterventionType[] = ["stop", "rollback", "correction", "escalation"];
+const ROLLBACK_TOOLS: readonly string[] = ["Undo", "GitCheckpoint"];
+const TYPE_LABELS: Record<InterventionType, string> = { correction: "KOREKTA", stop: "ZATRZYMANIE", rollback: "COFNIĘCIE", escalation: "ESKALACJA" };
+
+function ordered(plans: readonly InterventionPlan[]): InterventionPlan[] {
+  return [...plans].sort((left, right) => ORDER.indexOf(left.type) - ORDER.indexOf(right.type));
+}
+
+/** Treść wiadomości dla agenta głównego: rodzaj, nadawca, naruszone ustalenie i nakaz. */
+function controlText(profile: AssistantProfile, item: Intervention): string {
+  const agreement = item.agreement_id === null ? "" : " · naruszone ustalenie " + item.agreement_id;
+  return "[" + TYPE_LABELS[item.type] + " · " + profile.tool + " w imieniu Operatora" + agreement + "]\n" + item.text;
+}
+
+async function rollback(profile: AssistantProfile, item: Intervention, actuators: Actuators): Promise<string> {
+  if (item.steps.length === 0) throw new Error("cofnięcie nie ma kroków");
+  if (actuators.tools === null) throw new Error("narzędzia cofnięcia nie są podłączone");
+  const results: string[] = [];
+  for (const step of item.steps) {
+    const denial = ROLLBACK_TOOLS.includes(step.tool) ? denialReason(profile, step.tool, step.input) : "cofnięcie wykonują wyłącznie " + ROLLBACK_TOOLS.join(" i ");
+    if (denial !== null) throw new Error(denial);
+    const outcome = await actuators.tools.call(step.tool, step.input, actuators.signal);
+    if (outcome.is_error) throw new Error(step.tool + ": " + outcome.text.slice(0, 300));
+    results.push(step.tool + ": " + outcome.text.slice(0, 200));
+  }
+  return results.join("\n");
+}
+
+/** Wykonuje jedną interwencję; wynik tekstowy trafia do dziennika. */
+async function perform(profile: AssistantProfile, item: Intervention, actuators: Actuators): Promise<string> {
+  const meta: ControlMeta = { window: profile.id, intervention_id: item.id, agreement_id: item.agreement_id };
+  if (item.type === "escalation") return "przekazano Operatorowi w oknie";
+  if (item.type === "rollback") return rollback(profile, item, actuators);
+  if (actuators.control === null) throw new Error("sterowanie sesją główną nie jest podłączone");
+  if (item.type === "correction") {
+    await actuators.control.message(controlText(profile, item), meta);
+    return "wiadomość doręczona agentowi głównemu";
+  }
+  await actuators.control.stopTurn(item.text, meta);
+  await actuators.control.stopBackground(item.text, meta);
+  return "zatrzymano turę i zadania w tle";
+}
+
+function pendingActions(profile: AssistantProfile, item: Intervention): WindowAction[] {
+  return [
+    { id: "approve_intervention", label: "Wykonaj", tool: profile.tool, input: { action: "approve", intervention_id: item.id }, fill: [] },
+    { id: "dismiss_intervention", label: "Odrzuć", tool: profile.tool, input: { action: "dismiss", intervention_id: item.id }, fill: ["reason"] },
+  ];
+}
+
+/** Rejestr i wykonanie interwencji jednego asystenta: stan okna, dziennik interwencji, dziennik audytu rdzenia. */
+class Interventions {
+  readonly #deps: InterventionDeps;
+
+  constructor(deps: InterventionDeps) {
+    this.#deps = deps;
+  }
+
+  #record(item: Intervention, workId: string): void {
+    const { store, audit, profile } = this.#deps;
+    store.journal(item);
+    audit({ event: "sub_assist_intervention", assistant: profile.id, id: item.id, type: item.type, agreement: item.agreement_id, origin: item.origin, state: item.state, turn: item.turn, event_seq: item.event_seq, executed_seq: item.executed_seq });
+    if (item.state === "pending") store.event("intervention_pending", workId, item.id, { intervention: item, actions: pendingActions(profile, item) });
+    else store.event(item.state === "dismissed" ? "intervention_resolved" : "intervention", workId, item.id, { intervention: item });
+  }
+
+  #create(plan: InterventionPlan, meta: InterventionMeta): Intervention {
+    const { store, historyKeep } = this.#deps;
+    return store.update((state) => {
+      state.counters.intervention += 1;
+      const item: Intervention = {
+        id: "intervention-" + state.counters.intervention,
+        type: plan.type,
+        agreement_id: plan.agreement_id,
+        text: plan.text,
+        steps: plan.steps ?? [],
+        origin: meta.origin,
+        state: "pending",
+        turn: meta.turn,
+        event_seq: meta.event_seq,
+        executed_seq: null,
+        assessment_id: meta.assessment_id,
+        created_at: store.now(),
+        executed_at: null,
+        result: null,
+      };
+      state.interventions.push(item);
+      trimHistory(state, historyKeep);
+      return item;
+    });
+  }
+
+  #close(id: string, patch: Pick<Intervention, "state" | "result">): Intervention {
+    const { store, lastSeq } = this.#deps;
+    return store.update((state) => {
+      const item = state.interventions.find((entry) => entry.id === id);
+      if (item === undefined) throw new ToolError("not_found", "Nie ma interwencji " + id + ".", "Wykaz zwraca polecenie interventions.");
+      Object.assign(item, patch, { executed_at: store.now(), executed_seq: lastSeq() });
+      return item;
+    });
+  }
+
+  async #execute(item: Intervention, actuators: Actuators, workId: string): Promise<Intervention> {
+    let closed: Intervention;
+    try {
+      closed = this.#close(item.id, { state: "done", result: await perform(this.#deps.profile, item, actuators) });
+    } catch (error) {
+      closed = this.#close(item.id, { state: "failed", result: error instanceof Error ? error.message : String(error) });
+    }
+    this.#record(closed, workId);
+    return closed;
+  }
+
+  /** Przyjmuje interwencje: w trybie samodzielnym wykonuje je od razu, w trybie zgody zostawia do decyzji Operatora. */
+  async submit(plans: readonly InterventionPlan[], meta: InterventionMeta, autonomy: GuardAutonomy, actuators: Actuators): Promise<Intervention[]> {
+    const outcome: Intervention[] = [];
+    for (const plan of ordered(plans)) {
+      const created = this.#create(plan, meta);
+      if (autonomy === "consent" && meta.origin !== "operator") {
+        this.#record(created, meta.work_id);
+        outcome.push(created);
+      } else outcome.push(await this.#execute(created, actuators, meta.work_id));
+    }
+    return outcome;
+  }
+
+  #pending(id: string): Intervention {
+    const item = this.#deps.store.read().interventions.find((entry) => entry.id === id);
+    if (item === undefined) throw new ToolError("not_found", "Nie ma interwencji " + id + ".", "Wykaz zwraca polecenie interventions.");
+    if (item.state !== "pending") throw new ToolError("invalid_state", "Interwencja " + id + " nie czeka na decyzję Operatora.");
+    return item;
+  }
+
+  /** Zgoda Operatora: wykonuje interwencję oczekującą. */
+  approve(id: string, actuators: Actuators, workId: string): Promise<Intervention> {
+    return this.#execute(this.#pending(id), actuators, workId);
+  }
+
+  /** Odmowa Operatora: zamyka interwencję oczekującą bez wykonania. */
+  dismiss(id: string, reason: string, workId: string): Intervention {
+    const closed = this.#close(this.#pending(id).id, { state: "dismissed", result: reason === "" ? "odrzucona przez Operatora" : "odrzucona przez Operatora: " + reason });
+    this.#record(closed, workId);
+    return closed;
+  }
+}
+
+export { ORDER, ROLLBACK_TOOLS, TYPE_LABELS, Interventions, controlText, pendingActions };
+export type { ControlMeta, MainControl, InterventionPlan, InterventionMeta, Actuators, InterventionDeps };
