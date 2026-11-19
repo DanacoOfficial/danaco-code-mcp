@@ -80,6 +80,37 @@
       "title": "GitLog: pięć ostatnich rewizji",
       "mcp": { "tool": "GitLog", "arguments": { "repo": "{repo}", "max_count": 5 } },
       "native": { "tool": "GitLog", "arguments": { "repo": "{repo}", "max_count": 5 } }
+    },
+    {
+      "id": "status-default",
+      "title": "Status: pulpit sesji bez argumentów",
+      "mcp": { "tool": "Status", "arguments": {} },
+      "native": { "tool": "Status", "arguments": {} }
+    },
+    {
+      "id": "task-list",
+      "title": "TaskList: lista zadań sesji",
+      "mcp": { "tool": "TaskList", "arguments": {} },
+      "native": { "tool": "TaskList", "arguments": {} }
+    },
+    {
+      "id": "report-render",
+      "title": "Report: złożenie raportu sesji",
+      "mcp": { "tool": "Report", "arguments": { "action": "render" } },
+      "native": { "tool": "Report", "arguments": { "action": "render" } }
+    },
+    {
+      "id": "cron-list",
+      "title": "CronList: wykaz zadań terminowych",
+      "mcp": { "tool": "CronList", "arguments": {} },
+      "native": { "tool": "CronList", "arguments": {} }
+    },
+    {
+      "id": "powershell-echo",
+      "title": "PowerShell: polecenie milisekundowe",
+      "repeat": 3,
+      "mcp": { "tool": "PowerShell", "arguments": { "command": "Write-Output bench" } },
+      "native": { "tool": "PowerShell", "arguments": { "command": "Write-Output bench" } }
     }
   ]
 }

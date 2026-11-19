@@ -24,8 +24,16 @@ const stopReasons = new Map<string, string>();
 /** Numery unieważnienia nadane w tym procesie; chronią zmianę przed nadpisaniem przez trwającą turę. */
 const generations = new Map<string, number>();
 
+/** Sygnały zatrzymania tur prowadzonych w zadaniu innego narzędzia; zatrzymanie agenta nie kończy wtedy całego zadania. */
+const turnControllers = new Map<string, AbortController>();
+
 function agentKey(store: AgentStore, number: number): string {
   return store.directory(number);
+}
+
+/** Nadaje najbliższej turze agenta własny sygnał zatrzymania, niezależny od zadania, w którym tura biegnie. */
+function armOwnStop(store: AgentStore, number: number): void {
+  turnControllers.set(agentKey(store, number), new AbortController());
 }
 
 /** Unieważnia wiadomości czekające w kolejce agenta: podnosi `generation` wpisu. */
@@ -59,8 +67,12 @@ function queueSettled(store: AgentStore, number: number): Promise<void> {
 /** Zatrzymuje bieżącą turę agenta prowadzoną w tym procesie; zwraca, czy wysłano sygnał. */
 function stopCurrentTurn(runtime: AgentsRuntime, record: AgentRecord, reason: string): boolean {
   if (record.state !== "working" || record.currentWork === null || record.host !== process.pid) return false;
-  stopReasons.set(agentKey(runtime.store, record.number), reason);
-  return runtime.context.work.stop(record.currentWork, reason).stopping;
+  const key = agentKey(runtime.store, record.number);
+  stopReasons.set(key, reason);
+  const own = turnControllers.get(key);
+  if (own === undefined) return runtime.context.work.stop(record.currentWork, reason).stopping;
+  own.abort();
+  return true;
 }
 
 function textBlock(block: Record<string, unknown>, limit: number): string | null {
@@ -154,6 +166,7 @@ function agentEnvironment(runtime: AgentsRuntime, record: AgentRecord): EnvSourc
   const env: EnvSource = {
     DANACO_SUBAGENT: "1",
     DANACO_AGENT_NUMBER: String(record.number),
+    DANACO_TOOLS_AGENTS_NUMBER: String(record.number),
     DANACO_AGENT_TYPE: record.type,
     DANACO_AGENT_WRITE_SCOPE: record.writeScope.join(":"),
   };
@@ -221,8 +234,10 @@ async function runTurn(runtime: AgentsRuntime, number: number, prompt: string): 
   tracker.save({ state: "working", endedAt: null, error: "", currentWork: context.call.id, works: initial.works.includes(context.call.id) ? initial.works : [...initial.works, context.call.id], host: process.pid, runs: initial.runs + 1 });
   store.appendMessage(number, context.clock.now(), prompt);
   let verdict: TurnVerdict;
+  const own = turnControllers.get(key);
   try {
     const outcome = await context.spawn({
+      ...(own === undefined ? {} : { signal: own.signal }),
       argv: agentArguments(settings, tracker.record),
       cwd: tracker.record.directory,
       env: agentEnvironment(runtime, tracker.record),
@@ -238,6 +253,7 @@ async function runTurn(runtime: AgentsRuntime, number: number, prompt: string): 
     verdict = { state: context.signal.aborted ? "stopped" : "failed", error: failure instanceof Error ? failure.message : String(failure), text: "" };
   }
   stopReasons.delete(key);
+  turnControllers.delete(key);
   const turns = tracker.resultEvent === null ? 0 : Number(tracker.resultEvent["num_turns"] ?? 1);
   store.writeResult(number, verdict.text !== "" || verdict.state === "finished" ? verdict.text : partialResult(store, number));
   tracker.save({ state: verdict.state, error: verdict.error, endedAt: context.clock.now(), currentWork: null, turns: tracker.record.turns + (Number.isFinite(turns) ? turns : 1) });
@@ -245,5 +261,5 @@ async function runTurn(runtime: AgentsRuntime, number: number, prompt: string): 
   return tracker.record;
 }
 
-export { costCeiling, enqueueTurn, invalidateQueued, queueSettled, runTurn, stepDescription, stopCurrentTurn, turnRefusal };
+export { armOwnStop, costCeiling, enqueueTurn, invalidateQueued, queueSettled, runTurn, stepDescription, stopCurrentTurn, turnRefusal };
 export type { AgentsRuntime };

@@ -73,6 +73,8 @@ interface SpawnRequest {
   stdin?: string;
   timeoutMs?: number;
   captureChars?: number;
+  /** Dodatkowy sygnał zatrzymania samego procesu; zadanie trwa dalej, a wynik ma `stopped: true`. */
+  signal?: AbortSignal;
   onLine?: (stream: "stdout" | "stderr", line: string) => void;
 }
 
@@ -157,6 +159,22 @@ interface ToolContext {
   audit(event: Record<string, unknown>): void;
   spawn(request: SpawnRequest): Promise<SpawnOutcome>;
   service<T>(name: string): T;
+}
+
+/**
+ * Interfejs zależny od wywołania: `context.service` zwraca wynik `bind` dla kontekstu narzędzia,
+ * które o niego prosi. Pozwala integratorowi podłączyć interfejs programu wymagający kontekstu.
+ */
+class ContextualService<T> {
+  readonly bind: (context: ToolContext) => T;
+
+  constructor(bind: (context: ToolContext) => T) {
+    this.bind = bind;
+  }
+}
+
+function contextual<T>(bind: (context: ToolContext) => T): ContextualService<T> {
+  return new ContextualService(bind);
 }
 
 interface CommandInfo {
@@ -400,7 +418,7 @@ function selectedCommand(tool: ToolDefinition, input: Record<string, unknown>): 
   return typeof chosen === "string" ? chosen : tool.commands.fallback;
 }
 
-export { ToolError, errorText, validateInput, issuesText, defineTool, defineCommandTool, selectedCommand };
+export { ToolError, ContextualService, contextual, errorText, validateInput, issuesText, defineTool, defineCommandTool, selectedCommand };
 export type {
   JsonSchemaType,
   JsonSchemaProperty,

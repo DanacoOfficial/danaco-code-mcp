@@ -8,7 +8,7 @@
 | **Rola** | nawigacja po kodzie: definicje, odwołania, diagnostyka, wyszukiwanie symboli; pula serwerów języka i indeks symboli sesji |
 | **Obszar sesji** | `$DANACO_SESSION/native/lsp/index/` (indeks symboli każdego przeszukanego korzenia) |
 | **Interfejs dla innych programów** | `native/lsp/api.ts` — `LspApi` pod nazwą usługi `lsp` (`references`, `rename`, `diagnostics`, `definitions`, `shutdown`) |
-| **Podkatalog innego autora** | `native/lsp/code` (`CodeRename`, `CodeProfile`) — własny manifest i własny plik licencji |
+| **Podkatalogi programu** | `native/lsp/code` (`CodeRename`, `CodeProfile`) — manifest szczegółowy i plik licencji w tym katalogu |
 
 ## Narzędzia
 
@@ -16,6 +16,21 @@
 |---|---|---|---|---|
 | `Lsp` | `Lsp` | `definition`, `references`, `hover`, `document_symbols`, `workspace_symbols`, `diagnostics`, `rename`, `implementations`, `type_definition`, `call_hierarchy`, `code_actions`, `servers` | `LICENSE` | zbudowane |
 | `SearchCode` | `SearchCode` | — | `LICENSE` | zbudowane |
+| `CodeRename` | brak (nowe) | `plan`, `apply` | `code/LICENSE` | zbudowane |
+| `CodeProfile` | brak (nowe) | `show`, `refresh` | `code/LICENSE` | zbudowane |
+
+Tabela obejmuje cały program. Polecenia i parametry narzędzi `CodeRename` i `CodeProfile` opisuje manifest szczegółowy `code/PROGRAM.md`.
+
+## Interfejsy między programami
+
+Łączy je `native/index.ts` (adaptery w `native/services.ts`).
+
+| Interfejs | Kierunek | Zakres |
+|---|---|---|
+| `lsp` | udostępniany (`api` z `index.ts`) | `rename` i `diagnostics` dla `CodeRename` (odwołania z serwera języka, kontrola po zapisie); `diagnostics` dla `Write`, `Edit`, `NotebookEdit` (porównanie diagnostyki przed zapisem i po zapisie, limit 5 s); `references`, `definitions` |
+| `files` | pobierany przez `code` | wykaz plików projektu dla `CodeProfile` |
+
+Adapter zwraca `null` (zmiana nazwy) albo pusty wykaz (diagnostyka), gdy plik obsługuje wyłącznie analiza lokalna; narzędzie wywołujące stosuje wtedy własną analizę tekstową i kontrolę składni.
 
 ## Polecenia narzędzia `Lsp`
 

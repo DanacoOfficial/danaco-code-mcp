@@ -9,8 +9,9 @@ import type { JsonSchemaObject, ToolContext, ToolResult } from "../core/index.ts
 import { optionalService, requirePermission, runtimeOf, turnResult } from "./common.ts";
 import type { TasksService } from "./common.ts";
 import { money, oneLine, taskPrompt } from "./report.ts";
+import { expectHandback } from "./review/handback.ts";
 import type { AgentRecord } from "./store.ts";
-import { enqueueTurn, runTurn } from "./turn.ts";
+import { armOwnStop, enqueueTurn, runTurn } from "./turn.ts";
 import type { AgentsRuntime } from "./turn.ts";
 import { MAX_SCOPE_DIRS, normalizeScope, prepareWorkspace, scopeCollision } from "./workspace.ts";
 
@@ -165,6 +166,17 @@ async function assignTasks(context: ToolContext, record: AgentRecord): Promise<s
   }
 }
 
+/** Rejestruje schemat wyniku dla AgentHandback; schemat odrzucony przez rejestr daje notę, a wynik sprawdza wtedy sama tura. */
+function registerHandback(context: ToolContext, record: AgentRecord): string {
+  if (record.resultSchema === null) return "";
+  try {
+    expectHandback(context, record.number, record.resultSchema);
+    return "";
+  } catch (failure) {
+    return "zwrot wyniku przez AgentHandback niedostępny: " + oneLine(failure instanceof Error ? failure.message : String(failure), 120);
+  }
+}
+
 /** Uruchomiony agent: wpis, noty przygotowania i obietnica końca pierwszej tury. */
 interface LaunchedAgent {
   record: AgentRecord;
@@ -176,19 +188,20 @@ interface LaunchedAgent {
  * Waliduje wejście, rezerwuje numer i zakres zapisu, przygotowuje miejsce pracy i ustawia pierwszą
  * turę agenta w zadaniu bieżącego wywołania. Kontrola limitów i rezerwacja są jednym krokiem synchronicznym.
  */
-async function launchAgent(context: ToolContext, input: StartInput): Promise<LaunchedAgent> {
+async function launchAgent(context: ToolContext, input: StartInput, ownStop = false): Promise<LaunchedAgent> {
   const runtime = runtimeOf(context);
   const parameters = readParameters(input, runtime);
   await requirePermission(context, "exec", input, parameters.directory);
   checkLimits(runtime, parameters);
   const number = runtime.store.allocate();
+  if (ownStop) armOwnStop(runtime.store, number);
   let record = newRecord(runtime, number, parameters);
   runtime.store.save(record);
   try {
     const workspace = await prepareWorkspace(context, runtime.store, number, parameters.directory, parameters.worktree, parameters.worktreeExplicit);
     record = { ...record, directory: workspace.directory, branch: workspace.branch, baseCommit: workspace.baseCommit };
     runtime.store.save(record);
-    const notes = [workspace.note, await assignTasks(context, record)].filter((note) => note !== "");
+    const notes = [workspace.note, await assignTasks(context, record), registerHandback(context, record)].filter((note) => note !== "");
     context.emit("#" + String(number) + " " + record.type + (record.model === "" ? "" : " " + record.model) + (record.branch === "" ? "" : " worktree=" + record.directory));
     return { record, note: notes.join("; "), turn: enqueueTurn(runtime.store, number, () => runTurn(runtime, number, taskPrompt(record))) };
   } catch (failure) {

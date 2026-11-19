@@ -42,7 +42,7 @@ function collectChanges(input: Raw): UpdateChange[] {
 
 function evidenceMatches(item: EvidenceItem, criterion: Exclude<DoneWhen, string>): boolean {
   if ("command" in criterion) return item.command === criterion.command;
-  return item.id === criterion.evidence || item.claim === criterion.evidence;
+  return item.id === criterion.evidence || item.name === criterion.evidence || item.claim === criterion.evidence;
 }
 
 function evidenceGap(items: readonly EvidenceItem[], criterion: Exclude<DoneWhen, string>): string | null {

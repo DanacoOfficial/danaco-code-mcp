@@ -8,6 +8,7 @@ import { cleanId } from "./model.ts";
 import type { Status } from "./model.ts";
 import { applyUpdate } from "./mutations.ts";
 import type { UpdateFields } from "./mutations.ts";
+import { isOverdue } from "./render.ts";
 import { limitsOf, openStore } from "./runtime.ts";
 import type { StoreHost } from "./store.ts";
 
@@ -28,6 +29,8 @@ interface TasksService {
   get(taskId: string): Record<string, unknown> | null;
   list(): Record<string, unknown>[];
   ready(): string[];
+  /** Numery zadań otwartych po terminie. */
+  overdue(): string[];
   rev(): number;
   update(taskId: string, patch: TaskPatch): { rev: number; unblocked: string[] };
 }
@@ -47,6 +50,11 @@ function createTasksService(host: StoreHost): TasksService {
     ready() {
       const state = store().read();
       return Object.values(state.tasks).filter((task) => isReady(task, state.tasks)).map((task) => task.id);
+    },
+    overdue() {
+      const state = store().read();
+      const now = host.clock.now();
+      return Object.values(state.tasks).filter((task) => isOverdue(task, now)).map((task) => task.id);
     },
     rev: () => store().read().rev,
     update(taskId, patch) {

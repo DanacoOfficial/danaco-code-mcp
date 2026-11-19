@@ -8,7 +8,7 @@
 | **Licencja** | `native/session/LICENSE` |
 | **Rola** | pulpit sesji (`Status`) i raport z wykonanych prac (`Report`) |
 | **Obszar sesji** | `$DANACO_SESSION/native/session/` (`status.json`, `report/items.jsonl`, `report/meta.json`, `report/report.<md|html|json>`) |
-| **Podkatalog innego autora** | `native/session/operator` (`SessionCost`, `SessionAudit`, `SessionPolicy`) — własny manifest i licencja |
+| **Podkatalogi programu** | `native/session/operator` (`SessionCost`, `SessionAudit`, `SessionPolicy`) — manifest szczegółowy i plik licencji w tym katalogu |
 
 ## Narzędzia
 
@@ -16,6 +16,22 @@
 |---|---|---|---|---|
 | `Report` | `Report` (`danaco_report`) | `render`, `add`, `show`, `stats`, `config`, `activity`, `export` | `LICENSE` | zbudowane |
 | `Status` | `Status` (`danaco_status`) | — | `LICENSE` | zbudowane |
+| `SessionCost` | brak (nowe; rozszerza koszt z `AgentList` na całą sesję) | `summary`, `breakdown`, `budget`, `timeline`, `export` | `operator/LICENSE` | zbudowane |
+| `SessionAudit` | brak (nowe; rozszerza `stats` i `activity` narzędzia `Report`) | `verify`, `extract`, `denials`, `anomalies`, `stats`, `anchor`, `export` | `operator/LICENSE` | zbudowane |
+| `SessionPolicy` | brak (nowe) | `check`, `batch`, `paths`, `rules` | `operator/LICENSE` | zbudowane |
+
+Tabela obejmuje cały program. Polecenia i parametry narzędzi `SessionCost`, `SessionAudit` i `SessionPolicy` opisuje manifest szczegółowy `operator/PROGRAM.md`.
+
+## Interfejsy między programami
+
+Łączy je `native/index.ts` (adaptery w `native/services.ts`).
+
+| Interfejs | Kierunek | Zakres |
+|---|---|---|
+| `cost` | udostępniany (`sessionBudget` z `operator/index.ts`) | sekcja `budget` narzędzia `Status` |
+| `tasks`, `agents`, `verify`, `git` | pobierane | sekcje `tasks` i `agents` pulpitu; dowody i rewizje raportu |
+| `tools` | pobierany przez `operator` | skutek uboczny i naruszenia schematu z rejestru narzędzi dla `SessionPolicy` |
+| `usage`, `hooks`, `permissions` | pobierane przez `operator`, dostarcza Code CLI | księga zużycia modeli, podgląd reguł hooków, podgląd bramki uprawnień; bez nich narzędzia podają ocenę częściową |
 
 ## Polecenia narzędzia `Report`
 

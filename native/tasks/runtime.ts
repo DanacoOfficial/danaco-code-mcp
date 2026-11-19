@@ -13,6 +13,8 @@ import type { StoreHost } from "./store.ts";
 /** Interfejsy usług `verify` i `agents` w zakresie potrzebnym programowi `tasks`. */
 interface EvidenceItem {
   id: string;
+  /** Nazwa dowodu, do której odwołuje się `done_when {evidence}`. */
+  name?: string;
   claim: string;
   passed: boolean;
   fresh: boolean;

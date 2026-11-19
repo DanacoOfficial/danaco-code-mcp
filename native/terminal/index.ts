@@ -9,6 +9,7 @@ import { powershell } from "./powershell.ts";
 const tools: readonly ToolDefinition[] = [bash, powershell] as readonly ToolDefinition[];
 
 export { tools, bash, powershell };
+export { reviewCommand } from "./guard.ts";
 export { listSessions, sessionsService, sessionCwd, stateDirectory } from "./session.ts";
 export type { SessionInfo, SessionEntry, Dialect } from "./session.ts";
 export { readTerminalSettings } from "./settings.ts";

@@ -5,6 +5,7 @@
 import { ToolError } from "../core/index.ts";
 import type { JsonSchemaProperty, SideEffects, ToolContext, ToolResult } from "../core/index.ts";
 import { agentReport, checkResultSchema } from "./report.ts";
+import { readHandback } from "./review/handback.ts";
 import { readAgentsSettings } from "./settings.ts";
 import { AgentStore } from "./store.ts";
 import type { AgentRecord } from "./store.ts";
@@ -115,7 +116,9 @@ function turnResult(runtime: AgentsRuntime, record: AgentRecord, note = "", summ
   let isError = record.state === "failed";
   if (record.resultSchema !== null && record.state === "finished") {
     const verdict = checkResultSchema(record.resultSchema, resultText);
-    if (verdict.problem === "") data.structured = verdict.value;
+    const returned = readHandback(runtime.context, record.number)?.accepted ?? null;
+    if (returned !== null) data.structured = returned.result;
+    else if (verdict.problem === "") data.structured = verdict.value;
     else {
       isError = true;
       text += "\nwynik niezgodny z result_schema: " + verdict.problem;

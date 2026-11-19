@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ToolError, defineCommandTool } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
@@ -47,12 +47,20 @@ const CREATE_ATTEMPTS = 5;
 const SHOWN_FILES = 20;
 let indexCounter = 0;
 
+/** Kopiuje indeks z czasem modyfikacji oryginału: git porównuje z nim czas pliku, aby wykryć zmianę z tej samej sekundy. */
+function copyIndex(source: string, target: string): void {
+  if (!existsSync(source)) return;
+  copyFileSync(source, target);
+  const stat = statSync(source);
+  utimesSync(target, stat.atime, stat.mtime);
+}
+
 /** Zapisuje stan drzewa roboczego jako obiekt drzewa git przez indeks tymczasowy w katalogu sesji; indeks repozytorium i gałęzie pozostają nietknięte. */
 async function snapshotTree(git: Git, root: string): Promise<Snapshot> {
   const directory = await git.gitDirectory(root);
   indexCounter += 1;
   const indexPath = join(git.context.session.area("git"), "index-" + git.context.call.id + "-" + String(indexCounter));
-  if (existsSync(join(directory, "index"))) copyFileSync(join(directory, "index"), indexPath);
+  copyIndex(join(directory, "index"), indexPath);
   const { paths } = await changedPaths(git, root);
   const skipped = paths.filter((path) => git.isHidden(root, path));
   const env = { GIT_INDEX_FILE: indexPath };

@@ -6,7 +6,7 @@ export { systemClock, isoStamp, formatDuration } from "./clock.ts";
 export type { Clock } from "./clock.ts";
 export { DEFAULTS, readSettings, toolSetting } from "./settings.ts";
 export type { CoreSettings, EnvSource } from "./settings.ts";
-export { ToolError, errorText, validateInput, issuesText, defineTool, defineCommandTool, selectedCommand } from "./contract.ts";
+export { ToolError, ContextualService, contextual, errorText, validateInput, issuesText, defineTool, defineCommandTool, selectedCommand } from "./contract.ts";
 export type * from "./contract.ts";
 export { NATIVE_AREA, SessionStore } from "./session.ts";
 export { LIMIT_PARAMETER, RESULTS_DIRECTORY, shapeResult, resolveLimit, cleanOutput } from "./result.ts";

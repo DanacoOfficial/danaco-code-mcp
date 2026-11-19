@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { AuditLog } from "./audit.ts";
 import { defer, systemClock } from "./clock.ts";
 import type { Clock } from "./clock.ts";
-import { ToolError, errorText } from "./contract.ts";
+import { ContextualService, ToolError, errorText } from "./contract.ts";
 import type { PermissionDecision, PermissionRequest, StopOutcome, ToolContext, ToolDefinition, ToolResult, WorkControl, WorkRecord, WorkState } from "./contract.ts";
 import { statusText, timerText } from "./delivery.ts";
 import type { DeliveryChannel, DeliveryEvent, Receipt, ResultEvent } from "./delivery.ts";
@@ -312,7 +312,7 @@ class Executor {
   #context(entry: Entry): ToolContext {
     const { record, tool } = entry;
     const audit = (event: Record<string, unknown>): void => this.#audit.append({ ...event, tool: tool.name, work: record.id });
-    return {
+    const context: ToolContext = {
       env: this.#options.env,
       clock: this.#clock,
       signal: entry.controller.signal,
@@ -338,9 +338,10 @@ class Executor {
       service: <T>(name: string): T => {
         const found = this.#options.services?.[name];
         if (found === undefined) throw new ToolError("service_missing", "Interfejs " + name + " nie został podłączony.");
-        return found as T;
+        return (found instanceof ContextualService ? found.bind(context) : found) as T;
       },
     };
+    return context;
   }
 
   #control(): WorkControl {

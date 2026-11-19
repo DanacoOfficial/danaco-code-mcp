@@ -7,7 +7,7 @@
 | **Licencja** | `native/tasks/LICENSE` |
 | **Rola** | lista zadań sesji z zależnościami, priorytetami, kryterium ukończenia i tablicą dla Operatora |
 | **Obszar sesji** | `$DANACO_SESSION/native/tasks/` (`store.json`, `tasks.md`, `templates/`) |
-| **Podkatalog innego autora** | `native/tasks/dispatch` (`TaskDispatch`) — własny manifest i licencja |
+| **Podkatalogi programu** | `native/tasks/dispatch` (`TaskDispatch`) — manifest szczegółowy i plik licencji w tym katalogu |
 
 ## Narzędzia
 
@@ -17,6 +17,21 @@
 | `TaskGet` | `TaskGet` (`danaco_task_get`) | — | `LICENSE` | zbudowane |
 | `TaskList` | `TaskList` (`danaco_task_list`) | — | `LICENSE` | zbudowane |
 | `TaskUpdate` | `TaskUpdate` (`danaco_task_update`) | `update`, `plan`, `apply`, `restore` | `LICENSE` | zbudowane |
+| `TaskDispatch` | brak odpowiednika (nowe); łączy `TaskList` (filtr `ready`) z `AgentStart` | `plan`, `run`, `status`, `stop` | `dispatch/LICENSE` | zbudowane |
+
+Tabela obejmuje cały program. Polecenia i parametry narzędzia `TaskDispatch` opisuje manifest szczegółowy `dispatch/PROGRAM.md`.
+
+## Interfejsy między programami
+
+Łączy je `native/index.ts` (adaptery w `native/services.ts`).
+
+| Interfejs | Kierunek | Zakres |
+|---|---|---|
+| `tasks` | udostępniany (`createTasksService` z `api.ts`) | `get` dla `EvidenceVerify`; `ready`, `get`, `update` dla `TaskDispatch`; `update` dla `AgentStart`; `list`, `revision` dla `Status` i `Report` |
+| `verify` | pobierany | dowody zadania w `TaskGet` (`with_evidence`) i przy zamknięciu zadania w `TaskUpdate` |
+| `agents` | pobierany | stan przypisanego agenta w `TaskGet` (`with_work`); uruchamianie agentów w `TaskDispatch` |
+
+Adapter interfejsu `tasks` podaje pole `owner` zadania także jako `assignee`, `done_summary` jako `summary`, koszt z `budget` jako `budget_usd`, a kryterium `done_when` w postaci obiektu jako tekst JSON.
 
 ## Polecenia narzędzia `TaskUpdate`
 
