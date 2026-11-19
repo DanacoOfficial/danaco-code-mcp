@@ -18,6 +18,8 @@ interface Invocation {
   via: string[];
   /** Wejście z potoku, przekierowania albo parametru wejścia. */
   fed: boolean;
+  /** Wejście z potoku albo przekierowania zapisanego w poleceniu (bez wejścia przekazanego przez narzędzie). */
+  stream: boolean;
   /** Argumenty dostarczane przez program nadrzędny (`xargs`, `find -exec`). */
   supplied: boolean;
   /** Kod wbudowany interpretera (`-c`, `-e`, dokument wbudowany). */
@@ -48,6 +50,14 @@ interface AnalysisOptions {
   stdin?: string | boolean;
 }
 
+/** Wejście odziedziczone przez polecenie zagnieżdżone po poleceniu nadrzędnym. */
+interface Inherited {
+  fed: boolean;
+  stream: boolean;
+  input: string | null;
+}
+
+const NOTHING: Inherited = { fed: false, stream: false, input: null };
 const DEPTH_MAX = 6;
 /** Blok PowerShell tworzony z napisu: treści nie da się ocenić przed uruchomieniem. */
 const DYNAMIC_BLOCK = /\[scriptblock\]::Create|\.InvokeScript\s*\(/i;
@@ -160,7 +170,7 @@ class Resolver {
   }
 
   /** Rozbiera tekst polecenia i rozwiązuje jego polecenia proste. */
-  script(text: string, dialect: CommandDialect, via: string[], fragment: string, fed = false, input: string | null = null): void {
+  script(text: string, dialect: CommandDialect, via: string[], fragment: string, inherited: Inherited = NOTHING): void {
     if (via.length > DEPTH_MAX) {
       this.unresolved.push({ reason: "zagnieżdżenie poleceń głębsze niż " + DEPTH_MAX + " poziomów", fragment });
       return;
@@ -168,14 +178,15 @@ class Resolver {
     const line = parseCommandLine(text, dialect);
     this.lines.push(line);
     if (dialect === "powershell" && DYNAMIC_BLOCK.test(line.masked)) this.unresolved.push({ reason: "treść polecenia nieustalona statycznie (blok tworzony z napisu)", fragment });
-    line.units.forEach((unit, unitIndex) => this.#unit(line, unit, unitIndex, via, fed, input));
+    line.units.forEach((unit, unitIndex) => this.#unit(line, unit, unitIndex, via, inherited));
   }
 
-  #unit(line: CommandLine, unit: CommandUnit, unitIndex: number, via: string[], inherited: boolean, input: string | null): void {
+  #unit(line: CommandLine, unit: CommandUnit, unitIndex: number, via: string[], inherited: Inherited): void {
     const words = [...unit.words, ...unit.assignments.map((item) => item.value), ...unit.redirects.flatMap((redirect) => (redirect.target === null ? [] : [redirect.target]))];
     for (const word of words) this.#substitutions(word, line.dialect, via, unit.raw);
-    const fed = unit.fed || inherited || (via.length === 0 && this.options.stdin !== undefined && this.options.stdin !== false);
-    const base: Invocation = { program: "", args: [], unit, unitIndex, line, dialect: line.dialect, via, fed, supplied: false, code: null, input, fragment: unit.raw.trim() };
+    const stream = unit.fed || inherited.stream;
+    const fed = stream || inherited.fed || (via.length === 0 && this.options.stdin !== undefined && this.options.stdin !== false);
+    const base: Invocation = { program: "", args: [], unit, unitIndex, line, dialect: line.dialect, via, fed, stream, supplied: false, code: null, input: inherited.input, fragment: unit.raw.trim() };
     if (line.dialect === "powershell") return this.#power(base);
     if (unit.words.length === 0) this.#assign(unit);
     this.launch(base, unit.words);
@@ -264,7 +275,7 @@ class Resolver {
 
   /** Polecenie zagnieżdżone podane tekstem (`-c`, `eval`, `ssh`). */
   inner(parent: Invocation, text: string, dialect: CommandDialect): void {
-    this.script(text, dialect, [...parent.via, parent.program], parent.fragment, parent.fed, documentBody(parent, this));
+    this.script(text, dialect, [...parent.via, parent.program], parent.fragment, { fed: parent.fed, stream: parent.stream, input: documentBody(parent, this) });
   }
 
   unknown(parent: Invocation, reason: string): void {
@@ -329,9 +340,9 @@ function documentBody(invocation: Invocation, resolver: Resolver): string | null
 
 /** Czy wejście interpretera pochodzi z potoku albo strumienia, którego treści nie widać w poleceniu. */
 function streamFed(invocation: Invocation, operand: Word | undefined): boolean {
-  if (operand !== undefined) return operand.parts.some((part) => part.kind === "process") || (STREAM_OPERAND.test(operand.text) && invocation.fed);
+  if (operand !== undefined) return operand.parts.some((part) => part.kind === "process") || (STREAM_OPERAND.test(operand.text) && invocation.stream);
   const redirected = invocation.unit.redirects.some((redirect) => redirect.operator === "<" || redirect.operator === "<&");
-  return invocation.fed && !redirected;
+  return invocation.stream && !redirected;
 }
 
 const SHELL_VALUED = /^(?:-o|-O|\+o|\+O|--rcfile|--init-file)$/;
