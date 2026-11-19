@@ -6,8 +6,8 @@ import { ToolError, defineCommandTool } from "../../core/index.ts";
 import type { EnvSource, JsonSchemaProperty, ToolContext, ToolDefinition, ToolResult } from "../../core/index.ts";
 import { TOOL, activeCount, arm, cancel, evaluate, headLine, renderBarrier, restore } from "./barrier.ts";
 import type { BarrierDeps, BarrierMode, BarrierRecord } from "./barrier.ts";
-import { AGENTS_SERVICE, EXECUTOR_SERVICE } from "./ports.ts";
-import type { AgentsPort, ExecutorPort } from "./ports.ts";
+import { AGENTS_SERVICE } from "./ports.ts";
+import type { AgentsPort } from "./ports.ts";
 import { RecordStore } from "./store.ts";
 
 type Input = Record<string, unknown>;
@@ -25,7 +25,7 @@ function operatorNumber(env: EnvSource, name: string, fallback: number): number 
 function dependencies(context: ToolContext): BarrierDeps {
   const deps: BarrierDeps = {
     agents: context.service<AgentsPort>(AGENTS_SERVICE),
-    executor: context.service<ExecutorPort>(EXECUTOR_SERVICE),
+    notify: (notice) => context.notify(notice),
     clock: context.clock,
     store: new RecordStore<BarrierRecord>(context.session, AREA, "wait"),
     sessionDir: context.session.dir,
@@ -135,7 +135,7 @@ const BARRIER_ID: JsonSchemaProperty = { type: "string", pattern: "^wait-[0-9]+$
 const agentWait: ToolDefinition = defineCommandTool({
   name: TOOL,
   description:
-    "Rejestruje barierę na zbiorze agentów w tle: warunek (wszyscy, dowolny, N z M) i opcjonalny termin. Wywołanie kończy się od razu; po rozstrzygnięciu warunku jedno zdarzenie ze stanem agentów zostaje doręczone samoczynnie, bez wstrzymywania pracy.",
+    "Rejestruje barierę na zbiorze agentów w tle: warunek (wszyscy, dowolny, N z M) i opcjonalny termin. Wywołanie kończy się od razu; po rozstrzygnięciu warunku jedno zdarzenie ze stanem agentów (spełniony, termin minął albo warunek nieosiągalny) zostaje doręczone samoczynnie pod identyfikatorem wywołania rejestrującego, bez wstrzymywania pracy.",
   sideEffects: "read",
   control: true,
   defaultCommand: "register",

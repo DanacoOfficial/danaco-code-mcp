@@ -25,6 +25,9 @@ const AREA = "agents/workflow";
 const SETTING_PREFIX = "DANACO_TOOLS_AGENTS_WORKFLOW_";
 const STOP_REASON = "zatrzymanie workflow";
 
+/** Pula równoległości rdzenia wspólna z AgentStart i AgentSend; przebieg nie zajmuje limitu wspólnego narzędzi. */
+const POOL = "agent";
+
 /** Kontrolery przebiegów działających w tym procesie; klucz łączy katalog sesji z identyfikatorem workflow. */
 const active = new Map<string, AbortController>();
 
@@ -285,6 +288,7 @@ const agentWorkflow: ToolDefinition = defineCommandTool({
   commands: {
     run: {
       description: "uruchamia drzewo workflow",
+      pool: POOL,
       properties: {
         ...TREE_PROPERTIES,
         name: { type: "string", maxLength: 80, description: "Nazwa workflow do wykazu. Domyślnie brak." },
@@ -293,9 +297,10 @@ const agentWorkflow: ToolDefinition = defineCommandTool({
       },
       run: runCommand,
     },
-    plan: { description: "waliduje drzewo i pokazuje plan bez uruchamiania agentów", sideEffects: "read", properties: TREE_PROPERTIES, run: planCommand },
+    plan: { description: "waliduje drzewo i pokazuje plan bez uruchamiania agentów", sideEffects: "read", control: true, properties: TREE_PROPERTIES, run: planCommand },
     resume: {
       description: "wznawia workflow od węzłów niezakończonych",
+      pool: POOL,
       properties: {
         workflow_id: WORKFLOW_ID,
         rerun: { type: "array", items: { type: "string" }, maxItems: 64, description: "Identyfikatory węzłów zakończonych do ponownego wykonania wraz z poddrzewem. Domyślnie brak." },
@@ -308,13 +313,15 @@ const agentWorkflow: ToolDefinition = defineCommandTool({
     status: {
       description: "zwraca zapisany stan workflow albo wynik jednego węzła",
       sideEffects: "read",
+      control: true,
       properties: { workflow_id: WORKFLOW_ID, node: { type: "string", description: "Identyfikator węzła, którego wynik ma zostać zwrócony. Domyślnie brak (stan całego drzewa)." } },
       required: ["workflow_id"],
       run: statusCommand,
     },
-    list: { description: "wykaz workflow sesji", sideEffects: "read", run: listCommand },
+    list: { description: "wykaz workflow sesji", sideEffects: "read", control: true, run: listCommand },
     stop: {
       description: "zatrzymuje workflow i jego agentów",
+      control: true,
       properties: { workflow_id: WORKFLOW_ID, reason: { type: "string", maxLength: 200, description: "Powód zatrzymania zapisywany w dzienniku. Domyślnie zatrzymanie workflow." } },
       required: ["workflow_id"],
       run: stopCommand,

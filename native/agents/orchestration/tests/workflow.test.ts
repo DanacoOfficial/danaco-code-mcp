@@ -287,6 +287,32 @@ test("polecenie stop zatrzymuje agentów, a resume kończy pozostałe węzły", 
   expect((await call(target, { action: "resume", workflow_id: "wf-1" })).text).toStartWith("ERR nothing_to_resume");
 });
 
+test("status, list, plan i stop są sterujące, a run i resume należą do puli agentów", async () => {
+  const target = bench({ DANACO_TOOLS_CORE_WORK_POOL_LIMIT_AGENT: "1", DANACO_TOOLS_CORE_WORK_PARALLEL: "1" });
+  target.agents.reply = (request) => (request.task === "a" ? null : { result: "wynik " + request.task });
+  const first = target.harness.executor.submit("AgentWorkflow", { shape: "fanout", tasks: ["a"] });
+  await target.agents.started(1);
+  const queued = target.harness.executor.submit("AgentWorkflow", { shape: "fanout", tasks: ["b"] });
+  expect(first.state).toBe("running");
+  expect(queued.state).toBe("queued");
+  expect(target.harness.executor.work(first.id ?? "")).toMatchObject({ pool: "agent", control: false });
+  for (const input of [{ action: "status", workflow_id: "wf-1" }, { action: "list" }, { action: "plan", shape: "fanout", tasks: ["c"] }]) {
+    const receipt = target.harness.executor.submit("AgentWorkflow", input);
+    expect(receipt.state).toBe("running");
+    expect(target.harness.executor.work(receipt.id ?? "")).toMatchObject({ control: true });
+    expect((await target.harness.channel.result(receipt.id)).state).toBe("done");
+  }
+  const stop = target.harness.executor.submit("AgentWorkflow", { action: "stop", workflow_id: "wf-1" });
+  expect(stop.state).toBe("running");
+  expect((await target.harness.channel.result(stop.id)).text).toBe("wf-1: zatrzymywanie; wynik doręczy zadanie work-1");
+  expect((await target.harness.channel.result(first.id)).text).toStartWith("wf-1 stopped");
+  expect((await target.harness.channel.result(queued.id)).state).toBe("done");
+  target.agents.reply = (request) => ({ result: "wynik " + request.task });
+  const resumed = target.harness.executor.submit("AgentWorkflow", { action: "resume", workflow_id: "wf-1" });
+  expect(target.harness.executor.work(resumed.id ?? "")).toMatchObject({ pool: "agent", control: false });
+  await target.harness.channel.result(resumed.id);
+});
+
 test("zatrzymanie zadania w tle zatrzymuje workflow także bez potwierdzenia agenta", async () => {
   const target = bench({ DANACO_TOOLS_CORE_WORK_STOP_GRACE_MS: "20" });
   target.agents.reply = () => null;
