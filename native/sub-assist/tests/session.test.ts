@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ModelReply } from "../index.ts";
-import { PROMPT, fixture, promptReply } from "./helpers.ts";
+import { PROMPT, fixture, plantState, promptReply, writeSealed } from "./helpers.ts";
 import type { Fixture } from "./helpers.ts";
 
 let open: Fixture[] = [];
@@ -65,7 +65,8 @@ describe("trwałość", () => {
     state.proposals.push({ id: "proposal-2", state: "drafting", source: "tura innego procesu", versions: [], created_at: 1, updated_at: 1, error: null, dispatch: null, reject_reason: null, host: process.ppid });
     state.proposals.push({ id: "proposal-3", state: "drafting", source: "proces zakończony", versions: [], created_at: 1, updated_at: 1, error: null, dispatch: null, reject_reason: null, host: 2 ** 22 + 1 });
     state.counters.proposal = 3;
-    writeFileSync(path, JSON.stringify(state));
+    writeSealed(first.sessionDir, "sub-assist/subprom/state.json", JSON.stringify(state));
+    expect(existsSync(path)).toBe(true);
     await first.close(true);
 
     const second = start({ sessionDir: first.sessionDir });
@@ -80,14 +81,24 @@ describe("trwałość", () => {
     expect(second.model.requests[0]?.messages[0]?.content).toContain("treść sprzed restartu");
   });
 
-  test("uszkodzony plik stanu jest zgłaszany, a nie nadpisywany", async () => {
+  test("uszkodzony plik stanu zastany przy starcie procesu jest zgłaszany, a nie nadpisywany", async () => {
     const f = start();
-    await f.operator({ action: "open" });
-    const path = join(f.sessionDir, "native", "sub-assist", "subprom", "state.json");
-    writeFileSync(path, "{nie json");
+    const path = plantState(f.sessionDir, "sub-assist/subprom/state.json", "{nie json");
+    expect(path).toBe(join(f.sessionDir, "native", "sub-assist", "subprom", "state.json"));
     const event = await f.operator({ action: "status" });
     expect(event.text).toStartWith("ERR state_corrupt");
     expect(readFileSync(path, "utf8")).toBe("{nie json");
+  });
+
+  test("uszkodzenie pliku stanu poza uprawnionym kodem jest odrzucane: okno wraca do wersji zapieczętowanej", async () => {
+    const f = start();
+    await f.operator({ action: "open" });
+    const path = join(f.sessionDir, "native", "sub-assist", "subprom", "state.json");
+    const sealed = readFileSync(path, "utf8");
+    writeFileSync(path, "{nie json");
+    const event = await f.operator({ action: "status" });
+    expect(event.text).toStartWith("okno: otwarte");
+    expect(readFileSync(path, "utf8")).toBe(sealed);
   });
 });
 

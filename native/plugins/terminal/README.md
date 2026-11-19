@@ -49,6 +49,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_TERMINAL_DESTRUCTIVE` | reject | `reject` (odrzucenie masowej edycji i usuwania) albo `alarm` (alarm z potwierdzeniem i migawką) | `terminal/README.md` |
 | `DANACO_TOOLS_TERMINAL_ENV_ALLOWED` | DANACO_SESSION,TMPDIR | nazwy dozwolone w parametrze `env`; wartości trafiają do procesu polecenia, a strażnica wyznacza katalogi robocze i katalog sesji wyłącznie ze środowiska sesji | `terminal/README.md` |
 | `DANACO_TOOLS_TERMINAL_ERROR_CONTEXT` | 2 | liczba wierszy otoczenia wiersza błędu | `terminal/README.md` |
+| `DANACO_TOOLS_TERMINAL_ISOLATION` | auto | izolacja procesu polecenia od katalogów stanu Operatora: `auto` (włączona, gdy samosprawdzenie rdzenia ją potwierdziło), `on` (wymagana; bez niej polecenie kończy się `ERR isolation_unavailable`), `off` (wyłączona) | `terminal/README.md` |
 | `DANACO_TOOLS_TERMINAL_MAX_CPU_S` | 0 (brak) | limity zasobów każdego polecenia; parametr agenta może je tylko zmniejszyć | `terminal/README.md` |
 | `DANACO_TOOLS_TERMINAL_MAX_MEM_MB` | 0 (brak) | limity zasobów każdego polecenia; parametr agenta może je tylko zmniejszyć | `terminal/README.md` |
 | `DANACO_TOOLS_TERMINAL_MONITOR_INTERVAL_MIN_S` | 1 | najmniejszy dopuszczalny `min_interval_s` | `terminal/work/README.md` |

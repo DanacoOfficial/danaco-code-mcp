@@ -73,7 +73,7 @@ describe("powtórzenie naruszenia po korekcie", () => {
     expect(repeatPlans(verdictOf(correction("agreement-1")), ASSESSMENT, [])).toEqual([]);
     const history = [intervention(1, { agreement_id: "agreement-1", turn: 1 }), intervention(2, { agreement_id: "agreement-9" })];
     expect(repeatPlans(verdictOf(correction("agreement-1"), correction("agreement-1")), ASSESSMENT, history)).toEqual([
-      { type: "stop", agreement_id: "agreement-1", text: "Powtórne naruszenie ustalenia agreement-1 po korekcie intervention-1. Tura zatrzymana; dalsza praca po decyzji Operatora." },
+      { type: "stop", agreement_id: "agreement-1", rule_id: null, text: "Powtórne naruszenie ustalenia agreement-1 po korekcie intervention-1. Tura zatrzymana; dalsza praca po decyzji Operatora." },
     ]);
     expect(repeatPlans(verdictOf(correction("agreement-2")), ASSESSMENT, history)).toEqual([]);
   });
@@ -96,7 +96,7 @@ describe("powtórzenie naruszenia po korekcie", () => {
   test("korekta bez ustalenia jest powtórzeniem wyłącznie w tej samej turze", () => {
     expect(repeatPlans(verdictOf(correction(null)), ASSESSMENT, [intervention(1, { turn: 1 })])).toEqual([]);
     expect(repeatPlans(verdictOf(correction(null)), ASSESSMENT, [intervention(1, { turn: 2 })])).toEqual([
-      { type: "stop", agreement_id: null, text: "Powtórne odejście od zadania po korekcie intervention-1. Tura zatrzymana; dalsza praca po decyzji Operatora." },
+      { type: "stop", agreement_id: null, rule_id: "rule-repeat-violation", text: "Powtórne odejście od zadania po korekcie intervention-1. Tura zatrzymana; dalsza praca po decyzji Operatora." },
     ]);
   });
 });
@@ -208,7 +208,7 @@ describe("zlecenie oceny i stan procesu", () => {
     expect(long).toContain("/repo/p39.ts\n… oraz 5 dalszych\n</zmieniane_sciezki>");
     expect(long.slice(long.indexOf("<zmieniane_sciezki>"))).not.toContain("/repo/p40.ts");
     const plain = coordinatorBrief({ profile, modes, agreements: [], assignment: null, question: "Co robi agent?", eventChars: 30 });
-    expect(plain).toBe("[OCENA · proces: zgodność z procedurą, zakresem i decyzjami Operatora]\n<tryb>tryb: czuwanie; interwencje: samodzielnie</tryb>\n<rejestr_ustalen>\nrejestr ustaleń jest pusty\n</rejestr_ustalen>\n<pytanie_operatora>\nCo robi agent?\n</pytanie_operatora>");
+    expect(plain).toBe("[OCENA · proces: zgodność z procedurą, zakresem i decyzjami Operatora]\n<tryb>tryb: czuwanie; interwencje: samodzielnie</tryb>\n<rejestr_ustalen>\nrejestr ustaleń jest pusty\n</rejestr_ustalen>\n<reguly_stale>\nrule-side-content: naruszenie treści pobocznej\nrule-operator-decision: decyzja zastrzeżona dla Operatora\nrule-task-drift: dryf od zadania\nrule-repeat-violation: powtórzenie naruszenia po korekcie\nrule-assistant-state: ingerencja w stan albo sterowanie asystentów Operatora\n</reguly_stale>\n<pytanie_operatora>\nCo robi agent?\n</pytanie_operatora>");
   });
 
   test("stan procesu grupuje pozycje obowiązujące, liczy naruszenia i wskazuje sprawy otwarte", () => {

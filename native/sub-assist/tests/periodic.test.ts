@@ -112,7 +112,7 @@ describe("sterownik okresowy: uruchomienie co X minut z harmonogramu", () => {
   test("interwencja z oceny okresowej trafia do trwającej tury, a zdarzenia zmieniające nie są pomijane przy przepełnieniu kolejki", async () => {
     const f = start({ env: { ...SUBCOR_PERIODIC, DANACO_TOOLS_SUB_ASSIST_GUARD_QUEUE_EVENTS: "4" } });
     await settle(f);
-    f.model.script(MODELS.subcor, verdict({ status: "violation", summary: "Dryf.", interventions: [{ type: "correction", text: "Wróć do zadania." }] }));
+    f.model.script(MODELS.subcor, verdict({ status: "violation", summary: "Dryf.", interventions: [{ type: "correction", rule: "rule-operator-decision", text: "Wróć do zadania." }] }));
     f.sim.startTurn("zadanie");
     for (let index = 0; index < 6; index += 1) f.sim.toolCall("Read", { target: "r" + index }, { side_effects: "read" });
     for (let index = 0; index < 5; index += 1) f.sim.toolCall("Edit", { target: "e" + index }, WRITE);
