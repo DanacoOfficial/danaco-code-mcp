@@ -1,0 +1,90 @@
+<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
+# Agenci w tle (`native/agents`)
+
+Pięć narzędzi zgodnych z MCP `agents`: `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList`. Agent w tle jest osobnym procesem Danaco Code CLI; nie widzi rozmowy zlecającego. Jedna tura agenta to jeden proces Code CLI prowadzony przez `context.spawn` w zadaniu `work-N` wywołania, które ją rozpoczęło. Pierwsza tura startuje z `--session-id`, każda kolejna z `--resume`, więc agent zachowuje kontekst.
+
+## Narzędzia
+
+| Narzędzie | Skutek | Wynik w kontekście |
+|---|---|---|
+| `AgentStart` | uruchamia agenta; zadanie `work-N` trwa do końca pierwszej tury | raport tury: `#3 finished wykonawca model 4m 12 tur 0.42$`, podsumowanie, `zmiany:`, `testy:`, `pytania:`, `worktree:`, `pełny wynik:` |
+| `AgentSend` | wznawia agenta wiadomością albo ustawia ją w kolejce za bieżącą turą; `interrupt` przerywa bieżący krok | raport tury będącej odpowiedzią agenta, z notą sposobu doręczenia |
+| `AgentStop` | kończy bieżącą turę, unieważnia wiadomości w kolejce | wiersz stanu na agenta, `poza rewizją: N plików (…)`, punkt kontrolny |
+| `AgentResult` | ponowny odczyt: raport, jedna sekcja, pełny tekst, zestawienie zmian | jak wyżej albo wybrana część |
+| `AgentList` | wykaz agentów sesji | wiersz na agenta, wiersz zwiniętych, ostrzeżenie o zakresach, wiersz sum |
+
+Stany agenta: `working`, `finished`, `failed`, `stopped`. Filtr `state` narzędzia `AgentList` przyjmuje także wartości MCP `starting` (jak `working`), `ready` (jak `finished`) i `error` (jak `failed`).
+
+Wskazanie agenta: `number` albo `work_id` (identyfikator zadania z potwierdzenia `AgentStart` lub `AgentSend`, przydatny przed końcem pierwszej tury, gdy numer nie jest jeszcze znany); `numbers` i `all` dla wielu agentów.
+
+## Ulepszenia względem MCP
+
+| Obszar | MCP | Natywnie |
+|---|---|---|
+| koniec tury | zdarzenie `[danaco-agent] #N`, potem wywołanie `AgentResult` | wynik tury jest wynikiem `AgentStart` albo `AgentSend`; zero dodatkowych wywołań |
+| oczekiwanie | `wait_s` w `AgentResult` i `AgentList` | brak; schemat odrzuca `wait_s` |
+| wynik | 40 wierszy i 4000 znaków tekstu | raport strukturalny do kilku wierszy; `section` czyta jedną część, `full` cały tekst |
+| odpowiedź na wiadomość | osobny odczyt | doręczana jako wynik `AgentSend` |
+| wiele agentów | jedno wywołanie na agenta | `numbers` w `AgentSend` i `AgentStop`, `all` w `AgentStop` |
+| korekta w trakcie pracy | wiadomość przy najbliższym kroku | `interrupt=true` przerywa krok i doręcza korektę od razu; bez niego wiadomość idzie zaraz po turze |
+| wynik w schemacie | brak | `result_schema`: kontrola wyniku, naruszenia jako błąd, wartość zgodna w `data.structured` |
+| zadania sesji | brak | `tasks`: przypisanie i status przez usługę `tasks` |
+| zakres zapisu | kontrola przy starcie | kontrola przy starcie i przy wznowieniu; odmowa `scope_conflict` z numerem agenta; kolumna `zapis=` i ostrzeżenie w wykazie |
+| budżet | limit agenta | limit agenta i budżet sesji Operatora; przekroczenie zatrzymuje turę i doręcza wynik częściowy; wykaz podaje sumę i resztę |
+| zatrzymanie | stan agenta | stan, pliki poza rewizją, punkt kontrolny przez usługę `git` |
+| zmiany agenta | brak | `diff=true`: `git diff --stat` względem rewizji wyjściowej i pliki poza rewizją |
+| worktree | osobne drzewo | drzewo w katalogu sesji, gałąź `agent/<sesja>-N`, ścieżka i gałąź w każdym raporcie |
+| wykaz | pełny za każdym razem | agenci zakończeni bez zmian od poprzedniego wykazu zwinięci do jednego wiersza |
+
+Różnica zachowania: rdzeń przekazuje procesowi wejście jednorazowo, więc wiadomość bez `interrupt` trafia do pracującego agenta po zakończeniu bieżącej tury, a nie między krokami tej tury.
+
+## Układ wyniku agenta
+
+Zadanie przekazane agentowi jest poprzedzone zasadami typu, katalogiem roboczym, zakresem zapisu i wymaganiem sekcji `PODSUMOWANIE:`, `ZMIANY:`, `TESTY:`, `PYTANIA:`. Wynik bez nagłówków jest w całości podsumowaniem. Przy `result_schema` agent kończy odpowiedź blokiem JSON w ogrodzeniu.
+
+## Pliki w katalogu sesji
+
+```
+$DANACO_SESSION/native/agents/
+├─ agent-N/record.json      wpis agenta
+├─ agent-N/result.txt       pełny wynik ostatniej tury
+├─ agent-N/steps.log        kroki agenta (numer i opis)
+├─ agent-N/messages.jsonl   zadanie i wiadomości
+├─ agent-N/worktree/        drzewo git agenta (parametr worktree)
+└─ list-seen.json           stan poprzedniego wykazu
+```
+
+Pełny strumień zdarzeń Code CLI zapisuje rdzeń w `$DANACO_SESSION/native/work/work-N.<k>.stdout`.
+
+## Usługi
+
+Udostępniana (`agentsService` z `index.ts`, nazwa `agents`): `list(context)`, `get(context, number)`, `cost(context)`, `start(context, input)` — `start` zwraca numer agenta i obietnicę końca pierwszej tury w zadaniu wywołującego. Moduły podkatalogów `orchestration` i `review` importują te same funkcje bezpośrednio.
+
+Używane, obie opcjonalne (brak daje jednowierszową notę w wyniku):
+
+| Nazwa | Interfejs (`common.ts`) | Zastosowanie |
+|---|---|---|
+| `tasks` | `TasksService.update({ taskId, owner, status })` | parametr `tasks` narzędzia `AgentStart` |
+| `git` | `GitService.checkpoint({ directory, label })` zwraca `{ id }` | punkt kontrolny w `AgentStop` |
+
+## Zmienne Operatora (`DANACO_TOOLS_AGENTS_<NAZWA>`)
+
+| Zmienna | Znaczenie | Domyślnie |
+|---|---|---|
+| `MAX_PARALLEL` | najwyższa liczba pracujących agentów sesji | 5 |
+| `TOTAL_LIMIT` | najwyższa liczba agentów sesji | 1000 |
+| `BUDGET_USD_TOTAL` | budżet wszystkich agentów sesji; 0 wyłącza | 0 |
+| `MAX_TURNS`, `MAX_BUDGET_USD` | górne granice parametrów `max_turns` i `budget_usd` | 1000, 1000 |
+| `TASK_MIN_CHARS`, `TASK_MAX_CHARS`, `MESSAGE_MAX_CHARS` | granice długości zadania i wiadomości | 20, 100000, 50000 |
+| `SUMMARY_CHARS`, `GOAL_LIMIT`, `STEP_LIMIT` | długość podsumowania, celu i opisu kroku | 600, 120, 160 |
+| `WORK_TIME_S` | najdłuższy czas jednej tury | 14400 |
+| `CLI_COMMAND`, `CLI_ARGS` | program Code CLI i jego argumenty stałe (lista albo tablica JSON) | `danaco-code`, `-p --output-format stream-json --verbose` |
+| `CLI_MODEL_FLAG`, `CLI_TURNS_FLAG`, `CLI_EFFORT_FLAG` | flagi modelu, limitu tur i wysiłku; pusta wartość pomija flagę | `--model`, `--max-turns`, pusta |
+| `MODELS`, `DEFAULT_MODEL`, `DEFAULT_TYPE` | dozwolone modele, model i typ domyślny | brak, brak, `ogolny` |
+| `PASS_ENV` | nazwy zmiennych przekazywanych procesowi agenta mimo filtra poświadczeń rdzenia | brak |
+
+Proces agenta dostaje zmienne `DANACO_SUBAGENT=1`, `DANACO_AGENT_NUMBER`, `DANACO_AGENT_TYPE`, `DANACO_AGENT_WRITE_SCOPE`. Wywołanie `AgentStart` w procesie z `DANACO_SUBAGENT=1` jest odrzucane.
+
+## Testy
+
+`cd native && bun test agents/tests` (mock Code CLI w `tests/fixtures/fake-cli.ts`, katalog sesji w `$TMPDIR`), pokrycie: `bun test agents/tests --coverage`.
