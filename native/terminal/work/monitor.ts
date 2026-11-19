@@ -8,7 +8,7 @@ import { PROPERTIES, optionalHost, present, requireHost, settingsOf } from "./co
 import type { Input } from "./common.ts";
 import { WORK_SERVICE } from "./host.ts";
 import type { SubscriptionRequest, SubscriptionView } from "./hub.ts";
-import { compilePattern, readStream } from "./output.ts";
+import { compilePattern, readStream, withoutSessionMeta } from "./output.ts";
 import { WORK_ID, isControl, selectWork, shortDuration, visibleWorks, workFiles } from "./records.ts";
 import type { StreamName, WorkFiles } from "./records.ts";
 import type { WorkSettings } from "./settings.ts";
@@ -30,6 +30,7 @@ function buildRequest(input: Input, context: ToolContext, settings: WorkSettings
     maxLines: Math.min(numberOr(input["max_lines"], settings.monitorLines), settings.monitorLinesMax),
     minIntervalMs: Math.max(numberOr(input["min_interval_s"], settings.monitorIntervalS), settings.monitorIntervalMinS) * 1000,
     silenceMs: numberOr(input["on_silence_s"], 0) * 1000,
+    notify: (notice) => context.notify(notice),
   };
 }
 
@@ -46,7 +47,7 @@ function backlog(request: SubscriptionRequest, records: readonly WorkRecord[], f
     const outputs = files.outputs.get(record.id) ?? [];
     for (const stream of STREAMS.filter((name) => request.stream === "all" || request.stream === name)) {
       const prefix = (request.workId === null ? record.id : "") + (stream === "stderr" ? "!" : "");
-      const text = cleanOutput(readStream(outputs, stream, 0, cap, isFinished(record)).text, { repeats: false });
+      const text = cleanOutput(withoutSessionMeta(readStream(outputs, stream, 0, cap, isFinished(record)).text), { repeats: false });
       for (const line of text.split("\n")) {
         if (line === "" || (request.pattern !== null && !request.pattern.test(line))) continue;
         lines.push(prefix === "" ? line : prefix + " " + line);

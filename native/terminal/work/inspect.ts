@@ -23,11 +23,11 @@ function matchesState(record: WorkRecord, state: unknown): boolean {
   return true;
 }
 
-function foldedLine(rows: readonly WorkRow[], foldS: number): string {
+function foldedLine(rows: readonly WorkRow[]): string {
   const counts = new Map<string, number>();
   for (const row of rows) counts.set(row.state, (counts.get(row.state) ?? 0) + 1);
   const detail = [...counts].map(([state, count]) => state + " " + count).join(", ");
-  return "+" + rows.length + " zakończonych ponad " + Math.round(foldS / 60) + " min (" + detail + ")";
+  return "+" + rows.length + " starszych zakończonych (" + detail + "); wykaz: state=finished";
 }
 
 interface Listing {
@@ -35,8 +35,11 @@ interface Listing {
   folded: WorkRecord[];
 }
 
-/** Dzieli zadania wykazu na pokazywane (czynne, potem zakończone od najnowszego) i zwijane do licznika. */
-function listing(input: Input, context: ToolContext, files: WorkFiles, foldS: number): Listing {
+/**
+ * Dzieli zadania wykazu na pokazywane (czynne, potem zakończone od najnowszego) i zwijane do licznika. Zwijane są
+ * zadania zakończone dawniej niż `listFoldS` oraz nadwyżka ponad `listFinishedMax` ostatnio zakończonych.
+ */
+function listing(input: Input, context: ToolContext, files: WorkFiles, settings: WorkSettings): Listing {
   const verbose = input["verbosity"] === "verbose";
   const now = context.clock.now();
   const wanted = (record: WorkRecord): boolean => record.id !== context.call.id && (verbose || !isControl(record)) && matchesState(record, input["state"]);
@@ -44,7 +47,7 @@ function listing(input: Input, context: ToolContext, files: WorkFiles, foldS: nu
   const active = records.filter((record) => !isFinished(record));
   const finished = records.filter(isFinished).sort((left, right) => (right.endedAt ?? 0) - (left.endedAt ?? 0) || workNumber(right.id) - workNumber(left.id));
   if (verbose || input["state"] === "finished") return { shown: [...active, ...finished], folded: [] };
-  const recent = finished.filter((record) => now - (record.endedAt ?? now) <= foldS * 1000);
+  const recent = finished.filter((record) => now - (record.endedAt ?? now) <= settings.listFoldS * 1000).slice(0, settings.listFinishedMax);
   return { shown: [...active, ...recent], folded: finished.slice(recent.length) };
 }
 
@@ -53,13 +56,13 @@ async function listCommand(input: Input, context: ToolContext): Promise<ToolResu
   const settings = settingsOf(context);
   const host = optionalHost(context);
   const files = workFiles(context);
-  const { shown, folded } = listing(input, context, files, settings.listFoldS);
+  const { shown, folded } = listing(input, context, files, settings);
   const offset = Number.parseInt(String(input["cursor"] ?? "0"), 10) || 0;
   const limit = typeof input["limit"] === "number" ? input["limit"] : settings.listMax;
   const page = shown.slice(offset, offset + limit).map((record) => rowOf(record, files, context, host));
   const lines = page.map(workLine);
   if (host?.paused === true) lines.unshift("PAUSED: start zadań z kolejki wstrzymany");
-  if (folded.length > 0) lines.push(foldedLine(folded.map((record) => rowOf(record, files, context, host)), settings.listFoldS));
+  if (folded.length > 0) lines.push(foldedLine(folded.map((record) => rowOf(record, files, context, host))));
   if (offset + limit < shown.length) lines.push("cursor=" + (offset + limit));
   return present(input, lines.length === 0 ? "brak zadań" : lines.join("\n"), page);
 }
@@ -104,7 +107,7 @@ function selectMany(context: ToolContext, files: WorkFiles, input: Input): WorkR
 
 /** Stan jednego albo wielu zadań: wiersz stanu, postęp i końcowe wiersze wyjścia zadania działającego. */
 async function statusCommand(input: Input, context: ToolContext): Promise<ToolResult> {
-  const files = workFiles(context);
+  const files = workFiles(context, input["work_ids"] === undefined ? input["work_id"] : undefined);
   const states = selectMany(context, files, input).map((record) => statusOf(record, files, context, input));
   return present(input, states.map((state) => state.text).join("\n"), states.length === 1 ? states[0]?.row : states.map((state) => state.row));
 }
@@ -135,7 +138,7 @@ function resultText(record: WorkRecord, context: ToolContext, settings: WorkSett
  */
 async function outputCommand(input: Input, context: ToolContext): Promise<ToolResult> {
   const settings = settingsOf(context);
-  const files = workFiles(context);
+  const files = workFiles(context, input["work_id"]);
   const record = selectWork(context, files, input["work_id"]);
   const outputs = files.outputs.get(record.id) ?? [];
   const complete = isFinished(record);
@@ -159,7 +162,7 @@ async function outputCommand(input: Input, context: ToolContext): Promise<ToolRe
 /** Ponowne doręczenie zapisanego wyniku zadania z innym limitem, trybem albo filtrem, bez uruchamiania. */
 async function resultCommand(input: Input, context: ToolContext): Promise<ToolResult> {
   const settings = settingsOf(context);
-  const record = selectWork(context, workFiles(context), input["work_id"]);
+  const record = selectWork(context, workFiles(context, input["work_id"]), input["work_id"]);
   const shaped = shapeOutput(resultText(record, context, settings), "", shapeOptions(input, settings));
   return present(input, shaped.text === "" ? "(wynik pusty)" : shaped.text, { id: record.id, state: record.state, chars: record.chars, path: record.resultPath }, shaped.keep);
 }

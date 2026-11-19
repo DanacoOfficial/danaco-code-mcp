@@ -35,13 +35,13 @@ Parametr wyboru: `action`; polecenie domyślne: `list`. Parametry wspólne: `ver
 
 | Polecenie | Skutek | Parametry |
 |---|---|---|
-| `list` | wykaz, jeden wiersz na zadanie; zakończone starsze niż 10 minut zwinięte do licznika | `state`, `tool`, `limit`, `cursor` |
-| `status` | wiersz stanu, postęp, końcowe wiersze wyjścia | `work_id`, `work_ids`, `progress_regex` |
+| `list` | wykaz, jeden wiersz na zadanie; pięć ostatnio zakończonych, starsze niż 10 minut i nadwyżka zwinięte do licznika | `state`, `tool`, `limit`, `cursor` |
+| `status` | wiersz stanu z kodem wyjścia albo sygnałem, postęp, końcowe wiersze wyjścia | `work_id`, `work_ids`, `progress_regex` |
 | `output` | nowe wyjście procesów zadania od `cursor`; zadanie bez procesów oddaje zapisany wynik | `work_id`, `cursor`, `output`, `output_filter`, `filter_context`, `dedupe_lines`, `progress_regex` |
 | `result` | ponowne doręczenie zapisanego wyniku z innym limitem, trybem albo filtrem | `work_id`, `output`, `output_filter`, `filter_context`, `dedupe_lines` |
 | `stop` | zatrzymanie jednego zadania, wielu, zadań narzędzia albo wszystkich | `work_id`, `work_ids`, `tool`, `all`, `signal`, `grace_s` |
 | `rerun` | ponowienie wywołania jako nowe zadanie | `work_id` (wymagany) |
-| `purge` | usunięcie zakończonych zadań do kosza sesji w dwóch krokach | `plan_id`, `work_ids`, `tool`, `older_than_s` |
+| `purge` | usunięcie zakończonych zadań do kosza sesji w dwóch krokach; rekordy znikają także z pamięci rdzenia | `plan_id`, `work_ids`, `tool`, `older_than_s` |
 | `sessions` | sesje terminala | — |
 | `timers` | timery długich zadań; zmiana progu i okresu za zgodą Operatora | `tool`, `threshold_s`, `interval_s` |
 | `pause` | wstrzymanie startu zadań z kolejki, opcjonalnie procesów (Operator) | `work_id`, `all` |
@@ -55,6 +55,6 @@ Parametr wyboru: `action`; polecenie domyślne: `subscribe`. Parametry wspólne:
 
 | Polecenie | Skutek | Parametry |
 |---|---|---|
-| `subscribe` | rejestruje subskrypcję wyjścia i wraca od razu | `work_id`, `pattern`, `pattern_stop`, `ignore_case`, `stream`, `max_lines`, `min_interval_s`, `on_silence_s`, `backlog` |
+| `subscribe` | rejestruje subskrypcję wyjścia i wraca od razu; wiersze przychodzą zdarzeniami `notice` z tematem `subscription` | `work_id`, `pattern`, `pattern_stop`, `ignore_case`, `stream`, `max_lines`, `min_interval_s`, `on_silence_s`, `backlog` |
 | `list` | wykaz aktywnych subskrypcji | — |
 | `cancel` | anulowanie subskrypcji | `subscription_id`, `all` |

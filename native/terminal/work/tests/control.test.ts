@@ -222,6 +222,7 @@ test("usuwanie zakończonych zadań: podgląd z planem, wykonanie do kosza sesji
   expect(remaining).toEqual([]);
   expect(existsSync(spawned.resultPath)).toBe(false);
   expect(bench.host.recorded(spawned.id)).toBeUndefined();
+  expect(bench.executor.works().map((record) => record.id)).not.toContain(spawned.id);
   const list = await bench.call("Work", { state: "all" });
   expect(list.text).toStartWith(held + " RUN");
   expect(list.text).not.toContain(spawned.id + " ");
@@ -232,6 +233,20 @@ test("usuwanie zakończonych zadań: podgląd z planem, wykonanie do kosza sesji
   new ChangeStore(host).undo({ kind: "operation", id: operation });
   expect(existsSync(join(workDirectory, spawned.id + ".json"))).toBe(true);
   expect(existsSync(spawned.resultPath)).toBe(true);
+  expect((await bench.call("Work", { action: "status", work_id: spawned.id, verbosity: "quiet" })).text).toStartWith(spawned.id + " DONE TestProbe:spawn");
+  expect((await bench.call("Work", { state: "finished", tool: "TestProbe" })).text).toContain(spawned.id + " DONE");
+});
+
+test("rola Operatora nadana przez rdzeń zastępuje pytanie o zgodę i działa przy sterowaniu wyłączonym", async () => {
+  bench = createBench({ env: { DANACO_TOOLS_TERMINAL_WORK_OPERATOR_CONTROL: "off" } });
+  const receipt = bench.executor.submit("Work", { action: "limits", parallel: 3 }, { role: "operator" });
+  const event = await bench.channel.result(receipt.id ?? "");
+  expect(event.text).toStartWith("równoległość 3 ");
+  expect(bench.executor.settings.parallel).toBe(3);
+  expect(bench.decisions.filter((decision) => decision.target === "operator:limits")).toHaveLength(0);
+  expect(readFileSync(bench.executor.auditPath, "utf8")).toContain('"action":"limits","role":true');
+  expect(() => bench.start("Work", { action: "limits", parallel: 2, role: "operator" })).toThrow(/role/);
+  expect(bench.executor.settings.parallel).toBe(3);
 });
 
 test("plan usunięcia traci ważność po zmianie stanu zadania, a filtr wieku zawęża wybór", async () => {

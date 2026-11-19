@@ -24,6 +24,21 @@ interface TerminalSettings {
   changedFiles: boolean;
   bashProgram: string;
   powershellProgram: string;
+  /** Trwały proces pwsh na sesję terminala; wyłączony oznacza osobny proces na polecenie. */
+  powershellPersistent: boolean;
+  /** Sekundy bezczynności, po których trwały proces pwsh jest kończony; stan zostaje w migawce. Zero wyłącza. */
+  powershellIdleS: number;
+  /** Domyślne doręczanie zdarzenia końcowego polecenia. */
+  notify: NotifyMode;
+  /** Najmniejszy okres zdarzeń stanu, jaki polecenie może ustawić parametrem `timer_interval_s`. */
+  timerIntervalMinS: number;
+}
+
+type NotifyMode = "exit" | "error" | "none";
+const NOTIFY_MODES: readonly NotifyMode[] = ["exit", "error", "none"];
+
+function notifyMode(value: unknown, fallback: NotifyMode): NotifyMode {
+  return NOTIFY_MODES.find((mode) => mode === value) ?? fallback;
 }
 
 const DEFAULT_QUIET_COMMANDS = [
@@ -83,8 +98,12 @@ function readTerminalSettings(env: EnvSource): TerminalSettings {
     changedFiles: enabled(env, "CHANGED_FILES", false),
     bashProgram: text(env, "BASH_PROGRAM", "bash"),
     powershellProgram: text(env, "POWERSHELL_PROGRAM", "pwsh"),
+    powershellPersistent: enabled(env, "POWERSHELL_PERSISTENT", true),
+    powershellIdleS: integer(env, "POWERSHELL_IDLE_S", 900),
+    notify: notifyMode(text(env, "NOTIFY", "exit").toLowerCase(), "exit"),
+    timerIntervalMinS: integer(env, "TIMER_INTERVAL_MIN_S", 10),
   };
 }
 
-export { readTerminalSettings, DEFAULT_QUIET_COMMANDS };
-export type { TerminalSettings, DestructivePolicy };
+export { readTerminalSettings, notifyMode, DEFAULT_QUIET_COMMANDS, NOTIFY_MODES };
+export type { TerminalSettings, DestructivePolicy, NotifyMode };
