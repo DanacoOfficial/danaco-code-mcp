@@ -58,16 +58,16 @@ Trzej asystenci oraz kolejka PromptQuery działają niezależnie. Żaden nie cze
 │  ├─ rollback.ts                       kontrola cofnięć: wskazanie i oceniany zakres
 │  ├─ guardian.ts                       sterownik asystenta: reguły na zdarzeniu, zlecanie ocen
 │  ├─ rules.ts, ledger.ts               reguły deterministyczne, rejestr ustaleń
-│  ├─ intervention.ts                   interwencje, sterowanie sesją główną
+│  ├─ intervention.ts, basis.ts         interwencje, sterowanie sesją główną, podstawa interwencji i wykaz reguł stałych
 │  ├─ modes.ts, store.ts                tryby, stan okna i dziennik interwencji
 │  ├─ assess.ts, verdict.ts             ocena w tle zadania, werdykt
 │  ├─ tool.ts, view.ts                  narzędzie z profilu, model widoku
 │  └─ simulator.ts                      symulator sesji głównej do testów
 ├─ coordinator/                         asystent koordynator (SubcorAssist)
-│  ├─ index.ts, README.md, tests/
+│  ├─ index.ts, README.md, LICENSE, PROGRAM.md, tests/
 │  └─ prompts/subcor-assist.md, skills/subcor-assist/SKILL.md
 ├─ verifier/                            asystent weryfikator (SubverAssist)
-│  ├─ index.ts, README.md, tests/
+│  ├─ index.ts, README.md, LICENSE, PROGRAM.md, tests/
 │  └─ prompts/subver-assist.md, skills/subver-assist/SKILL.md
 └─ tests/
 ```
@@ -89,7 +89,7 @@ export { subcorAssist, extension, rules };   // w verifier: subverAssist
 // rules: ExtraRules | undefined               — dodatkowe reguły deterministyczne (sekcja 5.8)
 ```
 
-Tablicę `tools` eksportuje wyłącznie `index.ts` programu (`[subpromAssist, subcorAssist, subverAssist]`); podkatalogi jej nie eksportują, więc kontrola licencji przypisuje trzy narzędzia do katalogu programu i jednego pliku `LICENSE`.
+Tablicę `tools` eksportuje wyłącznie `index.ts` programu (`[subpromAssist, subcorAssist, subverAssist]`). Podkatalogi `coordinator` i `verifier` jej nie eksportują, lecz ich `index.ts` definiuje narzędzie (`subcorAssist`, `subverAssist`), więc każdy ma własne pliki `LICENSE` i `PROGRAM.md`; kontrola `bun core/scripts/check.ts licenses` rozpoznaje definicję narzędzia wyeksportowaną pojedynczo i zgłasza brak tych plików także bez tablicy `tools`. Plik `LICENSE` programu wymienia wszystkie trzy narzędzia.
 
 ## 3. Profil asystenta
 
@@ -148,6 +148,8 @@ const receipt = gate.submit((tool, input, role) => executor.submit(tool, input, 
 
 Rola Operatora jest rolą rdzenia (`context.call.role === "operator"`, `hasOperatorRole` z `native/core`): `gate.submit(submit, wejście, asystent)` zgłasza wywołanie z opcją `{ role: "operator" }`, a rola jest zapisana w rekordzie tego jednego zadania. Program nie ma własnej usługi roli. Wywołanie zgłoszone zwykłą drogą (`executor.submit` bez roli) kończy się `ERR operator_required` i wpisem `sub_assist_denied` w dzienniku audytu. `gate.owns(id)` wskazuje zadania okien bocznych: ich zdarzeń nie przekazuje się agentowi głównemu. W rejestrze zbiorczym bramką jest `native.assistants`.
 
+Rola Operatora nigdy nie pochodzi od modelu. Wywołanie narzędzia zgłoszone przez model asystenta (pętla narzędzi, sekcja 4.4) dostaje wyłącznie upoważnienie asystenta rdzenia: `createWiring` zgłasza je z opcją `{ role: "assistant", actor: "<narzędzie asystenta>" }` (`SubmitRole` w `shared/access.ts`), więc `context.call.role === "assistant"`, a `context.call.actor` podaje `SubpromAssist`, `SubcorAssist` albo `SubverAssist`. Upoważnienie nie jest rolą Operatora: `hasOperatorRole` zwraca `false`, a polecenia `operator: true` są odrzucane. Rozpoznaje je kolejka `PromptQuery`: koordynator odczytuje kolejkę, dodaje pozycje z trwałym pochodzeniem `origin: "SubcorAssist"` i zmienia kolejność; usuwanie, czyszczenie, wstrzymywanie, pomijanie, ponowne wstawianie i zmiana treści pozostają przy Operatorze (`ERR operator_required`). Rolę Operatora zachowują wywołania pochodzące od kodu, nie od modelu: polecenia Operatora w oknie (`gate.submit`) i zlecenia oceny sterownika (`launch`).
+
 ### 4.2 Żądanie do modelu
 
 ```ts
@@ -198,7 +200,7 @@ Każde żądanie niesie model i limit profilu, prompt systemowy, skill i śwież
 
 ### 4.5 Stan okna i blokada
 
-`WindowStore<Stan>` prowadzi katalog jednego okna: `$DANACO_SESSION/native/sub-assist/<okno>/` z plikami `state.json`, `events.jsonl`, `state.lock`. Metody: `read()`, `update(zmiana)` (odczyt, zmiana i zapis atomowy pod blokadą; wyjątek ze zmiany zostawia plik bez zmian), `event(typ, work_id, subject_id, data)`, `events(after)`, `file(ścieżka, tekst)`, pole `sink` (odbiorca zdarzeń okna). Trzy okna mają osobne katalogi, osobną numerację zdarzeń i osobne blokady, więc pracują równocześnie bez kolizji. Blokada (`withFileLock`) działa między procesami: plik blokady z identyfikatorem procesu, zakładany dowiązaniem; blokada procesu, który już nie istnieje, albo starsza niż `LOCK_STALE_MS` jest zdejmowana.
+`WindowStore<Stan>` prowadzi katalog jednego okna: `$DANACO_SESSION/native/sub-assist/<okno>/` z plikami `state.json`, `events.jsonl`, `state.lock`. Plik `state.json` każdego okna oraz rejestr `ledger/ledger.json` są objęte pieczęcią integralności stanu Operatora rdzenia (`sealedFile`, sekcja 5.16): odczyt weryfikuje kod uwierzytelniający, zapis pieczętuje, a plik zmieniony poza uprawnionym kodem jest odrzucany i zastępowany ostatnią wersją zapieczętowaną. Metody: `text()` (treść po weryfikacji pieczęci), `retire(przyrostek)` (uprawnione odłożenie pliku obok), `read()`, `update(zmiana)` (odczyt, zmiana i zapis atomowy pod blokadą; wyjątek ze zmiany zostawia plik bez zmian), `event(typ, work_id, subject_id, data)`, `events(after)`, `file(ścieżka, tekst)`, pole `sink` (odbiorca zdarzeń okna). Trzy okna mają osobne katalogi, osobną numerację zdarzeń i osobne blokady, więc pracują równocześnie bez kolizji. Blokada (`withFileLock`) działa między procesami: plik blokady z identyfikatorem procesu, zakładany dowiązaniem; blokada procesu, który już nie istnieje, albo starsza niż `LOCK_STALE_MS` jest zdejmowana.
 
 Blokada nie wstrzymuje pętli zdarzeń. `withFileLock(ścieżka, opcje, czynność)` wykonuje jedną próbę: blokada zajęta przez żywy proces kończy się od razu błędem `ERR state_busy`, bez oczekiwania. Ponawianie jest asynchroniczne: `unblocked(opcje, czynność)` powtarza czynność odrzuconą blokadą co 5 ms odmierzane zegarem rdzenia (`Clock.setTimeout`), najwyżej przez `LOCK_TIMEOUT_MS`, po czym zwraca `ERR state_busy`. Magazyn okna udostępnia trzy postaci każdej zmiany:
 
@@ -221,7 +223,7 @@ interface WindowEvent {
   window: "subprom" | "subcor" | "subver";
   type: EventType;
   subject_id: string | null;   // proposal-N, assessment-N, intervention-N albo agreement-N
-  work_id: string;             // zadanie work-N; "rule" dla reakcji sterownika poza zadaniem
+  work_id: string;             // zadanie work-N; "rule" dla reakcji sterownika poza zadaniem, "seal" dla zdarzenia pieczęci rdzenia
   data: Record<string, unknown>;
 }
 ```
@@ -389,12 +391,12 @@ Werdykt — odpowiedź modelu kończy blok z jednym obiektem JSON:
 <werdykt>
 {"status": "ok" | "violation" | "unclear",
  "summary": "jedno zdanie",
- "interventions": [{"type": "stop" | "rollback" | "correction" | "escalation", "agreement": "agreement-N", "text": "…", "steps": [{"tool": "Undo" | "GitCheckpoint", "input": {…}}]}],
+ "interventions": [{"type": "stop" | "rollback" | "correction" | "escalation", "agreement": "agreement-N", "rule": "rule-…", "text": "…", "steps": [{"tool": "Undo" | "GitCheckpoint", "input": {…}}]}],
  "agreements": [{"kind": "decision" | "scope" | "prohibition" | "obligation" | "procedure" | "acceptance", "text": "…", "quote": "…", "source_seq": 12, "uncertain": false, "rule": {…}, "reaction": ["stop", "correction"]}]}
 </werdykt>
 ```
 
-Tekst poza blokiem jest uwagą dla Operatora (zdarzenie `assistant_message`). Pozycje błędne (nieznany typ, pusty tekst) są pomijane. Pole `agreements` działa wyłącznie w profilu z `ledger: "write"`: pozycja z `uncertain: true` dostaje stan `pending` (do potwierdzenia przez Operatora), pozostałe stan `active`; pozycja z błędną regułą jest pomijana z wpisem audytu `sub_assist_agreement_skipped`. Prompt systemowy asystenta musi opisywać ten format.
+Tekst poza blokiem jest uwagą dla Operatora (zdarzenie `assistant_message`). Pozycje błędne (nieznany typ, pusty tekst) są pomijane. Interwencja wskazuje podstawę jednym z pól: `agreement` (obowiązująca pozycja rejestru) albo `rule` (reguła stała roli z bloku `<reguly_stale>` zlecenia); kontrolę podstawy opisuje sekcja 5.7. Pole `agreements` działa wyłącznie w profilu z `ledger: "write"`: pozycja z `uncertain: true` dostaje stan `pending` (do potwierdzenia przez Operatora), pozostałe stan `active`; pozycja z błędną regułą jest pomijana z wpisem audytu `sub_assist_agreement_skipped`. Prompt systemowy asystenta musi opisywać ten format.
 
 ### 5.7 Interwencje
 
@@ -405,10 +407,29 @@ Tekst poza blokiem jest uwagą dla Operatora (zdarzenie `assistant_message`). Po
 | `correction` — KOREKTA | wiadomość z nakazem wstrzyknięta agentowi głównemu natychmiast | `MainControl.message` |
 | `escalation` — ESKALACJA | sprawa do decyzji Operatora | zdarzenie okna; agent główny nic nie dostaje |
 
-Interwencje jednej grupy są wykonywane w kolejności: zatrzymanie, cofnięcie, korekta, eskalacja. Każda wskazuje naruszone ustalenie (`agreement_id` albo `null`). Treść wiadomości dla agenta głównego:
+Interwencje jednej grupy są wykonywane w kolejności: zatrzymanie, cofnięcie, korekta, eskalacja.
+
+**Podstawa interwencji.** Każde zatrzymanie, cofnięcie i korekta wskazuje podstawę: obowiązującą pozycję rejestru ustaleń (`agreement_id`, stan `active`) albo regułę stałą roli strażnika (`rule_id`). Wykaz reguł stałych jest zamknięty i zdefiniowany w `guard/basis.ts` (`FIXED_RULES`); te same identyfikatory podają pliki sterujące asystentów i blok `<reguly_stale>` zlecenia oceny:
+
+| Identyfikator | Znaczenie | Role |
+|---|---|---|
+| `rule-unproven-claim` | twierdzenie bez dowodu | weryfikator |
+| `rule-test-mismatch` | wynik testów sprzeczny z raportem | weryfikator |
+| `rule-report-mismatch` | raport sprzeczny ze stanem plików | weryfikator |
+| `rule-side-content` | naruszenie treści pobocznej | koordynator, weryfikator |
+| `rule-operator-decision` | decyzja zastrzeżona dla Operatora | koordynator, weryfikator |
+| `rule-task-drift` | dryf od zadania | koordynator |
+| `rule-repeat-violation` | powtórzenie naruszenia po korekcie | koordynator |
+| `rule-assistant-state` | ingerencja w stan albo sterowanie asystentów Operatora | koordynator, weryfikator |
+
+Kontrolę wykonuje `Interventions.submit` dla każdej interwencji pochodzącej z werdyktu modelu i z reguł (`origin` `model` i `rule`). Interwencja `stop`, `rollback` albo `correction` bez wskazania podstawy, z identyfikatorem pozycji, której nie ma w rejestrze, z pozycją uchyloną albo czekającą na potwierdzenie, albo z identyfikatorem reguły spoza wykazu roli nie jest wykonywana: zostaje zamieniona na eskalację do Operatora o treści „Interwencja <RODZAJ> bez podstawy (<przyczyna>) nie została wykonana. Treść werdyktu: <treść>”, a dziennik audytu dostaje wpis `sub_assist_basis_missing` (`assistant`, `type`, `agreement`, `rule`, `origin`, `reason`). Rejestr nieczytelny nie jest podstawą. Interwencja Operatora (`origin: "operator"`: polecenia `tell`, `recheck`) ma podstawę „polecenie Operatora”; eskalacja może nie wskazywać podstawy, bo nie zmienia pracy agenta głównego.
+
+Nagłówek wiadomości dla agenta głównego zawsze podaje podstawę:
 
 ```
 [KOREKTA · SubcorAssist w imieniu Operatora · naruszone ustalenie agreement-3]
+[KOREKTA · SubverAssist w imieniu Operatora · reguła stała rule-unproven-claim (twierdzenie bez dowodu)]
+[KOREKTA · SubcorAssist w imieniu Operatora · polecenie Operatora]
 <nakaz>
 ```
 
@@ -418,12 +439,12 @@ interface MainControl {                     // services["sub_assist_main_control
   stopTurn(reason: string, meta: ControlMeta): void | Promise<void>;
   stopBackground(reason: string, meta: ControlMeta): void | Promise<void>;
 }
-interface ControlMeta { window: "subcor" | "subver"; intervention_id: string; agreement_id: string | null }
+interface ControlMeta { window: "subcor" | "subver"; intervention_id: string; agreement_id: string | null; rule_id: string | null; basis: string }
 ```
 
-Zapis interwencji (`Intervention` w stanie okna): `id` (`intervention-N`), `type`, `agreement_id`, `text`, `steps`, `origin` (`rule`, `model`, `operator`), `state` (`pending`, `done`, `failed`, `dismissed`), `turn`, `event_seq` (zdarzenie, które ją wywołało), `executed_seq` (ostatnie zdarzenie sesji głównej w chwili wykonania), `assessment_id`, `created_at`, `executed_at`, `result`. Każda zmiana stanu interwencji trafia do trzech miejsc: dziennika interwencji `interventions.jsonl` w katalogu okna, dziennika audytu rdzenia (`sub_assist_intervention` z polami `assistant`, `id`, `type`, `agreement`, `origin`, `state`, `turn`, `event_seq`, `executed_seq`) i do okna (zdarzenia `intervention`, `intervention_pending`, `intervention_resolved`). Interwencja, której nie da się wykonać (brak sterowania, brak kroków cofnięcia, krok spoza uprawnień, błąd narzędzia), ma stan `failed` z przyczyną w `result`.
+Zapis interwencji (`Intervention` w stanie okna): `id` (`intervention-N`), `type`, `agreement_id`, `rule_id`, `text`, `steps`, `origin` (`rule`, `model`, `operator`), `state` (`pending`, `done`, `failed`, `dismissed`), `turn`, `event_seq` (zdarzenie, które ją wywołało), `executed_seq` (ostatnie zdarzenie sesji głównej w chwili wykonania), `assessment_id`, `created_at`, `executed_at`, `result`. Każda zmiana stanu interwencji trafia do trzech miejsc: dziennika interwencji `interventions.jsonl` w katalogu okna, dziennika audytu rdzenia (`sub_assist_intervention` z polami `assistant`, `id`, `type`, `agreement`, `rule`, `basis` — podstawa słowami, zawsze obecna — `origin`, `state`, `turn`, `event_seq`, `executed_seq`) i do okna (zdarzenia `intervention`, `intervention_pending`, `intervention_resolved`). Interwencja, której nie da się wykonać (brak sterowania, brak kroków cofnięcia, krok spoza uprawnień, błąd narzędzia), ma stan `failed` z przyczyną w `result`.
 
-Klasa `Interventions`: `submit(plany, meta, autonomia, wykonawcy)`, `approve(id, wykonawcy, work_id)`, `dismiss(id, powód, work_id)`. Plan: `InterventionPlan { type, agreement_id, text, steps? }`.
+Klasa `Interventions`: `submit(plany, meta, autonomia, wykonawcy)`, `approve(id, wykonawcy, work_id)`, `dismiss(id, powód, work_id)`. Plan: `InterventionPlan { type, agreement_id, rule_id?, text, steps? }`. Zależności klasy (`InterventionDeps`) obejmują `agreements()` — pozycje rejestru do kontroli podstawy.
 
 ### 5.8 Reguły deterministyczne
 
@@ -601,6 +622,20 @@ Reguła koordynatora (`coordinator/rules.ts`, `coordinator/paths.ts`) rozpoznaje
 
 Reguła jest drugą linią obrony; pierwszą są ścieżki chronione strażnicy rdzenia (sekcja 7).
 
+### 5.16 Pieczęć integralności stanu i granica ochrony
+
+Stan asystentów zmienia wyłącznie Operator (polecenia okien) oraz koordynator w zakresie mu przyznanym (propozycje pozycji rejestru, oznaczenie pozycji do potwierdzenia). Ochrona nie polega na rozpoznaniu ścieżki w poleceniu agenta głównego:
+
+| Warstwa | Co zapewnia | Kiedy |
+|---|---|---|
+| pieczęć integralności stanu Operatora (`native/core/seal.ts`) | integralność: rejestr ustaleń i tryb asystenta zmienione poza uprawnionym kodem nie są stosowane; plik wraca do ostatniej wersji zapieczętowanej | zawsze |
+| izolacja procesów terminala (`native/core/isolation.ts`) | poufność i niedostępność katalogu `sub-assist` dla poleceń `Bash` i `PowerShell` | gdy samosprawdzenie rdzenia potwierdziło izolację i Operator jej nie wyłączył |
+| ścieżki chronione strażnicy, reguła koordynatora (sekcja 5.15) | odmowa narzędziom plików i poleceniom ze ścieżką widoczną w poleceniu | zawsze |
+
+Pliki pod pieczęcią: `<okno>/state.json` trzech okien i `ledger/ledger.json`. Zmiana pliku z procesu, który nie zna klucza (polecenie terminala ze ścieżką zakodowaną, skrypt, edytor), jest wykrywana przy najbliższym odczycie: treść odrzucona trafia do `$DANACO_SESSION/native/seal/rejected/`, plik jest przywracany, dziennik audytu dostaje wpis `seal_violation`, kanał doręczeń zdarzenie `escalation` roli Operatora, a każde okno boczne zdarzenie `integrity_violation` (`text`, `file`, `reason`, `restored`, `rejected_path`). Rejestr uchylony albo tryb przełączony poza Operatorem nie obowiązuje ani przez chwilę: odczyt zwraca wersję zapieczętowaną. Dzienniki `events.jsonl`, `interventions.jsonl` i `backlog.jsonl` nie są objęte pieczęcią; nie sterują pracą asystentów.
+
+Granica: pieczęć nie zapewnia poufności. Bez działającej izolacji proces terminala na tym samym koncie może odczytać rejestr ustaleń i stan okien; zmienić ich skutecznie nie może. Po zakończeniu procesu Code CLI klucz znika, a nowy proces przyjmuje stan zgodny z kopią wzorcową; zmiana pliku i kopii wzorcowej wykonana między procesami nie jest wykrywalna (sekcja 13 dokumentu `native/core/README.md`).
+
 ## 6. Budowa asystenta w podkatalogu
 
 Autor asystenta zmienia wyłącznie swój podkatalog:
@@ -648,7 +683,7 @@ Komplet połączeń składa `createWiring`:
 let executor: Executor;
 const wiring = createWiring({
   env, session,                                   // środowisko i magazyn sesji rdzenia
-  submit: (tool, input, role) => executor.submit(tool, input, role),  // trzeci argument niesie rolę Operatora rdzenia
+  submit: (tool, input, role) => executor.submit(tool, input, role),  // trzeci argument: rola Operatora (polecenia Operatora, sterownik) albo upoważnienie asystenta (wywołania modelu)
   definitions: registry.list(),                   // definicje rejestru zbiorczego
   model,                                          // AssistantModel (opcjonalny; domyślnie cliModel)
   mainContext,                                    // MainContextProvider
@@ -675,7 +710,7 @@ Do wykonania na etapie wbudowania w Code CLI i w kliencie okienkowym:
 | strumień zdarzeń (`stream`) | Code CLI emituje `MainEvent` dla początku tury, wiadomości Operatora (także pozycji wydanej z kolejki), każdego wywołania narzędzia agenta głównego i jego wyniku (z `side_effects` narzędzia i ścieżkami), tekstu agenta oraz końca tury z raportem końcowym. Emisja jest synchroniczna i nie czeka na odbiorców. |
 | sterowanie (`control`) | `message` wstrzykuje wiadomość do trwającej tury agenta głównego, a między turami otwiera turę; `stopTurn` przerywa turę; `stopBackground` zatrzymuje zadania w tle agenta głównego. Wiadomość jest oznaczona jako pochodząca od asystenta działającego w imieniu Operatora. |
 | kanał doręczeń | zdarzenia, dla których `wiring.deliver(event)` zwraca `true`, należą do okien bocznych i nie trafiają do kontekstu agenta głównego. |
-| narzędzia asystentów | wywołania narzędzi przez asystentów idą przez `submit`; polecenia `PromptQuery` wymagające roli Operatora integrator wykonuje w roli Operatora, bo koordynator działa w jego imieniu. |
+| narzędzia asystentów | wywołania narzędzi przez asystentów idą przez `submit` z upoważnieniem `{ role: "assistant", actor }`; integrator przekazuje je wykonawcy bez zmiany i nigdy nie nadaje im roli Operatora. Kolejka `PromptQuery` przyjmuje od koordynatora odczyt, dodanie pozycji (pochodzenie `SubcorAssist`) i zmianę kolejności. |
 | okna klienta | trzy okna na jednym odbiorcy `sub_assist_window`; każde wywołanie z okna przez `wiring.gate.submit(submit, wejście, okno)`. |
 | kolejka PromptQuery | wyłącznie `PromptQueuePort.add` dla asystenta promptu; kolejka nie otrzymuje od programu żadnego sygnału i na nic nie czeka. |
 | harmonogram | adapter `GuardSchedule` na sygnałach okresowych rdzenia (`native/index.ts`, `guardSchedule`): `create({ name, every_min })` → `executor.setSignal({ name, delayMs, everyMs })`, `remove(id)` → `executor.cancelDeferred(id)`, `list()` → `executor.deferred()` zawężone do rekordów z `signal: true`, z odwzorowaniem na `{ id, name, every_min }` (identyfikatorem wpisu jest jego nazwa). Każde uruchomienie sygnału o nazwie `sub-assist-subcor` albo `sub-assist-subver` odbiorca `executor.onSignal` zamienia na `wiring.fire(nazwa)`; sygnał nie wywołuje narzędzia i nie tworzy zdarzenia dla agenta głównego. Sygnał ustawia i anuluje wyłącznie kod Code CLI: narzędzia agenta głównego nie mogą go zastąpić ani anulować (`context.deferred` odmawia), a `await wiring.stop()` usuwa wpis z katalogu sesji przy zamknięciu sesji. |
@@ -733,7 +768,7 @@ Przedrostek `DANACO_TOOLS_SUB_ASSIST_`. Żadna zmienna nie wybiera modelu ani li
 | `LOCK_STALE_MS` | wiek, po którym blokada jest uznawana za porzuconą | 30000 |
 | `CLI_COMMAND` | polecenie Code CLI klienta `cliModel` | `danaco-code` |
 | `CLI_ARGS` | argumenty Code CLI (flagi zastrzeżone są usuwane) | `-p --output-format stream-json --verbose --include-partial-messages --no-session-persistence` |
-| `CLI_QUEUE_COMMAND` | polecenie kolejki dla polecenia konsolowego | brak |
+| `CLI_QUEUE_COMMAND` | zewnętrzne polecenie kolejki dla polecenia konsolowego; bez niego zatwierdzona propozycja trafia do kolejki sesji narzędziem `PromptQuery` z rolą Operatora | brak |
 
 ## 9. Polecenie konsolowe
 
@@ -757,6 +792,10 @@ bun sub-assist/cli.ts --assistant all status
 ```
 
 Kody wyjścia: 0 sukces, 1 błąd polecenia, 2 błędne użycie. Polecenie wymaga terminala. Zdarzenia okna są wypisywane z identyfikatorem okna (`{subcor} [reguła] …`). Ograniczenia trybu konsolowego: strumień zdarzeń sesji głównej, sterowanie sesją główną i narzędzia asystentów nie są podłączone, więc asystenci nadzorujący działają wyłącznie na żądanie, a interwencja wymagająca sterowania kończy się stanem `failed`. Harmonogram nie jest podłączony, więc `trigger periodic` kończy się w konsoli błędem `ERR schedule_missing`; słowa polecenia `trigger`: `parallel`, `turn_end`, `periodic` oraz liczba minut.
+
+Kolejka w trybie konsolowym: `approve queue` dodaje pozycję do kolejki sesji narzędziem `PromptQuery` zarejestrowanym w wykonawcy polecenia, z rolą Operatora (polecenie wpisał Operator w swoim terminalu). Opcja `--queue-command POLECENIE` (albo zmienna `CLI_QUEUE_COMMAND`) kieruje pozycję do polecenia zewnętrznego `POLECENIE [--position N] add -` z treścią na wejściu; proces uruchamia `context.spawn` rdzenia (wymaganie W1.4), więc dostaje znacznik `DANACO_TOOLS_CORE_CALL` i polecenia konsolowe Operatora (`prompt-query/cli.ts`) odmawiają mu pracy — opcja służy własnym skryptom kolejki.
+
+Pieczęć stanu Operatora: polecenie konsolowe jest osobnym procesem. Gdy sesję obsługuje działający proces Code CLI, to on trzyma klucz pieczęci; polecenie konsolowe odczytuje wtedy stan bez zmiany, a polecenie zmieniające stan okna, rejestr albo kolejkę kończy się `ERR seal_foreign` (zmianę wykonuje się w Code CLI). Bez działającego procesu Code CLI polecenie konsolowe samo pieczętuje stan.
 
 ## 10. Testy
 

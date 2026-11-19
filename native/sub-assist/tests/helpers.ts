@@ -2,9 +2,9 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { Executor, ToolRegistry, defineTool } from "../../core/index.ts";
+import { Executor, SEAL_AREA, SessionStore, ToolRegistry, defineTool, forgetSeal, sealedFile } from "../../core/index.ts";
 import type { DeliveryEvent, EnvSource, Receipt, ResultEvent, ToolDefinition } from "../../core/index.ts";
 import { MemoryChannel, temporarySession } from "../../core/testing.ts";
 import { AREA, OperatorGate, SERVICES, createAssistantChecks, profileOf, tools, toolsService } from "../index.ts";
@@ -196,5 +196,24 @@ function promptReply(body: string): string {
   return "<prompt>\n" + body + "\n</prompt>";
 }
 
-export { MAIN_CONTEXT, PROMPT, ScriptedModel, fixture, promptReply, queueStub, stubTool };
+/**
+ * Plik stanu zastany przy starcie procesu: bez pieczęci w pamięci i bez kopii wzorcowej, jak po procesie zakończonym awarią.
+ * Magazyny utworzone wcześniej trzymają dawną pieczęć, więc plik podkłada się przed ich utworzeniem.
+ */
+function plantState(sessionDir: string, relative: string, text: string): string {
+  const store = new SessionStore({ DANACO_SESSION: sessionDir });
+  forgetSeal(store.dir);
+  store.area(SEAL_AREA);
+  rmSync(store.path(SEAL_AREA, relative.replace(/[^A-Za-z0-9._-]/g, "__") + ".master"), { force: true });
+  const target = store.target(relative);
+  writeFileSync(target, text);
+  return target;
+}
+
+/** Zapis stanu uprawnionym kodem procesu testu: z pieczęcią sesji. */
+function writeSealed(sessionDir: string, relative: string, text: string): string {
+  return sealedFile(new SessionStore({ DANACO_SESSION: sessionDir }), relative).write(text);
+}
+
+export { MAIN_CONTEXT, PROMPT, ScriptedModel, fixture, plantState, promptReply, queueStub, stubTool, writeSealed };
 export type { Fixture, FixtureOptions };

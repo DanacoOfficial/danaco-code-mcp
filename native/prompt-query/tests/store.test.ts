@@ -100,16 +100,31 @@ test("błąd w zmianie pozostawia plik stanu bez zmian i zwalnia blokadę", asyn
   expect(existsSync(join(area(opened), "queue.lock"))).toBe(false);
 });
 
-test("uszkodzony plik stanu jest zgłaszany i nie jest nadpisywany", async () => {
-  const opened = open();
-  const queue = opened.queue();
-  const path = join(area(opened), "queue.json");
+test("uszkodzony plik stanu zastany przy starcie procesu jest zgłaszany i nie jest nadpisywany", async () => {
   for (const broken of ["{ucięty", "[]", "null", '{"version":2}', '{"version":1,"counter":0,"turn_counter":0,"paused":false,"pending":[{"id":1}],"history":[],"turns":[]}']) {
+    const opened = open();
+    const queue = opened.queue();
+    const path = join(area(opened), "queue.json");
     writeFileSync(path, broken);
     expect(() => queue.snapshot()).toThrow("Plik stanu kolejki jest uszkodzony");
     await expect(queue.add(["a"])).rejects.toThrow("Plik stanu kolejki jest uszkodzony");
     expect(readFileSync(path, "utf8")).toBe(broken);
+    opened.close();
   }
+});
+
+test("uszkodzenie pliku stanu poza uprawnionym kodem jest odrzucane: kolejka wraca do wersji zapieczętowanej", async () => {
+  const opened = open();
+  const queue = opened.queue();
+  await queue.add(["a", "b"]);
+  const path = join(area(opened), "queue.json");
+  const sealed = readFileSync(path, "utf8");
+  for (const broken of ["{ucięty", "[]", '{"version":2}']) {
+    writeFileSync(path, broken);
+    expect(order(queue)).toEqual(["prompt-1", "prompt-2"]);
+    expect(readFileSync(path, "utf8")).toBe(sealed);
+  }
+  expect((await queue.add(["c"])).state.pending).toHaveLength(3);
 });
 
 test("ustawienia Operatora mają wartości domyślne i odrzucają wartości błędne", () => {

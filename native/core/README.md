@@ -149,6 +149,8 @@ Zdarzenia kanału doręczeń (`DeliveryChannel.deliver(event)`); pole `text` jes
 | `notice` | `context.notify(…)` narzędzia: zdarzenie subskrypcji, rozstrzygnięcie bariery | `topic`, `chars`, `omitted`, `noticePath`, `data` |
 | `operator` | `executor.operatorMessage(…)` wywołane przez Code CLI: wiadomość Operatora dla agenta | `chars`, `messagePath`, `data` |
 | `definition` | schemat i skill narzędzia doręczane na żądanie (sekcja 12) | `plugin`, `reason` (`first_call`, `invalid_arguments`, `explicit`, `compaction`), `chars`, `omitted`, `definitionPath`, `skill` |
+| `assistant` | `executor.assistantMessage(…)`: wiadomość asystenta bocznego dla agenta (pozycja kolejki dodana przez koordynatora); nie jest wiadomością Operatora | `actor` (narzędzie asystenta), `chars`, `messagePath`, `data` |
+| `escalation` | eskalacja do Operatora (pieczęć stanu Operatora, sekcja 13); zdarzenie roli Operatora — Code CLI pokazuje je Operatorowi i nie przekazuje do kontekstu agenta | `role` (`"operator"`), `topic` (`seal_violation`), `chars`, `data` (`kind`, `file`, `path`, `reason`, `restored`, `rejected_path`) |
 
 Zdarzenie `notice` ma `id`, `tool` i `command` wywołania, które je wysłało. Treść jest maskowana i ucinana do limitu znaków wywołania; treść ucięta trafia w całości do `$DANACO_SESSION/native/results/work-N.notice-K.txt` (`noticePath`). Jedno wywołanie ma nadal dokładnie jedno zdarzenie `result`; zdarzenia pośrednie i późniejsze są typu `notice`.
 
@@ -209,6 +211,14 @@ Narzędzie wymaga roli na dwa sposoby:
 - w trakcie pracy: `hasOperatorRole(context)` (wartość logiczna) albo `requireOperator(context, podpowiedź?)`, które zgłasza ten sam błąd `operator_required`.
 
 Rola trafia do rekordu zadania (`role`) i do wpisu `accept` dziennika. Bramka programu `prompt-query` (`native/prompt-query/access.ts`: usługa `prompt_query_operator`, `OperatorGate.submit`) przełącza się na rolę rdzenia bez zmiany zachowania: `hasOperatorRole(context)` programu zastępuje funkcja rdzenia o tej samej nazwie i znaczeniu, `OperatorGate.submit(submit, wejście)` zastępuje `executor.submit("PromptQuery", wejście, { role: "operator" })`, kod błędu i brzmienie komunikatu są identyczne, a zdarzenie wydania pozycji kolejki wysyła `executor.operatorMessage` zamiast zdarzenia `result` z `data.kind`.
+
+**Upoważnienie asystenta.** Typ `CallRole` ma dwie wartości: `"operator"` i `"assistant"`. Wartość `"assistant"` nie jest rolą Operatora: nadaje ją wyłącznie kod połączeń asystentów bocznych wywołaniom narzędzi zgłoszonym przez model asystenta, razem z nazwą narzędzia asystenta w opcji `actor`:
+
+```ts
+executor.submit("PromptQuery", { action: "add", content: "…" }, { role: "assistant", actor: "SubcorAssist", definition: false });
+```
+
+Narzędzie odczytuje je jako `context.call.role === "assistant"` i `context.call.actor`; `hasOperatorRole(context)` zwraca wtedy `false`, deklaracja `operator: true` odrzuca wywołanie, a wynik trafia do zwykłego obszaru wyników. Opcja `actor` bez roli `assistant` jest pomijana. Upoważnienie rozpoznaje program `prompt-query` (odczyt, dodanie pozycji i zmiana kolejności; pozycja dostaje pochodzenie `origin` równe `actor`). Treść napisana przez model nigdy nie jest wydawana jako wiadomość Operatora: kanał doręczeń ma dla niej osobne zdarzenie `assistant` (`executor.assistantMessage`).
 
 Bez funkcji `permission` integratora rdzeń przepuszcza zwykłe skutki uboczne, a cel zastrzeżony dla Operatora (`target` zaczynający się od `operator:`) odrzuca: wywołanie bez roli Operatora nie przyznaje sobie sterowania Operatora. Wynik wywołania z rolą Operatora jest zapisywany w obszarze `operator-results` katalogu sesji (stała `OPERATOR_RESULTS_DIRECTORY`), który `createNative` dopisuje do ścieżek chronionych; `Work output` i `Work result` odmawiają go wywołaniu bez roli (`ERR operator_required`).
 
@@ -382,6 +392,7 @@ Zmienne `DANACO_TOOLS_CORE_<NAZWA>`; agent nie ma parametru, który je zmienia (
 | `DEFINITION_DELIVERY` | `definitionDelivery` | włączone (doręczanie definicji przy pierwszym wywołaniu; sekcja 12) |
 | `DEFINITION_LIMIT` | `definitionLimit` | 24000 (limit znaków zdarzenia `definition`, minimum 200) |
 | `DEFINITION_SKILL_LIMIT` | `definitionSkillLimit` | 3000 (limit części zasadniczej skilla w zdarzeniu) |
+| `ISOLATION_PROGRAM` | program izolacji procesów potomnych (sekcja 14) | pusty: `unshare`, potem `bwrap` |
 
 `<NARZĘDZIE>` to nazwa wielkimi literami (`DANACO_TOOLS_CORE_WORK_PARALLEL_BASH=2`). Ustawienia własne programu czyta program z `context.env` pod przedrostkiem `DANACO_TOOLS_<PROGRAM>_`.
 
@@ -406,7 +417,7 @@ Nagłówek: każdy plik kodu (`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mj
 
 Pliki `.py`, `.sh`, `.ps1` i podobne są w `native/` naruszeniem (nagłówek `//` nie jest w nich komentarzem); katalog `fixtures` nie jest zwolniony z kontroli: skrypt danych testowych pisze się w TypeScript (wiersz `#!/usr/bin/env bun`, po nim nagłówek), a próbki kodu w innych językach test tworzy w katalogu tymczasowym. Uwaga: hook zapisu środowiska dopisuje przed nagłówkiem wiersz `// Danaco Agent […]`; przed rewizją trzeba go usunąć, kontrola nagłówków go wykrywa.
 
-Licencja: każdy katalog z narzędziami zawiera `LICENSE`, którego pierwszy wiersz brzmi `Narzędzia objęte tym plikiem licencji: A, B, C`, a dalsza treść jest identyczna z `native/LICENSE`. Plik tworzy polecenie z `--write-licenses`.
+Licencja: każdy katalog z narzędziami zawiera `LICENSE`, którego pierwszy wiersz brzmi `Narzędzia objęte tym plikiem licencji: A, B, C`, a dalsza treść jest identyczna z `native/LICENSE`. Plik tworzy polecenie z `--write-licenses`. Katalogiem z narzędziami jest każdy katalog, którego `index.ts` eksportuje tablicę `tools` albo pojedynczą definicję narzędzia (podkatalog definiujący narzędzie dołączane do tablicy `tools` katalogu nadrzędnego, np. `sub-assist/coordinator`); narzędzie należy do najgłębszego takiego katalogu.
 
 Manifest `PROGRAM.md` w każdym katalogu z narzędziami wymienia każde narzędzie w odwrotnych apostrofach i wskazuje plik licencji:
 
@@ -526,3 +537,62 @@ Stan jest trwały w `$DANACO_SESSION/native/catalog/loaded-<klucz>.json` (`{ seq
 ### 12.5 Pomiar
 
 `executor.catalogMeasure()` i `bun core/scripts/plugins.ts measure` porównują rozmiar wykazu startowego (`catalogChars`) z sumą pełnych definicji: `wireChars` (nazwa, opis z kodu i schemat każdego narzędzia w zapisie JSON) oraz `skillChars` (skille bez nagłówka YAML); `ratio` to `catalogChars / (wireChars + skillChars)`.
+
+## 13. Pieczęć integralności stanu Operatora
+
+Moduł `native/core/seal.ts` jest jedynym miejscem, w którym stan Operatora dostaje i traci ważność. Chroni pliki, których treść zmienia wyłącznie Operator (albo koordynator w zakresie mu przyznanym): kolejkę `prompt-query/queue.json`, rejestr ustaleń `sub-assist/ledger/ledger.json` i stan okien `sub-assist/<okno>/state.json`. Ochrona nie polega na rozpoznaniu ścieżki w poleceniu: proces, który zapisze plik inną drogą niż uprawniony kod, nie zna klucza i nie wytworzy poprawnej pieczęci.
+
+```ts
+import { sealedFile, sealAuthority } from "../core/index.ts";
+
+const file = sealedFile(session, "prompt-query/queue.json");   // SessionAccess i ścieżka względem $DANACO_SESSION/native
+const text = file.read();        // treść zweryfikowana albo null; treść o niezgodnej pieczęci jest odrzucana
+file.write(next);                // zapis z pieczęcią: najpierw kopia wzorcowa, potem plik stanu
+file.retire(".corrupt-1");       // uprawnione odłożenie pliku obok; stan zapieczętowany staje się pusty
+sealAuthority(session).onViolation((violation) => …);   // file, path, reason, restored, rejectedPath, escalate, text
+```
+
+| Element | Zachowanie |
+|---|---|
+| klucz | 32 bajty losowane w pamięci procesu przy pierwszym użyciu pieczęci sesji (`SealAuthority`); nie jest zapisywany na dysk, nie trafia do środowiska procesów potomnych i nie jest dostępny przez żaden interfejs modułu |
+| kod uwierzytelniający | HMAC-SHA-256 z klucza, ścieżki względnej, znacznika obecności pliku i treści; porównanie w stałym czasie |
+| zapis | `write` zapisuje kopię wzorcową `$DANACO_SESSION/native/seal/<ścieżka z „__” zamiast „/”>.master` (`version`, `file`, `present`, `content`, `mac`, `sealed_at`), potem plik stanu; ten sam stan zostaje w pamięci procesu |
+| odczyt | `read` liczy kod uwierzytelniający treści z dysku i porównuje z zapieczętowanym; zgodność zwraca treść |
+| niezgodność | treść z dysku trafia do `seal/rejected/<plik>-<czas>-<numer>.txt`, plik stanu jest zastępowany ostatnią wersją zapieczętowaną (albo usuwany, gdy zapieczętowany był brak pliku), kopia wzorcowa jest zapisywana ponownie, a `read` zwraca wersję zapieczętowaną; przyczyny: `modified`, `removed`, `created` |
+| zgłoszenie | wiersz `seal/journal.jsonl`, wpis `seal_violation` dziennika audytu, zdarzenie `escalation` kanału doręczeń (rola Operatora); `createNative` dopisuje zdarzenie `integrity_violation` w oknach bocznych i ostrzeżenie pulpitu `Status` |
+| start procesu | pierwszy odczyt pliku porównuje go z kopią wzorcową: zgodność pieczętuje stan nowym kluczem; różnica (`restart_mismatch`) przywraca kopię wzorcową i jest zgłaszana; plik bez kopii wzorcowej jest przyjmowany wpisem `seal_adopted` (bez eskalacji); kopia nieczytelna (`master_unreadable`) jest zgłaszana, a stan z dysku przyjmowany |
+| posiadacz pieczęci | `seal/holder.json` (`pid`, znacznik startu procesu, `at`); proces Code CLI przejmuje pieczęć zawsze (`ExecutorOptions.claimSeal`, ustawiane przez `createNative`); inny proces (polecenie konsolowe Operatora) pieczętuje stan tylko bez żyjącego posiadacza, a obok niego jest gościem: odczytuje stan bez weryfikacji i każdy zapis kończy błędem `ERR seal_foreign` |
+
+Skutki dla programów: pozycja kolejki zmieniona poza uprawnionym kodem nigdy nie jest wydawana (wydanie czyta kolejkę przez `read`), a tryb asystenta i rejestr ustaleń o niezgodnej pieczęci nie są stosowane. `Executor` udostępnia pieczęć sesji w polu `seal` (`status()`: `mode`, `holderPid`, `files`, `violations`) i zwalnia zapis posiadacza w `shutdown`. `forgetSeal(katalogSesji)` usuwa pieczęć z pamięci procesu jak po jego zakończeniu; służy testom restartu.
+
+Granica ochrony:
+
+- pieczęć zapewnia integralność zawsze, także bez izolacji procesów; nie zapewnia poufności — proces na tym samym koncie może plik odczytać;
+- klucz żyje w pamięci jednego procesu. Po zakończeniu procesu Code CLI stan chroni wyłącznie zgodność pliku z kopią wzorcową: zmiana obu plików wykonana, gdy żaden proces nie trzyma pieczęci, nie jest wykrywalna. Izolacja (sekcja 14) usuwa tę drogę dla poleceń terminala, bo obszar `seal` jest dla nich niedostępny;
+- odczyt pamięci procesu Code CLI przez proces potomny blokuje ustawienie systemu `kernel.yama.ptrace_scope` ≥ 1 (proces potomny nie śledzi procesu nadrzędnego); pieczęć tego ustawienia nie sprawdza;
+- konto z uprawnieniami administratora (`sudo`) omija każdą z warstw.
+
+## 14. Izolacja procesów potomnych
+
+Moduł `native/core/isolation.ts` uruchamia proces w osobnej przestrzeni nazw montowań, w której katalogi stanu Operatora są przesłonięte pustym systemem plików w pamięci, a pliki plikiem `/dev/null`. Reszta systemu plików pozostaje bez zmian.
+
+```ts
+const outcome = await context.spawn({ argv, isolate: true });   // outcome.isolated === true, gdy proces działał w izolacji
+context.processes.start({ name, argv, isolate: true });         // proces usługowy
+const status = await context.isolation();                       // { state, mechanism, reason, hidden }
+```
+
+| Element | Zachowanie |
+|---|---|
+| mechanizmy | `unshare` (util-linux): przestrzeń nazw użytkownika i montowań bez uprawnień administratora, przesłonięcie programem `mount`, zdjęcie uprawnień przestrzeni nazw programem `setpriv`, po czym polecenie zastępuje proces (ten sam PID, sygnały i kod wyjścia bez pośrednika); `bwrap` jako mechanizm zapasowy (proces pośredni: PID procesu usługowego jest PID-em `bwrap`, a zakończenie sygnałem widać jako kod 128+N) |
+| wybór | zmienna `DANACO_TOOLS_CORE_ISOLATION_PROGRAM` (nazwa albo ścieżka `unshare` lub `bwrap`); bez niej rdzeń próbuje `unshare`, potem `bwrap`. Programy są szukane wyłącznie w `/usr/bin`, `/bin`, `/usr/sbin`, `/sbin`; `PATH` wywołania nie ma na nie wpływu |
+| samosprawdzenie | raz na proces, przy pierwszym `context.isolation()` albo `spawn` z `isolate` (w `createNative` przy starcie): znacznik zapisany w obszarze `seal` musi być niewidoczny dla procesu izolowanego. Wynik: `available` z mechanizmem albo `unavailable` z przyczyną każdej próby |
+| ścieżki przesłaniane | obszary `seal` i `operator-results` oraz `ExecutorOptions.hidden`; `createNative` podaje obszary stanu Operatora: `prompt-query`, `sub-assist`, `operator-results`, `seal`, `safety`, `session/workspace`, `session/checkpoint`, `session/rewind` |
+| brak izolacji | `spawn` z `isolate: true` rusza bez zmian (`outcome.isolated === false`); o odmowie decyduje narzędzie (ustawienie `DANACO_TOOLS_TERMINAL_ISOLATION=on`) |
+| błąd przesłonięcia | skrypt izolacji kończy się kodem 126 przed uruchomieniem polecenia |
+
+Z izolacji korzystają narzędzia `Bash` i `PowerShell` (ustawienie `DANACO_TOOLS_TERMINAL_ISOLATION`: `auto` — włączona, gdy dostępna; `on` — wymagana; `off` — wyłączona). Pozostałe narzędzia uruchamiające procesy nie ustawiają `isolate`; wobec nich stan Operatora chroni pieczęć i strażnica ścieżek.
+
+Skutki uboczne izolacji: w przestrzeni nazw użytkownika nie działają programy z bitem setuid (`sudo`, `su`, `ping` bez uprawnień plikowych); konta i grupy inne niż własne są widoczne jako `nobody` i `nogroup`, a prawa dostępu działają bez zmian. Polecenie wymagające `sudo` wykonuje się przy ustawieniu `off`.
+
+Wynik prób w środowisku budowy (jądro 7.0.0-38, `kernel.unprivileged_userns_clone=1`, `kernel.apparmor_restrict_unprivileged_userns=0`, `kernel.yama.ptrace_scope=1`): oba mechanizmy działają bez uprawnień administratora; proces izolowany nie odczytuje i nie zapisuje katalogu przesłoniętego, nie zdejmuje przesłonięcia poleceniem `umount` (także z zagnieżdżonej przestrzeni nazw) i nie sięga do plików przez `/proc/<pid>/root` ani `/proc/<pid>/fd` procesu spoza przestrzeni nazw. Landlock jest obecny na liście modułów bezpieczeństwa jądra, lecz nie jest używany: wymaga flagi `no_new_privs` i wywołań systemowych niedostępnych z poziomu Bun bez kodu natywnego, a przestrzeń nazw montowań daje ten sam skutek.

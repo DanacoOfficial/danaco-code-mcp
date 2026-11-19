@@ -46,7 +46,7 @@ Parametr wyboru `action`, domyślnie `count`. Pozycję wskazuje parametr `item`:
 | `order` | `items` — wszystkie pozycje kolejki w nowej kolejności | cała kolejność od nowa |
 | `remove` | `item` albo `items` | usunięcie; wpis historii ze stanem `removed` |
 | `skip` | `item` (domyślnie pierwsza pozycja) | pominięcie bez wydania; wpis historii ze stanem `skipped` |
-| `requeue` | `item` (identyfikator z historii), `position` | nowa pozycja kolejki o tej samej treści; pole `origin` wskazuje źródło |
+| `requeue` | `item` (identyfikator z historii), `position` | nowa pozycja kolejki o tej samej treści i tym samym pochodzeniu (`origin`); pole `source` wskazuje pozycję źródłową |
 | `clear` | `scope` (domyślnie `queue`) | wyczyszczenie kolejki (pozycje trafiają do historii jako usunięte), historii albo obu |
 | `pause`, `resume` | — | wstrzymanie i wznowienie wydawania; kolejkę nadal można zmieniać |
 
@@ -58,9 +58,28 @@ Kody błędów: `operator_required`, `not_found`, `invalid_argument`, `queue_emp
 
 Decyzja: wywołanie bez roli Operatora może wyłącznie odczytać liczbę pozycji oczekujących i stan wydawania (`count`). Wykaz i podgląd ujawniają treść Operatora przed wydaniem, więc także wymagają roli. Odmowa ma postać `ERR operator_required: Polecenie add wymaga roli Operatora.` i jest zapisywana w dzienniku audytu jako `prompt_query_denied`.
 
-Rolę rozstrzyga rdzeń: `context.call.role === "operator"` (funkcja `hasOperatorRole` rdzenia). Rolę nadaje wyłącznie kod Code CLI opcją wywołania `executor.submit("PromptQuery", wejście, { role: "operator" })`; wejście narzędzia jej nie niesie (pole `role` jest odrzucane jako nieznane). Wywołanie narzędzia przez model przechodzi zwykłą drogą wykonawcy i roli nie otrzymuje, więc treść pochodząca od modelu nie zmienia kolejki. `OperatorGate.submit(submit, wejście)` jest pomocniczym zgłoszeniem z rolą: przekazuje funkcji `submit` trzeci argument `{ role: "operator" }`.
+Rolę rozstrzyga rdzeń: `context.call.role === "operator"` (funkcja `hasOperatorRole` rdzenia). Rolę nadaje wyłącznie kod Code CLI opcją wywołania `executor.submit("PromptQuery", wejście, { role: "operator" })`; wejście narzędzia jej nie niesie (pole `role` jest odrzucane jako nieznane). Wywołanie narzędzia przez model agenta głównego przechodzi zwykłą drogą wykonawcy i roli nie otrzymuje, więc treść pochodząca od niego nie zmienia kolejki. `OperatorGate.submit(submit, wejście)` jest pomocniczym zgłoszeniem z rolą: przekazuje funkcji `submit` trzeci argument `{ role: "operator" }`.
 
-Ochrona stanu: rejestr zbiorczy (`native/index.ts`, `createNative`) dopisuje `$DANACO_SESSION/native/prompt-query` do ścieżek chronionych strażnicy (`DANACO_TOOLS_FILES_PATHS_PROTECTED`), więc narzędzia plików i polecenia terminala wymieniające tę ścieżkę kończą się `ERR protected_path`; strażnica terminala odrzuca uruchomienie `prompt-query/cli.ts` (`ERR operator_required`), także przez `ProgramsRun`. Ograniczenie: ścieżka złożona dopiero w trakcie wykonania polecenia nie jest widoczna dla strażnicy tekstu polecenia.
+**Upoważnienie asystenta.** Rola Operatora nigdy nie pochodzi od modelu, także od modelu asystenta bocznego. Wywołanie zgłoszone przez model koordynatora dostaje od kodu połączeń asystentów wąskie upoważnienie rdzenia `{ role: "assistant", actor: "SubcorAssist" }` (`context.call.role === "assistant"`, `context.call.actor`). Kolejka rozpoznaje je funkcją `requireQueueAccess` (`access.ts`):
+
+| Polecenia | Operator | Asystent z upoważnieniem | Bez roli |
+|---|---|---|---|
+| `count` | tak | tak | tak |
+| `list`, `show` | tak | tak | nie |
+| `add`, `move`, `first`, `last`, `swap`, `order` | tak | tak (`ASSISTANT_COMMANDS`) | nie |
+| `edit`, `remove`, `skip`, `requeue`, `clear`, `pause`, `resume` | tak | nie (`ERR operator_required`, podpowiedź wymienia polecenia upoważnienia) | nie |
+
+Pozycja dodana przez koordynatora ma trwałe pochodzenie `origin: "SubcorAssist"` (pozycja Operatora: `origin: "operator"`). W wykazie kolejki i historii jest oznaczona nazwą w nawiasach kwadratowych (`2. prompt-3  [SubcorAssist] …`), a podgląd `show` podaje „pochodzenie: koordynator SubcorAssist”. Operator takie pozycje usuwa, pomija i przestawia jak własne; zmiana treści poleceniem `edit` czyni autorem Operatora (`origin: "operator"`), a `requeue` zachowuje pochodzenie pozycji źródłowej. Upoważnienie bez nazwy asystenta (`actor` pusty) nie działa. Wpis audytu `prompt_query_change` zmiany wykonanej z upoważnieniem niesie pole `actor`.
+
+Ochrona stanu: rejestr zbiorczy (`native/index.ts`, `createNative`) dopisuje `$DANACO_SESSION/native/prompt-query` do ścieżek chronionych strażnicy (`DANACO_TOOLS_FILES_PATHS_PROTECTED`), więc narzędzia plików i polecenia terminala wymieniające tę ścieżkę kończą się `ERR protected_path`; strażnica terminala odrzuca uruchomienie `prompt-query/cli.ts` (`ERR operator_required`), także przez `ProgramsRun`. Ścieżka złożona dopiero w trakcie wykonania polecenia nie jest widoczna dla strażnicy tekstu polecenia, dlatego ochrona kolejki nie polega na rozpoznaniu ścieżki:
+
+| Warstwa | Co zapewnia | Kiedy |
+|---|---|---|
+| pieczęć integralności stanu Operatora (`native/core/seal.ts`, sekcja 13 dokumentu `native/core/README.md`) | integralność: pozycja zmieniona, dopisana albo usunięta poza uprawnionym kodem nigdy nie jest wydawana; `queue.json` wraca do ostatniej wersji zapieczętowanej, a zmiana trafia do dziennika audytu (`seal_violation`) i do Operatora zdarzeniem `escalation` | zawsze |
+| izolacja procesów terminala (`native/core/isolation.ts`, ustawienie `DANACO_TOOLS_TERMINAL_ISOLATION`) | poufność: polecenia `Bash` i `PowerShell` nie widzą katalogu `prompt-query` (pusty system plików w pamięci) | gdy samosprawdzenie rdzenia potwierdziło izolację i Operator jej nie wyłączył; stan podaje pulpit `Status` |
+| strażnica ścieżek chronionych | odmowa narzędziom plików i poleceniom ze ścieżką widoczną w poleceniu | zawsze |
+
+Granica: integralność zapewnia pieczęć zawsze; poufność treści kolejki wobec procesów terminala zapewnia wyłącznie izolacja. Bez izolacji proces terminala na tym samym koncie może treść kolejki odczytać, lecz jego zmiana pliku nie zostanie zastosowana.
 
 ## 5. Trwałość
 
@@ -72,13 +91,15 @@ Obszar: `$DANACO_SESSION/native/prompt-query/`.
 | `queue.lock` | blokada między procesami: `{ "pid": …, "at": … }` |
 | `released/prompt-N.txt` | pełna treść pozycji wydanej |
 
-Pola pozycji: `id`, `content`, `state` (`pending`, `released`, `skipped`, `removed`), `added_at`, `updated_at`, `closed_at` (chwila wydania, pominięcia albo usunięcia), `released_turn` (tura, po której wydano), `delivered_at` (chwila przekazania do Code CLI), `origin`. Czasy w milisekundach epoki.
+Pola pozycji: `id`, `content`, `state` (`pending`, `released`, `skipped`, `removed`), `added_at`, `updated_at`, `closed_at` (chwila wydania, pominięcia albo usunięcia), `released_turn` (tura, po której wydano), `delivered_at` (chwila przekazania do Code CLI), `origin` (pochodzenie treści: `operator` albo nazwa narzędzia asystenta), `source` (identyfikator pozycji źródłowej po `requeue` albo `null`). Czasy w milisekundach epoki. Stan zapisany przed wprowadzeniem pochodzenia jest odczytywany zgodnie: pozycje należą do Operatora, a dawna wartość `origin` staje się polem `source`.
 
 - Zapis atomowy: stan trafia do pliku tymczasowego, który zastępuje `queue.json` operacją zmiany nazwy. Przerwanie procesu zostawia poprzedni albo nowy stan, nigdy niepełny.
 - Blokada: plik `queue.lock` powstaje dowiązaniem gotowego pliku, więc nigdy nie jest niepełny. Blokada procesu, który już nie istnieje, nieczytelna albo starsza niż `LOCK_STALE_MS`, jest zdejmowana. Oczekiwanie trwa najwyżej `LOCK_TIMEOUT_MS`, potem błąd `queue_busy`.
 - Restart: kolejka i historia są odczytywane z pliku; pozycja wydana jest w historii i nie wraca do kolejki.
 - Przerwanie między zapisem wydania a doręczeniem: pozycja pozostaje w historii jako wydana z `delivered_at: null` (wykaz: „bez potwierdzenia doręczenia”). Nie jest wydawana ponownie; Operator przywraca ją poleceniem `requeue`.
-- Uszkodzony `queue.json` daje błąd `state_corrupt` i nie jest nadpisywany.
+- Pieczęć: `queue.json` czyta i zapisuje wyłącznie `sealedFile` rdzenia. Każdy odczyt weryfikuje kod uwierzytelniający liczony kluczem z pamięci procesu Code CLI; plik zmieniony poza uprawnionym kodem jest odrzucany i zastępowany wersją zapieczętowaną. Po restarcie procesu kolejka zgodna z kopią wzorcową (`$DANACO_SESSION/native/seal/prompt-query__queue.json.master`) jest pieczętowana nowym kluczem; kolejka różna od kopii wzorcowej wraca do kopii wzorcowej.
+- Uszkodzony `queue.json` zastany przy starcie procesu (bez kopii wzorcowej) daje błąd `state_corrupt` i nie jest nadpisywany; uszkodzenie wprowadzone poza uprawnionym kodem w trakcie pracy jest odrzucane jak każda inna zmiana.
+- Jeden proces pieczętujący: kolejkę zmienia proces, który trzyma pieczęć sesji (Code CLI). Proces obok żyjącego posiadacza pieczęci dostaje przy zmianie i przy sygnale końca tury błąd `ERR seal_foreign`; blokada `queue.lock` porządkuje równoczesne zmiany w procesie posiadacza i odczyty innych procesów.
 
 Ustawienia Operatora (zmienne `DANACO_TOOLS_PROMPT_QUERY_<NAZWA>`; wartość błędna daje domyślną):
 
@@ -100,7 +121,7 @@ import { createPromptRelease } from "./prompt-query/index.ts";
 const release = createPromptRelease({ env, channel, clock }); // env zawiera DANACO_SESSION; channel i clock opcjonalne
 
 const outcome = await release.turnEnded({ turn_id: "tura-42", final_report: true });
-// { released: { id, content, text, turn_id, released_at, remaining, path } | null,
+// { released: { id, content, origin, text, turn_id, released_at, remaining, path } | null,
 //   reason: "released" | "empty" | "paused" | "not_final" | "turn_used", turn_id, remaining }
 ```
 
@@ -120,12 +141,12 @@ Zdarzenie kanału doręczeń rdzenia (`DeliveryChannel.deliver`), emitowane przy
 | `type` | `result` |
 | `id` | identyfikator pozycji `prompt-N` (nie `work-N`) |
 | `tool`, `command` | `PromptQuery`, `release` |
-| `text` | wiersz `[Wiadomość Operatora z kolejki, pozycja prompt-N]` i pod nim dosłowna treść, bez limitu znaków |
-| `data` | `{ kind: "operator_message", origin: "operator", item_id, turn_id, remaining, content }` |
+| `text` | wiersz `[Wiadomość Operatora z kolejki, pozycja prompt-N]`, a dla pozycji koordynatora `[Wiadomość koordynatora SubcorAssist z kolejki, pozycja prompt-N]`, i pod nim dosłowna treść, bez limitu znaków |
+| `data` | pozycja Operatora: `{ kind: "operator_message", origin: "operator", item_id, turn_id, remaining, content }`; pozycja koordynatora: `{ kind: "assistant_message", origin: "SubcorAssist", … }` (stałe `OPERATOR_MESSAGE`, `ASSISTANT_MESSAGE`) |
 | `resultPath` | `$DANACO_SESSION/native/prompt-query/released/prompt-N.txt` |
 | `state`, `isError`, `omitted`, `durationMs` | `done`, `false`, `0`, `0` |
 
-Code CLI rozpoznaje wiadomość Operatora po `data.kind === "operator_message"` i wstawia ją do rozmowy jako wiadomość Operatora, a nie jako wynik narzędzia. Wystarczy jedna z dróg: wartość zwrócona przez `turnEnded` albo zdarzenie kanału.
+Code CLI rozpoznaje wiadomość Operatora po `data.kind === "operator_message"` i wstawia ją do rozmowy jako wiadomość Operatora, a nie jako wynik narzędzia. Pozycja koordynatora (`data.kind === "assistant_message"`) nie jest wiadomością Operatora: rejestr zbiorczy doręcza ją zdarzeniem `assistant` (`executor.assistantMessage`, pole `actor`), a pozycję Operatora zdarzeniem `operator`; Code CLI wstawia ją do rozmowy z nagłówkiem koordynatora. Wystarczy jedna z dróg: wartość zwrócona przez `turnEnded` albo zdarzenie kanału.
 
 Rola Operatora dla poleceń narzędzia:
 
@@ -175,6 +196,8 @@ Historia: pusta
 Opcje: `--session KATALOG`, `--position N` (dla `add` i `requeue`), `--json` (stan kolejki po poleceniu jako JSON; bez terminala polecenie `count` podaje w tej postaci wyłącznie liczbę pozycji i stan wydawania), `--help`; `--` kończy opcje. Kody wyjścia: 0 sukces, 1 błąd polecenia, 2 błędne użycie.
 
 Polecenia inne niż `count` wymagają terminala: co najmniej jeden ze strumieni standardowych musi być terminalem. Proces uruchomiony przez narzędzie agenta ma strumienie przekierowane i dostaje `ERR operator_required`. Jest to zabezpieczenie pomocnicze; granicę wyznacza polityka Code CLI z sekcji 4.
+
+Polecenie konsolowe jest osobnym procesem i nie zna klucza pieczęci procesu Code CLI. Gdy sesję obsługuje działający proces Code CLI, polecenia odczytu działają, a polecenie zmieniające kolejkę kończy się `ERR seal_foreign` (zmianę wykonuje się w Code CLI: `native.operator("PromptQuery", …)`). Bez działającego procesu Code CLI polecenie konsolowe samo pieczętuje stan, a następny proces Code CLI przyjmuje go po weryfikacji z kopią wzorcową.
 
 ## 9. Testy i kontrole
 

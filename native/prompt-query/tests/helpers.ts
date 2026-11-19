@@ -2,7 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { rmSync } from "node:fs";
+import { existsSync, realpathSync, rmSync } from "node:fs";
+import { forgetSeal } from "../../core/index.ts";
 import type { Clock, EnvSource, ResultEvent } from "../../core/index.ts";
 import { MemoryChannel, createHarness, temporarySession } from "../../core/testing.ts";
 import type { TestHarness } from "../../core/testing.ts";
@@ -68,7 +69,10 @@ function session(extra: EnvSource = {}): Session {
     channel,
     queue: () => new PromptQueue({ env }),
     release: () => createPromptRelease({ env, channel }),
-    close: () => rmSync(dir, { recursive: true, force: true }),
+    close: () => {
+      if (existsSync(dir)) forgetSeal(realpathSync(dir));
+      rmSync(dir, { recursive: true, force: true });
+    },
   };
 }
 

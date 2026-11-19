@@ -41,7 +41,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 |---|---|---|---|
 | `DANACO_TOOLS_SUB_ASSIST_CLI_ARGS` | -p --output-format stream-json --verbose --include-partial-messages --no-session-persistence | argumenty Code CLI (flagi zastrzeżone są usuwane) | `sub-assist/README.md` |
 | `DANACO_TOOLS_SUB_ASSIST_CLI_COMMAND` | danaco-code | polecenie Code CLI klienta `cliModel` | `sub-assist/README.md` |
-| `DANACO_TOOLS_SUB_ASSIST_CLI_QUEUE_COMMAND` | brak | polecenie kolejki dla polecenia konsolowego | `sub-assist/README.md` |
+| `DANACO_TOOLS_SUB_ASSIST_CLI_QUEUE_COMMAND` | brak | zewnętrzne polecenie kolejki dla polecenia konsolowego; bez niego zatwierdzona propozycja trafia do kolejki sesji narzędziem `PromptQuery` z rolą Operatora | `sub-assist/README.md` |
 | `DANACO_TOOLS_SUB_ASSIST_CONTENT_MAX` | 100000 | najwyższa długość treści Operatora (asystent promptu) | `sub-assist/README.md` |
 | `DANACO_TOOLS_SUB_ASSIST_GUARD_ASSESS_TIME_S` | 600 | limit czasu jednej oceny zleconej przez sterownik | `sub-assist/README.md` |
 | `DANACO_TOOLS_SUB_ASSIST_GUARD_BATCH_CHARS` | 120000 | budżet znaków tekstów zdarzeń w jednym zleceniu oceny | `sub-assist/README.md` |

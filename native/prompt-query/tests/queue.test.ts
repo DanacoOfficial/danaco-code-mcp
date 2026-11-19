@@ -91,7 +91,7 @@ test("ponowne wstawienie tworzy nową pozycję i zostawia wpis historii", async 
   await queue.add(["a", "b"]);
   await opened.release().turnEnded({ turn_id: "t1" });
   const again = await queue.requeue("prompt-1", 1);
-  expect(again.items[0]).toMatchObject({ id: "prompt-3", content: "a", origin: "prompt-1", state: "pending" });
+  expect(again.items[0]).toMatchObject({ id: "prompt-3", content: "a", origin: "operator", source: "prompt-1", state: "pending" });
   expect(order(queue)).toEqual(["prompt-3", "prompt-2"]);
   expect(queue.snapshot().history.map((item) => item.id)).toEqual(["prompt-1"]);
   await expect(queue.requeue("prompt-2")).rejects.toThrow("Brak pozycji prompt-2 w historii.");

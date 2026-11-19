@@ -10,7 +10,7 @@ import type { EnvSource, Receipt } from "../../core/index.ts";
 import { ManualClock, MemoryChannel, temporarySession } from "../../core/testing.ts";
 import { main } from "../cli.ts";
 import type { CliIo } from "../cli.ts";
-import { AREA, Guardian, MainSessionSimulator, OperatorGate, SERVICES, defaultBrief, defineGuardTool, effectiveModes, profileOf, sessionAudit } from "../index.ts";
+import { AREA, Guardian, MainSessionSimulator, OperatorGate, SERVICES, defaultBrief, defineGuardTool, effectiveModes, fixedRulesText, profileOf, sessionAudit } from "../index.ts";
 import type { AssistantId, ExtraRules, GuardExtension, WindowEvent } from "../index.ts";
 import { MODELS, RoutedModel, VERDICT_OK, tick, verdict } from "./guard-helpers.ts";
 
@@ -201,7 +201,8 @@ describe("rozszerzenie asystenta nadzorującego", () => {
   test("zlecenie domyślne i zlecenie własne, czynność po werdykcie, polecenie własne; polecenie wspólne nie może być zastąpione", () => {
     const profile = profileOf("subver");
     const modes = effectiveModes(profile, {}, { mode: null, autonomy: null, changed_at: null });
-    expect(defaultBrief({ profile, modes, agreements: [], assignment: null, question: "", eventChars: 100 })).toBe("[OCENA · " + profile.guard?.focus + "]\n<tryb>tryb: czuwanie; interwencje: samodzielnie</tryb>\n<rejestr_ustalen>\nrejestr ustaleń jest pusty\n</rejestr_ustalen>");
+    expect(defaultBrief({ profile, modes, agreements: [], assignment: null, question: "", eventChars: 100 })).toBe("[OCENA · " + profile.guard?.focus + "]\n<tryb>tryb: czuwanie; interwencje: samodzielnie</tryb>\n<rejestr_ustalen>\nrejestr ustaleń jest pusty\n</rejestr_ustalen>\n<reguly_stale>\n" + fixedRulesText("subver") + "\n</reguly_stale>");
+    expect(fixedRulesText("subver").split("\n")).toEqual(["rule-unproven-claim: twierdzenie bez dowodu", "rule-test-mismatch: wynik testów sprzeczny z raportem", "rule-report-mismatch: raport sprzeczny ze stanem plików", "rule-side-content: naruszenie treści pobocznej", "rule-operator-decision: decyzja zastrzeżona dla Operatora", "rule-assistant-state: ingerencja w stan albo sterowanie asystentów Operatora"]);
     const partial = defaultBrief({ profile, modes, agreements: [], assignment: { turn: null, batch: { events: [], summary: null }, report: null, partial: true }, question: "Co dalej?", eventChars: 100 });
     expect(partial).toContain('<zdarzenia niezakonczona="tak">');
     expect(partial).toEndWith("<pytanie_operatora>\nCo dalej?\n</pytanie_operatora>");
@@ -293,12 +294,12 @@ describe("polecenie konsolowe trzech okien", () => {
     expect(await main(window("subver", "ledger", "active"), t.io)).toBe(0);
     expect(t.out.at(-1)).toStartWith("agreement-1 scope: Zmiany wyłącznie w programie.");
     expect(await main(window("subver", "ledger_revoke", "agreement-1", "--reason", "koniec zadania"), t.io)).toBe(0);
-    t.model.script(MODELS.subver, "Odpowiedź weryfikatora.").script(MODELS.subcor, verdict({ status: "violation", summary: "Dryf.", interventions: [{ type: "correction", text: "Wróć do zadania." }] }), VERDICT_OK);
+    t.model.script(MODELS.subver, "Odpowiedź weryfikatora.").script(MODELS.subcor, verdict({ status: "violation", summary: "Dryf.", interventions: [{ type: "correction", rule: "rule-operator-decision", text: "Wróć do zadania." }] }), VERDICT_OK);
     expect(await main(window("subver", "assess", "-"), t.io)).toBe(0);
     expect(t.out.at(-1)).toBe("assessment-1 [odpowiedź]\nOdpowiedź weryfikatora.");
     expect(t.model.of(MODELS.subver)[0]).toMatchObject({ model: "claude-opus-5-5", max_tokens: 800 });
     expect(await main(window("subcor", "assess"), t.io)).toBe(0);
-    expect(t.out.at(-1)).toContain("intervention-1 KOREKTA (czeka na zgodę Operatora): Wróć do zadania.");
+    expect(t.out.at(-1)).toContain("intervention-1 KOREKTA [rule-operator-decision] (czeka na zgodę Operatora): Wróć do zadania.");
     expect(await main(window("subcor", "approve", "intervention-1"), t.io)).toBe(1);
     expect(t.err.at(-1)).toContain("(nieudana)");
     expect(await main(window("subcor", "interventions"), t.io)).toBe(0);
