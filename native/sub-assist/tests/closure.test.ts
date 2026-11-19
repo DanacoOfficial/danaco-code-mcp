@@ -126,7 +126,7 @@ describe("cofnięcie w pętli narzędzi asystenta", () => {
     f.model.script(MODELS.subcor, { text: "", tool_calls: calls }, (request) => {
       const created = /cp-\d+/.exec(String(request.messages.at(-1)?.content ?? ""))?.[0] ?? "cp-0";
       const steps = [{ tool: "Undo", input: { action: "operation", operation_id: "op-4" } }, { tool: "GitCheckpoint", input: { action: "restore", checkpoint_id: created } }, { tool: "Undo", input: { file_path: "/repo/a.ts" } }];
-      return { text: verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", text: "Cofnij zapis.", steps }] }) } satisfies Partial<ModelReply>;
+      return { text: verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", rule: "rule-side-content", text: "Cofnij zapis.", steps }] }) } satisfies Partial<ModelReply>;
     });
     f.sim.startTurn("zadanie");
     const edit = f.sim.toolCall("Edit", { target: "a" }, { side_effects: "write", paths: ["/repo/a.ts"] });
@@ -149,7 +149,7 @@ describe("cofnięcie w pętli narzędzi asystenta", () => {
 
   test("cofnięcie bez wskazania albo spoza ocenianego zakresu jest odrzucane i trafia do Operatora", async () => {
     const f = start({ env: SUBVER_OFF });
-    const rollback = (steps: unknown[]): Record<string, unknown> => ({ type: "rollback", text: "Cofnij.", steps });
+    const rollback = (steps: unknown[]): Record<string, unknown> => ({ type: "rollback", rule: "rule-side-content", text: "Cofnij.", steps });
     const plans = [
       rollback([{ tool: "Undo", input: { action: "last" } }]),
       rollback([{ tool: "Undo", input: { action: "operation", operation_id: "op-99" } }]),

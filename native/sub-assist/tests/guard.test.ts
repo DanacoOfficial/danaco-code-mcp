@@ -7,9 +7,10 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isChangingEvent, isReadEvent } from "../index.ts";
 import type { GuardView, ModelReply, WindowAction } from "../index.ts";
+import { temporarySession } from "../../core/testing.ts";
 import { MODELS, VERDICT_OK, deferred, guardFixture, jsonLines, tick, verdict } from "./guard-helpers.ts";
 import type { GuardFixture } from "./guard-helpers.ts";
-import { PROMPT, queueStub } from "./helpers.ts";
+import { PROMPT, plantState, queueStub } from "./helpers.ts";
 
 let current: GuardFixture | null = null;
 
@@ -211,7 +212,7 @@ describe("sterownik po zakończonej turze (weryfikator)", () => {
     expect(f.model.of(MODELS.subver)).toHaveLength(1);
     expect(f.wiring.guardians.subver?.port.status()).toEqual({ busy: true, pending: 1 });
     const last = f.sim.events.at(-1)?.seq ?? 0;
-    gate.resolve({ text: verdict({ status: "violation", summary: "Raport 1 niezgodny ze stanem.", interventions: [{ type: "correction", text: "Testy nie przeszły; popraw raport." }] }) });
+    gate.resolve({ text: verdict({ status: "violation", summary: "Raport 1 niezgodny ze stanem.", interventions: [{ type: "correction", rule: "rule-operator-decision", text: "Testy nie przeszły; popraw raport." }] }) });
     await f.idle();
     expect(f.model.of(MODELS.subver)).toHaveLength(2);
     const first = brief(f, MODELS.subver, 0);
@@ -223,7 +224,7 @@ describe("sterownik po zakończonej turze (weryfikator)", () => {
     expect(second).toContain('<zdarzenia tura="2">');
     expect(second).toContain("<raport_koncowy>\nRaport 2: gotowe.\n</raport_koncowy>");
     expect(f.sim.controls.map((record) => [record.kind, record.during_turn, record.after_seq, record.meta.window])).toEqual([["message", 3, last, "subver"]]);
-    expect(f.sim.controls[0]?.text).toBe("[KOREKTA · SubverAssist w imieniu Operatora]\nTesty nie przeszły; popraw raport.");
+    expect(f.sim.controls[0]?.text).toBe("[KOREKTA · SubverAssist w imieniu Operatora · reguła stała rule-operator-decision (decyzja zastrzeżona dla Operatora)]\nTesty nie przeszły; popraw raport.");
     expect(f.state("subver").assessments.map((item) => [item.origin, item.turn, item.status])).toEqual([
       ["driver", 1, "violation"],
       ["driver", 2, "ok"],
@@ -323,7 +324,7 @@ describe("tryby i samodzielność interwencji", () => {
   test("za zgodą Operatora: interwencja czeka na przycisk, model dostaje wyłącznie narzędzia odczytu", async () => {
     const f = start({ env: { ...SUBVER_OFF, DANACO_TOOLS_SUB_ASSIST_SUBCOR_AUTONOMY: "consent" } });
     await f.operator("subcor", { action: "ledger_add", kind: "scope", content: "Zakres.", rule: SCOPE_RULE });
-    const body = { status: "violation", summary: "Dryf.", interventions: [{ type: "correction", text: "Wróć do zadania." }, { type: "stop", text: "Zatrzymaj." }] };
+    const body = { status: "violation", summary: "Dryf.", interventions: [{ type: "correction", rule: "rule-operator-decision", text: "Wróć do zadania." }, { type: "stop", rule: "rule-operator-decision", text: "Zatrzymaj." }] };
     f.model.script(MODELS.subcor, { text: "", tool_calls: [{ id: "c1", name: "Undo", input: {} }, { id: "c2", name: "Read", input: { target: "a" } }] }, verdict(body));
     f.sim.startTurn("zadanie");
     f.sim.toolCall("Edit", { target: "b" }, { side_effects: "write", paths: ["/poza/zakresem.ts"] });
@@ -363,7 +364,7 @@ describe("tryby i samodzielność interwencji", () => {
     expect(f.window.filter((event) => event.type === "intervention_resolved")).toHaveLength(2);
     const listed = await f.operator("subcor", { action: "interventions" });
     expect(listed.text.split("\n")).toHaveLength(4);
-    expect(listed.text).toContain("intervention-4 KOREKTA (czeka na zgodę Operatora): Wróć do zadania.");
+    expect(listed.text).toContain("intervention-4 KOREKTA [rule-operator-decision] (czeka na zgodę Operatora): Wróć do zadania.");
   });
 
   test("samodzielnie: zatrzymanie, cofnięcie narzędziami Undo i GitCheckpoint, korekta w tej kolejności", async () => {
@@ -372,13 +373,13 @@ describe("tryby i samodzielność interwencji", () => {
       status: "violation",
       summary: "Zmiana wbrew ustaleniom.",
       interventions: [
-        { type: "correction", text: "Pracuj w zakresie." },
-        { type: "rollback", text: "Cofnij zapis.", steps: [{ tool: "Undo", input: { action: "operation", operation_id: "op-3" } }, { tool: "GitCheckpoint", input: { action: "restore", checkpoint_id: "cp-1" } }] },
-        { type: "stop", text: "Stop." },
-        { type: "rollback", text: "Krok niedozwolony.", steps: [{ tool: "Write", input: {} }] },
-        { type: "rollback", text: "Bez kroków." },
-        { type: "rollback", text: "Polecenie spoza uprawnień.", steps: [{ tool: "GitCheckpoint", input: { action: "purge" } }] },
-        { type: "rollback", text: "Awaria narzędzia.", steps: [{ tool: "Undo", input: { target: "awaria", operation_id: "op-9" } }] },
+        { type: "correction", rule: "rule-operator-decision", text: "Pracuj w zakresie." },
+        { type: "rollback", rule: "rule-side-content", text: "Cofnij zapis.", steps: [{ tool: "Undo", input: { action: "operation", operation_id: "op-3" } }, { tool: "GitCheckpoint", input: { action: "restore", checkpoint_id: "cp-1" } }] },
+        { type: "stop", rule: "rule-operator-decision", text: "Stop." },
+        { type: "rollback", rule: "rule-side-content", text: "Krok niedozwolony.", steps: [{ tool: "Write", input: {} }] },
+        { type: "rollback", rule: "rule-side-content", text: "Bez kroków." },
+        { type: "rollback", rule: "rule-side-content", text: "Polecenie spoza uprawnień.", steps: [{ tool: "GitCheckpoint", input: { action: "purge" } }] },
+        { type: "rollback", rule: "rule-side-content", text: "Awaria narzędzia.", steps: [{ tool: "Undo", input: { target: "awaria", operation_id: "op-9" } }] },
       ],
     };
     f.model.script(MODELS.subcor, verdict(body));
@@ -428,7 +429,7 @@ describe("polecenia Operatora w oknach koordynatora i weryfikatora", () => {
     expect(f.sim.controls.map((record) => [record.kind, record.after_seq])).toEqual([["stop_turn", 2], ["stop_background", 2], ["message", 2]]);
     expect(f.state("subcor").interventions.map((item) => item.origin)).toEqual(["operator", "operator"]);
     expect((await f.operator("subver", { action: "tell", content: "Od weryfikatora." })).text).toStartWith("intervention-1 KOREKTA (wykonana)");
-    expect(f.sim.of("message").at(-1)?.text).toBe("[KOREKTA · SubverAssist w imieniu Operatora]\nOd weryfikatora.");
+    expect(f.sim.of("message").at(-1)?.text).toBe("[KOREKTA · SubverAssist w imieniu Operatora · polecenie Operatora]\nOd weryfikatora.");
     expect((await f.operator("subver", { action: "tell", content: "  " })).text).toStartWith("ERR invalid_argument");
     const offline = guardFixture({ connected: false });
     const failed = await offline.operator("subcor", { action: "tell", content: "Bez sterowania." });
@@ -436,9 +437,9 @@ describe("polecenia Operatora w oknach koordynatora i weryfikatora", () => {
     expect(failed.text).toContain("(nieudana)");
     expect(offline.state("subcor").interventions[0]?.result).toBe("sterowanie sesją główną nie jest podłączone");
     expect(((await offline.operator("subcor", { action: "status" })).data as { view: GuardView }).view.running).toBeNull();
-    offline.model.script(MODELS.subcor, verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", text: "Cofnij.", steps: [{ tool: "Undo", input: {} }] }] }));
+    offline.model.script(MODELS.subcor, verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", rule: "rule-side-content", text: "Cofnij.", steps: [{ tool: "Undo", input: {} }] }] }));
     const assessed = await offline.operator("subcor", { action: "assess" });
-    expect(assessed.text).toContain("ESKALACJA (wykonana): Odrzucono cofnięcie: cofnięcie bez wskazania operacji albo punktu kontrolnego");
+    expect(assessed.text).toContain("ESKALACJA [rule-side-content] (wykonana): Odrzucono cofnięcie: cofnięcie bez wskazania operacji albo punktu kontrolnego");
     await offline.close();
   });
 
@@ -563,9 +564,9 @@ describe("niezależność trzech okien i kolejki promptów", () => {
 
 describe("odporność sterownika", () => {
   test("uszkodzony rejestr i odrzucone zlecenie oceny nie przerywają strumienia zdarzeń", async () => {
-    const f = start({ env: SUBVER_OFF });
-    await f.operator("subcor", { action: "ledger_add", kind: "scope", content: "Zakres.", rule: SCOPE_RULE });
-    writeFileSync(join(f.sessionDir, "native", "sub-assist", "ledger", "ledger.json"), "{ zepsute");
+    const sessionDir = temporarySession("danaco-sub-assist-guard-");
+    plantState(sessionDir, "sub-assist/ledger/ledger.json", "{ zepsute");
+    const f = start({ env: SUBVER_OFF, sessionDir });
     expect(() => f.sim.startTurn("zadanie")).not.toThrow();
     expect(f.sim.events).toHaveLength(2);
     await tick();

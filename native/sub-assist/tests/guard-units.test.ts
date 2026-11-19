@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SessionStore, systemClock } from "../../core/index.ts";
+import { SessionStore, forgetSeal, systemClock } from "../../core/index.ts";
 import { ManualClock, temporarySession } from "../../core/testing.ts";
 import {
   EventQueue,
@@ -30,6 +30,7 @@ import {
 } from "../index.ts";
 import type { Agreement, Assignment, BaseState, MainEvent } from "../index.ts";
 import { deferred, tick } from "./guard-helpers.ts";
+import { plantState } from "./helpers.ts";
 
 const LOCK = { timeoutMs: 40, staleMs: 30_000 };
 const sessions: string[] = [];
@@ -41,7 +42,10 @@ function session(): SessionStore {
 }
 
 afterEach(() => {
-  for (const dir of sessions.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of sessions.splice(0)) {
+    forgetSeal(new SessionStore({ DANACO_SESSION: dir }).dir);
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 let sequence = 0;
@@ -217,7 +221,11 @@ describe("rejestr ustaleń", () => {
     expect(() => ledger.add("operator", { kind: "decision", text: "x", reaction: [] })).toThrow("Pole reaction");
     expect(ledger.read().agreements).toEqual([]);
     writeFileSync(ledger.path, "{ zepsute");
+    expect(new LedgerStore(store, systemClock, LOCK).read().agreements).toEqual([]);
+    expect(existsSync(ledger.path)).toBe(false);
+    plantState(store.dir, "sub-assist/ledger/ledger.json", "{ zepsute");
     expect(() => new LedgerStore(store, systemClock, LOCK).read()).toThrow("Plik rejestru ustaleń jest uszkodzony");
+    expect(readFileSync(ledger.path, "utf8")).toBe("{ zepsute");
   });
 });
 
@@ -257,8 +265,8 @@ describe("werdykt", () => {
     const parsed = parseVerdict("Uwaga dla Operatora.\n<werdykt>" + JSON.stringify(body) + "</werdykt>");
     expect(parsed).toMatchObject({ status: "violation", summary: "Zapis poza zakresem.", remarks: "Uwaga dla Operatora." });
     expect(parsed?.interventions).toEqual([
-      { type: "correction", agreement_id: "agreement-1", text: "Wróć do zakresu.", steps: [] },
-      { type: "rollback", agreement_id: null, text: "Cofnij.", steps: [{ tool: "Undo", input: { target: "x" } }, { tool: "GitCheckpoint", input: {} }] },
+      { type: "correction", agreement_id: "agreement-1", rule_id: null, text: "Wróć do zakresu.", steps: [] },
+      { type: "rollback", agreement_id: null, rule_id: null, text: "Cofnij.", steps: [{ tool: "Undo", input: { target: "x" } }, { tool: "GitCheckpoint", input: {} }] },
     ]);
     expect(parsed?.agreements).toEqual([{ kind: "decision", text: "Bez scalania.", quote: "nie scalaj", source_seq: 7, uncertain: true, rule: { type: "forbid", tools: ["AgentMerge"] }, reaction: ["stop"] }]);
     expect(parseVerdict('<werdykt>{"status":"ok"}</werdykt>')).toEqual({ status: "ok", summary: "", interventions: [], agreements: [], remarks: "" });
@@ -440,15 +448,19 @@ describe("stan okna i blokada", () => {
     expect(first.file("notatka.txt", "x")).toBe(join(store.dir, "native", "sub-assist", "subcor", "notatka.txt"));
   });
 
-  test("stan uszkodzony zgłasza błąd, wyjątek ze zmiany zostawia plik bez zmian i zwalnia blokadę", () => {
+  test("stan uszkodzony zastany przy starcie zgłasza błąd, uszkodzenie poza kodem jest odrzucane, wyjątek ze zmiany zostawia plik bez zmian i zwalnia blokadę", () => {
     const store = session();
     const counter = counterStore(store);
     counter.update((state) => void (state.value = 5));
     expect(() => counter.update(() => { throw new Error("przerwano"); })).toThrow("przerwano");
     expect(counter.read().value).toBe(5);
     expect(existsSync(counter.lockPath)).toBe(false);
-    writeFileSync(counter.statePath, JSON.stringify({ version: 1, window: {}, value: "tekst" }));
-    expect(() => counter.read()).toThrow("Plik stanu asystenta jest uszkodzony");
+    const broken = JSON.stringify({ version: 1, window: {}, value: "tekst" });
+    writeFileSync(counter.statePath, broken);
+    expect(counter.read().value).toBe(5);
+    plantState(store.dir, "sub-assist/subcor/state.json", broken);
+    expect(() => counterStore(store).read()).toThrow("Plik stanu asystenta jest uszkodzony");
+    expect(readFileSync(counter.statePath, "utf8")).toBe(broken);
   });
 
   test("blokada innego działającego procesu daje state_busy, blokada martwego procesu i przeterminowana jest zdejmowana", () => {
@@ -473,7 +485,7 @@ describe("stan okna i blokada", () => {
     expect(withFileLock(counter.lockPath, { timeoutMs: 10, staleMs: 1000, now: () => 0 }, () => "wynik")).toBe("wynik");
   });
 
-  test("dwa procesy zmieniają ten sam stan bez utraty zmian", async () => {
+  test("dwa procesy obok procesu z pieczęcią: stan zmienia wyłącznie proces z pieczęcią, zdarzenia trzech procesów zachowują numerację bez utraty", async () => {
     const store = session();
     const counter = counterStore(store);
     counter.update((state) => void (state.value = 0));
@@ -482,14 +494,23 @@ describe("stan okna i blokada", () => {
       'import { SessionStore, systemClock } from "' + join(import.meta.dir, "..", "..", "core", "index.ts") + '";',
       'import { WindowStore } from "' + join(import.meta.dir, "..", "index.ts") + '";',
       'const store = new WindowStore({ session: new SessionStore({ DANACO_SESSION: process.argv[2] }), clock: systemClock, window: "subcor", lock: { timeoutMs: 5000, staleMs: 30000 }, empty: () => ({ version: 1, window: { open: false, opened_at: null, closed_at: null }, value: 0 }), valid: () => true });',
-      "for (let index = 0; index < 40; index += 1) { await store.updateAsync((state) => void (state.value += 1)); await store.eventAsync('error', 'work-' + process.pid, null); }",
+      "let denied = 0;",
+      "for (let index = 0; index < 40; index += 1) {",
+      "  try { await store.updateAsync((state) => void (state.value += 1)); } catch (error) { if (error.code !== 'seal_foreign') throw error; denied += 1; }",
+      "  await store.eventAsync('error', 'work-' + process.pid, null);",
+      "}",
+      "process.exit(denied === 40 ? 0 : 3);",
     ].join("\n");
     writeFileSync(script, "// (c) 2026 Danaco Official. All rights reserved.\n// Danaco Code\n// Version: 1.1.0\n" + source + "\n");
     const children = [0, 1].map(() => Bun.spawn([process.execPath, script, store.dir], { stdout: "ignore", stderr: "pipe" }));
+    for (let index = 0; index < 40; index += 1) {
+      await counter.updateAsync((state) => void (state.value += 1));
+      await counter.eventAsync("error", "work-" + process.pid, null);
+    }
     const codes = await Promise.all(children.map((child) => child.exited));
     expect(codes).toEqual([0, 0]);
-    expect(counter.read().value).toBe(80);
-    expect(counter.events().map((item) => item.seq)).toEqual(Array.from({ length: 80 }, (_unused, index) => index + 1));
+    expect(counter.read().value).toBe(40);
+    expect(counter.events().map((item) => item.seq)).toEqual(Array.from({ length: 120 }, (_unused, index) => index + 1));
   });
 
   test("stan okna asystenta nadzorującego: wybór trybu z pamięci do zmiany pliku i dziennik interwencji", () => {

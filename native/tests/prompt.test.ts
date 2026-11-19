@@ -85,6 +85,24 @@ test("PromptQuery: kolejkę zmienia wyłącznie wywołanie z rolą Operatora rdz
   expect((await bench.native.promptRelease.turnEnded({ turn_id: "tura-1" })).reason).toBe("turn_used");
 });
 
+test("PromptQuery: pozycja dodana z upoważnieniem asystenta dociera zdarzeniem assistant z nagłówkiem koordynatora, nie jako wiadomość Operatora", async () => {
+  const bench = open();
+  const added = await bench.settle(bench.native.executor.submit("PromptQuery", { action: "add", content: "Sprawdź wynik testów przed raportem." }, { role: "assistant", actor: "SubcorAssist", definition: false }));
+  expect(added.isError).toBe(false);
+  expect(bench.native.isOperatorWork(added.id)).toBe(false);
+  const removal = await bench.settle(bench.native.executor.submit("PromptQuery", { action: "remove", item: "prompt-1" }, { role: "assistant", actor: "SubcorAssist", definition: false }));
+  expect(removal.text).toStartWith("ERR operator_required");
+  const listed = await bench.settle(bench.native.operator("PromptQuery", { action: "list", scope: "queue" }));
+  expect(listed.text).toContain("1. prompt-1  [SubcorAssist] Sprawdź wynik testów przed raportem.");
+  const outcome = await bench.native.promptRelease.turnEnded({ turn_id: "tura-1" });
+  expect(outcome.released).toMatchObject({ id: "prompt-1", origin: "SubcorAssist" });
+  const message = bench.channel.events.find((event) => event.type === "assistant");
+  expect(message).toMatchObject({ type: "assistant", actor: "SubcorAssist", id: "prompt-1", tool: "PromptQuery", command: "release" });
+  expect(message?.text).toBe("[Wiadomość koordynatora SubcorAssist z kolejki, pozycja prompt-1]\nSprawdź wynik testów przed raportem.");
+  expect(bench.channel.of("operator")).toHaveLength(0);
+  expect(bench.channel.events.some((event) => event.type === "result" && event.tool === "PromptQuery" && event.command === "release")).toBe(false);
+});
+
 test("stan Operatora jest chroniony: narzędzia plików i terminal nie czytają kolejki ani nie uruchamiają poleceń konsolowych", async () => {
   const bench = open();
   await bench.settle(bench.native.operator("PromptQuery", { action: "add", content: "tajna treść Operatora" }));
