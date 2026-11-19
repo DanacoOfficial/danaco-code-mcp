@@ -122,6 +122,50 @@ interface TokenSink {
  */
 const TAG_NAME = /\/?([A-Za-z][^\s\/>]*)/y;
 
+/** Pozycja za komentarzem, deklaracją albo instrukcją przetwarzania zaczynającą się w `open`; -1 dla znacznika. */
+function skipDeclaration(html: string, open: number): number {
+  if (html.startsWith("<!--", open)) {
+    const close = html.indexOf("-->", open + 4);
+    return close === -1 ? html.length : close + 3;
+  }
+  if (html.startsWith("<!", open) || html.startsWith("<?", open)) {
+    const close = html.indexOf(">", open + 2);
+    return close === -1 ? html.length : close + 1;
+  }
+  return -1;
+}
+
+const RAW_TEXT_END = new Map<string, RegExp>();
+
+/** Pozycja znacznika zamykającego treść surową (bez rozróżniania wielkości liter) albo koniec dokumentu. */
+function rawTextEnd(html: string, tag: string, from: number): number {
+  let pattern = RAW_TEXT_END.get(tag);
+  if (!pattern) {
+    pattern = new RegExp("</" + tag, "gi");
+    RAW_TEXT_END.set(tag, pattern);
+  }
+  pattern.lastIndex = from;
+  return pattern.exec(html)?.index ?? html.length;
+}
+
+/** Zgłasza znacznik zaczynający się w `open` i zwraca pozycję za nim; -1, gdy znacznik nie ma końca. */
+function emitTag(html: string, open: number, nameMatch: RegExpExecArray, sink: TokenSink): number {
+  const close = findTagEnd(html, open + 1);
+  if (close === -1) return -1;
+  const inner = html.slice(open + 1, close);
+  const tag = nameMatch[1]!.toLowerCase();
+  if (inner.startsWith("/")) {
+    sink.end(tag);
+    return close + 1;
+  }
+  const selfClosing = inner.endsWith("/");
+  sink.start(tag, parseAttributes(inner.slice(nameMatch[0].length, selfClosing ? -1 : undefined)), selfClosing);
+  if (!RAW_TEXT_TAGS.has(tag) || selfClosing) return close + 1;
+  const rawEnd = rawTextEnd(html, tag, close + 1);
+  if (rawEnd > close + 1) sink.text(html.slice(close + 1, rawEnd));
+  return rawEnd;
+}
+
 /**
  * Przechodzi HTML znak po znaku i zgłasza znaczniki oraz tekst; komentarze, deklaracje i
  * instrukcje przetwarzania są pomijane, treść `script` i `style` jest przekazywana jako tekst do
@@ -137,14 +181,9 @@ function tokenize(html: string, sink: TokenSink): void {
       return;
     }
     if (open > position) sink.text(decodeEntities(html.slice(position, open)));
-    if (html.startsWith("<!--", open)) {
-      const close = html.indexOf("-->", open + 4);
-      position = close === -1 ? length : close + 3;
-      continue;
-    }
-    if (html.startsWith("<!", open) || html.startsWith("<?", open)) {
-      const close = html.indexOf(">", open + 2);
-      position = close === -1 ? length : close + 1;
+    const skipped = skipDeclaration(html, open);
+    if (skipped !== -1) {
+      position = skipped;
       continue;
     }
     TAG_NAME.lastIndex = open + 1;
@@ -154,28 +193,12 @@ function tokenize(html: string, sink: TokenSink): void {
       position = open + 1;
       continue;
     }
-    const close = findTagEnd(html, open + 1);
-    if (close === -1) {
+    const next = emitTag(html, open, nameMatch, sink);
+    if (next === -1) {
       sink.text(decodeEntities(html.slice(open)));
       return;
     }
-    const inner = html.slice(open + 1, close);
-    const closing = inner.startsWith("/");
-    const tag = nameMatch[1]!.toLowerCase();
-    position = close + 1;
-    if (closing) {
-      sink.end(tag);
-      continue;
-    }
-    const selfClosing = inner.endsWith("/");
-    const attrsText = inner.slice(nameMatch[0].length, selfClosing ? -1 : undefined);
-    sink.start(tag, parseAttributes(attrsText), selfClosing);
-    if (RAW_TEXT_TAGS.has(tag) && !selfClosing) {
-      const endIndex = html.toLowerCase().indexOf("</" + tag, position);
-      const rawEnd = endIndex === -1 ? length : endIndex;
-      if (rawEnd > position) sink.text(html.slice(position, rawEnd));
-      position = rawEnd;
-    }
+    position = next;
   }
 }
 

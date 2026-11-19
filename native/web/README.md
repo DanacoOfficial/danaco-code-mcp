@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program `web` — narzędzia `Fetch` i `SearchWeb`
 
 Natywne odpowiedniki narzędzi MCP z katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/web`. Kod leży w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/web`, importuje wyłącznie `native/core` i nie ma zależności wykonawczych poza biblioteką standardową Bun/Node. Eksport: `tools` (definicje dla rejestru) oraz `webTools(deps)` (definicje z zaślepką rozwiązywania nazw do testów).
@@ -40,7 +39,10 @@ Narzędzia nie mają poleceń (`action`); wspólny parametr `max_chars` (domyśl
 | `same_host` | boolean | tylko odnośniki do tego samego hosta | `false` |
 | `charset` | string | wymuszone kodowanie znaków | wykrywane |
 | `headers` | object | nagłówki żądania z listy dozwolonej (`Accept`, `Accept-Language`, `Cache-Control`, `If-None-Match`, `If-Modified-Since`, `Range`, `Referer`, `User-Agent`) | brak |
-| `unchanged_since` | string | etag poprzedniego wyniku; zgodny daje `= <etag>` bez treści | brak |
+| `unchanged_since` | string | etag poprzedniego wyniku; zgodny daje `= <etag>` bez treści (także dla wsadu `urls`) | brak |
+| `verbosity` | `quiet`, `normal`, `verbose` | `quiet`: sama treść bez wiersza etag; `verbose`: dodatkowy wiersz `HTTP 200 · typ · kodowanie · N B · cache stan · N ms · → adres końcowy` | `normal` |
+| `format` | `text`, `json` | `json`: dane strukturalne wyniku z polem `text` | `text` |
+| `fields` | string[] | nazwy pól postaci `json`; nieznana nazwa to błąd z wykazem dostępnych pól | wszystkie |
 
 Postać wyniku: pierwszy wiersz `@ etag=<12 znaków>`, dalej treść. Zarys ma wiersze `tytuł:`, `zn.:`, `sekcje (zn.):` (nagłówki z wcięciem poziomu i liczbą znaków sekcji), `początek:` oraz `pełna treść: <ścieżka bezwzględna>`. Wsad: blok `=== <adres>` na każdy adres; treść ponad udział znaków kończy wiersz `[+N zn.; pełna treść: <ścieżka>]`, błąd adresu to wiersz `ERR kod: komunikat`.
 
@@ -58,8 +60,11 @@ Postać wyniku: pierwszy wiersz `@ etag=<12 znaków>`, dalej treść. Zarys ma w
 | `fetch_top` | integer 0–5 | liczba pierwszych wyników, których treść jest pobierana i wstawiana pod tytułem | 0 |
 | `cache` | `use`, `bypass` | pamięć podręczna wyników w sesji | `use` |
 | `unchanged_since` | string | etag poprzedniego wyniku | brak |
+| `cursor` | string (cyfry) | pozycja z wiersza `dalej: cursor=N (+M)` poprzedniego wyniku; kolejne wyniki tych samych zapytań z pamięci podręcznej sesji | brak |
+| `verbosity` | `quiet`, `normal`, `verbose` | `quiet`: jeden wiersz na wynik bez fragmentów i bez etag; `verbose`: wiersz `dostawca: host · z pamięci podręcznej: n/m` | `normal` |
+| `format`, `fields` | jak w `Fetch` | postać `json` i wybór pól (`queries`, `count`, `results`, `provider`, `cached`, `etag`, `next_cursor`, `text`) | `text`, wszystkie |
 
-Postać wyniku: `@ etag=…`, potem dwa wiersze na pozycję: `N. tytuł — adres` (adres bez `https://`, bez parametrów śledzących i fragmentu) oraz fragment do 160 znaków. Przy `fetch_top` fragment zastępują akapity strony najtrafniejsze dla zapytania.
+Postać wyniku: `@ etag=…`, potem dwa wiersze na pozycję: `N. tytuł — adres` (adres bez `https://`, bez parametrów śledzących i fragmentu) oraz fragment do 160 znaków. Przy `fetch_top` fragment zastępują akapity strony najtrafniejsze dla zapytania, a gdy żaden akapit nie pasuje — pierwszy akapit strony. Gdy wyników jest więcej niż `limit`, ostatni wiersz to `dalej: cursor=N (+M)`.
 
 ## Ulepszenia względem MCP
 
@@ -76,8 +81,23 @@ Postać wyniku: `@ etag=…`, potem dwa wiersze na pozycję: `N. tytuł — adre
 | Blokada adresów | kontrola hosta i adresów | bez zmian zakresu (adresy prywatne, lokalne, metadane chmury; kontrola po rozwiązaniu nazwy i po każdym przekierowaniu; połączenie wyłącznie z adresami sprawdzonymi) oraz lista hostów dozwolonych Operatora |
 | Zatrzymanie | limit czasu | sygnał anulowania zadania zamyka połączenie od razu |
 | Wynik | nagłówek etag, treść, wiersze sterujące z plikiem nadwyżki | etag i treść; nadwyżkę zapisuje rdzeń; ostrzeżenie o uciętym pobraniu w drugim wierszu |
+| Tryb `cache=only` | rozwiązuje nazwę hosta przed odczytem | bez sieci: bez zapytania DNS i bez połączenia |
+| Ranking `query` | brak | odmiany przez wspólny początek słowa (od 4 znaków, końcówka do 4; od 6 znaków końcówka do 5, np. install i installation) |
 
-Parametry MCP pominięte: `save_to`, `max_bytes`, `cursor`, `verbosity`, `fields`, `format` (limit i plik pełnego wyniku zapewnia rdzeń; dane strukturalne trafiają do pola `data` zdarzenia). Kanał podglądu MCP (`preview/events.jsonl`) zastępuje pole `data` zdarzenia `result`.
+Parametry MCP pominięte: `save_to` i `max_bytes` (limit znaków i plik pełnego wyniku zapewnia rdzeń; uzasadnienie w `PROGRAM.md`). Kanał podglądu MCP (`preview/events.jsonl`) zastępują pola `view` wyniku i `data.preview` zdarzenia `result`: `kind`, `tool`, `state`, `target`, `summary`, a dla pojedynczego pobrania także `status` i `bytes`.
+
+## Ochrona adresów (SSRF)
+
+| Etap | Kontrola |
+|---|---|
+| Adres wejściowy | schemat wyłącznie http/https, bez danych uwierzytelniających i znaków sterujących; host normalizowany (zapis dziesiętny i szesnastkowy IPv4 staje się adresem IP) |
+| Przed pamięcią podręczną | listy hostów Operatora, nazwy `localhost` i metadanych chmury oraz adres IP podany wprost; trafienie w pamięci podręcznej nie rozwiązuje nazwy i nie otwiera połączenia |
+| Po rozwiązaniu nazwy | każdy adres IP odpowiedzi DNS: prywatny, lokalny, pętli zwrotnej, łącza lokalnego, metadanych chmury, IPv4 ukryty w IPv6 (mapowany, 6to4, Teredo, NAT64); jeden adres niepubliczny blokuje całość |
+| Połączenie | wyłącznie do adresów sprawdzonych (`lookup` połączenia zwraca listę z kontroli), więc zmiana odpowiedzi DNS między kontrolą a połączeniem nie zmienia celu |
+| Przekierowanie | adres z `Location` przechodzi całą kontrolę od nowa (schemat, nazwa, rozwiązanie, adresy); niepoprawny `Location` to `ERR network` |
+| Ponowienie | każda próba rozwiązuje nazwę i sprawdza adresy od nowa |
+
+Zmiana list hostów Operatora unieważnia wpisy pamięci podręcznej (listy wchodzą do klucza wpisu).
 
 ## Ustawienia Operatora
 
@@ -108,4 +128,4 @@ cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun test web --coverage
 ```
 
-Testy nie korzystają z sieci: strony podaje lokalny serwer testu (`tests/helpers.ts`), nazwy hostów rozwiązuje zaślepka, a dostawcę wyszukiwania zastępuje trasa `/find` tego serwera.
+Testy nie korzystają z sieci: strony podaje lokalny serwer testu (`tests/helpers.ts`), nazwy hostów rozwiązuje zaślepka, a dostawcę wyszukiwania zastępuje trasa `/find` tego serwera. `tests/policy.test.ts` sprawdza blokadę adresów po przekierowaniu i po rozwiązaniu nazwy z podmienioną funkcją wysyłki (`FetchOptions.send`), `tests/parity.test.ts` — parametry wspólne MCP, `cursor` i funkcje po rozbiciu.

@@ -78,21 +78,28 @@ function pickMatches(blocks: Block[], pattern: string, context: number, limits: 
 
 const PATH_TOKEN = /\[(?:(-?\d+)|(\*)|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')\]|([^.\[\]]+)/y;
 
+/** Wszystkie elementy listy albo wartości obiektu (człon `[*]`). */
+function everyChild(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  return typeof value === "object" && value !== null ? Object.values(value) : [];
+}
+
+function childAt(value: unknown, position: number): unknown[] {
+  return Array.isArray(value) && -value.length <= position && position < value.length ? [value.at(position)] : [];
+}
+
+function childNamed(value: unknown, key: string): unknown[] {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || !(key in value)) return [];
+  return [(value as Record<string, unknown>)[key]];
+}
+
 /** Wartości wskazane jednym członem ścieżki dla każdej z bieżących wartości. */
 function pathStep(values: unknown[], match: RegExpExecArray): unknown[] {
   const [, index, star, doubleQuoted, singleQuoted, name] = match;
   const key = name ?? doubleQuoted ?? singleQuoted ?? "";
-  const selected: unknown[] = [];
-  for (const value of values) {
-    if (star !== undefined) {
-      if (Array.isArray(value)) selected.push(...value);
-      else if (typeof value === "object" && value !== null) selected.push(...Object.values(value));
-    } else if (index !== undefined) {
-      const position = Number(index);
-      if (Array.isArray(value) && -value.length <= position && position < value.length) selected.push(value.at(position));
-    } else if (typeof value === "object" && value !== null && !Array.isArray(value) && key in value) selected.push((value as Record<string, unknown>)[key]);
-  }
-  return selected;
+  if (star !== undefined) return values.flatMap((value) => everyChild(value));
+  if (index !== undefined) return values.flatMap((value) => childAt(value, Number(index)));
+  return values.flatMap((value) => childNamed(value, key));
 }
 
 /**
