@@ -1,116 +1,1605 @@
 {
   "version": 1,
-  "defaults": { "repeat": 5, "warmup": 1 },
+  "defaults": {
+    "repeat": 7,
+    "warmup": 1
+  },
   "scenarios": [
     {
       "id": "read-head",
       "title": "Read: pierwsze 40 wierszy pliku tekstowego",
-      "mcp": { "tool": "Read", "arguments": { "file_path": "{text}", "limit": 40 } },
-      "native": { "tool": "Read", "arguments": { "file_path": "{text}", "limit": 40 } }
+      "mcp": {
+        "tool": "Read",
+        "arguments": {
+          "file_path": "{text}",
+          "limit": 40
+        }
+      },
+      "native": {
+        "tool": "Read",
+        "arguments": {
+          "file_path": "{text}",
+          "limit": 40
+        }
+      }
     },
     {
       "id": "read-full",
       "title": "Read: cały plik 400 wierszy przy domyślnym limicie znaków",
-      "mcp": { "tool": "Read", "arguments": { "file_path": "{text}" } },
-      "native": { "tool": "Read", "arguments": { "file_path": "{text}" } }
+      "mcp": {
+        "tool": "Read",
+        "arguments": {
+          "file_path": "{text}"
+        }
+      },
+      "native": {
+        "tool": "Read",
+        "arguments": {
+          "file_path": "{text}"
+        }
+      }
     },
     {
       "id": "search-content-files",
       "title": "SearchContent: pliki z trafieniem w drzewie 200 plików",
-      "mcp": { "tool": "SearchContent", "arguments": { "pattern": "benchNeedle", "path": "{tree}" } },
-      "native": { "tool": "SearchContent", "arguments": { "pattern": "benchNeedle", "path": "{tree}" } }
+      "mcp": {
+        "tool": "SearchContent",
+        "arguments": {
+          "pattern": "benchNeedle",
+          "path": "{tree}"
+        }
+      },
+      "native": {
+        "tool": "SearchContent",
+        "arguments": {
+          "pattern": "benchNeedle",
+          "path": "{tree}"
+        }
+      }
     },
     {
       "id": "search-content-lines",
       "title": "SearchContent: wiersze trafień z numerami, 20 pierwszych",
-      "mcp": { "tool": "SearchContent", "arguments": { "pattern": "benchNeedle\\(", "path": "{tree}", "output_mode": "content", "-n": true, "head_limit": 20 } },
-      "native": { "tool": "SearchContent", "arguments": { "pattern": "benchNeedle\\(", "path": "{tree}", "output_mode": "content", "-n": true, "head_limit": 20 } }
+      "mcp": {
+        "tool": "SearchContent",
+        "arguments": {
+          "pattern": "benchNeedle\\(",
+          "path": "{tree}",
+          "output_mode": "content",
+          "-n": true,
+          "head_limit": 20
+        }
+      },
+      "native": {
+        "tool": "SearchContent",
+        "arguments": {
+          "pattern": "benchNeedle\\(",
+          "path": "{tree}",
+          "output_mode": "content",
+          "-n": true,
+          "head_limit": 20
+        }
+      }
     },
     {
       "id": "search-file-glob",
       "title": "SearchFile: wzorzec glob w drzewie 200 plików, 50 wpisów",
-      "mcp": { "tool": "SearchFile", "arguments": { "pattern": "**/*.ts", "path": "{tree}", "limit": 50 } },
-      "native": { "tool": "SearchFile", "arguments": { "pattern": "**/*.ts", "path": "{tree}", "limit": 50 } }
+      "mcp": {
+        "tool": "SearchFile",
+        "arguments": {
+          "pattern": "**/*.ts",
+          "path": "{tree}",
+          "limit": 50
+        }
+      },
+      "native": {
+        "tool": "SearchFile",
+        "arguments": {
+          "pattern": "**/*.ts",
+          "path": "{tree}",
+          "limit": 50
+        }
+      }
     },
     {
       "id": "stat-path",
       "title": "Stat: metadane jednego pliku",
-      "mcp": { "tool": "Stat", "arguments": { "paths": ["{text}"] } },
-      "native": { "tool": "Stat", "arguments": { "paths": ["{text}"] } }
+      "mcp": {
+        "tool": "Stat",
+        "arguments": {
+          "paths": [
+            "{text}"
+          ]
+        }
+      },
+      "native": {
+        "tool": "Stat",
+        "arguments": {
+          "paths": [
+            "{text}"
+          ]
+        }
+      }
     },
     {
       "id": "bash-echo",
       "title": "Bash: polecenie milisekundowe",
-      "mcp": { "tool": "Bash", "arguments": { "command": "echo bench" } },
-      "native": { "tool": "Bash", "arguments": { "command": "echo bench" } }
+      "mcp": {
+        "tool": "Bash",
+        "arguments": {
+          "command": "echo bench"
+        }
+      },
+      "native": {
+        "tool": "Bash",
+        "arguments": {
+          "command": "echo bench"
+        }
+      }
     },
     {
       "id": "bash-output",
       "title": "Bash: 2000 wierszy wyjścia przy domyślnym limicie znaków",
-      "mcp": { "tool": "Bash", "arguments": { "command": "seq 1 2000" } },
-      "native": { "tool": "Bash", "arguments": { "command": "seq 1 2000" } }
+      "mcp": {
+        "tool": "Bash",
+        "arguments": {
+          "command": "seq 1 2000"
+        }
+      },
+      "native": {
+        "tool": "Bash",
+        "arguments": {
+          "command": "seq 1 2000"
+        }
+      }
     },
     {
       "id": "bash-background",
       "title": "Bash: zadanie w tle; MCP wymaga odpytywania Jobs, natywne doręcza wynik samo",
       "repeat": 3,
-      "mcp": { "tool": "Bash", "arguments": { "command": "i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done; echo done", "background": true } },
-      "native": { "tool": "Bash", "arguments": { "command": "i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done; echo done" } }
+      "mcp": {
+        "tool": "Bash",
+        "arguments": {
+          "command": "i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done; echo done",
+          "background": true
+        }
+      },
+      "native": {
+        "tool": "Bash",
+        "arguments": {
+          "command": "i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done; echo done"
+        }
+      }
     },
     {
       "id": "work-list",
       "title": "Work (MCP Jobs): wykaz zadań w tle",
-      "mcp": { "tool": "Jobs", "arguments": { "action": "list" } },
-      "native": { "tool": "Work", "arguments": { "action": "list" } }
+      "mcp": {
+        "tool": "Jobs",
+        "arguments": {
+          "action": "list"
+        }
+      },
+      "native": {
+        "tool": "Work",
+        "arguments": {
+          "action": "list"
+        }
+      }
     },
     {
       "id": "git-status",
       "title": "GitStatus: repozytorium z plikiem zmienionym i nieśledzonym",
-      "mcp": { "tool": "GitStatus", "arguments": { "repo": "{repo}" } },
-      "native": { "tool": "GitStatus", "arguments": { "repo": "{repo}" } }
+      "mcp": {
+        "tool": "GitStatus",
+        "arguments": {
+          "repo": "{repo}"
+        }
+      },
+      "native": {
+        "tool": "GitStatus",
+        "arguments": {
+          "repo": "{repo}"
+        }
+      }
     },
     {
       "id": "git-diff",
       "title": "GitDiff: zmiany robocze względem indeksu",
-      "mcp": { "tool": "GitDiff", "arguments": { "repo": "{repo}" } },
-      "native": { "tool": "GitDiff", "arguments": { "repo": "{repo}" } }
+      "mcp": {
+        "tool": "GitDiff",
+        "arguments": {
+          "repo": "{repo}"
+        }
+      },
+      "native": {
+        "tool": "GitDiff",
+        "arguments": {
+          "repo": "{repo}"
+        }
+      }
     },
     {
       "id": "git-log",
       "title": "GitLog: pięć ostatnich rewizji",
-      "mcp": { "tool": "GitLog", "arguments": { "repo": "{repo}", "max_count": 5 } },
-      "native": { "tool": "GitLog", "arguments": { "repo": "{repo}", "max_count": 5 } }
+      "mcp": {
+        "tool": "GitLog",
+        "arguments": {
+          "repo": "{repo}",
+          "max_count": 5
+        }
+      },
+      "native": {
+        "tool": "GitLog",
+        "arguments": {
+          "repo": "{repo}",
+          "max_count": 5
+        }
+      }
     },
     {
       "id": "status-default",
       "title": "Status: pulpit sesji bez argumentów",
-      "mcp": { "tool": "Status", "arguments": {} },
-      "native": { "tool": "Status", "arguments": {} }
+      "mcp": {
+        "tool": "Status",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "Status",
+        "arguments": {}
+      }
     },
     {
       "id": "task-list",
       "title": "TaskList: lista zadań sesji",
-      "mcp": { "tool": "TaskList", "arguments": {} },
-      "native": { "tool": "TaskList", "arguments": {} }
+      "mcp": {
+        "tool": "TaskList",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "TaskList",
+        "arguments": {}
+      }
     },
     {
       "id": "report-render",
       "title": "Report: złożenie raportu sesji",
-      "mcp": { "tool": "Report", "arguments": { "action": "render" } },
-      "native": { "tool": "Report", "arguments": { "action": "render" } }
+      "mcp": {
+        "tool": "Report",
+        "arguments": {
+          "action": "render"
+        }
+      },
+      "native": {
+        "tool": "Report",
+        "arguments": {
+          "action": "render"
+        }
+      }
     },
     {
       "id": "cron-list",
       "title": "CronList: wykaz zadań terminowych",
-      "mcp": { "tool": "CronList", "arguments": {} },
-      "native": { "tool": "CronList", "arguments": {} }
+      "mcp": {
+        "tool": "CronList",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "CronList",
+        "arguments": {}
+      }
     },
     {
       "id": "powershell-echo",
       "title": "PowerShell: polecenie milisekundowe",
       "repeat": 3,
-      "mcp": { "tool": "PowerShell", "arguments": { "command": "Write-Output bench" } },
-      "native": { "tool": "PowerShell", "arguments": { "command": "Write-Output bench" } }
+      "mcp": {
+        "tool": "PowerShell",
+        "arguments": {
+          "command": "Write-Output bench"
+        }
+      },
+      "native": {
+        "tool": "PowerShell",
+        "arguments": {
+          "command": "Write-Output bench"
+        }
+      }
+    },
+    {
+      "id": "write-create",
+      "title": "Write: nowy plik 20 wierszy",
+      "mcp": {
+        "tool": "Write",
+        "arguments": {
+          "file_path": "{fixture}/out/{side}/w-{n}.txt",
+          "content": "wiersz 0 pomiaru zapisu\nwiersz 1 pomiaru zapisu\nwiersz 2 pomiaru zapisu\nwiersz 3 pomiaru zapisu\nwiersz 4 pomiaru zapisu\nwiersz 5 pomiaru zapisu\nwiersz 6 pomiaru zapisu\nwiersz 7 pomiaru zapisu\nwiersz 8 pomiaru zapisu\nwiersz 9 pomiaru zapisu\nwiersz 10 pomiaru zapisu\nwiersz 11 pomiaru zapisu\nwiersz 12 pomiaru zapisu\nwiersz 13 pomiaru zapisu\nwiersz 14 pomiaru zapisu\nwiersz 15 pomiaru zapisu\nwiersz 16 pomiaru zapisu\nwiersz 17 pomiaru zapisu\nwiersz 18 pomiaru zapisu\nwiersz 19 pomiaru zapisu\n",
+          "mode": "create",
+          "mkdir_parents": true
+        }
+      },
+      "native": {
+        "tool": "Write",
+        "arguments": {
+          "file_path": "{fixture}/out/{side}/w-{n}.txt",
+          "content": "wiersz 0 pomiaru zapisu\nwiersz 1 pomiaru zapisu\nwiersz 2 pomiaru zapisu\nwiersz 3 pomiaru zapisu\nwiersz 4 pomiaru zapisu\nwiersz 5 pomiaru zapisu\nwiersz 6 pomiaru zapisu\nwiersz 7 pomiaru zapisu\nwiersz 8 pomiaru zapisu\nwiersz 9 pomiaru zapisu\nwiersz 10 pomiaru zapisu\nwiersz 11 pomiaru zapisu\nwiersz 12 pomiaru zapisu\nwiersz 13 pomiaru zapisu\nwiersz 14 pomiaru zapisu\nwiersz 15 pomiaru zapisu\nwiersz 16 pomiaru zapisu\nwiersz 17 pomiaru zapisu\nwiersz 18 pomiaru zapisu\nwiersz 19 pomiaru zapisu\n",
+          "mode": "create",
+          "mkdir_parents": true
+        }
+      }
+    },
+    {
+      "id": "edit-replace",
+      "title": "Edit: zamiana jednego wiersza w funkcji po odczycie pliku",
+      "mcp": {
+        "tool": "Edit",
+        "arguments": {
+          "file_path": "{fixture}/edit/{side}/f-{n}.ts",
+          "old_string": "  const factor = 2;",
+          "new_string": "  const factor = 3;"
+        },
+        "setup": [
+          {
+            "tool": "Read",
+            "arguments": {
+              "file_path": "{fixture}/edit/{side}/f-{n}.ts"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "Edit",
+        "arguments": {
+          "file_path": "{fixture}/edit/{side}/f-{n}.ts",
+          "old_string": "  const factor = 2;",
+          "new_string": "  const factor = 3;"
+        },
+        "setup": [
+          {
+            "tool": "Read",
+            "arguments": {
+              "file_path": "{fixture}/edit/{side}/f-{n}.ts"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "edit-multi",
+      "title": "Edit: trzy zamiany w jednym pliku jednym wywołaniem",
+      "mcp": {
+        "tool": "Edit",
+        "arguments": {
+          "file_path": "{fixture}/edit/{side}/g-{n}.ts",
+          "edits": [
+            {
+              "old_string": "const factor = 2",
+              "new_string": "const factor = 4"
+            },
+            {
+              "old_string": "input * factor",
+              "new_string": "factor * input"
+            },
+            {
+              "old_string": "\"other\"",
+              "new_string": "\"inny\""
+            }
+          ]
+        },
+        "setup": [
+          {
+            "tool": "Read",
+            "arguments": {
+              "file_path": "{fixture}/edit/{side}/g-{n}.ts"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "Edit",
+        "arguments": {
+          "file_path": "{fixture}/edit/{side}/g-{n}.ts",
+          "edits": [
+            {
+              "old_string": "const factor = 2",
+              "new_string": "const factor = 4"
+            },
+            {
+              "old_string": "input * factor",
+              "new_string": "factor * input"
+            },
+            {
+              "old_string": "\"other\"",
+              "new_string": "\"inny\""
+            }
+          ],
+          "intended": [
+            "benchTarget",
+            "benchOther"
+          ]
+        },
+        "setup": [
+          {
+            "tool": "Read",
+            "arguments": {
+              "file_path": "{fixture}/edit/{side}/g-{n}.ts"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "notebook-read",
+      "title": "NotebookEdit: odczyt notatnika o trzech komórkach",
+      "mcp": {
+        "tool": "NotebookEdit",
+        "arguments": {
+          "file_path": "{notebook}",
+          "action": "read"
+        }
+      },
+      "native": {
+        "tool": "NotebookEdit",
+        "arguments": {
+          "file_path": "{notebook}",
+          "action": "read"
+        }
+      }
+    },
+    {
+      "id": "notebook-replace",
+      "title": "NotebookEdit: zamiana treści komórki",
+      "mcp": {
+        "tool": "NotebookEdit",
+        "arguments": {
+          "file_path": "{fixture}/edit/{side}/nb-{n}.ipynb",
+          "action": "replace",
+          "index": 1,
+          "source": "value = math.sqrt(25)"
+        },
+        "setup": [
+          {
+            "tool": "NotebookEdit",
+            "arguments": {
+              "file_path": "{fixture}/edit/{side}/nb-{n}.ipynb",
+              "action": "read"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "NotebookEdit",
+        "arguments": {
+          "file_path": "{fixture}/edit/{side}/nb-{n}.ipynb",
+          "action": "replace",
+          "index": 1,
+          "source": "value = math.sqrt(25)"
+        },
+        "setup": [
+          {
+            "tool": "NotebookEdit",
+            "arguments": {
+              "file_path": "{fixture}/edit/{side}/nb-{n}.ipynb",
+              "action": "read"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "work-status",
+      "title": "Work (MCP Jobs): stan jednego zadania",
+      "mcp": {
+        "tool": "Jobs",
+        "arguments": {
+          "action": "status",
+          "job_id": "{last}"
+        },
+        "setup": [
+          {
+            "tool": "Bash",
+            "arguments": {
+              "command": "seq 1 50",
+              "background": true
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "Work",
+        "arguments": {
+          "action": "status",
+          "work_id": "{last}"
+        },
+        "setup": [
+          {
+            "tool": "Bash",
+            "arguments": {
+              "command": "seq 1 50"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "work-output",
+      "title": "Work (MCP Jobs): wyjście zakończonego zadania",
+      "mcp": {
+        "tool": "Jobs",
+        "arguments": {
+          "action": "output",
+          "job_id": "{last}"
+        },
+        "setup": [
+          {
+            "tool": "Bash",
+            "arguments": {
+              "command": "seq 1 50",
+              "background": true
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "Work",
+        "arguments": {
+          "action": "output",
+          "work_id": "{last}"
+        },
+        "setup": [
+          {
+            "tool": "Bash",
+            "arguments": {
+              "command": "seq 1 50"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "monitor-pattern",
+      "title": "Monitor: obserwacja działającego zadania; MCP blokuje do pierwszego trafienia, natywne wraca od razu i doręcza trafienia zdarzeniami",
+      "mcp": {
+        "tool": "Monitor",
+        "arguments": {
+          "job_id": "{last}",
+          "pattern": "tick",
+          "until": "match",
+          "wait_s": 3
+        },
+        "setup": [
+          {
+            "tool": "Bash",
+            "arguments": {
+              "command": "i=0; while [ $i -lt 60000 ]; do i=$((i+1)); [ $((i%20000)) -ne 0 ] || echo tick $i; done",
+              "background": true
+            },
+            "detach": true
+          }
+        ]
+      },
+      "native": {
+        "tool": "Monitor",
+        "arguments": {
+          "action": "subscribe",
+          "work_id": "{last}",
+          "pattern": "tick"
+        },
+        "setup": [
+          {
+            "tool": "Bash",
+            "arguments": {
+              "command": "i=0; while [ $i -lt 60000 ]; do i=$((i+1)); [ $((i%20000)) -ne 0 ] || echo tick $i; done"
+            },
+            "detach": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "git-show",
+      "title": "GitShow: ostatnia rewizja",
+      "mcp": {
+        "tool": "GitShow",
+        "arguments": {
+          "repo": "{repo}",
+          "rev": "HEAD"
+        }
+      },
+      "native": {
+        "tool": "GitShow",
+        "arguments": {
+          "repo": "{repo}",
+          "rev": "HEAD"
+        }
+      }
+    },
+    {
+      "id": "git-branch-list",
+      "title": "GitBranch: wykaz gałęzi",
+      "mcp": {
+        "tool": "GitBranch",
+        "arguments": {
+          "repo": "{repo}",
+          "action": "list"
+        }
+      },
+      "native": {
+        "tool": "GitBranch",
+        "arguments": {
+          "repo": "{repo}",
+          "action": "list"
+        }
+      }
+    },
+    {
+      "id": "git-branch-create",
+      "title": "GitBranch: nowa gałąź bez przełączenia",
+      "mcp": {
+        "tool": "GitBranch",
+        "arguments": {
+          "repo": "{fixture}/repo-{side}",
+          "action": "create",
+          "name": "pomiar-{n}"
+        }
+      },
+      "native": {
+        "tool": "GitBranch",
+        "arguments": {
+          "repo": "{fixture}/repo-{side}",
+          "action": "create",
+          "name": "pomiar-{n}"
+        }
+      }
+    },
+    {
+      "id": "git-commit",
+      "title": "GitCommit: rewizja jednego nowego pliku",
+      "mcp": {
+        "tool": "GitCommit",
+        "arguments": {
+          "repo": "{fixture}/repo-{side}",
+          "message": "chore: pomiar {n}",
+          "files": [
+            "c-{n}.txt"
+          ]
+        },
+        "setup": [
+          {
+            "tool": "Write",
+            "arguments": {
+              "file_path": "{fixture}/repo-{side}/c-{n}.txt",
+              "content": "pomiar\n",
+              "mode": "create"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "GitCommit",
+        "arguments": {
+          "repo": "{fixture}/repo-{side}",
+          "message": "chore: pomiar {n}",
+          "files": [
+            "c-{n}.txt"
+          ]
+        },
+        "setup": [
+          {
+            "tool": "Write",
+            "arguments": {
+              "file_path": "{fixture}/repo-{side}/c-{n}.txt",
+              "content": "pomiar\n",
+              "mode": "create"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "lsp-symbols",
+      "title": "Lsp: symbole pliku Python",
+      "mcp": {
+        "tool": "Lsp",
+        "arguments": {
+          "operation": "document_symbols",
+          "file": "{py}",
+          "language": "python"
+        }
+      },
+      "native": {
+        "tool": "Lsp",
+        "arguments": {
+          "operation": "document_symbols",
+          "file": "{py}",
+          "language": "python"
+        }
+      }
+    },
+    {
+      "id": "lsp-definition",
+      "title": "Lsp: definicja symbolu w pliku Python",
+      "mcp": {
+        "tool": "Lsp",
+        "arguments": {
+          "operation": "definition",
+          "file": "{py}",
+          "line": 7,
+          "column": 16,
+          "language": "python"
+        }
+      },
+      "native": {
+        "tool": "Lsp",
+        "arguments": {
+          "operation": "definition",
+          "file": "{py}",
+          "line": 7,
+          "column": 16,
+          "language": "python"
+        }
+      }
+    },
+    {
+      "id": "search-code",
+      "title": "SearchCode: symbol po nazwie w drzewie 200 plików",
+      "mcp": {
+        "tool": "SearchCode",
+        "arguments": {
+          "query": "unit1",
+          "path": "{tree}"
+        }
+      },
+      "native": {
+        "tool": "SearchCode",
+        "arguments": {
+          "query": "unit1",
+          "path": "{tree}"
+        }
+      }
+    },
+    {
+      "id": "task-create",
+      "title": "TaskCreate: nowe zadanie",
+      "mcp": {
+        "tool": "TaskCreate",
+        "arguments": {
+          "subject": "Zadanie pomiarowe {n}"
+        }
+      },
+      "native": {
+        "tool": "TaskCreate",
+        "arguments": {
+          "subject": "Zadanie pomiarowe {n}"
+        }
+      }
+    },
+    {
+      "id": "task-get",
+      "title": "TaskGet: jedno zadanie",
+      "mcp": {
+        "tool": "TaskGet",
+        "arguments": {
+          "taskId": "1"
+        }
+      },
+      "native": {
+        "tool": "TaskGet",
+        "arguments": {
+          "taskId": "1"
+        }
+      }
+    },
+    {
+      "id": "task-update",
+      "title": "TaskUpdate: komentarz do zadania",
+      "mcp": {
+        "tool": "TaskUpdate",
+        "arguments": {
+          "taskId": "1",
+          "comment": "pomiar {n}"
+        }
+      },
+      "native": {
+        "tool": "TaskUpdate",
+        "arguments": {
+          "taskId": "1",
+          "comment": "pomiar {n}"
+        }
+      }
+    },
+    {
+      "id": "task-list-filled",
+      "title": "TaskList: lista z zadaniami",
+      "mcp": {
+        "tool": "TaskList",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "TaskList",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "cron-create",
+      "title": "CronCreate: zadanie terminowe z komunikatem",
+      "mcp": {
+        "tool": "CronCreate",
+        "arguments": {
+          "schedule": "0 3 * * *",
+          "message": "pomiar",
+          "name": "pomiar-{n}"
+        }
+      },
+      "native": {
+        "tool": "CronCreate",
+        "arguments": {
+          "schedule": "0 3 * * *",
+          "message": "pomiar",
+          "name": "pomiar-{n}"
+        }
+      }
+    },
+    {
+      "id": "cron-delete",
+      "title": "CronDelete: usunięcie jednego zadania terminowego",
+      "mcp": {
+        "tool": "CronDelete",
+        "arguments": {
+          "id": "{cron}"
+        },
+        "setup": [
+          {
+            "tool": "CronCreate",
+            "arguments": {
+              "schedule": "0 4 * * *",
+              "message": "do usunięcia",
+              "name": "usun-{n}"
+            },
+            "capture": {
+              "name": "cron",
+              "pattern": "(cron-\\d+)"
+            }
+          }
+        ]
+      },
+      "native": {
+        "tool": "CronDelete",
+        "arguments": {
+          "id": "{cron}"
+        },
+        "setup": [
+          {
+            "tool": "CronCreate",
+            "arguments": {
+              "schedule": "0 4 * * *",
+              "message": "do usunięcia",
+              "name": "usun-{n}"
+            },
+            "capture": {
+              "name": "cron",
+              "pattern": "(cron-\\d+)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "cron-list-filled",
+      "title": "CronList: wykaz z zadaniami",
+      "mcp": {
+        "tool": "CronList",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "CronList",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "report-add",
+      "title": "Report: dopisanie wpisu",
+      "mcp": {
+        "tool": "Report",
+        "arguments": {
+          "action": "add",
+          "items": [
+            {
+              "kind": "done",
+              "text": "Wpis pomiarowy {n}"
+            }
+          ]
+        }
+      },
+      "native": {
+        "tool": "Report",
+        "arguments": {
+          "action": "add",
+          "items": [
+            {
+              "kind": "done",
+              "text": "Wpis pomiarowy {n}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "report-stats",
+      "title": "Report: statystyki sesji",
+      "mcp": {
+        "tool": "Report",
+        "arguments": {
+          "action": "stats"
+        }
+      },
+      "native": {
+        "tool": "Report",
+        "arguments": {
+          "action": "stats"
+        }
+      }
+    },
+    {
+      "id": "agent-list",
+      "title": "AgentList: wykaz agentów sesji",
+      "mcp": {
+        "tool": "AgentList",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "AgentList",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "agent-result-missing",
+      "title": "AgentResult: ścieżka odmowy, agent nie istnieje",
+      "mcp": {
+        "tool": "AgentResult",
+        "arguments": {
+          "number": 999
+        }
+      },
+      "native": {
+        "tool": "AgentResult",
+        "arguments": {
+          "number": 999
+        }
+      }
+    },
+    {
+      "id": "agent-send-missing",
+      "title": "AgentSend: ścieżka odmowy, agent nie istnieje",
+      "mcp": {
+        "tool": "AgentSend",
+        "arguments": {
+          "number": 999,
+          "text": "pomiar"
+        }
+      },
+      "native": {
+        "tool": "AgentSend",
+        "arguments": {
+          "number": 999,
+          "text": "pomiar"
+        }
+      }
+    },
+    {
+      "id": "agent-stop-missing",
+      "title": "AgentStop: ścieżka odmowy, agent nie istnieje",
+      "mcp": {
+        "tool": "AgentStop",
+        "arguments": {
+          "number": 999
+        }
+      },
+      "native": {
+        "tool": "AgentStop",
+        "arguments": {
+          "number": 999
+        }
+      }
+    },
+    {
+      "id": "search-programs",
+      "title": "SearchPrograms: zapytanie jednowyrazowe",
+      "mcp": {
+        "tool": "SearchPrograms",
+        "arguments": {
+          "query": "ffmpeg"
+        }
+      },
+      "native": {
+        "tool": "SearchPrograms",
+        "arguments": {
+          "query": "ffmpeg"
+        }
+      }
+    },
+    {
+      "id": "programs-catalog",
+      "title": "ProgramsCatalog: wykaz kategorii",
+      "mcp": {
+        "tool": "ProgramsCatalog",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsCatalog",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-catalog-category",
+      "title": "ProgramsCatalog: programy jednej kategorii",
+      "mcp": {
+        "tool": "ProgramsCatalog",
+        "arguments": {
+          "category": "video"
+        }
+      },
+      "native": {
+        "tool": "ProgramsCatalog",
+        "arguments": {
+          "category": "video"
+        }
+      }
+    },
+    {
+      "id": "programs-describe",
+      "title": "ProgramsDescribe: karta programu bez skilla",
+      "mcp": {
+        "tool": "ProgramsDescribe",
+        "arguments": {
+          "name": "git",
+          "include_skill": false
+        }
+      },
+      "native": {
+        "tool": "ProgramsDescribe",
+        "arguments": {
+          "name": "git",
+          "include_skill": false
+        }
+      }
+    },
+    {
+      "id": "programs-describe-skill",
+      "title": "ProgramsDescribe: karta programu ze skillem",
+      "mcp": {
+        "tool": "ProgramsDescribe",
+        "arguments": {
+          "name": "git"
+        }
+      },
+      "native": {
+        "tool": "ProgramsDescribe",
+        "arguments": {
+          "name": "git"
+        }
+      }
+    },
+    {
+      "id": "programs-run",
+      "title": "ProgramsRun: polecenie milisekundowe",
+      "mcp": {
+        "tool": "ProgramsRun",
+        "arguments": {
+          "command": "git --version"
+        }
+      },
+      "native": {
+        "tool": "ProgramsRun",
+        "arguments": {
+          "command": "git --version"
+        }
+      }
+    },
+    {
+      "id": "programs-3d-list",
+      "title": "Programs3d: wykaz programów kategorii",
+      "mcp": {
+        "tool": "Programs3d",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "Programs3d",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-ai-list",
+      "title": "ProgramsAi: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsAi",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsAi",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-audio-list",
+      "title": "ProgramsAudio: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsAudio",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsAudio",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-code-list",
+      "title": "ProgramsCode: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsCode",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsCode",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-own-list",
+      "title": "ProgramsOwn: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsOwn",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsOwn",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-data-list",
+      "title": "ProgramsData: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsData",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsData",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-devops-list",
+      "title": "ProgramsDevops: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsDevops",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsDevops",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-diagnostics-list",
+      "title": "ProgramsDiagnostics: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsDiagnostics",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsDiagnostics",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-documents-list",
+      "title": "ProgramsDocuments: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsDocuments",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsDocuments",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-graphics-list",
+      "title": "ProgramsGraphics: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsGraphics",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsGraphics",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-images-list",
+      "title": "ProgramsImages: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsImages",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsImages",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-mobile-list",
+      "title": "ProgramsMobile: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsMobile",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsMobile",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-security-list",
+      "title": "ProgramsSecurity: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsSecurity",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsSecurity",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-tests-list",
+      "title": "ProgramsTests: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsTests",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsTests",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-video-list",
+      "title": "ProgramsVideo: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsVideo",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsVideo",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "programs-web-list",
+      "title": "ProgramsWeb: wykaz programów kategorii",
+      "mcp": {
+        "tool": "ProgramsWeb",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "ProgramsWeb",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-catalog",
+      "title": "VmCatalog: wykaz pul maszyn (natywne dołącza zajętość pul)",
+      "mcp": {
+        "tool": "VmCatalog",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmCatalog",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-catalog-occupancy",
+      "title": "VmCatalog: wykaz pul z zajętością; MCP wymaga czterech dodatkowych wywołań Status",
+      "mcp": {
+        "tool": "VmCatalog",
+        "arguments": {},
+        "follow": [
+          {
+            "tool": "VmLinuxStatus",
+            "arguments": {}
+          },
+          {
+            "tool": "VmWindowsStatus",
+            "arguments": {}
+          },
+          {
+            "tool": "VmAndroidStatus",
+            "arguments": {}
+          },
+          {
+            "tool": "VmDesignStudioStatus",
+            "arguments": {}
+          }
+        ]
+      },
+      "native": {
+        "tool": "VmCatalog",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-linux-info",
+      "title": "VmLinuxInfo: opis puli",
+      "mcp": {
+        "tool": "VmLinuxInfo",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmLinuxInfo",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-linux-status",
+      "title": "VmLinuxStatus: stan bez uruchomionej maszyny",
+      "mcp": {
+        "tool": "VmLinuxStatus",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmLinuxStatus",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-windows-info",
+      "title": "VmWindowsInfo: opis puli",
+      "mcp": {
+        "tool": "VmWindowsInfo",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmWindowsInfo",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-windows-status",
+      "title": "VmWindowsStatus: stan bez uruchomionej maszyny",
+      "mcp": {
+        "tool": "VmWindowsStatus",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmWindowsStatus",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-android-info",
+      "title": "VmAndroidInfo: opis puli",
+      "mcp": {
+        "tool": "VmAndroidInfo",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmAndroidInfo",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-android-status",
+      "title": "VmAndroidStatus: stan bez uruchomionej maszyny",
+      "mcp": {
+        "tool": "VmAndroidStatus",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmAndroidStatus",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-designstudio-info",
+      "title": "VmDesignStudioInfo: opis puli",
+      "mcp": {
+        "tool": "VmDesignStudioInfo",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmDesignStudioInfo",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "vm-designstudio-status",
+      "title": "VmDesignStudioStatus: stan bez uruchomionej maszyny",
+      "mcp": {
+        "tool": "VmDesignStudioStatus",
+        "arguments": {}
+      },
+      "native": {
+        "tool": "VmDesignStudioStatus",
+        "arguments": {}
+      }
+    },
+    {
+      "id": "powershell-once",
+      "title": "PowerShell: polecenie z katalogiem jednorazowym (bez zapisu stanu sesji)",
+      "repeat": 3,
+      "mcp": {
+        "tool": "PowerShell",
+        "arguments": {
+          "command": "Write-Output bench",
+          "cwd": "{fixture}"
+        }
+      },
+      "native": {
+        "tool": "PowerShell",
+        "arguments": {
+          "command": "Write-Output bench",
+          "cwd": "{fixture}"
+        }
+      }
+    },
+    {
+      "id": "fetch-cached",
+      "title": "Fetch: strona z pamięci podręcznej",
+      "repeat": 3,
+      "mcp": {
+        "tool": "Fetch",
+        "arguments": {
+          "url": "https://example.com/"
+        }
+      },
+      "native": {
+        "tool": "Fetch",
+        "arguments": {
+          "url": "https://example.com/"
+        }
+      }
+    },
+    {
+      "id": "fetch-network",
+      "title": "Fetch: strona pobierana z sieci",
+      "repeat": 3,
+      "mcp": {
+        "tool": "Fetch",
+        "arguments": {
+          "url": "https://example.com/",
+          "cache": "bypass"
+        }
+      },
+      "native": {
+        "tool": "Fetch",
+        "arguments": {
+          "url": "https://example.com/",
+          "cache": "bypass"
+        }
+      }
+    },
+    {
+      "id": "search-web",
+      "title": "SearchWeb: pięć wyników",
+      "repeat": 3,
+      "mcp": {
+        "tool": "SearchWeb",
+        "arguments": {
+          "query": "bun test runner",
+          "limit": 5
+        }
+      },
+      "native": {
+        "tool": "SearchWeb",
+        "arguments": {
+          "query": "bun test runner",
+          "limit": 5
+        }
+      }
     }
+  ],
+  "remarks": {
+    "AgentResult": "Zmierzono wyłącznie ścieżkę odmowy (agent nie istnieje): obie strony odpowiadają poniżej 0,6 ms, różnica jest na poziomie szumu pomiaru. Pełna ścieżka wymaga pracującego agenta Code CLI.",
+    "AgentSend": "Zmierzono wyłącznie ścieżkę odmowy (agent nie istnieje): obie strony odpowiadają poniżej 0,6 ms, różnica jest na poziomie szumu pomiaru. Pełna ścieżka wymaga pracującego agenta Code CLI.",
+    "AgentStop": "Zmierzono wyłącznie ścieżkę odmowy (agent nie istnieje): obie strony odpowiadają poniżej 0,6 ms, różnica jest na poziomie szumu pomiaru. Pełna ścieżka wymaga pracującego agenta Code CLI.",
+    "AgentList": "Obie strony odpowiadają poniżej 0,6 ms; iloraz zależy od szumu pomiaru.",
+    "Bash": "Scenariusz zadania w tle trwa ok. 200 ms po obu stronach (czas samego polecenia); polecenia milisekundowe są ok. dwukrotnie szybsze. Start procesu bash z odtworzeniem i zapisem stanu sesji to ok. 4 ms.",
+    "CronCreate": "Obie strony odpowiadają w ok. 1 ms; narzędzie natywne dodatkowo zapisuje migawkę i wpis dziennika operacji (Undo).",
+    "CronDelete": "Narzędzie natywne przenosi definicję do kosza sesji i zapisuje wpis dziennika operacji (Undo); MCP usuwa wpis bez możliwości cofnięcia.",
+    "Edit": "Narzędzie natywne wykonuje przed zapisem analizę wpływu na elementy poza celem, migawkę i wpis dziennika operacji, a po zapisie kontrolę składni (wymaganie 7); MCP zapisuje bez tych kroków. Czas bezwzględny ok. 1,3 ms.",
+    "Fetch": "Pobranie z sieci trwa 25–40 ms po obu stronach i wyznacza czas; odczyt z pamięci podręcznej jest ok. dwukrotnie szybszy.",
+    "GitBranch": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
+    "GitLog": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
+    "GitStatus": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
+    "GitShow": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
+    "GitDiff": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
+    "GitCommit": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu). Rewizję poprzedza samokontrola zmian (GitReview), której MCP nie wykonuje.",
+    "NotebookEdit": "Zamiana komórki kodu uruchamia kontrolę składni Pythona (start interpretera 5–10 ms); MCP nie sprawdza składni. Odczyt notatnika i zamiana z validate=off trwają poniżej 1 ms.",
+    "PowerShell": "Start pwsh trwa 110–150 ms po obu stronach. Narzędzie natywne prowadzi trwałą sesję (zmienne, funkcje, środowisko i katalog przechodzą między wywołaniami) i zlicza błędy niekończące: kod prowadzący sesję kosztuje ok. 50–60 ms na wywołanie. MCP uruchamia każde polecenie bez stanu.",
+    "ProgramsRun": "Czas wyznacza uruchomienie polecenia i przygotowanie katalogu wyników.",
+    "Report": "Obie strony odpowiadają w ok. 1 ms; statystyki natywne obejmują dodatkowo czasy i rozmiary wyników każdego narzędzia.",
+    "SearchCode": "Indeks symboli jest odświeżany przy każdym wywołaniu (kontrola czasów modyfikacji 200 plików).",
+    "SearchContent": "Czas wyznacza proces ripgrep, jednakowy po obu stronach.",
+    "VmAndroidStatus": "Czas wyznacza proces klienta danaco-vm (40–80 ms), jednakowy po obu stronach; przewaga natywna to wynik krótszy kilkukrotnie.",
+    "VmLinuxStatus": "Czas wyznacza proces klienta danaco-vm (40–80 ms), jednakowy po obu stronach; przewaga natywna to wynik krótszy kilkukrotnie.",
+    "VmWindowsStatus": "Czas wyznacza proces klienta danaco-vm (40–80 ms), jednakowy po obu stronach; przewaga natywna to wynik krótszy kilkukrotnie.",
+    "VmDesignStudioStatus": "Czas wyznacza proces klienta danaco-vm (40–80 ms), jednakowy po obu stronach; przewaga natywna to wynik krótszy kilkukrotnie.",
+    "VmCatalog": "Narzędzie natywne dołącza do wykazu bieżącą zajętość pul (wolne gniazda, kolejka), co wymaga procesu klienta danaco-vm (ok. 120 ms); wykaz MCP jest statyczny. Scenariusz równoważny (wykaz i zajętość: jedno wywołanie natywne wobec pięciu MCP) daje przewagę natywną.",
+    "Work": "Obie strony odpowiadają w ok. 1 ms; iloraz zależy od szumu pomiaru.",
+    "Write": "Narzędzie natywne zapisuje migawkę i wpis dziennika operacji oraz sprawdza składnię; czas bezwzględny poniżej 1 ms.",
+    "Lsp": "Obie strony korzystają z tego samego serwera języka; czas wyznacza odpowiedź serwera.",
+    "TaskUpdate": "Obie strony odpowiadają w ok. 1 ms; narzędzie natywne dodatkowo odświeża tablicę zadań w katalogu sesji."
+  },
+  "unmeasured": [
+    {
+      "tools": [
+        "AgentStart"
+      ],
+      "reason": "Uruchamia rzeczywistego agenta Code CLI: czas wyznacza tura modelu (dziesiątki sekund), a każde powtórzenie pomiaru ma koszt wywołania modelu. Testy programu agents sprawdzają narzędzie na zamienniku Code CLI."
+    },
+    {
+      "tools": [
+        "VmLinuxStart",
+        "VmLinuxStop",
+        "VmLinuxExec",
+        "VmLinuxUpload",
+        "VmLinuxGet"
+      ],
+      "reason": "Operacja wymaga uruchomionej maszyny puli (start trwa od kilkudziesięciu sekund do minut i zajmuje gniazdo wspólne dla wszystkich sesji serwera); czas wyznacza maszyna i klient danaco-vm, jednakowe po obu stronach. Zmierzono Info i Status każdej puli oraz VmCatalog."
+    },
+    {
+      "tools": [
+        "VmWindowsStart",
+        "VmWindowsStop",
+        "VmWindowsExec",
+        "VmWindowsUpload",
+        "VmWindowsGet",
+        "VmWindowsScreenshot",
+        "VmWindowsInput"
+      ],
+      "reason": "Operacja wymaga uruchomionej maszyny puli (start trwa od kilkudziesięciu sekund do minut i zajmuje gniazdo wspólne dla wszystkich sesji serwera); czas wyznacza maszyna i klient danaco-vm, jednakowe po obu stronach. Zmierzono Info i Status każdej puli oraz VmCatalog."
+    },
+    {
+      "tools": [
+        "VmAndroidStart",
+        "VmAndroidStop",
+        "VmAndroidExec",
+        "VmAndroidUpload",
+        "VmAndroidGet",
+        "VmAndroidScreenshot",
+        "VmAndroidInput",
+        "VmAndroidInstall",
+        "VmAndroidRun",
+        "VmAndroidUi",
+        "VmAndroidLogcat"
+      ],
+      "reason": "Operacja wymaga uruchomionej maszyny puli (start trwa od kilkudziesięciu sekund do minut i zajmuje gniazdo wspólne dla wszystkich sesji serwera); czas wyznacza maszyna i klient danaco-vm, jednakowe po obu stronach. Zmierzono Info i Status każdej puli oraz VmCatalog."
+    },
+    {
+      "tools": [
+        "VmDesignStudioStart",
+        "VmDesignStudioStop",
+        "VmDesignStudioExec",
+        "VmDesignStudioUpload",
+        "VmDesignStudioGet",
+        "VmDesignStudioScreenshot",
+        "VmDesignStudioInput",
+        "VmDesignStudioSheet",
+        "VmDesignStudioRender",
+        "VmDesignStudioPreview",
+        "VmDesignStudioProfile"
+      ],
+      "reason": "Operacja wymaga uruchomionej maszyny puli (start trwa od kilkudziesięciu sekund do minut i zajmuje gniazdo wspólne dla wszystkich sesji serwera); czas wyznacza maszyna i klient danaco-vm, jednakowe po obu stronach. Zmierzono Info i Status każdej puli oraz VmCatalog."
+    }
+  ],
+  "notes": [
+    "Metoda: serwer MCP uruchomiony raz i wywoływany przez JSON-RPC na stdio; narzędzia natywne wywoływane w procesie przez `createNative` z `native/index.ts` (ta sama droga co w Code CLI). Każdy scenariusz to 1 wywołanie rozgrzewające i 7 pomiarów (3 dla scenariuszy sieci, PowerShell i zadania w tle); tabele podają medianę.",
+    "Zwrot sterowania: narzędzie natywne oddaje sterowanie po przyjęciu zadania, a wynik doręcza zdarzeniem; MCP wstrzymuje model do końca wywołania, więc po stronie MCP zwrot równa się doręczeniu.",
+    "Pomiary poniżej 1 ms mają rozrzut porównywalny z różnicą stron; ilorazy takich narzędzi są orientacyjne.",
+    "Monitor: iloraz wynika z modelu pracy, nie z szybkości kodu. MCP blokuje do zakończenia obserwowanego zadania (ok. 250 ms), narzędzie natywne rejestruje subskrypcję, wraca od razu i doręcza trafienia zdarzeniami.",
+    "Usprawnienia wdrożone przy pomiarze (każde z testem): SearchContent uruchamia ripgrep z jednym wątkiem dla drzewa do 400 wpisów (scenariusz 200 plików: 5,7 → 2,5 ms); kontrola składni Pythona startuje interpreter w trybie izolowanym bez modułu site, zapamiętuje wynik dla tej samej treści w obrębie wywołania i sprawdza treść przed zmianą i po zmianie równolegle (NotebookEdit, zamiana komórki: 12,6 → 6,5 ms); narzędzia Git odczytują sterowniki filtrów równolegle z ustaleniem katalogu repozytorium (GitStatus: 2,6 → 2,4 ms)."
   ]
 }

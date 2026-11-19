@@ -69,6 +69,7 @@ interface UpdatedItem {
   fields: string[];
   from?: Status;
   to?: Status;
+  commented?: boolean;
 }
 
 interface UpdateOutcome {
@@ -305,6 +306,7 @@ function applyFields(state: StoreState, task: TaskRecord, fields: UpdateFields, 
     else delete task.closed_at;
   }
   const comment = fields.comment ?? "";
+  if (comment !== "") item.commented = true;
   if (item.fields.length > 0 || comment !== "") logChange(state, task, now, diff, comment, limits);
   return item;
 }

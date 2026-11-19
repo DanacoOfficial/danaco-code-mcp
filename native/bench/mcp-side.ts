@@ -4,7 +4,7 @@
 
 import { spawn } from "node:child_process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import type { BenchSide, Sample, SideCall, SideStatus } from "./types.ts";
+import type { BenchSide, Measurement, SideStatus, Step } from "./types.ts";
 
 const PROTOCOL_VERSION = "2025-06-18";
 const POLL_INTERVAL_MS = 50;
@@ -191,7 +191,7 @@ class McpSide implements BenchSide {
   }
 
   /** Zadanie przeniesione przez serwer w tło wymaga odpytywania; pomiar dolicza te wywołania i ich znaki. */
-  async #collectBackground(id: string, started: number, sample: Sample & { text: string }): Promise<void> {
+  async #collectBackground(id: string, started: number, sample: Measurement): Promise<void> {
     while (performance.now() - started < this.#timeoutMs) {
       await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
       const output = await this.#call("Jobs", { action: "output", job_id: id });
@@ -205,13 +205,14 @@ class McpSide implements BenchSide {
     sample.deliveryMs = performance.now() - started;
   }
 
-  async measure(call: SideCall): Promise<Sample & { text: string }> {
+  async measure(call: Step): Promise<Measurement> {
     const started = performance.now();
     const first = await this.#call(call.tool, call.arguments);
     const elapsed = performance.now() - started;
-    const sample = { returnMs: elapsed, deliveryMs: elapsed, chars: first.chars, textChars: first.textChars, fullChars: null, extraCalls: 0, isError: first.isError, text: first.text };
+    const sample: Measurement = { returnMs: elapsed, deliveryMs: elapsed, chars: first.chars, textChars: first.textChars, fullChars: null, extraCalls: 0, isError: first.isError, text: first.text };
     const background = BACKGROUND_MARK.exec(first.text);
-    if (background !== null && this.has("Jobs")) await this.#collectBackground(background[1] ?? "", started, sample);
+    if (background !== null && background[1] !== undefined) sample.id = background[1];
+    if (background !== null && this.has("Jobs") && call.detach !== true) await this.#collectBackground(background[1] ?? "", started, sample);
     return sample;
   }
 

@@ -40,7 +40,7 @@ Kody wyjścia: 0 — wykonano co najmniej jeden pomiar, 1 — żaden scenariusz 
 | Pełny wynik (`fullChars`) | niedostępne | `event.chars` — rozmiar pliku `$DANACO_SESSION/native/results/work-N.txt` |
 | Wywołania dodatkowe (`extraCalls`) | liczba wywołań `Jobs` potrzebnych do odebrania wyniku zadania w tle | zawsze 0 |
 
-Raport podaje medianę, minimum i maksimum z pomiarów scenariusza oraz dwa ilorazy: „Przyspieszenie” (czas doręczenia MCP do natywnego) i „Oszczędność znaków” (znaki MCP do natywnych). Wartość powyżej 1 oznacza przewagę narzędzia natywnego. Odpytywanie po stronie MCP jest gęstsze niż rytm pracy agenta, więc zmierzony czas doręczenia MCP jest dolnym oszacowaniem.
+Raport zawiera tabelę według narzędzia (średnie median scenariuszy narzędzia, ilorazy jako średnie geometryczne ilorazów scenariuszy), wykaz narzędzi poniżej dwukrotnego przyspieszenia z przyczyną z pola `remarks`, wykaz narzędzi niezmierzonych oraz tabelę według scenariusza. Raport podaje medianę, minimum i maksimum z pomiarów scenariusza oraz dwa ilorazy: „Przyspieszenie” (czas doręczenia MCP do natywnego) i „Oszczędność znaków” (znaki MCP do natywnych). Wartość powyżej 1 oznacza przewagę narzędzia natywnego. Odpytywanie po stronie MCP jest gęstsze niż rytm pracy agenta, więc zmierzony czas doręczenia MCP jest dolnym oszacowaniem.
 
 ## Scenariusze
 
@@ -73,10 +73,28 @@ Scenariusz opisuje jedno zadanie dla obu stron. Plik JSON:
 | `{repo}` | repozytorium git z jedną rewizją, plikiem zmienionym i plikiem nieśledzonym |
 | `{fixture}` | katalog danych próbnych (`text`, `tree`, `repo`) |
 | `{root}` | katalog główny repozytorium `danaco-code-mcp` |
+| `{py}` | plik Python z funkcją i klasą (scenariusze `Lsp`) |
+| `{notebook}` | notatnik Jupyter o trzech komórkach, tylko do odczytu |
+| `{side}` | nazwa mierzonej strony: `mcp` albo `native` |
+| `{n}` | numer wywołania scenariusza od 0 (łącznie z rozgrzewką); daje każdemu pomiarowi własny plik albo nazwę |
+| `{last}` | identyfikator zadania w tle z ostatniego kroku (`job-N` po stronie MCP, `work-N` po stronie natywnej) |
+
+Scenariusze zmieniające pliki korzystają z danych osobnych dla każdej strony i każdego numeru wywołania: `{fixture}/edit/{side}/f-{n}.ts`, `g-{n}.ts`, `nb-{n}.ipynb` (po 24 pliki) oraz repozytorium `{fixture}/repo-{side}`.
+
+Strona scenariusza przyjmuje pola dodatkowe:
+
+| Pole | Znaczenie |
+|---|---|
+| `setup` | kroki `{tool, arguments}` wykonywane przed każdym pomiarem i nieliczone (odczyt pliku przed `Edit`, utworzenie zadania do usunięcia); błąd kroku przerywa pomiar i trafia do licznika błędów |
+| `follow` | kroki wykonywane po wywołaniu głównym i liczone łącznie z nim: czasy doręczenia i znaki są sumowane, a każdy krok zwiększa „Wywołania dodatkowe” (operacja wymagająca kilku wywołań) |
+| `capture` | `{name, pattern}` w kroku albo w wywołaniu głównym: pierwsza grupa wyrażenia dopasowanego do wyniku staje się symbolem `{name}` dalszych kroków |
+| `detach` | krok `setup` nie czeka na wynik zadania w tle, dalsze kroki działają na zadaniu jeszcze pracującym |
+
+Pola najwyższego poziomu pliku: `remarks` (zapis narzędzie natywne → przyczyna wyniku poniżej dwukrotnego przyspieszenia) i `unmeasured` (lista `{tools, reason}` narzędzi bez pomiaru). Oba trafiają do raportu; test `tests/steps.test.ts` sprawdza, że każde z 98 narzędzi mających odpowiednik MCP jest mierzone albo wymienione w `unmeasured`.
 
 Dane próbne powstają przy każdym uruchomieniu w `$TMPDIR/danaco-bench-*` razem z osobnymi katalogami sesji obu stron (`mcp-session`, `native-session`); katalog sesji bieżącej pracy nie jest używany.
 
-Pliki w repozytorium: `scenarios.json` (13 scenariuszy: `Read`, `SearchContent`, `SearchFile`, `Stat`, `Bash`, `Work`/`Jobs`, `GitStatus`, `GitDiff`, `GitLog`) oraz `scenarios.sample.json` (narzędzie wzorcowe rdzenia `TestSample`, `TestSampleRead`). Autor programu dopisuje scenariusze swoich narzędzi do `scenarios.json`. Polecenia w scenariuszach `Bash` nie mogą zawierać poleceń czekających (`sleep`, `wait`), bo strona natywna je odrzuca.
+Pliki w repozytorium: `scenarios.json` (82 scenariusze dla 63 narzędzi mających odpowiednik MCP) oraz `scenarios.sample.json` (narzędzie wzorcowe rdzenia `TestSample`, `TestSampleRead`). Autor programu dopisuje scenariusze swoich narzędzi do `scenarios.json`. Polecenia w scenariuszach `Bash` nie mogą zawierać poleceń czekających (`sleep`, `wait`), bo strona natywna je odrzuca.
 
 ## Odporność na brak narzędzia
 
@@ -91,7 +109,7 @@ Pliki w repozytorium: `scenarios.json` (13 scenariuszy: `Read`, `SearchContent`,
 
 ## Moduł narzędzi natywnych
 
-Strona natywna importuje moduł wskazany przez `--native-module` i składa rejestr z jego eksportów. Rozpoznawane postaci: egzemplarz `ToolRegistry`, tablica definicji (`tools`), zapis `program → tablica definicji`, pojedyncze definicje. Opcjonalny eksport `services` (zapis nazwa → implementacja) jest przekazywany wykonawcy jako usługi `context.service`. Definicja naruszająca kontrolę nazw jest pomijana i wymieniona w kolumnie „Uwagi” raportu. Każde wywołanie przechodzi przez `Executor.submit` rdzenia, a wynik jest odbierany wyłącznie z kanału doręczeń.
+Strona natywna importuje moduł wskazany przez `--native-module`. Gdy moduł eksportuje funkcję `createNative` (rejestr zbiorczy `native/index.ts`), pomiar używa złożonej przez nią sesji: wywołania idą tą samą drogą co w Code CLI, z interfejsami między programami. W pozostałych przypadkach rejestr powstaje z eksportów modułu. Rozpoznawane postaci: egzemplarz `ToolRegistry`, tablica definicji (`tools`), zapis `program → tablica definicji`, pojedyncze definicje. Opcjonalny eksport `services` (zapis nazwa → implementacja) jest przekazywany wykonawcy jako usługi `context.service`. Definicja naruszająca kontrolę nazw jest pomijana i wymieniona w kolumnie „Uwagi” raportu. Każde wywołanie przechodzi przez `Executor.submit` rdzenia, a wynik jest odbierany wyłącznie z kanału doręczeń.
 
 ## Pliki
 

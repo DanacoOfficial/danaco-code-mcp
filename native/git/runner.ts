@@ -47,6 +47,22 @@ function isDirectory(path: string): boolean {
   return existsSync(path) && statSync(path).isDirectory();
 }
 
+const FILTER_LISTING = ["config", "--name-only", "--get-regexp", "^filter\\."];
+
+/** Zamienia wykaz kluczy `filter.*` na ustawienia zerujące sterowniki filtrów. */
+function filterEntries(listing: string): string[] {
+  const names: string[] = [];
+  for (const line of listing.split("\n")) {
+    const driver = /^filter\.(.+)\.[a-z]+$/.exec(line.trim())?.[1];
+    if (driver === undefined) continue;
+    for (const variable of ["clean", "smudge", "process", "required"]) {
+      const entry = "filter." + driver + "." + variable + "=" + (variable === "required" ? "false" : "");
+      if (!names.includes(entry)) names.push(entry);
+    }
+  }
+  return names;
+}
+
 /** Warstwa wywołań git przez `context.spawn`: bez powłoki, z limitem czasu i konfiguracją wyłączającą wykonywanie kodu z repozytorium przy odczycie. */
 class Git {
   readonly context: ToolContext;
@@ -80,16 +96,7 @@ class Git {
   async #filterOverrides(root: string): Promise<string[]> {
     const known = this.#filters.get(root);
     if (known !== undefined) return known;
-    const listing = await this.#spawn(root, [...BASE_CONFIG, ...SAFE_CONFIG], ["config", "--name-only", "--get-regexp", "^filter\\."], {});
-    const names: string[] = [];
-    for (const line of listing.stdout.split("\n")) {
-      const driver = /^filter\.(.+)\.[a-z]+$/.exec(line.trim())?.[1];
-      if (driver === undefined) continue;
-      for (const variable of ["clean", "smudge", "process", "required"]) {
-        const entry = "filter." + driver + "." + variable + "=" + (variable === "required" ? "false" : "");
-        if (!names.includes(entry)) names.push(entry);
-      }
-    }
+    const names = filterEntries((await this.#spawn(root, [...BASE_CONFIG, ...SAFE_CONFIG], FILTER_LISTING, {})).stdout);
     this.#filters.set(root, names);
     return names;
   }
@@ -116,11 +123,15 @@ class Git {
     const real = this.context.guard.check(op, typeof repo === "string" && repo !== "" ? repo : cwd, cwd);
     const directory = isDirectory(real) ? real : dirname(real);
     if (!isDirectory(directory)) throw new ToolError("not_found", "Katalog nie istnieje: " + directory + ".");
-    const located = await this.#spawn(directory, [...BASE_CONFIG, ...SAFE_CONFIG], ["rev-parse", "--show-toplevel", "--absolute-git-dir"], {});
+    const [located, listing] = await Promise.all([
+      this.#spawn(directory, [...BASE_CONFIG, ...SAFE_CONFIG], ["rev-parse", "--show-toplevel", "--absolute-git-dir"], {}),
+      this.#spawn(directory, [...BASE_CONFIG, ...SAFE_CONFIG], FILTER_LISTING, {}),
+    ]);
     const [top = "", gitDirectory = ""] = located.stdout.split("\n");
     if (located.code !== 0 || top === "") throw new ToolError("not_found", "Brak repozytorium git w: " + directory + ".", "Wskaż w polu repo katalog repozytorium.");
     const root = this.context.guard.check(op, top, cwd);
     this.#directories.set(root, gitDirectory);
+    this.#filters.set(root, filterEntries(listing.stdout));
     return root;
   }
 

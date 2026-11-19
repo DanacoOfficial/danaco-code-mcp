@@ -34,10 +34,12 @@ interface PositionedError {
 }
 
 const CHECK_TIMEOUT_MS = 20_000;
-const PYTHON_CHECK = "import ast,sys\ntry:\n    ast.parse(sys.stdin.read())\nexcept SyntaxError as e:\n    print(f'{e.lineno}:{e.offset}: {e.msg}')\n    sys.exit(1)\n";
+const PYTHON_CHECK = "import sys\ntry:\n    compile(sys.stdin.read(), '<stdin>', 'exec', 1024)\nexcept SyntaxError as e:\n    print(f'{e.lineno}:{e.offset}: {e.msg}')\n    sys.exit(1)\n";
+/** Tryb izolowany bez modułu site: start interpretera o połowę krótszy, a katalog roboczy nie trafia na ścieżkę importu. */
+const PYTHON_FLAGS = ["-I", "-S"];
 const EXTERNAL: Readonly<Record<string, readonly string[]>> = {
-  ".py": ["python3", "-c", PYTHON_CHECK],
-  ".pyi": ["python3", "-c", PYTHON_CHECK],
+  ".py": ["python3", ...PYTHON_FLAGS, "-c", PYTHON_CHECK],
+  ".pyi": ["python3", ...PYTHON_FLAGS, "-c", PYTHON_CHECK],
   ".sh": ["bash", "-n", "/dev/stdin"],
   ".bash": ["bash", "-n", "/dev/stdin"],
   ".go": ["gofmt", "-e"],
@@ -48,9 +50,16 @@ const LOADERS: Readonly<Record<string, "ts" | "tsx" | "js" | "jsx">> = { ".ts": 
 const BALANCED_LANGUAGES: readonly string[] = ["c", "go", "rust", "php", "css", "scss"];
 const PAIRS: Readonly<Record<string, string>> = { ")": "(", "]": "[", "}": "{" };
 
-/** Tworzy uruchomienie programów sprawdzających przez `context.spawn` narzędzia. */
+const hostRunners = new WeakMap<SpawnHost, CommandRunner>();
+const checkedTexts = new WeakMap<CommandRunner, Map<string, Promise<SyntaxProblem[] | null>>>();
+
+/** Uruchomienie programów sprawdzających przez `context.spawn`; jedno na kontekst wywołania, aby powtórzona kontrola tej samej treści nie startowała programu ponownie. */
 function contextRunner(context: SpawnHost): CommandRunner {
-  return (argv, stdin) => context.spawn({ argv, stdin, timeoutMs: CHECK_TIMEOUT_MS });
+  const known = hostRunners.get(context);
+  if (known !== undefined) return known;
+  const runner: CommandRunner = (argv, stdin) => context.spawn({ argv, stdin, timeoutMs: CHECK_TIMEOUT_MS });
+  hostRunners.set(context, runner);
+  return runner;
 }
 
 const PREFIX_ATTEMPTS_MAX = 300;
@@ -168,7 +177,18 @@ function parseToolOutput(output: string, checker: string): SyntaxProblem[] {
   return problems;
 }
 
+/** Wynik kontroli zewnętrznej zapamiętany dla pary uruchomienie i treść: kontrola przed zapisem i po zapisie tej samej treści to jeden proces. */
 async function checkExternal(argv: readonly string[], text: string, runner: CommandRunner): Promise<SyntaxProblem[] | null> {
+  const cache = checkedTexts.get(runner) ?? new Map<string, Promise<SyntaxProblem[] | null>>();
+  checkedTexts.set(runner, cache);
+  const key = argv.join("\0") + "\0" + text;
+  const pending = cache.get(key) ?? runExternal(argv, text, runner);
+  cache.set(key, pending);
+  const problems = await pending;
+  return problems === null ? null : [...problems];
+}
+
+async function runExternal(argv: readonly string[], text: string, runner: CommandRunner): Promise<SyntaxProblem[] | null> {
   const checker = argv[0] as string;
   let outcome: RunOutcome;
   try {

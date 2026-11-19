@@ -184,8 +184,8 @@ async function syntaxWarnings(context: ToolContext, request: CommitRequest): Pro
   for (const edit of request.edits) {
     if (edit.content === null) continue;
     const before = request.before.get(edit.path) ?? null;
-    const known = before === null ? [] : await checkSyntax(edit.path, before, runner);
-    for (const problem of newProblems(known, await checkSyntax(edit.path, edit.content, runner))) lines.push(describeProblem(edit.path, problem));
+    const [known, found] = await Promise.all([before === null ? [] : checkSyntax(edit.path, before, runner), checkSyntax(edit.path, edit.content, runner)]);
+    for (const problem of newProblems(known, found)) lines.push(describeProblem(edit.path, problem));
   }
   return lines;
 }

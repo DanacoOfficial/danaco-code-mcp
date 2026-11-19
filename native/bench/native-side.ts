@@ -5,8 +5,8 @@
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { Executor, ToolRegistry } from "../core/index.ts";
-import type { DeliveryChannel, DeliveryEvent, EnvSource, ExecutorOptions, ResultEvent, ToolDefinition } from "../core/index.ts";
-import type { BenchSide, Sample, SideCall, SideStatus } from "./types.ts";
+import type { DeliveryChannel, DeliveryEvent, EnvSource, ExecutorOptions, Receipt, ResultEvent, ToolDefinition } from "../core/index.ts";
+import type { BenchSide, Measurement, SideStatus, Step } from "./types.ts";
 
 const FALLBACK_PROGRAM = "core";
 
@@ -16,6 +16,14 @@ interface NativeOptions {
   cwd: string;
   env: EnvSource;
   timeoutMs: number;
+}
+
+/** Wykonawca strony natywnej: złożenie sesji z rejestru zbiorczego albo sam wykonawca rdzenia. */
+interface Runner {
+  registry: ToolRegistry;
+  submit(tool: string, input: unknown): Receipt;
+  stop(id: string, reason: string): void;
+  shutdown(): Promise<void>;
 }
 
 interface Arrival {
@@ -100,6 +108,25 @@ function buildRegistry(module: Record<string, unknown>): { registry: ToolRegistr
   return { registry, skipped };
 }
 
+function isRunner(value: unknown): value is { registry: ToolRegistry; executor: Executor; submit: Runner["submit"]; shutdown(): Promise<void> } {
+  return isRecord(value) && value["registry"] instanceof ToolRegistry && value["executor"] instanceof Executor && typeof value["submit"] === "function" && typeof value["shutdown"] === "function";
+}
+
+/** Składa wykonawcę: eksport `createNative` daje sesję z interfejsami między programami, inne kształty sam wykonawca rdzenia. */
+function buildRunner(module: Record<string, unknown>, settings: Omit<ExecutorOptions, "registry">): { runner: Runner | null; skipped: string[] } {
+  const factory = module["createNative"];
+  if (typeof factory === "function") {
+    const built: unknown = factory({ env: settings.env, cwd: settings.cwd, channel: settings.channel });
+    if (isRunner(built)) return { runner: { registry: built.registry, submit: (tool, input) => built.submit(tool, input), stop: (id, reason) => void built.executor.stop(id, reason), shutdown: () => built.shutdown() }, skipped: [] };
+  }
+  const { registry, skipped } = buildRegistry(module);
+  if (registry.names().length === 0) return { runner: null, skipped };
+  const options: ExecutorOptions = { ...settings, registry };
+  if (isRecord(module["services"])) options.services = module["services"];
+  const executor = new Executor(options);
+  return { runner: { registry, submit: (tool, input) => executor.submit(tool, input), stop: (id, reason) => void executor.stop(id, reason), shutdown: () => executor.shutdown() }, skipped };
+}
+
 function unavailable(reason: string, source: string): SideStatus {
   return { available: false, reason, startupMs: null, tools: 0, source };
 }
@@ -107,21 +134,19 @@ function unavailable(reason: string, source: string): SideStatus {
 /** Strona natywna pomiaru: rejestr z modułu, wykonawca w tle rdzenia i kanał doręczeń z pomiarem czasu. */
 class NativeSide implements BenchSide {
   status: SideStatus;
-  readonly #executor: Executor | null;
+  readonly #runner: Runner | null;
   readonly #channel: TimedChannel;
-  readonly #registry: ToolRegistry;
   readonly #timeoutMs: number;
 
-  private constructor(status: SideStatus, executor: Executor | null, channel: TimedChannel, registry: ToolRegistry, timeoutMs: number) {
+  private constructor(status: SideStatus, runner: Runner | null, channel: TimedChannel, timeoutMs: number) {
     this.status = status;
-    this.#executor = executor;
+    this.#runner = runner;
     this.#channel = channel;
-    this.#registry = registry;
     this.#timeoutMs = timeoutMs;
   }
 
   static #absent(reason: string, options: NativeOptions): NativeSide {
-    return new NativeSide(unavailable(reason, options.modulePath), null, new TimedChannel(), new ToolRegistry(), options.timeoutMs);
+    return new NativeSide(unavailable(reason, options.modulePath), null, new TimedChannel(), options.timeoutMs);
   }
 
   static async open(options: NativeOptions): Promise<NativeSide> {
@@ -133,30 +158,29 @@ class NativeSide implements BenchSide {
     } catch (error) {
       return NativeSide.#absent("błąd importu rejestru: " + (error instanceof Error ? error.message : String(error)), options);
     }
-    const { registry, skipped } = buildRegistry(module);
-    if (registry.names().length === 0) return NativeSide.#absent(["moduł nie eksportuje definicji narzędzi", ...skipped].join("; "), options);
     const channel = new TimedChannel();
-    const settings: ExecutorOptions = { registry, env: { ...options.env, DANACO_SESSION: options.sessionDir }, cwd: options.cwd, channel };
-    if (isRecord(module["services"])) settings.services = module["services"];
-    const status: SideStatus = { available: true, reason: skipped.join("; "), startupMs: performance.now() - started, tools: registry.names().length, source: options.modulePath };
-    return new NativeSide(status, new Executor(settings), channel, registry, options.timeoutMs);
+    const { runner, skipped } = buildRunner(module, { env: { ...options.env, DANACO_SESSION: options.sessionDir }, cwd: options.cwd, channel });
+    if (runner === null) return NativeSide.#absent(["moduł nie eksportuje definicji narzędzi", ...skipped].join("; "), options);
+    const status: SideStatus = { available: true, reason: skipped.join("; "), startupMs: performance.now() - started, tools: runner.registry.names().length, source: options.modulePath };
+    return new NativeSide(status, runner, channel, options.timeoutMs);
   }
 
   has(tool: string): boolean {
-    return this.#registry.get(tool) !== undefined;
+    return this.#runner?.registry.get(tool) !== undefined;
   }
 
-  async measure(call: SideCall): Promise<Sample & { text: string }> {
-    if (this.#executor === null) throw new Error(this.status.reason);
+  async measure(call: Step): Promise<Measurement> {
+    if (this.#runner === null) throw new Error(this.status.reason);
     const started = performance.now();
-    const receipt = this.#executor.submit(call.tool, call.arguments);
+    const receipt = this.#runner.submit(call.tool, call.arguments);
     const returnMs = performance.now() - started;
     if (!receipt.accepted || receipt.id === null) {
       return { returnMs, deliveryMs: returnMs, chars: receipt.text.length, textChars: receipt.text.length, fullChars: null, extraCalls: 0, isError: true, text: receipt.text };
     }
+    if (call.detach === true) return { returnMs, deliveryMs: returnMs, chars: receipt.text.length, textChars: receipt.text.length, fullChars: null, extraCalls: 0, isError: false, text: receipt.text, id: receipt.id };
     const arrival = await this.#channel.result(receipt.id, this.#timeoutMs);
     if (arrival === null) {
-      this.#executor.stop(receipt.id, "limit czasu pomiaru");
+      this.#runner.stop(receipt.id, "limit czasu pomiaru");
       throw new Error("brak doręczenia wyniku " + receipt.id + " w " + String(this.#timeoutMs) + " ms");
     }
     const { event } = arrival;
@@ -169,13 +193,14 @@ class NativeSide implements BenchSide {
       extraCalls: 0,
       isError: event.isError,
       text: event.text,
+      id: receipt.id,
     };
   }
 
   async close(): Promise<void> {
-    await this.#executor?.shutdown();
+    await this.#runner?.shutdown();
   }
 }
 
-export { NativeSide, TimedChannel, exportedTools, buildRegistry };
+export { NativeSide, TimedChannel, exportedTools, buildRegistry, buildRunner };
 export type { NativeOptions };

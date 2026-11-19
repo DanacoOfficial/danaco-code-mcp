@@ -90,7 +90,8 @@ function itemTail(item: UpdatedItem): string {
     const others = item.fields.filter((field) => field !== "status");
     return item.from + "→" + item.to + (others.length > 0 ? " " + others.join(",") : "");
   }
-  return item.fields.length > 0 ? item.fields.join(",") : "bez zmian";
+  if (item.fields.length > 0) return item.fields.join(",");
+  return item.commented === true ? "komentarz" : "bez zmian";
 }
 
 /** Potwierdzenie zmiany: `#12 in_progress→completed; odblokowane: #13 #14`; zadania o tej samej zmianie w jednym wierszu. */

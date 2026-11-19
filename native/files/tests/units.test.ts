@@ -3,6 +3,8 @@
 // Version: 1.1.0
 
 import { describe, expect, test } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkHeaders, checkLicenses, discoverTools, toolProblems } from "../../core/index.ts";
 import { commonDirectory, formatSize, formatTime, pageOf, plural } from "../common.ts";
@@ -10,7 +12,7 @@ import { tools } from "../index.ts";
 import { fitOutline, mergeSpans, renderSpans } from "../lines.ts";
 import { imageSize, parsePages } from "../media.ts";
 import { allot } from "../read.ts";
-import { JsonCollector, charColumn, rgArguments } from "../rg.ts";
+import { JsonCollector, charColumn, rgArguments, searchThreads } from "../rg.ts";
 import { isDefinition } from "../searchcontent.ts";
 import { DEFAULTS, readFilesSettings } from "../settings.ts";
 import { ReadState } from "../state.ts";
@@ -152,6 +154,25 @@ describe("wyszukiwanie", () => {
     expect(json.join(" ")).toBe("rg --no-messages --no-config --color never --json -i -F -U --multiline-dotall -B 1 -A 2 -m 3 --hidden --sort path --type ts --max-filesize 1M --glob *.ts -e a -e b -- /p");
     expect(rgArguments({ ...base, mode: "count" })).toContain("--count-matches");
     expect(rgArguments({ ...base, mode: "without" })).not.toContain("-B");
+    expect(rgArguments({ ...base, mode: "json", threads: 1 })).not.toContain("-j");
+    expect(rgArguments({ ...base, mode: "json", sortPath: false, threads: 1 }).join(" ")).toContain("--hidden -j 1 --type");
+    expect(rgArguments({ ...base, mode: "json", sortPath: false, threads: 0 })).not.toContain("-j");
+  });
+
+  test("searchThreads wybiera jeden wątek dla małego drzewa i pliku, a wybór programu dla dużego", () => {
+    const root = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "danaco-rg-threads-"));
+    try {
+      mkdirSync(join(root, "small", "inner"), { recursive: true });
+      writeFileSync(join(root, "small", "inner", "a.txt"), "a");
+      mkdirSync(join(root, "large"));
+      for (let index = 0; index <= 400; index += 1) writeFileSync(join(root, "large", "f" + String(index)), "");
+      expect(searchThreads([join(root, "small")])).toBe(1);
+      expect(searchThreads([join(root, "small", "inner", "a.txt"), join(root, "brak")])).toBe(1);
+      expect(searchThreads([join(root, "large")])).toBe(0);
+      expect(searchThreads([join(root, "small"), join(root, "large")])).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test("JsonCollector czyta zdarzenia z tekstem i bajtami, pomija wiersze uszkodzone", () => {
