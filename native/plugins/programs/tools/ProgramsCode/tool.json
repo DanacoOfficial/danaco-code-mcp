@@ -1,7 +1,7 @@
 {
   "name": "ProgramsCode",
   "plugin": "programs",
-  "short": "",
+  "short": "Wykaz programów do programowania: środowiska i kompilatory języków Python, JavaScript, TypeScript, Go, Rust, Java, C, C++, Ruby i PHP, systemy budowania i pakowania, lintery, formatery, git, wyszukiwanie w kodzie i debugery. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy trzeba zbudować, sprawdzić, sformatować albo zdebugować kod; testy są w ProgramsTests, a skanery podatności w ProgramsSecurity.",
   "program": {
     "key": "programs",
     "directory": "programs"
@@ -9,5 +9,13 @@
   "side_effects": "read",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "SearchPrograms",
+    "ProgramsCatalog",
+    "ProgramsDescribe",
+    "ProgramsRun",
+    "ProgramsTests",
+    "ProgramsSecurity",
+    "ProgramsWeb"
+  ]
 }

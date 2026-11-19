@@ -1,7 +1,7 @@
 {
   "name": "ProgramsAudio",
   "plugin": "programs",
-  "short": "",
+  "short": "Wykaz programów do dźwięku: synteza mowy po polsku, rozpoznawanie mowy, generowanie muzyki, odszumianie, normalizacja głośności, konwersja kodeków, analiza nagrań oraz instrumenty i nuty. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy zadanie dotyczy nagrania, lektora, transkrypcji albo muzyki; montaż filmu z dźwiękiem jest w ProgramsVideo.",
   "program": {
     "key": "programs",
     "directory": "programs"
@@ -9,5 +9,12 @@
   "side_effects": "read",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "SearchPrograms",
+    "ProgramsCatalog",
+    "ProgramsDescribe",
+    "ProgramsRun",
+    "ProgramsVideo",
+    "ProgramsAi"
+  ]
 }

@@ -1,7 +1,7 @@
 {
   "name": "ProgramsVideo",
   "plugin": "programs",
-  "short": "",
+  "short": "Wykaz programów do wideo: FFmpeg i kontenery, kodowanie AV1 z pomiarem jakości, strumienie DASH i HLS, montaż i automatyczna obróbka filmów, animacje renderowane z kodu oraz generowanie wideo i mówiące awatary. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy zadanie dotyczy pliku filmowego albo animacji; sama ścieżka dźwiękowa jest w ProgramsAudio, a sceny 3D w Programs3d.",
   "program": {
     "key": "programs",
     "directory": "programs"
@@ -9,5 +9,13 @@
   "side_effects": "read",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "SearchPrograms",
+    "ProgramsCatalog",
+    "ProgramsDescribe",
+    "ProgramsRun",
+    "ProgramsAudio",
+    "Programs3d",
+    "ProgramsImages"
+  ]
 }

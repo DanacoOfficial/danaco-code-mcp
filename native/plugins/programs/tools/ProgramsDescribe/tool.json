@@ -1,7 +1,7 @@
 {
   "name": "ProgramsDescribe",
   "plugin": "programs",
-  "short": "",
+  "short": "Zwraca kartę programu katalogu i jego skill: wersję, ścieżkę, wywołanie przykładowe, pułapki, spis sekcji i treść instrukcji, w całości albo jako wybrany fragment. Użyj przed pierwszym użyciem programu w sesji, bo odczyt karty jest warunkiem jego uruchomienia, oraz gdy trzeba sprawdzić opcje albo pułapki programu. Wymaga dokładnej nazwy, którą podaje SearchPrograms albo wykaz kategorii.",
   "program": {
     "key": "programs",
     "directory": "programs"
@@ -9,5 +9,9 @@
   "side_effects": "read",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "SearchPrograms",
+    "ProgramsCatalog",
+    "ProgramsRun"
+  ]
 }
