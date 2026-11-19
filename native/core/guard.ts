@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, relative, resolve } from "node:path";
 import { ToolError } from "./contract.ts";
-import type { PathGuard } from "./contract.ts";
+import type { GuardRules, PathGuard } from "./contract.ts";
 import type { CoreSettings, EnvSource } from "./settings.ts";
 
 /** Odmowa dostępu; komunikat nie ujawnia, czy ścieżka istnieje. */
@@ -111,6 +111,19 @@ class Guard implements PathGuard {
       for (const item of [lexical, realpathLoose(lexical)]) if (!roots.includes(item)) roots.push(item);
     }
     return roots;
+  }
+
+  rules(): GuardRules {
+    const external = (this.#options.secrets ?? null) !== null;
+    return {
+      roots: this.roots(),
+      segments: external ? [...ALWAYS_SEGMENTS] : [...BUILTIN_SEGMENTS],
+      names: external ? [] : [".env", ".env.*", "*.env", ...BUILTIN_NAMES],
+      trees: external ? [] : [...BUILTIN_TREES],
+      prefixes: external ? [] : [...BUILTIN_PREFIXES],
+      repositorySegments: [...REPOSITORY_SEGMENTS],
+      external,
+    };
   }
 
   isProtected(path: unknown, cwd?: string): boolean {

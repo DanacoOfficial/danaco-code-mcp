@@ -20,6 +20,23 @@ function isFinished(record: WorkRecord): boolean {
   return record.state !== "queued" && record.state !== "running";
 }
 
+/** Pola rekordu dodane po pierwszym wydaniu; rekord z dysku bez nich dostaje wartości domyślne. */
+/** Rekord z kompletem pól; taki zapisuje i zwraca rejestr. */
+type StoredWork = Required<WorkRecord>;
+
+const ADDED_FIELDS: Pick<StoredWork, "exitCode" | "signal" | "origin" | "role" | "pool" | "control" | "delivery" | "delivered"> = {
+  exitCode: null,
+  signal: null,
+  origin: "",
+  role: null,
+  pool: "",
+  control: false,
+  delivery: "all",
+  delivered: null,
+};
+
+type WorkTraits = Partial<Pick<StoredWork, "origin" | "role" | "pool" | "control" | "delivery">>;
+
 function hostAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -44,11 +61,11 @@ class WorkRegistry {
   }
 
   /** Przydziela kolejny identyfikator; plik stanu powstaje wyłącznie, gdy numer jest wolny. */
-  create(tool: string, command: string | null, priority: number, inputHash: string): WorkRecord {
+  create(tool: string, command: string | null, priority: number, inputHash: string, traits: WorkTraits = {}): StoredWork {
     for (let attempt = 0; attempt < ALLOCATION_ATTEMPTS; attempt += 1) {
       const id = "work-" + this.#next;
       this.#next += 1;
-      const record: WorkRecord = {
+      const record: StoredWork = {
         id,
         tool,
         command,
@@ -64,6 +81,8 @@ class WorkRegistry {
         resultPath: "",
         chars: 0,
         inputHash,
+        ...ADDED_FIELDS,
+        ...traits,
       };
       if (!this.#store.create(this.#file(id), JSON.stringify(record))) continue;
       this.#records.set(id, record);
@@ -77,13 +96,20 @@ class WorkRegistry {
     this.#store.write(this.#file(record.id), JSON.stringify(record));
   }
 
-  get(id: string): WorkRecord | undefined {
+  get(id: string): StoredWork | undefined {
     const known = this.#records.get(id);
-    if (known !== undefined) return { ...known };
+    if (known !== undefined) return { ...ADDED_FIELDS, ...known };
     return /^work-\d+$/.test(id) ? this.#load(id) : undefined;
   }
 
-  list(): WorkRecord[] {
+  /** Usuwa z pamięci rekord zadania zakończonego; plik stanu usuwa wywołujący. */
+  forget(id: string): boolean {
+    const known = this.#records.get(id);
+    if (known === undefined || !isFinished(known)) return false;
+    return this.#records.delete(id);
+  }
+
+  list(): StoredWork[] {
     const ids = new Set([...this.#records.keys(), ...this.#numbersOnDisk().map((number) => "work-" + number)]);
     return [...ids]
       .sort((left, right) => workNumber(left) - workNumber(right))
@@ -91,11 +117,11 @@ class WorkRegistry {
   }
 
   /** Oznacza jako utracone zadania niezakończone, których proces gospodarza już nie istnieje. */
-  recoverLost(): WorkRecord[] {
-    const lost: WorkRecord[] = [];
+  recoverLost(): StoredWork[] {
+    const lost: StoredWork[] = [];
     for (const record of this.list()) {
       if (isFinished(record) || record.host === process.pid || hostAlive(record.host)) continue;
-      const updated: WorkRecord = { ...record, state: "lost", endedAt: this.#clock.now() };
+      const updated: StoredWork = { ...record, state: "lost", endedAt: this.#clock.now() };
       this.#store.write(this.#file(record.id), JSON.stringify(updated));
       lost.push(updated);
     }
@@ -106,10 +132,10 @@ class WorkRegistry {
     return WORK_DIRECTORY + "/" + id + ".json";
   }
 
-  #load(id: string): WorkRecord | undefined {
+  #load(id: string): StoredWork | undefined {
     try {
       const text = this.#store.read(this.#file(id));
-      return text === null ? undefined : (JSON.parse(text) as WorkRecord);
+      return text === null ? undefined : { ...ADDED_FIELDS, ...(JSON.parse(text) as WorkRecord) };
     } catch {
       return undefined;
     }
@@ -124,3 +150,4 @@ class WorkRegistry {
 }
 
 export { WORK_DIRECTORY, WorkRegistry, isFinished };
+export type { StoredWork, WorkTraits };

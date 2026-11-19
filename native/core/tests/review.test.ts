@@ -68,7 +68,7 @@ test("dane strukturalne wyniku i notatka postępu są maskowane tak jak tekst", 
   const secret = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
   const receipt = opened.executor.submit("TestSampleData", { value: secret });
   const event = await opened.channel.result(receipt.id ?? "");
-  expect(event.text).toBe("wartość [MASKED: provider token]");
-  expect(event.data).toEqual({ nested: [{ token: "[MASKED: provider token]" }] });
-  expect(opened.executor.work(receipt.id ?? "")?.note).toBe("postęp [MASKED]");
+  expect(event.text).toBe("wartość [ZAMASKOWANO: token dostawcy]");
+  expect(event.data).toEqual({ nested: [{ token: "[ZAMASKOWANO: token dostawcy]" }] });
+  expect(opened.executor.work(receipt.id ?? "")?.note).toBe("postęp [ZAMASKOWANO: token dostawcy]");
 });
