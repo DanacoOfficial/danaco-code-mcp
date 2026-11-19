@@ -1,6 +1,6 @@
 ---
 name: cron-delete
-description: "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+description: "Usuwa zadania terminowe sesji do kosza sesji (wiele zadań przez podgląd z identyfikatorem planu), a także wstrzymuje je bez usuwania i wznawia. Używaj, gdy pada „usuń to przypomnienie”, „przestań to uruchamiać”, „wstrzymaj harmonogram na czas wdrożenia”, „wznów zadanie”, „wyczyść wszystkie zaplanowane zadania”."
 license: "Plik LICENSE pluginu cron"
 metadata:
   tool: CronDelete
@@ -8,19 +8,25 @@ metadata:
   version: "1.1.0"
 ---
 
-# CronDelete
+# CronDelete — usunięcie, wstrzymanie i wznowienie zadań terminowych
 
 ## Do czego służy
 
-SZKIELET: dwa–cztery zdania: co narzędzie robi, na czym działa i co zwraca.
+`CronDelete` kończy albo zawiesza działanie zadań harmonogramu sesji. Polecenie `delete` przenosi definicję zadania do kosza sesji i anuluje jego terminy; jedno zadanie usuwa od razu (`usunięto cron-1 (op-3, przywraca Undo)`), a wiele zadań oraz wszystkie zadania dopiero po podglądzie z identyfikatorem planu. Polecenie `pause` wstrzymuje zadania aktywne bez usuwania, a `resume` je wznawia z terminem liczonym od chwili wznowienia.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
-SZKIELET: tabela „Zadanie | Narzędzie” z wierszami dla tego narzędzia i dla narzędzi, z którymi bywa mylone.
+| Zadanie | Narzędzie |
+|---|---|
+| trwałe zakończenie zadania terminowego | `CronDelete` (`delete`) |
+| czasowe zawieszenie terminów | `CronDelete` z `action: "pause"`, potem `action: "resume"` |
+| przywrócenie usuniętego zadania | `Undo` z numerem operacji `op-N` |
+| identyfikatory i stan zadań przed usunięciem | `CronList` |
+| nowe zadanie albo zmiana harmonogramu (usunięcie i utworzenie od nowa) | `CronCreate` |
+| zatrzymanie trwającego uruchomienia `work-N` bez usuwania zadania | `Work` z `action: "stop"` |
+| usunięcie zadań z listy planu pracy | `TaskUpdate` |
 
 ## Polecenia i parametry
-
-SZKIELET: sprawdź tabele z kodu, dopisz znaczenie wartości i zależności między parametrami.
 
 Polecenie wybiera parametr `action` (domyślnie `delete`).
 
@@ -64,18 +70,85 @@ wznawia zadania wstrzymane; następny termin liczony od chwili wznowienia
 | `ids` | array<string> | nie | Identyfikatory wielu zadań; usunięcie więcej niż jednego wymaga podglądu i plan_id. Domyślnie brak. |
 | `all` | boolean | nie | Obejmuje wszystkie zadania sesji; usunięcie wymaga podglądu i plan_id. Domyślnie false. |
 
+Znaczenie wartości i zależności:
+
+- Każde polecenie wymaga dokładnie jednego z `id`, `ids`, `all`; wyjątkiem jest `delete` z `plan_id`, które wykonuje zapisany plan.
+- `delete` z `id`: usunięcie natychmiastowe jednego zadania. `delete` z `ids` wskazującym więcej niż jedno zadanie albo z `all: true`: wynik to podgląd `plan-N: podgląd usunięcia 2 zadań; wykonanie: plan_id=plan-N` z wierszem na zadanie; usunięcie następuje dopiero po wywołaniu z `plan_id`.
+- Plan jest jednorazowy i traci ważność po zmianie definicji zadań, których dotyczy.
+- `pause` działa na zadania w stanie `active`; terminy z czasu wstrzymania przepadają. `resume` działa na zadania w stanie `paused`; następny termin jest liczony od chwili wznowienia. Zadanie w innym stanie zwraca `bez zmian (inny stan): cron-2`.
+- Usunięcie zadania wysyła sygnał zatrzymania także jego uruchomieniu, które właśnie trwa. Samo uruchomienie, bez usuwania zadania, zatrzymuje `Work`.
+
 ## Przykłady
 
-SZKIELET: co najmniej dwa przykłady: blok json z wejściem wywołania i blok text z wynikiem.
+Wstrzymanie i wznowienie:
+
+```json
+{ "action": "pause", "id": "cron-2" }
+```
+
+```text
+wstrzymano cron-2
+```
+
+```json
+{ "action": "resume", "id": "cron-2" }
+```
+
+```text
+wznowiono cron-2 następne 22:52:39
+```
+
+Usunięcie jednego zadania:
+
+```json
+{ "id": "cron-1" }
+```
+
+```text
+usunięto cron-1 (op-3, przywraca Undo)
+```
+
+Usunięcie dwóch zadań: podgląd, potem wykonanie planu:
+
+```json
+{ "ids": ["cron-2", "cron-3"] }
+```
+
+```text
+plan-3: podgląd usunięcia 2 zadań; wykonanie: plan_id=plan-3
+  cron-2 [zmiany] active every 10m następne 22:52:39 ostatnie 0
+  cron-3 active 30 8 * * mon-fri następne 2026-11-20 08:30 ostatnie 0
+```
+
+```json
+{ "plan_id": "plan-3" }
+```
+
+```text
+usunięto 2: cron-2, cron-3 (op-4, przywraca Undo)
+```
 
 ## Zasady działania
 
-SZKIELET: praca w tle, doręczenie wyniku zdarzeniem, limit 1000 znaków i plik pełnego wyniku; dla narzędzia zmieniającego treść: podgląd, alarm, cofanie.
+- Wywołanie działa w tle: potwierdzenie `work-N` wraca natychmiast, wynik przychodzi zdarzeniem `result`. Narzędzie nie ma parametru oczekiwania.
+- Do kontekstu trafia najwyżej 1000 znaków (`max_chars`); pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`.
+- Usunięcie wielu zadań ma dwa kroki: podgląd z planem, potem wykonanie z `plan_id`. Podgląd niczego nie zmienia.
+- Wykonanie usunięcia pyta o zgodę Code CLI. Definicje trafiają do kosza sesji jedną operacją `op-N`; przywraca je `Undo`, a przywrócone zadanie aktywne odzyskuje termin przy najbliższym wywołaniu dowolnego narzędzia rodziny.
+- `pause` i `resume` nie usuwają niczego i nie wymagają planu.
 
 ## Pułapki i typowe błędy
 
-SZKIELET: typowe błędy z kodami (np. `invalid_argument`) i sposób naprawy.
+- `ERR invalid_argument: Wymagane jest dokładnie jedno z pól id, ids, all.` — wywołanie bez celu albo z dwoma naraz (`id` i `all`).
+- `ERR not_found: Brak zadań: cron-55. Wykaz zadań zwraca CronList.` — błędny identyfikator; żadne zadanie z listy nie zostaje wtedy usunięte.
+- `ERR permission_denied: Brak zgody na usunięcie zadań.` — odmowa zgody Code CLI.
+- `all: true` przy pustym harmonogramie zwraca `brak zadań`, bez planu.
+- Samo `ids` z dwoma zadaniami niczego nie usuwa: wynik to podgląd, a usunięcie wymaga drugiego wywołania z `plan_id`.
+- `bez zmian (inny stan): cron-2` — `resume` zadania aktywnego albo `pause` zadania wstrzymanego; nie jest to błąd.
+- Do krótkiej przerwy służy `pause`: zadanie utworzone od nowa dostaje nowy identyfikator, pusty licznik uruchomień i pustą historię.
 
 ## Narzędzia powiązane
 
-SZKIELET: lista narzędzi z pola related pliku tool.json z jednym zdaniem o każdym.
+- `CronList` — identyfikatory, stan i następne terminy zadań przed zmianą.
+- `CronCreate` — tworzy zadania; zmiana harmonogramu oznacza usunięcie i utworzenie zadania od nowa.
+- `Undo` — przywraca z kosza sesji definicje usunięte operacją `op-N`.
+- `Work` — zatrzymuje pojedyncze uruchomienie `work-N` bez usuwania zadania.

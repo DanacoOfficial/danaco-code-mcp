@@ -1,6 +1,6 @@
 # Plugin task — Zadania sesji
 
-Lista zadań sesji: tworzenie, odczyt, wykaz, zmiana i rozdział zadań.
+Lista zadań sesji jako plan pracy widoczny dla Operatora: zadania z priorytetem, zależnościami, kryterium ukończenia, zakresem zapisu i budżetem, w jednym pliku stanu katalogu sesji z tablicą i koszem. Zadania tworzy TaskCreate, przegląd i wybór następnego daje TaskList, kartę z historią TaskGet, zmianę, usunięcie w dwóch krokach i przywrócenie TaskUpdate, a przekazanie gotowych zadań agentom w tle TaskDispatch.
 
 | | |
 |---|---|
@@ -14,11 +14,11 @@ Lista zadań sesji: tworzenie, odczyt, wykaz, zmiana i rozdział zadań.
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `TaskCreate` | `tasks` | — | — |
-| `TaskDispatch` | `tasks` | `plan`, `run`, `resume`, `status`, `list`, `stop` | — |
-| `TaskGet` | `tasks` | — | — |
-| `TaskList` | `tasks` | — | — |
-| `TaskUpdate` | `tasks` | `update`, `plan`, `apply`, `restore` | — |
+| `TaskCreate` | `tasks` | — | Tworzy zadanie albo atomowy wsad zadań na liście zadań sesji, z priorytetem, tagami, terminem, zależnościami, kryterium ukończenia oraz zakresem zapisu i budżetem dla wykonawcy; zwraca numery nowych zadań. Użyj na początku pracy złożonej z kilku etapów, aby rozpisać plan widoczny dla Operatora. Istniejące zadania zmienia TaskUpdate, a czynności o wyznaczonej porze zleca CronCreate. |
+| `TaskDispatch` | `tasks` | `plan`, `run`, `resume`, `status`, `list`, `stop` | Przekazuje gotowe zadania listy sesji agentom w tle: sprawdza zakres zapisu i budżet każdego zadania, odracza kolidujące, uruchamia po jednym agencie na zadanie i po końcu tur rozlicza statusy; najpierw pokazuje plan bez skutków. Użyj, gdy lista ma kilka niezależnych zadań do równoległego wykonania. Pojedynczego agenta do dowolnej pracy uruchamia AgentStart. |
+| `TaskGet` | `tasks` | — | Zwraca kartę jednego albo wielu zadań listy sesji: status, przypisanie, postęp, zależności, kryterium ukończenia, podsumowanie i historię zmian, a na żądanie także dowody i stan powiązanych zadań w tle. Użyj, gdy potrzebne są szczegóły wskazanego zadania albo jego rewizja przed zmianą. Do przeglądu wielu zadań i wyboru następnego służy TaskList. |
+| `TaskList` | `tasks` | — | Zwraca przegląd listy zadań sesji: liczniki statusów, postęp i zadania gotowe do podjęcia, a w innych widokach wykaz z filtrami, tablicę, drzewo, oś terminów, kosz, jedno zadanie do podjęcia teraz albo ścieżkę krytyczną. Użyj na początku tury i po zamknięciu etapu, aby ustalić, co robić dalej. Pełną kartę zadania podaje TaskGet, a procesy działające w tle pokazuje Work. |
+| `TaskUpdate` | `tasks` | `update`, `plan`, `apply`, `restore` | Zmienia istniejące zadania listy sesji: status, pola, tagi, zależności, postęp i przypisanie, także wiele różnych zmian w jednej transakcji; zwraca przejście statusu i zadania odblokowane. Usuwa zadania w dwóch krokach z alarmem o zadaniach tracących zależność i koszem sesji oraz przywraca je z kosza. Użyj przy rozpoczęciu i zakończeniu każdego etapu planu; nowe zadania tworzy TaskCreate. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 
