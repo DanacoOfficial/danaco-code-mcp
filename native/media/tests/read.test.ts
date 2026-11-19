@@ -84,7 +84,7 @@ test("ocr pomija wiersze poniżej progu pewności i dekoduje formaty spoza listy
   const gif = h.file("obraz.gif", GIF);
   await h.call("MediaRead", { action: "ocr", file_path: gif });
   expect(h.backends.calls.image).toEqual([gif]);
-  expect([...(h.backends.calls.ocr.at(-1)?.image.subarray(0, 2) ?? [])]).toEqual([0x42, 0x4d]);
+  expect([...(h.backends.calls.ocr.at(-1)?.image.subarray(0, 4) ?? [])]).toEqual([0x89, 0x50, 0x4e, 0x47]);
 });
 
 test("ocr PDF używa warstwy tekstowej, rasteryzuje strony bez niej i respektuje zakres stron", async () => {
