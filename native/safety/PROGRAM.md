@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program Safety
 
 | | |
@@ -36,6 +35,26 @@ Zasady wykonania:
 - Każde cofnięcie jest nową operacją dziennika (`op-N`, pole `undoes`) i samo daje się cofnąć.
 - Ścieżki przechodzą przez strażnicę ścieżek rdzenia; zgoda Code CLI jest pobierana przed zmianą plików.
 
+- Polecenia `list` i `show` są sterujące (`control`): startują od razu, poza kolejką i limitami równoległości.
+- Katalog usunięty do kosza nie wraca na zajętą ścieżkę (`ERR conflict`); bieżący katalog usuwa się narzędziem `Delete` (trafia do kosza sesji), po czym `Undo` przywraca katalog poprzedni. Operacja zapisuje jedną zmianę na ścieżkę, więc zastąpienie zajętego katalogu wymaga dwóch operacji.
+
+## Zgodność z MCP
+
+W MCP cofanie jest parametrem `undo` narzędzia `danaco_edit` (identyfikator z wyniku jednej edycji, jeden plik). Każda funkcja tego parametru ma odpowiednik:
+
+| MCP | Narzędzie natywne |
+|---|---|
+| `undo=<identyfikator>` przywraca treść pliku sprzed jednej edycji | `Undo action=operation operation_id=op-N` |
+| brak cofania operacji wieloplikowych, usunięć i poleceń terminala | `last`, `operation`, `file` obejmują `Write`, `Edit`, `NotebookEdit`, `Delete`, zamianę masową, `CodeRename` i polecenia terminala objęte obserwacją |
+| brak wykazu operacji | `list`, `show` |
+| brak wykrywania konfliktu | `ERR conflict` z nazwą późniejszej operacji, `force`, podgląd `dry_run` z `plan_id` |
+
+Pomiar względem MCP nie ma odpowiednika (osobne narzędzie nie istnieje). Czasy własne biblioteki na pliku TypeScript o 10 000 wierszy (2000 funkcji): `scanRegions` 9,4 ms (przed poprawkami granic 9,0 ms), `outline` 11,3 ms (przed 10,3 ms). Strażnica poleceń na zestawie 10 typowych poleceń: `inspectCommand` 7,6 µs na polecenie (dopasowanie wzorców przed zmianą 4,6 µs), `inspectWaiting` 4,3 µs, sam rozbiór `analyzeCommand` 3,0 µs, obie strażnice na jednym rozbiorze (`inspectAnalysis` i `waitingOf`) 4,6 µs.
+
+## Strażnica poleceń terminala
+
+Biblioteka udostępnia programom przyjmującym wiersz poleceń (`terminal`, `cron`, `programs`, `verify`, `vm`) rozbiór składni poleceń bash i PowerShell oraz trzy strażnice: poleceń niszczących (`inspectCommand`), poleceń czekających (`inspectWaiting`, `denyWaiting`) i nadpisań inną drogą (`guardOverwrites`). Opis reguł, wykaz obsługiwanej składni i granice: `native/safety/README.md`, sekcja 10. Testy: tablice `safety/tests/waiting.test.ts` (289 poleceń) i `safety/tests/commands.test.ts` (231 poleceń) oraz `safety/tests/overwrite.test.ts`.
+
 ## Zastosowanie wymagań wspólnych
 
 | Wymaganie | Realizacja |
@@ -59,7 +78,11 @@ Zasady wykonania:
 | `verify.ts` | kontrola składni i porównanie diagnostyki |
 | `change.ts` | pełny przebieg zmiany: analiza, alarm, transakcja, kontrola, wycofanie |
 | `completeness.ts` | wykaz pozostawionych odwołań |
-| `commands.ts` | wzorce poleceń terminala o skutku edycji albo usuwania |
+| `cmdline.ts` | rozbiór składni wiersza poleceń bash i PowerShell: słowa, cytowanie, operatory, przekierowania, dokumenty wbudowane, pętle |
+| `invocation.ts` | ustalenie nazw programów: przypisania, słowa poprzedzające, interpretery, polecenia zagnieżdżone, kod wbudowany |
+| `commands.ts` | reguły poleceń o skutku edycji, nadpisania albo usuwania (`inspectCommand`) |
+| `waiting.ts` | reguły poleceń czekających i o nazwie programu nieustalonej statycznie (`inspectWaiting`, `denyWaiting`) |
+| `overwrite.ts` | pliki nadpisywane inną drogą (`cp`, `mv`, `patch` …): migawka, odmowa, podgląd w dwóch krokach (`planOverwrites`, `guardOverwrites`) |
 | `text.ts` | wiersze, końce wierszy, wcięcia, różnica unified, skróty |
 | `undo.ts` | narzędzie `Undo` |
 
@@ -70,6 +93,7 @@ Zasady wykonania:
 | `DANACO_TOOLS_SAFETY_PLAN_TTL_S` | ważność planu dwukrokowego w sekundach | 900 |
 | `DANACO_TOOLS_SAFETY_OBSERVE_MAX_FILES` | najwyższa liczba plików w migawce obserwacji polecenia | 2000 |
 | `DANACO_TOOLS_SAFETY_OBSERVE_MAX_BYTES` | najwyższy łączny rozmiar migawek obserwacji w bajtach | 67108864 |
+| `DANACO_TOOLS_SAFETY_OVERWRITE_MAX_FILES` | najwyższa liczba istniejących plików nadpisywanych albo usuwanych poleceniem terminala bez podglądu w dwóch krokach | 20 |
 
 ## Testy
 
