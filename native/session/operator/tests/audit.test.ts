@@ -3,22 +3,27 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { verifyAudit } from "../../../core/index.ts";
-import { inspectChain } from "../chain.ts";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { AUDIT_GENESIS, auditDigest, verifyAudit } from "../../../core/index.ts";
+import { GENESIS, inspectChain } from "../chain.ts";
 import { START, chainText, createOperatorHarness, isoOf, readLines, writeAudit } from "./support.ts";
 import type { OperatorHarness } from "./support.ts";
 
 let harness: OperatorHarness | null = null;
+/** Wszystkie sesje otwarte w teście; każda jest zamykana i usuwana po teście. */
+const opened: OperatorHarness[] = [];
 
 function open(env: Record<string, string> = {}): OperatorHarness {
   harness = createOperatorHarness({ env });
+  opened.push(harness);
   return harness;
 }
 
 afterEach(async () => {
-  await harness?.executor.shutdown();
-  harness?.cleanup();
+  for (const item of opened.splice(0)) {
+    await item.executor.shutdown();
+    item.cleanup();
+  }
   harness = null;
 });
 
@@ -81,7 +86,8 @@ test("kotwica wykrywa skrócenie dziennika i nie daje się zapisać na dzienniku
   writeAudit(session, HISTORY.slice(0, 3));
   const anchored = await session.call("SessionAudit", { action: "anchor" });
   expect(anchored.text).toStartWith("kotwica zapisana: 4 wpisów, seq 4, skrót ");
-  expect(anchored.text.split("\n")[1]).toBe(session.native("session", "audit-anchor.json"));
+  expect(anchored.text.split("\n")[1]).toBe("$DANACO_SESSION/native/session/audit-anchor.json");
+  expect((anchored.data as { path: string }).path).toBe(session.native("session", "audit-anchor.json"));
   const fine = await session.call("SessionAudit");
   expect(fine.text).toContain("kotwica: zgodna (4 wpisów, " + isoOf(START) + ")");
 
@@ -176,8 +182,8 @@ test("extract zwraca wyciąg według zdarzeń, numerów, zadania i kolejności",
   writeAudit(session, HISTORY);
   const newest = await session.call("SessionAudit", { action: "extract", event: ["finish", "reject"], limit: 2 });
   const lines = newest.text.split("\n");
-  expect(lines[0]).toBe("7 " + isoOf(START - 594_000) + " finish Edit work-2 state=error ms=900 chars=60 omitted=0");
-  expect(lines[1]).toBe("4 " + isoOf(START - 597_000) + " reject Bash code=waiting_command input=bb22");
+  expect(lines[0]).toBe("7 " + isoOf(START - 594_000).slice(11, 19) + " finish Edit work-2 state=error ms=900 chars=60");
+  expect(lines[1]).toBe("4 " + isoOf(START - 597_000).slice(11, 19) + " reject Bash code=waiting_command input=bb22");
   expect(lines[2]).toBe("+1 dalszych (parametr limit albo polecenie export)");
   const oldest = await session.call("SessionAudit", { action: "extract", order: "oldest", seq_from: 2, seq_to: 3, work_id: "work-1" });
   expect(oldest.text.split("\n").map((line) => line.split(" ")[0])).toEqual(["2", "3"]);
@@ -216,11 +222,13 @@ test("export zapisuje wyciąg JSONL w katalogu sesji", async () => {
   const session = open();
   writeAudit(session, HISTORY);
   const event = await session.call("SessionAudit", { action: "export", event: ["path"] });
-  const [path, summary] = event.text.split("\n");
+  const [shown, summary] = event.text.split("\n");
+  const path = (event.data as { path: string }).path;
   expect(summary).toBe("wpisów 2");
-  expect(path?.startsWith(session.native("session") + "/audit-work-")).toBe(true);
-  expect(existsSync(path ?? "")).toBe(true);
-  expect(readLines(path ?? "").map((line) => (JSON.parse(line) as { seq: number }).seq)).toEqual([2, 6]);
+  expect(shown).toMatch(/^\$DANACO_SESSION\/native\/session\/audit-work-\d+\.jsonl$/);
+  expect(path.startsWith(session.native("session") + "/audit-work-")).toBe(true);
+  expect(existsSync(path)).toBe(true);
+  expect(readLines(path).map((line) => (JSON.parse(line) as { seq: number }).seq)).toEqual([2, 6]);
 });
 
 test("anchor odmawia na pustym dzienniku, a parametr spoza polecenia jest odrzucany", async () => {
@@ -229,4 +237,54 @@ test("anchor odmawia na pustym dzienniku, a parametr spoza polecenia jest odrzuc
   expect(receipt.accepted).toBe(false);
   expect(receipt.text).toContain("nieznane pole");
   expect(inspectChain("").entries).toHaveLength(0);
+});
+
+test("extract bez parametru limit mieści dwanaście zwięzłych wierszy w limicie znaków", async () => {
+  const session = open();
+  writeAudit(session, Array.from({ length: 5 }, () => HISTORY).flat());
+  const event = await session.call("SessionAudit", { action: "extract" });
+  const lines = event.text.split("\n");
+  expect(event.omitted).toBe(0);
+  expect(event.text.length).toBeLessThanOrEqual(1000);
+  expect(lines).toHaveLength(13);
+  expect(lines[0]).toMatch(/^46 \d\d:\d\d:\d\d accept SessionAudit work-1 command=extract input=[0-9a-f]{16}$/);
+  expect(lines[12]).toBe("+34 dalszych (parametr limit albo polecenie export)");
+  expect((event.data as { entries: unknown[]; total: number }).total).toBe(46);
+  const older = await session.call("SessionAudit", { action: "extract", until: isoOf(START - 86_400_000), limit: 1 });
+  expect(older.text).toBe("brak wpisów spełniających filtr");
+});
+
+test("verify ze skrótem przechowanym poza sesją wykrywa przepisanie dziennika po usunięciu kotwicy", async () => {
+  const session = open();
+  writeAudit(session, HISTORY.slice(0, 3));
+  const anchored = await session.call("SessionAudit", { action: "anchor" });
+  const kept = (anchored.data as { anchor: { hash: string } }).anchor.hash.slice(0, 16);
+  expect(anchored.text).toContain("skrót " + kept);
+  const fine = await session.call("SessionAudit", { anchor_hash: kept });
+  expect(fine.text).toStartWith("OK ");
+  expect(fine.text).toContain("skrót zewnętrzny: zgodny (wpis 4 z ");
+  rmSync(session.native("session", "audit-anchor.json"));
+  writeAudit(session, HISTORY.slice(3, 5));
+  const silent = await session.call("SessionAudit");
+  expect(silent.text).toStartWith("OK ");
+  const alarm = await session.call("SessionAudit", { anchor_hash: kept.toUpperCase() });
+  expect(alarm.text).toStartWith("ALARM ");
+  expect(alarm.text).toContain("skrót zewnętrzny: NIEZGODNY — brak wpisu o skrócie " + kept);
+  expect(alarm.data).toMatchObject({ ok: false });
+  const rejected = harness?.executor.submit("SessionAudit", { anchor_hash: "xyz" });
+  expect(rejected?.accepted).toBe(false);
+});
+
+test("kontrola łańcucha używa reguły skrótu rdzenia także na dzienniku zmienionym", () => {
+  expect(GENESIS).toBe(AUDIT_GENESIS);
+  const text = chainText("/sesja", HISTORY);
+  const lines = text.trim().split("\n");
+  const first = JSON.parse(lines[0] ?? "{}") as Record<string, unknown>;
+  const { hash, ...body } = first;
+  expect(hash).toBe(auditDigest(AUDIT_GENESIS, JSON.stringify(body)));
+  const changed = [lines[0], (lines[1] ?? "").replace("allow", "deny"), ...lines.slice(2)].join("\n") + "\n";
+  expect(inspectChain(changed).breaks.map((item) => item.reason)).toEqual(["content"]);
+  expect(verifyAudit(changed).ok).toBe(false);
+  const removed = [lines[0], ...lines.slice(2)].join("\n") + "\n";
+  expect(inspectChain(removed).ok).toBe(verifyAudit(removed).ok);
 });

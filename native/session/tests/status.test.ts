@@ -41,7 +41,9 @@ test("pusta sesja: wiersz rozstrzygający, liczniki work i katalog wyników w li
   const lines = event.text.split("\n");
   expect(lines[0]).toMatch(/^etag=[0-9a-f]{12} uwaga=0$/);
   expect(event.text).toContain("work: running 0, queued 0");
-  expect(event.text).toContain("results: " + join(harness.sessionDir, "native", "results"));
+  expect(event.text).toContain("results: $DANACO_SESSION/native/results (");
+  expect((event.data as { results: { dir: string } }).results.dir).toBe(join(harness.sessionDir, "native", "results"));
+  expect((await call(harness, "Status", { verbosity: "verbose" })).text).toContain("results: " + join(harness.sessionDir, "native", "results"));
   expect(event.text).not.toContain("tasks:");
   expect(event.text).not.toContain("agents:");
   expect(event.text.length).toBeLessThanOrEqual(1000);
@@ -200,4 +202,12 @@ test("pulpit dużej sesji mieści wiersz rozstrzygający i liczniki w 1000 znak�
   expect(event.text).toContain("work: running 0, queued 0, done 32, error 8");
   expect(event.text).toContain("pełny wynik: " + event.resultPath);
   expect(readFileSync(event.resultPath, "utf8")).toContain("results: ");
+});
+
+test("sekcja activity liczy zadania zakończone kodem wyjścia różnym od zera", async () => {
+  harness = sessionHarness();
+  await call(harness, "SessionProbe", { mode: "exit" });
+  const event = await call(harness, "Status", { sections: ["activity"], activity_lines: 1 });
+  expect(event.text).toContain("activity: 1, exited 1");
+  expect(event.text).toMatch(/SessionProbe ok \S+ \d+zn work-1 exit=3$/);
 });

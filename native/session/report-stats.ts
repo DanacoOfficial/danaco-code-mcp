@@ -6,7 +6,7 @@ import { mask } from "../core/index.ts";
 import type { CallMetric, CoreSettings, EnvSource } from "../core/index.ts";
 import { countActivity } from "./activity.ts";
 import type { ActivityCounters, ActivityEvent } from "./activity.ts";
-import { counterText, shortDuration } from "./common.ts";
+import { compactCount, counterText, shortDuration } from "./common.ts";
 import { KINDS } from "./report-store.ts";
 import type { ReportItem } from "./report-store.ts";
 import type { TaskCounters } from "./services.ts";
@@ -59,10 +59,12 @@ function buildStats(events: readonly ActivityEvent[], metrics: readonly CallMetr
   return { ...countActivity(events), elapsed_s: Number.isFinite(elapsed) ? elapsed : 0, first, last, by_tool: toolStats(metrics), items: itemCounts, tasks };
 }
 
+/** Wiersz narzędzia: wywołania, czas i znaki; znaki doręczone tylko wtedy, gdy różnią się od pełnych. */
 function toolLine(name: string, stats: ToolStats): string {
   const cut = stats.cut === 0 ? "" : " ucięte " + stats.cut;
   const errors = stats.errors === 0 ? "" : " błędy " + stats.errors;
-  return name + " " + stats.calls + "× " + shortDuration(stats.ms) + " " + stats.chars + "→" + stats.delivered + "zn" + cut + errors;
+  const size = compactCount(stats.chars) + (stats.delivered === stats.chars ? "" : "→" + compactCount(stats.delivered)) + "zn";
+  return name + " " + stats.calls + "× " + shortDuration(stats.ms) + " " + size + cut + errors;
 }
 
 /** Tekst statystyk: liczniki zdarzeń, narzędzia według liczby wywołań, wpisy ręczne i zadania. */
