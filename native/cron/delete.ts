@@ -10,7 +10,7 @@ import { formatMoment } from "./schedule.ts";
 import { schedulerFor } from "./scheduler.ts";
 import type { Scheduler } from "./scheduler.ts";
 import { ID_PATTERN, statusOf } from "./store.ts";
-import type { TaskDefinition } from "./store.ts";
+import type { TaskDefinition, TaskRuntime } from "./store.ts";
 
 const TOOL = "CronDelete";
 
@@ -31,15 +31,15 @@ function select(input: Record<string, unknown>, scheduler: Scheduler): Selection
   const single = typeof input["id"] === "string" ? input["id"] : null;
   if ([everything, many !== null, single !== null].filter(Boolean).length !== 1)
     throw new ToolError("invalid_argument", "Wymagane jest dokładnie jedno z pól id, ids, all.");
-  if (everything) return { tasks: scheduler.store.list(), mass: true };
+  if (everything) return { tasks: scheduler.tasks.map((task) => task.definition), mass: true };
   const wanted = many ?? [single ?? ""];
-  const missing = wanted.filter((id) => scheduler.store.find(id) === null);
+  const missing = wanted.filter((id) => scheduler.task(id) === undefined);
   if (missing.length > 0) throw new ToolError("not_found", "Brak zadań: " + missing.join(", ") + ".", "Wykaz zadań zwraca CronList.");
-  return { tasks: wanted.map((id) => scheduler.store.load(id)), mass: wanted.length > 1 };
+  return { tasks: wanted.flatMap((id) => scheduler.task(id)?.definition ?? []), mass: wanted.length > 1 };
 }
 
 function rows(tasks: readonly TaskDefinition[], scheduler: Scheduler, now: number): Record<string, unknown>[] {
-  return tasks.map((task) => taskData(task, scheduler.store.runtime(task.id), now));
+  return tasks.map((task) => taskData(task, scheduler.runtimeOf(task.id), now));
 }
 
 function previewDelete(input: Record<string, unknown>, tasks: TaskDefinition[], scheduler: Scheduler, context: ToolContext): ToolResult {
@@ -48,8 +48,20 @@ function previewDelete(input: Record<string, unknown>, tasks: TaskDefinition[], 
   const ids = tasks.map((task) => task.id);
   const plan = openSafety(context).plans.create({ tool: TOOL, kind: "delete", summary: "usunięcie zadań " + ids.join(", "), files: ids.map((id) => scheduler.store.definitionPath(id)), payload: { ids } });
   const lead = plan.id + ": podgląd usunięcia " + ids.length + " zadań; wykonanie: plan_id=" + plan.id;
-  const lines = tasks.map((task) => "  " + taskLine(task, scheduler.store.runtime(task.id), now));
+  const lines = tasks.map((task) => "  " + taskLine(task, scheduler.runtimeOf(task.id), now));
   return present(input, rows(tasks, scheduler, now).map((row) => ({ ...row, plan_id: plan.id })), lines, lead);
+}
+
+/** Anuluje terminy usuwanych zadań i zatrzymuje ich działające uruchomienia; zwraca zatrzymane zadania w tle. */
+function release(ids: readonly string[], scheduler: Scheduler, context: ToolContext): string[] {
+  const stopped: string[] = [];
+  for (const id of ids) {
+    const runtime = scheduler.store.runtime(id);
+    if (scheduler.isRunning(runtime) && runtime.running !== null && context.work.stop(runtime.running, "usunięcie zadania " + id).found) stopped.push(runtime.running);
+    if (runtime.queued) scheduler.store.saveRuntime(id, { ...runtime, queued: false });
+    scheduler.disarm(id);
+  }
+  return stopped;
 }
 
 /** Usuwa definicje do kosza sesji jedną transakcją; działające uruchomienia dostają sygnał zatrzymania. */
@@ -59,16 +71,10 @@ async function executeDelete(input: Record<string, unknown>, tasks: TaskDefiniti
   const decision = await context.permission({ tool: TOOL, sideEffects: "write", input, target: ids.join(", ") });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na usunięcie zadań" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));
   const data = rows(tasks, scheduler, now);
-  const stopped: string[] = [];
   const transaction = openSafety(context).changes.begin({ tool: TOOL, summary: "usunięcie zadań " + ids.join(", ") });
   for (const id of ids) transaction.remove(scheduler.store.definitionPath(id));
   const operation = transaction.commit();
-  for (const id of ids) {
-    const runtime = scheduler.store.runtime(id);
-    if (scheduler.isRunning(runtime) && runtime.running !== null && context.work.stop(runtime.running, "usunięcie zadania " + id).found) stopped.push(runtime.running);
-    scheduler.store.saveRuntime(id, { ...runtime, queued: false });
-  }
-  scheduler.sync();
+  const stopped = release(ids, scheduler, context);
   context.audit({ event: "cron_delete", cron: ids, operation: operation?.id ?? null });
   const subject = ids.length === 1 ? (ids[0] ?? "") : ids.length + ": " + ids.join(", ");
   const undo = operation === null ? "" : " (" + operation.id + ", przywraca Undo)";
@@ -85,6 +91,13 @@ async function deleteTasks(input: Record<string, unknown>, context: ToolContext)
   return selection.mass ? previewDelete(input, selection.tasks, scheduler, context) : executeDelete(input, selection.tasks, scheduler, context);
 }
 
+/** Liczy termin od chwili wznowienia i ustawia go w rdzeniu; terminy z czasu wstrzymania przepadają. */
+function resume(scheduler: Scheduler, definition: TaskDefinition, runtime: TaskRuntime, now: number): void {
+  Object.assign(runtime, { queued: false, next_run: scheduler.first(definition, now) });
+  scheduler.arm(definition, runtime, now);
+  scheduler.store.saveRuntime(definition.id, runtime);
+}
+
 /** Wstrzymuje albo wznawia zadania; zadania w innym stanie są pomijane i wymieniane w wyniku. */
 function switchTasks(input: Record<string, unknown>, context: ToolContext, pause: boolean): ToolResult {
   const scheduler = schedulerFor(context);
@@ -92,18 +105,19 @@ function switchTasks(input: Record<string, unknown>, context: ToolContext, pause
   const changed: TaskDefinition[] = [];
   const untouched: string[] = [];
   for (const task of select(input, scheduler).tasks) {
-    const runtime = scheduler.store.runtime(task.id);
+    const runtime = scheduler.runtimeOf(task.id);
     if (statusOf(task, runtime, now) !== (pause ? "active" : "paused")) {
       untouched.push(task.id);
       continue;
     }
-    scheduler.store.save({ ...task, paused: pause });
-    if (!pause) scheduler.store.saveRuntime(task.id, { ...runtime, next_run: scheduler.first(task, now) });
-    changed.push({ ...task, paused: pause });
+    const switched = { ...task, paused: pause };
+    if (pause) scheduler.disarm(task.id);
+    else resume(scheduler, switched, runtime, now);
+    scheduler.store.save(switched);
+    changed.push(switched);
   }
-  scheduler.sync();
   context.audit({ event: pause ? "cron_pause" : "cron_resume", cron: changed.map((task) => task.id) });
-  const described = changed.map((task) => task.id + (pause ? "" : " następne " + formatMoment(scheduler.store.runtime(task.id).next_run, now)));
+  const described = changed.map((task) => task.id + (pause ? "" : " następne " + formatMoment(scheduler.runtimeOf(task.id).next_run, now)));
   const lines = [
     changed.length === 0 ? "" : (pause ? "wstrzymano " : "wznowiono ") + described.join(", "),
     untouched.length === 0 ? "" : "bez zmian (inny stan): " + untouched.join(", "),

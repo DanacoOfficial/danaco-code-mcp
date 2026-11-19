@@ -3,11 +3,13 @@
 // Version: 1.1.0
 
 import { createHash } from "node:crypto";
-import { ToolError, cleanOutput, formatDuration } from "../core/index.ts";
+import { ToolError, cleanOutput, errorText, formatDuration, rejectWaitingCommand } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
+import { commandAlarm, inspectCommand } from "../safety/index.ts";
 import { runWord } from "./render.ts";
-import { schedulerFor } from "./scheduler.ts";
+import { RUN_TOOL, TICK_COMMAND, schedulerFor } from "./scheduler.ts";
 import type { Scheduler } from "./scheduler.ts";
+import { statusOf } from "./store.ts";
 import type { RunEntry, TaskDefinition, TaskRuntime } from "./store.ts";
 
 const CAPTURE_CHARS = 200_000;
@@ -20,7 +22,44 @@ interface Execution {
   output: string | null;
 }
 
-async function executeCommand(definition: TaskDefinition, command: string, context: ToolContext): Promise<Execution> {
+/** Jedno uruchomienie zadania: kto je zlecił i kiedy się zaczęło. */
+interface Run {
+  definition: TaskDefinition;
+  scheduler: Scheduler;
+  context: ToolContext;
+  scheduled: boolean;
+  startedAt: number;
+}
+
+/** Strażnica polecenia: polecenie czekające odrzuca wyjątkiem; zwraca wzorce zmiany plików spoza `intended` i tekst alarmu. */
+function checkCommand(command: string, intended: readonly string[]): { pending: string[]; alarm: string } {
+  rejectWaitingCommand(command);
+  const inspection = inspectCommand(command, "bash");
+  const pending = [...new Set(inspection.hits.map((hit) => hit.id))].filter((id) => !intended.includes(id));
+  return { pending, alarm: pending.length === 0 ? "" : commandAlarm(inspection) };
+}
+
+/**
+ * Sprawdza polecenie ponownie tuż przed uruchomieniem, bo definicja leży w katalogu sesji i mogła zostać zmieniona
+ * po udzieleniu zgody; zwraca przyczynę odmowy albo `null`.
+ */
+async function refusal(run: Run, command: string): Promise<string | null> {
+  try {
+    const check = checkCommand(command, run.definition.intended ?? []);
+    if (check.pending.length > 0) return "polecenie zmienia albo usuwa pliki poza wzorcami wskazanymi przy tworzeniu: " + check.pending.join(", ");
+  } catch (failure) {
+    return errorText(failure);
+  }
+  if (!run.scheduled || !run.scheduler.settings.consentEachRun) return null;
+  const decision = await run.context.permission({ tool: RUN_TOOL, sideEffects: "exec", input: { action: TICK_COMMAND, id: run.definition.id }, target: command });
+  if (decision.behavior === "allow") return null;
+  return "brak zgody na uruchomienie terminowe" + (decision.reason === undefined ? "" : ": " + decision.reason);
+}
+
+async function executeCommand(run: Run, command: string): Promise<Execution> {
+  const { definition, context } = run;
+  const refused = await refusal(run, command);
+  if (refused !== null) return { state: "rejected", exit: null, durationMs: 0, body: refused, output: null };
   const directory = definition.cwd === null ? context.cwd : context.guard.check("cwd", definition.cwd);
   const outcome = await context.spawn({
     argv: ["bash", "-c", command],
@@ -36,74 +75,91 @@ async function executeCommand(definition: TaskDefinition, command: string, conte
   return { state, exit: outcome.exitCode, durationMs: outcome.durationMs, body, output: outcome.stdoutPath };
 }
 
-function executeMessage(definition: TaskDefinition, message: string, scheduler: Scheduler, context: ToolContext): Execution {
-  scheduler.store.appendInbox({ id: definition.id, name: definition.name, at: context.clock.now(), message });
+function executeMessage(run: Run, message: string): Execution {
+  run.scheduler.store.appendInbox({ id: run.definition.id, name: run.definition.name, at: run.context.clock.now(), message });
   return { state: "message", exit: null, durationMs: 0, body: message, output: null };
 }
 
-/** Rozstrzyga, czy wyjście trafia do kontekstu; uruchomienie ręczne pokazuje je zawsze. */
-function showsOutput(definition: TaskDefinition, execution: Execution, changed: boolean, scheduled: boolean): boolean {
-  if (!scheduled || definition.deliver === "always") return true;
-  if (definition.deliver === "error") return execution.state !== "ok";
-  return definition.deliver === "change" && changed;
-}
-
-function resultText(definition: TaskDefinition, execution: Execution, label: string, show: boolean, unchanged: boolean): string {
+function resultText(definition: TaskDefinition, execution: Execution, label: string, unchanged: boolean): string {
   if (execution.state === "message") return definition.id + ": " + execution.body;
   const head = definition.id + " " + label + " " + runWord(execution) + " " + formatDuration(execution.durationMs);
-  if (show) return execution.body === "" ? head : head + "\n" + execution.body;
-  return head + (unchanged ? " bez zmian" : "");
+  if (unchanged) return head + " bez zmian";
+  return execution.body === "" ? head : head + "\n" + execution.body;
 }
 
-function record(scheduler: Scheduler, id: string, runtime: TaskRuntime, entry: RunEntry, hash: string | null): void {
+/** Ustawia termin uruchomienia odłożonego (`overlap=queue`) zaraz po zakończeniu bieżącego. */
+function requeue(run: Run, runtime: TaskRuntime): void {
+  if (!runtime.queued) return;
+  const { scheduler, context } = run;
+  const id = run.definition.id;
+  const now = context.clock.now();
+  const current = scheduler.store.find(id);
+  if (current !== null && statusOf(current, runtime, now) === "active") {
+    scheduler.arm(current, runtime, now);
+    return;
+  }
+  scheduler.store.saveRuntime(id, { ...runtime, queued: false });
+}
+
+/** Zapisuje uruchomienie w stanie i historii zadania; zwraca tekst wyniku i znacznik wyciszenia (`deliver=change` bez zmiany). */
+function settle(run: Run, execution: Execution): { text: string; silent: boolean } {
+  const { definition, scheduler, context, scheduled } = run;
+  const runtime = scheduler.store.runtime(definition.id);
+  const hash = definition.command === null ? null : createHash("sha256").update(execution.state + "\n" + execution.exit + "\n" + execution.body).digest("hex");
+  const unchanged = scheduled && definition.deliver === "change" && hash !== null && hash === runtime.last_hash;
+  const entry: RunEntry = { at: run.startedAt, trigger: scheduled ? "schedule" : "manual", state: execution.state, exit: execution.exit, duration_ms: execution.durationMs, work: context.call.id, output: execution.output };
   runtime.history = [...runtime.history, entry].slice(-scheduler.settings.historyKeep);
   runtime.last_run = entry.at;
   runtime.last_exit = entry.exit;
   if (hash !== null) runtime.last_hash = hash;
   runtime.running = null;
-  scheduler.store.saveRuntime(id, runtime);
+  scheduler.store.saveRuntime(definition.id, runtime);
+  context.audit({ event: "cron_run", cron: definition.id, trigger: entry.trigger, state: entry.state, exit: entry.exit });
+  requeue(run, runtime);
+  return { text: resultText(definition, execution, scheduled ? "#" + runtime.run_count : "ręcznie", unchanged), silent: unchanged };
 }
 
-/**
- * Wykonuje jedno uruchomienie zadania. Wywołanie zlecone przez harmonogram rozpoznaje po identyfikatorze zadania w tle
- * zapisanym w stanie; każde inne jest uruchomieniem ręcznym, które nie zużywa limitu `max_runs`.
- */
+async function perform(run: Run): Promise<ToolResult> {
+  const { definition, scheduled } = run;
+  let execution: Execution;
+  try {
+    execution = definition.command === null ? executeMessage(run, definition.message ?? "") : await executeCommand(run, definition.command);
+  } catch (failure) {
+    settle(run, { state: "stopped", exit: null, durationMs: 0, body: "", output: null });
+    throw failure;
+  }
+  const settled = settle(run, execution);
+  const data = { id: definition.id, trigger: scheduled ? "schedule" : "manual", state: execution.state, exit: execution.exit, duration_ms: execution.durationMs, output: execution.output };
+  return { text: settled.text, isError: execution.state !== "ok" && execution.state !== "message", keep: "both", silent: settled.silent, data };
+}
+
+/** Uruchomienie ręczne: poza terminami, bez zużycia limitu `max_runs`, zawsze doręczane. */
 async function runTask(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const id = String(input["id"]);
   const scheduler = schedulerFor(context);
+  const definition = scheduler.store.load(id);
   const before = scheduler.store.runtime(id);
-  const scheduled = before.running === context.call.id;
-  const definition = scheduler.store.find(id);
-  if (definition === null) {
-    if (!scheduled) throw new ToolError("not_found", "Brak zadania " + id + ".", "Wykaz zadań zwraca CronList.");
-    scheduler.store.saveRuntime(id, { ...before, running: null });
-    return { text: id + " usunięte, uruchomienie pominięte" };
-  }
-  if (!scheduled) {
-    if (scheduler.isRunning(before)) throw new ToolError("busy", "Zadanie " + id + " właśnie trwa (" + before.running + ").", "Wynik uruchomienia zostanie doręczony samoczynnie.");
-    scheduler.store.saveRuntime(id, { ...before, running: context.call.id });
-  }
-  const startedAt = context.clock.now();
-  const settle = (execution: Execution): string => {
-    const runtime = scheduler.store.runtime(id);
-    const hash = definition.command === null ? null : createHash("sha256").update(execution.state + "\n" + execution.exit + "\n" + execution.body).digest("hex");
-    const changed = hash !== runtime.last_hash;
-    const entry: RunEntry = { at: startedAt, trigger: scheduled ? "schedule" : "manual", state: execution.state, exit: execution.exit, duration_ms: execution.durationMs, work: context.call.id, output: execution.output };
-    record(scheduler, id, runtime, entry, hash);
-    context.audit({ event: "cron_run", cron: id, trigger: entry.trigger, state: entry.state, exit: entry.exit });
-    scheduler.finished(id);
-    const show = showsOutput(definition, execution, changed, scheduled);
-    return resultText(definition, execution, scheduled ? "#" + runtime.run_count : "ręcznie", show, definition.deliver === "change" && !changed);
-  };
-  let execution: Execution;
-  try {
-    execution = definition.command === null ? executeMessage(definition, definition.message ?? "", scheduler, context) : await executeCommand(definition, definition.command, context);
-  } catch (failure) {
-    settle({ state: "stopped", exit: null, durationMs: 0, body: "", output: null });
-    throw failure;
-  }
-  const failed = execution.state !== "ok" && execution.state !== "message";
-  return { text: settle(execution), isError: failed, keep: "both", data: { id, trigger: scheduled ? "schedule" : "manual", state: execution.state, exit: execution.exit, duration_ms: execution.durationMs, output: execution.output } };
+  if (scheduler.isRunning(before)) throw new ToolError("busy", "Zadanie " + id + " właśnie trwa (" + before.running + ").", "Wynik uruchomienia zostanie doręczony samoczynnie.");
+  scheduler.store.saveRuntime(id, { ...before, running: context.call.id });
+  return perform({ definition, scheduler, context, scheduled: false, startedAt: context.clock.now() });
 }
 
-export { runTask };
+/**
+ * Termin zgłoszony przez zegar rdzenia. Uruchamia zadanie wyłącznie wtedy, gdy jego termin nadszedł, dlatego
+ * wywołanie poza terminem niczego nie wykonuje; pominięcie nie daje zdarzenia.
+ */
+async function tickTask(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
+  const id = String(input["id"]);
+  const scheduler = schedulerFor(context);
+  const definition = scheduler.store.find(id);
+  if (definition === null) {
+    scheduler.disarm(id);
+    return { text: id + " usunięte, uruchomienie pominięte" };
+  }
+  const startedAt = context.clock.now();
+  const decision = scheduler.decide(definition, scheduler.store.runtime(id), startedAt);
+  if (!decision.launch) return { text: id + " pominięte: " + decision.reason, silent: true, data: { id, trigger: "schedule", state: "skipped", reason: decision.reason } };
+  return perform({ definition, scheduler, context, scheduled: true, startedAt });
+}
+
+export { runTask, tickTask, checkCommand };

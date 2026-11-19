@@ -16,8 +16,9 @@ function taskDetails(input: Record<string, unknown>, context: ToolContext): Tool
   const definition = scheduler.store.load(String(input["id"]));
   const runtime = scheduler.store.runtime(definition.id);
   const recent = runtime.history.slice(-HISTORY_SHOWN).reverse();
-  const lines = [taskLine(definition, runtime, now), detailLine(definition, now), ...recent.map((entry) => historyLine(entry, now))];
-  return present(input, [{ ...taskData(definition, runtime, now), history: recent }], [lines.join("\n")]);
+  const refused = context.deferred.get(definition.id)?.lastError ?? null;
+  const lines = [taskLine(definition, runtime, now), detailLine(definition, now), ...(refused === null ? [] : ["  ostatni termin nieprzyjęty: " + refused]), ...recent.map((entry) => historyLine(entry, now))];
+  return present(input, [{ ...taskData(definition, runtime, now), refused, history: recent }], [lines.join("\n")]);
 }
 
 async function listTasks(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -27,14 +28,13 @@ async function listTasks(input: Record<string, unknown>, context: ToolContext): 
   const wanted = typeof input["state"] === "string" ? input["state"] : "all";
   const rows: Record<string, unknown>[] = [];
   const lines: string[] = [];
-  for (const definition of scheduler.store.list()) {
-    const runtime = scheduler.store.runtime(definition.id);
+  for (const { definition, runtime } of scheduler.tasks) {
     if (wanted !== "all" && statusOf(definition, runtime, now) !== wanted) continue;
     rows.push(taskData(definition, runtime, now));
     lines.push(taskLine(definition, runtime, now, verbosityOf(input)));
   }
   if (rows.length === 0 && input["format"] !== "json") return { text: "brak zadań", data: [] };
-  return present(input, rows, lines);
+  return present(input, rows, [...lines, ...scheduler.unarmed.map((problem) => "UWAGA: termin nieustawiony — " + problem)]);
 }
 
 const cronList = defineTool({

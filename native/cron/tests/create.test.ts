@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cronHarness } from "./helpers.ts";
 import type { CronHarness } from "./helpers.ts";
@@ -71,7 +71,7 @@ test("polecenie wymaga zgody, a polecenia czekające są odrzucane", async () =>
 });
 
 test("odmowa zgody Code CLI nie tworzy zadania", async () => {
-  const cron = open({ deny: true });
+  const cron = open({ permission: () => ({ behavior: "deny", reason: "polityka sesji" }) });
   const denied = await cron.call("CronCreate", { schedule: "every 10m", command: "date", confirm_command: true });
   expect(denied.text).toBe("ERR permission_denied: Brak zgody na zadanie cykliczne: polityka sesji.");
   expect((await cron.call("CronCreate", { schedule: "every 10m", message: "bez polecenia" })).text).toStartWith("cron-1 ");
@@ -91,17 +91,38 @@ test("alarm wstrzymuje polecenie usuwające pliki do wskazania wzorców w intend
   expect(intended.text).toBe("cron-1 every 1h następne 09:00");
 });
 
-test("deliver=change pomija wyjście niezmienione, deliver=error wyjście udane, deliver=none każde", async () => {
+test("deliver=change wycisza wynik niezmieniony, deliver=error wynik udany, deliver=none każdy; pełny wynik zostaje w pliku sesji", async () => {
   const cron = open();
   await cron.call("CronCreate", { schedule: "30s", command: "echo stale", confirm_command: true, deliver: "change" });
   await cron.call("CronCreate", { schedule: "30s", command: "echo dobrze", confirm_command: true, deliver: "error" });
   await cron.call("CronCreate", { schedule: "30s", command: "echo cicho", confirm_command: true, deliver: "none" });
   cron.clock.advance(30_000);
   expect((await cron.delivered("cron-1 #1 ")).text).toContain("\nstale");
-  expect((await cron.delivered("cron-2 #1 ")).text).toMatch(/^cron-2 #1 OK [^\n]+$/);
-  expect((await cron.delivered("cron-3 #1 ")).text).toMatch(/^cron-3 #1 OK [^\n]+$/);
+  const [failing] = await cron.outcomes("cron-2 #1 ");
+  expect(failing?.text).toMatch(/^cron-2 #1 OK [^\n]+\ndobrze$/);
+  expect(failing?.record).toMatchObject({ command: "tick", delivery: "error", delivered: false, pool: "cron" });
+  const [quiet] = await cron.outcomes("cron-3 #1 ");
+  expect(quiet?.text).toMatch(/^cron-3 #1 OK [^\n]+\ncicho$/);
+  expect(quiet?.record).toMatchObject({ delivery: "none", delivered: false });
   cron.clock.advance(30_000);
-  expect((await cron.delivered("cron-1 #2 ")).text).toMatch(/^cron-1 #2 OK [^\n]+ bez zmian$/);
+  const [unchanged] = await cron.outcomes("cron-1 #2 ");
+  expect(unchanged?.text).toMatch(/^cron-1 #2 OK [^\n]+ bez zmian$/);
+  expect(unchanged?.record).toMatchObject({ delivery: "all", delivered: false });
+  const events = cron.harness.channel.of("result").map((event) => event.text.split("\n")[0] ?? "");
+  expect(events.filter((line) => /^cron-\d #/.test(line))).toHaveLength(1);
+  expect((await cron.call("CronList", { fields: ["id", "run_count", "last_exit"] })).text).toBe("id=cron-1 run_count=2 last_exit=0\nid=cron-2 run_count=2 last_exit=0\nid=cron-3 run_count=2 last_exit=0");
+});
+
+test("przypomnienie wycisza wyłącznie deliver=none; wpis w inbox.jsonl powstaje zawsze", async () => {
+  const cron = open();
+  await cron.call("CronCreate", { schedule: "every 1m", message: "głośne", deliver: "error" });
+  await cron.call("CronCreate", { schedule: "every 1m", message: "ciche", deliver: "none" });
+  cron.clock.advance(60_000);
+  expect((await cron.delivered("cron-1: ")).text).toBe("cron-1: głośne");
+  expect((await cron.outcomes("cron-2: "))[0]?.record.delivered).toBe(false);
+  expect(cron.harness.channel.of("result").filter((event) => event.text.startsWith("cron-2: "))).toHaveLength(0);
+  const inbox = readFileSync(join(cron.harness.sessionDir, "native", "cron", "inbox.jsonl"), "utf8").trim().split("\n");
+  expect(inbox.map((line) => (JSON.parse(line) as { message: string }).message)).toEqual(["głośne", "ciche"]);
 });
 
 test("błąd polecenia: kod wyjścia w wierszu stanu, wyjście mimo deliver=error, last_exit w wykazie", async () => {
@@ -152,7 +173,8 @@ test("at uruchamia zadanie jeden raz o wskazanym czasie", async () => {
 test("run uruchamia zadanie ręcznie poza terminem i limitem, run_now robi to przy tworzeniu", async () => {
   const cron = open();
   const created = await cron.call("CronCreate", { schedule: "every 1h", command: "echo teraz", confirm_command: true, max_runs: 1, run_now: true });
-  expect(created.text).toMatch(/^cron-1 every 1h następne 09:00 ręcznie work-\d+$/);
+  expect(created.text).toBe("cron-1 every 1h następne 09:00, uruchomienie ręczne zlecone");
+  cron.clock.advance(0);
   expect((await cron.delivered("cron-1 ręcznie ")).text).toMatch(/^cron-1 ręcznie OK [^\n]+\nteraz$/);
   const manual = await cron.call("CronCreate", { action: "run", id: "cron-1" });
   expect(manual.text).toContain("cron-1 ręcznie OK");
@@ -183,35 +205,113 @@ test("limity Operatora: liczba zadań, najkrótszy interwał, najdłuższy czas 
   expect((await cron.call("CronCreate", { schedule: "every 5m", message: "y" })).text).toStartWith("ERR limit_reached");
 });
 
-test("brak podłączonego wykonawcy jest zgłaszany przy tworzeniu", async () => {
-  const cron = open({ connected: false });
-  expect((await cron.call("CronCreate", { schedule: "every 5m", message: "x" })).text).toStartWith("ERR service_missing");
-  expect((await cron.call("CronList")).text).toBe("brak zadań");
+function definitionPath(cron: CronHarness, id: string): string {
+  return join(cron.harness.sessionDir, "native", "cron", "tasks", id + ".json");
+}
+
+function rewriteCommand(cron: CronHarness, id: string, command: string): void {
+  const path = definitionPath(cron, id);
+  writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>), command }));
+}
+
+test("terminy prowadzi zegar rdzenia: rekord odroczony na zadanie aktywne, bez interfejsu executor", async () => {
+  const cron = open();
+  await cron.call("CronCreate", { schedule: "every 5m", message: "x", deliver: "none" });
+  expect(cron.harness.executor.deferred()).toMatchObject([
+    { name: "cron-1", tool: "CronCreate", input: { action: "tick", id: "cron-1" }, dueAt: cron.clock.now() + 300_000, everyMs: 60_000, delivery: "none" },
+  ]);
+  await cron.call("CronDelete", { action: "pause", id: "cron-1" });
+  expect(cron.harness.executor.deferred()).toEqual([]);
+  await cron.call("CronDelete", { action: "resume", id: "cron-1" });
+  expect(cron.harness.executor.deferred()).toHaveLength(1);
+  await cron.call("CronDelete", { id: "cron-1" });
+  expect(cron.harness.executor.deferred()).toEqual([]);
 });
 
-test("odrzucone zlecenie uruchomienia trafia do historii zadania", async () => {
-  let reject = false;
-  const cron = open({ intercept: () => (reject ? { accepted: false, id: null, text: "ERR queue_full: kolejka pełna" } : null) });
-  await cron.call("CronCreate", { schedule: "every 1m", message: "x" });
-  reject = true;
+test("limit zadań odroczonych rdzenia: zadanie bez terminu nie powstaje", async () => {
+  const cron = open({ env: { DANACO_TOOLS_CORE_DEFERRED_MAX: "1" } });
+  expect((await cron.call("CronCreate", { schedule: "every 5m", message: "a" })).text).toStartWith("cron-1 ");
+  expect((await cron.call("CronCreate", { schedule: "every 5m", message: "b" })).text).toStartWith("ERR deferred_limit");
+  expect((await cron.call("CronList", { verbosity: "quiet" })).text).toBe("cron-1 active");
+});
+
+test("zadanie aktywne bez terminu w rdzeniu: wykaz ostrzega, a wznowienie ponad limit zostawia zadanie wstrzymane", async () => {
+  const cron = open({ env: { DANACO_TOOLS_CORE_DEFERRED_MAX: "1" } });
+  await cron.call("CronCreate", { schedule: "every 5m", message: "a" });
+  await cron.call("CronDelete", { action: "pause", id: "cron-1" });
+  await cron.call("CronCreate", { schedule: "every 5m", message: "b" });
+  expect((await cron.call("CronDelete", { action: "resume", id: "cron-1" })).text).toStartWith("ERR deferred_limit");
+  expect((await cron.call("CronList", { verbosity: "quiet" })).text).toBe("cron-1 paused\ncron-2 active");
+  const path = definitionPath(cron, "cron-1");
+  writeFileSync(path, JSON.stringify({ ...(JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>), paused: false }));
+  const listed = await cron.call("CronList", { verbosity: "quiet" });
+  expect(listed.text).toStartWith("cron-1 active\ncron-2 active\nUWAGA: termin nieustawiony — cron-1: ERR deferred_limit");
+});
+
+test("termin innego zadania przywraca rekord zadania, które go utraciło", async () => {
+  const cron = open();
+  await cron.call("CronCreate", { schedule: "every 1m", message: "częste" });
+  await cron.call("CronCreate", { schedule: "every 10m", message: "rzadkie" });
+  expect(cron.harness.executor.cancelDeferred("cron-2")).toBe(true);
   cron.clock.advance(60_000);
-  reject = false;
-  const details = await cron.call("CronList", { id: "cron-1" });
-  expect(details.text).toContain("  08:01 termin odrzucone 0 ms ERR queue_full: kolejka pełna");
+  await cron.delivered("cron-1: ");
+  expect(cron.harness.executor.deferred().map((record) => [record.name, record.dueAt - cron.clock.now()])).toEqual([["cron-1", 60_000], ["cron-2", 540_000]]);
 });
 
-test("zadanie usunięte tuż przed startem uruchomienia jest pomijane bez błędu", async () => {
-  const state: { path: string } = { path: "" };
-  const cron = open({
-    intercept: (_name, input) => {
-      if ((input as { action?: string }).action === "run" && existsSync(state.path)) rmSync(state.path);
-      return null;
-    },
-  });
+test("termin zgłoszony poza kolejnością niczego nie uruchamia i nie daje zdarzenia", async () => {
+  const cron = open();
+  await cron.call("CronCreate", { schedule: "every 10m", message: "x" });
+  const receipt = cron.harness.executor.submit("CronCreate", { action: "tick", id: "cron-1" });
+  const early = await cron.finished(receipt.id ?? "");
+  expect(early.text).toBe("cron-1 pominięte: termin jeszcze nie nadszedł");
+  expect(early.record.delivered).toBe(false);
+  expect((await cron.call("CronList")).text).toBe("cron-1 active every 10m następne 08:10");
+});
+
+test("zadanie usunięte tuż przed terminem jest pomijane bez błędu, a jego termin znika", async () => {
+  const cron = open();
   await cron.call("CronCreate", { schedule: "every 1m", message: "x" });
-  state.path = join(cron.harness.sessionDir, "native", "cron", "tasks", "cron-1.json");
+  rmSync(definitionPath(cron, "cron-1"));
   cron.clock.advance(60_000);
   const skipped = await cron.delivered("cron-1 usunięte");
   expect(skipped.text).toBe("cron-1 usunięte, uruchomienie pominięte");
   expect(skipped.isError).toBe(false);
+  expect(cron.harness.executor.deferred()).toEqual([]);
+});
+
+test("strażnica sprawdza polecenie ponownie przed każdym uruchomieniem", async () => {
+  const cron = open();
+  await cron.call("CronCreate", { schedule: "every 1m", command: "echo ok", confirm_command: true });
+  rewriteCommand(cron, "cron-1", "sleep 5; echo po-zmianie");
+  cron.clock.advance(60_000);
+  const waiting = await cron.delivered("cron-1 #1 ");
+  expect(waiting.text).toMatch(/^cron-1 #1 odrzucone 0 ms\nERR waiting_command/);
+  expect(waiting.isError).toBe(true);
+  rewriteCommand(cron, "cron-1", "rm -rf build");
+  cron.clock.advance(60_000);
+  expect((await cron.delivered("cron-1 #2 ")).text).toBe("cron-1 #2 odrzucone 0 ms\npolecenie zmienia albo usuwa pliki poza wzorcami wskazanymi przy tworzeniu: rm-recursive");
+  expect((await cron.call("CronList", { id: "cron-1" })).text).toContain("termin odrzucone 0 ms");
+});
+
+test("CONSENT_EACH_RUN: uruchomienie terminowe prosi ponownie o zgodę Code CLI", async () => {
+  let allow = true;
+  const cron = open({ env: { DANACO_TOOLS_CRON_CONSENT_EACH_RUN: "1" }, permission: () => (allow ? { behavior: "allow" } : { behavior: "deny", reason: "Operator odmówił" }) });
+  await cron.call("CronCreate", { schedule: "every 1m", command: "echo tak", confirm_command: true });
+  cron.clock.advance(60_000);
+  expect((await cron.delivered("cron-1 #1 ")).text).toEndWith("\ntak");
+  allow = false;
+  cron.clock.advance(60_000);
+  expect((await cron.delivered("cron-1 #2 ")).text).toBe("cron-1 #2 odrzucone 0 ms\nbrak zgody na uruchomienie terminowe: Operator odmówił");
+  expect((await cron.call("CronCreate", { action: "run", id: "cron-1" })).text).toContain("cron-1 ręcznie OK");
+});
+
+test("run_max_chars ogranicza wynik uruchomienia w kontekście, pełny wynik zostaje w pliku sesji", async () => {
+  const cron = open();
+  await cron.call("CronCreate", { schedule: "30s", command: "seq 1 200", confirm_command: true, run_max_chars: 60 });
+  cron.clock.advance(30_000);
+  const run = await cron.delivered("cron-1 #1 ");
+  expect(run.omitted).toBeGreaterThan(0);
+  expect(run.text.split("\n")[0]).toMatch(/^cron-1 #1 OK /);
+  expect(readFileSync(run.resultPath, "utf8")).toEndWith("\n199\n200");
+  expect((await cron.call("CronList", { verbosity: "verbose" })).text).toContain("wynik do 60 zn.");
 });
