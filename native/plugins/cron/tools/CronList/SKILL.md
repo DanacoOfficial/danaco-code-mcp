@@ -1,6 +1,6 @@
 ---
 name: cron-list
-description: "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+description: "Zwraca wykaz zadań terminowych sesji: stan, harmonogram, następny termin i wynik ostatniego uruchomienia, a dla wskazanego zadania akcję, limity i historię ostatnich uruchomień z plikami wyjścia. Używaj, gdy pada „jakie mam zaplanowane zadania”, „kiedy następne uruchomienie”, „czy przypomnienie jest ustawione”, „co zwróciło ostatnie uruchomienie”, „dlaczego zadanie się nie wykonało”, oraz przed wstrzymaniem albo usunięciem zadania."
 license: "Plik LICENSE pluginu cron"
 metadata:
   tool: CronList
@@ -8,19 +8,28 @@ metadata:
   version: "1.1.0"
 ---
 
-# CronList
+# CronList — wykaz zadań terminowych i historia uruchomień
 
 ## Do czego służy
 
-SZKIELET: dwa–cztery zdania: co narzędzie robi, na czym działa i co zwraca.
+`CronList` odczytuje harmonogram sesji. Bez parametrów zwraca po wierszu na zadanie: `cron-2 [zmiany] active every 10m następne 22:52:34 ostatnie 0`, gdzie `ostatnie` to kod wyjścia ostatniego uruchomienia polecenia albo godzina ostatniego przypomnienia. Z parametrem `id` dodaje akcję zadania, limity i ostatnie 5 uruchomień z wyzwalaczem, wynikiem, czasem trwania, identyfikatorem `work-N` i plikiem wyjścia. Narzędzie wyłącznie czyta.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
-SZKIELET: tabela „Zadanie | Narzędzie” z wierszami dla tego narzędzia i dla narzędzi, z którymi bywa mylone.
+| Zadanie | Narzędzie |
+|---|---|
+| wykaz zadań terminowych i ich następnych terminów | `CronList` |
+| historia uruchomień jednego zadania | `CronList` z `id` |
+| stan po uruchomieniach wyciszonych parametrem `deliver` | `CronList` z `id` |
+| nowe zadanie albo uruchomienie od razu | `CronCreate` |
+| wstrzymanie, wznowienie, usunięcie | `CronDelete` |
+| pełne wyjście jednego uruchomienia `work-N` | `Work` z `action: "result"` |
+| procesy działające w tle | `Work` |
+| lista zadań planu pracy | `TaskList` |
 
 ## Polecenia i parametry
 
-SZKIELET: sprawdź tabele z kodu, dopisz znaczenie wartości i zależności między parametrami.
+Narzędzie nie ma poleceń i nie ma parametrów wymaganych.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
@@ -30,18 +39,86 @@ SZKIELET: sprawdź tabele z kodu, dopisz znaczenie wartości i zależności mię
 | `fields` | array<string> | nie | Nazwy pól wyniku do zwrócenia w postaci pole=wartość. Domyślnie wiersz zwięzły. |
 | `format` | `text`, `json` | nie | Postać wyniku: text albo json. Domyślnie text. |
 
+Znaczenie wartości i zależności:
+
+- `state`: `active` (zadanie ma następny termin), `paused` (wstrzymane przez `CronDelete`), `completed` (wyczerpane `max_runs` albo wykonane zadanie jednorazowe), `expired` (minął czas `expires` albo termin jednorazowy spóźnił się ponad próg), `all`.
+- `id`: wiersz zadania, wiersz akcji (`polecenie: … (limit 900 s, deliver change)` albo `komunikat: …`) i historia w postaci `22:42:35 ręcznie OK 4 ms work-36 /ścieżka/do/wyjścia`. Wyzwalacz to `ręcznie` albo termin; wynik to `OK`, `EXIT n`, `TIMEOUT`, `STOP` albo `odrzucone`.
+- `verbosity`: `quiet` (identyfikator, nazwa, stan), `normal`, `verbose` (wiersz akcji i limity pod każdym zadaniem).
+- `fields`: nazwy pól danych zadania, m.in. `id`, `state`, `name`, `schedule`, `next_run`, `last_run`; pole o nieznanej nazwie jest pomijane bez błędu.
+- Nazwa zadania (`name` z `CronCreate`) stoi w nawiasach kwadratowych po identyfikatorze.
+
 ## Przykłady
 
-SZKIELET: co najmniej dwa przykłady: blok json z wejściem wywołania i blok text z wynikiem.
+Wykaz wszystkich zadań:
+
+```json
+{}
+```
+
+```text
+cron-1 [wdrożenie] active jednorazowo 23:27:34 następne 23:27:34 ostatnie 22:42:37
+cron-2 [zmiany] active every 10m następne 22:52:34 ostatnie 0
+cron-3 active 30 8 * * mon-fri następne 2026-11-20 08:30 ostatnie 0
+```
+
+Szczegóły i historia jednego zadania:
+
+```json
+{ "id": "cron-2" }
+```
+
+```text
+cron-2 [zmiany] active every 10m następne 22:52:34 ostatnie 0
+  polecenie: git -C /projekt status --short | wc -l (limit 900 s, deliver change)
+  22:42:35 ręcznie OK 4 ms work-36 $DANACO_SESSION/native/work/work-36.1.stdout
+```
+
+Zadania aktywne z akcją i limitami:
+
+```json
+{ "state": "active", "verbosity": "verbose" }
+```
+
+```text
+cron-1 [wdrożenie] active jednorazowo 23:27:34 następne 23:27:34 ostatnie 22:42:37
+  komunikat: Sprawdzić wynik wdrożenia na środowisku testowym
+cron-2 [zmiany] active every 10m następne 22:52:34 ostatnie 0
+  polecenie: git -C /projekt status --short | wc -l (limit 900 s, deliver change)
+cron-3 active 30 8 * * mon-fri następne 2026-11-20 08:30 ostatnie 0
+  polecenie: df -h / | tail -1 (max 5×, wygasa 2026-11-26 22:42:34, limit 60 s)
+```
+
+Wybrane pola w postaci danych (pole `next` nie istnieje, więc zostało pominięte):
+
+```json
+{ "fields": ["id", "state", "next"], "format": "json" }
+```
+
+```text
+[{"id":"cron-1","state":"active"},{"id":"cron-2","state":"active"},{"id":"cron-3","state":"active"}]
+```
 
 ## Zasady działania
 
-SZKIELET: praca w tle, doręczenie wyniku zdarzeniem, limit 1000 znaków i plik pełnego wyniku; dla narzędzia zmieniającego treść: podgląd, alarm, cofanie.
+- Wywołanie działa w tle: potwierdzenie `work-N` wraca natychmiast, wynik przychodzi zdarzeniem `result`. Narzędzie nie ma parametru oczekiwania.
+- Do kontekstu trafia najwyżej 1000 znaków (`max_chars`); pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`.
+- Narzędzie wyłącznie czyta definicje i stan zadań z katalogu sesji: niczego nie zmienia, więc nie ma podglądu ani cofania.
+- Wyniki uruchomień przychodzą same zdarzeniami; `CronList` służy do sprawdzenia stanu, nie do odbioru wyniku.
+- Historia zadania obejmuje ostatnie 20 uruchomień, a wynik z `id` pokazuje 5 najnowszych.
 
 ## Pułapki i typowe błędy
 
-SZKIELET: typowe błędy z kodami (np. `invalid_argument`) i sposób naprawy.
+- `ERR not_found: Brak zadania cron-77. Wykaz zadań zwraca CronList.` — błędny identyfikator albo zadanie usunięte.
+- Pusty harmonogram zwraca `brak zadań`; nie jest to błąd.
+- `ostatnie 0` oznacza kod wyjścia 0 ostatniego uruchomienia polecenia, a nie brak uruchomień; zadanie jeszcze nieuruchomione nie ma członu `ostatnie`.
+- Zadanie wstrzymane nie ma członu `następne`.
+- Godzina bez daty oznacza dzisiejszy dzień w czasie lokalnym serwera; dalszy termin ma pełną datę.
+- Pole `next` nie istnieje: następny termin w danych nosi nazwę `next_run`.
+- Termin, którego wykonawca nie przyjął, widać w wyniku z `id` w wierszu `ostatni termin nieprzyjęty`.
 
 ## Narzędzia powiązane
 
-SZKIELET: lista narzędzi z pola related pliku tool.json z jednym zdaniem o każdym.
+- `CronCreate` — tworzy zadania z wykazu i uruchamia je ręcznie.
+- `CronDelete` — wstrzymuje, wznawia i usuwa zadania o identyfikatorach z wykazu.
+- `Work` — zapisany wynik uruchomienia o identyfikatorze `work-N` z historii.
+- `Status` — przegląd sesji, który obejmuje także terminy harmonogramu.

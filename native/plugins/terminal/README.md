@@ -1,6 +1,6 @@
 # Plugin terminal — Terminal i zadania w tle
 
-Polecenia bash i PowerShell, nadzór nad zadaniami w tle oraz obserwacja ich wyjścia.
+Wykonywanie poleceń bash i PowerShell na hoście sesji jako zadań w tle ze strażnicą poleceń czekających, interaktywnych i zmieniających pliki oraz nadzór nad zadaniami w tle wszystkich narzędzi. Polecenie uruchamia Bash albo PowerShell, stan, wynik, zatrzymanie i ponowienie zadania daje Work, a bieżące wyjście zdarzeniami dostarcza Monitor; każde wywołanie wraca natychmiast, wynik przychodzi zdarzeniem i ma w kontekście do 1000 znaków.
 
 | | |
 |---|---|
@@ -14,10 +14,10 @@ Polecenia bash i PowerShell, nadzór nad zadaniami w tle oraz obserwacja ich wyj
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `Bash` | `terminal` | — | — |
-| `Monitor` | `terminal` | `subscribe`, `list`, `cancel` | — |
-| `PowerShell` | `terminal` | — | — |
-| `Work` | `terminal` | `list`, `status`, `output`, `result`, `stop`, `rerun`, `purge`, `sessions`, `timers`, `pause`, `resume`, `limits`, `priority` | — |
+| `Bash` | `terminal` | — | Wykonuje polecenie bash na hoście sesji jako zadanie w tle i zwraca wiersz stanu z kodem wyjścia oraz skrócone wyjście; katalog, zmienne i funkcje pozostają między wywołaniami. Użyj do budowania, testów, instalacji i programów wiersza poleceń, gdy czynność nie ma własnego narzędzia. Polecenia czekające, interaktywne oraz masową edycję i usuwanie plików odrzuca: pliki czyta Read, zmienia Edit, usuwa Delete, a wyjście długiego polecenia śledzi Monitor. |
+| `Monitor` | `terminal` | `subscribe`, `list`, `cancel` | Rejestruje subskrypcję wyjścia działającego zadania w tle albo wszystkich takich zadań: nowe wiersze przychodzą zdarzeniami z ograniczeniem częstości i liczby wierszy, z filtrem, wzorcem kończącym i wykryciem ciszy. Użyj zamiast śledzenia pliku i pętli odpytującej, gdy trzeba zauważyć błąd albo komunikat gotowości w trakcie długiego polecenia. Jednorazowy odczyt stanu i wyjścia daje Work, a wynik końcowy przychodzi sam. |
+| `PowerShell` | `terminal` | — | Wykonuje polecenie PowerShell na hoście sesji jako zadanie w tle, w trwałym procesie, który zachowuje zmienne, funkcje, środowisko i obiekty między wywołaniami; zwraca wiersz stanu z liczbą błędów oraz skrócone wyjście. Użyj do cmdletów, skryptów ps1 i potoków obiektów, a do zwykłych poleceń systemowych wybierz Bash. Polecenia czekające, interaktywne oraz usuwające i masowo zmieniające pliki odrzuca; PowerShell w systemie Windows wykonuje VmWindowsExec. |
+| `Work` | `terminal` | `list`, `status`, `output`, `result`, `stop`, `rerun`, `purge`, `sessions`, `timers`, `pause`, `resume`, `limits`, `priority` | Zarządza zadaniami w tle sesji uruchomionymi przez dowolne narzędzie: podaje wykaz i stan z postępem, nowe wyjście oraz zapisany wynik z innym filtrem, zatrzymuje i ponawia zadania, a zakończone usuwa do kosza sesji. Użyj, aby sprawdzić, co jeszcze działa, przerwać polecenie albo obejrzeć pełny wynik bez ponownego uruchamiania. Bieżące wyjście zdarzeniami dostarcza Monitor, a plan pracy prowadzi rodzina Task. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

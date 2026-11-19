@@ -1,6 +1,6 @@
 ---
 name: monitor
-description: "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+description: "Rejestruje subskrypcję wyjścia działających zadań w tle: nowe wiersze przychodzą zdarzeniami z ograniczeniem częstości i liczby wierszy, z filtrem, wzorcem kończącym i wykryciem ciszy. Używaj, gdy pada „śledź logi budowania”, „daj znać, gdy pojawi się błąd”, „obserwuj postęp”, „powiadom, gdy serwer wypisze gotowość”, „czy zadanie się nie zawiesiło”, oraz zamiast `tail -f` i pętli odpytującej."
 license: "Plik LICENSE pluginu terminal"
 metadata:
   tool: Monitor
@@ -8,19 +8,26 @@ metadata:
   version: "1.1.0"
 ---
 
-# Monitor
+# Monitor — subskrypcja wyjścia zadań w tle
 
 ## Do czego służy
 
-SZKIELET: dwa–cztery zdania: co narzędzie robi, na czym działa i co zwraca.
+`Monitor` rejestruje subskrypcję wyjścia jednego zadania `work-N` albo wszystkich działających zadań sesji. Wywołanie `subscribe` kończy się od razu potwierdzeniem `work-20 obserwuje work-12; zdarzenia najwyżej co 30s`, a nowe wiersze przychodzą później zdarzeniami `notice`: najwyżej jedno na ustalony odstęp, z ograniczeniem liczby wierszy i znaków. Subskrypcja wygasa sama z końcem obserwowanego zadania; polecenia `list` i `cancel` pokazują i anulują subskrypcje.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
-SZKIELET: tabela „Zadanie | Narzędzie” z wierszami dla tego narzędzia i dla narzędzi, z którymi bywa mylone.
+| Zadanie | Narzędzie |
+|---|---|
+| bieżące wiersze wyjścia długiego polecenia, bez odpytywania | `Monitor` z `action: "subscribe"` |
+| powiadomienie o pierwszym wystąpieniu wzorca (błąd, „gotowe”) | `Monitor` z `pattern_stop` |
+| wykrycie zadania, które przestało pisać na wyjście | `Monitor` z `on_silence_s` |
+| jednorazowy odczyt stanu i końca wyjścia zadania | `Work` z `action: "status"` |
+| nowe wyjście zadania od ostatniego odczytu, na żądanie | `Work` z `action: "output"` |
+| wynik zakończonego zadania z innym filtrem albo limitem | `Work` z `action: "result"` |
+| wynik końcowy polecenia | żadne: przychodzi sam zdarzeniem `result` zadania |
+| zatrzymanie obserwowanego zadania | `Work` z `action: "stop"` |
 
 ## Polecenia i parametry
-
-SZKIELET: sprawdź tabele z kodu, dopisz znaczenie wartości i zależności między parametrami.
 
 Polecenie wybiera parametr `action` (domyślnie `subscribe`).
 
@@ -62,18 +69,105 @@ anulowanie subskrypcji
 | `subscription_id` | string | nie | Identyfikator subskrypcji (work-N wywołania, które ją zarejestrowało). Domyślnie brak. |
 | `all` | boolean | nie | Anuluje wszystkie aktywne subskrypcje. Domyślnie false. |
 
+Znaczenie wartości i zależności:
+
+- Identyfikatorem subskrypcji jest identyfikator `work-N` wywołania `subscribe`, które ją zarejestrowało; tę wartość przyjmuje `subscription_id`.
+- `work_id` pominięty: subskrypcja obejmuje wszystkie działające zadania, także uruchomione później; każdy wiersz jest poprzedzony identyfikatorem zadania (`work-12 tekst`, a dla strumienia błędów `work-12! tekst`). W subskrypcji jednego zadania wiersz strumienia błędów ma znacznik `!`.
+- `pattern` filtruje wiersze; zdarzenie końca zadania (`[work-12 DONE 42s]`) przychodzi zawsze. `pattern_stop` doręcza pierwsze trafienie od razu i kończy subskrypcję wierszem `[koniec subskrypcji work-20: trafienie pattern_stop; wierszy N]`.
+- `min_interval_s`: pierwsze zdarzenie z wierszami przychodzi od razu, kolejne nie częściej niż co podany odstęp; wartość mniejszą od granicy Operatora (domyślnie 1 s) narzędzie podnosi do tej granicy. Wiersze z okresu między zdarzeniami są łączone w jedno zdarzenie.
+- `max_lines`: zdarzenie niesie najwyżej tyle ostatnich wierszy; nadmiar ma postać `(+N wierszy; pełny zapis: /ścieżka/w/sesji.log)`. Górna granica Operatora: 500.
+- `on_silence_s`: wiersz `[cisza 2m: work-12]`, raz na okres bez wyjścia.
+- `backlog`: tyle ostatnich istniejących wierszy trafia do potwierdzenia rejestracji.
+- `cancel` wymaga `subscription_id` albo `all: true`.
+- Limit aktywnych subskrypcji: 8.
+
+Wszystkie pasujące wiersze subskrypcji trafiają do pliku `$DANACO_SESSION/native/terminal/monitor/<subskrypcja>.log`.
+
 ## Przykłady
 
-SZKIELET: co najmniej dwa przykłady: blok json z wejściem wywołania i blok text z wynikiem.
+Obserwacja postępu działającego polecenia `work-1`, z dwoma ostatnimi wierszami na start:
+
+```json
+{ "work_id": "work-1", "pattern": "postęp", "min_interval_s": 1, "max_lines": 3, "backlog": 2 }
+```
+
+```text
+work-4 obserwuje work-1; zdarzenia najwyżej co 1s
+postęp 10%
+postęp 13%
+```
+
+Dwa kolejne zdarzenia `notice` tej subskrypcji:
+
+```text
+postęp 16%
+postęp 20%
+```
+
+```text
+postęp 23%
+postęp 26%
+postęp 30%
+```
+
+Wykaz aktywnych subskrypcji:
+
+```json
+{ "action": "list" }
+```
+
+```text
+work-4 obserwuje work-1 /postęp/: zdarzeń 2, wierszy 6, 2.5s
+```
+
+Powiadomienie o pierwszym trafieniu wzorca; subskrypcja kończy się sama:
+
+```json
+{ "work_id": "work-1", "pattern_stop": "postęp \\d+%", "min_interval_s": 0 }
+```
+
+```text
+work-11 obserwuje work-1; zdarzenia najwyżej co 1s
+```
+
+Zdarzenie `notice` po trafieniu:
+
+```text
+postęp 43%
+[koniec subskrypcji work-11: trafienie pattern_stop; wierszy 1]
+```
+
+Anulowanie subskrypcji:
+
+```json
+{ "action": "cancel", "subscription_id": "work-4" }
+```
+
+```text
+anulowano work-4
+```
 
 ## Zasady działania
 
-SZKIELET: praca w tle, doręczenie wyniku zdarzeniem, limit 1000 znaków i plik pełnego wyniku; dla narzędzia zmieniającego treść: podgląd, alarm, cofanie.
+- Wywołanie działa w tle i wraca natychmiast potwierdzeniem `work-N`; rejestracja kończy się jednym zdarzeniem `result`. Narzędzie nie ma parametru ani polecenia, które czeka na zadanie.
+- Dalsze treści subskrypcji przychodzą zdarzeniami `notice` z tematem `subscription` i identyfikatorem subskrypcji; stan `running` oznacza nowe wiersze, `done` koniec subskrypcji.
+- Wynik i każde zdarzenie mają limit 1000 znaków (`max_chars` dla wyniku wywołania); pełny wynik wywołania leży w `$DANACO_SESSION/native/results/work-N.txt`, a pełny zapis wierszy w pliku `.log` subskrypcji.
+- Narzędzie jest sterujące: pomija kolejkę i limit równoległości, więc działa także przy zajętych wszystkich miejscach wykonania.
+- Narzędzie wyłącznie czyta wyjście zadań: niczego nie zmienia, nie zatrzymuje i nie usuwa.
+- Koniec obserwowanego zadania przychodzi wierszem `[work-12 DONE 42s]`; wynik tego zadania przychodzi osobno jego własnym zdarzeniem `result`.
 
 ## Pułapki i typowe błędy
 
-SZKIELET: typowe błędy z kodami (np. `invalid_argument`) i sposób naprawy.
+- `ERR not_running: Zadanie work-16 nie działa; wynik: Work action=output.` — zadanie już się zakończyło; jego wynik podaje `Work` z `action: "result"` albo `action: "output"`.
+- `ERR not_running: Brak działających zadań do obserwacji.` — wywołanie bez `work_id`, gdy żadne zadanie nie działa.
+- `ERR not_found: Brak zadania work-777. Wykaz: action=list.` — błędny identyfikator; wykaz zadań podaje `Work`.
+- `ERR invalid_argument: cancel wymaga subscription_id albo all=true.` — `cancel` bez wskazania subskrypcji.
+- `ERR limit_exceeded: Osiągnięto limit 8 aktywnych subskrypcji.` — anuluj zbędną poleceniem `cancel`.
+- Subskrypcja nie zastępuje wyniku: nie zakładaj jej tylko po to, by doczekać końca zadania; wynik końcowy przychodzi sam.
+- Domyślny odstęp 30 s oznacza, że po pierwszym zdarzeniu kolejne wiersze przyjdą najwcześniej po 30 s; przy krótkim zadaniu ustaw mniejszy `min_interval_s`.
 
 ## Narzędzia powiązane
 
-SZKIELET: lista narzędzi z pola related pliku tool.json z jednym zdaniem o każdym.
+- `Work` — wykaz zadań z identyfikatorami `work-N`, jednorazowy odczyt stanu i wyjścia, zatrzymanie zadania.
+- `Bash` — uruchamia polecenia, których wyjście obserwuje `Monitor`.
+- `PowerShell` — jak `Bash`, dla poleceń `pwsh`.

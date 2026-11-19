@@ -1,7 +1,7 @@
 {
   "name": "TaskDispatch",
   "plugin": "task",
-  "short": "",
+  "short": "Przekazuje gotowe zadania listy sesji agentom w tle: sprawdza zakres zapisu i budżet każdego zadania, odracza kolidujące, uruchamia po jednym agencie na zadanie i po końcu tur rozlicza statusy; najpierw pokazuje plan bez skutków. Użyj, gdy lista ma kilka niezależnych zadań do równoległego wykonania. Pojedynczego agenta do dowolnej pracy uruchamia AgentStart.",
   "program": {
     "key": "tasks",
     "directory": "tasks/dispatch"
@@ -46,5 +46,14 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "TaskCreate",
+    "TaskUpdate",
+    "TaskList",
+    "TaskGet",
+    "AgentStart",
+    "AgentList",
+    "AgentResult",
+    "AgentReview"
+  ]
 }
