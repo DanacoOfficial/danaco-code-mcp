@@ -31,7 +31,7 @@ const BARE: readonly string[] = [
   "PromptQuery",
 ];
 
-const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify"];
+const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify", "prompt-query"];
 
 const FORBIDDEN_WORDS: readonly string[] = ["Danaco", "Shell", "Job"];
 
