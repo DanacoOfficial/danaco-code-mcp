@@ -96,7 +96,7 @@ async function casesOf(format: string): Promise<DamagedCase[]> {
     ],
     webp: [
       { name: "uciety.webp", bytes: riff("WEBP", 5000, joinBytes("VP8 ", noise(48))), actions: ["ocr", "image", "info"] },
-      { name: "smieci.webp", bytes: riff("WEBP", 52, joinBytes("VP8 ", [40, 0, 0, 0], noise(40))), actions: ["ocr", "image"] },
+      { name: "smieci.webp", bytes: riff("WEBP", 52, joinBytes("VP8 ", [40, 0, 0, 0], noise(6), [16, 0, 16, 0], noise(30))), actions: ["ocr", "image"] },
     ],
     gif: [{ name: "smieci.gif", bytes: joinBytes("GIF89a", [0x40, 0x01, 0xf0, 0x00], noise(200)), actions: ["ocr", "image"] }],
     tiff: [{ name: "smieci.tif", bytes: joinBytes([0x49, 0x49, 0x2a, 0x00, 8, 0, 0, 0], noise(200)), actions: ["ocr", "image"] }],

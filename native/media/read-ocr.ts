@@ -136,9 +136,20 @@ async function pdfPages(context: ToolContext, backends: MediaBackends, file: Inp
   }
 }
 
+/** Liczba pikseli z nagłówka WebP w odmianach VP8X, VP8L i VP8; 0 dla nagłówka nierozpoznanego. */
+function webpPixels(head: Uint8Array): number {
+  if (head.length < 31) return 0;
+  const view = new DataView(head.buffer, head.byteOffset, head.length);
+  const kind = String.fromCharCode(...head.subarray(12, 16));
+  if (kind === "VP8X") return (1 + (view.getUint32(24, true) & 0xffffff)) * (1 + (view.getUint32(27, true) & 0xffffff));
+  if (kind === "VP8L") return (1 + (view.getUint32(21, true) & 0x3fff)) * (1 + ((view.getUint32(21, true) >>> 14) & 0x3fff));
+  return kind === "VP8 " ? (view.getUint16(26, true) & 0x3fff) * (view.getUint16(28, true) & 0x3fff) : 0;
+}
+
 /** Liczba pikseli obrazu z nagłówka pliku; 0, gdy nagłówek jej nie podaje. */
 async function headerPixels(file: InputFile): Promise<number> {
   const head = new Uint8Array(await Bun.file(file.path).slice(0, HEADER_BYTES).arrayBuffer());
+  if (file.type.format === "webp") return webpPixels(head);
   const header = imageHeader(head, file.type.format);
   return header === null ? 0 : header.width * header.height;
 }
