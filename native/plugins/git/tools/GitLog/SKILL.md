@@ -131,7 +131,7 @@ fix 1
 - `ERR invalid_argument: Pole follow wymaga dokładnie jednego pliku w polu paths.` — `follow` śledzi jeden plik; katalog i lista plików są odrzucane.
 - `ERR invalid_argument: Pole symbol wyklucza pola follow i stat.` — historia elementu nie łączy się z zestawieniem liczbowym ani ze śledzeniem nazw; liczby wierszy rewizji podaje potem `GitShow` z `stat`.
 - `ERR element_not_found: Brak elementu … Dostępne: …` — elementu nie ma w pliku w rewizji końcowej zakresu; użyj nazwy z wykazu.
-- `ERR git_failed: fatal: bad revision 'nieznana'` — `range` nie wskazuje rewizji; nazwy gałęzi podaje `GitBranch`.
+- `ERR invalid_argument: Pole range nie wskazuje rewizji: nieznana.` — `range` nie wskazuje rewizji; nazwy gałęzi podaje `GitBranch`.
 - `pickaxe` przyjmuje napis dosłowny i nie wykrywa rewizji, która tylko przeniosła wiersz z napisem; do dopasowania wzorca w zmienionych wierszach służy `regex`.
 - `group_by` liczy wyłącznie rewizje bieżącej strony: przy historii dłuższej niż `max_count` podnieś `max_count` (najwyżej 500) albo zawęź okres.
 - Wiersz `dalej: skip=N` pojawia się, gdy strona jest pełna; następna strona może być pusta (`brak rewizji`).

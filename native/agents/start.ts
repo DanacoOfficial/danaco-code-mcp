@@ -267,7 +267,7 @@ const agentStart = defineTool<StartInput>({
   inputSchema: {
     type: "object",
     properties: {
-      task: { type: "string", minLength: 1, description: "Pełne zadanie: cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik. Domyślnie brak (wymagany)." },
+      task: { type: "string", minLength: 1, description: "Pełne zadanie: cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik; długość w granicach Operatora (zmienne DANACO_TOOLS_AGENTS_TASK_MIN_CHARS i DANACO_TOOLS_AGENTS_TASK_MAX_CHARS, domyślnie od 20 do 100000 znaków), krótsze zadanie jest odrzucane. Domyślnie brak (wymagany)." },
       description: { type: "string", minLength: 1, maxLength: 120, description: "Krótki opis celu do wykazu agentów. Domyślnie początek task." },
       type: { type: "string", enum: TYPES, description: "Typ agenta i jego uprawnienia. Domyślnie typ z roli, bez roli typ domyślny konta." },
       notify: { type: "string", enum: NOTIFY, description: "Samoczynne doręczenie wyniku tury: finish (zawsze), error (tylko błąd) albo none. Domyślnie wartość Operatora (finish)." },

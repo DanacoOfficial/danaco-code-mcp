@@ -56,7 +56,7 @@
       "run_id": {
         "type": "string",
         "pattern": "^run-[0-9]+$",
-        "description": "Identyfikator przebiegu (run-N). Domyślnie najnowszy przebieg sesji."
+        "description": "Identyfikator przebiegu (run-N); polecenie stop wymaga go zawsze. Domyślnie w poleceniach status, coverage i findings najnowszy przebieg sesji."
       },
       "reason": {
         "type": "string",

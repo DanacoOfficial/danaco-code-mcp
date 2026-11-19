@@ -44,7 +44,7 @@ Znaczenie wartości i zależności:
 - `state`: `active` (zadanie ma następny termin), `paused` (wstrzymane przez `CronDelete`), `completed` (wyczerpane `max_runs` albo wykonane zadanie jednorazowe), `expired` (minął czas `expires` albo termin jednorazowy spóźnił się ponad próg), `all`.
 - `id`: wiersz zadania, wiersz akcji (`polecenie: … (limit 900 s, deliver change)` albo `komunikat: …`) i historia w postaci `22:42:35 ręcznie OK 4 ms work-36 /ścieżka/do/wyjścia`. Wyzwalacz to `ręcznie` albo termin; wynik to `OK`, `EXIT n`, `TIMEOUT`, `STOP` albo `odrzucone`.
 - `verbosity`: `quiet` (identyfikator, nazwa, stan), `normal`, `verbose` (wiersz akcji i limity pod każdym zadaniem).
-- `fields`: nazwy pól danych zadania, m.in. `id`, `state`, `name`, `schedule`, `next_run`, `last_run`; pole o nieznanej nazwie jest pomijane bez błędu.
+- `fields`: nazwy pól danych zadania, m.in. `id`, `state`, `name`, `schedule`, `next_run`, `last_run`; pole o nieznanej nazwie jest odrzucane (`ERR invalid_argument: fields: nieznane pola …`) z wykazem dostępnych pól.
 - Nazwa zadania (`name` z `CronCreate`) stoi w nawiasach kwadratowych po identyfikatorze.
 
 ## Przykłady

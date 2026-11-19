@@ -101,7 +101,7 @@ pobrano 0 plików (0 B) do /srv/projekt/odbior; bez zmian od poprzedniego pobran
 
 - `!!! ALARM: pobranie nadpisałoby N plików o innej treści …` — wynik jest błędem i żaden plik, także nowy, nie został zapisany; porównaj treść i ponów z `replace: true` albo podaj inny `target_dir`.
 - `EXIT 1 …` z komunikatem klienta — brak sesji albo brak wskazanego pliku w maszynie; nic nie zapisano.
-- `ERR internal: ENOENT: no such file or directory, scandir '…/incoming/work-N'` — klient zakończył pobranie bez błędu, ale nie dostarczył żadnego pliku (wzorzec bez trafień); sprawdź ścieżki przez `VmAndroidExec`.
+- Wzorzec bez trafień nie jest błędem: gdy klient kończy pobranie bez plików, wynik brzmi `pobrano 0 plików (0 B) do <katalog>`; sprawdź ścieżki przez `VmAndroidExec`.
 - `ERR protected_path: Ścieżka chroniona: dostęp odrzucony przez politykę.` — `target_dir` w obszarze chronionym.
 - `ERR invalid_argument: Pole paths: wartość nie może zaczynać się od „-”.` — ścieżka nie może wyglądać jak opcja.
 - Po `VmAndroidStop` pobranie jest niemożliwe: dane maszyny już nie istnieją.

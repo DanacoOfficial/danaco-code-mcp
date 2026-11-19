@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { readFileSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { formatDuration } from "../core/index.ts";
 import type { ToolResult } from "../core/index.ts";
@@ -137,6 +137,7 @@ async function fetchPaths(call: Call, paths: readonly string[], targetValue: str
   const result = await runClient(call, operation, call.settings.numbers.TRANSFER_TIMEOUT_S);
   try {
     if (result.code !== 0) return failure(result);
+    mkdirSync(staging, { recursive: true });
     const items = classifyIncoming(call, staging, target, options.newerOnly);
     const conflicts = items.filter((item) => item.state === "conflict");
     if (conflicts.length > 0 && !options.replace) return conflictAlarm(target, conflicts);

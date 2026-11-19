@@ -53,7 +53,7 @@
       "timeout_s": {
         "type": "number",
         "minimum": 0.05,
-        "description": "Limit pracy serwera języka w sekundach; po limicie wynik pochodzi z analizy lokalnej, a serwer rozgrzewa się dalej. Domyślnie 20."
+        "description": "Limit pracy serwera języka w sekundach; po limicie wynik pochodzi z analizy lokalnej, a serwer rozgrzewa się dalej; wartość ponad limit Operatora (zmienna DANACO_TOOLS_LSP_TIMEOUT_MAX_S, domyślnie 120) jest obniżana do limitu. Domyślnie 20."
       },
       "verbosity": {
         "type": "string",

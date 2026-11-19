@@ -125,7 +125,7 @@ ERR not_found: Podkategoria „video-kodowanie” nie istnieje w kategorii video
 
 - `ERR not_found: Kategoria „wideo” nie istnieje. Dostępne: 3d, ai, audio, …` — klucze kategorii są angielskie; poprawne wymienia komunikat i wykaz bez parametrów.
 - `ERR not_found: Podkategoria „…” nie istnieje w kategorii video. Dostępne: …` — klucz spoza wykazu albo z innej kategorii; klucz zaczyna się nazwą kategorii (`video-montaz`).
-- `subcategory` bez `category` jest pomijane: wynikiem jest wykaz kategorii, bez błędu.
+- `ERR invalid_argument: Pole subcategory wymaga pola category.` — `subcategory` podane bez `category`; podaj kategorię, do której należy podkategoria.
 - Kategoria bez podziału nie przyjmuje żadnego `subcategory`: błąd `not_found` ma wtedy pustą listę „Dostępne”.
 - Narzędzie nie szuka słowami. Zadanie opisane słowami podaj narzędziu `SearchPrograms` albo narzędziu kategorii.
 - Wykaz programów dużej podkategorii przekracza 1000 znaków; podnieś `max_chars` albo odczytaj plik pełnego wyniku.

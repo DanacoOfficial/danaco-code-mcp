@@ -37,7 +37,7 @@
       "stdin": {
         "type": "string",
         "maxLength": 1000000,
-        "description": "Tekst przekazany poleceniu na standardowe wejście, do 1000000 znaków. Domyślnie brak (wejście zamknięte)."
+        "description": "Tekst przekazany poleceniu na standardowe wejście, do 1000000 znaków; treść czytają wyłącznie programy zewnętrzne uruchomione w poleceniu, a kod PowerShell jej nie widzi (zmienna $input jest pusta), więc wartość dla skryptu podaje się w poleceniu. Domyślnie brak (wejście zamknięte)."
       },
       "env": {
         "type": "object",

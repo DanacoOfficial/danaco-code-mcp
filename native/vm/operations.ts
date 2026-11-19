@@ -235,14 +235,15 @@ async function applyStop(call: Call, planId: string): Promise<ToolResult> {
   const plan = safety.plans.peek<StopPayload>(planId);
   if (plan.payload.pool !== call.pool || plan.payload.vmSession !== call.vmSession) throw new ToolError("plan_mismatch", "Plan " + planId + " dotyczy sesji " + plan.payload.pool + "/" + plan.payload.vmSession + ".");
   if (listingHash(await listRemote(call)) !== plan.payload.listing) throw new ToolError("plan_stale", "Plan " + planId + " jest nieaktualny: pliki maszyny zmieniły się po podglądzie.", "Wykonaj podgląd ponownie.");
-  safety.plans.redeem<StopPayload>(planId, call.tool);
   const lines: string[] = [];
   const paths = listOf(call.input, "get_paths");
   if (paths.length > 0) {
+    if (textOf(call.input, "target_dir") === "") throw invalid("Pole get_paths wymaga pola target_dir.", "Plan " + planId + " pozostaje ważny.");
     const fetched = await fetchPaths(call, paths, textOf(call.input, "target_dir"), { replace: flagOf(call.input, "replace"), newerOnly: false });
-    if (fetched.isError === true) return { ...fetched, text: fetched.text + "\nmaszyna NIE została zatrzymana" };
+    if (fetched.isError === true) return { ...fetched, text: fetched.text + "\nmaszyna NIE została zatrzymana; plan " + planId + " pozostaje ważny" };
     lines.push(fetched.text.split("\n")[0] ?? "");
   }
+  safety.plans.redeem<StopPayload>(planId, call.tool);
   const worked = workedText(call);
   const result = await runClient(call, [CLIENT_OPERATIONS.stop, ...studioProfile(call)], call.settings.numbers.STOP_TIMEOUT_S);
   if (result.code !== 0) return failure(result);

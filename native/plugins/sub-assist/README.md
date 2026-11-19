@@ -10,6 +10,21 @@ Trzy okna boczne asystentów Operatora: asystent promptu redaguje treść Operat
 | **Programy** | `sub-assist` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| redakcja treści Operatora w prompt zadaniowy i wysyłka po zatwierdzeniu | SubpromAssist |
+| nadzór nad procesem pracy agenta głównego i rejestr ustaleń sesji | SubcorAssist |
+| ocena wyniku tury: dowody, testy, zgodność raportu ze stanem faktycznym | SubverAssist |
+| kolejka wiadomości Operatora wydawanych po zakończonej turze | PromptQuery |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Każde polecenie wymaga roli Operatora; agent główny nie wywołuje tych narzędzi i nie czyta ich stanu.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |

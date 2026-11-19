@@ -404,6 +404,7 @@ function renderBinary(resp: WebResponse, fmt: ResultFormat, ctype: string): Rend
 function checkSelectors(options: RenderOptions, kind: string): void {
   const fmt = options.resultFormat;
   if (selects(options) && fmt !== "markdown" && fmt !== "text" && fmt !== "tables") throw new WebError("invalid_argument", "Pola section, find i query działają dla result_format markdown, text albo tables.");
+  if (options.section && kind === "json") throw new WebError("invalid_argument", "Pole section działa dla odpowiedzi HTML i markdown; fragment odpowiedzi JSON wybiera pole json_path.");
   if (options.jsonPath && kind !== "json") throw new WebError("invalid_argument", "Pole json_path działa tylko dla odpowiedzi JSON.");
 }
 

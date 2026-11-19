@@ -376,6 +376,12 @@
       "source": "agents/README.md"
     },
     {
+      "name": "DANACO_TOOLS_AGENTS_NUMBER",
+      "default": "brak",
+      "description": "numer bieżącego agenta w tle; ustawia `AgentStart` w procesie agenta",
+      "source": "agents/review/PROGRAM.md"
+    },
+    {
       "name": "DANACO_TOOLS_AGENTS_PASS_ENV",
       "default": "brak",
       "description": "nazwy zmiennych przekazywanych procesowi agenta mimo filtra poświadczeń rdzenia",

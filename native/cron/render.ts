@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { formatDuration } from "../core/index.ts";
+import { formatDuration, ToolError } from "../core/index.ts";
 import type { JsonSchemaProperty, ToolResult } from "../core/index.ts";
 import { formatMoment } from "./schedule.ts";
 import { statusOf } from "./store.ts";
@@ -13,7 +13,7 @@ type Verbosity = "quiet" | "normal" | "verbose";
 /** Parametry wspólne zgodne z MCP. */
 const SHARED: Record<string, JsonSchemaProperty> = {
   verbosity: { type: "string", enum: ["quiet", "normal", "verbose"], description: "Szczegółowość wyniku: quiet (identyfikator i stan), normal albo verbose (z akcją i limitami). Domyślnie normal." },
-  fields: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 20, description: "Nazwy pól wyniku do zwrócenia w postaci pole=wartość. Domyślnie wiersz zwięzły." },
+  fields: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 20, description: "Nazwy pól wyniku do zwrócenia w postaci pole=wartość, na przykład id, name, state, schedule, next_run, last_run, last_exit; nieznana nazwa jest odrzucana z wykazem dostępnych pól. Domyślnie wiersz zwięzły." },
   format: { type: "string", enum: ["text", "json"], description: "Postać wyniku: text albo json. Domyślnie text." },
 };
 
@@ -118,6 +118,9 @@ function verbosityOf(input: Record<string, unknown>): Verbosity {
 /** Składa wynik z wierszy tekstowych i danych strukturalnych według parametrów `format` i `fields`. */
 function present(input: Record<string, unknown>, rows: Record<string, unknown>[], lines: string[], lead = ""): ToolResult {
   const fields = Array.isArray(input["fields"]) ? (input["fields"] as string[]) : null;
+  const known = new Set(rows.flatMap((row) => Object.keys(row)));
+  const unknown = rows.length === 0 ? [] : (fields ?? []).filter((field) => !known.has(field));
+  if (unknown.length > 0) throw new ToolError("invalid_argument", "fields: nieznane pola " + unknown.join(", ") + ".", "Dostępne pola: " + [...known].join(", ") + ".");
   const data = fields === null ? rows : rows.map((row) => pick(row, fields));
   if (input["format"] === "json") return { text: JSON.stringify(data), data };
   const body = fields === null ? lines : data.map((row) => Object.entries(row).map(([key, value]) => key + "=" + String(value)).join(" "));

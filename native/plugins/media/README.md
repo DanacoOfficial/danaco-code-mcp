@@ -10,6 +10,21 @@ Odczyt treści obrazów, skanów, plików PDF, nagrań i wideo w procesie Code C
 | **Programy** | `media` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| tekst z obrazu, skanu albo PDF, opis obrazu, transkrypcja nagrania, klatki wideo | MediaRead |
+| odczyt tekstu głosem do pliku dźwiękowego, stan sesji głosowych i wykaz głosów | MediaVoice |
+| dyktowanie i rozmowa głosowa (wyłącznie Operator) | MediaVoice |
+| plik tekstowy, kod, notatnik | Read |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Polecenia dyktowania, rozmowy i zatrzymania w MediaVoice wymagają roli Operatora.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |
@@ -30,7 +45,9 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_MEDIA_CACHE` | włączona | `0` wyłącza pamięć podręczną wyników | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_MAX_FILE_MB` | 2048 | największy plik wejściowy | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_OCR_LANGUAGES` | pol,eng | domyślne języki rozpoznawania tekstu | `media/README.md` |
+| `DANACO_TOOLS_MEDIA_OCR_MAX_MEGAPIXELS` | 12 | największy obraz przekazywany do rozpoznawania, w milionach pikseli (1–100); większy jest pomniejszany | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_OCR_MAX_PAGES` | 50 | najwyższa liczba stron PDF w jednym wywołaniu | `media/README.md` |
+| `DANACO_TOOLS_MEDIA_OCR_PAGE_TIMEOUT_S` | 120 | limit czasu rozpoznawania jednej strony, obrazu albo klatki w sekundach (1–3600) | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_PARTIAL_MS` | 2000 | odstęp transkrypcji częściowej | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_PDF_DPI` | 200 | domyślna rozdzielczość rasteryzacji | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_TALK_IDLE_S` | 300 | bezczynność kończąca dyktowanie i rozmowę | `media/README.md` |

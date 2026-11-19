@@ -10,13 +10,35 @@ Odczyt stanu, różnic i historii repozytorium git oraz zapis pod polityką: ga�
 | **Programy** | `git` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| stan repozytorium: gałąź, pliki zmienione, nieśledzone i w konflikcie | GitStatus |
+| treść zmian roboczych, zaindeksowanych albo różnica między rewizjami | GitDiff |
+| historia rewizji z filtrami i licznikami | GitLog |
+| treść wskazanej rewizji albo pliku w stanie z rewizji | GitShow |
+| gałęzie lokalne i drzewa robocze: wykaz, tworzenie, przełączanie, usuwanie | GitBranch |
+| indeks, fragmenty zmian, schowek i odrzucenie zmian roboczych | GitStage |
+| samokontrola zmian przed rewizją: sekrety, zakres zapisu, znaczniki konfliktu | GitReview |
+| utworzenie rewizji z komunikatem Conventional Commits | GitCommit |
+| punkt powrotu stanu plików bez tworzenia rewizji | GitCheckpoint |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Narzędzia rodziny niczego nie wysyłają do repozytorium zdalnego i nie scalają gałęzi.
+4. Rewizja na gałęzi chronionej jest odrzucana; pracę prowadzi się na gałęzi roboczej utworzonej przez GitBranch.
+5. Operacje tracące dane (usunięcie gałęzi, odrzucenie zmian, przywrócenie punktu kontrolnego) przebiegają w dwóch krokach: podgląd z planem, potem wykonanie.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
 | `GitBranch` | `git` | `list`, `create`, `switch`, `delete`, `rename`, `worktree_add`, `worktree_list`, `trash_list`, `trash_purge` | Zarządza gałęziami lokalnymi i drzewami roboczymi: wykaz, tworzenie, przełączanie, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań oraz dodawanie drzewa roboczego. Użyj, aby rozpocząć pracę na gałęzi roboczej, gdy bieżąca jest chroniona, albo uporządkować gałęzie. Nie scala gałęzi i niczego nie wysyła do repozytorium zdalnego. |
 | `GitCheckpoint` | `git` | `create`, `list`, `compare`, `restore`, `delete` | Zapisuje stan plików roboczych i indeksu jako punkt kontrolny poza gałęziami i historią, a potem pozwala go wypisać, porównać z bieżącym stanem, przywrócić w dwóch krokach albo usunąć. Użyj przed ryzykowną zmianą wielu plików, aby mieć punkt powrotu bez tworzenia rewizji; pojedynczą operację cofa Undo, a trwały zapis pracy daje GitCommit. |
-| `GitCommit` | `git` | — | Tworzy rewizję z jawnie wskazanych plików albo, w dwóch krokach, ze wszystkich zmian, z komunikatem Conventional Commits, podpisem i stopką autorstwa; przed zapisem sam sprawdza zmiany i wstrzymuje rewizję alarmem przy sekrecie, pliku poza zakresem zapisu albo znaczniku konfliktu. Użyj po zakończeniu spójnej zmiany na gałęzi roboczej; niczego nie wysyła do repozytorium zdalnego i nie przepisuje historii. |
+| `GitCommit` | `git` | — | Tworzy rewizję z jawnie wskazanych plików albo, w dwóch krokach, ze wszystkich zmian, z komunikatem Conventional Commits, podpisem i stopką autorstwa; przed zapisem sam sprawdza zmiany i wstrzymuje rewizję alarmem przy sekrecie, pliku poza zakresem zapisu albo znaczniku konfliktu. Użyj po zakończeniu spójnej zmiany na gałęzi roboczej; niczego nie wysyła do repozytorium zdalnego, a poprawić pozwala wyłącznie ostatnią rewizję utworzoną w tej sesji. |
 | `GitDiff` | `git` | — | Pokazuje treść zmian roboczych, zaindeksowanych albo różnicę między rewizjami w zwięzłej postaci: wiersz sumy, zestawienie plików i fragmenty; potrafi zawęzić wynik do jednej funkcji, porównać słowa i zwinąć bloki przeniesione. Użyj, aby przeczytać własne zmiany przed rewizją albo porównać gałęzie; zmiany jednej rewizji pokazuje GitShow, a ich ocenę daje GitReview. |
 | `GitLog` | `git` | — | Zwraca historię rewizji po jednym wierszu na rewizję, z filtrami zakresu, ścieżek, autora, dat, komunikatu i treści zmian, ze śledzeniem zmian nazwy pliku, historią jednej funkcji oraz licznikami według typu, autora albo dnia. Użyj, aby znaleźć rewizję, która coś wprowadziła, albo poznać konwencję komunikatów; treść znalezionej rewizji pokazuje GitShow. |
 | `GitReview` | `git` | — | Sprawdza zmiany przed rewizją i zwraca werdykt BLOKADA, UWAGI albo CZYSTO z listą znalezisk: sekrety i pliki z poświadczeniami, pliki poza zakresem zapisu, znaczniki konfliktu, końcowe białe znaki, pozostawioną diagnostykę, brak zmian w testach i format komunikatu. Użyj po zakończeniu zmian, zanim wywołasz GitCommit; narzędzie niczego nie zmienia, a samą treść zmian pokazuje GitDiff. |
@@ -28,6 +50,18 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 
 ## Zmienne środowiska
 
-Programy pluginu nie deklarują zmiennych w tabelach README.
+| Zmienna | Domyślnie | Znaczenie | Źródło |
+|---|---|---|---|
+| `DANACO_TOOLS_GIT_CAPTURE_CHARS` | 400000 | liczba znaków wyjścia git trzymana w pamięci; nadwyżka jest czytana z pliku sesji | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_COMMIT_TIMEOUT_S` | 120 | limit czasu rewizji z hakami w sekundach | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_CONVENTIONAL_COMMITS` | 1 | `0` wyłącza wymóg nagłówka Conventional Commits | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_LOG_MAX_COUNT_DEFAULT` | 30 | domyślna i największa liczba rewizji w `GitLog` | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_LOG_MAX_COUNT_MAX` | 500 | domyślna i największa liczba rewizji w `GitLog` | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_PROTECTED_BRANCHES` | main,master,release/* | wzorce gałęzi chronionych rozdzielone przecinkami | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_REVIEW_STRICT` | 0 | `1`: znalezisk sekretów nie można potwierdzić parametrem `intended` | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_STATUS_LIMIT_DEFAULT` | 200 | domyślna liczba plików na grupę w `GitStatus` | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_SUBJECT_MAX` | 72 | największa długość nagłówka komunikatu w samokontroli | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_TIMEOUT_S` | 30 | limit czasu polecenia git w sekundach | `git/PROGRAM.md` |
+| `DANACO_TOOLS_GIT_WRITE_SCOPE` | brak kontroli | katalogi zakresu zapisu rozdzielone dwukropkami; plik spoza zakresu blokuje rewizję | `git/PROGRAM.md` |
 
 Plik generowany poleceniem `bun core/scripts/plugins.ts`; zmiany wprowadza się w `plugin.source.json`, `tool.json` i `SKILL.md`.

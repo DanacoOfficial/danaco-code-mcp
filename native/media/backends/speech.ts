@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import { createRequire } from "node:module";
+import { ToolError } from "../../core/index.ts";
 import type { AssetStore, VoiceEntry } from "../assets.ts";
 import { unavailable } from "../assets.ts";
 import type { Pcm, SpeechBackend, SpeechResult, SpeechToken, VoiceBackend, VoiceInfo, VoiceRequest } from "./types.ts";
@@ -142,7 +143,7 @@ class SherpaVoice implements VoiceBackend {
 
   private async run(request: VoiceRequest): Promise<Pcm> {
     const entry = this.assets.manifest.voices.find((voice) => voice.id === request.voice);
-    if (entry === undefined) throw unavailable("syntezy mowy", "nieznany głos " + request.voice + "; dostępne: " + this.voices().map((voice) => voice.id).join(", "));
+    if (entry === undefined) throw new ToolError("invalid_argument", "Synteza mowy: nieznany głos " + request.voice + "; dostępne: " + this.voices().map((voice) => voice.id).join(", ") + ".");
     const voice = await this.load(entry);
     const codes = request.sentences.map((sentence) => [...sentence].map((symbol) => symbol.codePointAt(0) ?? 0).filter((code) => voice.symbols.has(code))).filter((sentence) => sentence.length > 0);
     if (codes.length === 0) return { samples: new Float32Array(0), rate: voice.tts.sampleRate };

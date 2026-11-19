@@ -163,6 +163,7 @@ describe("ustawienia i zegar", () => {
     expect(fired).toBe("wykonane");
     expect(isoStamp(0)).toBe("1970-01-01T00:00:00Z");
     expect([formatDuration(12.4), formatDuration(1500), formatDuration(61_000)]).toEqual(["12 ms", "1.5 s", "1 min 1 s"]);
+    expect([formatDuration(59_960), formatDuration(599_600), formatDuration(600_400)]).toEqual(["1 min 0 s", "10 min 0 s", "10 min 0 s"]);
     expect(eventHeading({ type: "result", id: "work-3", tool: "Bash", command: null, at: 0, text: "", state: "done", isError: false, chars: 0, omitted: 0, resultPath: "", durationMs: 1200 })).toBe("work-3 Bash [done, 1.2 s]");
     expect(eventHeading({ type: "timer", id: "work-3", tool: "Bash", command: null, at: 0, text: "", elapsedMs: 1, intervalMs: 1 })).toBe("");
   });

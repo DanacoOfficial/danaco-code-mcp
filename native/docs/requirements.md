@@ -175,8 +175,12 @@ Standard plików: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/
 | K3 | Błędne argumenty zwracają schemat z wykazem błędów; kolejne wywołania niczego nie ładują ponownie; stan załadowania jest trwały w katalogu sesji. | Testy „błędne argumenty…” i „stan załadowania przetrwa ponowne uruchomienie…”. |
 | K4 | Agent może pobrać definicję bez wykonania (`{"definition": true}`), a Code CLI ponawia doręczenie po kompakcji (`executor.compacted`). | Testy „jawna prośba…” i „kompakcja…”. |
 | K5 | Zdarzenie `definition` ma własny limit i plik pełnej treści; limit 1000 znaków wyniku pozostaje bez zmian. | Test „limity zdarzenia ucinają skill i całość…”. |
-| K6 | Każde narzędzie ma opis krótki, `schema.json` generowany z kodu i `SKILL.md`; każda rodzina i każdy program z narzędziami bez rodziny ma plugin z `plugin.json` i `LICENSE`. | `bun core/scripts/check.ts plugins --strict` (kod 0 po uzupełnieniu treści). |
+| K6 | Każde narzędzie ma opis krótki od 40 do 500 znaków, `schema.json` generowany z kodu i `SKILL.md` z siedmioma sekcjami standardu; każda rodzina i każdy program z narzędziami bez rodziny ma plugin z `plugin.json` i `LICENSE`. | `bun core/scripts/check.ts all` (kontrola pluginów zawsze w trybie ścisłym, kod 0); test „każde narzędzie rejestru ma opis krótki do 500 znaków, schemat z pluginu zgodny z kodem i kompletny skill” w `tests/catalog.test.ts`. |
 | K7 | Pliki generowane są zgodne z kodem. | `bun core/scripts/plugins.ts --check` (kod 0); część `plugins` w `bun core/scripts/check.ts all`. |
+| K8 | Brak treści pisanej ręcznie (opis krótki, pole `related`, skill, pola opisowe pluginu) jest naruszeniem kontroli zbiorczej, a nie uwagą. | `bun core/scripts/check.ts all` kończy się kodem 1 przy każdym braku; testy „skrypt kontroli” w `core/tests/checks.test.ts` i „skrypty generatora i kontroli” w `core/tests/catalog.test.ts`. |
+| K9 | Plugin o co najmniej dwóch narzędziach ma tabelę doboru narzędzia (pole `selection`) i może mieć zasady wspólne (pole `rules`); obie trafiają do `README.md` pluginu. | Test „tabela doboru i zasady wspólne z plugin.source.json trafiają do README pluginu i są sprawdzane”. |
+| K10 | Wykaz startowy obejmuje komplet narzędzi rejestru, opisy krótkie nie powtarzają się, a pierwsze wywołanie każdego narzędzia doręcza schemat i skill dokładnie raz. | Testy zbiorcze w `tests/catalog.test.ts`: „każde narzędzie rejestru…” oraz „pierwsze wywołanie każdego narzędzia doręcza schemat i skill dokładnie raz, kolejne sam schemat” (130 narzędzi). |
+| K11 | Wykaz startowy jest wielokrotnie mniejszy od sumy pełnych definicji. | `bun core/scripts/plugins.ts measure`; stan w `native/docs/acceptance.md`, sekcja 13. |
 
 ## 15. Stan Operatora: integralność, poufność i rola
 

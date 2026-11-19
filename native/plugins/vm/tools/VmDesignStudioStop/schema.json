@@ -34,7 +34,7 @@
           "maxLength": 300
         },
         "maxItems": 100,
-        "description": "Ścieżki względne pobierane przed zatrzymaniem; wymaga plan_id i target_dir. Domyślnie brak."
+        "description": "Ścieżki względne wobec katalogu pracy maszyny pobierane przed zatrzymaniem; wymaga plan_id i target_dir, a po błędzie pobrania plan pozostaje ważny. Domyślnie brak."
       },
       "target_dir": {
         "type": "string",

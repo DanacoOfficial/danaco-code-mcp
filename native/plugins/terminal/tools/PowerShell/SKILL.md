@@ -41,7 +41,7 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry. Wymagany jest wyłąc
 | `timeout` | integer | nie | Limit czasu polecenia w milisekundach (równoważnik timeout_s). Domyślnie limit Operatora, a bez niego 3 600 000. |
 | `session_name` | string | nie | Nazwa sesji terminala; inna nazwa daje niezależny stan (katalog, zmienne, funkcje). Domyślnie main. |
 | `restart` | boolean | nie | Czyści stan sesji terminala przed poleceniem. Domyślnie false. |
-| `stdin` | string | nie | Tekst przekazany poleceniu na standardowe wejście, do 1000000 znaków. Domyślnie brak (wejście zamknięte). |
+| `stdin` | string | nie | Tekst przekazany poleceniu na standardowe wejście, do 1000000 znaków; czytają ją wyłącznie programy zewnętrzne uruchomione w poleceniu, kod PowerShell jej nie widzi. Domyślnie brak (wejście zamknięte). |
 | `env` | object | nie | Dodatkowe zmienne środowiska {nazwa: wartość} z listy dozwolonej Operatora (DANACO_SESSION, TMPDIR); bez poświadczeń; stan sesji pozostaje bez zmian. Domyślnie brak. |
 | `max_output_chars` | integer | nie | Najwyższa liczba znaków wyniku w kontekście (równoważnik max_chars). Domyślnie 1000. |
 | `tail` | boolean | nie | Zwraca koniec wyjścia; równoważne output=tail, gdy output jest pominięty. Domyślnie false. |
@@ -86,7 +86,7 @@ Strażnica ocenia tekst polecenia przed uruchomieniem; polecenie odrzucone nie w
 | czekające: wstrzymanie | `Start-Sleep`, `[Threading.Thread]::Sleep`, `[Threading.Tasks.Task]::Delay`, `timeout /t` | `ERR waiting_command` | nic: wynik zadania przychodzi sam zdarzeniem `result`; czynność o wyznaczonej porze zleca `CronCreate` |
 | czekające: oczekiwanie na proces albo plik | cmdlety `Wait-…` (np. `Wait-Process`), `Start-Process -Wait`, `.WaitForExit()`, `Get-Content -Wait`, `ReadKey()`, `[Console]::In.ReadToEnd()` | `ERR waiting_command` | program uruchomiony wprost w poleceniu (zadanie trwa do jego końca); wyjście śledzi `Monitor`, stan podaje `Work` |
 | czekające: pętle | `while ($true)`, `for (;;)`, pętle `while` i `until` z `Test-Path`, `Get-Process`, `Test-Connection`, `Invoke-WebRequest` w warunku | `ERR waiting_command` | jedno sprawdzenie stanu; powtarzanie zleca `CronCreate` z `schedule` |
-| interaktywne: pytanie o wartość | `Read-Host`, `Get-Credential`, `Out-GridView`, `Enter-PSSession`, `Show-Command`, `pause`, `$Host.UI.ReadLine()`, `$Host.UI.PromptForChoice()` | `ERR interactive_command` | wartość w poleceniu albo w parametrze `stdin` |
+| interaktywne: pytanie o wartość | `Read-Host`, `Get-Credential`, `Out-GridView`, `Enter-PSSession`, `Show-Command`, `pause`, `$Host.UI.ReadLine()`, `$Host.UI.PromptForChoice()` | `ERR interactive_command` | wartość w poleceniu (zmienna albo argument) |
 | interaktywne: potwierdzenie | opcja `-Confirm` | `ERR interactive_command` | pominięcie `-Confirm` albo `-Confirm:$false` |
 | interaktywne: programy terminalowe | `vim`, `less`, `top`, `ssh` bez polecenia i pozostałe z listy narzędzia `Bash` | `ERR interactive_command` | `Edit`, `Read`, wariant nieinteraktywny z podpowiedzi |
 | masowa edycja | potok `-replace` z `Set-Content` na ten sam plik | `ERR destructive_command` | `Edit` (zamiana masowa z podglądem i cofaniem) |
@@ -174,7 +174,7 @@ Polecenie interaktywne:
 ```
 
 ```text
-ERR interactive_command: Polecenie interaktywne jest odrzucane. Wartość przekaż w poleceniu albo w parametrze stdin.
+ERR interactive_command: Polecenie interaktywne jest odrzucane. Wartość przekaż w poleceniu (zmienna albo argument); parametr stdin trafia wyłącznie do programów zewnętrznych.
 ```
 
 Masowa edycja i usuwanie:
@@ -229,7 +229,7 @@ OK 0.0s migawka op-1 (cofnięcie: Undo)
 ## Pułapki i typowe błędy
 
 - `ERR waiting_command` — `Start-Sleep`, `Wait-Process`, `Start-Process -Wait`, `Get-Content -Wait`, pętla `while ($true)` albo odpytująca. Usuń oczekiwanie: wynik przychodzi sam; wyjście śledzi `Monitor`, stan podaje `Work`, termin ustawia `CronCreate`.
-- `ERR interactive_command` — `Read-Host`, `Get-Credential`, `-Confirm`, `pause`. Wartość podaj w poleceniu albo w `stdin`; użyj `-Confirm:$false`.
+- `ERR interactive_command` — `Read-Host`, `Get-Credential`, `-Confirm`, `pause`. Wartość podaj w poleceniu (zmienna albo argument); użyj `-Confirm:$false`.
 - `ERR destructive_command` — `Remove-Item` (także `rm`) i potok `-replace` z `Set-Content`. Pliki usuwa `Delete`, treść zmienia `Edit`; parametr `intended` tego odrzucenia nie znosi.
 - `ERR protected_path` — polecenie wymienia ścieżkę chronioną (`.env`, `~/.ssh`).
 - `ERR unavailable: Brak programu pwsh na hoście sesji.` — polecenia PowerShell w maszynie Windows wykonuje `VmWindowsExec`.

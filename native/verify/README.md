@@ -30,6 +30,24 @@ $DANACO_SESSION/native/verify/
 └─ reports/                   raporty JUnit, JSON i pokrycia zapisane przez frameworki
 ```
 
+Ustawienia Operatora (zmienne środowiska programu):
+
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `DANACO_TOOLS_VERIFY_COVERAGE_MIN` | `80` | najniższe pokrycie wierszy w procentach wymagane przez `TestGate` (0–100) |
+| `DANACO_TOOLS_VERIFY_COVERAGE_CRITICAL_MIN` | `90` | najniższe łączne pokrycie plików ścieżek krytycznych w procentach (0–100) |
+| `DANACO_TOOLS_VERIFY_COVERAGE_REGRESSION_MAX` | `2` | największy dopuszczalny spadek pokrycia względem poprzedniej bramki w punktach procentowych |
+| `DANACO_TOOLS_VERIFY_CRITICAL_PATHS` | brak | wzorce ścieżek krytycznych rozdzielone dwukropkami |
+| `DANACO_TOOLS_VERIFY_VULNERABILITY_LEVEL` | `high` | najniższa waga podatności zależności, która daje przekroczenie w `TestGate` |
+| `DANACO_TOOLS_VERIFY_GATE_STRICT` | `1` | `0` sprawia, że werdykt `INCOMPLETE` nie jest błędem wywołania |
+| `DANACO_TOOLS_VERIFY_COMPLEXITY_MAX` | `15` | największa złożoność cyklomatyczna funkcji w `CodeAnalyze` (1–1000) |
+| `DANACO_TOOLS_VERIFY_DUPLICATION_MIN_LINES` | `8` | najkrótszy blok liczony jako duplikat, w wierszach (3–1000) |
+| `DANACO_TOOLS_VERIFY_DUPLICATION_MAX_PERCENT` | `5` | największy udział duplikatów w procentach (0–100) |
+| `DANACO_TOOLS_VERIFY_ANALYZE_FAIL_ON` | `error` | najniższa waga ustalenia dająca werdykt negatywny analizy: `error` albo `warning` |
+| `DANACO_TOOLS_VERIFY_TEST_TIMEOUT_S` | `1800` | limit czasu przebiegu testów w sekundach (1–86400) |
+| `DANACO_TOOLS_VERIFY_COMMAND_TIMEOUT_S` | `600` | limit czasu polecenia dowodowego i kontrolnego w sekundach (1–86400) |
+| `DANACO_TOOLS_VERIFY_MANIFEST_MAX_FILES` | `20000` | największa liczba plików, dla której zapisywany jest wykaz odcisku (0–1000000) |
+
 ## 2. Odcisk stanu kodu
 
 Odcisk to 16 znaków szesnastkowych skrótu SHA-256 z wykazu `ścieżka → skrót treści`. W repozytorium git wykaz powstaje z indeksu (`git ls-files -s`) i wykazu zmian (`git status --porcelain`); pliki zmienione i nieśledzone są skracane tak jak obiekty blob git, więc utworzenie rewizji nie zmienia odcisku, a każda zmiana treści go zmienia. Poza repozytorium czytane są pliki katalogu z pominięciem `.git`, `node_modules`, `.venv`, `venv`, `__pycache__`, `dist`, `build`, `target`, `.cache`, `coverage`, `.pytest_cache`. Katalog sesji i ścieżki chronione nie wchodzą do odcisku. Wykaz jest zapisywany, dopóki liczba plików nie przekracza `DANACO_TOOLS_VERIFY_MANIFEST_MAX_FILES`; dzięki niemu `EvidenceVerify` podaje nazwy plików zmienionych od zapisu dowodu.

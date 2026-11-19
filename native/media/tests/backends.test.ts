@@ -64,7 +64,7 @@ real("rozpoznawanie tekstu czyta polskie znaki z obrazu i podaje położenie wie
 real("odczyt PDF zwraca warstwę tekstową i raster strony nadający się do rozpoznania", async () => {
   const document = await (await backends.pdf()).open(simplePdf(["Faktura numer 2026/11/19", "Kwota 1500 PLN"]));
   expect(document.pages).toBe(1);
-  expect(document.text(0)).toBe("Faktura numer 2026/11/19\nKwota 1500 PLN");
+  expect(await document.text(0)).toBe("Faktura numer 2026/11/19\nKwota 1500 PLN");
   const bitmap = await document.render(0, 2);
   document.close();
   expect([bitmap.width, bitmap.height, bitmap.rgba.length]).toEqual([1224, 1584, 1224 * 1584 * 4]);
