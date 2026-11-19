@@ -10,12 +10,12 @@ import type { Call } from "./call.ts";
 import { isAssigned } from "./catalog.ts";
 import { resolveClient } from "./client.ts";
 import { toolExec } from "./exec.ts";
+import { beginUse, endUse, sweepIdle } from "./idle.ts";
 import { ANDROID_PROFILES, OPERATIONS, POOLS, RENDER_FORMATS, RENDER_QUALITY, STUDIO_PROFILES, SYSTEMS, TOUCH_ACTIONS, toolName, VNC_ACTIONS, WORK_DIRECTORIES } from "./names.ts";
 import type { Operation, Pool } from "./names.ts";
-import { requireSkill, sweepIdle, toolInfo, toolStart, toolStatus, toolStop } from "./operations.ts";
+import { requireSkill, toolInfo, toolStart, toolStatus, toolStop } from "./operations.ts";
 import { captureScreen, toolInput } from "./screen.ts";
 import { readVmSettings } from "./settings.ts";
-import { findMachine, updateMachine } from "./state.ts";
 import { toolPreview, toolProfile, toolRender, toolSheet } from "./studio.ts";
 import { toolGet, toolUpload } from "./transfer.ts";
 
@@ -53,7 +53,7 @@ const IMAGE: Properties = {
 };
 
 function sessionProperties(pool: Pool): Properties {
-  const base: Properties = { vm_session: { type: "string", minLength: 1, maxLength: 120, description: "Identyfikator sesji maszyny; inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI." } };
+  const base: Properties = { vm_session: { type: "string", minLength: 1, maxLength: 100, pattern: "^[A-Za-z0-9._@-]+$", description: "Identyfikator sesji maszyny (litery, cyfry, kropka, podkreślenie, @, łącznik); inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI." } };
   if (pool === "design-studio") base["profile"] = { type: "string", enum: Object.keys(STUDIO_PROFILES), description: "Profil sandboxa; wymagany przy starcie, przy kilku otwartych sandboxach wskazuje właściwy. Domyślnie brak." };
   return base;
 }
@@ -61,7 +61,7 @@ function sessionProperties(pool: Pool): Properties {
 function startProperties(pool: Pool): Properties {
   const properties: Properties = {
     upload_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog na serwerze wysyłany do maszyny od razu po starcie. Domyślnie brak." },
-    ttl_min: { type: "integer", minimum: 1, maximum: 1440, description: "Minuty bezczynności, po których sesja jest zatrzymywana przy najbliższym wywołaniu narzędzia maszyn. Domyślnie brak (bez samoczynnego zatrzymania)." },
+    ttl_min: { type: "integer", minimum: 1, maximum: 1440, description: "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem. Domyślnie brak (bez samoczynnego zatrzymania)." },
     get_on_stop: { type: "array", items: GLOBS, maxItems: 100, description: "Ścieżki pobierane do target_dir przed samoczynnym zatrzymaniem; wymaga ttl_min. Domyślnie brak." },
     target_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog docelowy na serwerze dla get_on_stop. Domyślnie brak." },
   };
@@ -100,8 +100,8 @@ function actionItems(pool: Pool): JsonSchemaProperty {
       y2: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pionowa końca gestu. Domyślnie brak." },
       button: { type: "integer", enum: [1, 3], description: "Przycisk myszy: 1 lewy, 3 prawy. Domyślnie 1." },
       text: { type: "string", maxLength: 5000, description: "Tekst akcji type albo paste. Domyślnie brak." },
-      key: { type: "string", maxLength: 60, description: "Nazwa klawisza. Domyślnie brak." },
-      keys: { type: "array", items: { type: "string", minLength: 1, maxLength: 30 }, minItems: 2, maxItems: 5, description: "Klawisze skrótu key_combo wciskane razem. Domyślnie brak." },
+      key: { type: "string", maxLength: 60, description: "Nazwa klawisza, na przykład enter, tab, esc, f5. Domyślnie brak." },
+      keys: { type: "array", items: { type: "string", minLength: 1, maxLength: 30 }, minItems: 2, maxItems: 5, description: "Klawisze skrótu key_combo wciskane razem, na przykład [ctrl, s]. Domyślnie brak." },
       seconds: { type: "number", minimum: 0, maximum: 60, description: "Czas akcji pause; powyżej progu Operatora akcja jest odrzucana. Domyślnie 1." },
       direction: { type: "string", enum: ["up", "down", "left", "right"], description: "Kierunek przewinięcia scroll. Domyślnie down." },
       amount: { type: "integer", minimum: 1, maximum: 5000, description: "Długość przewinięcia w pikselach. Domyślnie 400." },
@@ -112,7 +112,7 @@ function actionItems(pool: Pool): JsonSchemaProperty {
 }
 
 function inputDescription(pool: Pool): string {
-  const actions = pool === "android" ? "tap {x, y}, swipe i drag {x, y, x2, y2}, scroll {x, y, direction, amount}, type {text}, key {key}" : "move {x, y}, click {button}, type {text}, paste {text}, key {key}, key_combo {keys}, pause {seconds}";
+  const actions = pool === "android" ? "tap {x, y}, swipe i drag {x, y, x2, y2}, scroll {x, y, direction, amount}, type {text}, key {key}" : "move {x, y}, click {x, y, button} (bez x i y w miejscu ostatniego move tej serii), type {text} do 500 znaków, paste {text} raz na serię, key {key}, key_combo {keys}, pause {seconds}";
   return "Wysyła do ekranu maszyny serię akcji: " + actions + ". Współrzędne są sprawdzane względem rozdzielczości ostatniego zrzutu. Wynik to liczba wykonanych akcji; screenshot_after dołącza zrzut po serii w tym samym wywołaniu. NIE należy używać do poleceń w maszynie; służy do tego " + toolName(pool, "exec") + ".";
 }
 
@@ -146,6 +146,7 @@ const SPECS: Record<Operation, OperationSpec> = {
       get_paths: { type: "array", items: GLOBS, maxItems: 100, description: "Ścieżki względne pobierane przed zatrzymaniem; wymaga plan_id i target_dir. Domyślnie brak." },
       target_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog docelowy na serwerze dla get_paths. Domyślnie brak." },
       replace: { type: "boolean", description: "Pozwala nadpisać w target_dir pliki o innej treści. Domyślnie false." },
+      idle_stop: { type: "boolean", description: "Zatrzymanie po bezczynności zlecane zegarem sesji z ttl_min: zatrzymuje wyłącznie po upływie limitu, wcześniej podaje pozostały czas; wyklucza plan_id i get_paths. Domyślnie false." },
     }),
     run: toolStop,
   },
@@ -290,19 +291,36 @@ const SPECS: Record<Operation, OperationSpec> = {
 /** Operacje wymagające odczytanego skilla maszyny. */
 const SKILL_OPERATIONS: readonly Operation[] = ["start", "exec"];
 
-/** Wspólny przebieg wywołania: przydział puli, strażnica skilla, zatrzymanie sesji bezczynnych, operacja, znacznik użycia. */
+/** Operacje odczytu, które nie liczą się jako użycie maszyny i nie przesuwają limitu bezczynności. */
+const PASSIVE_OPERATIONS: readonly Operation[] = ["info", "status"];
+
+function isTimedStop(operation: Operation, input: Record<string, unknown>): boolean {
+  return operation === "stop" && input["idle_stop"] === true;
+}
+
+/** Operacja z oznaczeniem użycia maszyny; po niej odliczanie bezczynności na zegarze rdzenia rusza od nowa. */
+async function runTracked(call: Call): Promise<ToolResult> {
+  beginUse(call);
+  let result: ToolResult;
+  try {
+    result = await SPECS[call.operation].run(call);
+  } catch (error) {
+    endUse(call);
+    throw error;
+  }
+  const note = endUse(call);
+  return note === "" ? result : { ...result, text: result.text + "\n" + note };
+}
+
+/** Wspólny przebieg wywołania: przydział puli, strażnica skilla, tor zapasowy sesji bezczynnych, operacja. */
 async function runOperation(pool: Pool, operation: Operation, input: Record<string, unknown>, context: Parameters<ToolDefinition["run"]>[1]): Promise<ToolResult> {
   const settings = readVmSettings(context.env);
   if (!isAssigned(context.env, pool)) throw new ToolError("pool_not_assigned", "Pula " + pool + " nie należy do przydziału maszyn tego profilu.");
   const call: Call = { pool, operation, tool: toolName(pool, operation), input, context, settings, client: resolveClient(context, settings), vmSession: vmSessionOf(input, context, settings) };
   if (SKILL_OPERATIONS.includes(operation)) requireSkill(call);
+  if (isTimedStop(operation, input)) return SPECS.stop.run(call);
   const notes = operation === "info" ? [] : await sweepIdle(call);
-  const result = await SPECS[operation].run(call);
-  if (findMachine(context, pool, call.vmSession) !== undefined) {
-    updateMachine(context, pool, call.vmSession, (machine) => {
-      machine.usedAt = context.clock.now();
-    });
-  }
+  const result = PASSIVE_OPERATIONS.includes(operation) ? await SPECS[operation].run(call) : await runTracked(call);
   return notes.length === 0 ? result : { ...result, text: notes.join("\n") + "\n" + result.text };
 }
 

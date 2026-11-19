@@ -30,6 +30,10 @@ interface MachineRecord {
   fetched: Record<string, string>;
   screen: ScreenRecord | null;
   launchedAt: number | null;
+  /** Czas urządzenia z chwili uruchomienia aplikacji. */
+  launchStamp?: string | null;
+  /** Operacje w toku: wywołanie → czas startu. */
+  busy?: Record<string, number>;
 }
 
 interface VmState {
@@ -67,7 +71,7 @@ function updateState<T>(context: ToolContext, change: (state: VmState) => T): T 
 }
 
 function newMachine(pool: string, vmSession: string, now: number): MachineRecord {
-  return { pool, vmSession, startedAt: now, usedAt: now, ttlMin: null, getOnStop: [], getTarget: "", profile: "", uploaded: {}, fetched: {}, screen: null, launchedAt: null };
+  return { pool, vmSession, startedAt: now, usedAt: now, ttlMin: null, getOnStop: [], getTarget: "", profile: "", uploaded: {}, fetched: {}, screen: null, launchedAt: null, launchStamp: null, busy: {} };
 }
 
 function updateMachine<T>(context: ToolContext, pool: string, vmSession: string, change: (machine: MachineRecord) => T): T {
