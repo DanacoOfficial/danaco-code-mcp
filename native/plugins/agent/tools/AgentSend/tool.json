@@ -1,7 +1,7 @@
 {
   "name": "AgentSend",
   "plugin": "agent",
-  "short": "",
+  "short": "Przesyła wiadomość agentowi w tle i doręcza jego odpowiedź jako wynik: wznawia agenta zakończonego albo zatrzymanego z zachowaniem kontekstu, a pracującemu przekazuje korektę po bieżącej turze lub natychmiast z przerwaniem kroku. Użyj do decyzji, o którą agent pyta, korekty zadania albo kolejnego etapu tej samej pracy. Nową, niezależną pracę uruchamia AgentStart.",
   "program": {
     "key": "agents",
     "directory": "agents"
@@ -9,5 +9,9 @@
   "side_effects": "exec",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "AgentStart",
+    "AgentResult",
+    "AgentStop"
+  ]
 }

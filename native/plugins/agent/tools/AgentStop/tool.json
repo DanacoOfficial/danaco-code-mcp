@@ -1,7 +1,7 @@
 {
   "name": "AgentStop",
   "plugin": "agent",
-  "short": "",
+  "short": "Zatrzymuje jednego, kilku albo wszystkich pracujących agentów w tle i zwraca ich stan, pliki zmienione poza rewizją oraz punkt kontrolny tych zmian. Użyj, gdy praca agenta jest zbędna, wykracza poza zadanie albo przekracza budżet. Zatrzymanego agenta wznawia AgentSend, a całe drzewo agentów zatrzymuje AgentWorkflow.",
   "program": {
     "key": "agents",
     "directory": "agents"
@@ -9,5 +9,10 @@
   "side_effects": "exec",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "AgentSend",
+    "AgentList",
+    "AgentWorkflow",
+    "GitCheckpoint"
+  ]
 }
