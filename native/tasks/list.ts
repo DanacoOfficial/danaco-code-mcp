@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { defineTool } from "../core/index.ts";
+import { ToolError, defineTool } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
 import { fieldsLine, publicView, revisionOf, selectFields } from "./get.ts";
 import { criticalPath, isReady, pickNext } from "./graph.ts";
@@ -139,6 +139,7 @@ async function run(input: Raw, context: ToolContext): Promise<ToolResult> {
   const quick = shortcut(input, state);
   if (quick !== null) return quick;
   const view = String(input["view"] ?? "summary");
+  if (view === "timeline" && input["group_by"] !== undefined) throw new ToolError("invalid_argument", "Parametr group_by nie łączy się z view=timeline.", "Grupowanie działa w view=list.");
   const items = selectItems(input, state, store);
   const page = view === "list" ? pageOf(items, input) : { items, nextCursor: null, remaining: 0 };
   const fields = Array.isArray(input["fields"]) ? (input["fields"] as string[]) : null;

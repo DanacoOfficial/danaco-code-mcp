@@ -2,10 +2,10 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { ToolError, defineCommandTool } from "../../core/index.ts";
+import { ToolError, defineCommandTool, errorText } from "../../core/index.ts";
 import type { EnvSource, JsonSchemaProperty, ToolContext, ToolDefinition, ToolResult } from "../../core/index.ts";
 import { Dispatcher, STOP_REASON } from "./dispatcher.ts";
-import type { DispatchRecord, DispatcherDeps, DoneMode } from "./dispatcher.ts";
+import type { DispatchRecord, DispatchState, DispatcherDeps, DoneMode } from "./dispatcher.ts";
 import { planFingerprint } from "./plan.ts";
 import type { DispatchOptions, DispatchPlan } from "./plan.ts";
 import { AGENTS_SERVICE, TASKS_SERVICE } from "./ports.ts";
@@ -21,6 +21,8 @@ const SETTING_PREFIX = "DANACO_TOOLS_TASKS_DISPATCH_";
 const READ_ONLY_TYPES = ["rozpoznanie", "weryfikator", "planowanie"];
 const AGENT_KEYS = ["type", "role", "model", "effort", "directory", "max_turns", "worktree"] as const;
 const CONTROL_KEYS = ["action", "plan_id", "max_chars"];
+/** Pula równoległości długich przekazań, wspólna z turami agentów; nie zajmuje limitu wspólnego zadań. */
+const POOL = "agent";
 
 /** Kontrolery przekazań działających w tym procesie; klucz łączy katalog sesji z identyfikatorem. */
 const active = new Map<string, AbortController>();
@@ -96,6 +98,7 @@ function selectionParams(input: Input): Input {
   return Object.fromEntries(Object.entries(input).filter(([name]) => !CONTROL_KEYS.includes(name)));
 }
 
+/** Nowy rekord; wywołujący zapisuje go przed pierwszym oddaniem sterowania, aby równoległe wywołanie nie dostało tego samego identyfikatora. */
 function newRecord(context: ToolContext, params: Input): DispatchRecord {
   const now = context.clock.now();
   return { id: dispatches(context).nextId(), state: "planned", work: context.call.id, params, fingerprint: "", waves: 0, assignments: [], deferred: [], spent_usd: 0, created_at: now, updated_at: now };
@@ -132,39 +135,25 @@ function requireFreshPlan(record: DispatchRecord, plan: DispatchPlan): void {
   throw new ToolError("stale_plan", "Plan " + record.id + " stracił ważność: zbiór gotowych zadań, zakres albo budżet uległy zmianie (teraz: " + now + ").", "Polecenie plan tworzy nowy plan.");
 }
 
-async function requirePermission(context: ToolContext, input: Input, plan: DispatchPlan): Promise<void> {
-  const target = "zadania " + plan.selected.map((item) => "#" + item.task.id).join(", ");
+async function requirePermission(context: ToolContext, input: Input, target: string): Promise<void> {
   const decision = await context.permission({ tool: TOOL, sideEffects: "exec", input, target });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na przekazanie zadań agentom" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));
 }
 
-/** Przekazuje zadania i prowadzi je do końca tury agentów; zadanie w tle trwa tyle, co przekazanie, a wynik doręcza rdzeń. */
-async function runCommand(input: Input, context: ToolContext): Promise<ToolResult> {
+/** Prowadzi przekazanie jako zadanie w tle: rejestruje kontroler zatrzymania, zapisuje stan i składa rozliczenie. */
+async function conduct(context: ToolContext, record: DispatchRecord, controller: AbortController, work: () => Promise<DispatchState>): Promise<ToolResult> {
   const store = dispatches(context);
-  const record = recordForRun(input, context);
-  const controller = new AbortController();
   const onAbort = (): void => controller.abort();
-  const deps = dispatcherDeps(record.params, context, controller.signal);
-  const dispatcher = new Dispatcher(record, deps);
-  const plan = dispatcher.plan();
-  requireFreshPlan(record, plan);
-  record.deferred = plan.deferred;
-  if (plan.selected.length === 0) {
-    record.state = "done";
-    store.save(record);
-    return { text: renderDispatch(record), data: resultData(record, store) };
-  }
-  await requirePermission(context, input, plan);
   if (context.signal.aborted) controller.abort();
   else context.signal.addEventListener("abort", onAbort, { once: true });
   const key = activeKey(context, record.id);
   active.set(key, controller);
   record.state = "running";
   record.work = context.call.id;
+  record.pid = process.pid;
   store.save(record);
-  context.audit({ event: "dispatch_run", dispatch: record.id, tasks: plan.selected.map((item) => item.task.id) });
   try {
-    const state = await dispatcher.run(plan);
+    const state = await work();
     context.audit({ event: "dispatch_end", dispatch: record.id, state, spent_usd: record.spent_usd });
     return { text: renderDispatch(record), isError: state !== "done", data: resultData(record, store) };
   } finally {
@@ -173,26 +162,75 @@ async function runCommand(input: Input, context: ToolContext): Promise<ToolResul
   }
 }
 
+/** Przekazuje zadania i prowadzi je do końca tury agentów; zadanie w tle trwa tyle, co przekazanie, a wynik doręcza rdzeń. */
+async function runCommand(input: Input, context: ToolContext): Promise<ToolResult> {
+  const store = dispatches(context);
+  const record = recordForRun(input, context);
+  const controller = new AbortController();
+  const dispatcher = new Dispatcher(record, dispatcherDeps(record.params, context, controller.signal));
+  const plan = dispatcher.plan();
+  requireFreshPlan(record, plan);
+  record.fingerprint = planFingerprint(plan);
+  record.deferred = plan.deferred;
+  if (plan.selected.length === 0) {
+    record.state = "done";
+    store.save(record);
+    return { text: renderDispatch(record), data: resultData(record, store) };
+  }
+  store.save(record);
+  await requirePermission(context, input, "zadania " + plan.selected.map((item) => "#" + item.task.id).join(", "));
+  if (store.load(record.id)?.state !== "planned") throw new ToolError("stale_plan", "Plan " + record.id + " został już wykonany przez inne wywołanie.", "Polecenie plan tworzy nowy plan.");
+  context.audit({ event: "dispatch_run", dispatch: record.id, tasks: plan.selected.map((item) => item.task.id) });
+  return conduct(context, record, controller, () => dispatcher.run(plan));
+}
+
 function loadDispatch(context: ToolContext, id: string): DispatchRecord {
   const record = dispatches(context).load(id);
   if (record === undefined) throw new ToolError("not_found", "Brak przekazania " + id + ".", "Polecenie status bez dispatch_id podaje wykaz.");
   return record;
 }
 
-/** Przekazanie zapisane jako działające, którego nie prowadzi ten proces, jest przerwane. */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (failure) {
+    return (failure as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** Przekazanie zapisane jako działające, którego nie prowadzi ten ani inny żywy proces sesji, jest przerwane. */
 function isInterrupted(record: DispatchRecord, context: ToolContext): boolean {
-  return record.state === "running" && !active.has(activeKey(context, record.id));
+  if (record.state !== "running" || active.has(activeKey(context, record.id))) return false;
+  return record.pid === undefined || record.pid === process.pid || !processAlive(record.pid);
+}
+
+/** Wznawia przekazanie przerwane końcem procesu: rozlicza agentów według ich stanu i prowadzi dalsze fale. */
+async function resumeCommand(input: Input, context: ToolContext): Promise<ToolResult> {
+  const record = loadDispatch(context, String(input["dispatch_id"]));
+  const refuse = (): never => {
+    throw new ToolError("invalid_state", "Przekazanie " + record.id + " nie jest przerwane (" + record.state + ").", "Wznowienie dotyczy przekazania w stanie interrupted z polecenia status.");
+  };
+  if (!isInterrupted(record, context)) refuse();
+  const controller = new AbortController();
+  const dispatcher = new Dispatcher(record, dispatcherDeps(record.params, context, controller.signal));
+  const open = record.assignments.filter((entry) => entry.state === "running").map((entry) => "#" + entry.task);
+  await requirePermission(context, input, "wznowienie " + record.id + ": zadania " + (open.join(", ") || "—"));
+  if (!isInterrupted(record, context)) refuse();
+  context.audit({ event: "dispatch_resume", dispatch: record.id, tasks: open });
+  return conduct(context, record, controller, () => dispatcher.resume());
+}
+
+async function listCommand(_input: Input, context: ToolContext): Promise<ToolResult> {
+  const records = dispatches(context).list();
+  if (records.length === 0) return { text: "brak przekazań w sesji" };
+  return { text: records.map((record) => listLine(record, isInterrupted(record, context))).join("\n"), data: { count: records.length } };
 }
 
 async function statusCommand(input: Input, context: ToolContext): Promise<ToolResult> {
-  const store = dispatches(context);
-  if (typeof input["dispatch_id"] === "string") {
-    const record = loadDispatch(context, input["dispatch_id"]);
-    return { text: renderDispatch(record, isInterrupted(record, context)), data: resultData(record, store) };
-  }
-  const records = store.list();
-  if (records.length === 0) return { text: "brak przekazań w sesji" };
-  return { text: records.map((record) => listLine(record, isInterrupted(record, context))).join("\n"), data: { count: records.length } };
+  if (typeof input["dispatch_id"] !== "string") return listCommand(input, context);
+  const record = loadDispatch(context, input["dispatch_id"]);
+  return { text: renderDispatch(record, isInterrupted(record, context)), data: resultData(record, dispatches(context)) };
 }
 
 async function stopCommand(input: Input, context: ToolContext): Promise<ToolResult> {
@@ -209,9 +247,13 @@ async function stopCommand(input: Input, context: ToolContext): Promise<ToolResu
   const running = record.assignments.filter((entry) => entry.state === "running");
   for (const entry of running) {
     if (entry.agent !== null) agents.stop(entry.agent, STOP_REASON);
-    tasks.update(entry.task, { status: "pending", owner: "", note: record.id + ": released — " + STOP_REASON });
     entry.state = "released";
     entry.reason = STOP_REASON;
+    try {
+      tasks.update({ taskId: entry.task, status: "pending", owner: "", note: record.id + ": released — " + STOP_REASON });
+    } catch (failure) {
+      entry.reason += "; lista zadań: " + errorText(failure);
+    }
   }
   record.state = "stopped";
   record.updated_at = context.clock.now();
@@ -245,7 +287,8 @@ const SELECTION: Record<string, JsonSchemaProperty> = {
 const taskDispatch: ToolDefinition = defineCommandTool({
   name: TOOL,
   description:
-    "Przekazuje gotowe zadania sesji (zależności spełnione) agentom w tle z rozłącznym zakresem zapisu i budżetem, ustawia przypisanie i status zadań. Wynik z rozliczeniem każdego zadania zostaje doręczony samoczynnie po zakończeniu tur agentów.",
+    "Przekazuje gotowe zadania sesji (zależności spełnione) agentom w tle z rozłącznym zakresem zapisu i budżetem, ustawia przypisanie i status zadań. Wynik z rozliczeniem każdego zadania zostaje doręczony samoczynnie po zakończeniu tur agentów. " +
+    "Polecenia status, list i stop odpowiadają od razu, także gdy przekazanie trwa; przekazanie przerwane końcem procesu (stan interrupted) wznawia resume.",
   sideEffects: "exec",
   defaultCommand: "plan",
   commands: {
@@ -253,10 +296,13 @@ const taskDispatch: ToolDefinition = defineCommandTool({
     run: {
       description: "przekazuje zadania agentom",
       properties: { ...SELECTION, plan_id: { type: "string", pattern: "^dispatch-[0-9]+$", description: "Identyfikator planu z polecenia plan; wykonuje dokładnie ten plan i wyklucza parametry wyboru. Domyślnie brak (plan z parametrów wywołania)." } },
+      pool: POOL,
       run: runCommand,
     },
-    status: { description: "zwraca stan przekazania albo wykaz przekazań sesji", sideEffects: "read", properties: { dispatch_id: DISPATCH_ID }, run: statusCommand },
-    stop: { description: "zatrzymuje agentów przekazania i zwalnia ich zadania", properties: { dispatch_id: DISPATCH_ID }, required: ["dispatch_id"], run: stopCommand },
+    resume: { description: "wznawia przekazanie przerwane końcem procesu: rozlicza agentów i prowadzi dalsze fale", properties: { dispatch_id: DISPATCH_ID }, required: ["dispatch_id"], pool: POOL, run: resumeCommand },
+    status: { description: "zwraca stan przekazania albo wykaz przekazań sesji", sideEffects: "read", control: true, properties: { dispatch_id: DISPATCH_ID }, run: statusCommand },
+    list: { description: "zwraca wykaz przekazań sesji, po wierszu na przekazanie", sideEffects: "read", control: true, run: listCommand },
+    stop: { description: "zatrzymuje agentów przekazania i zwalnia ich zadania", control: true, properties: { dispatch_id: DISPATCH_ID }, required: ["dispatch_id"], run: stopCommand },
   },
 });
 

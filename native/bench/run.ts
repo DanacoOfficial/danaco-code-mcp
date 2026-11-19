@@ -21,6 +21,7 @@ const USAGE = [
   "  --mcp-command <polecenie> polecenie serwera MCP (domyślnie python3 build/danaco_mcp.py)",
   "  --out <katalog>          katalog raportu (domyślnie native/bench/reports)",
   "  --keep                   zachowuje dane próbne i katalogi sesji pomiaru",
+  "  --samples                zapisuje w pliku JSON pojedyncze pomiary (domyślnie mediany, minima i maksima)",
 ].join("\n");
 
 const SIDES: readonly string[] = ["both", "mcp", "native"];
@@ -79,6 +80,7 @@ function parseArguments(argv: string[], root: string): BenchOptions {
     const flag = argv[index] ?? "";
     const setter = VALUE_FLAGS[flag];
     if (flag === "--keep") options.keep = true;
+    else if (flag === "--samples") options.samples = true;
     else if (setter === undefined) throw new UsageError("nieznana opcja " + flag);
     else setter(options, argv[(index += 1)], flag);
   }

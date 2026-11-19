@@ -2,9 +2,11 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { join } from "node:path";
 import { ToolError } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
 import { AREA } from "./model.ts";
+import type { StoreState } from "./model.ts";
 import type { MutationLimits } from "./mutations.ts";
 import { boardFile } from "./render.ts";
 import { TaskStore } from "./store.ts";
@@ -53,13 +55,28 @@ function openStore(host: StoreHost): TaskStore {
   if (!store.settings.boardSync) return store;
   store.onSaved((state, now) => {
     try {
-      host.session.write(AREA + "/" + BOARD_FILE, boardFile(state, host.session.id, now, store.settings.progressBar));
+      host.session.write(AREA + "/" + BOARD_FILE, boardText(host, store, state, now) ?? "");
       return [];
     } catch (failure) {
       return ["tablica " + BOARD_FILE + " nie została zapisana: " + (failure instanceof Error ? failure.message : String(failure))];
     }
   });
   return store;
+}
+
+/** Treść tablicy dla stanu albo `null`, gdy Operator wyłączył tablicę. */
+function boardText(host: StoreHost, store: TaskStore, state: StoreState, now: number): string | null {
+  return store.settings.boardSync ? boardFile(state, host.session.id, now, store.settings.progressBar) : null;
+}
+
+function boardPath(store: TaskStore): string {
+  return join(store.directory, BOARD_FILE);
+}
+
+/** Dopisuje do danych wyniku zdarzenie zmiany listy dla panelu Operatora; tekst wyniku pozostaje bez zmian. */
+function withEvent(result: ToolResult, store: TaskStore, action: string, ids: readonly string[], rev: number): ToolResult {
+  const event = { kind: "task", action, ids: [...ids], rev, ...(store.settings.boardSync ? { board_path: boardPath(store) } : {}) };
+  return { ...result, data: { ...(result.data as Record<string, unknown> | undefined), event } };
 }
 
 function limitsOf(store: TaskStore): MutationLimits {
@@ -72,5 +89,5 @@ function finish(format: unknown, lines: readonly string[], data: Record<string, 
   return { text: [...lines, ...warnings.map((warning) => "uwaga: " + warning)].join("\n"), data };
 }
 
-export { BOARD_FILE, optionalService, openStore, limitsOf, finish };
+export { BOARD_FILE, optionalService, openStore, boardText, boardPath, withEvent, limitsOf, finish };
 export type { EvidenceItem, VerifyService, AgentInfo, AgentsService };
