@@ -1,0 +1,197 @@
+# Danaco PromptQuery — kolejka promptów Operatora (`native/prompt-query`)
+
+Dokument opisuje program `prompt-query` z jednym narzędziem `PromptQuery` w katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/prompt-query/`: zasadę działania, polecenia, trwałość, uprawnienia, polecenie konsolowe oraz połączenie, które wykonuje Code CLI i rejestr zbiorczy. Jest samowystarczalny.
+
+## 1. Zasada działania
+
+Kolejka służy Operatorowi, nie agentowi. Gdy model pracuje, Operator zapisuje kolejne wiadomości. Po każdej turze modelu zakończonej raportem końcowym kolejka wydaje dokładnie jedną pozycję — pierwszą w bieżącej kolejności.
+
+| Reguła | Realizacja |
+|---|---|
+| Jedna pozycja na zakończoną turę | sygnał końca tury zwraca najwyżej jedną pozycję; powtórzony sygnał tej samej tury (`turn_id`) po wydaniu zwraca `turn_used` |
+| Niezależnie od czynności w tle | mechanizm nie sprawdza zadań w tle; jedynym warunkiem jest zakończenie tury raportem końcowym |
+| Nigdy hurtem | kolejna pozycja wychodzi dopiero po sygnale następnej tury |
+| Kolejność zmienna po fakcie | pozycja ma stały identyfikator `prompt-N` i zmienny numer kolejny; numer jest miejscem w kolejce, zawsze ciągły od 1 |
+| Brak podwójnego wydania | wydanie jest transakcją pod blokadą: pozycja przechodzi do historii, zanim trafi do kanału doręczeń |
+
+## 2. Pliki programu
+
+| Plik | Zawartość |
+|---|---|
+| `index.ts` | eksport `tools` oraz interfejsy dla Code CLI |
+| `tool.ts` | definicja narzędzia `PromptQuery` i jego poleceń |
+| `queue.ts` | klasa `PromptQueue`: operacje na kolejce jako transakcje |
+| `model.ts` | typy stanu i czyste funkcje zmian kolejności |
+| `store.ts` | plik stanu w katalogu sesji: zapis atomowy, blokada, ustawienia |
+| `release.ts` | mechanizm wydawania `createPromptRelease` |
+| `access.ts` | rola Operatora: interfejs `prompt_query_operator` i bramka `OperatorGate` |
+| `render.ts` | wykaz numerowany i teksty wyników |
+| `cli.ts` | polecenie konsolowe Operatora |
+| `tests/*.test.ts` | testy (`bun test prompt-query`) |
+
+## 3. Polecenia narzędzia
+
+Parametr wyboru `action`, domyślnie `count`. Pozycję wskazuje parametr `item`: stały identyfikator `prompt-N` albo bieżący numer kolejny (`"3"`). Numery w jednym wywołaniu odnoszą się do kolejności sprzed zmiany.
+
+| Polecenie | Parametry | Wynik |
+|---|---|---|
+| `count` | — | `oczekujące: 3, wydawanie aktywne` |
+| `list` | `scope`: `queue`, `history`, `all` (domyślnie `all`) | wykaz numerowany kolejki i historia od najnowszego wpisu |
+| `show` | `item` | wiersz metadanych i pełna treść |
+| `add` | `content` albo `contents`; `position` (domyślnie koniec; wartość ponad długość oznacza koniec) | `dodano: prompt-5 nr 1` i wykaz kolejki |
+| `edit` | `item`, `content` | zmiana treści pozycji oczekującej |
+| `move` | `item`, `position` | przeniesienie na wskazane miejsce |
+| `first`, `last` | `item` | przeniesienie na początek albo koniec |
+| `swap` | `item`, `other` | zamiana dwóch pozycji |
+| `order` | `items` — wszystkie pozycje kolejki w nowej kolejności | cała kolejność od nowa |
+| `remove` | `item` albo `items` | usunięcie; wpis historii ze stanem `removed` |
+| `skip` | `item` (domyślnie pierwsza pozycja) | pominięcie bez wydania; wpis historii ze stanem `skipped` |
+| `requeue` | `item` (identyfikator z historii), `position` | nowa pozycja kolejki o tej samej treści; pole `origin` wskazuje źródło |
+| `clear` | `scope` (domyślnie `queue`) | wyczyszczenie kolejki (pozycje trafiają do historii jako usunięte), historii albo obu |
+| `pause`, `resume` | — | wstrzymanie i wznowienie wydawania; kolejkę nadal można zmieniać |
+
+Każde wywołanie wraca natychmiast z potwierdzeniem `work-N`; wynik nadchodzi zdarzeniem `result`. W kontekście zostaje najwyżej 1000 znaków (parametr `max_chars`), pełny wynik zapisuje rdzeń w `$DANACO_SESSION/native/results/work-N.txt`. Wykaz skraca treść pozycji do 80 znaków w jednym wierszu.
+
+Kody błędów: `operator_required`, `not_found`, `invalid_argument`, `queue_empty`, `queue_full`, `content_too_long`, `queue_busy`, `state_corrupt`.
+
+## 4. Uprawnienia
+
+Decyzja: wywołanie bez roli Operatora może wyłącznie odczytać liczbę pozycji oczekujących i stan wydawania (`count`). Wykaz i podgląd ujawniają treść Operatora przed wydaniem, więc także wymagają roli. Odmowa ma postać `ERR operator_required: Polecenie add wymaga roli Operatora.` i jest zapisywana w dzienniku audytu jako `prompt_query_denied`.
+
+Rolę rozstrzyga interfejs `prompt_query_operator` pobierany przez `context.service`:
+
+```ts
+interface OperatorAccess { isOperator(): boolean }
+```
+
+Brak interfejsu, wyjątek interfejsu i każda wartość inna niż `true` oznaczają brak roli. Wywołanie narzędzia przez model przechodzi zwykłą drogą wykonawcy i roli nie otrzymuje, więc treść pochodząca od modelu nie zmienia kolejki. Gotową realizacją jest `OperatorGate`: rolę ma tylko wywołanie przyjęte metodą `gate.submit`, a rola jest jednorazowa dla identyfikatora zadania.
+
+Ograniczenie: plik stanu leży w katalogu sesji, do którego mają dostęp narzędzia plikowe i terminal agenta. Ochronę przed zapisem bezpośrednim zapewnia Code CLI: ścieżka `$DANACO_SESSION/native/prompt-query` powinna zostać dopisana do `DANACO_TOOLS_FILES_PATHS_PROTECTED`, a polityka uprawnień terminala powinna odmawiać uruchomienia `native/prompt-query/cli.ts` przez agenta.
+
+## 5. Trwałość
+
+Obszar: `$DANACO_SESSION/native/prompt-query/`.
+
+| Plik | Zawartość |
+|---|---|
+| `queue.json` | stan: `version`, `counter`, `turn_counter`, `paused`, `pending`, `history`, `turns` |
+| `queue.lock` | blokada między procesami: `{ "pid": …, "at": … }` |
+| `released/prompt-N.txt` | pełna treść pozycji wydanej |
+
+Pola pozycji: `id`, `content`, `state` (`pending`, `released`, `skipped`, `removed`), `added_at`, `updated_at`, `closed_at` (chwila wydania, pominięcia albo usunięcia), `released_turn` (tura, po której wydano), `delivered_at` (chwila przekazania do Code CLI), `origin`. Czasy w milisekundach epoki.
+
+- Zapis atomowy: stan trafia do pliku tymczasowego, który zastępuje `queue.json` operacją zmiany nazwy. Przerwanie procesu zostawia poprzedni albo nowy stan, nigdy niepełny.
+- Blokada: plik `queue.lock` powstaje dowiązaniem gotowego pliku, więc nigdy nie jest niepełny. Blokada procesu, który już nie istnieje, nieczytelna albo starsza niż `LOCK_STALE_MS`, jest zdejmowana. Oczekiwanie trwa najwyżej `LOCK_TIMEOUT_MS`, potem błąd `queue_busy`.
+- Restart: kolejka i historia są odczytywane z pliku; pozycja wydana jest w historii i nie wraca do kolejki.
+- Przerwanie między zapisem wydania a doręczeniem: pozycja pozostaje w historii jako wydana z `delivered_at: null` (wykaz: „bez potwierdzenia doręczenia”). Nie jest wydawana ponownie; Operator przywraca ją poleceniem `requeue`.
+- Uszkodzony `queue.json` daje błąd `state_corrupt` i nie jest nadpisywany.
+
+Ustawienia Operatora (zmienne `DANACO_TOOLS_PROMPT_QUERY_<NAZWA>`; wartość błędna daje domyślną):
+
+| Zmienna | Znaczenie | Domyślnie |
+|---|---|---|
+| `QUEUE_MAX` | największa liczba pozycji oczekujących | 500 |
+| `CONTENT_MAX` | największa długość treści pozycji w znakach | 100000 |
+| `HISTORY_MAX` | liczba zachowanych wpisów historii; starsze są usuwane | 1000 |
+| `LOCK_TIMEOUT_MS` | limit oczekiwania na blokadę | 5000 |
+| `LOCK_STALE_MS` | wiek, po którym blokada jest uznawana za porzuconą | 30000 |
+
+## 6. Mechanizm wydawania — połączenie z Code CLI
+
+Podłączenia nie wykonuje ten program. Code CLI tworzy mechanizm raz na sesję i wywołuje go po każdej turze.
+
+```ts
+import { createPromptRelease } from "./prompt-query/index.ts";
+
+const release = createPromptRelease({ env, channel, clock }); // env zawiera DANACO_SESSION; channel i clock opcjonalne
+
+const outcome = await release.turnEnded({ turn_id: "tura-42", final_report: true });
+// { released: { id, content, text, turn_id, released_at, remaining, path } | null,
+//   reason: "released" | "empty" | "paused" | "not_final" | "turn_used", turn_id, remaining }
+```
+
+Co i kiedy wywołuje Code CLI:
+
+1. **Kiedy**: w chwili, gdy model kończy turę raportem końcowym, czyli odpowiedzią bez wywołań narzędzi, po której sterowanie wraca do Operatora. Stan zadań w tle nie ma znaczenia; sygnału nie wysyła się po zdarzeniach `result`, `timer` ani `status`.
+2. **Co**: jedno wywołanie `release.turnEnded({ turn_id })`. `turn_id` to stały identyfikator tury (do 200 znaków). Bez niego każdy sygnał liczy się jako nowa tura (`auto-N`), więc Code CLI musi wtedy samo gwarantować jeden sygnał na turę.
+3. **Tura przerwana albo zakończona błędem**: sygnału nie wysyła się albo wysyła z `final_report: false`; nic nie jest wydawane.
+4. **Wynik `released`**: Code CLI podaje `released.content` modelowi jako następną wiadomość Operatora i rozpoczyna nową turę. Po tej turze wysyła kolejny sygnał — tak wychodzi następna pozycja.
+5. **Wynik `released: null`**: Code CLI nic nie wstrzykuje. Powody: `empty` (kolejka pusta), `paused` (wstrzymana), `turn_used` (ta tura już wydała pozycję), `not_final`.
+6. **Pozycja dodana przy bezczynnym modelu**: tura, która niczego nie wydała, nie jest zużyta. Code CLI może powtórzyć sygnał z tym samym `turn_id` po zmianie kolejki; wyjdzie najwyżej jedna pozycja.
+
+Zdarzenie kanału doręczeń rdzenia (`DeliveryChannel.deliver`), emitowane przy wydaniu, gdy podano `channel` (albo `release.attach(channel)`):
+
+| Pole | Wartość |
+|---|---|
+| `type` | `result` |
+| `id` | identyfikator pozycji `prompt-N` (nie `work-N`) |
+| `tool`, `command` | `PromptQuery`, `release` |
+| `text` | wiersz `[Wiadomość Operatora z kolejki, pozycja prompt-N]` i pod nim dosłowna treść, bez limitu znaków |
+| `data` | `{ kind: "operator_message", origin: "operator", item_id, turn_id, remaining, content }` |
+| `resultPath` | `$DANACO_SESSION/native/prompt-query/released/prompt-N.txt` |
+| `state`, `isError`, `omitted`, `durationMs` | `done`, `false`, `0`, `0` |
+
+Code CLI rozpoznaje wiadomość Operatora po `data.kind === "operator_message"` i wstawia ją do rozmowy jako wiadomość Operatora, a nie jako wynik narzędzia. Wystarczy jedna z dróg: wartość zwrócona przez `turnEnded` albo zdarzenie kanału.
+
+Rola Operatora dla poleceń narzędzia:
+
+```ts
+import { OPERATOR_SERVICE, OperatorGate } from "./prompt-query/index.ts";
+
+const gate = new OperatorGate();
+// przy tworzeniu wykonawcy: services: { [OPERATOR_SERVICE]: gate.service }
+gate.submit((tool, input) => executor.submit(tool, input), { action: "add", content: "…" }); // polecenie wpisane przez Operatora
+```
+
+`gate.submit` wolno wywołać wyłącznie dla polecenia wpisanego przez Operatora w interfejsie Code CLI. Wywołania narzędzi pochodzące od modelu idą przez `executor.submit` bez bramki.
+
+## 7. Połączenie w rejestrze zbiorczym
+
+W `native/index.ts` (zmianę wykonuje etap scalenia):
+
+1. import `tools as promptQueryTools` z `./prompt-query/index.ts` i wpis `"prompt-query": promptQueryTools` w obiekcie `programs`;
+2. utworzenie `OperatorGate` i dołożenie `[OPERATOR_SERVICE]: gate.service` do interfejsów wykonawcy;
+3. udostępnienie w obiekcie `Native` metody polecenia Operatora (`gate.submit`) oraz mechanizmu `createPromptRelease({ env, channel, clock })`;
+4. w `native/core/README.md` sekcja 10 wymaga dopisania nazwy `PromptQuery` i programu `prompt-query` (kod kontroli w `native/core/naming.ts` już je zawiera).
+
+## 8. Polecenie konsolowe Operatora
+
+```bash
+cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
+bun prompt-query/cli.ts --session /ścieżka/katalogu/sesji add "Uruchom testy" "Zrób rewizję"
+bun prompt-query/cli.ts list            # sesja ze zmiennej DANACO_SESSION
+```
+
+```
+Kolejka: 2, wydawanie aktywne
+1. prompt-1  Uruchom testy
+2. prompt-2  Zrób rewizję
+Historia: pusta
+```
+
+| Polecenie | Działanie |
+|---|---|
+| `count` | liczba pozycji oczekujących i stan wydawania |
+| `list [queue\|history\|all]` | wykaz numerowany i historia |
+| `show POZYCJA` | pełna treść i metadane |
+| `add TREŚĆ...` | każdy argument to jedna pozycja; `-` czyta jedną treść ze standardowego wejścia |
+| `edit POZYCJA TREŚĆ` | zmiana treści; `-` czyta ze standardowego wejścia |
+| `move POZYCJA MIEJSCE`, `first POZYCJA`, `last POZYCJA` | przeniesienia |
+| `swap POZYCJA POZYCJA`, `order POZYCJA...` | zamiana i cała kolejność od nowa |
+| `remove POZYCJA...`, `skip [POZYCJA]`, `requeue POZYCJA` | usunięcie, pominięcie, ponowne wstawienie |
+| `clear [queue\|history\|all]`, `pause`, `resume` | wyczyszczenie, wstrzymanie, wznowienie |
+
+Opcje: `--session KATALOG`, `--position N` (dla `add` i `requeue`), `--json` (stan kolejki po poleceniu jako JSON), `--help`; `--` kończy opcje. Kody wyjścia: 0 sukces, 1 błąd polecenia, 2 błędne użycie.
+
+Polecenia inne niż `count` wymagają terminala: co najmniej jeden ze strumieni standardowych musi być terminalem. Proces uruchomiony przez narzędzie agenta ma strumienie przekierowane i dostaje `ERR operator_required`. Jest to zabezpieczenie pomocnicze; granicę wyznacza polityka Code CLI z sekcji 4.
+
+## 9. Testy i kontrole
+
+```bash
+cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
+bun test prompt-query --coverage     # testy z pokryciem
+bun run typecheck                    # kontrola typów
+bun core/scripts/check.ts all        # nazwy, nagłówki, licencje
+```
+
+Testy tworzą katalogi sesji w `$TMPDIR` i usuwają je po zakończeniu. Obejmują: pięć pozycji i pięć zakończeń tur, zmianę kolejności po zapisie, wstrzymanie, brak podwójnego wydania po restarcie i przy równoczesnych sygnałach (także z osobnych procesów), odmowę bez roli Operatora, natychmiastowy powrót wywołania, limit wyniku i zapis w katalogu sesji.

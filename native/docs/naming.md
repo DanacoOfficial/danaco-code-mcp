@@ -41,7 +41,7 @@ Słownik jest zamknięty; rozszerza go wyłącznie decyzja Operatora.
 
 ## 3. Nazwy bez rodziny
 
-Lista zamknięta, 15 nazw: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bash`, `PowerShell`, `Work`, `Monitor`, `Fetch`, `Report`, `Status`, `Lsp` oraz nowe `Delete`, `Undo`.
+Lista zamknięta, 16 nazw: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bash`, `PowerShell`, `Work`, `Monitor`, `Fetch`, `Report`, `Status`, `Lsp` oraz nowe `Delete`, `Undo`, `PromptQuery`. Nazwę `PromptQuery` nadał Operator; obowiązuje dosłownie.
 
 | Nazwa | Program | Katalog definicji |
 |---|---|---|
@@ -54,10 +54,11 @@ Lista zamknięta, 15 nazw: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bas
 | `Fetch` | `web` | `native/web` |
 | `Report`, `Status` | `session` | `native/session` |
 | `Lsp` | `lsp` | `native/lsp` |
+| `PromptQuery` | `prompt-query` | `native/prompt-query` |
 
 ## 4. Programy
 
-Lista zamknięta, 14 programów. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
+Lista zamknięta, 15 programów. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
 
 | Program | Katalog | Odpowiednik MCP | Podkatalogi z narzędziami |
 |---|---|---|---|
@@ -75,6 +76,7 @@ Lista zamknięta, 14 programów. Program importuje wyłącznie `native/core` i `
 | `lsp` | `native/lsp` | `lsp` | `code` |
 | `git` | `native/git` | `git` | — |
 | `verify` | `native/verify` | — (nowy, Danaco Verify) | — |
+| `prompt-query` | `native/prompt-query` | — (nowy, Danaco PromptQuery) | — |
 
 Program MCP `shell` nosi w `native/` nazwę `terminal` (Danaco Terminal). Nazwa `shell` nie występuje w nazwach katalogów, plików, typów, parametrów ani opisów.
 
