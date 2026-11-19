@@ -85,6 +85,14 @@ Korekty Operatora (`tell`), korekty niewykonane i odrzucone nie liczą się jako
 
 Sprzeczność jest stwierdzana na regułach pozycji: dwie reguły `write_scope`, z których żaden wpis jednej nie obejmuje wpisu drugiej, oraz reguła `forbid` bez pola `pattern` zakazująca narzędzia, które reguła `require_before` wymaga jako krok. Sprzeczność samej treści pozycji ocenia model i zgłasza pozycję z `uncertain: true`; pozycja ma wtedy stan `pending` (do potwierdzenia przez Operatora) i nie jest podstawą reguł.
 
+### 3.4 Ocena okresowa i reguły niezależne od ocen
+
+Operator może przełączyć koordynatora z oceny równoległej z turą (`trigger: parallel`, domyślnie) na ocenę okresową (`trigger: periodic`, co `every_min` minut z harmonogramu native): polecenie `trigger`, zmienne `DANACO_TOOLS_SUB_ASSIST_SUBCOR_TRIGGER` i `DANACO_TOOLS_SUB_ASSIST_SUBCOR_EVERY_MIN`. Ocena okresowa obejmuje wszystko, co zaszło od poprzedniej oceny, także kilka tur; zlecenie ma znacznik `<zdarzenia okres="od poprzedniej oceny" tury="…">`, a bloki `<wiadomosci_operatora>` i `<zmieniane_sciezki>` obejmują cały zakres. Bez zdarzeń od poprzedniej oceny model nie jest wywoływany. Interwencja trafia do agenta głównego natychmiast, także do trwającej tury.
+
+Reakcja natychmiastowa z sekcji 3.1 nie zależy od sposobu uruchamiania ocen i działa także wtedy, gdy koordynator jest w trybie na żądanie, a czuwa weryfikator: reguły rejestru i reguły tego podkatalogu wykonuje wtedy sterownik weryfikatora (interwencje w oknie `subver`). Reguły wyłącza dopiero tryb na żądanie obu asystentów.
+
+Dostęp agenta głównego do stanu asystentów rozpoznaje `paths.ts`: ścieżka jest rozwiązywana względem katalogu sesji (ścieżki względne, dowiązania, odcinki `..`), a polecenie terminala o celu nieustalonym statycznie, które dotyka katalogu `native/sub-assist` sesji, daje eskalację do Operatora bez zatrzymania tury.
+
 ## 4. Polecenia narzędzia
 
 Polecenia wspólne mechanizmu: `status`, `open`, `close`, `mode`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events`. Polecenia własne koordynatora:
