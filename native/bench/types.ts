@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-/** Zapis fragmentu wyniku kroku pod nazwą symbolu zastępczego; pierwsza grupa wzorca albo całe dopasowanie. */
+/** Fragment wyniku kroku zapisywany jako symbol zastępczy. */
 interface Capture {
   name: string;
   pattern: string;
@@ -12,11 +12,13 @@ interface Step {
   tool: string;
   arguments: Record<string, unknown>;
   capture?: Capture;
-  /** Krok nie czeka na wynik zadania w tle; dalsze kroki działają na zadaniu jeszcze pracującym. */
+  /** Krok nie czeka na wynik zadania w tle. */
   detach?: boolean;
+  /** Strona natywna dolicza pierwsze zdarzenie stanu. */
+  awaitStatus?: boolean;
 }
 
-/** Wywołanie mierzone; `setup` działa przed pomiarem i nie jest liczone, `follow` to dalsze kroki liczone łącznie. */
+/** Wywołanie mierzone: `setup` poza pomiarem, `follow` liczone łącznie. */
 interface SideCall extends Step {
   setup?: Step[];
   follow?: Step[];
@@ -39,14 +41,12 @@ interface ScenarioFile {
   version: 1;
   defaults: { repeat: number; warmup: number };
   scenarios: Scenario[];
-  /** Przyczyna wyniku poniżej dwukrotnego przyspieszenia, według nazwy narzędzia natywnego. */
   remarks: Record<string, string>;
   unmeasured: Unmeasured[];
-  /** Uwagi do pomiaru przenoszone do raportu bez zmian. */
   notes: string[];
 }
 
-/** Pojedynczy pomiar: czasy w milisekundach, rozmiary w znakach; `chars` to wszystko, co trafia do kontekstu. */
+/** Pomiar: czasy w ms, rozmiary w znakach; `clientCalls` to uruchomienia klienta maszyn. */
 interface Sample {
   returnMs: number;
   deliveryMs: number;
@@ -54,6 +54,7 @@ interface Sample {
   textChars: number;
   fullChars: number | null;
   extraCalls: number;
+  clientCalls: number;
   isError: boolean;
 }
 
@@ -74,6 +75,7 @@ interface SideOutcome {
   textChars: number | null;
   fullChars: number | null;
   extraCalls: number;
+  clientCalls: number | null;
   errors: number;
   preview: string;
 }
@@ -88,7 +90,7 @@ interface ScenarioOutcome {
   charsRatio: number | null;
 }
 
-/** Zestawienie scenariuszy jednego narzędzia: średnie median oraz średnie geometryczne ilorazów. */
+/** Zestawienie narzędzia: średnie median i średnie geometryczne ilorazów. */
 interface ToolOutcome {
   tool: string;
   mcpTool: string;
@@ -126,8 +128,8 @@ interface BenchReport {
   notes: string[];
 }
 
-/** Wynik jednego wywołania strony: pomiar, treść oraz identyfikator zadania w tle, gdy strona go nadała. */
-type Measurement = Sample & { text: string; id?: string };
+/** Wynik wywołania strony z treścią i identyfikatorem zadania w tle. */
+type Measurement = Omit<Sample, "clientCalls"> & { text: string; id?: string };
 
 interface BenchSide {
   status: SideStatus;

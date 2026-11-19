@@ -65,6 +65,24 @@ Narzędzia nie mają poleceń wewnętrznych: nazwa `Vm<Pula><Operacja>` wskazuje
 | parametr `job` | `vm_session` | zakaz członu `job` w nazwach parametrów |
 | parametr `wait_s` (`Start`, `Sheet`, `Render`) | usunięty | zakaz blokującego oczekiwania; wynik doręcza rdzeń |
 
+## Zgodność z MCP
+
+Każdy parametr narzędzi MCP `vm` ma odpowiednik o tej samej nazwie, poza dwiema zmianami z tabeli wyżej. Różnice zachowania i braki z uzasadnieniem:
+
+| Zachowanie MCP | Natywnie | Uzasadnienie |
+|---|---|---|
+| `VmCatalog` bez `pool`: wykaz statyczny | wykaz statyczny; `occupancy=true` dołącza wolne gniazda i kolejkę | zajętość wymaga procesu klienta (około 125 ms), więc jest na żądanie |
+| `Info` i `VmCatalog` zwracają skill w wyniku | skill i pełny opis w pliku sesji, w wyniku skrót i ścieżka; `section` zwraca jedną sekcję | limit znaków wyniku |
+| `Stop` zatrzymuje od razu | dwa kroki: plan, potem `plan_id` | wymaganie dwóch kroków dla usunięć; maszyna i dane znikają |
+| `Input` (VNC): `click {button}` klika w miejscu ostatniego `move` | to samo, a `click {x, y}` dostaje własny ruch; `click` bez współrzędnych i bez `move` w serii jest błędem | klient liczy położenie wskaźnika od zera w każdym wywołaniu, więc takie kliknięcie trafiałoby w punkt 0,0 |
+| `Input` (VNC): brak `drag` i `scroll` | brak; `key_combo` jako zapis klienta `ctrl-s` | klient `danaco-vm` przyjmuje wyłącznie `move`, `click`, `type`, `paste`, `key`, `pause` |
+| `Install`: odpowiedź klienta | nazwa pakietu z pola `pakiet` odpowiedzi; wersji i aktywności startowej klient nie podaje | odczyt wykonuje usługa maszyn na urządzeniu; przy braku pola `run=true` wymaga `package` |
+| `Stop` puli Android | plan bez wykazu niepobranych plików | urządzenie nie ma jednego katalogu pracy; pobranie przyjmuje ścieżki urządzenia |
+
+## Samoczynne zatrzymanie (`ttl_min`)
+
+`Start` z `ttl_min` ustawia zadanie odroczone rdzenia `vm-ttl-<pula>-<skrót sesji>` (`context.deferred`), które po upływie limitu wywołuje `Vm<Pula>Stop` z `idle_stop=true`. Każda operacja na maszynie poza `Info` i `Status` przesuwa termin. Wywołanie z `idle_stop=true` zatrzymuje wyłącznie sesję po limicie (po pobraniu `get_on_stop`), a wcześniej podaje pozostały czas, więc nie omija planu zatrzymania. Wynik jest doręczany zdarzeniem `result`; pole `data` niesie `pool`, `vm_session`, `state` i `reason: "idle"`.
+
 ## Pliki
 
 | Plik | Zawartość |
@@ -72,7 +90,8 @@ Narzędzia nie mają poleceń wewnętrznych: nazwa `Vm<Pula><Operacja>` wskazuje
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/index.ts` | eksport `tools`, typ `VmClient` |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/factory.ts` | schematy, opisy i wspólny przebieg wywołania narzędzi pul |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/catalog.ts` | `VmCatalog`, wykaz maszyn, skille, przydział profilu |
-| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/operations.ts` | info, status, start, stop, samoczynne zatrzymanie |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/operations.ts` | info, status, start, stop |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/idle.ts` | samoczynne zatrzymanie po `ttl_min` na zegarze rdzenia, znacznik użycia maszyny |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/exec.ts` | polecenia w maszynie |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/transfer.ts`, `files.ts` | wysyłka i pobranie plików |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/screen.ts`, `png.ts` | zrzut ekranu, wejście, obróbka PNG |
