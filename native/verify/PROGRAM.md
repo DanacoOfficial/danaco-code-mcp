@@ -10,6 +10,7 @@
 | **Obszar sesji** | `$DANACO_SESSION/native/verify/` (przebiegi, bramki, analizy, dowody, odciski kodu, raporty) |
 | **Usługa udostępniana** | `verify` (obiekt `verifyService` z `native/verify/index.ts`) |
 | **Usługi używane** | `tasks` (odczyt `done_when` zadania; opcjonalna) |
+| **Pula równoległości** | `verify` (wszystkie narzędzia; limit `DANACO_TOOLS_CORE_WORK_POOL_LIMIT_VERIFY`) |
 | **Opis** | `native/verify/README.md` |
 
 ## Narzędzia
@@ -46,6 +47,21 @@ Parametr wyboru polecenia we wszystkich narzędziach: `action`. Polecenia domyś
 | `CodeAnalyze` | `tools` | wykaz narzędzi analizy wykrytych w projekcie | `path`, `paths`, `changed_only` |
 
 Każde narzędzie przyjmuje ponadto parametr wspólny rdzenia `max_chars` (limit znaków wyniku w kontekście, domyślnie 1000).
+
+Polecenia sterujące (znacznik `control`, start poza kolejką i limitami): `TestRun show`, `TestRun list`, `TestGate policy`, `TestGate show`, `EvidenceRecord list`, `CodeAnalyze show`.
+
+## Zgodność z MCP
+
+Serwer MCP nie ma odpowiednika żadnego z pięciu narzędzi, więc nie istnieją parametry ani zachowania MCP do odwzorowania. Pracę, którą w MCP wykonuje się poleceniem w `Bash` (uruchomienie testów, lintera, formatera, audytu zależności), narzędzia przejmują w całości: wynik strukturalny zamiast surowego wyjścia, rekord w katalogu sesji, odcisk stanu kodu, regresje między przebiegami, ponowienie samych nieudanych testów, werdykt bramki według polityki Operatora. Pomiar względem surowego wyjścia poleceń: `native/verify/README.md`, sekcja 10.
+
+## Frameworki i narzędzia sprawdzone na rzeczywistym wyjściu
+
+| Zakres | Programy i wersje |
+|---|---|
+| testy (`TestRun`, `TestGate`) | `bun` 1.4.2, `vitest` 5.0.3, `jest` 30.5.2, `pytest` 9.1.1, `go` 1.26.0, `cargo` 1.98.1 |
+| pokrycie (`TestGate`) | `bun`, `jest`, `vitest`, `pytest-cov`, `go test -coverprofile`, `cargo-llvm-cov` 0.9.1 |
+| analiza (`CodeAnalyze`) | `tsc`, `eslint` 10.12.0, `biome` 2.5.15, `prettier` 3.9.9, `ruff` 0.16.7, `mypy` 2.3.1, `go vet`, `gofmt`, `clippy`, `rustfmt` |
+| audyt zależności (`TestGate`) | `bun audit`, `cargo audit`, `govulncheck`; `npm audit`, `pnpm audit` i `pip-audit` wyłącznie na próbkach formatu |
 
 ## Ustawienia Operatora
 
