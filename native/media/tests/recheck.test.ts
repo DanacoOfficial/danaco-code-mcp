@@ -183,6 +183,21 @@ test("obraz większy niż limit pikseli oraz plik BMP są dekodowane i przekazyw
   view.setUint32(20, 30_000);
   view.setUint32(29, Bun.hash.crc32(large.subarray(12, 29)));
   expect((await h.call("MediaRead", { action: "ocr", file_path: h.file("ogromny.png", large) })).text).toStartWith("ERR too_large: Obraz ");
+  // Nagłówek WebP w odmianie VP8X z obszarem 4000×4000: także ponad limit.
+  const webp = new Uint8Array(64);
+  webp.set(new TextEncoder().encode("RIFF"), 0);
+  webp.set(new TextEncoder().encode("WEBPVP8X"), 8);
+  const riff = new DataView(webp.buffer);
+  riff.setUint32(4, 56, true);
+  riff.setUint32(16, 10, true);
+  webp.set([0x9f, 0x0f, 0x00, 0x9f, 0x0f, 0x00], 24);
+  const wide = h.file("duzy.webp", webp);
+  await h.call("MediaRead", { action: "ocr", file_path: wide });
+  expect(h.backends.calls.image).toEqual([bmp, big, wide]);
+  riff.setUint32(24, 99, true);
+  riff.setUint32(27, 99, true);
+  await h.call("MediaRead", { action: "ocr", file_path: h.file("maly.webp", webp) });
+  expect(h.backends.calls.image).toHaveLength(3);
 });
 
 test("kodowanie PNG zachowuje wymiary i jasność pikseli, a kontrola budowy wykrywa każdy rodzaj uszkodzenia", async () => {

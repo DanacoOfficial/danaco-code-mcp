@@ -5,7 +5,6 @@
 import { dirname } from "node:path";
 import { ToolError } from "../../core/index.ts";
 import type { AssetStore } from "../assets.ts";
-import { unavailable } from "../assets.ts";
 import type { OcrBackend, OcrLayout, OcrLine, OcrPage, OcrRequest } from "./types.ts";
 
 type Tesseract = typeof import("tesseract.js");
