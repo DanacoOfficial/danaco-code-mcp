@@ -44,6 +44,13 @@ interface Attempt {
   message: string;
   hint: string;
   branch: string | null;
+  /** Punkty automatyczne tur próby wycofane przy jej zachowaniu; przyjęcie próby przywraca punkty tur pośrednich. */
+  retired?: RetiredPoint[];
+}
+
+interface RetiredPoint {
+  turn: number;
+  point: string;
 }
 
 interface Ledger {
@@ -85,4 +92,4 @@ function findAttempt(ledger: Ledger, id: string): Attempt {
 }
 
 export { CONVERSATION_SERVICE, conversationOf, readLedger, addAttempt, findAttempt };
-export type { ConversationTurn, ConversationControl, AttemptReason, Attempt, Ledger };
+export type { ConversationTurn, ConversationControl, AttemptReason, Attempt, RetiredPoint, Ledger };
