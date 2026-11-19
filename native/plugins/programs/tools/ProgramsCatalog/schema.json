@@ -11,7 +11,7 @@
       "subcategory": {
         "type": "string",
         "maxLength": 120,
-        "description": "Klucz podkategorii z wykazu kategorii; zwraca jej programy. Domyślnie brak."
+        "description": "Klucz podkategorii z wykazu kategorii; zwraca jej programy; wymaga pola category, a kategoria bez podziału nie przyjmuje tego pola. Domyślnie brak."
       },
       "max_chars": {
         "type": "integer",

@@ -84,7 +84,7 @@ zrzut: /srv/projekt/ekran.png 100x20 af2874035c92
 
 ## Pułapki i typowe błędy
 
-- Zrzut z `region` albo `scale` zapamiętuje wymiary zmniejszonego obrazu: następne `VmDesignStudioInput` odrzuci współrzędne spoza nich (`ERR invalid_argument: Akcja …: x=… poza ekranem 540x120.`). Przed serią akcji wykonaj zrzut pełnego ekranu.
+- Zrzut z `region` albo `scale` zapisuje plik zmniejszony, ale granicą współrzędnych `VmDesignStudioInput` pozostaje rozdzielczość pełnego ekranu, a `diff_since: "last"` porównuje z ostatnim zrzutem pełnym (bez `region` i `scale`).
 - `…; brak poprzedniego zrzutu do porównania` — `diff_since: "last"` przy pierwszym zrzucie sesji; wynik nie jest błędem.
 - `…; obraz odniesienia nieczytelny` — ścieżka z `diff_since` nie istnieje; `…; porównanie niedostępne dla tego wariantu PNG` — obraz nie jest 8-bitowym PNG bez przeplotu.
 - `ERR unsupported_image: Pola region i scale wymagają obrazu PNG 8-bitowego bez przeplotu.` — plik został zapisany bez zmian; pomiń `region` i `scale`.

@@ -21,6 +21,14 @@ import { toolGet, toolUpload } from "./transfer.ts";
 
 type Properties = Record<string, JsonSchemaProperty>;
 
+/** Rodzaj ścieżek pobieranych z maszyny: pule z katalogiem pracy podają ścieżki względne, urządzenie Android ścieżki urządzenia. */
+const REMOTE_PATHS: Readonly<Record<Pool, string>> = {
+  linux: "względne wobec katalogu pracy maszyny",
+  windows: "względne wobec katalogu pracy maszyny",
+  android: "plików urządzenia (na przykład /sdcard/Download/raport.txt)",
+  "design-studio": "względne wobec katalogu pracy maszyny",
+};
+
 interface OperationSpec {
   sideEffects: SideEffects;
   keep?: KeepMode;
@@ -47,7 +55,7 @@ const REGION: JsonSchemaProperty = {
 /** Parametry obrazu wspólne zrzutu ekranu i arkusza: załącznik, porównanie, wycinek i skala. */
 const IMAGE: Properties = {
   attach: { type: "boolean", description: "Dołącza obraz do danych wyniku; bez tego wynik podaje ścieżkę, wymiary i skrót. Domyślnie false." },
-  diff_since: { type: "string", minLength: 1, maxLength: 4096, description: "Porównanie z poprzednim obrazem: last albo ścieżka pliku PNG; wynik podaje procent zmienionych pikseli i prostokąt zmian. Domyślnie brak." },
+  diff_since: { type: "string", minLength: 1, maxLength: 4096, description: "Obraz odniesienia porównania: last (ostatni pełny zrzut ekranu tej sesji maszyny, wykonany bez region i scale) albo ścieżka pliku PNG; wynik podaje procent zmienionych pikseli i prostokąt zmian. Domyślnie brak." },
   region: REGION,
   scale: { type: "number", minimum: 0.05, maximum: 1, description: "Skala zmniejszenia obrazu od 0.05 do 1. Domyślnie 1." },
 };
@@ -61,8 +69,8 @@ function sessionProperties(pool: Pool): Properties {
 function startProperties(pool: Pool): Properties {
   const properties: Properties = {
     upload_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog na serwerze wysyłany do maszyny od razu po starcie. Domyślnie brak." },
-    ttl_min: { type: "integer", minimum: 1, maximum: 1440, description: "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem. Domyślnie brak (bez samoczynnego zatrzymania)." },
-    get_on_stop: { type: "array", items: GLOBS, maxItems: 100, description: "Ścieżki pobierane do target_dir przed samoczynnym zatrzymaniem; wymaga ttl_min. Domyślnie brak." },
+    ttl_min: { type: "integer", minimum: 1, maximum: 1440, description: "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem; wartość ponad limit Operatora (zmienna DANACO_TOOLS_VM_MAX_TTL_MIN, domyślnie 240) jest odrzucana. Domyślnie brak (bez samoczynnego zatrzymania)." },
+    get_on_stop: { type: "array", items: GLOBS, maxItems: 100, description: "Ścieżki " + REMOTE_PATHS[pool] + " pobierane do target_dir przed samoczynnym zatrzymaniem; wymaga ttl_min. Domyślnie brak." },
     target_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog docelowy na serwerze dla get_on_stop. Domyślnie brak." },
   };
   if (pool === "android") properties["profile"] = { type: "string", enum: Object.keys(ANDROID_PROFILES), description: "Rodzaj urządzenia: phone albo tablet. Domyślnie phone." };
@@ -88,23 +96,38 @@ function execProperties(pool: Pool): Properties {
   return properties;
 }
 
+/** Pola akcji dotyku puli android: wyłącznie te, których używają akcje tap, swipe, drag, scroll, type i key. */
+function touchFields(): Properties {
+  return {
+    x2: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pozioma końca gestu swipe albo drag. Domyślnie brak." },
+    y2: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pionowa końca gestu swipe albo drag. Domyślnie brak." },
+    text: { type: "string", maxLength: 5000, description: "Tekst akcji type. Domyślnie brak." },
+    key: { type: "string", maxLength: 60, description: "Nazwa klawisza urządzenia przekazywana klientowi maszyn bez zmian; dozwolone nazwy podaje skill maszyny. Domyślnie brak." },
+    direction: { type: "string", enum: ["up", "down", "left", "right"], description: "Kierunek przewinięcia scroll. Domyślnie down." },
+    amount: { type: "integer", minimum: 1, maximum: 5000, description: "Długość przewinięcia w pikselach. Domyślnie 400." },
+  };
+}
+
+/** Pola akcji ekranu VNC pul windows i design-studio: move, click, type, paste, key, key_combo i pause. */
+function pointerFields(): Properties {
+  return {
+    button: { type: "integer", enum: [1, 3], description: "Przycisk myszy akcji click: 1 lewy, 3 prawy. Domyślnie 1." },
+    text: { type: "string", maxLength: 5000, description: "Tekst akcji type (do 500 znaków w jednym wierszu) albo paste (do 5000 znaków, także wielowierszowy). Domyślnie brak." },
+    key: { type: "string", maxLength: 60, description: "Nazwa klawisza, na przykład enter, tab, esc, f5; wielkość liter bez znaczenia. Domyślnie brak." },
+    keys: { type: "array", items: { type: "string", minLength: 1, maxLength: 30 }, minItems: 2, maxItems: 5, description: "Klawisze skrótu key_combo wciskane razem, na przykład [ctrl, s]. Domyślnie brak." },
+    seconds: { type: "number", minimum: 0, maximum: 60, description: "Czas akcji pause w sekundach; wartość ponad limit Operatora (zmienna DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S, domyślnie 1) jest odrzucana kodem waiting_command. Domyślnie 1." },
+  };
+}
+
 function actionItems(pool: Pool): JsonSchemaProperty {
   const actions = pool === "android" ? TOUCH_ACTIONS : VNC_ACTIONS.filter((name) => name !== "drag" && name !== "scroll");
   return {
     type: "object",
     properties: {
       action: { type: "string", enum: [...actions], description: "Rodzaj akcji. Domyślnie brak (wymagany)." },
-      x: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pozioma. Domyślnie brak." },
-      y: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pionowa. Domyślnie brak." },
-      x2: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pozioma końca gestu. Domyślnie brak." },
-      y2: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pionowa końca gestu. Domyślnie brak." },
-      button: { type: "integer", enum: [1, 3], description: "Przycisk myszy: 1 lewy, 3 prawy. Domyślnie 1." },
-      text: { type: "string", maxLength: 5000, description: "Tekst akcji type albo paste. Domyślnie brak." },
-      key: { type: "string", maxLength: 60, description: "Nazwa klawisza, na przykład enter, tab, esc, f5. Domyślnie brak." },
-      keys: { type: "array", items: { type: "string", minLength: 1, maxLength: 30 }, minItems: 2, maxItems: 5, description: "Klawisze skrótu key_combo wciskane razem, na przykład [ctrl, s]. Domyślnie brak." },
-      seconds: { type: "number", minimum: 0, maximum: 60, description: "Czas akcji pause; powyżej progu Operatora akcja jest odrzucana. Domyślnie 1." },
-      direction: { type: "string", enum: ["up", "down", "left", "right"], description: "Kierunek przewinięcia scroll. Domyślnie down." },
-      amount: { type: "integer", minimum: 1, maximum: 5000, description: "Długość przewinięcia w pikselach. Domyślnie 400." },
+      x: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pozioma w pikselach pełnego ekranu. Domyślnie brak." },
+      y: { type: "integer", minimum: 0, maximum: 10000, description: "Współrzędna pionowa w pikselach pełnego ekranu. Domyślnie brak." },
+      ...(pool === "android" ? touchFields() : pointerFields()),
     },
     required: ["action"],
     additionalProperties: false,
@@ -141,9 +164,9 @@ const SPECS: Record<Operation, OperationSpec> = {
   stop: {
     sideEffects: "exec",
     describe: (pool) => "Kończy sesję maszyny " + pool + " w dwóch krokach: wywołanie bez plan_id zwraca plan z wykazem plików niepobranych od ostatniego " + toolName(pool, "get") + ", wywołanie z plan_id zatrzymuje maszynę (opcjonalnie pobiera get_paths do target_dir). Maszyna i wszystkie jej dane znikają.",
-    properties: () => ({
+    properties: (pool) => ({
       plan_id: { type: "string", pattern: "^plan-[0-9]+$", description: "Identyfikator planu z podglądu; jego podanie wykonuje zatrzymanie. Domyślnie brak (podgląd)." },
-      get_paths: { type: "array", items: GLOBS, maxItems: 100, description: "Ścieżki względne pobierane przed zatrzymaniem; wymaga plan_id i target_dir. Domyślnie brak." },
+      get_paths: { type: "array", items: GLOBS, maxItems: 100, description: "Ścieżki " + REMOTE_PATHS[pool] + " pobierane przed zatrzymaniem; wymaga plan_id i target_dir, a po błędzie pobrania plan pozostaje ważny. Domyślnie brak." },
       target_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog docelowy na serwerze dla get_paths. Domyślnie brak." },
       replace: { type: "boolean", description: "Pozwala nadpisać w target_dir pliki o innej treści. Domyślnie false." },
       idle_stop: { type: "boolean", description: "Zatrzymanie po bezczynności zlecane zegarem sesji z ttl_min: zatrzymuje wyłącznie po upływie limitu, wcześniej podaje pozostały czas; wyklucza plan_id i get_paths. Domyślnie false." },
@@ -174,8 +197,8 @@ const SPECS: Record<Operation, OperationSpec> = {
     sideEffects: "write",
     required: ["paths", "target_dir"],
     describe: (pool) => "Pobiera pliki z katalogu pracy maszyny " + pool + " do katalogu na serwerze; wynik podaje pliki z rozmiarem i skrótem. Istniejący plik o innej treści wstrzymuje zapis alarmem do wywołania z replace=true. NIE należy używać po " + toolName(pool, "stop") + "; dane maszyny już nie istnieją.",
-    properties: () => ({
-      paths: { type: "array", items: GLOBS, minItems: 1, maxItems: 100, description: "Ścieżki względne wobec katalogu pracy maszyny; gwiazdka dozwolona. Domyślnie brak (wymagane)." },
+    properties: (pool) => ({
+      paths: { type: "array", items: GLOBS, minItems: 1, maxItems: 100, description: "Ścieżki " + REMOTE_PATHS[pool] + "; gwiazdka dozwolona. Domyślnie brak (wymagane)." },
       target_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog docelowy na serwerze. Domyślnie brak (wymagany)." },
       replace: { type: "boolean", description: "Pozwala nadpisać pliki o innej treści; poprzednia treść trafia do migawki sesji. Domyślnie false." },
       newer_only: { type: "boolean", description: "Pomija pliki niezmienione od poprzedniego pobrania w tej sesji maszyny. Domyślnie false." },
@@ -244,7 +267,7 @@ const SPECS: Record<Operation, OperationSpec> = {
   },
   sheet: {
     sideEffects: "write",
-    describe: () => "Zwraca bieżący arkusz podglądu profilu sandboxa: identyfikator i ocenę, a z target, attach albo diff_since także plik PNG. Obejrzenie arkusza jest wymagane przed VmDesignStudioGet.",
+    describe: () => "Zwraca bieżący arkusz podglądu profilu sandboxa: identyfikator i ocenę, a z target, attach albo diff_since także plik PNG. Klient maszyn wymaga obejrzenia arkusza przed VmDesignStudioGet.",
     properties: () => ({
       target: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog albo plik PNG do zapisu arkusza. Domyślnie brak (sam stan; z attach plik w katalogu sesji)." },
       state: { type: "boolean", description: "Wymusza sam stan bez pliku; wyklucza target, attach i diff_since. Domyślnie false." },
@@ -327,13 +350,14 @@ async function runOperation(pool: Pool, operation: Operation, input: Record<stri
 function buildTool(pool: Pool, operation: Operation): ToolDefinition {
   const spec = SPECS[operation];
   const properties = operation === "info" ? spec.properties(pool) : { ...sessionProperties(pool), ...spec.properties(pool) };
+  const required = [...(spec.required ?? []), ...(pool === "design-studio" && operation === "start" ? ["profile", "project"] : [])];
   return defineTool({
     name: toolName(pool, operation),
     description: spec.describe(pool),
     sideEffects: spec.sideEffects,
     ...(spec.keep === undefined ? {} : { keep: spec.keep }),
     ...(spec.sideEffects === "read" ? { annotations: { readOnlyHint: true } } : {}),
-    inputSchema: { type: "object", properties, ...(spec.required === undefined ? {} : { required: spec.required }), additionalProperties: false },
+    inputSchema: { type: "object", properties, ...(required.length === 0 ? {} : { required }), additionalProperties: false },
     run: (input, context) => runOperation(pool, operation, input, context),
   });
 }

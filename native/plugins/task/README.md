@@ -10,6 +10,25 @@ Lista zadań sesji jako plan pracy widoczny dla Operatora: zadania z priorytetem
 | **Programy** | `tasks` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| rozpisanie planu: nowe zadanie albo wsad zadań z zależnościami | TaskCreate |
+| przegląd listy i wybór następnego zadania | TaskList |
+| karta wskazanego zadania z historią i dowodami | TaskGet |
+| zmiana statusu, pól i zależności, usunięcie i przywrócenie zadania | TaskUpdate |
+| przekazanie gotowych zadań agentom w tle | TaskDispatch |
+| procesy działające w tle | Work |
+| czynność o wyznaczonej porze | CronCreate |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Lista zadań jest planem widocznym dla Operatora; status zmienia się przy rozpoczęciu i zakończeniu każdego etapu.
+4. Usunięcie zadań przebiega w dwóch krokach z alarmem o zadaniach tracących zależność; usunięte zadania leżą w koszu sesji.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |

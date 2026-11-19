@@ -148,6 +148,7 @@ async function existingBranch(git: Git, root: string, value: string): Promise<{ 
 }
 
 async function previewDelete(input: Input, git: Git, root: string): Promise<ToolResult> {
+  if (text(input, "name") === "") throw new ToolError("invalid_argument", "Polecenie delete wymaga pola name (podgląd) albo plan_id (wykonanie).", "Wykaz gałęzi: GitBranch action=list.");
   const { name, hash } = await existingBranch(git, root, text(input, "name"));
   const [current, mergedNames, found] = await Promise.all([git.headBranch(root), mergedBranches(git, root), references(git, root, name)]);
   if (current === name) throw new ToolError("invalid_argument", "Nie można usunąć gałęzi bieżącej.", "Przełącz gałąź: GitBranch action=switch.");

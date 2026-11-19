@@ -473,7 +473,7 @@ describe("polecenia Operatora w oknach koordynatora i weryfikatora", () => {
     expect(f.state("subcor").window.open).toBe(true);
     const closed = await f.operator("subcor", { action: "close" });
     expect(closed.text).toStartWith("okno zamknięte");
-    expect(closed.text).toContain("ostatnia ocena: assessment-1 [ok] s");
+    expect(closed.text).toContain("ostatnia ocena: assessment-1 [zgodne] s");
     const events = await f.operator("subcor", { action: "events", after: 2 });
     expect(events.text).not.toContain("assistant_chunk");
     expect(events.text).toContain("window_opened");

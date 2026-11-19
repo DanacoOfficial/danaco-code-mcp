@@ -1,5 +1,37 @@
 {
   "title": "Wyszukiwanie",
   "description": "Wyszukiwanie dobierane według przedmiotu pytania: SearchFile znajduje pliki po nazwie, SearchContent tekst w treści plików, SearchCode definicje symboli kodu, SearchPrograms programy katalogu, a SearchWeb informacje w sieci. Narzędzia niczego nie zmieniają w plikach; SearchWeb wykonuje żądanie sieciowe.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "plik albo katalog po nazwie, wzorcu glob albo zapytaniu rozmytym; układ katalogu",
+      "tool": "SearchFile"
+    },
+    {
+      "task": "wystąpienia tekstu albo wyrażenia regularnego w treści plików",
+      "tool": "SearchContent"
+    },
+    {
+      "task": "definicja funkcji, klasy, metody albo typu po nazwie",
+      "tool": "SearchCode"
+    },
+    {
+      "task": "program katalogu programów według słów zadania",
+      "tool": "SearchPrograms"
+    },
+    {
+      "task": "informacje w sieci, gdy adres strony nie jest znany",
+      "tool": "SearchWeb"
+    },
+    {
+      "task": "treść znanego pliku albo strony o znanym adresie",
+      "tool": "Read, Fetch"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "W SearchFile i SearchContent wynik ponad limit jest stronicowany; dalszą część zwraca kursor z ostatniego wiersza wyniku.",
+    "SearchFile i SearchContent pomijają ścieżki chronione i podają ich liczbę."
+  ]
 }

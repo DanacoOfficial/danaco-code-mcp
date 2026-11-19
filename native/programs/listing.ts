@@ -59,7 +59,7 @@ function categoryList(options: ListingOptions, requested: string, subcategory: s
   const subcategories = visibleSubcategories(options.catalog, requested, entries);
   if (subcategory !== "") {
     const item = findSubcategory(subcategories, subcategory);
-    if (item === null) throw new ToolError("not_found", "Podkategoria „" + subcategory + "” nie istnieje w kategorii " + requested + ".", "Dostępne: " + subcategories.map((sub) => sub.key).join(", ") + ".");
+    if (item === null) throw new ToolError("not_found", "Podkategoria „" + subcategory + "” nie istnieje w kategorii " + requested + ".", subcategories.length === 0 ? "Kategoria " + requested + " nie ma podkategorii; wywołaj bez pola subcategory." : "Dostępne: " + subcategories.map((sub) => sub.key).join(", ") + ".");
     const names = new Set(item.programs);
     return entries.filter((entry) => names.has(entry.name)).map((entry) => programLine(options, entry)).join("\n");
   }

@@ -52,7 +52,7 @@ Rodzaje akcji (pole `action`):
 | `key_combo` | `keys` (wymagane, 2–5 nazw), np. `["ctrl", "s"]` | naciska klawisze razem |
 | `pause` | `seconds` (domyślnie 1) | krótka przerwa między akcjami, najwyżej 1 s (limit Operatora) |
 
-Schemat akcji zawiera także pola `x2`, `y2`, `direction` i `amount`; w tej puli żadna akcja z nich nie korzysta.
+Schemat akcji zawiera wyłącznie pola używane przez akcje tej puli: `action`, `x`, `y`, `button`, `text`, `key`, `keys`, `seconds`.
 
 ## Przykłady
 

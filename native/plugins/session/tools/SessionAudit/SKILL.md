@@ -127,7 +127,7 @@ Kontrola ze skrótem przechowanym poza sesją, którego dziennik nie zawiera:
 ```
 
 ```text
-ALARM dziennik niezgodny z kotwicą: 46 wpisów, seq 1–46, 2026-11-19T22:39:28Z – 2026-11-19T22:39:28Z
+ALARM dziennik niezgodny ze skrótem zewnętrznym: 46 wpisów, seq 1–46, 2026-11-19T22:39:28Z – 2026-11-19T22:39:28Z
 kotwica: zgodna (28 wpisów, 2026-11-19T22:39:28Z)
 skrót zewnętrzny: NIEZGODNY — brak wpisu o skrócie 0123456789abcdef (dziennik przepisany albo skrócony)
 odmowy 1, anomalie 0 (wysokie 0); szczegóły: polecenia denials i anomalies
@@ -170,7 +170,7 @@ wpisów 2
 - `ERR audit_empty: Dziennik audytu jest pusty.` — `anchor` przed pierwszym wpisem.
 - `ERR invalid_argument: Parametr since nie jest czasem ISO 8601 ani liczbą minut z przyrostkiem m.` — poprawne postaci: `2026-11-19T10:00:00Z`, `60m`.
 - `ERR invalid_argument: anchor_hash: niezgodne ze wzorcem ^[0-9a-fA-F]{16,64}$` — wartość krótsza niż 16 znaków albo ze znakami spoza zapisu szesnastkowego; odrzucenie w potwierdzeniu.
-- Nagłówek `ALARM dziennik niezgodny z kotwicą` pojawia się także wtedy, gdy kotwica w sesji jest zgodna, a niezgodny jest skrót z `anchor_hash`; rozstrzyga wiersz `skrót zewnętrzny`.
+- Nagłówek `ALARM dziennik niezgodny ze skrótem zewnętrznym` oznacza, że dziennik nie zawiera wpisu o skrócie z `anchor_hash`, choć kotwica w sesji może być zgodna; `ALARM dziennik niezgodny z kotwicą` dotyczy kotwicy zapisanej w sesji.
 - Filtr bez trafień nie jest błędem: `brak wpisów spełniających filtr`, `brak anomalii`. Zakres z `seq_from` większym niż `seq_to` też daje pusty wynik.
 - Każde wywołanie narzędzia dopisuje własne wpisy, więc liczba wpisów rośnie między kolejnymi kontrolami; kotwica obejmuje stan z chwili zapisu.
 - `ERR invalid_argument: limit: nieznane pole` — parametr spoza polecenia jest odrzucany w potwierdzeniu, np. `limit` w `export` albo `severity` w `extract`; plik `export` zawiera wszystkie wpisy spełniające filtr.

@@ -442,8 +442,8 @@ Kontrole (kod wyjścia 0 bez naruszeń, 1 z naruszeniami na stderr, 2 przy błę
 
 ```bash
 cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
-bun core/scripts/check.ts all                 # nazwy, nagłówki, licencje, pluginy (braki treści tylko policzone)
-bun core/scripts/check.ts plugins --strict    # pluginy; braki treści kończą kontrolę kodem 1
+bun core/scripts/check.ts all                 # nazwy, nagłówki, licencje, pluginy; kontrola pluginów zawsze ścisła (braki treści dają kod 1)
+bun core/scripts/check.ts plugins             # sama kontrola pluginów
 bun core/scripts/plugins.ts                   # generator pluginów: szkielety i pliki generowane
 bun core/scripts/check.ts names --list        # wykaz program<TAB>narzędzie
 bun core/scripts/check.ts headers

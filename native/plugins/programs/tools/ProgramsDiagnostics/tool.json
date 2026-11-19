@@ -1,7 +1,7 @@
 {
   "name": "ProgramsDiagnostics",
   "plugin": "programs",
-  "short": "Wykaz programów do diagnozy serwera: obciążenie procesora, pamięci i procesów, śledzenie jądra i wywołań systemowych, dyski i sprzęt, sieć oraz dzienniki i stan usług. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy serwer działa wolno albo wadliwie i trzeba ustalić przyczynę; zmiany w usługach i wdrożenia są w ProgramsDevops.",
+  "short": "Wykaz programów do diagnozy serwera: obciążenie procesora, pamięci i procesów, śledzenie jądra i wywołań systemowych, dyski i sprzęt, sieć oraz dzienniki i stan usług. Użyj, gdy serwer działa wolno albo wadliwie i trzeba ustalić przyczynę; zmiany w usługach i wdrożenia są w ProgramsDevops.",
   "program": {
     "key": "programs",
     "directory": "programs"

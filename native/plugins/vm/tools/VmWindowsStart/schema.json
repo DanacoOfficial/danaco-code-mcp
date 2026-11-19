@@ -20,7 +20,7 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 1440,
-        "description": "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem. Domyślnie brak (bez samoczynnego zatrzymania)."
+        "description": "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem; wartość ponad limit Operatora (zmienna DANACO_TOOLS_VM_MAX_TTL_MIN, domyślnie 240) jest odrzucana. Domyślnie brak (bez samoczynnego zatrzymania)."
       },
       "get_on_stop": {
         "type": "array",
@@ -30,7 +30,7 @@
           "maxLength": 300
         },
         "maxItems": 100,
-        "description": "Ścieżki pobierane do target_dir przed samoczynnym zatrzymaniem; wymaga ttl_min. Domyślnie brak."
+        "description": "Ścieżki względne wobec katalogu pracy maszyny pobierane do target_dir przed samoczynnym zatrzymaniem; wymaga ttl_min. Domyślnie brak."
       },
       "target_dir": {
         "type": "string",

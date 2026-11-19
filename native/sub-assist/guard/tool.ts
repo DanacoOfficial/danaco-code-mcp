@@ -35,7 +35,7 @@ interface GuardExtension extends AssessHooks {
 }
 
 const INTERVENTION_ID: JsonSchemaProperty = { type: "string", pattern: "^intervention-[0-9]+$", description: "Identyfikator interwencji. Domyślnie brak (wymagany)." };
-const AGREEMENT_ID: JsonSchemaProperty = { type: "string", pattern: "^agreement-[0-9]+$", description: "Identyfikator pozycji rejestru ustaleń. Domyślnie brak (wymagany)." };
+const AGREEMENT_ID: JsonSchemaProperty = { type: "string", pattern: "^agreement-[0-9]+$", description: "Identyfikator pozycji rejestru ustaleń; wymagany w poleceniach ledger_edit, ledger_confirm i ledger_revoke, w poleceniu tell opcjonalny (pozycja, której dotyczy korekta). Domyślnie brak." };
 const CONTENT: JsonSchemaProperty = { type: "string", minLength: 1, description: "Treść Operatora: wiadomość dla agenta głównego (tell) albo brzmienie pozycji rejestru. Domyślnie brak." };
 const REASON: JsonSchemaProperty = { type: "string", description: "Powód decyzji Operatora. Domyślnie brak." };
 const KIND: JsonSchemaProperty = { type: "string", enum: [...KINDS], description: "Rodzaj pozycji: decision, scope, prohibition, obligation, procedure albo acceptance. Domyślnie brak." };
@@ -246,7 +246,7 @@ function commonCommands(profile: AssistantProfile, hooks: AssessHooks): Record<s
     close: { description: "zamyka okno boczne; nadzór i stan pozostają", run: runClose },
     mode: { description: "przełącznik trybu i samodzielności interwencji; działa od razu, bez restartu", properties: MODE_PROPERTIES, run: runMode },
     trigger: { description: "przełącznik sposobu uruchamiania ocen i odstępu oceny okresowej; działa od razu, bez restartu", properties: TRIGGER_PROPERTIES, run: runTrigger },
-    assess: { description: "ocena " + guardOf(profile).focus + " i ewentualne interwencje", sideEffects: "network", properties: ASSESS_PROPERTIES, run: runAssess(hooks) },
+    assess: { description: "ocena pracy agenta głównego (" + guardOf(profile).focus + ") i ewentualne interwencje", sideEffects: "network", properties: ASSESS_PROPERTIES, run: runAssess(hooks) },
     tell: { description: "wiadomość Operatora natychmiast do agenta głównego, opcjonalnie z zatrzymaniem tury", properties: { content: CONTENT, agreement_id: AGREEMENT_ID, stop: { type: "boolean", description: "Wartość true zatrzymuje bieżącą turę i zadania w tle. Domyślnie false." } }, required: ["content"], run: runTell },
     approve: { description: "przycisk Wykonaj: zgoda Operatora na interwencję oczekującą", properties: { intervention_id: INTERVENTION_ID }, required: ["intervention_id"], run: runApprove },
     dismiss: { description: "przycisk Odrzuć: zamyka interwencję oczekującą bez wykonania", properties: { intervention_id: INTERVENTION_ID, reason: REASON }, required: ["intervention_id"], run: runDismiss },

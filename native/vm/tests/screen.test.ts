@@ -164,3 +164,24 @@ test("PNG: filtry wierszy, warianty barwne, kodowanie, wycinek i różnica", () 
   expect(diffRasters(raster, cut)).toEqual({ percent: 100, box: { x: 0, y: 0, width: 5, height: 3 } });
   expect(diffRasters(raster, raster)).toEqual({ percent: 0, box: null });
 });
+
+test("zrzut z region i scale zachowuje rozdzielczość pełnego ekranu i poprzedni obraz odniesienia", async () => {
+  serveScreens(samplePng(100, 50), samplePng(100, 50), samplePng(100, 50));
+  await harness.call("VmWindowsScreenshot");
+  expect((await harness.call("VmWindowsScreenshot", { scale: 0.5, region: { x: 0, y: 0, width: 40, height: 20 } })).text).toContain(" 20x10 ");
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "move", x: 99, y: 49 }] })).text).toBe("1/1 akcji");
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "move", x: 100, y: 5 }] })).text).toBe("ERR invalid_argument: Akcja move: x=100 poza ekranem 100x50.");
+  expect((await harness.call("VmWindowsScreenshot", { diff_since: "last" })).text).toEndWith("; zmiana 0%");
+});
+
+test("schemat akcji zawiera wyłącznie pola używane w puli, a start sandboxa wymaga profilu i projektu", () => {
+  const schema = (name: string): { properties: Record<string, { items?: { properties?: Record<string, unknown> }; description?: string }>; required?: string[] } => harness.registry.get(name)?.inputSchema as never;
+  expect(Object.keys(schema("VmWindowsInput").properties["actions"]?.items?.properties ?? {})).toEqual(["action", "x", "y", "button", "text", "key", "keys", "seconds"]);
+  expect(Object.keys(schema("VmDesignStudioInput").properties["actions"]?.items?.properties ?? {})).toEqual(["action", "x", "y", "button", "text", "key", "keys", "seconds"]);
+  expect(Object.keys(schema("VmAndroidInput").properties["actions"]?.items?.properties ?? {})).toEqual(["action", "x", "y", "x2", "y2", "text", "key", "direction", "amount"]);
+  expect(schema("VmDesignStudioStart").required).toEqual(["profile", "project"]);
+  expect(schema("VmLinuxStart").required).toBeUndefined();
+  expect(schema("VmAndroidGet").properties["paths"]?.description).toContain("plików urządzenia");
+  expect(schema("VmLinuxGet").properties["paths"]?.description).toContain("względne wobec katalogu pracy maszyny");
+  expect(schema("VmLinuxStart").properties["ttl_min"]?.description).toContain("DANACO_TOOLS_VM_MAX_TTL_MIN");
+});

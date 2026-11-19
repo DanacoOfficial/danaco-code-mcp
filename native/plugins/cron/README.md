@@ -10,6 +10,23 @@ Harmonogram sesji: polecenia bash i przypomnienia wykonywane według wyrażenia 
 | **Programy** | `cron` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| polecenie albo przypomnienie o wyznaczonej porze, cyklicznie albo jednorazowo | CronCreate |
+| wykaz zadań terminowych, następny termin i historia uruchomień | CronList |
+| usunięcie, wstrzymanie albo wznowienie zadania terminowego | CronDelete |
+| polecenie wykonywane teraz | Bash |
+| plan pracy sesji bez terminu wykonania | TaskCreate |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Wynik każdego uruchomienia zadania terminowego przychodzi zdarzeniem; zadania zastępują czekanie i pętle odpytujące.
+4. Usunięte zadanie trafia do kosza sesji i daje się przywrócić narzędziem Undo.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |

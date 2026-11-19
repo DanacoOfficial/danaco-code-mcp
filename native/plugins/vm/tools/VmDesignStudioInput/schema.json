@@ -43,25 +43,13 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 10000,
-              "description": "Współrzędna pozioma. Domyślnie brak."
+              "description": "Współrzędna pozioma w pikselach pełnego ekranu. Domyślnie brak."
             },
             "y": {
               "type": "integer",
               "minimum": 0,
               "maximum": 10000,
-              "description": "Współrzędna pionowa. Domyślnie brak."
-            },
-            "x2": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 10000,
-              "description": "Współrzędna pozioma końca gestu. Domyślnie brak."
-            },
-            "y2": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 10000,
-              "description": "Współrzędna pionowa końca gestu. Domyślnie brak."
+              "description": "Współrzędna pionowa w pikselach pełnego ekranu. Domyślnie brak."
             },
             "button": {
               "type": "integer",
@@ -69,17 +57,17 @@
                 1,
                 3
               ],
-              "description": "Przycisk myszy: 1 lewy, 3 prawy. Domyślnie 1."
+              "description": "Przycisk myszy akcji click: 1 lewy, 3 prawy. Domyślnie 1."
             },
             "text": {
               "type": "string",
               "maxLength": 5000,
-              "description": "Tekst akcji type albo paste. Domyślnie brak."
+              "description": "Tekst akcji type (do 500 znaków w jednym wierszu) albo paste (do 5000 znaków, także wielowierszowy). Domyślnie brak."
             },
             "key": {
               "type": "string",
               "maxLength": 60,
-              "description": "Nazwa klawisza, na przykład enter, tab, esc, f5. Domyślnie brak."
+              "description": "Nazwa klawisza, na przykład enter, tab, esc, f5; wielkość liter bez znaczenia. Domyślnie brak."
             },
             "keys": {
               "type": "array",
@@ -96,23 +84,7 @@
               "type": "number",
               "minimum": 0,
               "maximum": 60,
-              "description": "Czas akcji pause; powyżej progu Operatora akcja jest odrzucana. Domyślnie 1."
-            },
-            "direction": {
-              "type": "string",
-              "enum": [
-                "up",
-                "down",
-                "left",
-                "right"
-              ],
-              "description": "Kierunek przewinięcia scroll. Domyślnie down."
-            },
-            "amount": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 5000,
-              "description": "Długość przewinięcia w pikselach. Domyślnie 400."
+              "description": "Czas akcji pause w sekundach; wartość ponad limit Operatora (zmienna DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S, domyślnie 1) jest odrzucana kodem waiting_command. Domyślnie 1."
             }
           },
           "required": [
@@ -136,7 +108,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 4096,
-        "description": "Porównanie z poprzednim obrazem: last albo ścieżka pliku PNG; wynik podaje procent zmienionych pikseli i prostokąt zmian. Domyślnie brak."
+        "description": "Obraz odniesienia porównania: last (ostatni pełny zrzut ekranu tej sesji maszyny, wykonany bez region i scale) albo ścieżka pliku PNG; wynik podaje procent zmienionych pikseli i prostokąt zmian. Domyślnie brak."
       },
       "region": {
         "type": "object",

@@ -50,7 +50,7 @@ Akcje puli `android` (pole `action`):
 | `type` | `text` | wpisanie tekstu w aktywnym polu |
 | `key` | `key` | klawisz urządzenia; nazwy podaje skill maszyny (`wstecz`, `home`, `enter`) |
 
-Współrzędne `x`, `y`, `x2`, `y2` to liczby całkowite od 0 do 10000 w pikselach ekranu. Schemat elementu `actions` dopuszcza też pola `button`, `keys` i `seconds`; w puli `android` żadna akcja ich nie używa.
+Współrzędne `x`, `y`, `x2`, `y2` to liczby całkowite od 0 do 10000 w pikselach ekranu. Schemat elementu `actions` zawiera wyłącznie pola używane przez akcje tej puli: `action`, `x`, `y`, `x2`, `y2`, `text`, `key`, `direction`, `amount`.
 
 ## Przykłady
 
@@ -109,7 +109,7 @@ ERR invalid_argument: Akcja tap: x=2000 poza ekranem 1080x240.
 
 ## Pułapki i typowe błędy
 
-- `ERR invalid_argument: Akcja …: x=… poza ekranem SZERxWYS.` — punkt poza ostatnim zrzutem. Gdy ostatni zrzut był wycinkiem albo miał `scale`, wymiary są zaniżone: wykonaj `VmAndroidScreenshot` bez `region` i `scale`.
+- `ERR invalid_argument: Akcja …: x=… poza ekranem SZERxWYS.` — punkt poza rozdzielczością pełnego ekranu z ostatniego zrzutu; zrzut z `region` albo `scale` tej granicy nie zmienia.
 - `ERR invalid_argument: Akcja swipe wymaga pola x2 (liczba całkowita od 0).` — `swipe` i `drag` wymagają czterech współrzędnych, `tap` i `scroll` dwóch.
 - `ERR invalid_argument: actions[0].action: dozwolone: tap, swipe, type, key, drag, scroll` — akcje myszy (`move`, `click`, `paste`, `key_combo`, `pause`) nie istnieją w puli `android`.
 - `ERR invalid_argument: Akcja key wymaga pola key.` — to samo dotyczy `text` w akcji `type`; puste wartości są odrzucane.

@@ -15,7 +15,7 @@ Wymaganie Operatora: rozpoznawanie i synteza są wbudowane w Code CLI, a nie wyw
 | Funkcja | Biblioteka i wersja | Postać w procesie | Gdzie biegną obliczenia | Plik |
 |---|---|---|---|---|
 | rozpoznawanie tekstu | `tesseract.js` 7.0.0 (`tesseract.js-core` 6.1.2) | WebAssembly | wątek roboczy biblioteki (`worker_threads`), odłączony od podtrzymywania procesu | `backends/ocr.ts` |
-| odczyt i rasteryzacja PDF | `@hyzyla/pdfium` 3.0.0 | WebAssembly | wątek główny, jedna strona na obieg pętli zdarzeń (kilkadziesiąt ms na stronę) | `backends/pdf.ts` |
+| odczyt i rasteryzacja PDF | `@hyzyla/pdfium` 3.0.0 | WebAssembly | wątek roboczy programu (`worker_threads`), odłączony od podtrzymywania procesu; obraz strony wraca do wątku głównego bez kopiowania | `backends/pdf.ts`, `backends/pdf-worker.ts` |
 | demultipleksacja i dekodowanie dźwięku, wideo, obrazów | `node-av-lgpl` 7.1.0 (biblioteki FFmpeg) | moduł Node-API | wątki puli procesu (wywołania asynchroniczne biblioteki) | `backends/decode.ts` |
 | rozpoznawanie mowy | `sherpa-onnx-node` 2.0.2 (ONNX Runtime), model Parakeet TDT 0.6B v3 INT8 | moduł Node-API | wątki puli procesu (`createAsync`, `decodeAsync`) | `backends/speech.ts` |
 | synteza mowy | `sherpa-onnx-node` 2.0.2, głosy Piper (VITS) + fonemizacja polska w TypeScript | moduł Node-API | wątki puli procesu (`generateAsync`) | `backends/speech.ts`, `phonemes.ts` |
@@ -24,7 +24,7 @@ Wybór wariantu `node-av-lgpl` (zamiast `node-av`) wynika z licencji: część n
 
 ### 1.1 Warstwa modułów przetwarzania
 
-Każda funkcja ma interfejs w `backends/types.ts`: `OcrBackend`, `PdfBackend`, `DecodeBackend`, `SpeechBackend`, `VoiceBackend`. Komplet udostępnia `MediaBackends` (`ocr()`, `pdf()`, `decode()`, `speech()`, `voice()`, `describe()`, `close()`); każda metoda tworzy moduł przy pierwszym użyciu. Implementacją w procesie jest `InProcessBackends` (`backends/index.ts`); `sharedBackends(settings)` zwraca jeden komplet na katalog zasobów, więc model ładuje się raz na proces. Wywołania jednego modułu są szeregowane kolejką obietnic.
+Każda funkcja ma interfejs w `backends/types.ts`: `OcrBackend`, `PdfBackend`, `DecodeBackend`, `SpeechBackend`, `VoiceBackend`. Komplet udostępnia `MediaBackends` (`ocr()`, `pdf()`, `decode()`, `speech()`, `voice()`, `describe()`, `close()` oraz opcjonalne `require(funkcje)`); każda metoda tworzy moduł przy pierwszym użyciu. Implementacją w procesie jest `InProcessBackends` (`backends/index.ts`); `sharedBackends(settings)` zwraca jeden komplet na katalog zasobów, więc model ładuje się raz na proces. Wywołania jednego modułu są szeregowane kolejką obietnic.
 
 Funkcja, której zasobów brakuje albo których rozmiar lub skrót nie zgadza się z wykazem, kończy wywołanie błędem:
 
@@ -32,7 +32,9 @@ Funkcja, której zasobów brakuje albo których rozmiar lub skrót nie zgadza si
 ERR backend_unavailable: Moduł rozpoznawania mowy niedostępny: brak pliku zasobu speech/encoder.int8.onnx. Zasoby przygotowuje polecenie: bun native/media/assets/prepare.ts.
 ```
 
-Program nie zastępuje wtedy funkcji programem zewnętrznym. Stan wszystkich funkcji podaje `MediaVoice status`.
+Program nie zastępuje wtedy funkcji programem zewnętrznym. Stan wszystkich funkcji podaje `MediaVoice status`: dla każdej funkcji sprawdza pliki zasobów (dla rozpoznawania tekstu dane każdego języka z `OCR_LANGUAGES`) oraz ładowanie biblioteki do procesu. Polecenie `video` sprawdza funkcje, których użyje (`MediaBackends.require`), przed zapisem pierwszej klatki; błąd w trakcie polecenia usuwa katalog klatek tego wywołania.
+
+Wątki robocze są izolowane od procesu głównego. Biblioteka rozpoznawania tekstu dostaje funkcję obsługi błędów, więc odrzucone zadanie wraca jako odrzucona obietnica, a nie jako wyjątek w obsłudze komunikatu wątku; zdarzenia `error` i `exit` wątku odrzucają zadanie w toku. Po każdym błędzie, limicie czasu albo zatrzymaniu wątek rozpoznawania jest kończony, a następne zadanie tworzy nowy. Wątek odczytu PDF po błędzie albo zakończeniu odrzuca wywołania w toku i powstaje ponownie przy następnym.
 
 ## 2. Zależności
 
@@ -67,25 +69,27 @@ Zużycie pamięci procesu po załadowaniu wszystkich modeli (pomiar 19.11.2026):
 
 ## 4. Narzędzie `MediaRead`
 
-Każde polecenie przyjmuje `file_path` (sprawdzany strażnicą rdzenia operacją `read`), opcjonalnie `cache` i `max_chars`. Typ pliku wynika z pierwszych bajtów treści (`sniff.ts`), nie z rozszerzenia. Plik większy niż `MAX_FILE_MB` jest odrzucany (`ERR too_large`).
+Każde polecenie przyjmuje `file_path` (sprawdzany strażnicą rdzenia operacją `read`), opcjonalnie `cache` i `max_chars`. Typ pliku wynika z pierwszych bajtów treści (`sniff.ts`), nie z rozszerzenia. Plik większy niż `MAX_FILE_MB` jest odrzucany (`ERR too_large`), plik pusty także (`ERR empty_file`).
 
 | Polecenie | Parametry | Wynik |
 |---|---|---|
-| `ocr` | `languages` (kody trzyliterowe, domyślnie `pol`, `eng`), `layout` (`auto`, `block`, `column`, `line`, `word`, `sparse`), `pages` (`1-3,5`), `dpi` (72–600, domyślnie 200), `min_confidence` (0–100), `text_layer` (`auto`, `never`) | wiersz `Strony: N (warstwa tekstowa: K), znaki: M, pewność: P%, języki: …, układ wierszy: <plik>`, po nim tekst; przy wielu stronach znaczniki `[strona N]` |
+| `ocr` | `languages` (kody trzyliterowe, domyślnie `pol`, `eng`), `layout` (`auto`, `block`, `column`, `line`, `word`, `sparse`), `pages` (`1-3,5`), `dpi` (72–600, domyślnie 200), `min_confidence` (0–100), `text_layer` (`auto`, `never`) | wiersz `Strony: N (warstwa tekstowa: K), znaki: M, pewność: P%, języki: …, układ wierszy: <plik>`, po nim tekst; przy wielu stronach znaczniki `[strona N]`; wynik niekompletny ma po liczbie stron dopisek `wynik niekompletny (strony pominięte po limicie czasu: …; zatrzymano przed końcem)` oraz `data.partial: true` i `data.skipped` |
 | `image` | `ocr`, `describe`, `question` | `format szer.×wys., rozmiar, EXIF: …`, wiersz `Tekst (pewność P%): …`, wiersz `Opis: …` od modelu sesji |
 | `audio` | `start_s`, `end_s`, `timestamps` (`segment`, `none`) | wiersz `Transkrypcja: czas, słowa, język, pewność, słowa z czasem: <plik>, napisy: <plik>`, po nim odcinki `[m:ss] tekst` |
 | `video` | `start_s`, `end_s`, `interval_s` (domyślnie 10), `max_frames` (domyślnie 12), `ocr`, `transcribe` | wiersz metadanych, wiersz `Klatki kluczowe: N w <katalog>, szczegóły: <plik>`, sekcja `Tekst na klatkach:`, sekcja `Transkrypcja (…):` |
-| `info` | — | `rodzaj format (typ MIME), rozmiar` oraz parametry: wymiary i EXIF obrazu, liczba stron PDF, strumienie nagrania |
+| `info` | — | `rodzaj format (typ MIME), rozmiar` oraz parametry: wymiary i EXIF obrazu, liczba stron PDF, strumienie nagrania; plik uszkodzony ma wiersz `Uszkodzenie: <opis>`, `data.damaged: true` i `data.damage` |
 
 Szczegóły działania:
 
 - **PDF.** Strona z warstwą tekstową (co najmniej 20 znaków) nie jest rozpoznawana z obrazu; pozostałe strony są rasteryzowane w `dpi` i rozpoznawane. `text_layer: "never"` wymusza rozpoznawanie. Liczbę stron jednego wywołania ogranicza `OCR_MAX_PAGES`.
-- **Obrazy.** PNG, JPEG, BMP i WebP trafiają do rozpoznawania bez zmian; pozostałe formaty (GIF, TIFF, HEIF, AVIF) dekoduje moduł dekodowania.
+- **Obrazy.** PNG, JPEG i WebP o liczbie pikseli do `OCR_MAX_MEGAPIXELS` trafiają do rozpoznawania bez zmian. Pozostałe formaty (BMP, GIF, TIFF, HEIF, AVIF) oraz obrazy większe dekoduje moduł dekodowania, pomniejsza do limitu z zachowaniem proporcji i przekazuje jako PNG w odcieniach szarości (`png.ts`). Obraz powyżej 500 mln pikseli jest odrzucany (`ERR too_large`).
+- **Limity rozpoznawania.** Strona PDF jest rasteryzowana w `dpi`, lecz nie więcej niż `OCR_MAX_MEGAPIXELS` pikseli (skala jest zmniejszana w wątku roboczym; A4 w 300 dpi to 8,7 Mpx i mieści się w wartości domyślnej 12 Mpx, A4 w 600 dpi jest pomniejszane do około 350 dpi). Rozpoznawanie jednej strony, obrazu albo klatki trwa najwyżej `OCR_PAGE_TIMEOUT_S` sekund. Strona PDF po limicie jest pomijana i wymieniona w wyniku niekompletnym; pojedynczy obraz kończy wywołanie błędem `ERR ocr_timeout`. Gęsta strona A4 (69 wierszy, 7800 znaków) w 300 dpi jest rozpoznawana w kilka sekund.
+- **Pliki uszkodzone.** Przed dekodowaniem program sprawdza budowę pliku (`validate.ts`): bloki i sumy kontrolne PNG, segmenty i znacznik końca JPEG, nagłówek i rozmiar danych BMP, rozmiar z nagłówka RIFF (WebP, WAV, AVI), nagłówki GIF i TIFF, pudełka najwyższego poziomu i indeks `moov` plików MP4, MOV i M4A. Plik uszkodzony albo ucięty kończy polecenia `ocr`, `image`, `audio` i `video` błędem `ERR decode_failed: Plik <ścieżka> jest uszkodzony: <opis>`; obraz, którego biblioteka nie zdekoduje mimo poprawnej budowy, oraz PDF, którego nie da się otworzyć, dają `ERR decode_failed` ze ścieżką pliku. Polecenie `video` zwraca `ERR decode_failed` także wtedy, gdy strumień obrazu nie ma wymiarów albo nie zdekodowano żadnej klatki od początku pliku. Polecenie `info` nie kończy się błędem: podaje parametry możliwe do odczytania i wiersz `Uszkodzenie: …`. Wynik błędny ani wynik z oznaczeniem uszkodzenia nie trafia do pamięci podręcznej, a proces Code CLI działa dalej.
 - **Opis obrazu.** Obraz trafia do modelu sesji przez `media_model`. Bez podłączonego kanału wynik zawiera wiersz `Opis: kanał modelu sesji nie jest podłączony` i nie trafia do pamięci podręcznej.
 - **Transkrypcja.** Dźwięk jest dekodowany do jednego kanału 16 kHz, dzielony w ciszy na odcinki do `AUDIO_CHUNK_S` sekund i rozpoznawany odcinkami; sygnatury czasu pochodzą z jednostek modelu. Język jest rozpoznawany po słowach funkcyjnych transkrypcji (`language.ts`: `pl`, `en`, `de`, `fr`, `es`, `it`, `cs`, w pozostałych przypadkach „język nierozpoznany”). Model obsługuje 25 języków europejskich.
 - **Wideo.** Klatki kluczowe są wybierane z pakietów oznaczonych jako kluczowe, nie częściej niż co `interval_s`; każda jest zapisywana jako JPEG (szerokość do 1280 pikseli). Tekst klatki trafia do wyniku przy pewności co najmniej 60%, bez powtórzeń tej samej treści na kolejnych klatkach.
-- **Zatrzymanie.** Po sygnale zatrzymania zadania polecenia zwracają część wykonaną (`wynik częściowy po zatrzymaniu`), która nie trafia do pamięci podręcznej.
-- **Postęp.** Notatki rdzenia (`context.emit`): numer strony, odcinek transkrypcji, numer klatki.
+- **Zatrzymanie.** Po sygnale zatrzymania zadania polecenia zwracają część wykonaną, która nie trafia do pamięci podręcznej: `audio` i `video` z dopiskiem `wynik częściowy po zatrzymaniu`, `ocr` dokumentu PDF z dopiskiem `wynik niekompletny (zatrzymano przed końcem)`. Zatrzymanie przerywa także rozpoznawanie strony w toku.
+- **Postęp.** Notatki rdzenia (`context.emit`): numer strony, strona pominięta po limicie czasu, odcinek transkrypcji, numer klatki.
 
 ### 4.1 Pamięć podręczna wyników
 
@@ -192,6 +196,8 @@ Zmienne `DANACO_TOOLS_MEDIA_<NAZWA>`; agent nie ma parametru, który je znosi.
 | `OCR_LANGUAGES` | domyślne języki rozpoznawania tekstu | `pol,eng` |
 | `OCR_MAX_PAGES` | najwyższa liczba stron PDF w jednym wywołaniu | 50 |
 | `PDF_DPI` | domyślna rozdzielczość rasteryzacji | 200 |
+| `OCR_MAX_MEGAPIXELS` | największy obraz przekazywany do rozpoznawania, w milionach pikseli (1–100); większy jest pomniejszany | 12 |
+| `OCR_PAGE_TIMEOUT_S` | limit czasu rozpoznawania jednej strony, obrazu albo klatki w sekundach (1–3600) | 120 |
 | `MAX_FILE_MB` | największy plik wejściowy | 2048 |
 | `AUDIO_MAX_S` | najdłuższy zakres transkrypcji | 14400 |
 | `AUDIO_CHUNK_S` | długość odcinka transkrypcji | 28 |
@@ -251,14 +257,18 @@ bun test media --coverage
 | `tests/units.test.ts` | liczebniki, fonemy, język, dźwięk, typy plików, zasoby i polecenie przygotowania, ustawienia |
 | `tests/backends.test.ts` | moduły rzeczywiste w procesie na plikach próbnych; pomijane, gdy katalog zasobów jest niepełny |
 | `tests/cli.test.ts` | polecenie konsolowe |
+| `tests/recheck.test.ts` | wynik niekompletny i pamięć podręczna, limit czasu strony, limit pikseli, kodowanie PNG i kontrola budowy plików, oznaczenie uszkodzenia w `info`, pliki pochodne `video`; na modułach rzeczywistych: przerwa pętli zdarzeń przy rasteryzacji (próg 50 ms, licznik w procesie), strona wzorcowa A4 w 300 dpi, odtworzenie wątków roboczych, brak zasobów modeli |
+| `tests/damaged.test.ts` | pliki uszkodzone, ucięte, puste, bardzo krótkie i o błędnym rozszerzeniu dla każdego formatu; każdy format w osobnym procesie `tests/damaged-child.ts` z modułami rzeczywistymi: kod wyjścia 0, błąd narzędzia, a po nim poprawny odczyt w tym samym procesie |
 | `tests/fixtures/make.ts` | skrypt odtwarzający pliki próbne `tekst.png`, `mowa.wav`, `film.mp4` (rasteryzacja PDFium, synteza i kodowanie w procesie) |
 
-Testy nie korzystają z sieci i nie uruchamiają procesów; pliki tymczasowe powstają w `$TMPDIR` i są usuwane.
+Testy nie korzystają z sieci; pliki tymczasowe powstają w `$TMPDIR` i są usuwane. Jedynymi procesami uruchamianymi przez testy są procesy testowe `bun tests/damaged-child.ts` pliku `tests/damaged.test.ts`: osobny proces potwierdza, że plik uszkodzony nie kończy procesu wyjątkiem.
 
 ## 13. Ograniczenia znane
 
 - Rozpoznanie języka nagrania wynika z tekstu transkrypcji, nie z analizy dźwięku.
 - Transkrypcja częściowa w strumieniu ponawia rozpoznanie całej dotychczasowej wypowiedzi; model nie pracuje przyrostowo.
 - Nagranie jest dekodowane w całości do pamięci przed transkrypcją (ok. 230 MB na godzinę dźwięku).
-- Rasteryzacja PDF biegnie w wątku głównym; strona zajmuje pętlę zdarzeń na czas renderowania.
+- Biblioteka rozpoznawania tekstu przepisuje plik BMP bajt po bajcie (`tesseract.js`, `worker-script/utils/setImage.js`); obraz BMP powyżej około 5 Mpx nie kończył przez to rozpoznawania. Program nie przekazuje jej plików BMP: obraz jest dekodowany i podawany jako PNG.
+- Plik ucięty jest odrzucany w całości, także wtedy, gdy jego początek dałoby się odczytać; nagranie WAV z rozmiarem 0 albo 0xFFFFFFFF w nagłówku (zapis strumieniowy) jest przyjmowane.
+- Kontrola budowy nie obejmuje danych skompresowanych wewnątrz pliku; takie uszkodzenie wykrywa biblioteka dekodująca i zwraca `ERR decode_failed`. Biblioteki wypisują wtedy własne komunikaty diagnostyczne na standardowe wyjście błędów procesu.
 - Synteza obejmuje wyłącznie język polski.

@@ -25,7 +25,7 @@ const SHARED: Record<string, JsonSchemaProperty> = {
   language: { type: "string", enum: [...LANGUAGE_NAMES], description: "Język wymuszony zamiast wykrytego po rozszerzeniu. Domyślnie wykrywany." },
   root: { type: "string", minLength: 1, description: "Korzeń projektu. Domyślnie najbliższy katalog ze znacznikiem projektu." },
   limit: { type: "integer", minimum: 1, maximum: 5000, description: "Najwyżej tyle pozycji w wyniku. Domyślnie 100." },
-  timeout_s: { type: "number", minimum: 0.05, description: "Limit pracy serwera języka w sekundach; po limicie wynik pochodzi z analizy lokalnej, a serwer rozgrzewa się dalej. Domyślnie 20." },
+  timeout_s: { type: "number", minimum: 0.05, description: "Limit pracy serwera języka w sekundach; po limicie wynik pochodzi z analizy lokalnej, a serwer rozgrzewa się dalej; wartość ponad limit Operatora (zmienna DANACO_TOOLS_LSP_TIMEOUT_MAX_S, domyślnie 120) jest obniżana do limitu. Domyślnie 20." },
   verbosity: { type: "string", enum: ["quiet", "normal", "verbose"], description: "Szczegółowość: quiet (podsumowanie i liczniki), normal, verbose (pełna treść). Domyślnie normal." },
   format: { type: "string", enum: ["text", "json"], description: "Postać wyniku: text albo json. Domyślnie text." },
   fields: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 20, description: "Nazwy pól pozycji wyniku do zwrócenia (np. path, line); reszta pomijana. Domyślnie wszystkie." },
