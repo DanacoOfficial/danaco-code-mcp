@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, rmdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { connectTurnSignal } from "../index.ts";
 import { createWorkspaceHarness, existsSync, planOf, pointOf, settled } from "./support.ts";
@@ -281,7 +281,8 @@ test("plik chroniony i plik ponad limit rozmiaru nie trafiają do magazynu", asy
   expect(preview.text).toContain("? " + large + " — treść poza magazynem (plik ponad limit rozmiaru)");
   expect(preview.text).not.toContain(".env");
   const applied = await harness.call(TOOL, { action: "restore", plan_id: planOf(preview.text), confirm_external: true });
-  expect(applied.text).toContain("nieodtwarzalne 1 | zgodność pełna");
+  expect(applied.text).toContain("nieodtwarzalne 1 | zgodność plików objętych punktem pełna | poza punktem (stan nieodtwarzany): wykluczone nazwy 1 (");
+  expect(applied.text.split("\n")[0]).toEndWith("), chronione 1");
   expect(readFileSync(small, "utf8")).toBe("m\n");
   expect(readFileSync(large, "utf8")).toBe("e".repeat(600));
   expect(readFileSync(join(harness.roots[0] as string, ".env"), "utf8")).toBe("KLUCZ=2\n");
@@ -310,4 +311,41 @@ test("korzeń ponad limit liczby plików nie tworzy punktu", async () => {
   const refused = await harness.call(TOOL, { action: "create" });
   expect(refused.text).toStartWith("ERR too_many_files");
   expect((await harness.call(TOOL, { action: "show" })).text).toStartWith("ERR not_found");
+});
+
+test("przywrócenie odtwarza puste katalogi i zgłasza stan poza punktem zamiast zgodności pełnej", async () => {
+  harness = createWorkspaceHarness();
+  const root = harness.roots[0] as string;
+  harness.put(0, "src/a.ts", "a1\n");
+  harness.put(0, "build/gen.ts", "g1\n");
+  harness.put(0, "src/target/x.ts", "x1\n");
+  mkdirSync(join(root, "emptydir"));
+  await harness.operator(TOOL, { action: "create", automatic: true, turn: 0 });
+  const created = await harness.call(TOOL, { action: "create", label: "p1" });
+  expect(created.text).toContain("pominięte: chronione 0, ponad limit rozmiaru 0, wykluczone nazwy 2");
+  harness.put(0, "src/a.ts", "a2\n");
+  harness.put(0, "build/gen.ts", "g2\n");
+  harness.put(0, "src/target/x.ts", "x2\n");
+  rmdirSync(join(root, "emptydir"));
+  mkdirSync(join(root, "newempty/deep"), { recursive: true });
+
+  const preview = await harness.call(TOOL, { action: "restore", checkpoint_id: "cp-1", max_chars: 4000 });
+  const outside = "poza punktem (stan nieodtwarzany): wykluczone nazwy 2 (" + join(root, "build") + ", " + join(root, "src/target") + ")";
+  expect(preview.text).toContain("zmienione 1, utworzone 0, usunięte 0, puste katalogi: utworzone 1, usunięte 1");
+  expect(preview.text.split("\n")).toContain(outside);
+  expect(preview.text.split("\n")).toContain("A " + join(root, "emptydir") + "/ (pusty katalog)");
+  expect(preview.text.split("\n")).toContain("D " + join(root, "newempty/deep") + "/ (pusty katalog)");
+  const applied = await harness.call(TOOL, { action: "restore", plan_id: planOf(preview.text), confirm_external: true });
+  expect(applied.text.split("\n")[0]).toBe("przywrócono cp-1: zmienione 1, utworzone 0, usunięte 0, puste katalogi: utworzone 1, usunięte 1 | zgodność plików objętych punktem pełna | " + outside);
+  expect(applied.text).not.toContain("| zgodność pełna");
+  expect(readFileSync(join(root, "src/a.ts"), "utf8")).toBe("a1\n");
+  expect(readFileSync(join(root, "build/gen.ts"), "utf8")).toBe("g2\n");
+  expect(statSync(join(root, "emptydir")).isDirectory()).toBe(true);
+  expect(readdirSync(join(root, "emptydir"))).toEqual([]);
+  expect(existsSync(join(root, "newempty"))).toBe(false);
+
+  expect(await restoreTo("cp-2")).toContain("puste katalogi: utworzone 1, usunięte 1 | zgodność plików objętych punktem pełna");
+  expect(existsSync(join(root, "emptydir"))).toBe(false);
+  expect(readdirSync(join(root, "newempty/deep"))).toEqual([]);
+  expect(readFileSync(join(root, "src/a.ts"), "utf8")).toBe("a2\n");
 });

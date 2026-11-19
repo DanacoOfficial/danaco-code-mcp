@@ -156,10 +156,62 @@ function applyRestore(context: ToolContext, store: CheckpointStore, steps: reado
   return { operations: [cleared, written].flatMap((record) => (record === null ? [] : [record.id])), counts: countSteps(steps) };
 }
 
+/** Zmiany pustych katalogów prowadzące do stanu punktu: brakujące katalogi punktu i puste katalogi powstałe po punkcie. */
+interface DirectoryPlan {
+  create: string[];
+  remove: string[];
+}
+
+const NO_DIRECTORIES: DirectoryPlan = { create: [], remove: [] };
+
+/** Czy katalog istniał w punkcie: był pusty albo zawierał plik lub pusty katalog punktu. */
+function knownDirectory(directory: string, point: Point, target: ReadonlyMap<string, Entry>): boolean {
+  const inside = (path: string): boolean => path === directory || path.startsWith(directory + sep);
+  return (point.empty ?? []).some(inside) || [...target.keys()].some(inside);
+}
+
+/** Punkt starszego zapisu i przywrócenie zawężone filtrem nie zmieniają katalogów. */
+function planDirectories(store: CheckpointStore, point: Point, filter: readonly string[], emptyNow: readonly string[]): DirectoryPlan {
+  if (point.empty === undefined || filter.length > 0) return NO_DIRECTORIES;
+  const target = store.state(point);
+  const create = point.empty.filter((directory) => entryStat(directory)?.isDirectory() !== true);
+  return { create, remove: emptyNow.filter((directory) => !knownDirectory(directory, point, target)) };
+}
+
+/** Usuwa pusty katalog powstały po punkcie i jego puste katalogi nadrzędne, których punkt nie zna. */
+function removeUnknown(directory: string, point: Point, target: ReadonlyMap<string, Entry>): void {
+  const root = rootOf(directory, point.roots);
+  let current = directory;
+  while (root !== null && current !== root && current.startsWith(root + sep) && !knownDirectory(current, point, target)) {
+    try {
+      if (readdirSync(current).length > 0) return;
+      rmdirSync(current);
+    } catch {
+      return;
+    }
+    current = dirname(current);
+  }
+}
+
+/** Odtwarza puste katalogi punktu po przywróceniu plików: tworzy brakujące i usuwa powstałe po punkcie. */
+function applyDirectories(context: ToolContext, store: CheckpointStore, point: Point, plan: DirectoryPlan): void {
+  if (point.empty === undefined) return;
+  const target = store.state(point);
+  for (const directory of plan.remove) {
+    context.guard.check("delete", directory);
+    removeUnknown(directory, point, target);
+  }
+  for (const directory of point.empty) {
+    if (entryStat(directory)?.isDirectory() === true) continue;
+    context.guard.check("write", directory);
+    mkdirSync(directory, { recursive: true });
+  }
+}
+
 /** Kroki przywrócenia punktu względem stanu bieżącego jego korzeni. */
 function restoreSteps(store: CheckpointStore, point: Point, filter: readonly string[]): RestorePlan {
   return planRestore(store.state(point), store.current(point.roots), filter);
 }
 
-export { absolutePaths, planRestore, restoreSteps, countSteps, externalPaths, applyRestore };
-export type { Step, StepKind, Blocked, RestorePlan, RestoreOutcome };
+export { absolutePaths, planRestore, restoreSteps, countSteps, externalPaths, applyRestore, planDirectories, applyDirectories };
+export type { Step, StepKind, Blocked, RestorePlan, RestoreOutcome, DirectoryPlan };
