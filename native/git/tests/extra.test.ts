@@ -72,7 +72,7 @@ test("GitCheckpoint: przywrócenie w dwóch krokach z koszem sesji i punktem pow
   expect(preview.text).toMatch(/^plan-\d+ przywrócenie cp-1: nadpisanie 1, utworzenie 1, usunięcie do kosza 1\nwykonanie: GitCheckpoint action=restore plan_id=plan-\d+\n/);
   expect(readFileSync(join(fixture.repo, "src/a.ts"), "utf8")).toContain("99");
   const done = await fixture.call("GitCheckpoint", { action: "restore", plan_id: planId(preview.text) });
-  expect(done.text).toMatch(/^przywrócono cp-1: nadpisano 1, utworzono 1, do kosza 1 \| stan sprzed: cp-2 \| kosz: /);
+  expect(done.text).toMatch(/^przywrócono cp-1: nadpisano 1, utworzono 1, do kosza 1 \| stan sprzed: cp-2 \| cofnięcie plików: Undo \(op-\d+\) \| kosz: /);
   expect(readFileSync(join(fixture.repo, "src/a.ts"), "utf8")).toBe("export const a = 2;\n");
   expect(readFileSync(join(fixture.repo, "zostaje.txt"), "utf8")).toBe("zostaje\n");
   expect(existsSync(join(fixture.repo, "zbędny.txt"))).toBe(false);
@@ -189,7 +189,7 @@ test("GitStage: odrzucenie zmian roboczych w dwóch krokach z punktem kontrolnym
   expect(preview.text).toContain("+export const a = 2;");
   expect(readFileSync(join(fixture.repo, "src/a.ts"), "utf8")).toContain("2");
   const done = await fixture.call("GitStage", { action: "restore", plan_id: planId(preview.text) });
-  expect(done.text).toBe("odrzucono zmiany robocze: pliki 2 | punkt kontrolny cp-1 | cofnięcie: GitCheckpoint action=restore checkpoint_id=cp-1");
+  expect(done.text).toMatch(/^odrzucono zmiany robocze: pliki 2 \| punkt kontrolny cp-1 \| cofnięcie: Undo \(op-\d+\) albo GitCheckpoint action=restore checkpoint_id=cp-1$/);
   expect(readFileSync(join(fixture.repo, "src/a.ts"), "utf8")).toBe("export const a = 1;\n");
   const long = readFileSync(join(fixture.repo, "long.txt"), "utf8");
   expect(long).toContain("wiersz dwa\n");

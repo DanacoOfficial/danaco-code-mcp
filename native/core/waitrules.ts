@@ -6,7 +6,7 @@ import { ToolError } from "./contract.ts";
 import type { CommandDialect, CommandLine, LoopBlock, Word } from "./cmdline.ts";
 import { analyzeCommand, hasOption, operands, optionValue } from "./invocation.ts";
 import type { AnalysisOptions, CommandAnalysis, Invocation } from "./invocation.ts";
-import { inspectCode } from "./embedded.ts";
+import { foldCode, inspectCode } from "./embedded.ts";
 
 /** Polecenie czekające albo polecenie, którego nazwy programu nie da się ustalić statycznie. */
 interface WaitingFinding {
@@ -19,6 +19,8 @@ interface WaitingFinding {
 interface WaitingOptions extends AnalysisOptions {
   /** Najdłuższy dopuszczalny czas polecenia o znanym limicie (`ping -c`, `flock -w`), w sekundach. */
   maxSeconds?: number;
+  /** System, na którym polecenie zostanie wykonane; od niego zależy znaczenie opcji programów systemowych w dialekcie PowerShell (`ping`). Domyślnie Windows; programy uruchamiające polecenia na tym serwerze podają `unix`. */
+  platform?: "windows" | "unix";
 }
 
 const MAX_SECONDS = 10;
@@ -26,6 +28,7 @@ const MAX_SECONDS = 10;
 interface RuleContext {
   analysis: CommandAnalysis;
   maxSeconds: number;
+  windows: boolean;
 }
 
 type WaitRule = (invocation: Invocation, context: RuleContext) => string | null;
@@ -46,9 +49,9 @@ function numberOption(args: readonly Word[], letter: string): number | undefined
 }
 
 /** Czas polecenia `ping` w sekundach; `null`, gdy polecenie nie ma limitu. */
-function pingSeconds(invocation: Invocation): number | null {
+function pingSeconds(invocation: Invocation, windows: boolean): number | null {
   const args = invocation.args;
-  if (invocation.dialect === "powershell") {
+  if (invocation.dialect === "powershell" && windows) {
     if (hasOption(args, /^[-/]t$/i)) return null;
     return numberOption(args, "n") ?? 4;
   }
@@ -61,7 +64,7 @@ function pingSeconds(invocation: Invocation): number | null {
 }
 
 const pingRule: WaitRule = (invocation, context) => {
-  const seconds = pingSeconds(invocation);
+  const seconds = pingSeconds(invocation, context.windows);
   if (seconds === null) return "ping bez limitu";
   return seconds > context.maxSeconds || Number.isNaN(seconds) ? "ping z limitem ponad " + context.maxSeconds + " s" : null;
 };
@@ -82,35 +85,80 @@ const flockRule: WaitRule = (invocation, context) => {
 const INFINITE_DEVICE = /^\/dev\/(?:zero|urandom|random|full)$/;
 const STREAM_READERS = new Set(["cat", "tac", "od", "xxd", "hexdump", "strings", "wc", "sort", "uniq", "grep", "egrep", "fgrep", "md5sum", "sha1sum", "sha256sum", "sha512sum", "cksum", "base64", "tr", "cut", "sed", "awk", "tee", "pv", "gzip", "bzip2", "xz", "zstd", "cp", "get-content"]);
 
-/** Czy polecenie samo ogranicza ilość czytanych danych. */
-function bounded(invocation: Invocation): boolean {
+/** Granice ilości danych, do których odczyt strumienia bez końca jest oceniany jako ograniczony. */
+const BYTES_MAX = 4 * 1024 ** 3;
+const LINES_MAX = 10_000_000;
+const BLOCKS_MAX = 1_000_000;
+const DUMP_MAX = 10_000_000;
+const SIZE_UNITS: Readonly<Record<string, number>> = { "": 1, c: 1, w: 2, b: 512, k: 1024, m: 1024 ** 2, g: 1024 ** 3, t: 1024 ** 4, p: 1024 ** 5, e: 1024 ** 6 };
+
+/** Ilość zapisana liczbą z opcjonalną jednostką (`4096`, `4K`, `1MB`, `0x100`); `NaN`, gdy zapis jest inny. */
+function sizeOf(text: string | undefined): number {
+  const match = /^(\d+|0x[0-9a-f]+)([cwbkmgtpe]?)(?:i?b)?$/i.exec(text ?? "");
+  return match === null ? Number.NaN : Number(match[1]) * (SIZE_UNITS[(match[2] ?? "").toLowerCase()] ?? 1);
+}
+
+/** Wartość opcji podanej osobno, łącznie z krótką nazwą albo po znaku `=` długiej nazwy; `undefined`, gdy opcji nie ma. */
+function optionText(args: readonly string[], short: string, long: string): string | undefined {
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index] ?? "";
+    if (arg === short || arg === long) return args[index + 1] ?? "";
+    if (arg.startsWith(long + "=")) return arg.slice(long.length + 1);
+    if (!arg.startsWith("--") && arg.startsWith(short)) return arg.slice(short.length);
+  }
+  return undefined;
+}
+
+function headBounded(args: readonly string[], lineless: boolean): boolean {
+  const bytes = optionText(args, "-c", "--bytes");
+  if (bytes !== undefined) return sizeOf(bytes) <= BYTES_MAX;
+  if (lineless) return false;
+  const lines = optionText(args, "-n", "--lines") ?? args.find((arg) => /^-\d+$/.test(arg))?.slice(1) ?? "10";
+  return sizeOf(lines) <= LINES_MAX;
+}
+
+function copyBounded(args: readonly string[]): boolean {
+  const value = (name: string): string | undefined => args.find((arg) => arg.startsWith(name + "="))?.slice(name.length + 1);
+  const count = sizeOf(value("count"));
+  const block = sizeOf(value("bs") ?? value("ibs") ?? "512");
+  return count <= BLOCKS_MAX && count * block <= BYTES_MAX;
+}
+
+/**
+ * Czy polecenie samo ogranicza ilość czytanych danych do wartości, która nie jest nastawą czasu. `lineless`
+ * oznacza źródło bez znaków końca wiersza (`/dev/zero`): ograniczenie liczbą wierszy nigdy się tam nie spełnia.
+ */
+function bounded(invocation: Invocation, lineless = false): boolean {
   const args = texts(invocation);
   const rules: Readonly<Record<string, () => boolean>> = {
-    head: () => true,
-    read: () => true,
-    dd: () => args.some((arg) => arg.startsWith("count=")),
-    od: () => args.some((arg) => /^(?:-N|--read-bytes)/.test(arg)),
-    hexdump: () => args.some((arg) => /^-n/.test(arg)),
-    xxd: () => args.some((arg) => /^-l/.test(arg)),
-    grep: () => args.some((arg) => /^(?:-[a-zA-Z]*[mq]|--max-count|--quiet)/.test(arg)),
-    sed: () => args.some((arg) => /(?:^|[\d;{\s])q\b/.test(arg)),
-    awk: () => args.some((arg) => /\bexit\b/.test(arg)),
+    head: () => headBounded(args, lineless),
+    read: () => (lineless ? sizeOf(optionText(args, "-n", "--") ?? optionText(args, "-N", "--")) <= BLOCKS_MAX : true),
+    dd: () => copyBounded(args),
+    od: () => sizeOf(optionText(args, "-N", "--read-bytes")) <= DUMP_MAX,
+    hexdump: () => sizeOf(optionText(args, "-n", "--length")) <= DUMP_MAX,
+    xxd: () => sizeOf(optionText(args, "-l", "-len")) <= DUMP_MAX,
+    grep: () => !lineless && args.some((arg) => /^(?:-[a-zA-Z]*[mq]|--max-count|--quiet)/.test(arg)),
+    sed: () => !lineless && args.some((arg) => /(?:^|[\d;{\s])q\b/.test(arg)),
+    awk: () => !lineless && args.some((arg) => /\bexit\b/.test(arg)),
   };
   return Object.hasOwn(rules, invocation.program) && rules[invocation.program]?.() === true;
 }
 
 /** Czy dalszy człon tego samego potoku kończy czytanie strumienia. */
-function boundedDownstream(invocation: Invocation, context: RuleContext): boolean {
-  return context.analysis.invocations.some((other) => other.line === invocation.line && other.unit.pipeline === invocation.unit.pipeline && other.unitIndex > invocation.unitIndex && bounded(other));
+function boundedDownstream(invocation: Invocation, context: RuleContext, lineless = false): boolean {
+  return context.analysis.invocations.some((other) => other.line === invocation.line && other.unit.pipeline === invocation.unit.pipeline && other.unitIndex > invocation.unitIndex && bounded(other, lineless));
 }
 
 /** Czytanie urządzenia nieskończonego (`/dev/zero`, `/dev/urandom`) bez ograniczenia ilości danych. */
 const deviceRule: WaitRule = (invocation, context) => {
-  const redirected = invocation.unit.redirects.some((redirect) => redirect.operator === "<" && INFINITE_DEVICE.test(redirect.target?.text ?? ""));
-  const named = STREAM_READERS.has(invocation.program) && texts(invocation).some((arg) => INFINITE_DEVICE.test(arg));
-  const copied = invocation.program === "dd" && texts(invocation).some((arg) => arg.startsWith("if=") && INFINITE_DEVICE.test(arg.slice(3)));
-  if (!redirected && !named && !copied) return null;
-  return bounded(invocation) || boundedDownstream(invocation, context) ? null : "odczyt urządzenia nieskończonego";
+  const redirected = invocation.unit.redirects.find((redirect) => redirect.operator === "<" && INFINITE_DEVICE.test(redirect.target?.text ?? ""))?.target?.text;
+  const reads = STREAM_READERS.has(invocation.program) || invocation.program === "head" || invocation.program === "tail";
+  const named = reads ? texts(invocation).find((arg) => INFINITE_DEVICE.test(arg)) : undefined;
+  const copied = invocation.program === "dd" ? texts(invocation).find((arg) => arg.startsWith("if=") && INFINITE_DEVICE.test(arg.slice(3)))?.slice(3) : undefined;
+  const device = redirected ?? named ?? copied;
+  if (device === undefined) return null;
+  const lineless = /zero|full/.test(device);
+  return bounded(invocation, lineless) || boundedDownstream(invocation, context, lineless) ? null : "odczyt urządzenia nieskończonego bez ograniczenia albo z ograniczeniem będącym nastawą czasu";
 };
 
 const catRule: WaitRule = (invocation) => {
@@ -133,23 +181,60 @@ const fifoRule: WaitRule = (invocation, context) => {
   return used ? "odczyt potoku nazwanego" : null;
 };
 
-const SQL_WAITING = /sleep|\bwaitfor\s+delay\b|\bbenchmark\s*\(|\badvisory_lock\b|\bdbms_lock\b/i;
+const SQL_WAITING = /sleep|\bwaitfor\s+delay\b|\bbenchmark\s*\(|\badvisory_lock\b|\bdbms_lock\b|\b(?:recursive|generate_series|randomblob|zeroblob)\b[^]{0,400}?\d{7,}/i;
 /** Klient bazy danych: zapytanie z opcji albo argumentu wstrzymujące wykonanie po stronie serwera (`pg_sleep`, `SLEEP`, `WAITFOR DELAY`). */
 const sqlRule: WaitRule = (invocation) => (texts(invocation).some((arg) => SQL_WAITING.test(arg)) ? "wstrzymanie w zapytaniu" : null);
 
-const socatRule: WaitRule = (invocation) => (texts(invocation).some((arg) => /LISTEN|ACCEPT|RECVFROM|^(?:PTY|PIPE)\b/i.test(arg)) ? "nasłuch gniazda" : null);
+const socatRule: WaitRule = (invocation) => {
+  if (texts(invocation).some((arg) => /LISTEN|ACCEPT|RECVFROM|^(?:PTY|PIPE)\b/i.test(arg))) return "nasłuch gniazda";
+  return texts(invocation).some((arg) => /\b(?:ignoreeof|fork|forever|retry|interval|readbytes)\b/i.test(arg)) ? "socat z opcją podtrzymania odczytu" : null;
+};
+
+const STOP_SIGNAL = /^-?(?:SIG)?(?:STOP|TSTP|TTIN|TTOU)$|^-(?:19|20|21|22)$/i;
+/** Sygnał wstrzymania procesu (`kill -STOP $$`): polecenie zatrzymuje własny terminal i zadanie nie kończy się. */
+const stopSignalRule: WaitRule = (invocation) => {
+  const words = texts(invocation);
+  const named = words.some((arg, index) => STOP_SIGNAL.test(arg) && (arg.startsWith("-") || /^(?:-s|--signal|-n)$/.test(words[index - 1] ?? "")));
+  return named || words.some((arg) => /^--signal=(?:SIG)?(?:STOP|TSTP|TTIN|TTOU|19|20|21|22)$/i.test(arg)) ? "sygnał wstrzymania procesu" : null;
+};
+
+const SERVER_MODULES = /^(?:http\.server|SimpleHTTPServer|CGIHTTPServer|smtpd|aiosmtpd|pyftpdlib|uvicorn|gunicorn|hypercorn|daphne|jupyter\w*|notebook|tkinter|idlelib|pdb|turtledemo|watchdog\S*|livereload|mkdocs|streamlit|celery|twisted\S*)$/;
+/** Interpreter uruchamiający serwer albo program interaktywny modułem lub opcją (`python3 -m http.server`, `php -S`). */
+const serverRule: WaitRule = (invocation) => {
+  const words = texts(invocation);
+  if (invocation.program === "php") return hasOption(invocation.args, /^-S/) ? "serwer wbudowany php" : null;
+  if (invocation.program === "ruby") return words.includes("-run") && words.some((arg) => /httpd/.test(arg)) ? "serwer wbudowany ruby" : null;
+  const module = words[words.indexOf("-m") + 1] ?? "";
+  if (/^(?:flask|django)$/.test(module)) return words.some((arg) => /^(?:run|runserver)$/.test(arg)) ? "serwer z modułu " + module : null;
+  return words.includes("-m") && SERVER_MODULES.test(module) ? "serwer albo program interaktywny z modułu " + module : null;
+};
+
+/** Program z opcją ograniczenia przepustowości: wartość opcji staje się nastawą czasu trwania. */
+const throttle = (pattern: RegExp): WaitRule => (invocation) => (hasOption(invocation.args, pattern) ? invocation.program + " z ograniczeniem przepustowości" : null);
+
+/** `seq` o liczbie wierszy, której wypisanie trwa jak wstrzymanie; `true`, gdy liczba przekracza granicę. */
+const seqHuge = (invocation: Invocation): boolean => {
+  const values = operands(invocation.args, /^(?:-[fsw]|--format|--separator)$/).map((word) => Number(word.text));
+  const [first = 1, second, third] = values;
+  const turns = third !== undefined ? ((third - first) / (second || 1)) : second !== undefined ? second - first : first;
+  return Math.abs(turns) > LINES_MAX * 10 || Number.isNaN(turns);
+};
 const opensslRule: WaitRule = (invocation) => (/^(?:s_server|s_time|ocsp|dtls1?_server)$/.test(texts(invocation)[0] ?? "") && (texts(invocation)[0] !== "ocsp" || hasOption(invocation.args, /^-port$/)) ? "nasłuch gniazda" : null);
 
 /** Programy, których argumenty są treścią do wypisania albo wzorcem wyszukiwania, a nie poleceniem. */
 const TEXT_PROGRAMS = new Set(["echo", "printf", "grep", "egrep", "fgrep", "rg", "ag", "ack", "write-output", "write-host", "select-string", "sleep", "usleep", "snooze", "start-sleep", "timeout"]);
 const HIDDEN_WAIT = /(?:^|[\s;|&!(){}=:,/])(?:sleep|usleep|snooze|start-sleep)\s+(?:-\w+\s+)*[\d.$]/i;
 
+/** Wywołanie funkcji wstrzymującej w argumentach programu, który sam wykonuje kod (`gdb -ex 'python …'`). */
+const HIDDEN_CALL = /(?:sleep|usleep|snooze)\)?\s*\(\s*[\d.$]/i;
+const CODE_RUNNERS = new Set(["gdb", "lldb"]);
+
 /** Polecenie wstrzymujące przekazane innemu programowi w argumentach (`docker run obraz sleep 4`, `sed '1e sleep 4'`). */
 const hiddenRule: WaitRule = (invocation) => {
   if (TEXT_PROGRAMS.has(invocation.program.toLowerCase()) || invocation.program === "") return null;
   if (invocation.program === "git" && !texts(invocation).some((arg) => /^(?:-c|config|alias\.)/.test(arg))) return null;
-  const joined = texts(invocation).join(" ").replace(/["'`\\]/g, "");
-  return HIDDEN_WAIT.test(joined) ? "polecenie wstrzymujące w argumentach programu " + invocation.program : null;
+  const joined = foldCode(texts(invocation).join(" ")).replace(/\\/g, "");
+  return HIDDEN_WAIT.test(joined) || (CODE_RUNNERS.has(invocation.program) && HIDDEN_CALL.test(joined)) ? "polecenie wstrzymujące w argumentach programu " + invocation.program : null;
 };
 
 /** Ustalenie w kodzie wbudowanym interpretera: wstrzymanie, pętla zajęta albo treść wyliczana. */
@@ -163,7 +248,7 @@ const LIMIT_OPTIONS: Readonly<Record<string, RegExp>> = {
   curl: /^(?:-m|--max-time|--connect-timeout|--retry-delay|--retry-max-time|--expect100-timeout|--keepalive-time)$/,
   wget: /^(?:-T|-w|--timeout|--wait|--waitretry|--connect-timeout|--read-timeout|--dns-timeout)$/,
   nc: /^(?:-w|-q|-i)$/, ncat: /^(?:-w|-i|--wait|--idle-timeout|--delay|-d)$/, netcat: /^(?:-w|-q|-i)$/,
-  telnet: /^-w$/, nmap: /^--(?:host-timeout|scan-delay)$/, dig: /^\+(?:time|timeout)$/, nslookup: /^-timeout$/,
+  telnet: /^-w$/, socat: /^-T$/, nmap: /^--(?:host-timeout|scan-delay)$/, dig: /^\+(?:time|timeout)$/, nslookup: /^-timeout$/,
 };
 const CONNECT_TIMEOUT = /^(?:-o)?(?:ConnectTimeout|ServerAliveInterval)[= ]([\d.]+)$/i;
 
@@ -195,10 +280,127 @@ function limitValuesOf(invocation: Invocation): number[] {
   return option === undefined ? [] : limitValues(invocation.args, option);
 }
 
-/** Najdłuższy czas oczekiwania wynikający z opcji limitu programu sieciowego; `0`, gdy program nie ma znanego limitu. */
-function limitSeconds(invocation: Invocation): number {
-  if (invocation.program === "ping" || invocation.program === "ping6") return invocation.dialect === "powershell" ? 0 : (pingSeconds(invocation) ?? 0);
-  return limitValuesOf(invocation).reduce((longest, value) => Math.max(longest, Number.isNaN(value) ? Number.POSITIVE_INFINITY : value), 0);
+const UNIT_SECONDS: Readonly<Record<string, number>> = { "": 1, s: 1, m: 60, h: 3600, d: 86_400 };
+
+/** Czas zapisany liczbą z opcjonalną jednostką (`4`, `90s`, `2m`); `NaN`, gdy zapis jest inny. */
+function durationOf(text: string | undefined): number {
+  const match = /^(\d+(?:\.\d+)?)([smhd]?)$/.exec(text ?? "");
+  return match === null ? Number.NaN : Number(match[1]) * (UNIT_SECONDS[match[2] ?? ""] ?? 1);
+}
+
+const unlimited = (value: number): number => (Number.isNaN(value) ? Number.POSITIVE_INFINITY : value);
+
+/** Limit nadany poleceniu przez poprzedzający program `timeout N`; `undefined`, gdy polecenie nie jest nim objęte. */
+function wrappedLimit(invocation: Invocation, context: RuleContext): number | undefined {
+  if (!invocation.via.includes("timeout")) return undefined;
+  const all = context.analysis.invocations;
+  const wrapper = all.slice(0, all.indexOf(invocation)).reverse().find((other) => other.program === "timeout");
+  const seconds = durationOf(operands(wrapper?.args ?? [], /^(?:-[sk]|--signal|--kill-after)$/)[0]?.text);
+  return Number.isNaN(seconds) || seconds === 0 ? undefined : seconds;
+}
+
+/** Czas trwania polecenia w sekundach wynikający z jego argumentów: `0` bez oczekiwania, nieskończoność bez limitu. */
+type LimitRule = (invocation: Invocation, context: RuleContext) => number;
+
+const INFORMATIVE = /^(?:-V|--version|-h|--help|--manual|-G|-Q)$/;
+
+/** Program sieciowy: najdłuższa wartość opcji limitu; bez opcji limit programu `timeout`, a bez niego brak limitu. */
+const networkLimit: LimitRule = (invocation, context) => {
+  if (hasOption(invocation.args, INFORMATIVE)) return 0;
+  const values = limitValuesOf(invocation);
+  if (values.length > 0) return values.reduce((longest, value) => Math.max(longest, unlimited(value)), 0);
+  return wrappedLimit(invocation, context) ?? Number.POSITIVE_INFINITY;
+};
+
+/** Program z opcjonalnym limitem (`dig +time`): oceniana jest tylko podana wartość. */
+const optionalLimit: LimitRule = (invocation) => limitValuesOf(invocation).reduce((longest, value) => Math.max(longest, unlimited(value)), 0);
+
+const curlLimit: LimitRule = (invocation, context) => {
+  const words = texts(invocation);
+  const local = words.some((arg) => /^file:\/\//.test(arg)) && !words.some((arg) => /^(?:https?|s?ftps?|scp|wss?|telnet|dict|gopher):/i.test(arg));
+  return local ? 0 : networkLimit(invocation, context);
+};
+
+const copyLimit: LimitRule = (invocation, context) => (operands(invocation.args).some((word) => /^[^/]+:/.test(word.text)) ? networkLimit(invocation, context) : 0);
+
+const socatLimit: LimitRule = (invocation, context) => (texts(invocation).some((arg) => /^(?:TCP|UDP|SSL|OPENSSL|SCTP)[46]?(?:-CONNECT)?:/i.test(arg)) ? networkLimit(invocation, context) : 0);
+
+const opensslLimit: LimitRule = (invocation, context) => {
+  const sub = texts(invocation)[0] ?? "";
+  if (sub === "speed") return unlimited(Number(optionValue(invocation.args, /^-seconds$/)?.text ?? 3)) * 6;
+  return sub === "s_client" ? (wrappedLimit(invocation, context) ?? Number.POSITIVE_INFINITY) : 0;
+};
+
+/** Liczba z opcji jednoliterowej podanej osobno, łącznie albo w grupie liter (`-n 5`, `-n5`, `-bn5`). */
+function lettered(args: readonly Word[], letter: string): number | undefined {
+  const pattern = new RegExp("^-[a-zA-Z]*" + letter + "([\\d.]*)$");
+  for (let index = 0; index < args.length; index += 1) {
+    const match = pattern.exec(args[index]?.text ?? "");
+    if (match !== null) return Number(match[1] !== "" ? match[1] : (args[index + 1]?.text ?? Number.NaN));
+  }
+  return undefined;
+}
+
+/** Program raportujący okresowo (`vmstat okres liczba`): czas to okres razy liczba raportów po pierwszym. */
+const periodic = (valued?: RegExp): LimitRule => (invocation) => {
+  const values = operands(invocation.args, valued).map((word) => word.text).filter((text) => /^\d+(?:\.\d+)?$/.test(text)).map(Number);
+  if (values.length < 2) return values.length === 0 ? 0 : Number.POSITIVE_INFINITY;
+  const [interval = 0, count = 0] = values.slice(-2);
+  return interval * Math.max(0, count - 1);
+};
+
+const seqLimit: LimitRule = (invocation, context) => (seqHuge(invocation) ? (wrappedLimit(invocation, context) ?? Number.POSITIVE_INFINITY) : 0);
+
+/** `top` bez trybu wsadowego ocenia strażnica poleceń interaktywnych; w trybie wsadowym czas wyznacza liczba odświeżeń. */
+const topLimit: LimitRule = (invocation) => {
+  const turns = lettered(invocation.args, "n");
+  if (!hasOption(invocation.args, /^-[a-zA-Z]*b/)) return 0;
+  return turns === undefined ? Number.POSITIVE_INFINITY : unlimited((lettered(invocation.args, "d") ?? 3) * Math.max(0, turns - 1));
+};
+
+const freeLimit: LimitRule = (invocation) => {
+  const period = lettered(invocation.args, "s");
+  if (period === undefined) return 0;
+  const count = lettered(invocation.args, "c");
+  return count === undefined ? Number.POSITIVE_INFINITY : unlimited(period * Math.max(0, count - 1));
+};
+
+const stressLimit: LimitRule = (invocation) => (hasOption(invocation.args, INFORMATIVE) ? 0 : unlimited(durationOf(optionValue(invocation.args, /^(?:-t|--timeout)$/)?.text)));
+const mediaLimit: LimitRule = (invocation) => (hasOption(invocation.args, /^-(?:re|readrate|stream_loop)$/) ? unlimited(durationOf(optionValue(invocation.args, /^-t$/)?.text)) : 0);
+const requestLimit: LimitRule = (invocation) => unlimited(Number(optionValue(invocation.args, /^-(?:TimeoutSec|ConnectionTimeoutSeconds|OperationTimeoutSeconds)$/i)?.text ?? Number.NaN));
+
+const LIMIT_RULES = new Map<string, LimitRule>(
+  Object.entries({
+    curl: curlLimit, wget: networkLimit, nc: networkLimit, ncat: networkLimit, netcat: networkLimit, telnet: networkLimit,
+    ssh: networkLimit, scp: copyLimit, sftp: networkLimit, socat: socatLimit, openssl: opensslLimit,
+    nmap: optionalLimit, dig: optionalLimit, nslookup: optionalLimit,
+    vmstat: periodic(/^-[Sp]$/), iostat: periodic(/^-[pgjo]$/), mpstat: periodic(/^-[PNo]$/), pidstat: periodic(/^-[pCGTUe]$/), sar: periodic(/^-[efosinPIjm]$/),
+    dstat: periodic(), nfsiostat: periodic(), cifsiostat: periodic(), tapestat: periodic(),
+    top: topLimit, free: freeLimit, seq: seqLimit, stress: stressLimit, "stress-ng": stressLimit, ffmpeg: mediaLimit, ffplay: mediaLimit,
+    "invoke-webrequest": requestLimit, "invoke-restmethod": requestLimit,
+  }),
+);
+
+/** Sposób nadania limitu podawany w odrzuceniu polecenia bez limitu. */
+const LIMIT_HINTS: Readonly<Record<string, string>> = {
+  curl: "--max-time N", wget: "--timeout=N", nc: "-w N", ncat: "-w N", netcat: "-w N", ssh: "-o ConnectTimeout=N", scp: "-o ConnectTimeout=N", sftp: "-o ConnectTimeout=N",
+  seq: "mniejsza liczba wierszy albo timeout N seq", "invoke-webrequest": "-TimeoutSec N", "invoke-restmethod": "-TimeoutSec N", stress: "-t N", "stress-ng": "-t N", top: "-b -n N", free: "-c N", ffmpeg: "-t N",
+  vmstat: "okres i liczba raportów", iostat: "okres i liczba raportów", mpstat: "okres i liczba raportów", pidstat: "okres i liczba raportów", sar: "okres i liczba raportów",
+};
+
+const SOCKET_DEVICE = /^\/dev\/(?:tcp|udp)\//;
+
+/** Czas oczekiwania wynikający z argumentów polecenia; `0`, gdy polecenie nie czeka, nieskończoność, gdy nie ma limitu. */
+function limitSeconds(invocation: Invocation, context: RuleContext): number {
+  if (invocation.program === "ping" || invocation.program === "ping6") return invocation.dialect === "powershell" && context.windows ? 0 : (pingSeconds(invocation, context.windows) ?? 0);
+  if (invocation.unit.redirects.some((redirect) => SOCKET_DEVICE.test(redirect.target?.text ?? ""))) return wrappedLimit(invocation, context) ?? Number.POSITIVE_INFINITY;
+  const rule = LIMIT_RULES.get(invocation.program) ?? (CMDLET_NAME.test(invocation.program) ? LIMIT_RULES.get(invocation.program.toLowerCase()) : undefined);
+  return rule === undefined ? 0 : rule(invocation, context);
+}
+
+function unlimitedName(invocation: Invocation, maxSeconds: number): string {
+  const hint = LIMIT_HINTS[invocation.program.toLowerCase()] ?? "timeout N polecenie";
+  return (invocation.program === "" ? "połączenie" : invocation.program) + " bez limitu czasu (wymagany limit do " + maxSeconds + " s: " + hint + ")";
 }
 
 /** Krotność wykonania polecenia w pętli: liczba słów listy `for` znanej dosłownie, w pozostałych pętlach bez ograniczenia. */
@@ -213,12 +415,14 @@ function repeats(invocation: Invocation): number {
 }
 
 /** Łączny czas poleceń o znanym limicie: łańcuch krótkich oczekiwań jest oceniany jak jedno długie. */
-function limitFinding(analysis: CommandAnalysis, maxSeconds: number): WaitingFinding | null {
+function limitFinding(context: RuleContext): WaitingFinding | null {
+  const { analysis, maxSeconds } = context;
   let total = 0;
   let last: Invocation | null = null;
   for (const invocation of analysis.invocations) {
-    const seconds = limitSeconds(invocation);
-    if (seconds <= 0) continue;
+    const seconds = limitSeconds(invocation, context);
+    if (!(seconds > 0)) continue;
+    if (seconds === Number.POSITIVE_INFINITY) return { kind: "waiting", name: unlimitedName(invocation, maxSeconds), fragment: invocation.fragment };
     total += seconds * repeats(invocation);
     last = invocation;
   }
@@ -246,6 +450,11 @@ const option = (pattern: RegExp, name: string): WaitRule => (invocation) => (has
 const WAIT_RULES = new Map<string, WaitRule>(
   Object.entries({
     sleep: always, usleep: always, snooze: always, wait: always, watch: always, inotifywait: always, fswatch: always, entr: always, pause: always,
+    suspend: always, trickle: always, nodemon: always, "http-server": always, "live-server": always, "browser-sync": always,
+    kill: stopSignalRule, pkill: stopSignalRule, killall: stopSignalRule, skill: stopSignalRule,
+    python: serverRule, php: serverRule, ruby: serverRule,
+    pv: throttle(/^(?:-[a-zA-Z]*L|--rate-limit)/), rsync: throttle(/^--bwlimit/), curl: throttle(/^--limit-rate/), wget: throttle(/^--limit-rate/), scp: throttle(/^-l$/),
+
     "start-sleep": always, "wait-process": always, "wait-job": always, "wait-event": always, "wait-debugger": always,
     tail: option(FOLLOW, "tail -f"),
     read: option(/^-[a-zA-Z]*t/, "read -t"),
@@ -351,16 +560,27 @@ const POWER_EXPRESSIONS: ReadonlyArray<{ pattern: RegExp; name: string }> = [
   { pattern: /\[(?:System\.)?Threading\.Thread\]::Sleep|\[(?:System\.)?Threading\.Tasks\.Task\]::Delay/i, name: "wstrzymanie wykonania" },
   { pattern: /::\s*(?:Sleep|Delay|SpinUntil|SpinWait|SpinOnce|Wait(?:All|Any|One)?|Yield)\b|\.(?:Join|Wait|WaitAll|WaitAny|WaitForInputIdle|WaitForConnection|WaitForPendingFinalizers|Sleep|GetResult|GetAwaiter)\s*\(|\bThreading\.|\b(?:SpinWait|ManualResetEvent\w*|AutoResetEvent|CountdownEvent|Semaphore\w*|Mutex|Timers\.Timer)\b/i, name: "wstrzymanie wykonania" },
   { pattern: /::\s*[($]|\.\s*\(\s*[^)]|\.\s*\$\w+\s*\(|\[type\]\s*[($\s]|-as\s+\[type\]|\bType\]::GetType\b|\bAdd-Type\b|\bReflection\.|\.(?:GetMethod|InvokeMember|GetType\s*\(\s*\)\s*\.\s*GetMethod)\b/i, name: "typ albo metoda wybierane nazwą wyliczaną" },
-  { pattern: /\bwhile\s*\(\s*(?:\$true|-?\d+|-not\s+\$false|!\s*\$false|-?\d+\s*-(?:eq|ne|lt|gt|le|ge)\s*-?\d+)\s*\)|\bfor\s*\([^;()]*;\s*;|\bfor\s*\([^;]*;[^;]*;\s*\)|\buntil\s*\(\s*(?:\$false|0)\s*\)/i, name: "pętla bez końca" },
+  { pattern: /\bwhile\s*\(\s*(?:\$true|-?\d+|-not\s+\$false|!\s*\$false|-?\d+\s*-(?:eq|ne|lt|gt|le|ge)\s*-?\d+)\s*\)|\bfor\s*\([^;()]{0,300};\s*;|\bfor\s*\([^;]{0,300};[^;]{0,300};\s*\)|\buntil\s*\(\s*(?:\$false|0)\s*\)/i, name: "pętla bez końca" },
   { pattern: /\b(?:while|for|foreach|until)\s*\((?:[^(){}]|\([^(){}]*\))*\)\s*\{\s*\}|(?:%|\bforeach(?:-object)?)\s*\{\s*\}|\bdo\s*\{\s*\}/i, name: "pętla zajęta bez polecenia w treści" },
-  { pattern: /\b(?:while|until|for|do)\b[^]*(?:\bDateTime\w*\]|\bGet-Date\b|\bStopwatch\b|\bTickCount\w*|\.Elapsed\w*|\.HasExited\b|\.IsCompleted\b|\.IsAlive\b|\.Responding\b|\bGet-Uptime\b)/i, name: "pętla zajęta z warunkiem czasu albo stanu procesu" },
+  { pattern: /\bBlockingCollection\b|\.(?:Try)?Take\s*\(|\.Connect(?:Async)?\s*\(|\b(?:WebClient|HttpClient|TcpClient|ClientWebSocket)\b/i, name: "odczyt blokujący albo połączenie bez limitu czasu" },
   { pattern: /\d\s*\.\.\s*\d{7,}|\d{7,}\s*\.\.\s*\d/, name: "pętla o bardzo dużej liczbie obrotów" },
   { pattern: /\b(?:Tcp|Http)Listener\b|\bUdpClient\b|\bNamedPipeServerStream\b|\.(?:Accept\w*|Receive\w*|GetContext|BeginGetContext|Listen)\s*\(|\[(?:System\.)?Console\]::(?:Read|In\b)/i, name: "nasłuch albo odczyt blokujący" },
-  { pattern: /\b(?:while|until)\s*\([^)]*(?:Test-Path|Get-Process|Test-Connection|Test-NetConnection|Invoke-WebRequest|Get-[J]ob)\b/i, name: "pętla odpytująca" },
+  { pattern: /\b(?:while|until)\s*\([^)]{0,400}?(?:Test-Path|Get-Process|Test-Connection|Test-NetConnection|Invoke-WebRequest|Get-[J]ob)\b/i, name: "pętla odpytująca" },
 ];
 
 /** Polecenie wstrzymujące podane w napisach wyrażenia PowerShell (`[Diagnostics.Process]::Start('/bin/sleep','4')`). */
 const POWER_HIDDEN = /(?:^|[\s;|&!(){}=:,/])(?:sleep|usleep|snooze|start-sleep|timeout)(?:\.exe)?\s+(?:[-/]\w+\s+)*[\d.$]/i;
+
+const POWER_LOOP = /\b(?:while|until|for|do)\b/i;
+const POWER_CLOCK = /\bDateTime\w*\]|\bGet-Date\b|\bStopwatch\b|\bTickCount\w*|\.Elapsed\w*|\.HasExited\b|\.IsCompleted\b|\.IsAlive\b|\.Responding\b|\bGet-Uptime\b/i;
+
+/** Pętla PowerShell, po której słowie pojawia się odczyt zegara albo stanu procesu; dwa przejścia liniowe zamiast jednego wzorca z nawrotami. */
+function powerClockLoop(masked: string): string | null {
+  const loop = POWER_LOOP.exec(masked);
+  if (loop === null) return null;
+  const clock = POWER_CLOCK.exec(masked.slice(loop.index));
+  return clock === null ? null : (loop[0] + " … " + clock[0]).slice(0, 120);
+}
 
 function lineFindings(line: CommandLine, analysis: CommandAnalysis, findings: WaitingFinding[]): void {
   for (const loop of line.loops) {
@@ -372,13 +592,15 @@ function lineFindings(line: CommandLine, analysis: CommandAnalysis, findings: Wa
     const match = rule.pattern.exec(line.masked);
     if (match !== null) findings.push({ kind: "waiting", name: rule.name, fragment: match[0].slice(0, 120) });
   }
+  const clocked = powerClockLoop(line.masked);
+  if (clocked !== null) findings.push({ kind: "waiting", name: "pętla zajęta z warunkiem czasu albo stanu procesu", fragment: clocked });
   const hidden = POWER_HIDDEN.exec(line.source.replace(/(^|\s)#[^\n]*/g, "$1").replace(/["'`]/g, "").replace(/\s*,\s*/g, " "));
   if (hidden !== null && !/^\s*(?:Write-(?:Output|Host)|echo|Select-String)\b/i.test(line.source)) findings.push({ kind: "waiting", name: "polecenie wstrzymujące w wyrażeniu", fragment: hidden[0].trim() });
 }
 
 /** Ustalenia na gotowym rozbiorze polecenia (wspólnym z `inspectAnalysis`). */
-function waitingOf(analysis: CommandAnalysis, maxSeconds: number = MAX_SECONDS): WaitingFinding[] {
-  const context: RuleContext = { analysis, maxSeconds };
+function waitingOf(analysis: CommandAnalysis, maxSeconds: number = MAX_SECONDS, platform?: WaitingOptions["platform"]): WaitingFinding[] {
+  const context: RuleContext = { analysis, maxSeconds, windows: platform !== "unix" };
   const findings: WaitingFinding[] = [];
   for (const invocation of analysis.invocations) {
     const name = invocationFinding(invocation, context);
@@ -390,7 +612,7 @@ function waitingOf(analysis: CommandAnalysis, maxSeconds: number = MAX_SECONDS):
     const name = hiddenRule(invocation, context);
     if (name !== null) findings.push({ kind: "waiting", name, fragment: invocation.fragment });
   }
-  const limit = findings.length === 0 ? limitFinding(analysis, maxSeconds) : null;
+  const limit = findings.length === 0 ? limitFinding(context) : null;
   if (limit !== null) findings.push(limit);
   for (const line of analysis.lines) lineFindings(line, analysis, findings);
   for (const item of analysis.unresolved) findings.push({ kind: "unresolved", name: item.reason, fragment: item.fragment });
@@ -399,7 +621,7 @@ function waitingOf(analysis: CommandAnalysis, maxSeconds: number = MAX_SECONDS):
 
 /** Wykrywa polecenia czekające i polecenia o nazwie programu nieustalonej statycznie na podstawie rozbioru składni. */
 function inspectWaiting(command: string, dialect: CommandDialect = "bash", options: WaitingOptions = {}): WaitingFinding[] {
-  return waitingOf(analyzeCommand(command, dialect, options), options.maxSeconds ?? MAX_SECONDS);
+  return waitingOf(analyzeCommand(command, dialect, options), options.maxSeconds ?? MAX_SECONDS, options.platform);
 }
 
 /** Odrzuca polecenie czekające (`ERR waiting_command`) albo o nazwie programu nieustalonej statycznie (`ERR unresolved_program`). */

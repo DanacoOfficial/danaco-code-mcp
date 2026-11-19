@@ -9,6 +9,9 @@ import { POWER_EXPRESSIONS, ToolError, foldCode, plainCommand, rejectOperatorCon
 import type { EnvSource, GuardRules, PathGuard } from "../core/index.ts";
 import { OVERWRITE_THRESHOLD, commandAlarm, inspectCommand, planOverwrites } from "../safety/index.ts";
 import type { CommandDialect, CommandEffect, CommandHit } from "../safety/index.ts";
+import { expansions } from "./carried.ts";
+import type { Carried } from "./carried.ts";
+import { NameMatcher, protectedInTree, protectedMatch, protectedToken } from "./reach.ts";
 import type { DestructivePolicy } from "./settings.ts";
 
 /** Człon polecenia: słowa bez cudzysłowów oraz informacja, czy wejście pochodzi z potoku albo przekierowania. */
@@ -124,10 +127,10 @@ function withoutQuoted(command: string): string {
 }
 
 const POWERSHELL_WAITING: ReadonlyArray<{ pattern: RegExp; name: string }> = [
-  { pattern: /\bWait-[A-Za-z]+\b|\bReceive-[J]ob\b[^|;\n]*\s-Wait\b|\bGet-Content\b[^|;\n]*\s-Wait\b|\bStart-Process\b[^|;\n]*\s-Wait\b|\.WaitForExit\s*\(|\bReadKey\s*\(/i, name: "polecenie oczekujące" },
+  { pattern: /\bWait-[A-Za-z]+\b|\bReceive-[J]ob\b[^|;\n]{0,400}?\s-Wait\b|\bGet-Content\b[^|;\n]{0,400}?\s-Wait\b|\bStart-Process\b[^|;\n]{0,400}?\s-Wait\b|\.WaitForExit\s*\(|\bReadKey\s*\(/i, name: "polecenie oczekujące" },
   { pattern: /\[(?:System\.)?Threading\.Thread\]::Sleep|\[(?:System\.)?Threading\.Tasks\.Task\]::Delay|\btimeout\s+\/t\b/i, name: "wstrzymanie wykonania" },
   { pattern: /\bwhile\s*\(\s*(?:\$true|1)\s*\)|\bfor\s*\(\s*;\s*;\s*\)/i, name: "pętla bez końca" },
-  { pattern: /\b(?:while|until)\s*\([^)]*(?:Test-Path|Get-Process|Test-Connection|Test-NetConnection|Invoke-WebRequest|Get-[J]ob)\b/i, name: "pętla odpytująca" },
+  { pattern: /\b(?:while|until)\s*\([^)]{0,400}?(?:Test-Path|Get-Process|Test-Connection|Test-NetConnection|Invoke-WebRequest|Get-[J]ob)\b/i, name: "pętla odpytująca" },
 ];
 
 function waitingError(name: string): ToolError {
@@ -138,6 +141,7 @@ function waitingError(name: string): ToolError {
 interface AnalyzerOptions {
   env?: EnvSource;
   stdin?: string | boolean;
+  gitAliases?: Readonly<Record<string, string>>;
 }
 
 /** Kontrola polecenia czekającego: zgłasza `ToolError`, gdy polecenia nie wolno uruchomić. */
@@ -154,7 +158,7 @@ function powershellWaiting(command: string, dialect: CommandDialect): void {
  * Kontrole poleceń czekających w kolejności wykonania: analizator składniowy rdzenia (wspólny dla wszystkich
  * programów uruchamiających polecenia) i wzorce PowerShell.
  */
-const WAITING_CHECKS: WaitingCheck[] = [(command, dialect, options) => rejectWaitingCommand(command, dialect, options), powershellWaiting];
+const WAITING_CHECKS: WaitingCheck[] = [(command, dialect, options) => rejectWaitingCommand(command, dialect, { ...options, platform: process.platform === "win32" ? "windows" : "unix" }), powershellWaiting];
 
 /** Analizator skutków polecenia warstwy safety; opcje trafiają do wersji, która je przyjmuje. */
 const inspectEffects: (command: string, dialect: CommandDialect, options: AnalyzerOptions) => ReturnType<typeof inspectCommand> = inspectCommand;
@@ -211,6 +215,8 @@ interface GuardRequest {
   /** Katalog sesji: razem z katalogiem bieżącym nigdy nie jest zwolniony ze strażnicy, także wewnątrz katalogu roboczego. */
   sessionDir: string;
   paths: PathGuard;
+  /** Zmienne, aliasy i funkcje zapisane w trwałej sesji przez wcześniejsze wywołania. */
+  carried?: Carried;
 }
 
 interface GuardVerdict {
@@ -350,15 +356,69 @@ const OVERWRITE_MANY = "overwrite-many";
  */
 function overwrittenFiles(request: GuardRequest, directories: Directories): { files: string[]; hits: CommandHit[] } {
   const files = new Set<string>();
+  const replaced = new Set<string>();
+  const unknown = new Set<string>();
+  const env = withAssigned(request.command, request.env);
   for (const cwd of directories.list) {
     if (!isDirectory(cwd)) continue;
-    const plan = planOverwrites(request.command, request.dialect, { cwd, env: request.env, stdin: request.stdin ?? request.hasStdin });
+    const plan = planOverwrites(request.command, request.dialect, { cwd, env, stdin: request.stdin ?? request.hasStdin });
     for (const path of [...plan.existing, ...plan.directories.filter((entry) => !isDirectory(entry) && existsSync(entry))]) if (!inScratch(path, request)) files.add(path);
+    for (const path of [...plan.replaced, ...plan.directories.filter((entry) => !isDirectory(entry) && existsSync(entry))]) if (!inScratch(path, request)) replaced.add(path);
+    for (const note of plan.unknown) unknown.add(note);
   }
   for (const path of files) request.paths.check("write", path);
-  const many = files.size > OVERWRITE_THRESHOLD;
-  const hit: CommandHit = { id: OVERWRITE_MANY, effect: "overwrite", mass: true, description: "nadpisanie albo usunięcie " + String(files.size) + " plików poleceniem", fragment: request.command.trim(), targets: [] };
-  return { files: [...files], hits: many ? [hit] : [] };
+  return { files: [...files], hits: overwriteHits(request, files.size, [...replaced], [...unknown]) };
+}
+
+/** Identyfikatory potwierdzenia: nadpisanie istniejących plików oraz polecenie nadpisujące o celu nieustalonym statycznie. */
+const OVERWRITE_EXISTING = "overwrite-existing";
+const OVERWRITE_UNDETERMINED = "overwrite-undetermined";
+
+/** Ścieżka w zapisie względem katalogu wywołania, gdy leży w jego wnętrzu. */
+function shown(path: string, cwd: string): string {
+  const base = resolve(cwd);
+  return path !== base && isWithin(path, base) ? path.slice(base.length + 1) : path;
+}
+
+/** Trafienia wstrzymujące polecenie nadpisujące do potwierdzenia: alarm poprzedza zapis tak samo jak przy przekierowaniu `>`. */
+function overwriteHits(request: GuardRequest, count: number, replaced: string[], unknown: string[]): CommandHit[] {
+  const fragment = request.command.trim();
+  const hits: CommandHit[] = [];
+  if (count > OVERWRITE_THRESHOLD) hits.push({ id: OVERWRITE_MANY, effect: "overwrite", mass: true, description: "nadpisanie albo usunięcie " + String(count) + " plików poleceniem", fragment, targets: [] });
+  else if (replaced.length > 0) hits.push({ id: OVERWRITE_EXISTING, effect: "overwrite", mass: false, description: "nadpisanie albo usunięcie istniejącego pliku poleceniem", fragment, targets: replaced.map((path) => shown(path, request.cwd)) });
+  if (unknown.length > 0) hits.push({ id: OVERWRITE_UNDETERMINED, effect: "overwrite", mass: true, description: "polecenie nadpisujące o celu nieustalonym statycznie (" + unknown.slice(0, 3).join("; ") + ")", fragment, targets: [] });
+  return hits;
+}
+
+const INLINE_HITS = new Set(["inline-write", "inline-delete"]);
+const QUOTED_NAME = /"([^"\\\n\s*?$`]{1,200})"|'([^'\\\n\s*?$`]{1,200})'/g;
+const LITERALS_MAX = 500;
+const INLINE_TARGETS_MAX = 20;
+
+/** Istniejące pliki nazwane napisami w kodzie wbudowanym: cele zapisu z kodu trafiają do alarmu i do migawki. */
+function literalFiles(request: GuardRequest, directories: Directories): string[] {
+  const found = new Set<string>();
+  let seen = 0;
+  for (const match of (request.command + "\n" + (request.stdin ?? "")).matchAll(QUOTED_NAME)) {
+    seen += 1;
+    if (seen > LITERALS_MAX || found.size >= INLINE_TARGETS_MAX) break;
+    const name = match[1] ?? match[2] ?? "";
+    if (directories.list.some((directory) => existsSync(resolve(directory, name)) && !isDirectory(resolve(directory, name)))) found.add(name);
+  }
+  return [...found];
+}
+
+/** Aliasy git z konfiguracji repozytoriów katalogów bieżących; odczyt tylko dla polecenia używającego programu git. */
+function gitAliases(command: string, directories: Directories): Record<string, string> {
+  const aliases: Record<string, string> = {};
+  if (!/\bgit\b/.test(command)) return aliases;
+  for (const directory of directories.list) {
+    for (const line of gitOutput(directory, ["config", "--get-regexp", "^alias\\."]).split("\n")) {
+      const match = /^alias\.(\S+)\s+([^]*)$/.exec(line);
+      if (match !== null && !Object.hasOwn(aliases, match[1] ?? "")) aliases[match[1] ?? ""] = match[2] ?? "";
+    }
+  }
+  return aliases;
 }
 
 const DISCARD_FILES_MAX = 2000;
@@ -368,7 +428,8 @@ const DISCARD_FILES_MAX = 2000;
  * drzewa roboczego każdego możliwego katalogu bieżącego. Trafiają do migawki cofanej przez Undo.
  */
 function discarded(hit: CommandHit, directories: Directories): string[] {
-  if (hit.effect !== "discard") return [];
+  const blind = hit.effect === "overwrite" && hit.targets.length === 0;
+  if (hit.effect !== "discard" && !blind) return [];
   const files: string[] = [];
   for (const directory of [...directories.list, ...(hit.roots ?? []).flatMap((root) => directories.list.map((directory) => resolve(directory, root)))]) {
     const root = gitOutput(directory, ["rev-parse", "--show-toplevel"]).trim();
@@ -389,10 +450,12 @@ function gitOutput(cwd: string, args: readonly string[]): string {
 
 /** Ocenia skutki polecenia dla plików: odrzuca masową edycję i usuwanie, wstrzymuje nadpisanie do potwierdzenia. */
 function assessDestructive(request: GuardRequest): GuardVerdict {
-  const inspection = inspectEffects(request.command, request.dialect, { env: request.env, stdin: request.stdin ?? request.hasStdin });
   const directories = workingDirectories(request.command, request.cwd, request.env);
+  const inspection = inspectEffects(request.command, request.dialect, { env: request.env, stdin: request.stdin ?? request.hasStdin, gitAliases: gitAliases(request.command, directories) });
   const overwritten = overwrittenFiles(request, directories);
-  const located = [...inspection.hits, ...overwritten.hits].map((hit) => locate(hit, directories, request.env));
+  const inline = inspection.hits.some((hit) => INLINE_HITS.has(hit.id)) ? literalFiles(request, directories) : [];
+  const hits = inspection.hits.map((hit) => (INLINE_HITS.has(hit.id) && inline.length > 0 ? { ...hit, targets: inline } : hit));
+  const located = [...hits, ...overwritten.hits].map((hit) => locate(hit, directories, request.env));
   for (const item of located) for (const path of item.resolved) if (path !== null && !inScratch(path, request)) request.paths.check("write", path);
   const assessed = located.filter((item) => relevant(item, request));
   const rejected = request.policy === "reject" ? assessed.find((item) => REJECTED_EFFECTS.has(item.hit.effect)) : undefined;
@@ -407,7 +470,7 @@ function assessDestructive(request: GuardRequest): GuardVerdict {
 }
 
 const URL_TEXT = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s'"`;|&()<>]*/g;
-const PATH_TEXT = /(?:~|\$(?:env:)?\{?[A-Za-z_][A-Za-z0-9_]*\}?|\.{1,2})?(?:\/[^\s'"`;|&()<>*?$\\,]+)+\/?/gi;
+const PATH_TEXT = /(?:~|\$(?:env:)?\{?[A-Za-z_][A-Za-z0-9_]*\}?|\.{1,2})?(?:\/(?:[^\s'"`;|&()<>$\\,]|\$\{?[A-Za-z_][A-Za-z0-9_]*\}?)+)+\/?/gi;
 const WORD_PREFIX = /^(?:\d*[<>]{1,2}&?|-{1,2}[A-Za-z0-9_-]+[=:]|[A-Za-z_][A-Za-z0-9_]*=)/;
 
 /** Napisy polecenia, które mogą być ścieżkami: słowa członów (bez przekierowania i nazwy opcji) oraz fragmenty z ukośnikiem w całej treści. */
@@ -433,9 +496,58 @@ function checkCommandPaths(given: PathRequest): void {
   const request: PathRequest = { ...given, env: withAssigned(given.command, given.env) };
   const directories = workingDirectories(request.command, request.cwd, request.env);
   const scope: PathScope = { request, directories, links: createdLinks(request.command, directories, request.env), roots: rulesOf(request.paths).roots };
-  for (const candidate of pathCandidates(request.command)) checkCandidate(candidate, scope);
+  const forms = commandForms(request.command);
+  for (const candidate of new Set(forms.flatMap(pathCandidates))) checkCandidate(candidate, scope);
+  const matcher = new NameMatcher(rulesOf(request.paths));
+  const named = protectedToken(forms.map((form) => form.replace(URL_TEXT, " ")), directories.list, request.paths, matcher);
+  if (named !== null) request.paths.check("read", named);
+  checkDeepReads(scope, matcher);
   checkReserved(scope);
   checkComposed(scope);
+}
+
+/** Polecenie dosłowne oraz bez ukośników odwrotnych: łączenie wierszy i znak ucieczki w nazwie (`.e\\⏎v`, `prompt-\\query`) nie ukrywają ścieżki. */
+function commandForms(command: string): string[] {
+  const joined = command.replace(/\\\n/g, "");
+  return [...new Set([command, joined, joined.replace(/\\([^\n])/g, "$1")])];
+}
+
+const RECURSIVE_SEARCH = /^(?:-[a-zA-Z]*[rR][a-zA-Z]*|--(?:dereference-)?recursive)$/;
+const HIDDEN_SEARCH = /^(?:--hidden|-\.|-[a-zA-Z]*uu[a-zA-Z]*|--unrestricted|--no-ignore-dot)$/;
+const FIND_EXEC = /^-(?:exec|execdir|ok|okdir)$/;
+/** Programy wypisujące albo przenoszące treść plików, których nazwy dostają od programu nadrzędnego. */
+const CONTENT_READER = /^(?:cat|tac|head|tail|less|more|nl|grep|egrep|fgrep|zgrep|rg|ag|awk|gawk|sed|cut|sort|uniq|tr|strings|od|xxd|hexdump|base64|base32|paste|diff|tee|cp|bat|jq|yq|python[0-9.]*|node|perl|ruby|php|bash|sh|openssl|rev|column|fold|fmt|iconv|dd)$/;
+
+/** Czy człon czyta treść plików w głąb katalogu bez wymieniania ich nazw (`grep -r`, `rg --hidden`, `find -exec cat`, `xargs cat`). */
+function readsDeep(name: string, args: string[]): boolean {
+  if (/^(?:grep|egrep|fgrep|zgrep)$/.test(name)) return has(args, RECURSIVE_SEARCH);
+  if (name === "rg" || name === "ag") return has(args, HIDDEN_SEARCH) || (name === "ag" && has(args, /^-[a-zA-Z]*u/));
+  if (name === "find") return args.some((arg, index) => FIND_EXEC.test(arg) && CONTENT_READER.test(basename(args[index + 1] ?? "")));
+  return name === "xargs" && positional(args).some((arg) => CONTENT_READER.test(basename(arg)));
+}
+
+/**
+ * Program czytający treść plików w głąb nie dostaje katalogu, którego drzewo zawiera ścieżkę chronioną: jej treść
+ * trafiłaby do wyniku bez wymienienia nazwy w poleceniu.
+ */
+function checkDeepReads(scope: PathScope, matcher: NameMatcher): void {
+  const { request, directories } = scope;
+  const external = rulesOf(request.paths).external;
+  if (matcher.empty && !external) return;
+  for (const segment of splitSegments(request.command)) {
+    const program = programOf(segment);
+    if (!readsDeep(program.name, program.args)) continue;
+    const named = program.args.flatMap((arg) => directories.list.map((directory) => looseTarget(arg, directory, request.env) ?? "")).filter((path) => path !== "" && isDirectory(path));
+    for (const directory of named.length > 0 ? named : directories.list) {
+      const hit = protectedInTree(directory, request.paths, matcher, external);
+      if (hit === null) continue;
+      try {
+        request.paths.check("read", hit);
+      } catch {
+        throw new ToolError("protected_path", "Polecenie " + program.name + " czyta w głąb katalog zawierający ścieżkę chronioną; jej treść trafiłaby do wyniku.", "Przeszukaj treść narzędziem SearchContent albo wskaż katalog bez plików chronionych.");
+      }
+    }
+  }
 }
 
 const STATIC_VALUE = /^[^$`*?()<>|&;]*$/;
@@ -484,7 +596,27 @@ function checkCandidate(candidate: string, scope: PathScope): void {
     if (resolved === null) continue;
     for (const path of throughLinks(resolved, scope.links)) if (request.paths.isProtected(path)) request.paths.check("read", path);
     if (NAME_PATTERN.test(candidate)) checkPattern(expandKnown(candidate, request.env), directory, scope);
+    else if (hasUnknown(candidate, request.env)) checkUnknown(candidate, directory, scope);
   }
+}
+
+function hasUnknown(candidate: string, env: EnvSource): boolean {
+  return [...candidate.matchAll(VARIABLE_TEXT)].some((match) => env[match[1] ?? ""] === undefined);
+}
+
+/**
+ * Ścieżka ze zmienną o nieznanej wartości (przypisaną poza poleceniem): zmienna w środku ścieżki jest oceniana jak
+ * wzorzec nazw, a zmienna na początku jak dowolny katalog nadrzędny korzenia chronionego o nazwie wymienionej dalej.
+ */
+function checkUnknown(candidate: string, directory: string, scope: PathScope): void {
+  const { request } = scope;
+  const pattern = candidate.replace(/^~(?=\/|$)/, request.env["HOME"] ?? "/_").replace(VARIABLE_TEXT, (_match, name: string) => request.env[name] ?? "*");
+  const absolute = isAbsolute(pattern) ? resolve(pattern) : resolve(directory, pattern);
+  for (const root of scope.roots) if (patternReaches(absolute, root)) request.paths.check("read", root);
+  if (!pattern.startsWith("*")) return;
+  const parts = pattern.split("/").slice(1);
+  const hit = scope.roots.find((root) => parts.includes(basename(root)));
+  if (hit !== undefined) request.paths.check("read", hit);
 }
 
 function expandKnown(candidate: string, env: EnvSource): string {
@@ -523,6 +655,8 @@ function checkPattern(pattern: string, directory: string, scope: PathScope): voi
     const hit = names.find((name) => segmentMatches(part, name));
     if (hit !== undefined) request.paths.check("read", join(directory, hit));
   }
+  const matched = protectedMatch(pattern, directory, request.paths);
+  if (matched !== null) request.paths.check("read", matched);
 }
 
 const LINK_PROGRAM = /^ln$/;
@@ -591,7 +725,13 @@ function checkComposed(scope: PathScope): void {
     const name = basename(root).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (new RegExp("(?<![\\w-])" + name + "(?![\\w-])").test(folded)) scope.request.paths.check("read", root);
   }
+  if (SPLICED_PATH.test(scope.request.command) || ENUMERATION.test(folded)) scope.request.paths.check("read", inner[0] ?? "");
 }
+
+/** Ścieżka składana podstawieniem polecenia (`$(echo …/prompt-qu)ery/…`): wartości nie da się ustalić przed uruchomieniem. */
+const SPLICED_PATH = /\$\([^)]{0,400}\)[\w./-]|[\w/-]\$\(|`[^`]{0,400}`[\w./-]|[\w/-]`[^`]/;
+/** Kod wbudowany wyliczający zawartość katalogu: razem z katalogiem sesji sięga obszarów chronionych bez ich nazwy. */
+const ENUMERATION = /\bos\.(?:walk|listdir|scandir|fwalk)\b|\b(?:glob|rglob|iglob|iterdir|scandir|readdir\w*|opendir|copytree|DirectoryIterator|RecursiveDirectoryIterator|EnumerateFiles|GetFiles|GetFileSystemEntries|walkSync|walkdir)\b|\bDir\s*[.\[]|\bFind\.find\b|\bFile::Find\b/;
 
 const VARIABLE_TEXT = /\$(?:env:)?\{?([A-Za-z_][A-Za-z0-9_]*)\}?/gi;
 
@@ -608,11 +748,39 @@ function looseTarget(candidate: string, cwd: string, env: EnvSource): string | n
   return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
 }
 
+/**
+ * Polecenie czekające, a potem interaktywne. Odrzucenie z powodu braku limitu czasu ustępuje odrzuceniu polecenia
+ * interaktywnego (`ssh serwer`, `telnet host`), bo to ono podaje wariant nieinteraktywny.
+ */
+function rejectWaitingOrInteractive(command: string, dialect: CommandDialect, options: AnalyzerOptions, hasStdin: boolean): void {
+  try {
+    rejectWaiting(command, dialect, options);
+  } catch (failure) {
+    if (failure instanceof ToolError && failure.message.includes("bez limitu czasu")) rejectInteractive(command, dialect, hasStdin);
+    throw failure;
+  }
+  rejectInteractive(command, dialect, hasStdin);
+}
+
+/** Funkcja zdefiniowana w tym samym poleceniu (`nazwa(){ treść; }`); jej wywołanie jest oceniane po podstawieniu argumentów. */
+const INLINE_FUNCTION = /(?:^|[;&|\n]|\bfunction\s)\s*([A-Za-z_][\w-]*)\s*(?:\(\s*\))?\s*\{\s([^{}]{1,4000})\}/g;
+
+/** Polecenie uzupełnione o treść aliasów i funkcji sesji oraz środowisko uzupełnione o jej zmienne. */
+function withCarried(request: GuardRequest): GuardRequest {
+  const carried = request.carried ?? { variables: {}, aliases: {}, functions: {} };
+  if (request.dialect !== "bash") return request;
+  const defined = Object.fromEntries([...request.command.matchAll(INLINE_FUNCTION)].map((match) => [match[1] ?? "", match[2] ?? ""]));
+  const calls = splitSegments(request.command.replace(INLINE_FUNCTION, " ")).map(programOf);
+  const extra = expansions(calls, { ...carried, functions: { ...carried.functions, ...defined } });
+  if (extra.length === 0 && Object.keys(carried.variables).length === 0) return request;
+  return { ...request, command: [request.command, ...extra].join("\n"), env: { ...request.env, ...carried.variables } };
+}
+
 /** Strażnica terminala: polecenia czekające, interaktywne, konsola Operatora, ścieżki chronione oraz zmiana i usuwanie plików. */
-function guardCommand(request: GuardRequest): GuardVerdict {
+function guardCommand(given: GuardRequest): GuardVerdict {
+  const request = withCarried(given);
   rejectOperatorConsole(request.command);
-  rejectWaiting(request.command, request.dialect, { env: request.env, stdin: request.stdin ?? request.hasStdin });
-  rejectInteractive(request.command, request.dialect, request.hasStdin);
+  rejectWaitingOrInteractive(request.command, request.dialect, { env: request.env, stdin: request.stdin ?? request.hasStdin }, request.hasStdin);
   checkCommandPaths(request);
   return assessDestructive(request);
 }

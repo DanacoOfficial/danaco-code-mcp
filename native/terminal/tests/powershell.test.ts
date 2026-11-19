@@ -101,7 +101,7 @@ describe("PowerShell", () => {
   test(
     "limit czasu zatrzymuje polecenie",
     async () => {
-      const event = await pwsh("Write-Output 'start'; bash -c 'seq 1 99999999999 >/dev/null'", { timeout_s: 3 });
+      const event = await pwsh("Write-Output 'start'; bash " + join(bench.workspace, "dlugie.sh"), { timeout_s: 3 });
       expect(event.text).toMatch(/^TIMEOUT /);
     },
     TIMEOUT_MS,

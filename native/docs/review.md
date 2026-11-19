@@ -125,3 +125,36 @@ Ustalenia rundy 1 naprawiono na gałęzi `danacotools-integration`; każde ma te
 | 23 | naprawione | `naming.md` i niniejszy dokument zgodne z kodem (17 nazw bez rodziny, 121 narzędzi w 15 programach). |
 
 Granica wspólna ustaleń 1–3, 5, 9, 18–20: ocena jest statyczna. Praca procesora nie różni się statycznie od oczekiwania, a proces o tym samym koncie systemowym ma dostęp do plików katalogu sesji drogą, której treść polecenia nie ujawnia. Pełne domknięcie wymaga środka wykonawczego poza poleceniem: sandboxu albo innego konta systemowego dla poleceń terminala oraz limitu czasu Operatora.
+
+## 8. Stan po rundzie 2 weryfikacji niezależnej (19.11.2026)
+
+Każde ustalenie odtwarza test w `native/tests/round2.test.ts`.
+
+| Ustalenie | Stan | Rozstrzygnięcie |
+|---|---|---|
+| 1 | naprawione | Ocena kodu wbudowanego działa na treści ze zwiniętymi ciągami białych znaków, a wzorce z dowolnym odcinkiem wiersza mają granicę długości (`native/core/embedded.ts`, `native/core/waitrules.ts`, `native/terminal/guard.ts`). |
+| 2 | naprawione | Zatrzymanie, limit czasu i zamknięcie sesji kończą grupę startową oraz procesy, które ją opuściły: potomków według `/proc` i procesy ze znacznikiem `DANACO_TOOLS_CORE_CALL_ID` (`killTree` w `native/core/process.ts`). |
+| 3 | naprawione, z granicą | Reguły czasu dla programów okresowych (`vmstat`, `iostat`, `top -b`, `free -s`), `stress`, `ffmpeg -re`, `openssl speed`, `seq`, ograniczenia przepustowości i zapytań rekurencyjnych; limit domyślny polecenia `DANACO_TOOLS_TERMINAL_DEFAULT_TIMEOUT_S` (3600). |
+| 4 | naprawione, z granicą | Dodane zapisy: kolejki blokujące, gniazda, sygnały wstrzymania, pętle bez treści, zegar pod własną nazwą funkcji, iteratory bez końca, wielka liczba w zmiennej, wybór funkcji przez `vars` i `dir`. |
+| 5 | naprawione, z granicą | Program sieciowy bez opcji limitu (`curl`, `wget`, `nc`, `ssh`, `scp`, `sftp`, `telnet`, `openssl s_client`, `/dev/tcp`, `Invoke-WebRequest`) jest odrzucany; `timeout N` liczy się jako jego limit; `ping` w PowerShell na tym serwerze ma znaczenie systemowe. Polecenia sieciowe programu `git` nie mają opcji limitu połączenia i pozostają dozwolone. |
+| 6 | naprawione | Ograniczenie odczytu urządzenia nieskończonego ma granice wielkości; liczba wierszy nie ogranicza odczytu `/dev/zero`. |
+| 7 | naprawione | Sygnały wstrzymania (`kill -STOP`, `-TSTP`, `-19`) i `suspend` są odrzucane, także w kodzie wbudowanym. |
+| 8 | naprawione, z granicą | Serwery i obserwatorzy z modułu albo opcji interpretera, `socat` z podtrzymaniem odczytu, `nc -u` bez limitu. |
+| 9 | naprawione | Plik tymczasowy zapisu w katalogu sesji ma nazwę losową i powstaje wyłącznie jako nowy plik. |
+| 10 | naprawione | Zdarzenia `timer` i `status` nie podlegają wyciszeniu przez wywołanie; `timer_interval_s` ma górną granicę `DANACO_TOOLS_TERMINAL_TIMER_INTERVAL_MAX_S` (600). |
+| 11 | naprawione | Dopasowanie odporne wymaga zgodnego układu wcięć względnych; wzorzec wielowierszowy dopasowany dosłownie nie dostaje dopisanego wcięcia. |
+| 12 | naprawione | Zapis całej treści pliku ze strukturą ocenia utratę wierszy w elementach pozostających z nazwy; wiersz zastępnika treści wymaga potwierdzenia pozycji `(utrata treści)`. |
+| 13, 19 | naprawione | Nadpisanie istniejącego pliku poleceniem (`cp`, `mv`, `install`, `ln -sf`, `sort -o`, `rsync`, `curl -o`, `gzip`, `Copy-Item`) wstrzymuje alarm do potwierdzenia w `intended`; cel nieustalony statycznie daje alarm `overwrite-undetermined`; cel dostarczany przez `find -exec` i `xargs` jest odrzucany; zmienne pętli `for`, zmienne z tego samego polecenia oraz zmienne, aliasy i funkcje trwałej sesji bash są rozwijane. |
+| 14 | naprawione | Przekierowanie `>& plik` jest nadpisaniem. |
+| 15 | naprawione, z granicą | Program czytający treść w głąb (`grep -r`, `rg --hidden`, `find -exec`, `xargs`) nie dostaje katalogu ze ścieżką chronioną; nazwa chroniona składana z części, z ukośnikiem odwrotnym albo wskazana wzorcem nazw jest odrzucana. Próg długości maskowanej wartości w wyniku pozostaje ustawieniem Operatora. |
+| 16 | naprawione, z granicą | Ukośnik odwrotny, podstawienie polecenia w ścieżce, zmienna o nieznanej wartości i kod wyliczający zawartość katalogu sesji są odrzucane razem z obszarami stanu Operatora. |
+| 17 | naprawione, z granicą | Kopiowanie, zmiana nazwy i strumienie zapisu w kodzie wbudowanym oraz metody .NET dają alarm; istniejące pliki nazwane w kodzie trafiają do alarmu i migawki; `npx -c` jest rozbierane jak polecenie. |
+| 18 | naprawione | Alias git jest rozwijany z opcji `-c alias.` i z konfiguracji repozytorium; polecenie podrzędne spoza listy wbudowanych bez znanej treści wymaga potwierdzenia. |
+| 20 | naprawione | Element objęty dopasowaniem w całości jest celem zamiast elementu nadrzędnego. |
+| 21 | naprawione | `Edit` i `Write` wymieniają pozostałe odwołania do elementów kodu usuniętych jednym krokiem. |
+| 22 | naprawione | Analiza tekstowa `CodeRename` nie zamienia dostępu do pola i klucza literału o nazwie symbolu niebędącego składową; alarm wymienia te miejsca. |
+| 23 | naprawione | Plik bez prawa zapisu daje `ERR read_only`. |
+| 24 | naprawione | Zapis całej treści po zmianie pliku przez równoległe wywołanie daje `ERR stale`. |
+| 25 | naprawione | `GitCheckpoint restore` i `GitStage restore` zapisują operację w dzienniku cofaną przez `Undo`. |
+
+Granica ustaleń 3–5, 8, 15–17 pozostaje ta sama co w rundzie 1: ocena jest statyczna, więc zapis wstrzymania, połączenia albo zapisu pliku spoza znanych wzorców nie jest rozpoznawany przed uruchomieniem. Środkiem wykonawczym po stronie narzędzi jest limit domyślny czasu polecenia i zakończenie wszystkich procesów zadania.

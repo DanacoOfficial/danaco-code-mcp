@@ -2,7 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, normalize, sep } from "node:path";
 import { ToolError } from "./contract.ts";
 import type { SessionAccess } from "./contract.ts";
@@ -79,11 +80,17 @@ class SessionStore implements SessionAccess {
     return directory;
   }
 
+  /** Zapis przez plik tymczasowy o nazwie losowej, tworzony wyłącznie jako nowy plik (bez podążania za dowiązaniem). */
   write(relative: string, text: string): string {
     const target = this.target(relative);
-    const temporary = target + "." + process.pid + ".tmp";
-    writeFileSync(temporary, text, { mode: 0o600 });
-    renameSync(temporary, target);
+    const temporary = target + "." + randomBytes(12).toString("hex") + ".tmp";
+    writeFileSync(temporary, text, { mode: 0o600, flag: "wx" });
+    try {
+      renameSync(temporary, target);
+    } catch (failure) {
+      rmSync(temporary, { force: true });
+      throw failure;
+    }
     return target;
   }
 

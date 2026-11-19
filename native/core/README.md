@@ -172,12 +172,12 @@ Odpowiedniki `notify` i `deliver=none` z MCP. Wyciszenie nie tworzy żadnej drog
 
 | Droga | Kto decyduje | Skutek |
 |---|---|---|
-| `context.delivery("all" \| "error" \| "none")` | narzędzie w trakcie pracy, zwykle z własnego parametru (`notify`, `deliver`) | `error`: zdarzenie `result` tylko dla stanu innego niż `done`; `none`: brak zdarzeń `result`, `timer` i `status` tego wywołania |
+| `context.delivery("all" \| "error" \| "none")` | narzędzie w trakcie pracy, zwykle z własnego parametru (`notify`, `deliver`) | `error`: zdarzenie `result` tylko dla stanu innego niż `done`; `none`: brak zdarzenia `result` tego wywołania |
 | `return { text, silent: true }` | narzędzie przy zwrocie wyniku (np. `deliver=change` bez zmiany) | brak zdarzenia `result` tego jednego wyniku |
 | `executor.submit(nazwa, wejście, { delivery })` | kod Code CLI | tryb początkowy wywołania |
 | `context.deferred.set({ …, delivery })` | narzędzie ustawiające zadanie odroczone | tryb wywołań uruchamianych z zegara |
 
-Tryb `error` nie wycisza zdarzeń `timer` i `status`. Rekord ma `delivery` (tryb) i `delivered` (`false` dla wyniku wyciszonego); pomiar ma wtedy `delivered: 0`, a wpis `finish` dziennika pole `silent: true`. Zdarzenie `notice` nie podlega wyciszeniu.
+Żaden tryb nie wycisza zdarzeń `timer` i `status`: timer długich zadań wyłącza i zmienia wyłącznie Operator (polecenie `timers` narzędzia `Work`). Rekord ma `delivery` (tryb) i `delivered` (`false` dla wyniku wyciszonego); pomiar ma wtedy `delivered: 0`, a wpis `finish` dziennika pole `silent: true`. Zdarzenie `notice` nie podlega wyciszeniu.
 
 ### 4.2 Polecenia sterujące i pule równoległości
 

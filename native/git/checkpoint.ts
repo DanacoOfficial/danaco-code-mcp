@@ -236,16 +236,18 @@ async function applyRestore(input: Input, context: ToolContext, git: Git): Promi
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na przywrócenie punktu kontrolnego.");
   const before = await createCheckpoint(git, root, "przed przywróceniem " + plan.id, now);
   const trash = join(context.session.area("git"), "trash", context.call.id);
-  for (const path of plan.remove) moveToTrash(root, path, trash);
   const restored = [...plan.overwrite, ...plan.create];
+  const observation = openSafety(context).changes.observe([...restored, ...plan.remove].map((path) => join(root, path)), { tool: TOOL, summary: "przywrócenie punktu kontrolnego " + plan.id });
+  for (const path of plan.remove) moveToTrash(root, path, trash);
   if (restored.length > 0)
     await git.run(root, ["restore", "--source=" + plan.commit, "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"], { mode: "plumbing", stdin: restored.join("\0"), env: { GIT_LITERAL_PATHSPECS: "1" } });
   if (plan.indexCommit !== "") await restoreIndex(git, root, plan);
   const after = await snapshotTree(git, root);
   const files = (await git.run(root, ["diff", "--name-only", "-z", "--no-renames", after.tree, plan.commit, "--", ...git.specs(plan.paths)])).split("\0").filter((path) => path !== "" && !git.isHidden(root, path));
   const left = plan.indexCommit === "" ? files : [...new Set([...files, ...(await indexDifferences(git, root, plan.indexCommit, plan.paths))])];
+  const operation = observation.finish();
   context.audit({ event: "checkpoint_restore", id: plan.id, before: before.id, files: restored.length + plan.remove.length });
-  const tail = (plan.indexCommit === "" ? "" : " | indeks przywrócony") + " | stan sprzed: " + before.id + (plan.remove.length > 0 ? " | kosz: " + trash : "");
+  const tail = (plan.indexCommit === "" ? "" : " | indeks przywrócony") + " | stan sprzed: " + before.id + (operation === null ? "" : " | cofnięcie plików: Undo (" + operation.id + ")") + (plan.remove.length > 0 ? " | kosz: " + trash : "");
   const data = { root, id: plan.id, before: before.id, trash: plan.remove.length > 0 ? trash : "", overwritten: plan.overwrite, created: plan.create, removed: plan.remove, mismatched: left };
   if (left.length > 0) return finish(input, "WERYFIKACJA NIEUDANA: po przywróceniu " + plan.id + " różni się plików " + String(left.length) + ": " + capped(left, SHOWN_FILES).join(", ") + tail, data, true);
   return finish(input, "przywrócono " + plan.id + ": " + restoreCounts(plan, true) + tail, data);

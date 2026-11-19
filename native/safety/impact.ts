@@ -27,6 +27,8 @@ interface ImpactRequest {
   target?: readonly string[] | null;
   /** Elementy spoza celu potwierdzone przez agenta jako zamierzone. */
   intended?: readonly string[];
+  /** Czy zmiana zastępuje całą treść pliku: oceniana jest wtedy także utrata treści elementów pozostających z nazwy. */
+  whole?: boolean;
 }
 
 interface ImpactReport {
@@ -199,6 +201,23 @@ function plainImpact(request: ImpactRequest, structured: boolean): ImpactReport 
   return { ...empty, touched: [item], outside, unconfirmed, blocked: unconfirmed.length > 0 };
 }
 
+/** Wiersz zastępujący pominiętą treść (`// ... istniejący kod bez zmian ...`), typowy skutek nadpisania pliku wersją skróconą. */
+const PLACEHOLDER = /^[ \t]*(?:\/\/|#|\/\*|<!--|--|;|%)?[ \t]*(?:\.{3}|…)[^\n]{0,80}(?:bez zmian|unchanged|existing|istniej|pozosta|reszta|rest of|remaining|omitted|pomini|same as|jak wcze|jak dot)[^\n]{0,80}$/im;
+
+/**
+ * Utrata treści w pliku ze strukturą: wiersze, które znikają, choć ich elementy pozostają z nazwy, albo wiersz
+ * zastępnika nieobecny wcześniej. Wiersze elementów usuniętych zgłasza osobno wykaz elementów.
+ */
+function survivingLoss(request: ImpactRequest, touched: readonly ImpactItem[]): ImpactItem | null {
+  const gone = touched.filter((item) => item.effect === "removed" && item.line > 0).reduce((sum, item) => sum + item.endLine - item.line + 1, 0);
+  const before = Math.max(0, filledLines(request.before) - gone);
+  const lost = filledLines(request.before) - filledLines(request.after) - gone;
+  const placeholder = PLACEHOLDER.test(request.after) && !PLACEHOLDER.test(request.before);
+  const large = request.whole === true && (lost >= LOSS_LINES_ALWAYS || (lost >= LOSS_LINES_MIN && lost * 100 >= before * LOSS_SHARE_PERCENT));
+  if (!large && !placeholder) return null;
+  return { ...pseudoItem(CONTENT_LOSS, "removed", Math.max(1, request.before.length - request.after.length)), kind: placeholder ? "treść: wiersz zastępnika w miejscu treści, wierszy mniej o " + String(Math.max(0, lost)) : "treść: wierszy " + String(lost) + " z " + String(before) + " w elementach pozostających z nazwy" };
+}
+
 /** Analiza wpływu zmiany treści pliku: elementy naruszone, elementy poza celem i elementy wymagające potwierdzenia. */
 function analyzeImpact(request: ImpactRequest): ImpactReport {
   const format = structureFormat(request.path);
@@ -212,7 +231,9 @@ function analyzeImpact(request: ImpactRequest): ImpactReport {
   const explicit = request.target !== undefined && request.target !== null && request.target.length > 0;
   const primary = explicit ? null : primaryOf(touched);
   const target = new Set(explicit ? (request.target as readonly string[]) : primary === null ? [] : [primary]);
-  const outside = touched.filter((item) => !inTarget(before, item, target));
+  const loss = lost || request.target?.includes(CONTENT_LOSS) === true ? null : survivingLoss(request, touched);
+  if (loss !== null) touched.push(loss);
+  const outside = touched.filter((item) => item === loss || !inTarget(before, item, target));
   const unconfirmed = unconfirmedItems(request.path, outside, request.intended);
   return { structured: true, touched, outside, unconfirmed, added: lost ? [] : addedPaths(before, after), primary, blocked: unconfirmed.length > 0 };
 }

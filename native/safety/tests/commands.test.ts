@@ -230,7 +230,7 @@ const ROUTINE_BASH: readonly string[] = [
   '[ -n "$X" ] && echo yes',
   "test -f x || touch x",
   'echo "$json" | python3 -m json.tool',
-  "curl -s http://h/a | jq .",
+  "curl -s -m 10 http://h/a | jq .",
   "cat x | node script.js",
   "echo hi | bash -c 'cat'",
   "xargs -0 -I{} cp {} dest",
@@ -278,7 +278,7 @@ const ROUTINE_BASH: readonly string[] = [
   "perl -ne 'print if /x/' f",
   "go build ./... && go vet ./...",
   "cargo test -- --nocapture",
-  "ssh host 'uptime; df -h'",
+  "ssh -o ConnectTimeout=5 host 'uptime; df -h'",
   "rsync -a --exclude node_modules src/ host:/dst/",
 ];
 
@@ -303,7 +303,7 @@ const ROUTINE_POWER: readonly string[] = [
   "Get-Process | Select-Object -First 5 | Format-Table",
   "git log --oneline | Select-Object -First 3",
   "dotnet build; if ($LASTEXITCODE -ne 0) { exit 1 }",
-  "$r = Invoke-RestMethod http://h/api; $r.items.Count",
+  "$r = Invoke-RestMethod -TimeoutSec 10 http://h/api; $r.items.Count",
   "Set-Location C:\\x; Get-Location",
   "[System.IO.Path]::GetFileName('a/b.txt')",
   "Get-Date -Format 'yyyy-MM-dd'",

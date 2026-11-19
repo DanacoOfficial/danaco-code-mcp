@@ -21,6 +21,8 @@ interface FileEdit {
   target?: readonly string[] | null;
   /** Prawa nowego pliku (np. `0o755`); plik istniejący zachowuje własne prawa. */
   mode?: number;
+  /** Czy zmiana zastępuje całą treść pliku (zapis pełny): analiza wpływu ocenia wtedy utratę treści elementów pozostających z nazwy. */
+  whole?: boolean;
 }
 
 interface ChangeRequest {
@@ -106,7 +108,7 @@ function prepare(request: ChangeRequest): Prepared[] {
     if (request.expected?.has(edit.path) === true) requireCurrent(edit.path, request.expected.get(edit.path) ?? null);
     const before = currentText(edit.path);
     if (before === null || edit.content === null) return { edit, before, report: null };
-    const impact = { path: edit.path, before, after: edit.content, target: edit.target ?? null };
+    const impact = { path: edit.path, before, after: edit.content, target: edit.target ?? null, ...(edit.whole === true ? { whole: true } : {}) };
     return { edit, before, report: analyzeImpact(request.intended === undefined ? impact : { ...impact, intended: request.intended }) };
   });
 }

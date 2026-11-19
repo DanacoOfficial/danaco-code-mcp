@@ -31,6 +31,10 @@ interface OverwritePlan {
   directories: string[];
   /** Miejsca, w których celu nie da się wyznaczyć statycznie. */
   undetermined: string[];
+  /** Istniejące pliki, których treść polecenie zastąpi albo usunie; ich nadpisanie wymaga potwierdzenia przed uruchomieniem. */
+  replaced: string[];
+  /** Polecenia nadpisujące, których ścieżki zawierają rozwinięcie o nieznanej wartości (`cp a "$f"`). */
+  unknown: string[];
   /** Uwagi o skutkach poza plikami roboczymi (np. usunięcie gałęzi). */
   notes: string[];
 }
@@ -40,37 +44,76 @@ interface PlanOptions extends AnalysisOptions {
 }
 
 const TREE_FILES_MAX = 5000;
+/** Parametr pozycyjny (`$1`, `$@`): wartość nadaje dopiero wywołanie funkcji, oceniane po podstawieniu argumentów. */
+const POSITIONAL = /^(?:\d+|[@*])$/;
 const PATCH_BYTES_MAX = 2 * 1024 * 1024;
 const GLOB_MATCHES_MAX = 2000;
 
 /** Zbiera cele jednego polecenia i rozwija ścieżki względem katalogu roboczego. */
 class Collector {
-  readonly plan: OverwritePlan = { targets: [], existing: [], directories: [], undetermined: [], notes: [] };
+  readonly plan: OverwritePlan = { targets: [], existing: [], directories: [], undetermined: [], replaced: [], unknown: [], notes: [] };
   readonly cwd: string;
   readonly #env: Readonly<Record<string, string | undefined>>;
   readonly #seen = new Set<string>();
+  /** Wartości zmiennych pętli `for` obejmujących oceniane wywołanie; `null`, gdy listy nie da się ustalić. */
+  #loops = new Map<string, string[] | null>();
 
   constructor(options: PlanOptions) {
     this.cwd = options.cwd;
     this.#env = options.env ?? {};
   }
 
+  /** Ustawia zmienne pętli `for nazwa in lista` obejmujących wywołanie: lista dosłowna albo wzorzec nazw daje znane wartości. */
+  enter(invocation: Invocation): void {
+    this.#loops = new Map();
+    for (const id of invocation.unit.loops) {
+      const match = /^for\s+([A-Za-z_]\w*)\s+in\s+([^]*)$/.exec(invocation.line.loops[id]?.header.trim() ?? "");
+      if (match === null) continue;
+      const words = (match[2] ?? "").trim().split(/\s+/).filter((word) => word !== "");
+      const dynamic = words.some((word) => /[$`(){}\\]/.test(word));
+      this.#loops.set(match[1] ?? "", dynamic ? null : words.flatMap((word) => (/[*?[]/.test(word) ? this.#matches(word.replace(/["']/g, "")) : [word.replace(/["']/g, "")])));
+    }
+  }
+
+  /** Warianty wartości jednej części słowa; `null`, gdy wartości nie da się ustalić, `undefined` dla parametru pozycyjnego definicji funkcji. */
+  #pieces(part: Word["parts"][number]): string[] | null | undefined {
+    if (part.kind === "literal") return [part.value];
+    if (part.kind === "pattern") return /^[*?[]/.test(part.raw) ? [part.raw] : null;
+    if (part.kind !== "variable") return null;
+    if (POSITIONAL.test(part.name)) return undefined;
+    if (this.#loops.has(part.name)) return this.#loops.get(part.name) ?? null;
+    const value = this.#env[part.name] ?? part.fallback;
+    return value === null || value === undefined ? null : [value];
+  }
+
   /** Ścieżki bezwzględne słowa; `null`, gdy słowo zawiera rozwinięcie o nieznanej wartości. */
   paths(word: Word | undefined, program: string): string[] | null {
     if (word === undefined) return null;
-    let text = "";
+    let texts = [""];
     let pattern = false;
     for (const part of word.parts) {
-      const piece = part.kind === "literal" ? part.value : part.kind === "variable" ? (this.#env[part.name] ?? part.fallback) : part.kind === "pattern" && /^[*?[]/.test(part.raw) ? part.raw : null;
-      if (piece === null || piece === undefined) {
+      const pieces = this.#pieces(part);
+      if (pieces === undefined) return null;
+      if (pieces === null) {
         this.plan.undetermined.push(program + ": cel " + word.raw.slice(0, 80) + " nieustalony statycznie");
+        this.plan.unknown.push(program + " " + word.raw.slice(0, 80));
         return null;
       }
       pattern = pattern || part.kind === "pattern";
-      text += piece;
+      texts = texts.flatMap((text) => pieces.map((piece) => text + piece)).slice(0, GLOB_MATCHES_MAX);
     }
-    const expanded = text.replace(/^~(?=\/|$)/, this.#env["HOME"] ?? "~");
-    return pattern ? this.#glob(expanded) : [this.absolute(expanded)];
+    const home = this.#env["HOME"] ?? "~";
+    return [...new Set(texts.flatMap((text) => (pattern ? this.#glob(text.replace(/^~(?=\/|$)/, home)) : [this.absolute(text.replace(/^~(?=\/|$)/, home))])))];
+  }
+
+  /** Nazwy pasujące do wzorca względem katalogu roboczego, w zapisie użytym we wzorcu. */
+  #matches(pattern: string): string[] {
+    const found: string[] = [];
+    for (const match of new Bun.Glob(isAbsolute(pattern) ? pattern.slice(1) : pattern).scanSync({ cwd: isAbsolute(pattern) ? "/" : this.cwd, onlyFiles: false, dot: false })) {
+      found.push(isAbsolute(pattern) ? "/" + match : match);
+      if (found.length >= GLOB_MATCHES_MAX) break;
+    }
+    return found.sort();
   }
 
   absolute(path: string): string {
@@ -93,15 +136,22 @@ class Collector {
     return paths !== null && paths.length === 1 ? (paths[0] ?? null) : null;
   }
 
-  add(path: string, action: OverwriteAction, program: string): void {
+  /** `kept` oznacza usunięcie, po którym treść pozostaje pod inną nazwą (źródło przeniesienia): bez potwierdzenia. */
+  add(path: string, action: OverwriteAction, program: string, kept = false): void {
     const key = action + "\n" + path;
     if (this.#seen.has(key)) return;
     this.#seen.add(key);
     const stat = entryStat(path);
     this.plan.targets.push({ path, action, program, exists: stat !== null });
     if (stat === null || action === "attributes") return;
-    if (stat.isDirectory()) treeFiles(path, this.plan.existing);
-    else if (!this.plan.existing.includes(path)) this.plan.existing.push(path);
+    const files: string[] = [];
+    if (stat.isDirectory()) treeFiles(path, files);
+    else files.push(path);
+    const loud = !kept && (action === "overwrite" || action === "remove");
+    for (const file of files) {
+      if (!this.plan.existing.includes(file)) this.plan.existing.push(file);
+      if (loud && !this.plan.replaced.includes(file)) this.plan.replaced.push(file);
+    }
   }
 
   directory(path: string, note: string): void {
@@ -150,11 +200,13 @@ function transfer(invocation: Invocation, args: readonly Word[], spec: TransferS
   const destinationWord = into ?? plain.pop();
   if (destinationWord === undefined || plain.length === 0) return;
   const sources = plain.flatMap((word) => collector.paths(word, program) ?? []);
-  if (spec.moves) for (const source of sources) collector.add(source, "remove", program);
-  const destination = collector.single(destinationWord, program);
-  if (destination === null || hasOption(args, spec.keep)) return;
-  const nested = isDirectory(destination) && !hasOption(args, /^(?:-T|--no-target-directory)$/);
-  for (const source of sources) mirrored(source, nested ? join(destination, basename(source)) : destination, collector, program);
+  if (spec.moves) for (const source of sources) collector.add(source, "remove", program, true);
+  const destinations = collector.paths(destinationWord, program);
+  if (destinations === null || hasOption(args, spec.keep)) return;
+  for (const destination of destinations) {
+    const nested = isDirectory(destination) && !hasOption(args, /^(?:-T|--no-target-directory)$/);
+    for (const source of sources) mirrored(source, nested ? join(destination, basename(source)) : destination, collector, program);
+  }
 }
 
 const COPY: TransferSpec = { valued: /^(?:-S|--suffix|--backup|--sparse|--reflink|-Z|--context)$/, keep: /^(?:-[a-zA-Z]*n[a-zA-Z]*|--no-clobber|--update=none)$/, into: /^(?:-t|--target-directory)$/, moves: false };
@@ -431,7 +483,9 @@ function appended(analysis: CommandAnalysis, collector: Collector): void {
       for (const redirect of unit.redirects) {
         if (redirect.operator !== ">>" && redirect.operator !== "&>>") continue;
         if (redirect.target === null || /^(?:\/dev\/|\$null$|nul$)/i.test(redirect.target.text)) continue;
+        const known = collector.plan.unknown.length;
         for (const path of collector.paths(redirect.target, ">>") ?? []) collector.add(path, "append", ">>");
+        collector.plan.unknown.length = known;
       }
     }
   }
@@ -445,7 +499,12 @@ function appended(analysis: CommandAnalysis, collector: Collector): void {
 function planOverwrites(command: string, dialect: CommandDialect, options: PlanOptions): OverwritePlan {
   const analysis = analyzeCommand(command, dialect, options);
   const collector = new Collector(options);
-  for (const invocation of analysis.invocations) HANDLERS.get(invocation.program)?.(invocation, collector);
+  for (const invocation of analysis.invocations) {
+    const handler = HANDLERS.get(invocation.program);
+    if (handler === undefined) continue;
+    collector.enter(invocation);
+    handler(invocation, collector);
+  }
   appended(analysis, collector);
   for (const item of analysis.unresolved) collector.plan.undetermined.push(item.reason + ": " + item.fragment.slice(0, 80));
   return collector.plan;

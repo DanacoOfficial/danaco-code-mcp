@@ -105,15 +105,17 @@ function resultLimit(input: Input, context: ToolContext): number {
 
 function timeoutOf(input: Input, settings: TerminalSettings, clamped: string[]): number | undefined {
   const requested = count(input["timeout_s"]) * 1000 || count(input["timeout"]);
-  const effective = capped(requested, settings.timeoutS * 1000, "timeout_ms", clamped);
+  const effective = capped(requested, settings.timeoutS * 1000, "timeout_ms", clamped) || settings.defaultTimeoutS * 1000;
   return effective > 0 ? effective : undefined;
 }
 
 function timerInterval(input: Input, settings: TerminalSettings, clamped: string[]): number | undefined {
   const requested = count(input["timer_interval_s"]);
   if (requested === 0) return undefined;
-  if (requested < settings.timerIntervalMinS) clamped.push("timer_interval_s=" + settings.timerIntervalMinS);
-  return Math.max(requested, settings.timerIntervalMinS) * 1000;
+  const highest = Math.max(settings.timerIntervalMinS, settings.timerIntervalMaxS);
+  const effective = Math.min(Math.max(requested, settings.timerIntervalMinS), highest);
+  if (effective !== requested) clamped.push("timer_interval_s=" + effective);
+  return effective * 1000;
 }
 
 function labelOf(input: Input): string {
@@ -181,8 +183,8 @@ function commonProperties(dialect: Dialect): Record<string, JsonSchemaProperty> 
   return {
     command: { type: "string", minLength: 1, maxLength: 100_000, description: "Polecenie " + name + " do wykonania. Domyślnie brak (wymagany)." },
     cwd: { type: "string", description: "Katalog jednorazowego wykonania; stan sesji terminala pozostaje bez zmian. Domyślnie katalog sesji terminala." },
-    timeout_s: { type: "integer", minimum: 1, maximum: 86_400, description: "Limit czasu polecenia w sekundach; po nim polecenie jest zatrzymywane, a wynik niesie stan TIMEOUT. Domyślnie limit Operatora albo brak." },
-    timeout: { type: "integer", minimum: 1, maximum: 86_400_000, description: "Limit czasu polecenia w milisekundach (równoważnik timeout_s). Domyślnie limit Operatora albo brak." },
+    timeout_s: { type: "integer", minimum: 1, maximum: 86_400, description: "Limit czasu polecenia w sekundach; po nim polecenie jest zatrzymywane, a wynik niesie stan TIMEOUT. Domyślnie limit Operatora, a bez niego 3600." },
+    timeout: { type: "integer", minimum: 1, maximum: 86_400_000, description: "Limit czasu polecenia w milisekundach (równoważnik timeout_s). Domyślnie limit Operatora, a bez niego 3 600 000." },
     session_name: { type: "string", pattern: SESSION_NAME_PATTERN, description: "Nazwa sesji terminala; inna nazwa daje niezależny stan (katalog, zmienne, funkcje). Domyślnie main." },
     restart: { type: "boolean", description: "Czyści stan sesji terminala przed poleceniem. Domyślnie false." },
     stdin: { type: "string", maxLength: STDIN_CHARS_MAX, description: "Tekst przekazany poleceniu na standardowe wejście, do 1000000 znaków. Domyślnie brak (wejście zamknięte)." },
@@ -217,8 +219,8 @@ function commonProperties(dialect: Dialect): Record<string, JsonSchemaProperty> 
       maxItems: 50,
       description: "Cele nadpisania albo porzucenia zmian wymienione w alarmie strażnicy, potwierdzone jako zamierzone; ich stan sprzed polecenia trafia do migawki cofanej przez Undo. Domyślnie brak.",
     },
-    notify: { type: "string", enum: [...NOTIFY_MODES], description: "Zdarzenie końcowe polecenia: exit (zawsze), error (tylko wynik inny niż powodzenie) albo none (bez zdarzenia; wynik zostaje w pliku sesji i w wykazie Work). Odrzucenie i alarm strażnicy przychodzą zawsze. Domyślnie wartość DANACO_TOOLS_TERMINAL_NOTIFY (exit)." },
-    timer_interval_s: { type: "integer", minimum: 1, maximum: 86_400, description: "Okres zdarzeń stanu tego polecenia w sekundach po przekroczeniu progu długiego zadania, nie mniejszy od wartości Operatora. Domyślnie okres Operatora (60)." },
+    notify: { type: "string", enum: [...NOTIFY_MODES], description: "Zdarzenie końcowe polecenia: exit (zawsze), error (tylko wynik inny niż powodzenie) albo none (bez zdarzenia końcowego; wynik zostaje w pliku sesji i w wykazie Work). Odrzucenie, alarm strażnicy oraz zdarzenia timera długiego zadania przychodzą zawsze. Domyślnie wartość DANACO_TOOLS_TERMINAL_NOTIFY (exit)." },
+    timer_interval_s: { type: "integer", minimum: 1, maximum: 86_400, description: "Okres zdarzeń stanu tego polecenia w sekundach po przekroczeniu progu długiego zadania, w granicach ustawionych przez Operatora (domyślnie od 10 do 600). Domyślnie okres Operatora (60)." },
     changed_files: { type: "boolean", description: "Dodaje wykaz plików repozytorium git zmienionych przez polecenie. Domyślnie wartość DANACO_TOOLS_TERMINAL_CHANGED_FILES (false)." },
     verbosity: { type: "string", enum: ["quiet", "normal", "verbose"], description: "Szczegółowość wyniku: quiet (sam wiersz stanu przy powodzeniu), normal albo verbose (dodatkowo ścieżki plików wyjścia). Domyślnie normal." },
     format: { type: "string", enum: ["text", "json"], description: "Postać wyniku: text albo json (dane strukturalne). Domyślnie text." },

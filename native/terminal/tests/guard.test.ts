@@ -108,7 +108,7 @@ const BASH_INTERACTIVE = [
 
 const BASH_ALLOWED = [
   "top -b -n 1",
-  "ssh -o BatchMode=yes serwer 'uptime'",
+  "ssh -o BatchMode=yes -o ConnectTimeout=5 serwer 'uptime'",
   "git rebase main",
   "git add plik.txt",
   "python3 skrypt.py",
@@ -119,7 +119,7 @@ const BASH_ALLOWED = [
   "mysql -e 'select 1'",
   "sqlite3 baza.db 'select 1'",
   "gdb -batch -ex bt ./program",
-  "sftp -b polecenia host",
+  "sftp -o ConnectTimeout=5 -b polecenia host",
   "tmux ls",
   "docker exec kontener ls",
   "echo 'vim to edytor, sleep to polecenie'",

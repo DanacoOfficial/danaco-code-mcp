@@ -271,6 +271,16 @@ function replacementFor(text: string, spec: ChangeSpec, match: TextMatch): strin
   return toEol(expanded, text.includes("\n") ? detectEol(text) : "\n");
 }
 
+/**
+ * Elementy objęte dopasowaniem w całości, bez zagnieżdżonych w innym objętym: to one są celem, a nie element
+ * nadrzędny, więc usunięcie metody albo klucza razem z pustym wierszem czy przecinkiem nadal wymaga potwierdzenia.
+ */
+function swallowed(elements: readonly Element[], start: number, end: number): Element[] {
+  const inside = elements.filter((element) => element.end > element.start && start <= element.start && element.end <= end);
+  const top = Math.min(...inside.map((element) => element.depth));
+  return inside.filter((element) => element.depth === top);
+}
+
 /** Cel kroku: element wskazany przez agenta albo elementy obejmujące dopasowania; dopasowanie przez granicę elementów nie wyznacza celu. */
 function targetsOf(path: string, text: string, region: Region, ranges: readonly (readonly [number, number])[]): string[] {
   if (region.element !== null) return [region.element.path];
@@ -279,7 +289,9 @@ function targetsOf(path: string, text: string, region: Region, ranges: readonly 
   const targets = new Set<string>();
   for (const [start, end] of ranges) {
     const owner = deepestContaining(elements, start, end);
-    if (owner !== undefined) targets.add(owner.path);
+    const whole = swallowed(elements, start, end).filter((element) => owner === undefined || element.depth > owner.depth);
+    if (whole.length > 0) for (const element of whole) targets.add(element.path);
+    else if (owner !== undefined) targets.add(owner.path);
     else if (elementsInRange(elements, start, Math.max(end, start + 1)).length === 0) targets.add(OUTSIDE_ELEMENTS);
   }
   return [...targets];

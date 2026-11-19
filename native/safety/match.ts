@@ -62,14 +62,37 @@ function regexMatches(text: string, pattern: RegExp, mode: MatchMode, starts: re
   return matches;
 }
 
+/**
+ * Czy wiersze wzorca i pliku mają ten sam układ wcięć względnych: każdy wiersz jest głębiej, płycej albo równo
+ * względem pierwszego i poprzedniego tak samo w obu. Bez tego dopasowanie przeniosłoby wiersz na inny poziom
+ * zagnieżdżenia (Python, YAML) przy poprawnej składni.
+ */
+function sameShape(wanted: readonly string[], found: readonly string[]): boolean {
+  let first = -1;
+  let previous = -1;
+  for (let index = 0; index < wanted.length; index += 1) {
+    const left = wanted[index] ?? "";
+    const right = found[index] ?? "";
+    if (left.trim() === "" || right.trim() === "") continue;
+    const depth = (lines: readonly string[], at: number): number => indentOf(lines[index] ?? "").length - indentOf(lines[at] ?? "").length;
+    if (first !== -1 && (Math.sign(depth(wanted, first)) !== Math.sign(depth(found, first)) || Math.sign(depth(wanted, previous)) !== Math.sign(depth(found, previous)))) return false;
+    if (first === -1) first = index;
+    previous = index;
+  }
+  return true;
+}
+
 /** Dopasowanie oknem pełnych wierszy po normalizacji zależnej od trybu. */
 function windowMatches(text: string, needle: string, mode: MatchMode, starts: readonly number[]): TextMatch[] {
-  const wanted = splitLines(needle).map((line) => normalizeLine(line, mode));
-  const lines = splitLines(text).map((line) => normalizeLine(line, mode));
+  const raw = splitLines(needle);
+  const rawLines = splitLines(text);
+  const wanted = raw.map((line) => normalizeLine(line, mode));
+  const lines = rawLines.map((line) => normalizeLine(line, mode));
   const matches: TextMatch[] = [];
   if (wanted.length === 0 || wanted.every((line) => line === "")) return matches;
   for (let row = 0; row + wanted.length <= lines.length; row += 1) {
     if (!wanted.every((line, offset) => line === lines[row + offset])) continue;
+    if (mode !== "trailing" && !sameShape(raw, rawLines.slice(row, row + raw.length))) continue;
     const start = starts[row] as number;
     const nextStart = starts[row + wanted.length] ?? text.length;
     const end = needle.endsWith("\n") ? nextStart : nextStart - (text.slice(start, nextStart).match(/\r?\n$/)?.[0].length ?? 0);
@@ -94,7 +117,14 @@ function locate(text: string, needle: string): TextMatch[] {
   }
   const tokens = unified.trim().split(/\s+/).filter((token) => token !== "");
   if (tokens.length === 0 || tokens.length > TOKENS_MAX) return [];
-  return regexMatches(text, new RegExp(tokens.map(escapeRegExp).join("\\s+"), "g"), "whitespace", starts);
+  const loose = regexMatches(text, new RegExp(tokens.map(escapeRegExp).join("\\s+"), "g"), "whitespace", starts);
+  const shape = splitLines(unified.replace(/^(?:[ \t]*\n)+|\s+$/g, ""));
+  return shape.length < 2 ? loose : loose.filter((match) => wholeLinesOf(text, match).length !== shape.length || sameShape(shape, wholeLinesOf(text, match)));
+}
+
+/** Pełne wiersze pliku obejmujące dopasowanie; wcięcie pierwszego wiersza pochodzi z pliku. */
+function wholeLinesOf(text: string, match: TextMatch): string[] {
+  return splitLines(text.slice(text.lastIndexOf("\n", match.start - 1) + 1, match.end));
 }
 
 function firstIndent(text: string): string {
@@ -134,11 +164,16 @@ function hangingIndent(replacement: string, match: TextMatch, text: string): str
     .join("\n");
 }
 
-/** Dostosowuje zamiennik do stylu pliku: końce wierszy zawsze, wcięcia przy dopasowaniu pełnych wierszy w trybie łagodnym albo po samym wcięciu. */
+/**
+ * Dostosowuje zamiennik do stylu pliku: końce wierszy zawsze, wcięcia przy dopasowaniu pełnych wierszy w trybie łagodnym
+ * albo po samym wcięciu. Wzorzec wielowierszowy dopasowany dosłownie niesie wcięcia pliku w kolejnych wierszach, więc
+ * zamiennik zostaje bez zmian: dopisanie wcięcia przeniosłoby jego dalsze wiersze na głębszy poziom.
+ */
 function adaptReplacement(replacement: string, needle: string, match: TextMatch, text: string): string {
   const unified = replacement.replace(/\r\n/g, "\n");
   const reshape = match.wholeLines && match.mode !== "trailing";
-  const shaped = reshape ? reindent(unified, needle.replace(/\r\n/g, "\n"), match, text) : match.wholeLines ? unified : hangingIndent(unified, match, text);
+  const verbatim = match.wholeLines || ((match.mode === "exact" || match.mode === "eol") && needle.trimEnd().includes("\n"));
+  const shaped = reshape ? reindent(unified, needle.replace(/\r\n/g, "\n"), match, text) : verbatim ? unified : hangingIndent(unified, match, text);
   return toEol(shaped, text.includes("\n") ? detectEol(text) : "\n");
 }
 

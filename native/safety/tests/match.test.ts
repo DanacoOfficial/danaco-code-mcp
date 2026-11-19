@@ -34,7 +34,8 @@ test("różnica wcięć: zamiennik przejmuje wcięcie i jednostkę pliku", () =>
   expect(outcome.text).toBe("class A {\n\tfoo() {\n\t\tif (x) {\n\t\t\treturn 2;\n\t\t}\n\t}\n}\n");
   const spaces = replaceTolerant("def f():\n        return 1\n", "    return 1\n", "    return 2\n\n    # koniec\n");
   expect(spaces.text).toBe("def f():\n        return 2\n\n        # koniec\n");
-  expect(replaceTolerant("  a\n  b\n", "    a\nb", "q").text).toBe("  q\n");
+  expect(replaceTolerant("  a\n  b\n", "    a\n    b", "q").text).toBe("  q\n");
+  expect(() => replaceTolerant("  a\n  b\n", "    a\nb", "q")).toThrow("Nie znaleziono fragmentu");
 });
 
 test("różnica białych znaków wewnątrz wiersza i fragment niepełnego wiersza", () => {

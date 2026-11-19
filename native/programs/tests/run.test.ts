@@ -24,6 +24,11 @@ function input(name: string, text: string): string {
   return path;
 }
 
+/** Skrypt długiego zadania obciążającego procesor; strażnica odrzuca takie polecenie zapisane wprost. */
+function longScript(): string {
+  return input("dlugie.sh", "head -c 40000000000 /dev/zero | sha256sum\n");
+}
+
 beforeAll(() => {
   harness = programsHarness({ DANACO_TOOLS_CORE_WORK_STOP_GRACE_MS: "100", DANACO_TOOLS_PROGRAMS_RUN_PARALLEL: "2" });
 });
@@ -161,7 +166,7 @@ test("długie wyjście: wynik kończy się końcem wyjścia, pełne wyjście w p
 });
 
 test("zatrzymanie zadania kończy polecenie i zwraca stan STOP", async () => {
-  const receipt = harness.executor.submit("ProgramsRun", { command: "echo start; head -c 40000000000 /dev/zero | sha256sum", results_dir: results() });
+  const receipt = harness.executor.submit("ProgramsRun", { command: "echo start; bash " + longScript(), results_dir: results() });
   while (harness.executor.work(receipt.id ?? "")?.note !== "start") await new Promise((resolve) => setImmediate(resolve));
   harness.executor.stop(receipt.id ?? "", "test");
   const event = await harness.channel.result(receipt.id);
@@ -221,7 +226,7 @@ test("limity zasobów trafiają do polecenia, a limit Operatora obniża żądani
   } finally {
     await limited.close();
   }
-  const exceeded = await harness.call("ProgramsRun", { command: "head -c 40000000000 /dev/zero | sha256sum", max_cpu_s: 1 });
+  const exceeded = await harness.call("ProgramsRun", { command: "bash " + longScript(), max_cpu_s: 1 });
   expect(exceeded.isError).toBe(true);
   expect(exceeded.text).toMatch(/^(SIG (KILL|XCPU)|EXIT 1(37|52)) · /);
 });
@@ -253,7 +258,7 @@ test("notify ogranicza zdarzenie wyniku, a odrzucenie przed uruchomieniem jest d
 test("uruchomienie czekające w kolejce zadań ciężkich nie zajmuje wspólnego limitu równoległości", async () => {
   const narrow = programsHarness({ DANACO_TOOLS_CORE_WORK_PARALLEL: "1", DANACO_TOOLS_PROGRAMS_RUN_PARALLEL: "1", DANACO_TOOLS_CORE_WORK_STOP_GRACE_MS: "100" });
   try {
-    const long = narrow.executor.submit("ProgramsRun", { command: "echo start; head -c 40000000000 /dev/zero | sha256sum" });
+    const long = narrow.executor.submit("ProgramsRun", { command: "echo start; bash " + longScript() });
     while (narrow.executor.work(long.id ?? "")?.note !== "start") await new Promise((resolve) => setImmediate(resolve));
     const queued = narrow.executor.submit("ProgramsRun", { command: "echo drugi" });
     while (narrow.executor.work(queued.id ?? "")?.note !== "w kolejce zadań ciężkich: 1") await new Promise((resolve) => setImmediate(resolve));

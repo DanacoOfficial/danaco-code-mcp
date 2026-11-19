@@ -19,7 +19,7 @@ Program wykonuje polecenia bash i PowerShell jako zadania w tle. Katalog zawiera
 | `cwd` | string | katalog jednorazowy; stan sesji bez zmian | katalog sesji |
 | `env` | object | zmienne jednorazowe z listy Operatora; stan sesji bez zmian | brak |
 | `stdin` | string | treść standardowego wejścia (do 1000000 znaków) | wejście zamknięte |
-| `timeout_s`, `timeout` | integer | limit czasu w sekundach albo milisekundach; stan `TIMEOUT` | limit Operatora albo brak |
+| `timeout_s`, `timeout` | integer | limit czasu w sekundach albo milisekundach; stan `TIMEOUT` | limit Operatora, a bez niego `DEFAULT_TIMEOUT_S` (3600) |
 | `max_mem_mb`, `max_cpu_s`, `nice` | integer | limity zasobów polecenia w granicach limitów Operatora | limity Operatora |
 | `max_output_chars`, `max_chars` | integer | limit znaków wyniku w kontekście | 1000 |
 | `output` | string | `auto`, `head_tail`, `head`, `tail`, `stderr`, `errors`, `summary`, `none` | `auto` |
@@ -33,8 +33,8 @@ Program wykonuje polecenia bash i PowerShell jako zadania w tle. Katalog zawiera
 | `intended` | lista | cele potwierdzone po alarmie strażnicy | brak |
 | `changed_files` | boolean | wykaz plików repozytorium git zmienionych przez polecenie | ustawienie Operatora |
 | `label`, `description` | string | etykieta zadania w notatce postępu i dzienniku | brak |
-| `notify` | string | zdarzenie końcowe: `exit` (zawsze), `error` (tylko wynik inny niż powodzenie), `none` (bez zdarzenia); odrzucenie i alarm strażnicy przychodzą zawsze | ustawienie Operatora `NOTIFY` (`exit`) |
-| `timer_interval_s` | integer | okres zdarzeń stanu tego polecenia po progu długiego zadania, nie mniejszy od `TIMER_INTERVAL_MIN_S` | okres Operatora (60) |
+| `notify` | string | zdarzenie końcowe: `exit` (zawsze), `error` (tylko wynik inny niż powodzenie), `none` (bez zdarzenia końcowego); odrzucenie, alarm strażnicy oraz zdarzenia timera długiego zadania przychodzą zawsze | ustawienie Operatora `NOTIFY` (`exit`) |
+| `timer_interval_s` | integer | okres zdarzeń stanu tego polecenia po progu długiego zadania, w granicach od `TIMER_INTERVAL_MIN_S` do `TIMER_INTERVAL_MAX_S` | okres Operatora (60) |
 | `verbosity` | string | `quiet`, `normal`, `verbose` | `normal` |
 | `format`, `fields` | string, lista | wynik jako dane strukturalne (`json` albo pola `klucz=wartość`) | `text`, wszystkie |
 | `on_error` | string | tylko `PowerShell`: `continue` albo `stop` | `continue` |
@@ -145,6 +145,8 @@ Sesja bash pozostaje na migawce stanu: polecenie `echo` trwa około 2 ms wobec 5
 | `POWERSHELL_IDLE_S` | sekundy bez polecenia, po których trwały proces `pwsh` jest kończony; `0` wyłącza | 900 |
 | `NOTIFY` | domyślna wartość parametru `notify`: `exit`, `error` albo `none` | `exit` |
 | `TIMER_INTERVAL_MIN_S` | najmniejszy okres zdarzeń stanu ustawiany parametrem `timer_interval_s` | 10 |
+| `TIMER_INTERVAL_MAX_S` | największy okres zdarzeń stanu ustawiany parametrem `timer_interval_s`; wartość większą narzędzie obniża i odnotowuje w wierszu stanu | 600 |
+| `DEFAULT_TIMEOUT_S` | limit czasu polecenia bez parametru `timeout_s`; `0` wyłącza limit domyślny | 3600 |
 
 Liczbę równoległych poleceń ustawia rdzeń: `DANACO_TOOLS_CORE_WORK_PARALLEL_BASH`, `DANACO_TOOLS_CORE_WORK_PARALLEL_POWERSHELL`. Liczbę trwałych procesów sesji ogranicza limit procesów usługowych rdzenia `DANACO_TOOLS_CORE_SERVICE_MAX` (16); Operator widzi je przez `executor.services()` i kończy przez `executor.stopService(nazwa)`.
 

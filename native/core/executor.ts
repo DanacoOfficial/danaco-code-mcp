@@ -33,7 +33,7 @@ import type { SecretsGuard } from "./guard.ts";
 import { mask, maskResult, maskValue } from "./mask.ts";
 import { MetricsLog } from "./metrics.ts";
 import type { MetricsSummary } from "./metrics.ts";
-import { runProcess } from "./process.ts";
+import { killTree, runProcess } from "./process.ts";
 import { validateCall } from "./registry.ts";
 import type { ToolRegistry, WireTool } from "./registry.ts";
 import { RESULTS_DIRECTORY, resolveLimit, shapeResult } from "./result.ts";
@@ -117,14 +117,9 @@ function clip(text: string, limit: number): string {
   return text.length <= limit ? text : text.slice(0, Math.max(0, limit - 1)) + "…";
 }
 
-function killGroups(pids: number[]): void {
-  for (const pid of pids) {
-    try {
-      process.kill(-pid, "SIGTERM");
-    } catch {
-      continue;
-    }
-  }
+/** Sygnał TERM do grup zadania innego gospodarza i do procesów zadania, które opuściły te grupy. */
+function killGroups(pids: number[], token: string): void {
+  for (const pid of pids) killTree(pid, "SIGTERM", token);
 }
 
 function requireMode(mode: DeliveryMode): DeliveryMode {
@@ -634,7 +629,7 @@ class Executor {
     this.#works.save(record);
     const base = { type: "timer" as const, id: record.id, tool: record.tool, command: record.command, at: this.#clock.now(), elapsedMs: this.#clock.monotonicNow() - entry.acceptedAt, intervalMs: this.#intervalOf(entry) };
     this.#audit.append({ event: "timer", work: record.id });
-    if (record.delivery !== "none") this.#deliver({ ...base, text: timerText(base) });
+    this.#deliver({ ...base, text: timerText(base) });
     entry.cancelTimer = this.#clock.setTimeout(() => this.#onInterval(entry), this.#intervalOf(entry), { unref: true });
   }
 
@@ -642,7 +637,7 @@ class Executor {
     if (entry.settled) return;
     const { record } = entry;
     const base = { type: "status" as const, id: record.id, tool: record.tool, command: record.command, at: this.#clock.now(), state: record.state, elapsedMs: this.#clock.monotonicNow() - entry.acceptedAt, note: record.note };
-    if (record.delivery !== "none") this.#deliver({ ...base, text: statusText(base) });
+    this.#deliver({ ...base, text: statusText(base) });
     entry.cancelTimer = this.#clock.setTimeout(() => this.#onInterval(entry), this.#intervalOf(entry), { unref: true });
   }
 
@@ -663,7 +658,7 @@ class Executor {
     const record = this.#works.get(id);
     if (record === undefined) return { id, found: false, stopping: false, state: null };
     if (isFinished(record)) return { id, found: true, stopping: false, state: record.state };
-    killGroups(record.pids);
+    killGroups(record.pids, this.session.id + ":" + record.id + ":");
     this.#audit.append({ event: "stop", work: id, foreign: true });
     return { id, found: true, stopping: record.pids.length > 0, state: record.state };
   }

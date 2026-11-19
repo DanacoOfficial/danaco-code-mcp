@@ -7,8 +7,9 @@ import { ToolError, defineTool } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
 import { OUTSIDE_ELEMENTS, analyzeImpact, checkSyntax, decodeText, describeProblem, diffStat, newProblems, toEol, unifiedDiff } from "../../safety/index.ts";
 import type { FileEdit, OperationRecord } from "../../safety/index.ts";
-import { DIFF, EXPECT_SHA, INTENDED, VALIDATE, VERBOSITY, checkFresh, commit, loadFile, okLine, outcomeResult, readWriteSettings, requireParent, requireWrite, serialized, stringList, validateMode, contentFor } from "./common.ts";
+import { DIFF, EXPECT_SHA, INTENDED, VALIDATE, VERBOSITY, checkFresh, commit, loadFile, okLine, outcomeResult, readWriteSettings, requireParent, requireUnraced, requireWrite, serialized, stringList, validateMode, contentFor } from "./common.ts";
 import type { LoadedFile, WriteSettings } from "./common.ts";
+import { leftoverReferences, removedNames } from "./compute.ts";
 import { parseSpec, runStep } from "./steps.ts";
 import { TARGET } from "./target.ts";
 import { syntaxRunner } from "./pycheck.ts";
@@ -21,6 +22,8 @@ interface PreparedWrite {
   after: string;
   target: string[] | null;
   permissions: number | null;
+  /** Czy zapis zastępuje całą treść istniejącego pliku: analiza wpływu ocenia wtedy także utratę treści elementów pozostających z nazwy. */
+  whole: boolean;
 }
 
 const ITEM_PROPERTIES: Record<string, JsonSchemaProperty> = {
@@ -79,11 +82,12 @@ function prepareWrite(item: Record<string, unknown>, context: ToolContext, setti
     if (!file.exists) throw new ToolError("not_found", label + "Zapis strukturalny wymaga istniejącego pliku: " + file.path + ".");
     checkFresh(context, file, item["expect_sha256"], settings);
     const step = runStep(file.path, file.text, parseSpec({ new_string: content, target: item["target"] }, label), { allowRemoval: false });
-    return { file, after: step.text, target: step.targets, permissions };
+    return { file, after: step.text, target: step.targets, permissions, whole: false };
   }
   if (mode === "overwrite") checkFresh(context, file, item["expect_sha256"], settings);
+  if (mode === "overwrite" && typeof item["expect_sha256"] !== "string") requireUnraced(context, file.path);
   const after = wholeContent(file, content, mode, item["eol"]);
-  return { file, after, target: wholeTarget(file, after), permissions };
+  return { file, after, target: wholeTarget(file, after), permissions, whole: mode === "overwrite" && file.exists };
 }
 
 function writeItems(input: Record<string, unknown>): Record<string, unknown>[] {
@@ -136,7 +140,7 @@ async function writeFiles(input: Record<string, unknown>, context: ToolContext, 
   const paths = prepared.map((item) => item.file.path);
   if (new Set(paths).size !== paths.length) throw new ToolError("invalid_argument", "Lista files wymienia ten sam plik więcej niż raz.");
   const preview = input["dry_run"] === true;
-  const edits: FileEdit[] = prepared.map((item) => ({ path: item.file.path, content: contentFor(item.file, item.after), target: item.target, ...(item.permissions === null || item.file.exists ? {} : { mode: item.permissions }) }));
+  const edits: FileEdit[] = prepared.map((item) => ({ path: item.file.path, content: contentFor(item.file, item.after), target: item.target, ...(item.whole ? { whole: true } : {}), ...(item.permissions === null || item.file.exists ? {} : { mode: item.permissions }) }));
   if (!preview) await requireWrite(context, paths, settings);
   const result = await commit(context, {
     summary: "zapis plików: " + String(paths.length),
@@ -151,6 +155,7 @@ async function writeFiles(input: Record<string, unknown>, context: ToolContext, 
   if (status === "blocked" || status === "rolled_back") return outcomeResult(result, paths.join(", "));
   if (status === "preview") return { text: (await previewRows(input, context, prepared)).join("\n"), data: { status } };
   const rows = appliedRows(input, prepared, result.outcome.operation);
+  rows.push(...(await leftoverReferences(context, prepared.flatMap((item) => (item.file.exists ? removedNames(item.file.path, item.file.text, item.after) : [])), paths)));
   if (result.warnings.length > 0) rows.push("UWAGA składnia: " + result.warnings.join("; "));
   const operation = result.outcome.operation;
   return { text: rows.join("\n"), data: { status, operation: operation?.id ?? null, files: operation?.files.map((file) => ({ path: file.path, sha256: file.afterHash, added: file.added, removed: file.removed })) ?? [] } };

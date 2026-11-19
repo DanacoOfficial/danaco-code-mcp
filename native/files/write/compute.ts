@@ -103,9 +103,19 @@ function stepNotes(step: StepOutcome): string[] {
   return notes;
 }
 
+const CODE_FILE = /\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|rb|php|cs|swift|c|h|cc|cpp|hpp|sh)$/i;
+const SYMBOL_NAME = /^[A-Za-z_$][\w$]{2,}$/;
+
+/** Nazwy elementów kodu, które zmiana usuwa z pliku; kontrola kompletności szuka ich w pozostałych plikach projektu. */
+function removedNames(path: string, before: string, after: string): string[] {
+  if (!CODE_FILE.test(path) || before === after) return [];
+  const removed = analyzeImpact({ path, before, after }).touched.filter((item) => item.effect === "removed" && item.line > 0);
+  return [...new Set(removed.map((item) => item.path.split(".").pop() ?? "").filter((name) => SYMBOL_NAME.test(name) && !new RegExp("(?<![\\w$])" + name.replace(/\$/g, "\\$") + "(?![\\w$])").test(after)))];
+}
+
 function changedNames(steps: readonly StepOutcome[]): string[] {
   return steps.flatMap((step) => [...(step.rename === null ? [] : [step.rename.from]), ...step.removed]);
 }
 
-export { changedNames, computeChange, leftoverReferences, projectRoot, stepNotes };
+export { changedNames, computeChange, leftoverReferences, projectRoot, removedNames, stepNotes };
 export type { FileComputation };
