@@ -143,11 +143,10 @@ Kontrola wywołania: `denialReason(profil, nazwa, wejście)` zwraca powód odmow
 
 ```ts
 const gate = new OperatorGate();
-services["sub_assist_operator"] = gate.service;
-const receipt = gate.submit((tool, input) => executor.submit(tool, input), { action: "status" }, "subcor");
+const receipt = gate.submit((tool, input, role) => executor.submit(tool, input, role), { action: "status" }, "subcor");
 ```
 
-Rolę ma wyłącznie wywołanie przyjęte przez `gate.submit(submit, wejście, asystent)`; nadanie jest jednorazowe i przypisane do identyfikatora zadania. Wywołanie zgłoszone zwykłą drogą (`executor.submit`) kończy się `ERR operator_required` i wpisem `sub_assist_denied` w dzienniku audytu. `gate.owns(id)` wskazuje zadania okien bocznych: ich zdarzeń nie przekazuje się agentowi głównemu.
+Rola Operatora jest rolą rdzenia (`context.call.role === "operator"`, `hasOperatorRole` z `native/core`): `gate.submit(submit, wejście, asystent)` zgłasza wywołanie z opcją `{ role: "operator" }`, a rola jest zapisana w rekordzie tego jednego zadania. Program nie ma własnej usługi roli. Wywołanie zgłoszone zwykłą drogą (`executor.submit` bez roli) kończy się `ERR operator_required` i wpisem `sub_assist_denied` w dzienniku audytu. `gate.owns(id)` wskazuje zadania okien bocznych: ich zdarzeń nie przekazuje się agentowi głównemu. W rejestrze zbiorczym bramką jest `native.assistants`.
 
 ### 4.2 Żądanie do modelu
 
@@ -540,7 +539,7 @@ Sposób uruchamiania ocen jest ustawieniem każdego asystenta nadzorującego oso
 
 Wartość obowiązująca (`effectiveTrigger`): wybór Operatora w sesji (polecenie `trigger`, stan trwały w `state.json` okna), potem zmienna `DANACO_TOOLS_SUB_ASSIST_<OKNO>_TRIGGER` i `DANACO_TOOLS_SUB_ASSIST_<OKNO>_EVERY_MIN`, potem wartość profilu i 10 minut. Zmiana wymaga roli Operatora i działa od razu: `Guardian` przenosi zdarzenia nieocenione ze sterownika dotychczasowego do nowego (`drain()`), więc żadne nie ginie.
 
-Harmonogram jest wąskim interfejsem podawanym w `createWiring` (pole `schedule`, usługa `sub_assist_schedule`); program nie importuje programu `cron`:
+Harmonogram jest wąskim interfejsem podawanym w `createWiring` (pole `schedule`, usługa `sub_assist_schedule`); program nie importuje innych programów, a rejestr zbiorczy podłącza adapter do sygnałów okresowych rdzenia:
 
 ```ts
 interface ScheduleEntry { id: string; name: string; every_min: number }
@@ -649,7 +648,7 @@ Komplet połączeń składa `createWiring`:
 let executor: Executor;
 const wiring = createWiring({
   env, session,                                   // środowisko i magazyn sesji rdzenia
-  submit: (tool, input) => executor.submit(tool, input),
+  submit: (tool, input, role) => executor.submit(tool, input, role),  // trzeci argument niesie rolę Operatora rdzenia
   definitions: registry.list(),                   // definicje rejestru zbiorczego
   model,                                          // AssistantModel (opcjonalny; domyślnie cliModel)
   mainContext,                                    // MainContextProvider
@@ -658,7 +657,7 @@ const wiring = createWiring({
   mainAgent,                                      // DeliveryChannel agenta głównego (asystent promptu: approve target=main)
   stream, control,                                // MainSessionStream i MainControl; bez nich asystenci nadzorujący działają wyłącznie na żądanie
   rules: GUARD_RULES,                             // reguły dodatkowe z podkatalogów asystentów
-  schedule,                                       // GuardSchedule: adapter do narzędzi programu cron (opcjonalny; bez niego brak oceny okresowej)
+  schedule,                                       // GuardSchedule: adapter do sygnałów okresowych rdzenia (opcjonalny; bez niego brak oceny okresowej)
 });
 executor = new Executor({ registry, env, services: { ...services, ...wiring.services }, channel: { deliver: (event) => { if (!wiring.deliver(event)) mainChannel.deliver(event); } } });
 wiring.start();                                   // asystenci nadzorujący zaczynają odbiór zdarzeń
@@ -666,6 +665,8 @@ wiring.start();                                   // asystenci nadzorujący zacz
 // wiring.fire(nazwa) — sygnał uruchomienia wpisu harmonogramu o tej nazwie (true, gdy zlecono ocenę okresową)
 // await wiring.stop() przy zamykaniu sesji — koniec odbioru zdarzeń i usunięcie wpisów harmonogramu
 ```
+
+Rejestr zbiorczy `native/index.ts` (`createNative`) wykonuje `createWiring` sam: zestawy narzędzi sprawdzających trzech asystentów z rejestru, kolejkę `sub_assist_queue` na programie `prompt-query`, kanał agenta głównego (zdarzenie `operator`), harmonogram na sygnałach okresowych rdzenia, ścieżkę chronioną `$DANACO_SESSION/native/sub-assist`, odmowę uruchomienia `sub-assist/cli.ts` i `prompt-query/cli.ts` w strażnicy terminala (`rejectOperatorConsole`), polecenia `PromptQuery` asystentów w roli Operatora oraz `await wiring.stop()` w `native.shutdown()`. Bramkę okien udostępnia `native.assistants`. Interfejsy `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window`, `sub_assist_main_stream` i `sub_assist_main_control` Code CLI podaje w `options.services`; bez strumienia i sterowania asystenci nadzorujący działają wyłącznie na żądanie.
 
 Do wykonania na etapie wbudowania w Code CLI i w kliencie okienkowym:
 
@@ -677,8 +678,8 @@ Do wykonania na etapie wbudowania w Code CLI i w kliencie okienkowym:
 | narzędzia asystentów | wywołania narzędzi przez asystentów idą przez `submit`; polecenia `PromptQuery` wymagające roli Operatora integrator wykonuje w roli Operatora, bo koordynator działa w jego imieniu. |
 | okna klienta | trzy okna na jednym odbiorcy `sub_assist_window`; każde wywołanie z okna przez `wiring.gate.submit(submit, wejście, okno)`. |
 | kolejka PromptQuery | wyłącznie `PromptQueuePort.add` dla asystenta promptu; kolejka nie otrzymuje od programu żadnego sygnału i na nic nie czeka. |
-| harmonogram | adapter `GuardSchedule` na narzędziach programu `cron`, wywoływanych przez wykonawcę rdzenia w roli Operatora, bez oczekiwania blokującego (wynik ze zdarzenia `result`): `create({ name, every_min })` → `CronCreate` z `schedule: "every <X>m"`, `name` i `message` równymi nazwie wpisu, `deliver: "none"`; `remove(id)` → `CronDelete` z `id`; `list()` → `CronList` ze `state: "active"`, z odwzorowaniem na `{ id, name, every_min }`. Każde uruchomienie wpisu (wiadomość harmonogramu o nazwie `sub-assist-subcor` albo `sub-assist-subver`) integrator zamienia na `wiring.fire(nazwa)` i nie przekazuje agentowi głównemu. Wpisy tworzy i usuwa wyłącznie program; agent główny nie może ich usuwać ani wstrzymywać. |
-| rola Operatora | polecenia `mode` i `trigger` (tak jak pozostałe) przyjmowane wyłącznie przez `wiring.gate.submit`; wywołanie zwykłą drogą kończy się `ERR operator_required`. |
+| harmonogram | adapter `GuardSchedule` na sygnałach okresowych rdzenia (`native/index.ts`, `guardSchedule`): `create({ name, every_min })` → `executor.setSignal({ name, delayMs, everyMs })`, `remove(id)` → `executor.cancelDeferred(id)`, `list()` → `executor.deferred()` zawężone do rekordów z `signal: true`, z odwzorowaniem na `{ id, name, every_min }` (identyfikatorem wpisu jest jego nazwa). Każde uruchomienie sygnału o nazwie `sub-assist-subcor` albo `sub-assist-subver` odbiorca `executor.onSignal` zamienia na `wiring.fire(nazwa)`; sygnał nie wywołuje narzędzia i nie tworzy zdarzenia dla agenta głównego. Sygnał ustawia i anuluje wyłącznie kod Code CLI: narzędzia agenta głównego nie mogą go zastąpić ani anulować (`context.deferred` odmawia), a `await wiring.stop()` usuwa wpis z katalogu sesji przy zamknięciu sesji. |
+| rola Operatora | rola rdzenia: polecenia `mode` i `trigger` (tak jak pozostałe) przyjmowane wyłącznie z opcją `{ role: "operator" }` (`wiring.gate.submit`, `native.operator`); wywołanie zwykłą drogą kończy się `ERR operator_required`. |
 | ścieżki chronione | do zmiennej `DANACO_TOOLS_FILES_PATHS_PROTECTED` strażnicy rdzenia integrator dodaje dla narzędzi agenta głównego: `$DANACO_SESSION/native/sub-assist` (cały obszar: `subprom/`, `subcor/`, `subver/`, `ledger/`, w tym `state.json`, `events.jsonl`, `state.lock`, `interventions.jsonl`, `backlog.jsonl`, `turns/`, `proposals/`, `sent/`, `ledger.json`, `ledger.lock`). Asystenci czytają i zapisują te pliki wyłącznie własnym kodem, poza strażnicą. Katalog `$DANACO_SESSION/native/sub-assist/**` (stan trzech okien, dzienniki, karty dowodowe, rejestr ustaleń, pliki blokad) musi być ścieżką chronioną rdzenia dla narzędzi agenta głównego (odczyt i zapis) oraz niedostępny dla jego poleceń powłoki. Program wykrywa próbę dostępu regułą koordynatora i jest odporny na plik uszkodzony albo zablokowany, lecz nie odróżni poprawnej składniowo zmiany pliku wykonanej poza narzędziem od zmiany Operatora z polecenia konsolowego. |
 | pliki sterujące | sześć plików Markdown z profili; przy wbudowaniu w plik wykonywalny Code CLI przekazuje katalog z rozpakowanymi plikami (`loadInstructions(profil, katalog)`) albo podłącza własny `sub_assist_model`. |
 
@@ -686,16 +687,16 @@ Wykaz nazw interfejsów (`ExecutorOptions.services`):
 
 | Nazwa | Typ | Dostawca |
 |---|---|---|
-| `sub_assist_operator` | `OperatorAccess` (`OperatorGate.service`) — wymagany | Code CLI |
 | `sub_assist_model` | `AssistantModel` | Code CLI |
 | `sub_assist_main_context` | `MainContextProvider` | Code CLI |
 | `sub_assist_window` | `WindowSink` | Code CLI, klient okienkowy |
 | `sub_assist_tools_subprom`, `sub_assist_tools_subcor`, `sub_assist_tools_subver` | `AssistantTools` | rejestr zbiorczy (`createAssistantChecks`) |
 | `sub_assist_queue` | `PromptQueuePort` | program `prompt-query` |
 | `sub_assist_main_agent` | `DeliveryChannel` | Code CLI |
+| `sub_assist_main_stream` | `MainSessionStream` | Code CLI (w rejestrze zbiorczym odczytywany z `options.services` przy `createNative`) |
 | `sub_assist_main_control` | `MainControl` | Code CLI |
 | `sub_assist_guard_subcor`, `sub_assist_guard_subver` | `GuardPort` | `Guardian.port` |
-| `sub_assist_schedule` | `GuardSchedule` | adapter integratora do programu `cron` |
+| `sub_assist_schedule` | `GuardSchedule` | rejestr zbiorczy: adapter do sygnałów okresowych rdzenia |
 
 ## 8. Zmienne środowiska
 

@@ -177,6 +177,9 @@ describe("asystenci boczni w rejestrze zbiorczym", () => {
     for (let round = 0; round < 200 && model.requests.length === 0; round += 1) await tick();
     expect(model.of(MODELS.subcor)).toHaveLength(1);
     expect(bench.channel.events.filter((event) => event.tool === "SubcorAssist")).toEqual([]);
+    const window = bench.native.assistants.submit(bench.native.operator, { action: "status" }, "subcor");
+    const status = await bench.channel.result(window.id);
+    expect([status.tool, status.isError, bench.native.assistants.owns(status.id), bench.native.isOperatorWork(status.id)]).toEqual(["SubcorAssist", false, true, true]);
     await bench.native.shutdown();
     expect(existsSync(file)).toBe(false);
   });

@@ -156,9 +156,10 @@ Zgodność z zapisem wzorcowym głosów sprawdzona na 182 wyrazach i frazach: 17
 
 ### 8.1 Rejestr i nazwy
 
-- `native/index.ts`: dołączyć `tools` z `native/media/index.ts` pod kluczem programu `media` (`registry.registerAll("media", tools)`).
-- `native/core/naming.ts` zawiera rodzinę `Media` i program `media` (osobna rewizja tej gałęzi); wiersze list w `native/core/README.md` (sekcja 10) wymagają dopisania tych dwóch pozycji.
-- Kontrola wymagań A5 (`native/package.json` bez sekcji `dependencies`) wymaga aktualizacji: program wprowadza cztery zależności wykonawcze na polecenie Operatora.
+- `native/index.ts` dołącza `tools` z `native/media/index.ts` pod kluczem programu `media` (wykonane).
+- `native/core/naming.ts` zawiera rodzinę `Media` i program `media`; listy w `native/core/README.md` (sekcja 10) i `native/docs/naming.md` są uzupełnione.
+- Wymaganie A5 (`native/docs/requirements.md`) dopuszcza cztery zależności wykonawcze programu `media` decyzją Operatora; pozostałe programy nie mają zależności wykonawczych.
+- Załącznik multimedialny narzędzia `SessionAttach` dostaje wskazanie polecenia `MediaRead` (interfejs `media` rejestru zbiorczego).
 
 ### 8.2 Interfejsy (`ExecutorOptions.services`)
 
