@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program `files`: narzędzia odczytu i wyszukiwania
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files` zawiera natywne odpowiedniki narzędzi MCP `Read`, `SearchFile`, `SearchContent` i `Stat`. Każde wywołanie wykonuje się w tle przez `Executor.submit`, wynik dociera zdarzeniem `result`, a tekst w kontekście ma najwyżej 1000 znaków (parametr `max_chars` w wywołaniu). Narzędzia nie mają parametru oczekiwania ani zapisu poza katalog sesji.
@@ -142,6 +141,7 @@ Zmienne środowiska `DANACO_TOOLS_FILES_<NAZWA>`; agent nie ma parametru, który
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|
 | `READ_MAX_BYTES` | największy plik czytany bez selektora | 10000000 |
+| `READ_SELECT_MAX_BYTES` | największy plik czytany z selektorem zakresu; większy jest odrzucany (`ERR too_large`) przed wczytaniem | 200000000 |
 | `READ_MAX_LINES` | domyślna wartość `limit` | 2000 |
 | `READ_LINE_MAX` | największa długość wiersza w wyniku (minimum 20) | 2000 |
 | `READ_IMAGE_MAX_BYTES` | największy obraz dołączany jako podgląd | 5000000 |
@@ -154,6 +154,7 @@ Zmienne środowiska `DANACO_TOOLS_FILES_<NAZWA>`; agent nie ma parametru, który
 | `SEARCH_MAX_FILESIZE` | największy przeszukiwany plik (`rg --max-filesize`) | 5M |
 | `SEARCH_ADAPTIVE_THRESHOLD` | liczba trafień, od której wynik `content` dostaje liczniki | 50 |
 | `SEARCH_STRUCTURE_MAX_BYTES` | największy plik analizowany dla `scope` i `enclosing` | 1000000 |
+| `SEARCH_MAX_ROWS` | liczba wierszy treści, po której proces `rg` jest przerywany; pierwszy wiersz wyniku dostaje notę „przerwano po limicie wierszy treści (liczniki częściowe)”, a `data.cut_short` wartość `true` | 50000 |
 | `STAT_MAX_PATHS` | największa liczba ścieżek po rozwinięciu wzorców | 200 |
 
 Ścieżki chronione wyznacza strażnica rdzenia (`DANACO_TOOLS_FILES_PATHS_PROTECTED`).
@@ -168,3 +169,23 @@ bun core/scripts/check.ts all
 ```
 
 Testy tworzą drzewo plików i katalog sesji w `$TMPDIR` i usuwają je po zakończeniu. Test PDF wymaga programów `pdfinfo`, `pdftotext` i `pdftoppm`, testy wyszukiwania treści programu `rg`, testy repozytorium programu `git`.
+
+## 9. Zmiany po przeglądzie
+
+| Zmiana | Miejsce | Test |
+|---|---|---|
+| `SearchContent` przerywa proces `rg` po `SEARCH_MAX_ROWS` wierszach treści (sygnał `SpawnRequest.signal` rdzenia) zamiast czytać wynik do końca | `rg.ts` (`runRipgrep`, `stopAfterRows`), `searchcontent.ts` | `tests/fixes.test.ts` |
+| Liczniki na wzorzec (`patterns`): początkowa flaga `(?i)`, `(?s)`, `(?m)` jest uwzględniana; wzorzec o składni bez odpowiednika w JavaScript dostaje `?` zamiast cichego pominięcia | `searchcontent.ts` (`countExpression`) | `tests/fixes.test.ts` |
+| `SearchFile` `exclude`: wzorzec z `!` przywraca wpis, rozstrzyga ostatni pasujący wzorzec (jak w gitignore); wpis wewnątrz wykluczonego katalogu nie jest przywracany | `walk.ts` (`excludeRule`, `excludeTest`) | `tests/fixes.test.ts` |
+| `Read`: wymiary obrazu WebP (`VP8 `, `VP8L`, `VP8X`) | `media.ts` (`webpSize`) | `tests/fixes.test.ts` |
+| `Read`: plik ponad `READ_SELECT_MAX_BYTES` jest odrzucany także z selektorem (ochrona pamięci procesu) | `loader.ts` | `tests/fixes.test.ts` |
+| Funkcje `rgArguments` (19), `runRipgrep` (16) i `listTree` (18) rozbite; najwyższa złożoność cyklomatyczna w `native/files` według kontroli programu `verify` wynosi 15 | `rg.ts`, `walk.ts` | testy istniejące bez zmian |
+
+Ograniczenia pozostawione świadomie:
+
+- Plik z selektorem jest wczytywany w całości do pamięci (do `READ_SELECT_MAX_BYTES`); odczyt strumieniowy zakresu wymaga przebudowy `LoadedFile` (skrót całości, liczba wierszy i zarys powstają z pełnej treści).
+- Obraz ponad `READ_IMAGE_MAX_BYTES` zwraca sam opis z wymiarami, bez skalowania: skalowanie wymaga programu zewnętrznego, którego obecność nie jest gwarantowana.
+- `SearchFile` z `patterns`: `limit` działa na każdy wzorzec osobno i wynik nie ma `cursor`; dalsze strony jednego wzorca zwraca wywołanie z samym `pattern` i `cursor`.
+- Granice symboli i element obejmujący pochodzą z analizy `native/safety`, nie z usługi `lsp`: odczyt i wyszukiwanie nie czekają na start serwera języka.
+- Parametr `fields` działa z postacią `json`; wartości `format` `markdown` i `compact` z MCP nie istnieją (wynik tekstowy jest już zwarty, a nagłówki Markdown zwiększały liczbę znaków).
+- Nagłówek `Read` ze skrótem i zakresem jest pierwszym wierszem wyniku: wiersz końcowy znikałby po ucięciu do limitu znaków.

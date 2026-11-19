@@ -64,15 +64,20 @@ function queueSettled(store: AgentStore, number: number): Promise<void> {
   return queueTails.get(agentKey(store, number)) ?? Promise.resolve();
 }
 
+/** Kończy turę agenta: własnym sygnałem tury albo zatrzymaniem zadania, które prowadzi wyłącznie tę turę. */
+function abortTurn(runtime: AgentsRuntime, number: number, workId: string, reason: string): boolean {
+  const key = agentKey(runtime.store, number);
+  stopReasons.set(key, reason);
+  const own = turnControllers.get(key);
+  if (own === undefined) return runtime.context.work.stop(workId, reason).stopping;
+  own.abort();
+  return true;
+}
+
 /** Zatrzymuje bieżącą turę agenta prowadzoną w tym procesie; zwraca, czy wysłano sygnał. */
 function stopCurrentTurn(runtime: AgentsRuntime, record: AgentRecord, reason: string): boolean {
   if (record.state !== "working" || record.currentWork === null || record.host !== process.pid) return false;
-  const key = agentKey(runtime.store, record.number);
-  stopReasons.set(key, reason);
-  const own = turnControllers.get(key);
-  if (own === undefined) return runtime.context.work.stop(record.currentWork, reason).stopping;
-  own.abort();
-  return true;
+  return abortTurn(runtime, record.number, record.currentWork, reason);
 }
 
 function textBlock(block: Record<string, unknown>, limit: number): string | null {
@@ -156,8 +161,7 @@ class TurnTracker {
     if (total !== this.record.costUsd) this.save({ costUsd: total });
     if (total <= this.#ceiling || this.overBudget) return;
     this.overBudget = true;
-    stopReasons.set(agentKey(this.#runtime.store, this.record.number), "przekroczono budżet " + money(this.#ceiling));
-    this.#runtime.context.work.stop(this.#runtime.context.call.id, "przekroczono budżet agenta");
+    abortTurn(this.#runtime, this.record.number, this.#runtime.context.call.id, "przekroczono budżet " + money(this.#ceiling));
   }
 }
 
@@ -165,11 +169,13 @@ class TurnTracker {
 function agentEnvironment(runtime: AgentsRuntime, record: AgentRecord): EnvSource {
   const env: EnvSource = {
     DANACO_SUBAGENT: "1",
+    DANACO_SUBAGENT_NUMBER: String(record.number),
     DANACO_AGENT_NUMBER: String(record.number),
     DANACO_TOOLS_AGENTS_NUMBER: String(record.number),
     DANACO_AGENT_TYPE: record.type,
     DANACO_AGENT_WRITE_SCOPE: record.writeScope.join(":"),
   };
+  if (record.writeScope.length > 0) env["DANACO_WRITE_SCOPE"] = JSON.stringify(record.writeScope);
   for (const name of runtime.settings.passEnv) {
     const value = runtime.context.env[name];
     if (value !== undefined) env[name] = value;
@@ -177,12 +183,15 @@ function agentEnvironment(runtime: AgentsRuntime, record: AgentRecord): EnvSourc
   return env;
 }
 
-function agentArguments(settings: AgentsSettings, record: AgentRecord): string[] {
+function agentArguments(runtime: AgentsRuntime, record: AgentRecord): string[] {
+  const { settings } = runtime;
+  const left = costCeiling(runtime, record) - record.costUsd;
   const argv = [settings.cliCommand, ...settings.cliArgs];
   argv.push(...(record.cliSession === "" ? ["--session-id", record.id] : ["--resume", record.cliSession]));
   if (record.model !== "" && settings.modelFlag !== "") argv.push(settings.modelFlag, record.model);
   if (record.maxTurns > 0 && settings.turnsFlag !== "") argv.push(settings.turnsFlag, String(Math.max(record.maxTurns - record.turns, 1)));
   if (record.effort !== "" && settings.effortFlag !== "") argv.push(settings.effortFlag, record.effort);
+  if (Number.isFinite(left) && settings.budgetFlag !== "") argv.push(settings.budgetFlag, Math.max(left, 0.01).toFixed(2));
   return argv;
 }
 
@@ -238,7 +247,7 @@ async function runTurn(runtime: AgentsRuntime, number: number, prompt: string): 
   try {
     const outcome = await context.spawn({
       ...(own === undefined ? {} : { signal: own.signal }),
-      argv: agentArguments(settings, tracker.record),
+      argv: agentArguments(runtime, tracker.record),
       cwd: tracker.record.directory,
       env: agentEnvironment(runtime, tracker.record),
       stdin: prompt,

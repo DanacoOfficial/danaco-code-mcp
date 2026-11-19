@@ -8,15 +8,15 @@ import { NATIVE_AREA, ToolError, defineCommandTool, isoStamp } from "../core/ind
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../core/index.ts";
 import { openSafety } from "../safety/index.ts";
 import type { OperationRecord } from "../safety/index.ts";
-import { ACTIVITY_STATUSES, SCOPES, activityLine, beforeCursor, collectActivity, collectMetrics, cursorOf, matchesStatus, scopeDirectories, scopeStart } from "./activity.ts";
+import { ACTIVITY_STATUSES, SCOPES, activityLine, attachExits, beforeCursor, withoutCall, collectActivity, collectMetrics, cursorOf, matchesStatus, scopeDirectories, scopeStart } from "./activity.ts";
 import type { ActivityEvent, Scope } from "./activity.ts";
-import { OUTPUT_PROPERTIES, clip, counterText, parseSince, shapeOutput, verbosityOf } from "./common.ts";
+import { OUTPUT_PROPERTIES, clip, counterText, parseSince, sessionRef, shapeOutput, verbosityOf } from "./common.ts";
 import { buildReport, renderMarkdown, summaryText } from "./report-build.ts";
 import type { Report } from "./report-build.ts";
 import { exportReport, reportFileName } from "./report-export.ts";
 import { buildStats, maskedConfig, renderConfig, renderStats } from "./report-stats.ts";
 import { KINDS, REPORT_AREA, addItems, cleanItems, readItems, readMeta, saveMeta } from "./report-store.ts";
-import type { AddOutcome, ReportItem } from "./report-store.ts";
+import type { AddOutcome, ReportItem, ReportMeta } from "./report-store.ts";
 import { countTasks, readService } from "./services.ts";
 import type { EvidenceEntry, GitReader, RevisionEntry, TaskEntry, TasksReader, VerifyReader } from "./services.ts";
 import { EXPORT_FORMATS, sessionSettings } from "./settings.ts";
@@ -36,9 +36,10 @@ interface Frame {
 const DESCRIPTION =
   "Składa raport sesji (wykonane, problemy, decyzje, następne, dowody, zmiany) z dziennika aktywności, zadań, operacji na plikach i wpisów ręcznych bez udziału modelu; pełna treść trafia do pliku w katalogu sesji.\n\n" +
   "# Instrukcje\n" +
-  "- render (domyślne) zapisuje report.md i zwraca liczniki sekcji, ścieżkę pliku i ostatnie pozycje; export zapisuje raport jako md, html albo json.\n" +
+  "- render (domyślne) zapisuje report.md i zwraca liczniki niepustych sekcji, plik i ostatnie pozycje; export zapisuje raport jako md, html albo json.\n" +
+  "- Ścieżka pliku zaczyna się od nazwy zmiennej katalogu sesji; postać bezwzględną daje verbosity=verbose i pole report_file przy format=json.\n" +
   "- add dopisuje items, title i summary; te same pola przyjmują render i export, więc dopisanie i raport mieszczą się w jednym wywołaniu.\n" +
-  "- show zwraca wpisy ręczne, stats liczniki zdarzeń oraz czas i znaki na narzędzie, activity zdarzenia dziennika (statuses, tools, limit, cursor), config zmienne DANACO_TOOLS_SESSION_*.\n" +
+  "- show zwraca wpisy ręczne, stats liczniki zdarzeń oraz czas i znaki na narzędzie, activity zdarzenia dziennika (statuses, tools, limit, cursor), config zmienne DANACO_TOOLS_SESSION_*; te polecenia startują poza kolejką zadań.\n" +
   "- scope wybiera sesję bieżącą, dzień albo wszystkie sesje; since ustawia dolną granicę czasu.\n\n" +
   "NIE należy przepisywać raportu do wyniku ani wpisywać do niego treści poufnych. NIE należy używać do zarządzania zadaniami; służy do tego TaskUpdate.\n\n" +
   'Przykład: action "render", items [{"kind": "done", "text": "Testy przechodzą", "ref": "ev-3"}].';
@@ -83,14 +84,14 @@ function itemsInScope(frame: Frame): ReportItem[] {
   return frame.directories
     .flatMap((directory) => readItems(directory))
     .filter((item) => item.ts >= floor)
-    .sort((left, right) => left.ts.localeCompare(right.ts));
+    .sort((left, right) => (left.ts === right.ts ? 0 : left.ts < right.ts ? -1 : 1));
 }
 
 /** Dopisuje wpisy, tytuł i streszczenie podane w wywołaniu; brak pól nie zmienia raportu. */
-function applyEntries(input: Input, context: ToolContext, frame: Frame): AddOutcome | null {
+function applyEntries(input: Input, context: ToolContext, frame: Frame): { outcome: AddOutcome | null; meta: ReportMeta } {
   const items = input["items"] === undefined ? null : cleanItems(input["items"], context, frame.settings);
-  saveMeta(context, frame.nativeDir, typeof input["title"] === "string" ? input["title"] : undefined, typeof input["summary"] === "string" ? input["summary"] : undefined, frame.settings);
-  return items === null ? null : addItems(context, frame.nativeDir, items);
+  const meta = saveMeta(context, frame.nativeDir, typeof input["title"] === "string" ? input["title"] : undefined, typeof input["summary"] === "string" ? input["summary"] : undefined, frame.settings);
+  return { outcome: items === null ? null : addItems(context, frame.nativeDir, items), meta };
 }
 
 function operationsInScope(context: ToolContext, frame: Frame): OperationRecord[] {
@@ -101,6 +102,13 @@ function operationsInScope(context: ToolContext, frame: Frame): OperationRecord[
   } catch {
     return [];
   }
+}
+
+/** Zdarzenia zakresu z kodami wyjścia z rejestru rdzenia, bez przyjęcia bieżącego wywołania. */
+function scopeEvents(context: ToolContext, frame: Frame): ActivityEvent[] {
+  const events = withoutCall(collectActivity(frame.directories, frame.startMs), context.session.id, context.call.id);
+  attachExits(events, context.session.id, (id) => context.work.get(id));
+  return events;
 }
 
 /** Składa raport zakresu z dziennika, wpisów ręcznych, operacji na plikach i interfejsów innych programów. */
@@ -143,8 +151,7 @@ async function runAdd(input: Input, context: ToolContext): Promise<ToolResult> {
   const frame = frameOf(input, context);
   if (input["items"] === undefined && input["title"] === undefined && input["summary"] === undefined)
     throw new ToolError("invalid_argument", "Polecenie add wymaga items, title albo summary.", 'Przykład: items=[{"kind":"done","text":"Dodano test"}].');
-  const outcome = applyEntries(input, context, frame);
-  const meta = readMeta(frame.nativeDir);
+  const { outcome, meta } = applyEntries(input, context, frame);
   const text = outcome === null ? "zapisano tytuł i streszczenie" : addedText(outcome);
   return shapeOutput(input, text, { added: outcome?.added.length ?? 0, duplicates: outcome?.duplicates ?? 0, total: outcome?.total ?? readItems(frame.nativeDir).length, ...meta });
 }
@@ -164,11 +171,14 @@ async function runRender(input: Input, context: ToolContext): Promise<ToolResult
   applyEntries(input, context, frame);
   const report = await composeReport(context, frame);
   const markdown = renderMarkdown(report, frame.settings.REPORT_MAX_LINES);
-  report.report_file = context.session.write(REPORT_AREA + "/" + reportFileName(report, "md"), markdown);
+  const file = context.session.write(REPORT_AREA + "/" + reportFileName(report, "md"), markdown);
+  report.report_file = file;
   const data = report as unknown as Record<string, unknown>;
-  if (input["unchanged_since"] === report.etag) return { text: "bez zmian etag=" + report.etag + "\nplik: " + report.report_file, data };
-  const summary = summaryText(report, frame.settings.RECENT_SHOWN);
-  return shapeOutput(input, verbosityOf(input) === "verbose" ? summary.split("\n").slice(0, 2).join("\n") + "\n" + markdown : summary, data);
+  const verbose = verbosityOf(input) === "verbose";
+  const shown = verbose ? file : sessionRef(context.session.dir, file);
+  if (input["unchanged_since"] === report.etag) return { text: "bez zmian etag=" + report.etag + "\nplik: " + shown, data };
+  const summary = summaryText(report, frame.settings.RECENT_SHOWN, shown);
+  return shapeOutput(input, verbose ? summary.split("\n").slice(0, 2).join("\n") + "\n" + markdown : summary, data);
 }
 
 async function runExport(input: Input, context: ToolContext): Promise<ToolResult> {
@@ -178,14 +188,15 @@ async function runExport(input: Input, context: ToolContext): Promise<ToolResult
   const format = (typeof input["export_format"] === "string" ? input["export_format"] : frame.settings.REPORT_EXPORT_FORMAT) as ExportFormat;
   const outcome = await exportReport(context, report, format, frame.settings);
   report.report_file = outcome.path;
-  const lines = [summaryText(report, 0).split("\n")[0] ?? "", "plik: " + outcome.path + " (" + outcome.chars + " zn.)"];
+  const shown = verbosityOf(input) === "verbose" ? outcome.path : sessionRef(context.session.dir, outcome.path);
+  const lines = [summaryText(report, 0).split("\n")[0] ?? "", "plik: " + shown + " (" + outcome.chars + " zn.)"];
   if (outcome.copy !== null) lines.push("kopia: " + outcome.copy);
   return shapeOutput(input, lines.join("\n"), { ...report, export: outcome });
 }
 
 async function runStats(input: Input, context: ToolContext): Promise<ToolResult> {
   const frame = frameOf(input, context);
-  const events = collectActivity(frame.directories, frame.startMs);
+  const events = scopeEvents(context, frame);
   const tasks = await readService<TasksReader, readonly TaskEntry[]>(context, "tasks", [], (service) => service.list());
   const stats = buildStats(events, collectMetrics(frame.directories, frame.startMs), itemsInScope(frame), tasks.connected ? countTasks(tasks.value) : null);
   const shown = verbosityOf(input) === "verbose" ? 0 : frame.settings.STATS_TOOLS_SHOWN;
@@ -212,7 +223,7 @@ async function runActivity(input: Input, context: ToolContext): Promise<ToolResu
   const frame = frameOf(input, context);
   const limit = typeof input["limit"] === "number" ? input["limit"] : Math.min(frame.settings.ACTIVITY_LIMIT_DEFAULT, frame.settings.ACTIVITY_LIMIT_MAX);
   if (limit > frame.settings.ACTIVITY_LIMIT_MAX) throw new ToolError("invalid_argument", "Pole limit przyjmuje wartości 1–" + frame.settings.ACTIVITY_LIMIT_MAX + ".");
-  const matching = filterActivity(collectActivity(frame.directories, frame.startMs), input);
+  const matching = filterActivity(scopeEvents(context, frame), input);
   const older = typeof input["cursor"] === "string" ? beforeCursor(matching, input["cursor"]) : matching;
   if (older === null) throw new ToolError("invalid_argument", "Pole cursor nie pochodzi z wyniku polecenia activity.", "Kursor podaje pierwszy wiersz poprzedniej strony.");
   const page = older.slice(-limit).reverse();
@@ -239,18 +250,19 @@ const report = defineCommandTool({
       run: runRender,
     },
     add: { description: "dopisuje wpisy ręczne, tytuł i streszczenie", properties: ENTRY_PROPERTIES, run: runAdd },
-    show: { description: "zwraca wpisy ręczne", sideEffects: "read", run: runShow },
-    stats: { description: "liczniki zdarzeń oraz czas i znaki na narzędzie", sideEffects: "read", run: runStats },
-    config: { description: "zmienne Operatora programu", sideEffects: "read", run: runConfig },
+    show: { description: "zwraca wpisy ręczne", sideEffects: "read", control: true, run: runShow },
+    stats: { description: "liczniki zdarzeń oraz czas i znaki na narzędzie", sideEffects: "read", control: true, run: runStats },
+    config: { description: "zmienne Operatora programu", sideEffects: "read", control: true, run: runConfig },
     activity: {
       description: "zdarzenia dziennika aktywności od najnowszego",
       sideEffects: "read",
+      control: true,
       properties: {
         statuses: {
           type: "array",
           items: { type: "string", enum: ACTIVITY_STATUSES },
           maxItems: ACTIVITY_STATUSES.length,
-          description: "Dla activity: stany zdarzeń do pokazania (ok, error, denied, rejected, running, stopped, lost; limit oznacza wynik ucięty, exited błąd wykonania). Domyślnie wszystkie.",
+          description: "Dla activity: stany zdarzeń do pokazania (ok, error, denied, rejected, running, stopped, lost; limit oznacza wynik ucięty, exited kod wyjścia różny od zera). Domyślnie wszystkie.",
         },
         tools: { type: "array", items: { type: "string", minLength: 1, maxLength: 64 }, maxItems: 30, description: "Dla activity: nazwy narzędzi (np. Read, Bash); najwyżej 30. Domyślnie wszystkie." },
         limit: { type: "integer", minimum: 1, maximum: 5000, description: "Dla activity: liczba ostatnich zdarzeń; górną granicę ustawia Operator (500). Domyślnie 50." },

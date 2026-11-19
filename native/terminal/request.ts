@@ -8,7 +8,8 @@ import { OUTPUT_MODES, compilePattern } from "./output.ts";
 import type { OutputMode } from "./output.ts";
 import { DEFAULT_SESSION, SESSION_NAME_PATTERN } from "./session.ts";
 import type { Dialect } from "./session.ts";
-import type { TerminalSettings } from "./settings.ts";
+import { NOTIFY_MODES, notifyMode } from "./settings.ts";
+import type { NotifyMode, TerminalSettings } from "./settings.ts";
 
 type Input = Record<string, unknown>;
 
@@ -45,6 +46,9 @@ interface TerminalRequest {
   format: "text" | "json";
   fields: string[];
   onError: "Continue" | "Stop";
+  notify: NotifyMode;
+  /** Okres zdarzeń stanu tego polecenia w ms albo `undefined`, gdy obowiązuje okres Operatora. */
+  timerIntervalMs: number | undefined;
 }
 
 function invalid(message: string, hint = ""): ToolError {
@@ -105,6 +109,13 @@ function timeoutOf(input: Input, settings: TerminalSettings, clamped: string[]):
   return effective > 0 ? effective : undefined;
 }
 
+function timerInterval(input: Input, settings: TerminalSettings, clamped: string[]): number | undefined {
+  const requested = count(input["timer_interval_s"]);
+  if (requested === 0) return undefined;
+  if (requested < settings.timerIntervalMinS) clamped.push("timer_interval_s=" + settings.timerIntervalMinS);
+  return Math.max(requested, settings.timerIntervalMinS) * 1000;
+}
+
 function labelOf(input: Input): string {
   const label = typeof input["label"] === "string" ? input["label"] : typeof input["description"] === "string" ? input["description"] : "";
   return label.trim().slice(0, 80);
@@ -156,6 +167,8 @@ function parseRequest(input: Input, context: ToolContext, settings: TerminalSett
     changedFiles: flagOf(input, "changed_files") ?? settings.changedFiles,
     label: labelOf(input),
     onError: input["on_error"] === "stop" ? "Stop" : "Continue",
+    notify: notifyMode(input["notify"], settings.notify),
+    timerIntervalMs: timerInterval(input, settings, clamped),
     ...outputOptions(input, context, settings),
   };
 }
@@ -204,6 +217,8 @@ function commonProperties(dialect: Dialect): Record<string, JsonSchemaProperty> 
       maxItems: 50,
       description: "Cele nadpisania albo porzucenia zmian wymienione w alarmie strażnicy, potwierdzone jako zamierzone; ich stan sprzed polecenia trafia do migawki cofanej przez Undo. Domyślnie brak.",
     },
+    notify: { type: "string", enum: [...NOTIFY_MODES], description: "Zdarzenie końcowe polecenia: exit (zawsze), error (tylko wynik inny niż powodzenie) albo none (bez zdarzenia; wynik zostaje w pliku sesji i w wykazie Work). Odrzucenie i alarm strażnicy przychodzą zawsze. Domyślnie wartość DANACO_TOOLS_TERMINAL_NOTIFY (exit)." },
+    timer_interval_s: { type: "integer", minimum: 1, maximum: 86_400, description: "Okres zdarzeń stanu tego polecenia w sekundach po przekroczeniu progu długiego zadania, nie mniejszy od wartości Operatora. Domyślnie okres Operatora (60)." },
     changed_files: { type: "boolean", description: "Dodaje wykaz plików repozytorium git zmienionych przez polecenie. Domyślnie wartość DANACO_TOOLS_TERMINAL_CHANGED_FILES (false)." },
     verbosity: { type: "string", enum: ["quiet", "normal", "verbose"], description: "Szczegółowość wyniku: quiet (sam wiersz stanu przy powodzeniu), normal albo verbose (dodatkowo ścieżki plików wyjścia). Domyślnie normal." },
     format: { type: "string", enum: ["text", "json"], description: "Postać wyniku: text albo json (dane strukturalne). Domyślnie text." },

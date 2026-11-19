@@ -59,10 +59,12 @@ const POWERSHELL_DRIVER = [
   "if ($PSStyle) { $PSStyle.OutputRendering = 'PlainText' }",
   "$__danaco = @{ Command = $env:__DANACO_COMMAND; Dir = $env:__DANACO_STATE; Id = $env:__DANACO_ID; Keep = $env:__DANACO_KEEP; Cwd = $env:__DANACO_CWD; Errors = 0; Code = 0; Saved = 0; Variables = @((Get-Variable).Name) + @('LASTEXITCODE', 'Matches', 'PSItem', '_', 'input', 'args', 'foreach', 'switch', 'this', 'StackTrace', 'Error'); Functions = @((Get-ChildItem function:).Name) }",
   "'COMMAND','STATE','ID','KEEP','CWD','ON_ERROR' | ForEach-Object { Remove-Item \"env:__DANACO_$_\" -ErrorAction Ignore }",
+  "$__danaco.BaseEnv = @((Get-ChildItem env:).Name); $__danaco.Removed = @()",
   "$__danaco.File = Join-Path $__danaco.Dir 'state.clixml'",
   "if ((Test-Path -LiteralPath $__danaco.File) -and (Get-Item -LiteralPath $__danaco.File).Length -gt 0) {",
   "  $__danaco.State = Import-Clixml -LiteralPath $__danaco.File",
   "  foreach ($__k in $__danaco.State.Env.Keys) { Set-Item -LiteralPath \"env:$__k\" -Value $__danaco.State.Env[$__k] }",
+  "  if ($__danaco.State.Removed) { $__danaco.Removed = @($__danaco.State.Removed); foreach ($__k in $__danaco.Removed) { Remove-Item -LiteralPath \"env:$__k\" -ErrorAction Ignore } }",
   "  foreach ($__k in $__danaco.State.Variables.Keys) { Set-Variable -Name $__k -Value $__danaco.State.Variables[$__k] -Scope Global -ErrorAction Ignore }",
   "  foreach ($__k in $__danaco.State.Functions.Keys) { Set-Item -LiteralPath \"function:global:$__k\" -Value ([scriptblock]::Create($__danaco.State.Functions[$__k])) }",
   "  if ($__danaco.State.Cwd -and (Test-Path -LiteralPath $__danaco.State.Cwd)) { Set-Location -LiteralPath $__danaco.State.Cwd }",
@@ -87,6 +89,7 @@ const POWERSHELL_DRIVER = [
   "    foreach ($__v in Get-Variable) { if ($__danaco.Variables -notcontains $__v.Name -and $__v.Name -notlike '__*' -and -not ($__v.Options -band 'Constant')) { $__s.Variables[$__v.Name] = $__v.Value } }",
   "    foreach ($__f in Get-ChildItem function:) { if ($__danaco.Functions -notcontains $__f.Name) { $__s.Functions[$__f.Name] = $__f.Definition } }",
   "    foreach ($__e in Get-ChildItem env:) { $__s.Env[$__e.Name] = $__e.Value }",
+  "    $__s.Removed = @(@($__danaco.BaseEnv) + @($__danaco.Removed) | Select-Object -Unique | Where-Object { -not $__s.Env.ContainsKey($_) })",
   "    $__s | Export-Clixml -LiteralPath $__danaco.File -Depth 4",
   "    [System.IO.File]::WriteAllText((Join-Path $__danaco.Dir 'cwd'), $__s.Cwd)",
   "    $__danaco.Saved = 1",
@@ -138,7 +141,12 @@ interface SessionInfo {
   savedAt: number | null;
   /** Czy polecenie sesji trwa albo czeka w kolejce w tym procesie. */
   busy: boolean;
+  /** PID trwałego procesu sesji albo `null`, gdy sesję prowadzi migawka stanu. */
+  pid: number | null;
 }
+
+/** PID trwałych procesów sesji według katalogu stanu; wpisy prowadzi moduł trwałej sesji. */
+const sessionPids = new Map<string, number>();
 
 /** Wykaz sesji terminala w katalogu sesji narzędzi (dla polecenia `sessions` narzędzia Work i dla Operatora). */
 function listSessions(session: SessionAccess): SessionInfo[] {
@@ -151,7 +159,7 @@ function listSessions(session: SessionAccess): SessionInfo[] {
     const directory = join(root, entry);
     const dialect = match[1] as Dialect;
     const state = join(directory, dialect === "bash" ? "state" : "state.clixml");
-    found.push({ dialect, name: match[2] ?? "", cwd: readText(join(directory, "cwd")), turn: readText(join(directory, "turn")), savedAt: existsSync(state) ? statSync(state).mtimeMs : null, busy: queues.has(directory) });
+    found.push({ dialect, name: match[2] ?? "", cwd: readText(join(directory, "cwd")), turn: readText(join(directory, "turn")), savedAt: existsSync(state) ? statSync(state).mtimeMs : null, busy: queues.has(directory), pid: sessionPids.get(directory) ?? null });
   }
   return found;
 }
@@ -167,7 +175,7 @@ interface SessionEntry {
 
 /** Interfejs `terminal` dla `context.service`: wykaz sesji; sesja PowerShell ma nazwę z przedrostkiem `powershell:`. */
 function sessionsService(session: SessionAccess): { sessions(): SessionEntry[] } {
-  const entry = (item: SessionInfo): SessionEntry => ({ name: item.dialect === "bash" ? item.name : "powershell:" + item.name, pid: null, cwd: item.cwd, busy: item.busy, work_id: item.turn === "" ? null : item.turn });
+  const entry = (item: SessionInfo): SessionEntry => ({ name: item.dialect === "bash" ? item.name : "powershell:" + item.name, pid: item.pid, cwd: item.cwd, busy: item.busy, work_id: item.turn === "" ? null : item.turn });
   return { sessions: () => listSessions(session).map(entry) };
 }
 
@@ -214,5 +222,5 @@ async function takeTurn(key: string, id: string, clock: Clock, signal: AbortSign
   return { overtook: outcome === "late" ? previous.id : null, latest, release };
 }
 
-export { BASH_DRIVER, POWERSHELL_DRIVER, META_MARK, DEFAULT_SESSION, SESSION_NAME_PATTERN, PROGRAM_AREA, parseMeta, stateDirectory, sessionCwd, listSessions, sessionsService, takeTurn };
+export { BASH_DRIVER, POWERSHELL_DRIVER, META_MARK, sessionPids, DEFAULT_SESSION, SESSION_NAME_PATTERN, PROGRAM_AREA, parseMeta, stateDirectory, sessionCwd, listSessions, sessionsService, takeTurn };
 export type { Dialect, SessionMeta, SessionInfo, SessionEntry, Turn };

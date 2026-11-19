@@ -1,0 +1,50 @@
+interface Opcje {
+  wywolanie: (value: number) => boolean;
+  metoda(a: number): { b: string };
+}
+
+type Fabryka = () => { a: number };
+
+export function obiekt(x: number): { a: number } {
+  return x > 1 ? { a: x / 2 } : { a: 1 };
+}
+
+export function generyczna<T extends { id: string }>(items: T[], pick?: (item: T) => boolean): Promise<Array<T>> | undefined {
+  if (pick === undefined) return undefined;
+  return Promise.resolve(items.filter(pick));
+}
+
+export function straznik(value: unknown): value is "a" | "b" {
+  return value === "a" || value === "b";
+}
+
+function przeciazona(a: string): string;
+function przeciazona(a: number): number;
+function przeciazona(a: string | number): string | number {
+  if (typeof a === "string") return a;
+  return a;
+}
+
+export const typowana = async (a: number, b?: number): Promise<number> => {
+  if (b === undefined) return a;
+  return a && b ? a : b;
+};
+
+const wyrazenie = /export \{/.test("x") ? `t ${przeciazona(1) ? 1 : 2} {` : "q?";
+
+abstract class Baza<T> {
+  abstract wymagana(a: T): void;
+  protected opcjonalna?(a: T): void;
+  private readonly pole: Fabryka = () => ({ a: 1 });
+  static async *generator<U>(items: U[]): AsyncGenerator<U> {
+    for (const item of items) yield item;
+  }
+  get wartosc(): number {
+    return this.pole().a ?? 0;
+  }
+  zwrotna(opcje: Opcje, lista: number[]): number[] {
+    return lista.filter((value) => opcje.wywolanie(value) && value > 0).map((value) => value * 2);
+  }
+}
+
+export { wyrazenie, Baza };

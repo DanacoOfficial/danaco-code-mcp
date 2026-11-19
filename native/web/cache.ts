@@ -137,11 +137,11 @@ class DiskCache {
 }
 
 /**
- * Klucz wpisu: SHA-256 z metody, adresu znormalizowanego, zgody na adresy lokalne i nagłówka
- * Accept.
+ * Klucz wpisu: SHA-256 z metody, adresu znormalizowanego, zgody na adresy lokalne, nagłówka
+ * Accept i znacznika list hostów Operatora (zmiana list unieważnia wpisy).
  */
-function cacheKey(method: string, url: string, allowLocal: boolean, accept: string): string {
-  return createHash("sha256").update(method + "\0" + url + "\0" + (allowLocal ? 1 : 0) + "\0" + accept).digest("hex").slice(0, 40);
+function cacheKey(method: string, url: string, allowLocal: boolean, accept: string, policy = ""): string {
+  return createHash("sha256").update(method + "\0" + url + "\0" + (allowLocal ? 1 : 0) + "\0" + accept + (policy ? "\0" + policy : "")).digest("hex").slice(0, 40);
 }
 
 /** Rozkłada nagłówek Cache-Control na mapę dyrektywa → wartość (małe litery, bez cudzysłowów). */

@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program Lsp — podkatalog `code`
 
 | | |
@@ -38,13 +37,15 @@ MCP nie ma odpowiedników. Zmianę nazwy agent wykonuje tam serią wywołań `Ls
 | `CodeRename`: samoczynne wycofanie wszystkich plików przy nowym błędzie diagnostyki | `nowy błąd diagnostyki po zapisie wycofuje wszystkie pliki` |
 | `CodeRename`: kontrola kompletności w podglądzie i w wyniku; zamiana świadoma składni bez serwera języka | `bez serwera języka zamienia cały identyfikator w kodzie i oznacza analizę tekstową` |
 | `CodeProfile`: polecenia i punkty wejścia z pochodzeniem; pamięć podręczna sesji unieważniana rewizją, manifestami i czasem | `profil bez repozytorium…`, `pamięć podręczna sesji…` |
+| `CodeRename` z rzeczywistym serwerem języka (`pyright-langserver`, `typescript-language-server`): plan i wykonanie | `native/lsp/tests/real.test.ts` |
+| `CodeProfile`: ogniska zmian bez plików blokad, zmiany niezatwierdzone odczytywane przy każdym wywołaniu | `repozytorium git: rewizja, ogniska zmian bez plików blokad, bieżące zmiany niezatwierdzone…` |
 | sterowanie Operatora: `DANACO_TOOLS_LSP_RENAME_*`, `DANACO_TOOLS_LSP_PROFILE_*` | `tryb semantic bez serwera…`, `limit plików Operatora…`, `interfejs programu files…` |
 
 ## Połączenia dla integratora
 
 | Nazwa w `context.service` | Typ (eksport z `native/lsp/code/index.ts`) | Dostawca | Wymagalność |
 |---|---|---|---|
-| `lsp` | `LanguageService` (`rename`, opcjonalnie `diagnostics`) | program `lsp` (`native/lsp/api.ts`) | opcjonalny; bez niego `CodeRename` używa analizy tekstowej albo zgłasza `language_server_unavailable` |
+| `lsp` | `LanguageService` (`rename`, opcjonalnie `diagnostics`) | program `lsp`: `languageService(api)` z `native/lsp/index.ts` | opcjonalny; bez niego `CodeRename` używa analizy tekstowej albo zgłasza `language_server_unavailable` |
 | `files` | `ProjectFilesService` (`list`) | program `files` (`SearchFile`) | opcjonalny; bez niego `CodeProfile` używa `git ls-files` albo przejścia po katalogach |
 
 - `native/lsp/index.ts` dołącza eksport `tools` z `native/lsp/code/index.ts`.

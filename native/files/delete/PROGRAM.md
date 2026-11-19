@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program Files — podkatalog `delete`
 
 | | |
@@ -33,6 +32,7 @@ MCP nie ma narzędzia usuwania; agent używa `rm` w `Bash`, które przenosi plik
 |---|---|
 | dwa kroki z planem jednorazowym, który traci ważność po zmianie plików | `plan traci ważność po zmianie pliku i jest jednorazowy` |
 | alarm przed wykonaniem, gdy w innych plikach zostają odwołania do usuwanej pozycji | `pozostawione odwołania dają alarm i wstrzymują usunięcie do potwierdzenia` |
+| kontrola odwołań do plików modułów z wnętrza usuwanego katalogu, w podglądzie i w wyniku | `katalog: odwołanie do pliku z wnętrza usuwanego katalogu…` (`tests/sidecontent.test.ts`) |
 | kosz w katalogu sesji, przywracanie całości albo wybranych pozycji, wykaz kosza | `podgląd niczego nie usuwa…`, `przywrócenie wybranych pozycji, konflikt i wymuszenie` |
 | odmowa dla ścieżek chronionych, także wewnątrz usuwanego katalogu, oraz dla katalogu roboczego, katalogu sesji, danych git i punktów montowania | `ścieżki chronione i niedozwolone są odrzucane` |
 | wzorce nazw i usuwanie dowiązania bez naruszenia celu | `wzorce nazw…`, `dowiązanie jest usuwane bez naruszenia celu` |
@@ -41,5 +41,5 @@ MCP nie ma narzędzia usuwania; agent używa `rm` w `Bash`, które przenosi plik
 ## Połączenia dla integratora
 
 - `native/files/index.ts` dołącza eksport `tools` z `native/files/delete/index.ts`.
-- Strażnice `Bash` i `PowerShell` wskazują `Delete` przy wzorcach usuwania (`rm`, `rm -r`, `find -delete`, `Remove-Item`).
+- Strażnice `Bash` i `PowerShell` wskazują `Delete` przy wzorcach usuwania (`rm`, `rm -r`, `find -delete`, `Remove-Item`) — zmiana w `native/terminal` i `native/safety/commands.ts`, poza tym katalogiem.
 - `Undo` (`native/safety`) cofa operacje `Delete` bez dodatkowego połączenia: obie strony używają tego samego dziennika sesji.

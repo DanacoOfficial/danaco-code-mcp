@@ -5,12 +5,13 @@
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { ToolError, defineTool } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
-import { OUTSIDE_ELEMENTS, analyzeImpact, checkSyntax, contextRunner, decodeText, describeProblem, diffStat, newProblems, toEol, unifiedDiff } from "../../safety/index.ts";
+import { OUTSIDE_ELEMENTS, analyzeImpact, checkSyntax, decodeText, describeProblem, diffStat, newProblems, toEol, unifiedDiff } from "../../safety/index.ts";
 import type { FileEdit, OperationRecord } from "../../safety/index.ts";
-import { DIFF, EXPECT_SHA, INTENDED, VALIDATE, VERBOSITY, checkFresh, commit, loadFile, okLine, outcomeResult, readWriteSettings, requireParent, requireWrite, stringList, validateMode, withMark } from "./common.ts";
+import { DIFF, EXPECT_SHA, INTENDED, VALIDATE, VERBOSITY, checkFresh, commit, loadFile, okLine, outcomeResult, readWriteSettings, requireParent, requireWrite, stringList, validateMode, contentFor } from "./common.ts";
 import type { LoadedFile, WriteSettings } from "./common.ts";
 import { parseSpec, runStep } from "./steps.ts";
 import { TARGET } from "./target.ts";
+import { syntaxRunner } from "./pycheck.ts";
 
 type WriteMode = "create" | "overwrite" | "append" | "prepend";
 
@@ -96,7 +97,7 @@ function writeItems(input: Record<string, unknown>): Record<string, unknown>[] {
 }
 
 async function previewRows(input: Record<string, unknown>, context: ToolContext, prepared: readonly PreparedWrite[]): Promise<string[]> {
-  const runner = contextRunner(context);
+  const runner = syntaxRunner(context);
   const rows: string[] = [];
   for (const item of prepared) {
     const stat = diffStat(item.file.text, item.after);
@@ -131,7 +132,7 @@ async function runWrite(input: Record<string, unknown>, context: ToolContext): P
   const paths = prepared.map((item) => item.file.path);
   if (new Set(paths).size !== paths.length) throw new ToolError("invalid_argument", "Lista files wymienia ten sam plik więcej niż raz.");
   const preview = input["dry_run"] === true;
-  const edits: FileEdit[] = prepared.map((item) => ({ path: item.file.path, content: withMark(item.file, item.after), target: item.target }));
+  const edits: FileEdit[] = prepared.map((item) => ({ path: item.file.path, content: contentFor(item.file, item.after), target: item.target }));
   if (!preview) await requireWrite(context, paths, settings);
   const result = await commit(context, {
     summary: "zapis plików: " + String(paths.length),
@@ -168,7 +169,7 @@ const write = defineTool({
         items: { type: "object", properties: ITEM_PROPERTIES, required: ["file_path"], additionalProperties: false },
         description: "Wsad plików zapisywanych jedną transakcją (wszystkie albo żaden); pozycja ma pola jak pojedynczy zapis. Domyślnie brak.",
       },
-      skip_if_identical: { type: "boolean", description: "Pomija zapis, gdy treść jest identyczna z plikiem. Domyślnie true." },
+      skip_if_identical: { type: "boolean", description: "Treść identyczna z plikiem nie tworzy operacji; wartość false jest przyjmowana dla zgodności i nie wymusza zapisu. Domyślnie true." },
       diff: DIFF,
       validate: VALIDATE,
       dry_run: { type: "boolean", description: "Zwraca różnicę, wynik kontroli składni i rozmiar bez zapisu. Domyślnie false." },

@@ -256,7 +256,8 @@ describe("zgodność programu", () => {
     expect(tools.map((tool) => tool.name)).toEqual(["Bash", "PowerShell"]);
     for (const tool of tools) {
       const names = Object.keys(tool.inputSchema.properties);
-      expect(names.filter((name) => /background|foreground|wait|notify|save_to|^s[h]ell$/.test(name))).toEqual([]);
+      expect(names.filter((name) => /background|foreground|wait|save_to|^s[h]ell$/.test(name))).toEqual([]);
+      expect(tool.inputSchema.properties["notify"]?.enum).toEqual(["exit", "error", "none"]);
       expect(names).toContain("session_name");
       expect(tool.limitParameter).toBe("max_output_chars");
       expect(tool.description).toContain("doręczony samoczynnie");

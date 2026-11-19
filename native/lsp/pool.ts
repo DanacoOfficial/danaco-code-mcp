@@ -3,9 +3,9 @@
 // Version: 1.1.0
 import { basename } from "node:path";
 import { ToolError } from "../core/index.ts";
-import type { Clock } from "../core/index.ts";
+import type { Clock, ServiceProcesses } from "../core/index.ts";
 import { LspClient } from "./client.ts";
-import type { Launcher } from "./protocol.ts";
+import type { Launcher, Transport } from "./protocol.ts";
 
 interface PoolEntry {
   key: string;
@@ -33,6 +33,8 @@ interface AcquireRequest {
   argv: readonly string[];
   root: string;
   env: Record<string, string>;
+  /** Procesy usługowe rdzenia z kontekstu wywołania; serwer żyje dłużej niż zadanie, które go uruchomiło. */
+  processes: ServiceProcesses;
   idleMs: number;
   maxServers: number;
   initializeMs: number;
@@ -65,7 +67,8 @@ class ServerPool {
     if (failure !== undefined && failure.until > this.#clock.monotonicNow()) return Promise.reject(new ToolError("lsp_unavailable", failure.message));
     this.#evict(request.maxServers - 1);
     const server = basename(request.argv[0] ?? "");
-    const transport = this.#launcher(request.argv, request.root, request.env);
+    const transport = this.#launch(request, key);
+    if (transport instanceof ToolError) return Promise.reject(transport);
     const client = new LspClient(transport, this.#clock, server);
     const now = this.#clock.monotonicNow();
     const entry: PoolEntry = { key, server, root: request.root, client, ready: Promise.resolve(client), initialized: false, startedAt: now, lastUsed: now, requests: 0, cancelIdle: () => undefined };
@@ -85,6 +88,17 @@ class ServerPool {
     this.#entries.set(key, entry);
     this.#touch(entry, request.idleMs);
     return entry.ready;
+  }
+
+  /** Uruchamia proces serwera; odmowa rdzenia (limit procesów, błąd uruchomienia) staje się błędem `lsp_unavailable` z okresem bez ponownych prób. */
+  #launch(request: AcquireRequest, key: string): Transport | ToolError {
+    try {
+      return this.#launcher(request.argv, request.root, request.env, { processes: request.processes, idleMs: request.idleMs + request.initializeMs });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.#failures.set(key, { until: this.#clock.monotonicNow() + (request.retryMs ?? 0), message });
+      return new ToolError("lsp_unavailable", message);
+    }
   }
 
   #touch(entry: PoolEntry, idleMs: number): void {

@@ -9,8 +9,8 @@ import { checkHeaders, toolProblems } from "../../../core/index.ts";
 import type { DeliveryEvent, WorkRecord } from "../../../core/index.ts";
 import { ManualClock, temporarySession } from "../../../core/testing.ts";
 import { MonitorHub, WORK_DEFAULTS, readWorkSettings, tools } from "../index.ts";
-import { filterLines, formatCursor, parseCursor, progressPercent, readStream, shapeOutput, tailText } from "../output.ts";
-import { ageMs, lastOutputAt, scanWorkFiles, shortDuration, stateCode, workNumber } from "../records.ts";
+import { filterLines, formatCursor, parseCursor, progressPercent, readStream, shapeOutput, tailText, withoutSessionMeta } from "../output.ts";
+import { ageMs, lastOutputAt, scanOneWork, scanWorkFiles, shortDuration, stateCode, workNumber } from "../records.ts";
 import type { OutputFile } from "../records.ts";
 
 let directory: string;
@@ -73,6 +73,31 @@ test("czas, stan i numer zadania", () => {
   expect(stateCode(record("work-1", "running"), [], 10 ** 15, 300)).toBe("RUN");
   expect(lastOutputAt([{ path: join(directory, "brak"), stream: "stdout", sequence: 1 }])).toBeNull();
   expect(scanWorkFiles(join(directory, "nie-ma")).states.size).toBe(0);
+});
+
+test("wiersz danych sesji terminala znika z wyjścia czytanego z pliku, także doklejony do treści", () => {
+  expect(withoutSessionMeta("a\nb\n")).toBe("a\nb\n");
+  expect(withoutSessionMeta("uwaga\n\u001edanaco 1 0 /srv/app\n")).toBe("uwaga\n");
+  expect(withoutSessionMeta("\u001edanaco 0 0 /srv\n")).toBe("\n");
+  expect(withoutSessionMeta("bez końca wiersza\u001edanaco 2 0 /srv")).toBe("bez końca wiersza");
+  const shaped = shapeOutput("wynik\n", "błąd programu\n\u001edanaco 1 0 /srv/app\n", { mode: "auto", filter: null, context: 0, dedupe: true, summaryLines: 5, filterMax: 10 });
+  expect(shaped.text).not.toContain("danaco");
+  expect(shaped.text).toContain("błąd programu");
+});
+
+test("pliki jednego zadania są odnajdywane po nazwach bez odczytu katalogu", () => {
+  outputFile("work-3.json", "{}");
+  outputFile("work-3.0.stdout", "sesja\n");
+  outputFile("work-3.1.stdout", "a\n");
+  outputFile("work-3.1.stderr", "b\n");
+  outputFile("work-3.2.stderr", "c\n");
+  outputFile("work-30.1.stdout", "inne\n");
+  const one = scanOneWork(directory, "work-3");
+  expect([...one.states]).toEqual(["work-3"]);
+  expect(one.outputs.get("work-3")).toEqual(scanWorkFiles(directory).outputs.get("work-3"));
+  expect(one.outputs.get("work-3")?.map((file) => file.sequence + file.stream)).toEqual(["0stdout", "1stdout", "1stderr", "2stderr"]);
+  const missing = scanOneWork(directory, "work-4");
+  expect(missing.states.size + missing.outputs.size).toBe(0);
 });
 
 test("strumień złożony z plików kolejnych procesów czyta się od przesunięcia", () => {

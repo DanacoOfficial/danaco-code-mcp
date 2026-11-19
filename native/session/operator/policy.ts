@@ -242,6 +242,20 @@ async function paths(input: Record<string, unknown>, context: ToolContext): Prom
   return render(input, rows.map((row) => row.verdict + " " + row.path + (row.reason === "" ? "" : ": " + row.reason)), { op, rows });
 }
 
+/** Wiersz listy chronionej z reguł strażnicy rdzenia (`context.guard.rules()`), bez tekstu stałego. */
+function guardLine(context: ToolContext): string {
+  const guard = context.guard.rules();
+  const groups: [string, readonly string[]][] = [
+    ["katalogi Operatora", guard.roots],
+    ["człony", guard.segments],
+    ["nazwy", guard.names],
+    ["drzewa", [...guard.trees, ...guard.prefixes]],
+    ["wnętrze repozytorium (zapis)", guard.repositorySegments],
+  ];
+  const parts = groups.filter(([, items]) => items.length > 0).map(([label, items]) => label + " " + listed(items));
+  return "strażnica ścieżek: " + parts.join("; ") + (guard.external ? "; sekrety rozstrzyga usługa Code CLI" : "");
+}
+
 async function rules(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const cwd = workingDirectory(input, context);
   const scope = readWriteScope(input["write_scope"], cwd, context.env);
@@ -250,12 +264,12 @@ async function rules(input: Record<string, unknown>, context: ToolContext): Prom
   const state = (present: boolean): string => (present ? "podłączona" : "niepodłączona");
   const lines = [
     "zakres zapisu: " + (scope.length === 0 ? "bez ograniczenia" : scope.join(", ")) + "; katalog sesji zawsze dozwolony",
-    "strażnica ścieżek: lista Operatora oraz sekrety (.ssh, .gnupg, .aws, .env, klucze id_*, /root, /etc/danaco/secrets)",
+    guardLine(context),
     "polecenia czekające: odrzucane (sleep, wait, watch, tail -f, read -t, pętle odpytujące)",
     "polecenia zmieniające pliki: " + DESTRUCTIVE_COMMAND_PATTERNS.length + " wzorców dających alarm przed wykonaniem",
     "usługi podglądu: rejestr " + state(services.tools) + ", hooki " + state(services.hooks) + ", uprawnienia " + state(services.permissions),
   ];
-  return render(input, lines, { writeScope: scope, sessionDir: context.session.dir, services, commandPatterns: DESTRUCTIVE_COMMAND_PATTERNS.length });
+  return render(input, lines, { writeScope: scope, sessionDir: context.session.dir, guard: context.guard.rules(), services, commandPatterns: DESTRUCTIVE_COMMAND_PATTERNS.length });
 }
 
 const sessionPolicy = defineCommandTool({

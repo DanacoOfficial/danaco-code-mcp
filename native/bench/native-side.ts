@@ -26,10 +26,12 @@ interface Runner {
   shutdown(): Promise<void>;
 }
 
-interface Arrival {
-  event: ResultEvent;
+interface Arrival<Event extends DeliveryEvent = ResultEvent> {
+  event: Event;
   at: number;
 }
+
+type Watched = "result" | "status";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -43,40 +45,52 @@ function isToolList(value: unknown): value is ToolDefinition[] {
   return Array.isArray(value) && value.length > 0 && value.every(isTool);
 }
 
-/** Kanał doręczeń pomiaru: zapisuje chwilę nadejścia zdarzenia `result` każdego zadania. */
+/** Kanał doręczeń pomiaru: zapisuje chwilę nadejścia zdarzenia `result` i pierwszego zdarzenia `status` każdego zadania. */
 class TimedChannel implements DeliveryChannel {
-  readonly #arrived = new Map<string, Arrival>();
-  readonly #waiting = new Map<string, (arrival: Arrival) => void>();
+  readonly #arrived = new Map<string, Arrival<DeliveryEvent>>();
+  readonly #waiting = new Map<string, (arrival: Arrival<DeliveryEvent>) => void>();
 
   deliver(event: DeliveryEvent): void {
-    if (event.type !== "result") return;
+    if (event.type !== "result" && event.type !== "status") return;
+    const key = event.type + ":" + event.id;
     const arrival = { event, at: performance.now() };
-    const waiter = this.#waiting.get(event.id);
+    const waiter = this.#waiting.get(key);
     if (waiter === undefined) {
-      this.#arrived.set(event.id, arrival);
+      if (!this.#arrived.has(key)) this.#arrived.set(key, arrival);
       return;
     }
-    this.#waiting.delete(event.id);
+    this.#waiting.delete(key);
     waiter(arrival);
   }
 
-  /** Zwraca doręczenie zadania albo null po upływie limitu pomiaru. */
-  result(id: string, timeoutMs: number): Promise<Arrival | null> {
-    const present = this.#arrived.get(id);
+  #next(kind: Watched, id: string, timeoutMs: number): Promise<Arrival<DeliveryEvent> | null> {
+    const key = kind + ":" + id;
+    const present = this.#arrived.get(key);
     if (present !== undefined) {
-      this.#arrived.delete(id);
+      this.#arrived.delete(key);
       return Promise.resolve(present);
     }
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
-        this.#waiting.delete(id);
+        this.#waiting.delete(key);
         resolve(null);
       }, timeoutMs);
-      this.#waiting.set(id, (arrival) => {
+      this.#waiting.set(key, (arrival) => {
         clearTimeout(timer);
         resolve(arrival);
       });
     });
+  }
+
+  /** Zwraca doręczenie wyniku zadania albo null po upływie limitu pomiaru. */
+  async result(id: string, timeoutMs: number): Promise<Arrival | null> {
+    const arrival = await this.#next("result", id, timeoutMs);
+    return arrival === null || arrival.event.type !== "result" ? null : { event: arrival.event, at: arrival.at };
+  }
+
+  /** Zwraca pierwsze zdarzenie stanu zadania (trafienie subskrypcji, notatka postępu) albo null po upływie limitu. */
+  status(id: string, timeoutMs: number): Promise<Arrival<DeliveryEvent> | null> {
+    return this.#next("status", id, timeoutMs);
   }
 }
 
@@ -184,17 +198,11 @@ class NativeSide implements BenchSide {
       throw new Error("brak doręczenia wyniku " + receipt.id + " w " + String(this.#timeoutMs) + " ms");
     }
     const { event } = arrival;
-    return {
-      returnMs,
-      deliveryMs: arrival.at - started,
-      chars: receipt.text.length + event.text.length,
-      textChars: event.text.length,
-      fullChars: event.chars,
-      extraCalls: 0,
-      isError: event.isError,
-      text: event.text,
-      id: receipt.id,
-    };
+    const sample: Measurement = { returnMs, deliveryMs: arrival.at - started, chars: receipt.text.length + event.text.length, textChars: event.text.length, fullChars: event.chars, extraCalls: 0, isError: event.isError, text: event.text, id: receipt.id };
+    if (call.awaitStatus !== true || event.isError) return sample;
+    const followed = await this.#channel.status(receipt.id, this.#timeoutMs);
+    if (followed === null) throw new Error("brak zdarzenia stanu " + receipt.id + " w " + String(this.#timeoutMs) + " ms");
+    return { ...sample, deliveryMs: followed.at - started, chars: sample.chars + followed.event.text.length, textChars: sample.textChars + followed.event.text.length, text: followed.event.text };
   }
 
   async close(): Promise<void> {

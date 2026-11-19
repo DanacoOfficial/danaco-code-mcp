@@ -4,7 +4,7 @@
 
 import { defineTool } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
-import { COMMON, FIELDS, REPO, finish, flag, integer, isQuiet, list, signed, text } from "./common.ts";
+import { COMMON, REPO, finish, flag, integer, isQuiet, list, signed, text } from "./common.ts";
 import type { Input } from "./common.ts";
 import { parseNumstat } from "./patch.ts";
 import { isProtectedBranch } from "./policy.ts";
@@ -56,21 +56,26 @@ function pushChange(status: ParsedStatus, entry: StatusEntry): void {
   if (entry.worktree !== ".") status.unstaged.push(entry);
 }
 
+/** Pozycja stanu z rekordu porcelain v2; ścieżka zaczyna się po `skip` polach rozdzielonych spacją. */
+function entryOf(record: string, skip: number, from = ""): StatusEntry {
+  const parts = record.split(" ");
+  const xy = parts[1] ?? "..";
+  return { path: parts.slice(skip).join(" "), from, index: xy[0] ?? ".", worktree: xy[1] ?? "." };
+}
+
 /** Czyta wynik `git status --porcelain=v2 --branch -z`. */
 function parseStatus(output: string): ParsedStatus {
   const status: ParsedStatus = { branch: "", oid: "", upstream: "", ahead: 0, behind: 0, staged: [], unstaged: [], untracked: [], conflicts: [] };
   const records = output.split("\0");
   for (let position = 0; position < records.length; position += 1) {
     const record = records[position] ?? "";
-    const parts = record.split(" ");
-    const xy = parts[1] ?? "..";
     const kind = record[0];
     if (kind === "#") readBranchHeader(status, record);
-    else if (kind === "1") pushChange(status, { path: parts.slice(8).join(" "), from: "", index: xy[0] ?? ".", worktree: xy[1] ?? "." });
+    else if (kind === "1") pushChange(status, entryOf(record, 8));
     else if (kind === "2") {
       position += 1;
-      pushChange(status, { path: parts.slice(9).join(" "), from: records[position] ?? "", index: xy[0] ?? ".", worktree: xy[1] ?? "." });
-    } else if (kind === "u") status.conflicts.push({ path: parts.slice(10).join(" "), from: "", index: xy[0] ?? "U", worktree: xy[1] ?? "U" });
+      pushChange(status, entryOf(record, 9, records[position] ?? ""));
+    } else if (kind === "u") status.conflicts.push(entryOf(record, 10));
     else if (kind === "?") status.untracked.push(record.slice(2));
   }
   return status;
@@ -133,11 +138,22 @@ async function numstat(git: Git, root: string, cached: boolean): Promise<Stats> 
   return new Map(parseNumstat(output).map((file) => [file.path, file.binary ? "bin" : signed(file.added, file.removed)]));
 }
 
-async function repoStatus(git: Git, repo: unknown, untracked: string): Promise<RepoStatus> {
+interface Reading {
+  status: RepoStatus;
+  staged: Stats;
+  unstaged: Stats;
+}
+
+/** Odczytuje stan jednego repozytorium; liczby wierszy (`withStat`) są czytane równolegle ze stanem. */
+async function repoStatus(git: Git, repo: unknown, untracked: string, withStat: boolean): Promise<Reading> {
   const root = await git.resolve(repo);
-  const output = await git.run(root, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=" + untracked]);
+  const [output, staged, unstaged] = await Promise.all([
+    git.run(root, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=" + untracked]),
+    withStat ? numstat(git, root, true) : new Map<string, string>(),
+    withStat ? numstat(git, root, false) : new Map<string, string>(),
+  ]);
   const parsed = parseStatus(output);
-  return { ...parsed, root, operation: await git.operation(root), protected: isProtectedBranch(parsed.branch, git.settings) };
+  return { status: { ...parsed, root, operation: await git.operation(root), protected: isProtectedBranch(parsed.branch, git.settings) }, staged, unstaged };
 }
 
 async function runStatus(input: Input, context: ToolContext): Promise<ToolResult> {
@@ -146,16 +162,12 @@ async function runStatus(input: Input, context: ToolContext): Promise<ToolResult
   const targets: unknown[] = repos.length > 0 ? repos : [input["repo"]];
   const limit = integer(input, "limit", git.settings.statusLimit);
   const untracked = text(input, "untracked") || "normal";
-  const sections: string[] = [];
-  const data: RepoStatus[] = [];
-  for (const target of targets) {
-    const status = await repoStatus(git, target, untracked);
-    const withStat = flag(input, "stat");
-    const [staged, unstaged] = withStat ? await Promise.all([numstat(git, status.root, true), numstat(git, status.root, false)]) : [new Map<string, string>(), new Map<string, string>()];
-    const body = renderStatus(status, limit, staged, unstaged, isQuiet(input));
-    sections.push(targets.length > 1 ? status.root + "\n" + body : body);
-    data.push(status);
-  }
+  const readings = await Promise.all(targets.map((target) => repoStatus(git, target, untracked, flag(input, "stat"))));
+  const data = readings.map((reading) => reading.status);
+  const sections = readings.map((reading) => {
+    const body = renderStatus(reading.status, limit, reading.staged, reading.unstaged, isQuiet(input));
+    return targets.length > 1 ? reading.status.root + "\n" + body : body;
+  });
   const first = data[0];
   const payload: Record<string, unknown> = targets.length > 1 || first === undefined ? { repos: data } : { ...first };
   return finish(input, sections.join("\n\n"), payload);
@@ -176,7 +188,6 @@ const gitStatus = defineTool<Input>({
       limit: { type: "integer", minimum: 1, maximum: 2000, description: "Najwyżej tyle plików na grupę w tekście wyniku. Domyślnie 200." },
       stat: { type: "boolean", description: "Dodaje liczbę dodanych i usuniętych wierszy każdego pliku. Domyślnie false." },
       ...COMMON,
-      ...FIELDS,
     },
     additionalProperties: false,
   },

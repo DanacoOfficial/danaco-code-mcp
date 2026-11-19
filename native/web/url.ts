@@ -47,31 +47,46 @@ const METADATA_HOSTS = ["metadata.google.internal", "metadata.goog", "metadata",
 
 const CONTROL_CHAR = /[\x00-\x1f\x7f]/;
 
+/** Tekst adresu po przycięciu; brak, nadmierna długość i znaki sterujące są błędem. */
+function addressText(raw: unknown, maxLength: number): string {
+  if (typeof raw !== "string" || raw.trim().length === 0)
+    throw new WebError("invalid_argument", "Pole url jest wymagane.", 'Podaj pełny adres, np. url="https://example.org/".');
+  const text = raw.trim();
+  if (text.length > maxLength) throw new WebError("invalid_argument", "Adres jest dłuższy niż " + maxLength + " znaków.");
+  if (CONTROL_CHAR.test(text)) throw new WebError("invalid_argument", "Adres zawiera znaki sterujące.");
+  return text;
+}
+
+/** Schemat adresu (http albo https); inny schemat i dane uwierzytelniające w adresie są błędem. */
+function schemeOf(text: string): string {
+  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(text)?.[1]?.toLowerCase() ?? "";
+  if (scheme !== "http" && scheme !== "https") throw new WebError("invalid_argument", "Dozwolone są wyłącznie adresy http i https.");
+  const authority = text.slice(scheme.length + 3).split(/[/?#]/, 1)[0] ?? "";
+  if (authority.includes("@")) throw new WebError("invalid_argument", "Adres z danymi uwierzytelniającymi jest niedozwolony.");
+  return scheme;
+}
+
+/** Nazwa hosta małymi literami: bez nawiasów IPv6 albo bez końcowych kropek. */
+function bareHost(hostname: string): string {
+  const host = hostname.toLowerCase();
+  return host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host.replace(/\.+$/, "");
+}
+
 /**
  * Sprawdza i rozkłada adres: długość, znaki sterujące, schemat http/https, obecność hosta, brak
  * danych uwierzytelniających; zwraca znormalizowany `Target` albo rzuca `WebError`
  * invalid_argument.
  */
 function parseUrl(raw: unknown, maxLength: number): Target {
-  if (typeof raw !== "string" || raw.trim().length === 0)
-    throw new WebError("invalid_argument", "Pole url jest wymagane.", 'Podaj pełny adres, np. url="https://example.org/".');
-  const text = raw.trim();
-  if (text.length > maxLength) throw new WebError("invalid_argument", "Adres jest dłuższy niż " + maxLength + " znaków.");
-  if (CONTROL_CHAR.test(text)) throw new WebError("invalid_argument", "Adres zawiera znaki sterujące.");
-  const schemeMatch = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(text);
-  const scheme = schemeMatch?.[1]?.toLowerCase() ?? "";
-  if (scheme !== "http" && scheme !== "https") throw new WebError("invalid_argument", "Dozwolone są wyłącznie adresy http i https.");
-  const authority = text.slice(scheme.length + 3).split(/[/?#]/, 1)[0] ?? "";
-  if (authority.includes("@")) throw new WebError("invalid_argument", "Adres z danymi uwierzytelniającymi jest niedozwolony.");
+  const text = addressText(raw, maxLength);
+  const scheme = schemeOf(text);
   let parsed: URL;
   try {
     parsed = new URL(text.replace(/ /g, "%20"));
   } catch {
     throw new WebError("invalid_argument", "Adres jest niepoprawny.");
   }
-  let host = parsed.hostname.toLowerCase();
-  if (host.startsWith("[") && host.endsWith("]")) host = host.slice(1, -1);
-  else host = host.replace(/\.+$/, "");
+  const host = bareHost(parsed.hostname);
   if (!host) throw new WebError("invalid_argument", "Adres nie zawiera nazwy hosta.");
   const defaultPort = scheme === "https" ? 443 : 80;
   const port = parsed.port ? Number(parsed.port) : defaultPort;
@@ -316,6 +331,16 @@ async function resolveHost(host: string, port: number, cfg: FetchConfig, timeout
 }
 
 /**
+ * Kontrola hosta bez rozwiązywania nazwy: listy Operatora i nazwy zablokowane, a dla adresu IP
+ * podanego wprost także kontrola adresu. Poprzedza odczyt z pamięci podręcznej.
+ */
+function precheckHost(host: string, cfg: FetchConfig): void {
+  const name = host.replace(/\.+$/, "").toLowerCase();
+  checkHostName(name, cfg);
+  if (isIP(name)) checkAddresses(name, [name], cfg);
+}
+
+/**
  * Zwraca nagłówki z listy dozwolonej (nazwy małymi literami); nagłówek spoza listy, wartość ze
  * znakiem sterującym albo dłuższa niż limit powodują błąd, nie ciche pominięcie.
  */
@@ -334,5 +359,5 @@ function sanitizeHeaders(headers: unknown, valueMax: number): Record<string, str
   return clean;
 }
 
-export { WebError, NO_BYPASS_HINT, ALLOWED_HEADERS, METADATA_HOSTS, parseUrl, blockedReason, deniedMatch, checkHostName, checkAddresses, resolveHost, sanitizeHeaders, sleep };
+export { WebError, NO_BYPASS_HINT, ALLOWED_HEADERS, METADATA_HOSTS, parseUrl, blockedReason, deniedMatch, checkHostName, checkAddresses, resolveHost, precheckHost, sanitizeHeaders, sleep };
 export type { Target, Resolver };

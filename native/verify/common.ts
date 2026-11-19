@@ -9,6 +9,8 @@ import type { EnvSource, JsonSchemaProperty, SideEffects, SpawnOutcome, ToolCont
 import { commandAlarm, inspectCommand } from "../safety/index.ts";
 
 const AREA = "verify";
+/** Pula równoległości zadań programu: długie przebiegi testów nie zajmują limitu wspólnego pozostałych narzędzi. */
+const POOL = "verify";
 const PREFIX = "DANACO_TOOLS_VERIFY_";
 const SEVERITIES = ["info", "low", "moderate", "high", "critical"] as const;
 
@@ -121,6 +123,15 @@ function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string" && item !== "") : [];
 }
 
+/** Cele testów dla frameworka; wartość zaczynająca się od myślnika zostałaby odczytana jako opcja programu, więc jest odrzucana. */
+function targetList(value: unknown): string[] {
+  const targets = strings(value);
+  const option = targets.find((item) => item.startsWith("-"));
+  if (option !== undefined)
+    throw new ToolError("invalid_argument", "targets: wartość „" + option + "” zaczyna się od myślnika i zostałaby odczytana jako opcja programu.", "Podaj pliki, katalogi albo pakiety testów; wzorzec nazwy podaje parametr filter.");
+  return targets;
+}
+
 function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
@@ -211,6 +222,7 @@ const PATH_PROPERTY: JsonSchemaProperty = { type: "string", minLength: 1, descri
 
 export {
   AREA,
+  POOL,
   SEVERITIES,
   PATH_PROPERTY,
   readPolicy,
@@ -223,6 +235,7 @@ export {
   readJson,
   projectDir,
   strings,
+  targetList,
   optionalString,
   optionalNumber,
   fullOutput,

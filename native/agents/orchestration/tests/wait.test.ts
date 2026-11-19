@@ -5,37 +5,40 @@
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ResultEvent } from "../../../core/index.ts";
+import { contextual } from "../../../core/index.ts";
+import type { NoticeEvent, ResultEvent } from "../../../core/index.ts";
 import { ManualClock, createHarness } from "../../../core/testing.ts";
 import type { TestHarness } from "../../../core/testing.ts";
+import { disarmSession } from "../barrier.ts";
 import type { BarrierRecord } from "../barrier.ts";
 import { tools } from "../index.ts";
-import type { ExecutorPort } from "../ports.ts";
+import type { AgentsPort } from "../ports.ts";
 import { AgentsStub } from "./stubs.ts";
 
 interface Bench {
   harness: TestHarness;
   agents: AgentsStub;
   clock: ManualClock;
-  submitted: Array<Record<string, unknown>>;
 }
 
 const benches: Bench[] = [];
 
-function bench(env: Record<string, string> = {}, agents = new AgentsStub(), sessionDir?: string): Bench {
+function bench(env: Record<string, string> = {}, agents = new AgentsStub()): Bench {
   const clock = new ManualClock();
-  const submitted: Array<Record<string, unknown>> = [];
-  const executor: ExecutorPort = {
-    submit: (tool, input) => {
-      submitted.push(input);
-      return harness.executor.submit(tool, input);
-    },
-  };
-  const harness = createHarness(tools, { program: "agents", env, clock, services: { agents, executor } });
-  if (sessionDir !== undefined) throw new Error("nieobsługiwane: " + sessionDir);
-  const created = { harness, agents, clock, submitted };
+  const harness = createHarness(tools, { program: "agents", env, clock, services: { agents } });
+  const created = { harness, agents, clock };
   benches.push(created);
   return created;
+}
+
+/** Zdarzenia rozstrzygnięcia barier doręczone dotąd kanałem. */
+function notices(target: Bench): NoticeEvent[] {
+  return target.harness.channel.of("notice") as NoticeEvent[];
+}
+
+/** Zdarzenie rozstrzygnięcia bariery zarejestrowanej wywołaniem o podanym identyfikatorze. */
+async function closed(target: Bench, work: string): Promise<NoticeEvent> {
+  return (await target.harness.channel.next((item) => item.type === "notice" && item.id === work)) as NoticeEvent;
 }
 
 async function call(target: Bench, input: Record<string, unknown>): Promise<ResultEvent> {
@@ -75,16 +78,19 @@ test("rejestracja kończy się przed zakończeniem agentów, a spełnienie daje 
   expect(results(target)).toHaveLength(1);
   target.clock.advance(125_000);
   target.agents.finish(3);
-  const event = (await target.harness.channel.next((item) => item.type === "result" && item.id === "work-2")) as ResultEvent;
+  const event = await closed(target, "work-1");
   expect(event.tool).toBe("AgentWait");
-  expect(event.command).toBe("status");
+  expect(event.command).toBe("register");
+  expect(event.topic).toBe("barrier");
+  expect(event.data).toEqual({ barrier_id: "wait-1", state: "met", agents: [1, 2, 3] });
   expect(event.text).toBe(["wait-1 met (all): 3/3 zakończonych, po 2 min 5 s, przegląd", "#1 done 0.25 USD — pierwszy gotowy", "#2 error — awaria kompilacji", "#3 done"].join("\n"));
-  expect(target.submitted).toEqual([{ action: "status", barrier_id: "wait-1" }]);
-  expect(barrierFile(target, "wait-1")).toMatchObject({ state: "met", delivery: "work-2", registered_by: "work-1" });
+  expect(results(target)).toHaveLength(1);
+  expect(barrierFile(target, "wait-1")).toMatchObject({ state: "met", delivery: "barrier", registered_by: "work-1" });
   expect(target.agents.listeners).toBe(0);
   target.agents.add(3);
   target.agents.finish(3);
-  expect(target.submitted).toHaveLength(1);
+  expect(notices(target)).toHaveLength(1);
+  expect(target.harness.executor.works()).toHaveLength(1);
 });
 
 test("warunek any i count z M", async () => {
@@ -94,12 +100,12 @@ test("warunek any i count z M", async () => {
   const counted = await call(target, { agents: [1, 2, 3, 4, 4], mode: "count", count: 3 });
   expect(counted.text).toStartWith("wait-2 waiting (3 z 4): 0/4 zakończonych");
   target.agents.finish(2);
-  const any = (await target.harness.channel.next((item) => item.type === "result" && item.id === "work-3")) as ResultEvent;
+  const any = await closed(target, "work-1");
   expect(any.text.split("\n")).toEqual(["wait-1 met (any): 1/2 zakończonych, po 0 ms", "#1 running", "#2 done"]);
   target.agents.finish(1);
-  expect(target.submitted).toHaveLength(1);
+  expect(notices(target)).toHaveLength(1);
   target.agents.finish(4, { state: "stopped" });
-  const event = (await target.harness.channel.next((item) => item.type === "result" && item.id === "work-4")) as ResultEvent;
+  const event = await closed(target, "work-2");
   expect(event.text.split("\n")[0]).toBe("wait-2 met (3 z 4): 3/4 zakończonych, po 0 ms");
 });
 
@@ -111,12 +117,12 @@ test("termin zamyka barierę stanem expired z bieżącym stanem agentów", async
   expect(registered.text).toStartWith("wait-1 waiting (all): 0/2 zakończonych, termin za 10 min 0 s;");
   target.agents.finish(1);
   target.clock.advance(599_000);
-  expect(target.submitted).toHaveLength(0);
+  expect(notices(target)).toHaveLength(0);
   target.clock.advance(1_000);
-  const event = (await target.harness.channel.next((item) => item.type === "result" && item.id === "work-2")) as ResultEvent;
+  const event = await closed(target, "work-1");
   expect(event.text.split("\n")).toEqual(["wait-1 expired (all): 1/2 zakończonych, po 10 min 0 s", "#1 done", "#2 running"]);
   target.agents.finish(2);
-  expect(target.submitted).toHaveLength(1);
+  expect(notices(target)).toHaveLength(1);
 });
 
 test("success_only zamyka barierę stanem unreachable, gdy warunek nie może się spełnić", async () => {
@@ -125,12 +131,13 @@ test("success_only zamyka barierę stanem unreachable, gdy warunek nie może si�
   target.agents.add(2);
   await call(target, { agents: [1, 2], success_only: true });
   target.agents.finish(1, { state: "error", result: "błąd" });
-  const event = (await target.harness.channel.next((item) => item.type === "result" && item.id === "work-2")) as ResultEvent;
-  expect(event.isError).toBe(true);
+  const event = await closed(target, "work-1");
+  expect(event.data).toMatchObject({ state: "unreachable" });
+  expect((await call(target, { action: "status", barrier_id: "wait-1" })).isError).toBe(true);
   expect(event.text.split("\n")[0]).toBe("wait-1 unreachable (all, tylko udane): 1/2 zakończonych, po 0 ms");
   await call(target, { agents: [2], mode: "any", success_only: true });
   target.agents.finish(2);
-  const met = (await target.harness.channel.next((item) => item.type === "result" && item.id === "work-4")) as ResultEvent;
+  const met = await closed(target, "work-3");
   expect(met.text.split("\n")[0]).toBe("wait-2 met (any, tylko udane): 1/1 zakończonych, po 0 ms");
 });
 
@@ -141,7 +148,7 @@ test("warunek spełniony przy rejestracji nie daje osobnego zdarzenia", async ()
   const event = await call(target, { agents: [1, 2], mode: "any" });
   expect(event.text.split("\n")).toEqual(["wait-1 met (any): 1/2 zakończonych, po 0 ms", "#1 done — gotowe", "#2 running", "warunek rozstrzygnięty przy rejestracji; osobne zdarzenie nie nadejdzie"]);
   target.agents.finish(2);
-  expect(target.submitted).toHaveLength(0);
+  expect(notices(target)).toHaveLength(0);
   expect(barrierFile(target, "wait-1").delivery).toBe("work-1");
 });
 
@@ -169,7 +176,7 @@ test("status, list i cancel", async () => {
   expect((await call(target, { action: "cancel", barrier_id: "wait-1" })).text).toBe("wait-1 cancelled: zdarzenie nie nadejdzie");
   expect((await call(target, { action: "cancel", barrier_id: "wait-1" })).text).toBe("wait-1 cancelled: bariera już rozstrzygnięta");
   target.clock.advance(120_000);
-  expect(target.submitted).toHaveLength(0);
+  expect(notices(target)).toHaveLength(0);
   expect((await call(target, { action: "list" })).text).toStartWith("wait-2 waiting (any)");
   expect((await call(target, { action: "list", all: true })).text.split("\n")[0]).toStartWith("wait-1 cancelled (all)");
   expect((await call(target, { action: "status", barrier_id: "wait-7" })).text).toStartWith("ERR not_found: Brak bariery wait-7.");
@@ -190,7 +197,7 @@ test("błędy rejestracji i limity Operatora", async () => {
   expect((await call(target, { agents: [1], deadline_s: 500 })).text).toContain("termin za 30.0 s");
 });
 
-test("bariera zapisana w sesji jest uzbrajana ponownie przez nową usługę agentów", async () => {
+test("bariera zapisana w sesji jest uzbrajana ponownie po ponownym uruchomieniu procesu", async () => {
   const first = bench();
   first.agents.add(1);
   first.agents.add(2);
@@ -202,32 +209,65 @@ test("bariera zapisana w sesji jest uzbrajana ponownie przez nową usługę agen
   agents.add(1, { state: "done", result: "po restarcie" });
   agents.add(2);
   const clock = new ManualClock(first.clock.now() + 10_000);
-  const submitted: Array<Record<string, unknown>> = [];
-  const second = createHarness(tools, {
-    program: "agents",
-    clock,
-    services: { agents, executor: { submit: (tool: string, input: Record<string, unknown>) => (submitted.push(input), second.executor.submit(tool, input)) } },
-    overrides: { env: { ...first.harness.env } },
-  });
-  benches.push({ harness: second, agents, clock, submitted });
+  expect(disarmSession(first.harness.sessionDir)).toBe(3);
+  expect(first.agents.listeners).toBe(0);
+  const second = createHarness(tools, { program: "agents", clock, services: { agents }, overrides: { env: { ...first.harness.env } } });
+  const restarted = { harness: second, agents, clock };
+  benches.push(restarted);
   const receipt = second.executor.submit("AgentWait", { action: "list" });
   const list = await second.channel.result(receipt.id);
   expect(list.text).toStartWith("wait-1 waiting (all): 1/2 zakończonych, termin za 1 min 30 s");
-  expect(submitted).toEqual([
-    { action: "status", barrier_id: "wait-2" },
-    { action: "status", barrier_id: "wait-3" },
-  ]);
+  expect(notices(restarted).map((event) => (event.data as { barrier_id: string; state: string }).barrier_id + " " + (event.data as { state: string }).state)).toEqual(["wait-2 expired", "wait-3 met"]);
   agents.finish(2);
-  expect(submitted).toHaveLength(3);
-  const delivered = (await second.channel.next((item) => item.type === "result" && item.text.startsWith("wait-1 met"))) as ResultEvent;
-  expect(delivered.text.split("\n")[1]).toBe("#1 done — po restarcie");
+  expect(notices(restarted)).toHaveLength(3);
+  const delivered = notices(restarted).find((event) => event.text.startsWith("wait-1 met"));
+  expect(delivered?.text.split("\n")[1]).toBe("#1 done — po restarcie");
+  expect(notices(first)).toHaveLength(0);
 });
 
-test("brak usługi wykonawcy odrzuca rejestrację", async () => {
+test("kolejne polecenia nie uzbrajają tej samej bariery ponownie, gdy usługa agentów powstaje dla każdego wywołania", async () => {
   const agents = new AgentsStub();
-  agents.add(1);
-  const harness = createHarness(tools, { program: "agents", services: { agents } });
-  benches.push({ harness, agents, clock: new ManualClock(), submitted: [] });
+  const perCall = contextual((): AgentsPort => ({
+    start: (request) => agents.start(request),
+    get: (number) => agents.get(number),
+    list: () => agents.list(),
+    stop: (number, reason) => agents.stop(number, reason),
+    subscribe: (listener) => agents.subscribe(listener),
+  }));
+  const clock = new ManualClock();
+  const target = { harness: createHarness(tools, { program: "agents", clock, services: { agents: perCall } }), agents, clock };
+  benches.push(target);
+  target.agents.add(1);
+  await call(target, { agents: [1] });
+  await call(target, { action: "list" });
+  await call(target, { action: "status", barrier_id: "wait-1" });
+  expect(target.agents.listeners).toBe(1);
+  target.agents.finish(1);
+  expect(notices(target)).toHaveLength(1);
+});
+
+test("bariery dwóch sesji w jednym procesie są rozdzielone", async () => {
+  const first = bench();
+  const second = bench();
+  first.agents.add(1);
+  second.agents.add(1);
+  await call(first, { agents: [1] });
+  await call(second, { agents: [1] });
+  second.agents.finish(1);
+  expect(notices(second)).toHaveLength(1);
+  expect(notices(first)).toHaveLength(0);
+  expect(barrierFile(first, "wait-1").state).toBe("waiting");
+  expect(disarmSession(first.harness.sessionDir)).toBe(1);
+});
+
+test("bariera działa bez usługi wykonawcy, a brak usługi agentów odrzuca rejestrację", async () => {
+  const target = bench();
+  target.agents.add(1);
+  expect((await call(target, { agents: [1] })).text).toStartWith("wait-1 waiting");
+  target.agents.finish(1);
+  expect((await closed(target, "work-1")).text).toStartWith("wait-1 met");
+  const harness = createHarness(tools, { program: "agents" });
+  benches.push({ harness, agents: new AgentsStub(), clock: new ManualClock() });
   const receipt = harness.executor.submit("AgentWait", { agents: [1] });
   expect((await harness.channel.result(receipt.id)).text).toStartWith("ERR service_missing");
 });

@@ -13,6 +13,8 @@ interface RunSettings {
   repeat: number;
   warmup: number;
   values: Record<string, string | null>;
+  /** Liczniki uruchomień klienta maszyn obu stron; brak oznacza pomiar bez zamiennika klienta. */
+  clientCalls?: Record<string, () => number>;
 }
 
 function round(value: number): number {
@@ -32,7 +34,7 @@ function spread(values: number[]): Spread | null {
 }
 
 function skipped(tool: string, reason: string): SideOutcome {
-  return { available: false, reason, tool, samples: [], returnMs: null, deliveryMs: null, chars: null, textChars: null, fullChars: null, extraCalls: 0, errors: 0, preview: "" };
+  return { available: false, reason, tool, samples: [], returnMs: null, deliveryMs: null, chars: null, textChars: null, fullChars: null, extraCalls: 0, clientCalls: null, errors: 0, preview: "" };
 }
 
 function summarize(tool: string, samples: Sample[], failures: string[], preview: string): SideOutcome {
@@ -48,6 +50,7 @@ function summarize(tool: string, samples: Sample[], failures: string[], preview:
     textChars: samples.length === 0 ? null : median(samples.map((sample) => sample.textChars)),
     fullChars: full.length === 0 ? null : median(full),
     extraCalls: samples.reduce((sum, sample) => sum + sample.extraCalls, 0),
+    clientCalls: samples.length === 0 ? null : median(samples.map((sample) => sample.clientCalls)),
     errors: failures.length + samples.filter((sample) => sample.isError).length,
     preview: preview.replace(/\s+/g, " ").slice(0, PREVIEW_CHARS),
   };
@@ -76,11 +79,12 @@ async function runStep(side: BenchSide, step: Step, scope: Record<string, string
 }
 
 /** Jeden pomiar scenariusza: kroki `setup` poza pomiarem, wywołanie główne i kroki `follow` liczone łącznie. */
-async function measureTurn(side: BenchSide, declared: SideCall, scope: Record<string, string | null>): Promise<Measurement> {
+async function measureTurn(side: BenchSide, declared: SideCall, scope: Record<string, string | null>, counter: () => number): Promise<Measurement & { clientCalls: number }> {
   for (const step of declared.setup ?? []) {
     const prepared = await runStep(side, step, scope);
     if (prepared.isError) throw new Error("przygotowanie " + step.tool + ": " + prepared.text.slice(0, PREVIEW_CHARS));
   }
+  const before = counter();
   const total = await runStep(side, declared, scope);
   for (const step of declared.follow ?? []) {
     const next = await runStep(side, step, scope);
@@ -92,7 +96,7 @@ async function measureTurn(side: BenchSide, declared: SideCall, scope: Record<st
     total.isError = total.isError || next.isError;
     total.text = next.text;
   }
-  return total;
+  return { ...total, clientCalls: counter() - before };
 }
 
 async function measureSide(side: BenchSide, declared: SideCall | undefined, settings: RunSettings, label = ""): Promise<SideOutcome> {
@@ -103,9 +107,10 @@ async function measureSide(side: BenchSide, declared: SideCall | undefined, sett
   const samples: Sample[] = [];
   const failures: string[] = [];
   let preview = "";
+  const counter = settings.clientCalls?.[label] ?? ((): number => 0);
   for (let turn = 0; turn < settings.warmup + settings.repeat; turn += 1) {
     try {
-      const { text, id: _id, ...sample } = await measureTurn(side, declared, { ...values, n: String(turn) });
+      const { text, id: _id, ...sample } = await measureTurn(side, declared, { ...values, n: String(turn) }, counter);
       if (turn < settings.warmup) continue;
       samples.push({ ...sample, returnMs: round(sample.returnMs), deliveryMs: round(sample.deliveryMs) });
       preview = text;

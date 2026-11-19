@@ -4,10 +4,10 @@
 
 import { ToolError, defineCommandTool } from "../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../core/index.ts";
-import { PATH_PROPERTY, headLines, listRecords, optionalNumber, optionalString, projectDir, requireRecord, seconds, strings } from "./common.ts";
+import { PATH_PROPERTY, POOL, headLines, listRecords, optionalNumber, optionalString, projectDir, requireRecord, targetList } from "./common.ts";
 import { FRAMEWORKS } from "./frameworks.ts";
 import type { FrameworkId } from "./frameworks.ts";
-import { RUNS, caseLabel, executeRun, headline, projectHistory, renderRun, runData } from "./runner.ts";
+import { RUNS, caseLabel, duration, executeRun, headline, projectHistory, renderRun, runData } from "./runner.ts";
 import type { RunRecord } from "./runner.ts";
 
 const FAILURES_PROPERTY: JsonSchemaProperty = { type: "integer", minimum: 0, maximum: 200, description: "Liczba awarii pokazanych z treścią. Domyślnie 5." };
@@ -20,7 +20,7 @@ function renderOptions(input: Record<string, unknown>): { failures: number; slow
 }
 
 function result(record: RunRecord, input: Record<string, unknown>): ToolResult {
-  return { text: renderRun(record, renderOptions(input)), isError: record.status !== "pass", data: runData(record) };
+  return { text: renderRun(record, renderOptions(input)), isError: record.status !== "pass", data: runData(record), exitCode: record.exitCode };
 }
 
 async function run(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -30,7 +30,7 @@ async function run(input: Record<string, unknown>, context: ToolContext): Promis
   const record = await executeRun(context, {
     dir: projectDir(context, input["path"]),
     framework: framework === "auto" ? null : framework,
-    targets: strings(input["targets"]),
+    targets: targetList(input["targets"]),
     filter: optionalString(input["filter"]) ?? null,
     bail: input["bail"] === true,
     only: [],
@@ -69,7 +69,7 @@ async function failed(input: Record<string, unknown>, context: ToolContext): Pro
   });
   const still = record.cases.filter((item) => item.status === "fail").length;
   const text = "ponowiono " + String(only.length) + " z " + source.id + ": nadal nieudane " + String(still) + "\n" + renderRun(record, renderOptions(input));
-  return { text, isError: record.status !== "pass", data: { ...runData(record), rerun_of: source.id } };
+  return { text, isError: record.status !== "pass", data: { ...runData(record), rerun_of: source.id }, exitCode: record.exitCode };
 }
 
 async function show(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -80,7 +80,7 @@ async function show(input: Record<string, unknown>, context: ToolContext): Promi
   const chosen = record.cases.filter((item) => (status === "all" || item.status === status) && (needle === undefined || caseLabel(item).toLowerCase().includes(needle)));
   const lines = [headline(record), "polecenie: " + record.argv.join(" ")];
   for (const item of chosen.slice(0, Math.max(options.failures, 1) * 4)) {
-    lines.push(item.status.toUpperCase() + " " + caseLabel(item) + (item.ms > 0 ? " (" + seconds(item.ms) + ")" : ""));
+    lines.push(item.status.toUpperCase() + " " + caseLabel(item) + duration(item));
     if (item.message !== "") lines.push(headLines(item.message, options.messageLines));
   }
   if (chosen.length === 0) lines.push("brak przypadków o statusie " + status + (needle === undefined ? "" : " pasujących do „" + needle + "”"));
@@ -101,6 +101,7 @@ const testRun = defineCommandTool({
   description:
     "Uruchamia testy projektu z wykryciem frameworka (bun, vitest, jest, npm, pytest, go, cargo albo własne polecenie) i doręcza wynik strukturalny: liczniki, czas, treść awarii, regresje i naprawy względem wcześniejszych przebiegów sesji oraz odcisk stanu kodu. Wynik jest doręczany samoczynnie po zakończeniu procesu.",
   sideEffects: "exec",
+  pool: POOL,
   defaultCommand: "run",
   shared: { failures: FAILURES_PROPERTY, message_lines: MESSAGE_LINES_PROPERTY },
   commands: {
@@ -126,6 +127,7 @@ const testRun = defineCommandTool({
     show: {
       description: "pokazuje zapisany przebieg i treść wybranych przypadków",
       sideEffects: "read",
+      control: true,
       properties: {
         run_id: RUN_ID_PROPERTY,
         test: { type: "string", minLength: 1, description: "Fragment nazwy albo pliku przypadku. Domyślnie wszystkie." },
@@ -136,6 +138,7 @@ const testRun = defineCommandTool({
     list: {
       description: "wykaz przebiegów sesji od najnowszego",
       sideEffects: "read",
+      control: true,
       properties: { limit: { type: "integer", minimum: 1, maximum: 100, description: "Liczba przebiegów. Domyślnie 10." } },
       run: list,
     },

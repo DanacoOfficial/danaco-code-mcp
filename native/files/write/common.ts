@@ -4,10 +4,11 @@
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, sep } from "node:path";
-import { ToolError } from "../../core/index.ts";
+import { ToolError, hasOperatorRole } from "../../core/index.ts";
 import type { EnvSource, JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
-import { OUTSIDE_ELEMENTS, WHOLE_STRUCTURE, analyzeImpact, applyChanges, checkSyntax, contextRunner, decodeText, describeProblem, detectEol, lineChanges, newProblems, openSafety, sha256, splitLines } from "../../safety/index.ts";
+import { OUTSIDE_ELEMENTS, WHOLE_STRUCTURE, analyzeImpact, applyChanges, checkSyntax, decodeText, describeProblem, detectEol, lineChanges, newProblems, openSafety, sha256, splitLines } from "../../safety/index.ts";
 import type { AlarmGroup, ChangeOutcome, ChangeRequest, Eol, FileChange, FileEdit, OperationRecord, SyntaxProblem } from "../../safety/index.ts";
+import { syntaxRunner } from "./pycheck.ts";
 
 type ValidateMode = "off" | "warn" | "reject";
 type DiffMode = "none" | "stat" | "unified";
@@ -16,6 +17,8 @@ type Verbosity = "quiet" | "normal" | "verbose";
 /** Ustawienia Operatora narzędzi zapisu (`DANACO_TOOLS_FILES_WRITE_<NAZWA>`). */
 interface WriteSettings {
   scope: string[];
+  /** Zapis poza korzeniami odrzucany bez pytania o zgodę (`SCOPE_MODE=deny`). */
+  scopeStrict: boolean;
   validateFloor: ValidateMode;
   requireRead: boolean;
   maxBytes: number;
@@ -94,6 +97,7 @@ function readWriteSettings(env: EnvSource): WriteSettings {
   const floor = env[PREFIX + "VALIDATE"];
   return {
     scope: (env[PREFIX + "SCOPE"] ?? "").split(":").filter((root) => root !== ""),
+    scopeStrict: (env[PREFIX + "SCOPE_MODE"] ?? "").toLowerCase() === "deny",
     validateFloor: floor === "warn" || floor === "reject" ? floor : "off",
     requireRead: !["0", "false", "off"].includes((env[PREFIX + "REQUIRE_READ"] ?? "1").toLowerCase()),
     maxBytes: positive(env, "MAX_BYTES", 8 * 1024 * 1024),
@@ -132,9 +136,9 @@ function loadFile(context: ToolContext, rawPath: unknown, settings: WriteSetting
   return { path, exists: true, text, sha256: sha256(bytes), marked, eol: detectEol(text), mode: stat.mode & 0o7777 };
 }
 
-/** Treść do zapisu z przywróconym znacznikiem BOM pliku. */
-function withMark(file: LoadedFile, text: string): string {
-  return file.marked && !text.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK + text : text;
+/** Treść do zapisu: znacznik BOM istniejącego pliku przywraca warstwa bezpieczeństwa, więc treść idzie bez znacznika i przechodzi pełną kontrolę po zapisie. */
+function contentFor(file: LoadedFile, text: string): string {
+  return file.marked && text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text;
 }
 
 /** Kontrola świeżości: zgodny `expect_sha256` albo odczyt pliku w sesji zgodny z bieżącą treścią. */
@@ -162,6 +166,7 @@ function outsideScope(path: string, settings: WriteSettings): boolean {
 /** Zgoda Code CLI przed skutkiem ubocznym; zapis poza korzeniami zapisu Operatora jest oznaczony w prośbie. */
 async function requireWrite(context: ToolContext, paths: readonly string[], settings: WriteSettings): Promise<void> {
   const outside = paths.filter((path) => outsideScope(path, settings));
+  if (outside.length > 0 && settings.scopeStrict && !hasOperatorRole(context)) throw new ToolError("outside_scope", "Zapis poza korzeniami zapisu Operatora: " + outside.join(", ") + ".", "Dozwolone korzenie: " + settings.scope.join(", ") + ".");
   const decision = await context.permission({
     tool: context.call.tool,
     sideEffects: "write",
@@ -179,7 +184,7 @@ function requireParent(path: string, create: boolean): void {
 }
 
 async function syntaxWarnings(context: ToolContext, request: CommitRequest): Promise<string[]> {
-  const runner = contextRunner(context);
+  const runner = syntaxRunner(context);
   const lines: string[] = [];
   for (const edit of request.edits) {
     if (edit.content === null) continue;
@@ -194,7 +199,7 @@ function stripMark(edit: FileEdit): FileEdit {
   return edit.content !== null && edit.content.startsWith(BYTE_ORDER_MARK) ? { ...edit, content: edit.content.slice(1) } : edit;
 }
 
-/** Zapis plików ze znacznikiem BOM: analiza wpływu i kontrola składni na treści bez znacznika, zapis ze znacznikiem. */
+/** Zapis nowej treści zaczynającej się znacznikiem BOM w pliku bez znacznika: analiza wpływu i kontrola składni na treści bez znacznika, zapis ze znacznikiem. */
 async function applyMarked(context: ToolContext, base: ChangeRequest, request: CommitRequest): Promise<ChangeOutcome> {
   const changes = openSafety(context).changes;
   const plain = base.edits.map(stripMark);
@@ -219,7 +224,7 @@ async function commit(context: ToolContext, request: CommitRequest): Promise<Com
     edits: request.edits,
     preview: request.preview,
     verify: request.validate === "reject",
-    runner: contextRunner(context),
+    runner: syntaxRunner(context),
     ...(request.intended === undefined ? {} : { intended: request.intended }),
     ...(request.extra === undefined ? {} : { extra: request.extra }),
     ...(request.targetLabel === undefined ? {} : { targetLabel: request.targetLabel }),
@@ -286,5 +291,5 @@ function stringList(value: unknown): string[] | undefined {
 }
 
 export { BYTE_ORDER_MARK, DIFF, DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY };
-export { changedRange, checkFresh, commit, commonRoot, diffSample, loadFile, okLine, optionalService, outcomeResult, readWriteSettings, requireParent, requireWrite, stringList, validateMode, withMark };
+export { changedRange, checkFresh, commit, commonRoot, diffSample, loadFile, okLine, optionalService, outcomeResult, readWriteSettings, requireParent, requireWrite, stringList, validateMode, contentFor };
 export type { CommitRequest, CommitResult, DiagnosticsProvider, DiffMode, LoadedFile, ReadLedger, ValidateMode, Verbosity, WriteSettings };
