@@ -1,7 +1,7 @@
 {
   "name": "VmDesignStudioInput",
   "plugin": "vm",
-  "short": "",
+  "short": "Wysyła do ekranu sandboxa projektowego serię akcji myszy i klawiatury: ruch wskaźnika, kliknięcie, wpisanie i wklejenie tekstu, klawisz, skrót klawiszowy i krótką pauzę, z opcjonalnym zrzutem ekranu po serii. Użyj do obsługi okna narzędzia głównego, gdy operacji nie da się wykonać poleceniem; polecenia w sandboxie wykonuje VmDesignStudioExec.",
   "program": {
     "key": "vm",
     "directory": "vm"
@@ -9,5 +9,10 @@
   "side_effects": "exec",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "VmDesignStudioScreenshot",
+    "VmDesignStudioExec",
+    "VmDesignStudioSheet",
+    "VmDesignStudioPreview"
+  ]
 }
