@@ -7,6 +7,7 @@ import type { ToolResult } from "../core/index.ts";
 import { clientValue, flagOf, invalid, numberOf, runClient, textOf } from "./call.ts";
 import type { Call } from "./call.ts";
 import { mergedOutput } from "./client.ts";
+import { runCommand } from "./exec.ts";
 import { CLIENT_FLAGS, CLIENT_OPERATIONS } from "./names.ts";
 import { clientOutcome, failure, isRecord, parseJson } from "./output.ts";
 import type { Json } from "./output.ts";
@@ -18,6 +19,16 @@ const CRASH_LINES = 30;
 const FRAMES_KEPT = 5;
 const FRAME_PATTERN = /\bat [\w.$<>]+\(/;
 const STAMP_PATTERN = /^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/;
+/** Polecenie urządzenia podające jego czas w zapisie wierszy dziennika. */
+const DEVICE_CLOCK = "date '+%m-%d %H:%M:%S'";
+const DEVICE_CLOCK_TIMEOUT_S = 30;
+
+/** Czas urządzenia w zapisie dziennika albo pusty napis, gdy urządzenie go nie podało. */
+async function deviceStamp(call: Call): Promise<string> {
+  const result = await runCommand({ ...call, input: {} }, DEVICE_CLOCK, DEVICE_CLOCK_TIMEOUT_S);
+  const found = /^\d\d-\d\d \d\d:\d\d:\d\d$/m.exec(result.stdout);
+  return result.code === 0 && found !== null ? found[0] : "";
+}
 
 /** Skraca ślady stosu: ramki pakietu aplikacji zostają, pozostałe są zastępowane licznikiem. */
 function shortenTraces(lines: readonly string[], pkg: string): string[] {
@@ -43,8 +54,12 @@ function shortenTraces(lines: readonly string[], pkg: string): string[] {
   return kept;
 }
 
-/** Wiersze dziennika od chwili ostatniego uruchomienia aplikacji; wiersze bez znacznika czasu zostają. */
-function sinceLaunch(lines: readonly string[], launchedAt: number): string[] {
+/**
+ * Wiersze dziennika od chwili ostatniego uruchomienia aplikacji; wiersze bez znacznika czasu zostają.
+ * Znacznik urządzenia `stamp` jest porównywany wprost, bez udziału zegara i strefy czasowej serwera.
+ */
+function sinceLaunch(lines: readonly string[], launchedAt: number, stamp = ""): string[] {
+  if (stamp !== "") return lines.filter((line) => !STAMP_PATTERN.test(line) || line.slice(0, stamp.length) >= stamp);
   const launched = new Date(launchedAt);
   return lines.filter((line) => {
     const found = STAMP_PATTERN.exec(line);
@@ -63,8 +78,9 @@ async function readLogcat(call: Call, pkg: string, lines: number | null, sinceSt
   const result = await runClient(call, operation, call.settings.numbers.RUN_TIMEOUT_S);
   if (result.code !== 0) return failure(result);
   let rows = mergedOutput(result).split("\n");
-  const launchedAt = findMachine(call.context, call.pool, call.vmSession)?.launchedAt ?? null;
-  if (sinceStart && launchedAt !== null) rows = sinceLaunch(rows, launchedAt);
+  const machine = findMachine(call.context, call.pool, call.vmSession);
+  const launchedAt = machine?.launchedAt ?? null;
+  if (sinceStart && launchedAt !== null) rows = sinceLaunch(rows, launchedAt, machine?.launchStamp ?? "");
   const text = cleanOutput(shortenTraces(rows, pkg).join("\n"));
   return { text: text === "" ? "brak wierszy dziennika" : text, keep: "tail", data: { lines: text === "" ? 0 : text.split("\n").length } };
 }
@@ -77,6 +93,7 @@ async function toolLogcat(call: Call): Promise<ToolResult> {
 async function launchPackage(call: Call, pkg: string, activity: string, logcatLines: number | null): Promise<ToolResult> {
   const operation = [CLIENT_OPERATIONS.launch, clientValue(pkg, "package"), ...(activity === "" ? [] : [clientValue(activity, "activity")])];
   const launchedAt = call.context.clock.now();
+  const stamp = await deviceStamp(call);
   const result = await runClient(call, operation, call.settings.numbers.RUN_TIMEOUT_S);
   if (result.code !== 0) {
     const crash = await readLogcat({ ...call, input: { level: "E" } }, pkg, CRASH_LINES, false);
@@ -85,6 +102,7 @@ async function launchPackage(call: Call, pkg: string, activity: string, logcatLi
   }
   updateMachine(call.context, call.pool, call.vmSession, (machine) => {
     machine.launchedAt = launchedAt;
+    machine.launchStamp = stamp === "" ? null : stamp;
   });
   const started = clientOutcome(result, "uruchomiono " + pkg);
   if (logcatLines === null) return started;

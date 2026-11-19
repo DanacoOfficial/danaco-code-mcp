@@ -48,16 +48,29 @@ function sheetLine(response: Json | undefined): string {
   return tail === "" ? head : head + "\n" + tail;
 }
 
-/** Bieżący arkusz podglądu: domyślnie sam stan; obraz PNG przy `target`, `attach=true` albo `diff_since`. */
-async function toolSheet(call: Call): Promise<ToolResult> {
+/** Ścieżka obrazu arkusza albo pusty napis, gdy wywołanie żąda samego stanu. */
+function sheetImage(call: Call): string {
   const target = textOf(call.input, "target");
   const wantsImage = target !== "" || flagOf(call.input, "attach") || textOf(call.input, "diff_since") !== "";
   if (flagOf(call.input, "state") && wantsImage) throw invalid("Pole state=true wyklucza pola target, attach i diff_since.");
-  const image = !wantsImage ? "" : target === "" ? sessionImagePath(call, "arkusz") : serverPath(call.context, "write", target, "target");
-  const operation = [CLIENT_OPERATIONS.sheet, ...(image === "" ? [CLIENT_FLAGS.state] : [CLIENT_FLAGS.target, image])];
+  if (!wantsImage) return "";
+  return target === "" ? sessionImagePath(call, "arkusz") : serverPath(call.context, "write", target, "target");
+}
+
+function sheetOperation(call: Call, image: string): string[] {
   const file = textOf(call.input, "file");
-  if (file !== "") operation.push(CLIENT_FLAGS.file, clientValue(file, "file"));
-  operation.push(...studioProfile(call));
+  return [
+    CLIENT_OPERATIONS.sheet,
+    ...(image === "" ? [CLIENT_FLAGS.state] : [CLIENT_FLAGS.target, image]),
+    ...(file === "" ? [] : [CLIENT_FLAGS.file, clientValue(file, "file")]),
+    ...studioProfile(call),
+  ];
+}
+
+/** Bieżący arkusz podglądu: domyślnie sam stan; obraz PNG przy `target`, `attach=true` albo `diff_since`. */
+async function toolSheet(call: Call): Promise<ToolResult> {
+  const image = sheetImage(call);
+  const operation = sheetOperation(call, image);
   const result = await runClient(call, operation, call.settings.numbers.SHEET_TIMEOUT_S);
   if (result.code !== 0) return failure(result);
   const response = parseJson(result.stdout);

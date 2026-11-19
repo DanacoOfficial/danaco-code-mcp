@@ -68,7 +68,7 @@ function statusLine(result: ClientResult): string {
 /** Wynik błędu klienta: wiersz stanu i oczyszczone wyjście. */
 function failure(result: ClientResult): ToolResult {
   const body = mergedOutput(result);
-  return { text: statusLine(result) + (body === "" ? "" : "\n" + body), isError: true, keep: "tail", data: { exit_code: result.code } };
+  return { text: statusLine(result) + (body === "" ? "" : "\n" + body), isError: true, keep: "tail", exitCode: result.code, data: { exit_code: result.code } };
 }
 
 /** Wynik operacji klienta: błąd jako wiersz stanu z wyjściem, powodzenie jako zwięzły zapis odpowiedzi. */

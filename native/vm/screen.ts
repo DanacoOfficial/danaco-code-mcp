@@ -121,13 +121,23 @@ function required(item: Input, name: string): string {
 function comboKey(item: Input): string {
   const keys = item["keys"];
   if (!Array.isArray(keys) || keys.length < 2 || !keys.every((key) => typeof key === "string" && key !== "")) throw invalid("Akcja key_combo wymaga pola keys z co najmniej dwoma klawiszami.");
-  return keys.join("+");
+  return keys.join("-").toLowerCase();
+}
+
+/** Najdłuższy tekst akcji type przyjmowany przez ekran VNC; dłuższy przenosi akcja paste. */
+const VNC_TYPE_CHARS = 500;
+
+function typedText(item: Input): string {
+  const text = required(item, "text");
+  if (text.length > VNC_TYPE_CHARS || /[\u0000-\u001f]/.test(text)) throw invalid("Akcja type przyjmuje do " + VNC_TYPE_CHARS + " znaków bez znaków sterujących.", "Dłuższy tekst albo tekst wielowierszowy wyślij akcją paste.");
+  return text;
 }
 
 /** Odrzuca pauzę dłuższą niż próg Operatora: narzędzie nie służy do oczekiwania. */
 function pauseSeconds(call: Call, item: Input): string {
   const seconds = typeof item["seconds"] === "number" ? item["seconds"] : 1;
   const limit = call.settings.numbers.INPUT_PAUSE_MAX_S;
+  if (seconds <= 0) throw invalid("Akcja pause wymaga pola seconds większego od 0.");
   if (seconds > limit) throw new ToolError("waiting_command", "Akcja pause może trwać najwyżej " + limit + " s.", "Wynik kolejnego wywołania jest doręczany samoczynnie; nie należy czekać w narzędziu.");
   return String(seconds);
 }
@@ -141,10 +151,11 @@ function vncAction(call: Call, item: Input): string[] {
     case "click":
       return ["click", String(item["button"] === 3 ? 3 : 1)];
     case "type":
+      return [kind, typedText(item)];
     case "paste":
       return [kind, required(item, "text")];
     case "key":
-      return ["key", required(item, "key")];
+      return ["key", required(item, "key").toLowerCase()];
     case "key_combo":
       return ["key", comboKey(item)];
     case "pause":
@@ -195,8 +206,27 @@ async function runTouch(call: Call, actions: Input[]): Promise<ToolResult> {
   return { text: commands.length + "/" + commands.length + " akcji" };
 }
 
+/**
+ * Tokeny serii akcji VNC. Kliknięcie trafia w miejsce ostatniego ruchu wskaźnika w tej samej serii,
+ * więc akcja click z polami x i y dostaje własny ruch, a bez nich wymaga wcześniejszej akcji move.
+ */
+function vncTokens(call: Call, actions: Input[]): string[] {
+  const tokens: string[] = [];
+  let pointed = false;
+  let pastes = 0;
+  for (const item of actions) {
+    const kind = String(item["action"]);
+    if (kind === "click" && item["x"] !== undefined && item["y"] !== undefined) tokens.push("move", coordinate(call, item, "x"), coordinate(call, item, "y"));
+    else if (kind === "click" && !pointed) throw invalid("Akcja click wymaga pól x i y albo wcześniejszej akcji move w tej samej serii.");
+    if (kind === "move" || kind === "click") pointed = true;
+    if (kind === "paste" && (pastes += 1) > 1) throw invalid("Seria akcji może zawierać jedną akcję paste.", "Kolejny tekst wklej następnym wywołaniem.");
+    tokens.push(...vncAction(call, item));
+  }
+  return tokens;
+}
+
 async function runVnc(call: Call, actions: Input[]): Promise<ToolResult> {
-  const tokens = actions.flatMap((item) => vncAction(call, item));
+  const tokens = vncTokens(call, actions);
   const result = await runClient(call, [CLIENT_OPERATIONS.vnc, ...tokens, ...studioProfile(call)], call.settings.numbers.RUN_TIMEOUT_S);
   if (result.code === 0) return { text: actions.length + "/" + actions.length + " akcji" };
   const failed = failure(result);
