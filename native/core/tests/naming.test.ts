@@ -31,3 +31,14 @@ test("programy prompt-query i prompt-assist przechodzą kontrolę nazw i rejestr
   expect(registry.program("PromptQuery")).toBe("prompt-query");
   expect(Object.keys(registry.byProgram()).sort()).toEqual(["prompt-assist", "prompt-query"]);
 });
+
+test("rodzina Media i program media przechodzą kontrolę nazw i rejestrację", () => {
+  expect(family("MediaRead")).toBe("Media");
+  expect(family("MediaVoice")).toBe("Media");
+  expect(programProblems("media")).toEqual([]);
+  expect(nameProblems("MediaRead")).toEqual([]);
+  expect(checkNames({ media: [tool("MediaRead"), tool("MediaVoice")] })).toEqual([]);
+  const registry = new ToolRegistry();
+  registry.registerAll("media", [tool("MediaRead"), tool("MediaVoice")]);
+  expect(Object.keys(registry.byProgram())).toEqual(["media"]);
+});

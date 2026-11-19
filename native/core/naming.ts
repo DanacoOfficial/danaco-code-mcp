@@ -8,7 +8,7 @@ const NAME_PATTERN = /^[A-Z][A-Za-z0-9]*$/;
 const MAX_LENGTH = 64;
 
 /** Zamknięty słownik rodzin pojęciowych; pierwszy człon nazwy narzędzia. */
-const FAMILIES: readonly string[] = ["Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git", "Test", "Evidence", "Code", "Session"];
+const FAMILIES: readonly string[] = ["Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git", "Test", "Evidence", "Code", "Session", "Media"];
 
 /** Zamknięta lista nazw bez rodziny. */
 const BARE: readonly string[] = [
@@ -31,7 +31,7 @@ const BARE: readonly string[] = [
   "PromptQuery",
 ];
 
-const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify", "prompt-query", "prompt-assist"];
+const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify", "prompt-query", "prompt-assist", "media"];
 
 const FORBIDDEN_WORDS: readonly string[] = ["Danaco", "Shell", "Job"];
 

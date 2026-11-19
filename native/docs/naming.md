@@ -38,6 +38,7 @@ Słownik jest zamknięty; rozszerza go wyłącznie decyzja Operatora.
 | `Evidence` (nowa) | dowody wykonania pracy | `EvidenceRecord`, `EvidenceVerify` | `verify` |
 | `Code` (nowa) | analiza i przekształcenia kodu | `CodeAnalyze`, `CodeRename`, `CodeProfile` | `verify`, `lsp` |
 | `Session` (nowa) | sterowanie i rozliczenie sesji | `SessionCost`, `SessionAudit`, `SessionPolicy` | `session` |
+| `Media` (nowa, nadana przez Operatora) | odczyt obrazu, dźwięku i wideo oraz głos | `MediaRead`, `MediaVoice` | `media` |
 
 ## 3. Nazwy bez rodziny
 
@@ -59,7 +60,7 @@ Lista zamknięta, 17 nazw (stała `BARE` w `core/naming.ts`): `Read`, `Write`, `
 
 ## 4. Programy
 
-Lista zamknięta, 16 pozycji tabeli: 15 programów z narzędziami w rejestrze oraz rdzeń `core`. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
+Lista zamknięta, 17 pozycji tabeli: 16 programów z narzędziami w rejestrze oraz rdzeń `core`. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
 
 | Program | Katalog | Odpowiednik MCP | Podkatalogi z narzędziami |
 |---|---|---|---|
@@ -79,6 +80,7 @@ Lista zamknięta, 16 pozycji tabeli: 15 programów z narzędziami w rejestrze or
 | `git` | `native/git` | `git` | — |
 | `verify` | `native/verify` | — (nowy, Danaco Verify) | — |
 | `prompt-query` | `native/prompt-query` | — (nowy, Danaco PromptQuery) | — |
+| `media` | `native/media` | — (nowy, Danaco Media) | — |
 
 Program MCP `shell` nosi w `native/` nazwę `terminal` (Danaco Terminal). Nazwa `shell` nie występuje w nazwach katalogów, plików, typów, parametrów ani opisów.
 
