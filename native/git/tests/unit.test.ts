@@ -93,8 +93,8 @@ test("rejestr: dziewięć narzędzi rodziny Git z poleceniami", () => {
   expect(tools.map((tool) => tool.name)).toEqual(["GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit", "GitCheckpoint", "GitStage", "GitReview"]);
   const commands = Object.fromEntries(tools.filter((tool) => tool.commands !== undefined).map((tool) => [tool.name, Object.keys(tool.commands?.entries ?? {})]));
   expect(commands).toEqual({
-    GitBranch: ["list", "create", "switch", "delete", "rename", "worktree_add", "worktree_list"],
-    GitCheckpoint: ["create", "list", "compare", "restore"],
-    GitStage: ["list", "add", "unstage", "stash_push", "stash_list", "stash_apply", "restore"],
+    GitBranch: ["list", "create", "switch", "delete", "rename", "worktree_add", "worktree_list", "trash_list", "trash_purge"],
+    GitCheckpoint: ["create", "list", "compare", "restore", "delete"],
+    GitStage: ["list", "add", "unstage", "stash_push", "stash_list", "stash_apply", "stash_drop", "restore"],
   });
 });

@@ -4,9 +4,9 @@
 
 import { readFileSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
-import { defineTool, maskResult } from "../core/index.ts";
+import { MASK_LABELS, ToolError, defineTool, maskResult } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
-import { COMMON, FIELDS, PATHS, REPO, finish, isQuiet, list, signed, text } from "./common.ts";
+import { COMMON, PATHS, REPO, finish, isQuiet, list, signed, text } from "./common.ts";
 import type { Input } from "./common.ts";
 import { addedLines, splitPatch, totals } from "./patch.ts";
 import type { PatchFile } from "./patch.ts";
@@ -14,6 +14,7 @@ import { HEADER } from "./policy.ts";
 import { DIFF_FLAGS, Git } from "./runner.ts";
 import type { GitSettings } from "./settings.ts";
 import { changedPaths } from "./status.ts";
+import type { ParsedStatus } from "./status.ts";
 
 type Severity = "block" | "warn";
 type Check = "secrets" | "scope" | "tests" | "message" | "style";
@@ -34,6 +35,12 @@ interface Changes {
   hidden: string[];
 }
 
+/** Stan repozytorium odczytany wcześniej przez wywołującego. */
+interface KnownState {
+  head?: string;
+  status?: ParsedStatus | Promise<ParsedStatus>;
+}
+
 interface ReviewRequest {
   changes: Changes;
   checks: ReadonlySet<Check>;
@@ -45,16 +52,6 @@ const CHECKS: readonly Check[] = ["secrets", "scope", "tests", "message", "style
 const MESSAGE_FILE = "(komunikat)";
 const UNTRACKED_MAX_BYTES = 512 * 1024;
 const UNTRACKED_MAX_FILES = 300;
-const SECRET_LABELS: Record<string, string> = {
-  "private key": "klucz prywatny",
-  "authorization header": "nagłówek autoryzacji",
-  "Bearer token": "token Bearer",
-  "provider token": "token dostawcy",
-  "credentials in URL": "poświadczenia w adresie URL",
-  "password in command": "hasło w poleceniu",
-  "key header": "nagłówek z kluczem",
-  "credential value": "wartość poświadczenia",
-};
 const CODE = /\.(ts|tsx|js|jsx|mjs|cjs|py|go|rs|java|kt|cs|php|rb|swift|c|cc|cpp)$/;
 const TEST_PATH = /(^|\/)(tests?|__tests__|specs?)\/|[._](test|spec)\.[a-z]+$|(^|\/)test_[^/]+$|\.d\.ts$/;
 const GENERIC_STEMS = new Set(["index", "main", "mod", "lib", "__init__", "utils", "common"]);
@@ -84,21 +81,35 @@ function untrackedFile(root: string, path: string): PatchFile | null {
   }
 }
 
-/** Zbiera zmiany do samokontroli: różnicę git bez kontekstu oraz treść plików nieśledzonych; pliki ukryte polityką trafiają do osobnego wykazu. */
-async function gatherChanges(git: Git, root: string, scope: ReviewScope, revisions: string[], paths: string[]): Promise<Changes> {
-  const specs = git.specs(paths);
-  const hasHead = (await git.head(root)) !== "";
-  const range = revisions.length > 0 ? revisions : scope === "staged" || (scope === "all" && !hasHead) ? ["--cached"] : scope === "all" ? ["HEAD"] : [];
-  const parsed = splitPatch(await git.run(root, ["diff", ...DIFF_FLAGS, "-M", "-U0", ...range, "--", ...specs]));
-  if (revisions.length === 0 && scope !== "staged") {
-    const known = new Set(parsed.map((file) => file.path));
-    const { status } = await changedPaths(git, root, specs);
-    for (const path of status.untracked.slice(0, UNTRACKED_MAX_FILES)) {
-      if (known.has(path)) continue;
-      const file = git.isHidden(root, path) ? { path, from: "", status: "A" as const, binary: true, header: [], hunks: [], added: 0, removed: 0 } : untrackedFile(root, path);
-      if (file !== null) parsed.push(file);
-    }
+const HIDDEN_FILE = { from: "", status: "A" as const, binary: true, header: [], hunks: [], added: 0, removed: 0 };
+
+/** Dopisuje pliki nieśledzone jako pliki dodane; treści plików ukrytych polityką nie czyta. */
+function addUntracked(git: Git, root: string, parsed: PatchFile[], untracked: readonly string[]): void {
+  const known = new Set(parsed.map((file) => file.path));
+  for (const path of untracked.slice(0, UNTRACKED_MAX_FILES)) {
+    if (known.has(path)) continue;
+    const file = git.isHidden(root, path) ? { path, ...HIDDEN_FILE } : untrackedFile(root, path);
+    if (file !== null) parsed.push(file);
   }
+}
+
+function diffRange(scope: ReviewScope, revisions: string[], hasHead: boolean): string[] {
+  if (revisions.length > 0) return revisions;
+  if (scope === "staged" || (scope === "all" && !hasHead)) return ["--cached"];
+  return scope === "all" ? ["HEAD"] : [];
+}
+
+/** Zbiera zmiany do samokontroli: różnicę git bez kontekstu oraz treść plików nieśledzonych; pliki ukryte polityką trafiają do osobnego wykazu. Rewizja HEAD i stan podane w `known` nie są odczytywane ponownie. */
+async function gatherChanges(git: Git, root: string, scope: ReviewScope, revisions: string[], paths: string[], known: KnownState = {}): Promise<Changes> {
+  const specs = git.specs(paths);
+  const head = known.head ?? (revisions.length > 0 ? "" : await git.head(root));
+  const withUntracked = revisions.length === 0 && scope !== "staged";
+  const [patch, status] = await Promise.all([
+    git.run(root, ["diff", ...DIFF_FLAGS, "-M", "-U0", ...diffRange(scope, revisions, head !== ""), "--", ...specs]),
+    withUntracked ? known.status ?? changedPaths(git, root, specs).then((found) => found.status) : null,
+  ]);
+  const parsed = splitPatch(patch);
+  if (status !== null) addUntracked(git, root, parsed, status.untracked);
   const hidden = parsed.filter((file) => git.isHidden(root, file.path)).map((file) => file.path);
   return { files: parsed.filter((file) => !hidden.includes(file.path)), hidden };
 }
@@ -109,7 +120,7 @@ function secretFindings(changes: Changes, context: ToolContext): Finding[] {
     for (const added of file.hunks.flatMap(addedLines)) {
       if (added.text.length < 8) continue;
       const [, kinds] = maskResult(added.text, context.settings);
-      const labels = [...new Set(kinds)].map((kind) => SECRET_LABELS[kind] ?? kind).sort();
+      const labels = [...new Set(kinds)].map((kind) => (MASK_LABELS as Record<string, string>)[kind] ?? kind).sort();
       if (labels.length > 0) findings.push({ severity: "block", type: "sekret", file: file.path, line: added.line, detail: labels.join(", ") });
     }
   }
@@ -209,8 +220,9 @@ async function runReview(input: Input, context: ToolContext): Promise<ToolResult
   const base = text(input, "base");
   const target = text(input, "target");
   const revisions: string[] = [];
+  if (target !== "" && base === "") throw new ToolError("invalid_argument", "Pole target wymaga pola base.");
   if (base !== "") revisions.push(await git.commitOf(root, base, "base"));
-  if (target !== "" && base !== "") revisions.push(await git.commitOf(root, target, "target"));
+  if (target !== "") revisions.push(await git.commitOf(root, target, "target"));
   const scope = (text(input, "scope") || "all") as ReviewScope;
   const changes = await gatherChanges(git, root, scope, revisions, paths);
   const selected = list(input, "checks").filter((name): name is Check => (CHECKS as readonly string[]).includes(name));
@@ -244,10 +256,9 @@ const gitReview = defineTool<Input>({
       base: { type: "string", description: "Rewizja wyjściowa; kontrola różnicy rewizji zamiast zmian roboczych. Domyślnie brak." },
       target: { type: "string", description: "Rewizja docelowa (wymaga base). Domyślnie brak." },
       message: { type: "string", description: "Komunikat planowanej rewizji do sprawdzenia formatu. Domyślnie brak." },
-      write_scope: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 50, description: "Katalogi i pliki dozwolonego zakresu zapisu; plik spoza zakresu blokuje. Domyślnie DANACO_TOOLS_GIT_WRITE_SCOPE (brak kontroli)." },
+      write_scope: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 50, description: "Katalogi i pliki dozwolonego zakresu zapisu; plik spoza zakresu blokuje. Domyślnie zakres z ustawień Operatora (bez ustawienia brak kontroli)." },
       checks: { type: "array", items: { type: "string", enum: ["secrets", "scope", "tests", "message", "style"] }, maxItems: 5, description: "Wykonywane kontrole. Domyślnie wszystkie." },
       ...COMMON,
-      ...FIELDS,
     },
     additionalProperties: false,
   },
@@ -255,4 +266,4 @@ const gitReview = defineTool<Input>({
 });
 
 export { gitReview, gatherChanges, review, resolveScope, findingKey, findingLine, verdictOf, messageFindings, CHECKS };
-export type { Finding, Changes, Check, ReviewScope, ReviewRequest };
+export type { KnownState, Finding, Changes, Check, ReviewScope, ReviewRequest };

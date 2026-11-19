@@ -177,7 +177,7 @@ test("GitStage: schowek odkłada zmiany bez plików z poświadczeniami i stosuje
   write(fixture.repo, "src/a.ts", "export const a = 3;\n");
   write(fixture.repo, "luzem.txt", "l\n");
   const tracked = await fixture.call("GitStage", { action: "stash_push", include_untracked: false, paths: ["src"] });
-  expect(tracked.text).toContain("schowek Danaco | pliki 1 |");
+  expect(tracked.text).toContain("schowek sesji | pliki 1 |");
   expect(existsSync(join(fixture.repo, "luzem.txt"))).toBe(true);
 });
 
