@@ -3,11 +3,13 @@
 // Version: 1.1.0
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { checkHeaders, systemClock } from "../../core/index.ts";
+import { ToolError, checkHeaders, systemClock } from "../../core/index.ts";
 import { changedBetween, isQuietCommand } from "../execute.ts";
+import { programOf, splitSegments } from "../guard.ts";
 import { listSessions, sessionsService, tools } from "../index.ts";
 import { Collector, cleanLine, compilePattern, isErrorLine, renderBody } from "../output.ts";
 import type { CollectorOptions } from "../output.ts";
+import { permitted, rejectReadOnlyWrites } from "../readonly.ts";
 import { parseMeta, takeTurn } from "../session.ts";
 import { readTerminalSettings } from "../settings.ts";
 import { compactState, quoteAfter } from "../state.ts";
@@ -268,4 +270,41 @@ describe("zgodność programu", () => {
   test("pliki kodu programu zaczynają się nagłówkiem", () => {
     expect(checkHeaders(new URL("..", import.meta.url).pathname).filter((problem) => !problem.startsWith("work/"))).toEqual([]);
   });
+});
+
+test("korzeń tylko do odczytu: polecenia odczytu są dopuszczone, pozostałe odrzucane", () => {
+  const program = (text: string): { name: string; args: string[] } => {
+    const [name = "", ...args] = text.split(" ");
+    return { name, args };
+  };
+  for (const text of ["ls -la", "cat a.txt", "git status --short", "git -C /r log --oneline", "git --no-pager diff", "git branch --show-current", "git config --get user.name", "find . -name *.ts", "sort a.txt", "xargs grep -l x", "xargs -n 1 cat", "awk {print}", "cp a b"]) {
+    expect([text, permitted(program(text))]).toEqual([text, true]);
+  }
+  for (const text of ["touch a", "mkdir d", "ln -s a b", "chmod 777 a", "mv a b", "git commit -m x", "git -C /r checkout -b n", "git branch nowa", "git config user.name x", "git diff --output=a", "find . -delete", "find . -exec rm {} ;", "sort -o a a", "xargs touch", "xargs -I {} rm {}", "awk {print>\"a\"}", "python3 s.py", "bash -c x", "make"]) {
+    expect([text, permitted(program(text))]).toEqual([text, false]);
+  }
+});
+
+test("korzeń tylko do odczytu: polecenie go dotyczy przez katalog bieżący, ścieżkę, zmienną i ścieżkę względną", () => {
+  const roots = [{ alias: "lib", path: "/srv/lib" }];
+  const run = (command: string, directories: string[] = ["/srv/main"], env: Record<string, string> = {}): string => {
+    const programs = splitSegments(command).map(programOf);
+    try {
+      rejectReadOnlyWrites({ programs, text: command, directories, env, roots });
+      return "ok";
+    } catch (failure) {
+      return failure instanceof ToolError ? failure.code : String(failure);
+    }
+  };
+  expect(run("touch /srv/lib/a")).toBe("workspace_read_only");
+  expect(run("touch a", ["/srv/main", "/srv/lib/sub"])).toBe("workspace_read_only");
+  expect(run("touch $LIB/a", ["/srv/main"], { LIB: "/srv/lib" })).toBe("workspace_read_only");
+  expect(run("touch ../lib/a")).toBe("workspace_read_only");
+  expect(run("python3 -c \"open('/srv/lib/a','w')\"")).toBe("workspace_read_only");
+  expect(run("touch --reference=/srv/lib/a b")).toBe("workspace_read_only");
+  expect(run("touch /srv/library/a")).toBe("ok");
+  expect(run("touch a")).toBe("ok");
+  expect(run("cat /srv/lib/a | grep x")).toBe("ok");
+  expect(run("touch /srv/lib/a", ["/srv/main"], {})).toBe("workspace_read_only");
+  rejectReadOnlyWrites({ programs: [{ name: "touch", args: ["/srv/lib/a"] }], text: "touch /srv/lib/a", directories: ["/srv/main"], env: {}, roots: [] });
 });

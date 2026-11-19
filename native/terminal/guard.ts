@@ -12,6 +12,7 @@ import type { CommandDialect, CommandEffect, CommandHit } from "../safety/index.
 import { expansions } from "./carried.ts";
 import type { Carried } from "./carried.ts";
 import { NameMatcher, protectedInTree, protectedMatch, protectedToken } from "./reach.ts";
+import { rejectReadOnlyWrites } from "./readonly.ts";
 import type { DestructivePolicy } from "./settings.ts";
 
 /** Człon polecenia: słowa bez cudzysłowów oraz informacja, czy wejście pochodzi z potoku albo przekierowania. */
@@ -216,7 +217,7 @@ interface GuardRequest {
   sessionDir: string;
   paths: PathGuard;
   /** Przestrzeń robocza sesji: cele nadpisania poza korzeniami do zapisu są odrzucane przed uruchomieniem. */
-  workspace?: { check(op: "write", address: string, base?: string): string } | null;
+  workspace?: { check(op: "write", address: string, base?: string): string; roots?(): { alias: string; path: string; mode: string }[] } | null;
   /** Zmienne, aliasy i funkcje zapisane w trwałej sesji przez wcześniejsze wywołania. */
   carried?: Carried;
 }
@@ -944,8 +945,18 @@ function guardCommand(given: GuardRequest): GuardVerdict {
   const request = withCarried(given);
   rejectOperatorConsole(request.command);
   rejectWaitingOrInteractive(request.command, request.dialect, { env: request.env, stdin: request.stdin ?? request.hasStdin }, request.hasStdin);
+  checkReadOnlyRoots(request);
   checkCommandPaths(request);
   return assessDestructive(request);
+}
+
+/** Korzenie przestrzeni roboczej w trybie tylko do odczytu: polecenie, które ich dotyczy, może składać się wyłącznie z poleceń odczytu. */
+function checkReadOnlyRoots(request: GuardRequest): void {
+  const roots = (request.workspace?.roots?.() ?? []).filter((root) => root.mode === "read");
+  if (roots.length === 0) return;
+  const env = withAssigned(request.command, request.env);
+  const directories = workingDirectories(request.command, request.cwd, env);
+  rejectReadOnlyWrites({ programs: splitSegments(request.command).map(programOf), text: request.command + "\n" + (request.stdin ?? ""), directories: directories.list, env, roots });
 }
 
 /**
