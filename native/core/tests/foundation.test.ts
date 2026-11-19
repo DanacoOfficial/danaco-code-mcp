@@ -110,7 +110,7 @@ describe("polecenia czekające", () => {
       ["make && sleep 2", "sleep"],
       ["sudo -n sleep 1", "sleep"],
       ["tail -f log.txt", "tail -f"],
-      ["tail -n 5 --follow log.txt", "tail -n 5 --follow"],
+      ["tail -n 5 --follow log.txt", "tail -f"],
       ["watch -n1 date", "watch"],
       ["wait $pid", "wait"],
       ["read -t 5 x", "read -t"],

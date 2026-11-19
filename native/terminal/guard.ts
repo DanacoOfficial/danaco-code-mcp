@@ -150,10 +150,10 @@ function powershellWaiting(command: string, dialect: CommandDialect): void {
 }
 
 /**
- * Kontrole poleceń czekających w kolejności wykonania: wzorce rdzenia (pętle odpytujące, kod wbudowany) i wzorce
- * PowerShell. Analizator składniowy warstwy safety dołącza się jednym wpisem tej listy.
+ * Kontrole poleceń czekających w kolejności wykonania: analizator składniowy rdzenia (wspólny dla wszystkich
+ * programów uruchamiających polecenia) i wzorce PowerShell.
  */
-const WAITING_CHECKS: WaitingCheck[] = [(command) => rejectWaitingCommand(command), powershellWaiting];
+const WAITING_CHECKS: WaitingCheck[] = [(command, dialect, options) => rejectWaitingCommand(command, dialect, options), powershellWaiting];
 
 /** Analizator skutków polecenia warstwy safety; opcje trafiają do wersji, która je przyjmuje. */
 const inspectEffects: (command: string, dialect: CommandDialect, options: AnalyzerOptions) => ReturnType<typeof inspectCommand> = inspectCommand;
@@ -199,6 +199,8 @@ interface GuardRequest {
   command: string;
   dialect: CommandDialect;
   hasStdin: boolean;
+  /** Treść wejścia standardowego przekazana przez narzędzie; analizator ocenia ją jako kod interpretera. */
+  stdin?: string;
   intended: readonly string[];
   cwd: string;
   env: EnvSource;
@@ -285,7 +287,7 @@ function alarmText(hits: CommandHit[]): string {
 
 /** Ocenia skutki polecenia dla plików: odrzuca masową edycję i usuwanie, wstrzymuje nadpisanie do potwierdzenia. */
 function assessDestructive(request: GuardRequest): GuardVerdict {
-  const inspection = inspectEffects(request.command, request.dialect, { env: request.env, stdin: request.hasStdin });
+  const inspection = inspectEffects(request.command, request.dialect, { env: request.env, stdin: request.stdin ?? request.hasStdin });
   const located = inspection.hits.map((hit) => ({ hit, resolved: hit.targets.map((target) => resolveTarget(target, request.cwd, request.env)) }));
   for (const item of located) for (const path of item.resolved) if (path !== null && !inScratch(path, request)) request.paths.check("write", path);
   const assessed = located.filter((item) => relevant(item, request));
@@ -345,9 +347,23 @@ function looseTarget(candidate: string, cwd: string, env: EnvSource): string | n
   return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
 }
 
-/** Strażnica terminala: polecenia czekające, interaktywne, ścieżki chronione oraz zmiana i usuwanie plików. */
+const OPERATOR_PROGRAM = /\bprompt-(?:query|assist)\b/;
+const CONSOLE_FILE = /\bcli(?:\.ts)?\b/;
+
+/**
+ * Odmawia uruchomienia poleceń konsolowych Operatora (`prompt-query/cli.ts`, `prompt-assist/cli.ts`): kolejką
+ * i asystentem promptów steruje wyłącznie Operator. Ocena obejmuje także wejście w katalog programu przed uruchomieniem pliku.
+ */
+function rejectOperatorConsole(command: string): void {
+  const plain = plainCommand(command);
+  if (!OPERATOR_PROGRAM.test(plain) || !CONSOLE_FILE.test(plain)) return;
+  throw new ToolError("operator_required", "Polecenie konsolowe Operatora (prompt-query, prompt-assist) jest odrzucane.", "Kolejką i asystentem promptów steruje wyłącznie Operator; agent odczytuje liczbę pozycji narzędziem PromptQuery.");
+}
+
+/** Strażnica terminala: polecenia czekające, interaktywne, konsola Operatora, ścieżki chronione oraz zmiana i usuwanie plików. */
 function guardCommand(request: GuardRequest): GuardVerdict {
-  rejectWaiting(request.command, request.dialect, { env: request.env, stdin: request.hasStdin });
+  rejectOperatorConsole(request.command);
+  rejectWaiting(request.command, request.dialect, { env: request.env, stdin: request.stdin ?? request.hasStdin });
   rejectInteractive(request.command, request.dialect, request.hasStdin);
   checkCommandPaths(request);
   return assessDestructive(request);
@@ -359,7 +375,8 @@ function guardCommand(request: GuardRequest): GuardVerdict {
  */
 function reviewCommand(command: string, dialect: CommandDialect = "bash", scope?: Omit<PathRequest, "command">): string | null {
   try {
-    rejectWaiting(command, dialect);
+    rejectOperatorConsole(command);
+    rejectWaiting(command, dialect, scope === undefined ? {} : { env: scope.env });
     rejectInteractive(command, dialect, false);
     if (scope !== undefined) checkCommandPaths({ command, ...scope });
     return null;
@@ -369,5 +386,5 @@ function reviewCommand(command: string, dialect: CommandDialect = "bash", scope?
   }
 }
 
-export { WAITING_CHECKS, reviewCommand, guardCommand, rejectWaiting, rejectInteractive, assessDestructive, checkCommandPaths, pathCandidates, hintOf, splitSegments, programOf, resolveTarget };
+export { WAITING_CHECKS, reviewCommand, guardCommand, rejectOperatorConsole, rejectWaiting, rejectInteractive, assessDestructive, checkCommandPaths, pathCandidates, hintOf, splitSegments, programOf, resolveTarget };
 export type { GuardRequest, GuardVerdict, Segment, AnalyzerOptions, WaitingCheck };

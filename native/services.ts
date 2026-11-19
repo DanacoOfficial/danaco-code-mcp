@@ -25,7 +25,6 @@ import { verifyService } from "./verify/index.ts";
 
 /** Ile sekund kontrola po zapisie pliku czeka na diagnostykę serwera języka. */
 const WRITE_DIAGNOSTICS_TIMEOUT_S = 5;
-const AGENT_RESULT_TOOLS = new Set(["AgentStart", "AgentSend", "AgentStop"]);
 const PORT_STATES: Readonly<Record<string, AgentState>> = { working: "running", finished: "done", failed: "error", stopped: "stopped" };
 const SEVERITIES: Readonly<Record<string, NonNullable<LanguageProblem["severity"]>>> = { error: "error", warning: "warning", info: "information", hint: "hint" };
 
@@ -37,28 +36,6 @@ interface AgentCard extends AgentSnapshot {
 }
 
 type AgentListener = (snapshot: AgentSnapshot) => void;
-
-/** Rozgłasza zmiany stanu agentów w obrębie procesu; źródłem są uruchomienia przez interfejs `agents` i wyniki narzędzi Agent*. */
-class AgentHub {
-  readonly #listeners = new Set<AgentListener>();
-
-  subscribe(listener: AgentListener): () => void {
-    this.#listeners.add(listener);
-    return () => {
-      this.#listeners.delete(listener);
-    };
-  }
-
-  publish(snapshot: AgentSnapshot): void {
-    for (const listener of [...this.#listeners]) {
-      try {
-        listener(snapshot);
-      } catch {
-        continue;
-      }
-    }
-  }
-}
 
 function readText(path: string): string {
   try {
@@ -84,21 +61,19 @@ function agentCard(view: AgentView): AgentCard {
   };
 }
 
-function isAgentView(value: unknown): value is AgentView {
-  return typeof value === "object" && value !== null && typeof (value as AgentView).number === "number" && typeof (value as AgentView).state === "string" && Array.isArray((value as AgentView).writeScope);
-}
+/** Odbiorca wstępny zdarzeń: `true` oznacza zdarzenie przejęte, którego nie przekazuje się do Code CLI. */
+type EventFilter = (event: DeliveryEvent) => boolean;
 
 /**
  * Kanał pośredni między wykonawcą a Code CLI: przekazuje zdarzenia dalej (do podłączenia kanału
- * trzyma je w pamięci) i zgłasza centrali agentów stan agenta z wyników narzędzi Agent*.
+ * trzyma je w pamięci); zdarzenia przejęte przez odbiorcę wstępnego nie trafiają do agenta głównego.
  */
 class RelayChannel implements DeliveryChannel {
-  readonly #hub: AgentHub;
   readonly #pending: DeliveryEvent[] = [];
+  readonly #filters: EventFilter[] = [];
   #target: DeliveryChannel | null;
 
-  constructor(hub: AgentHub, target: DeliveryChannel | null) {
-    this.#hub = hub;
+  constructor(target: DeliveryChannel | null) {
     this.#target = target;
   }
 
@@ -107,16 +82,14 @@ class RelayChannel implements DeliveryChannel {
     for (const event of this.#pending.splice(0)) target.deliver(event);
   }
 
-  deliver(event: DeliveryEvent): void {
-    if (event.type === "result" && AGENT_RESULT_TOOLS.has(event.tool)) this.#announce(event.data);
-    if (this.#target === null) this.#pending.push(event);
-    else this.#target.deliver(event);
+  intercept(filter: EventFilter): void {
+    this.#filters.push(filter);
   }
 
-  #announce(data: unknown): void {
-    const record = (typeof data === "object" && data !== null ? data : {}) as { agent?: unknown; agents?: unknown };
-    const views = [record.agent, ...(Array.isArray(record.agents) ? record.agents : [])].filter(isAgentView);
-    for (const view of views) this.#hub.publish(agentCard(view));
+  deliver(event: DeliveryEvent): void {
+    if (this.#filters.some((filter) => filter(event))) return;
+    if (this.#target === null) this.#pending.push(event);
+    else this.#target.deliver(event);
   }
 }
 
@@ -142,7 +115,7 @@ function parseJson(text: string): unknown {
 }
 
 /** Prowadzi agenta tylko do odczytu do końca tury i zwraca jego wynik; sygnał wywołującego zatrzymuje samą turę agenta. */
-async function runPanel(context: ToolContext, hub: AgentHub, request: PanelRequest): Promise<PanelOutcome> {
+async function runPanel(context: ToolContext, request: PanelRequest): Promise<PanelOutcome> {
   const started = await agentsService.start(context, panelInput(request));
   request.onProgress?.("agent #" + String(started.number) + " uruchomiony");
   const onAbort = (): void => {
@@ -152,7 +125,6 @@ async function runPanel(context: ToolContext, hub: AgentHub, request: PanelReque
   try {
     const view = await started.finished;
     const card = agentCard(view);
-    hub.publish(card);
     const state = card.state === "done" ? "done" : card.state === "stopped" ? "stopped" : "error";
     return { number: view.number, state, text: card.result === "" ? view.error : card.result, result: parseJson(card.result), costUsd: view.costUsd };
   } finally {
@@ -176,7 +148,7 @@ function assigneeInfo(context: ToolContext, assignee: string): AgentInfo | null 
 }
 
 /** Interfejs `agents`: uruchamianie i stan agentów dla AgentWorkflow, AgentWait, TaskDispatch, AgentReview, AgentMerge, TaskGet i Status. */
-function agentsFacade(hub: AgentHub) {
+function agentsFacade() {
   return contextual((context) => {
     const cards = (): AgentCard[] => agentsService.list(context).map(agentCard);
     function describe(target: number): AgentRecord | undefined;
@@ -187,11 +159,6 @@ function agentsFacade(hub: AgentHub) {
     return {
       async start(request: AgentRequest & { tasks?: string[] }): Promise<AgentSnapshot> {
         const started = await agentsService.start(context, startInput(request));
-        const announce = (): void => {
-          const current = agentsService.get(context, started.number);
-          if (current !== null) hub.publish(agentCard(current));
-        };
-        void started.finished.then(announce, announce);
         const view = agentsService.get(context, started.number);
         if (view === null) throw new ToolError("internal", "Agent #" + String(started.number) + " nie ma wpisu po uruchomieniu.");
         return agentCard(view);
@@ -205,9 +172,9 @@ function agentsFacade(hub: AgentHub) {
       stop(number: number, reason: string): void {
         agentsService.stop(context, number, reason);
       },
-      subscribe: (listener: AgentListener): (() => void) => hub.subscribe(listener),
+      subscribe: (listener: AgentListener): (() => void) => agentsService.subscribe(context, (view) => listener(agentCard(view))),
       describe,
-      run: (request: PanelRequest): Promise<PanelOutcome> => runPanel(context, hub, request),
+      run: (request: PanelRequest): Promise<PanelOutcome> => runPanel(context, request),
       cost: () => agentsService.cost(context),
     };
   });
@@ -257,12 +224,9 @@ function tasksFacade() {
   return contextual((context) => {
     const service = createTasksService({ session: context.session, clock: context.clock, env: context.env });
     const late = (): Set<string> => new Set(service.overdue());
-    function update(change: { taskId: string; owner?: string; status?: string }): void;
-    function update(id: string, change: TaskChange): void;
-    function update(first: string | { taskId: string; owner?: string; status?: string }, second: TaskChange = {}): void {
-      const id = typeof first === "string" ? first : first.taskId;
-      const change: TaskChange = typeof first === "string" ? second : first;
-      service.update(id, {
+    /** Jedna postać zmiany dla programów `agents` i `tasks`: identyfikator zadania w polu `taskId`, notatka jako komentarz zadania. */
+    function update(change: TaskChange & { taskId: string }): void {
+      service.update(change.taskId, {
         ...(change.status === undefined ? {} : { status: change.status as Status }),
         ...(change.owner === undefined ? {} : { owner: change.owner }),
         ...(change.note === undefined ? {} : { comment: change.note }),
@@ -340,7 +304,7 @@ function gitFacade() {
     },
     async revisions(sinceMs: number): Promise<Array<{ hash: string; subject: string; files?: number }>> {
       const commits = gitService.commits(context).filter((entry) => entry.at >= sinceMs);
-      return Promise.all(commits.map((entry) => describeRevision(context, entry.root, entry.hash)));
+      return Promise.all(commits.map((entry) => (entry.subject === undefined ? describeRevision(context, entry.root, entry.hash) : { hash: entry.hash, subject: entry.subject, ...(entry.files === undefined ? {} : { files: entry.files }) })));
     },
     changeStat: (repo: string) => gitService.changeStat(context, repo),
   }));
@@ -411,7 +375,7 @@ function lspFacade() {
 function terminalFacade() {
   return contextual((context) => ({
     sessions: () => sessionsService(context.session).sessions(),
-    review: (command: string): string | null => reviewCommand(command),
+    review: (command: string): string | null => reviewCommand(command, "bash", { cwd: context.cwd, env: context.env, paths: context.guard }),
   }));
 }
 
@@ -459,9 +423,9 @@ function permissionsPreview(preview: (request: PermissionRequest) => PermissionD
 }
 
 /** Interfejsy niezależne od wykonawcy: każdy powstaje dla kontekstu wywołującego narzędzia. */
-function contextualServices(hub: AgentHub): Record<string, ContextualService<unknown> | object> {
+function contextualServices(): Record<string, ContextualService<unknown> | object> {
   return {
-    agents: agentsFacade(hub),
+    agents: agentsFacade(),
     tasks: tasksFacade(),
     verify: verifyFacade(),
     git: gitFacade(),
@@ -474,5 +438,5 @@ function contextualServices(hub: AgentHub): Record<string, ContextualService<unk
   };
 }
 
-export { AgentHub, RelayChannel, agentCard, contextualServices, toolsCatalog, permissionsPreview };
-export type { AgentCard, AgentListener, TaskView };
+export { RelayChannel, agentCard, contextualServices, toolsCatalog, permissionsPreview };
+export type { AgentCard, AgentListener, EventFilter, TaskView };

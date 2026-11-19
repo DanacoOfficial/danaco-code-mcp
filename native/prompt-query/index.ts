@@ -8,8 +8,8 @@ import { promptQuery } from "./tool.ts";
 const tools: readonly ToolDefinition[] = [promptQuery];
 
 export { tools, promptQuery };
-export { OPERATOR_SERVICE, OperatorGate, hasOperatorRole } from "./access.ts";
-export type { OperatorAccess } from "./access.ts";
+export { OperatorGate, hasOperatorRole, requireOperator } from "./access.ts";
+export type { Submit as OperatorSubmit } from "./access.ts";
 export { PromptQueue } from "./queue.ts";
 export type { QueueOptions, Change } from "./queue.ts";
 export { OPERATOR_MESSAGE, RELEASE_COMMAND, createPromptRelease } from "./release.ts";

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Executor, ToolRegistry, errorText } from "../core/index.ts";
 import type { DeliveryChannel, DeliveryEvent, EnvSource, ResultEvent } from "../core/index.ts";
-import { OPERATOR_SERVICE, OperatorGate } from "./access.ts";
+import { OperatorGate } from "./access.ts";
 import type { MainContextProvider, MainSessionContext } from "./context.ts";
 import type { PromptQueuePort, QueuedPrompt } from "./dispatch.ts";
 import { AREA, PREFIX, SERVICES } from "./settings.ts";
@@ -154,9 +154,9 @@ function terminalWindow(io: CliIo): WindowSink {
   };
 }
 
-function services(parsed: Parsed, io: CliIo, gate: OperatorGate): Record<string, unknown> {
+function services(parsed: Parsed, io: CliIo): Record<string, unknown> {
   const main: DeliveryChannel = { deliver: (event) => io.out("[agent główny] tryb konsolowy: treść zapisano w " + (event.type === "result" ? event.resultPath : "")) };
-  const connected: Record<string, unknown> = { [OPERATOR_SERVICE]: gate.service, [SERVICES.window]: terminalWindow(io), [SERVICES.mainAgent]: main };
+  const connected: Record<string, unknown> = { [SERVICES.window]: terminalWindow(io), [SERVICES.mainAgent]: main };
   const queueCommand = parsed.options["queue_command"] ?? (io.env[PREFIX + "CLI_QUEUE_COMMAND"] ?? "").trim();
   if (queueCommand !== "") connected[SERVICES.queue] = commandQueue(queueCommand, io);
   const contextFile = parsed.options["context"];
@@ -175,9 +175,9 @@ async function execute(parsed: Parsed, io: CliIo): Promise<number> {
   let settle: (event: ResultEvent) => void = () => undefined;
   const finished = new Promise<ResultEvent>((done) => (settle = done));
   const channel: DeliveryChannel = { deliver: (event: DeliveryEvent) => (event.type === "result" ? settle(event) : undefined) };
-  const executor = new Executor({ registry, env, cwd: process.cwd(), channel, services: services(parsed, io, gate) });
+  const executor = new Executor({ registry, env, cwd: process.cwd(), channel, services: services(parsed, io) });
   try {
-    const receipt = gate.submit((tool, value) => executor.submit(tool, value), input);
+    const receipt = gate.submit((tool, value, role) => executor.submit(tool, value, role), input);
     if (!receipt.accepted) {
       io.err(receipt.text);
       return 1;

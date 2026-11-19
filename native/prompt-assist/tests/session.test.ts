@@ -124,7 +124,7 @@ describe("uprawnienia", () => {
     expect(f.audit().filter((row) => row["event"] === "prompt_assist_denied")).toHaveLength(inputs.length);
   });
 
-  test("rola jest jednorazowa dla wywołania i niedostępna bez podłączonego interfejsu", async () => {
+  test("rola jest jednorazowa dla wywołania i niedostępna bez przekazania roli rdzenia", async () => {
     const f = start();
     const receipt = f.submit({ action: "status" });
     expect(f.gate.owns(receipt.id ?? "")).toBe(true);

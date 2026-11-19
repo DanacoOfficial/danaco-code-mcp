@@ -9,7 +9,7 @@
 | **Model asystenta** | zawsze `claude-haiku-5-5` (stała `ASSISTANT_MODEL`; brak parametru, zmiennej i ustawienia wyboru) |
 | **Pliki sterujące** | `native/prompt-assist/prompts/system.md` (prompt systemowy), `native/prompt-assist/skills/prompt-assist/SKILL.md` (skill) — do wbudowania w Code CLI |
 | **Obszar sesji** | `$DANACO_SESSION/native/prompt-assist/` (`state.json`, `events.jsonl`, `proposals/proposal-N.vK.md`, `sent/proposal-N.txt`) |
-| **Interfejs wymagany** | `prompt_assist_operator` (`OperatorAccess`: `isOperator()`); bez niego każde polecenie kończy się odmową |
+| **Rola wymagana** | rola Operatora rdzenia (`context.call.role`, nadawana przez `executor.submit(…, { role: "operator" })`); bez niej każde polecenie kończy się odmową |
 | **Interfejsy opcjonalne** | `prompt_assist_model` (`AssistantModel`), `prompt_assist_main_context` (`MainContextProvider`), `prompt_assist_tools` (`AssistantTools`), `prompt_assist_queue` (`PromptQueuePort`), `prompt_assist_main_agent` (`DeliveryChannel`), `prompt_assist_window` (`WindowSink`) |
 | **Polecenie konsolowe** | `bun native/prompt-assist/cli.ts` |
 | **Opis** | `native/prompt-assist/README.md` |

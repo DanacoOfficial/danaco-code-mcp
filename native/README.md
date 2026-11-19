@@ -1,6 +1,6 @@
 # Narzędzia natywne Danaco Code CLI (`native/`)
 
-Katalog zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym przez Bun: 119 narzędzi w 13 programach oraz rdzeń `core`. Serwer MCP w Pythonie (katalogi `agents`, `core`, `cron`, `files`, `git`, `lsp`, `programs`, `session`, `shell`, `tasks`, `vm`, `web` repozytorium) pozostaje bez zmian i jest specyfikacją zachowania. Narzędzia nie są jeszcze wbudowane w Danaco Code CLI; kontrakt jest zgodny z `/danaco-nexus/danaco-projects/danaco-code/src/tools/tool.ts`.
+Katalog zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym przez Bun: 121 narzędzi w 15 programach oraz rdzeń `core`. Serwer MCP w Pythonie (katalogi `agents`, `core`, `cron`, `files`, `git`, `lsp`, `programs`, `session`, `shell`, `tasks`, `vm`, `web` repozytorium) pozostaje bez zmian i jest specyfikacją zachowania. Narzędzia nie są jeszcze wbudowane w Danaco Code CLI; kontrakt jest zgodny z `/danaco-nexus/danaco-projects/danaco-code/src/tools/tool.ts`.
 
 ## Układ
 
@@ -10,8 +10,8 @@ Katalog zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym prz
 | `native/services.ts` | Adaptery interfejsów między programami podłączane przez `context.service`. |
 | `native/core/` | Rdzeń: kontrakt narzędzia, wykonawca w tle, kanał doręczeń, wynik z limitem znaków, rejestr zadań `work-N`, timer długich zadań, rejestr z kontrolą nazw, strażnica ścieżek, maskowanie, dziennik audytu, pomiary, kontrole nazw, nagłówków i licencji. Opis interfejsu: `native/core/README.md`. |
 | `native/safety/` | Wspólne zabezpieczenia operacji zmieniających treść (adresowanie strukturalne, analiza wpływu, plany, migawki, kosz sesji) i narzędzie `Undo`. |
-| `native/<program>/` | Programy: `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`. Każdy katalog z narzędziami ma `index.ts` (eksport `tools`), `PROGRAM.md`, `LICENSE` i `tests/`. |
-| `native/tests/` | Testy zbiorcze: rejestr, przejście każdego narzędzia przez wykonawcę, połączenia między programami. |
+| `native/<program>/` | Programy: `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`, `prompt-query`, `prompt-assist`. Każdy katalog z narzędziami ma `index.ts` (eksport `tools`), `PROGRAM.md`, `LICENSE` i `tests/`. |
+| `native/tests/` | Testy zbiorcze: rejestr, przejście każdego narzędzia przez wykonawcę, połączenia między programami, połączenia programów `prompt-query` i `prompt-assist` (`prompt.test.ts`). |
 | `native/bench/` | Pomiar porównawczy z serwerem MCP (`native/bench/README.md`). |
 | `native/docs/` | Wymagania (`requirements.md`), mapa zgodności z MCP (`parity.md`), nazwy (`naming.md`), ustalenia przeglądu ze stanem i miejscem w kodzie (`review.md`). |
 | `native/LICENSE` | Licencja; treść identyczna z `/danaco-nexus/danaco-projects/danaco-code/LICENSE`. |
@@ -21,7 +21,7 @@ Programy importują wyłącznie `native/core` i `native/safety`. Zależności mi
 ## Zasady wspólne
 
 1. Zawsze w tle. Każde wywołanie przechodzi przez `submit`, wraca natychmiast z identyfikatorem `work-N` i wykonuje się w tle. Tryb pierwszoplanowy nie istnieje.
-2. Bez oczekiwania. Nie istnieje narzędzie ani parametr czekający na zadanie; polecenia czekające (`sleep`, `wait`, `tail -f`, `watch`, `read -t`, pętle odpytujące) są odrzucane.
+2. Bez oczekiwania. Nie istnieje narzędzie ani parametr czekający na zadanie; polecenia czekające (`sleep`, `wait`, `tail -f`, `watch`, `read -t`, pętle odpytujące, `cat` bez pliku, `yes` bez odbiorcy, `nc -l`, wstrzymanie w kodzie wbudowanym) są odrzucane (`ERR waiting_command`), podobnie polecenia o nazwie programu albo treści nieustalonej statycznie (`ERR unresolved_program`). Źródłem jest jeden analizator składniowy rdzenia (`native/core/cmdline.ts`, `invocation.ts`, `waitrules.ts`; funkcje `rejectWaitingCommand`, `findWaitingCommand`, `denyWaiting`, `inspectWaiting`), używany przez `Bash`, `PowerShell`, `CronCreate`, `ProgramsRun`, `TestRun`, `EvidenceRecord`, `Vm*Exec` i `SessionPolicy`; `native/safety` udostępnia go bez zmian.
 3. Samoczynne doręczenie. Wynik trafia do agenta zdarzeniem `result` kanału doręczeń, bez dodatkowego wywołania.
 4. Timer długich zadań. Zadanie dłuższe niż 60 s (próg `DANACO_TOOLS_CORE_WORK_TIMER_THRESHOLD_MS`) samo rejestruje timer: zdarzenie `timer`, potem okresowo `status`, na końcu `result`.
 5. Tani wynik. W kontekście najwyżej 1000 znaków (parametr `max_chars` w wywołaniu); pełny wynik zawsze w `$DANACO_SESSION/native/results/work-N.txt`, a wynik ucięty kończy wiersz `[pominięto N zn.; pełny wynik: /ścieżka/bezwzględna]`.
@@ -49,7 +49,21 @@ const receipt = native.submit("Bash", { command: "make build" }); // { accepted:
 await native.shutdown();
 ```
 
-`createNative` tworzy rejestr, wykonawcę i interfejsy między programami, wznawia harmonogram zadań `Cron*` zapisanych w katalogu sesji i zwraca `registry`, `executor`, `work`, `submit`, `attach(kanał)` oraz `shutdown()`. Wywołania należy przyjmować przez `native.submit` (zapisuje wejście dla `Work rerun`). Opcje: `env` (wymaga `DANACO_SESSION`), `cwd`, `clock`, `channel`, `permission` (bramka uprawnień), `permissionPreview` (podgląd bramki dla `SessionPolicy`), `secrets`, `services` (interfejsy dostarczane przez Code CLI: `usage`, `hooks`, `vm_client`). `DANACO_TOOLS_WEB_SEARCH_ENABLED=0` usuwa `SearchWeb` z rejestru.
+`createNative` tworzy rejestr, wykonawcę i interfejsy między programami (terminy zadań `Cron*` i zadań odroczonych wznawia rdzeń) i zwraca `registry`, `executor`, `work`, `submit`, `operator`, `isOperatorWork`, `promptRelease`, `attach(kanał)` oraz `shutdown()`. Wywołania należy przyjmować przez `native.submit` (zapisuje wejście dla `Work rerun`). Opcje: `env` (wymaga `DANACO_SESSION`), `cwd`, `clock`, `channel`, `permission` (bramka uprawnień), `permissionPreview` (podgląd bramki dla `SessionPolicy`), `secrets`, `origin` (stały identyfikator rozmowy Code CLI; bez niego zadania utracone są zgłaszane jako obce), `services` (interfejsy dostarczane przez Code CLI: `usage`, `hooks`, `vm_client`, `prompt_assist_model`, `prompt_assist_main_context`, `prompt_assist_window`). `DANACO_TOOLS_WEB_SEARCH_ENABLED=0` usuwa `SearchWeb` z rejestru.
+
+### Rola Operatora, PromptQuery i PromptAssist
+
+```ts
+native.operator("PromptQuery", { action: "add", content: "Uruchom testy" });   // polecenie wpisane przez Operatora
+native.operator("PromptAssist", { action: "compose", content: "…" });          // czynność Operatora w oknie bocznym
+const outcome = await native.promptRelease.turnEnded({ turn_id: "tura-42" });  // po raporcie końcowym tury
+```
+
+- `native.operator(narzędzie, wejście)` przyjmuje wywołanie z rolą Operatora rdzenia (`executor.submit(…, { role: "operator" })`). Code CLI wywołuje tę metodę wyłącznie na skutek czynności Operatora; wywołania modelu idą przez `native.submit` i roli nie mają, więc dostają `ERR operator_required`. Pole `role` w wejściu narzędzia jest odrzucane jako nieznane.
+- `native.isOperatorWork(id)` wskazuje zadania przyjęte z rolą Operatora: ich zdarzenia należą do Operatora (okno boczne, konsola), nie do kontekstu agenta.
+- `native.promptRelease.turnEnded(...)` wydaje najwyżej jedną pozycję kolejki po zakończonej turze. Wiadomość dociera kanałem doręczeń jako zdarzenie `operator` (`executor.operatorMessage`), tak samo jak prompt zatwierdzony w `PromptAssist` z `target main`.
+- `PromptAssist` z `target queue` dodaje pozycję do kolejki `PromptQuery` (interfejs `prompt_assist_queue`). Narzędzia sprawdzające asystenta (`prompt_assist_tools`: wyłącznie narzędzia rejestru o skutku `read` albo `network`) są wywoływane przez wykonawcę, a ich zdarzenia nie trafiają do agenta głównego.
+- Ochrona stanu Operatora: `createNative` dopisuje `$DANACO_SESSION/native/prompt-query` i `$DANACO_SESSION/native/prompt-assist` do ścieżek chronionych strażnicy (`DANACO_TOOLS_FILES_PATHS_PROTECTED`), więc narzędzia plików i polecenia terminala wymieniające te ścieżki kończą się `ERR protected_path`. Strażnica terminala odrzuca uruchomienie `prompt-query/cli.ts` i `prompt-assist/cli.ts` (`ERR operator_required`), także przez `ProgramsRun`; same polecenia konsolowe wymagają ponadto terminala Operatora.
 
 ### Interfejsy między programami
 
@@ -66,7 +80,8 @@ await native.shutdown();
 | `cost` | `session/operator` | `Status` (sekcja `budget`) |
 | `tools` | rejestr | `SessionPolicy` |
 | `programs` | `programs` | stan odczytu kart programów |
-| `usage`, `hooks`, `permissions`, `vm_client` | Danaco Code CLI (opcje `createNative`) | `SessionCost`, `SessionPolicy`, narzędzia `Vm*` |
+| `prompt_assist_tools`, `prompt_assist_queue`, `prompt_assist_main_agent` | rejestr zbiorczy (wykonawca, `prompt-query`, kanał wiadomości Operatora) | `PromptAssist` |
+| `usage`, `hooks`, `permissions`, `vm_client`, `prompt_assist_model`, `prompt_assist_main_context`, `prompt_assist_window` | Danaco Code CLI (opcje `createNative`) | `SessionCost`, `SessionPolicy`, narzędzia `Vm*`, `PromptAssist` |
 
 Interfejs wymagający kontekstu wywołania powstaje funkcją `contextual` rdzenia: `context.service` zwraca go związanego z zadaniem narzędzia, które o niego prosi.
 
@@ -95,7 +110,7 @@ Polecenia wybiera parametr `action` (w `Lsp`: `operation`); „—” oznacza na
 | `TaskGet` | `tasks` | — | `native/tasks/LICENSE` |
 | `TaskList` | `tasks` | — | `native/tasks/LICENSE` |
 | `TaskUpdate` | `tasks` | `update`, `plan`, `apply`, `restore` | `native/tasks/LICENSE` |
-| `TaskDispatch` | `tasks` | `plan`, `run`, `status`, `stop` | `native/tasks/dispatch/LICENSE` |
+| `TaskDispatch` | `tasks` | `plan`, `run`, `resume`, `status`, `list`, `stop` | `native/tasks/dispatch/LICENSE` |
 | `Report` | `session` | `render`, `add`, `show`, `stats`, `config`, `activity`, `export` | `native/session/LICENSE` |
 | `Status` | `session` | — | `native/session/LICENSE` |
 | `SessionCost` | `session` | `summary`, `breakdown`, `budget`, `timeline`, `export` | `native/session/operator/LICENSE` |
@@ -174,7 +189,7 @@ Polecenia wybiera parametr `action` (w `Lsp`: `operation`); „—” oznacza na
 | `VmDesignStudioRender` | `vm` | — | `native/vm/LICENSE` |
 | `VmDesignStudioPreview` | `vm` | — | `native/vm/LICENSE` |
 | `VmDesignStudioProfile` | `vm` | — | `native/vm/LICENSE` |
-| `CronCreate` | `cron` | `create`, `run` | `native/cron/LICENSE` |
+| `CronCreate` | `cron` | `create`, `run`, `tick` | `native/cron/LICENSE` |
 | `CronList` | `cron` | — | `native/cron/LICENSE` |
 | `CronDelete` | `cron` | `delete`, `pause`, `resume` | `native/cron/LICENSE` |
 | `Lsp` | `lsp` | `definition`, `references`, `hover`, `document_symbols`, `workspace_symbols`, `diagnostics`, `rename`, `implementations`, `type_definition`, `call_hierarchy`, `code_actions`, `servers` | `native/lsp/LICENSE` |
@@ -185,18 +200,20 @@ Polecenia wybiera parametr `action` (w `Lsp`: `operation`); „—” oznacza na
 | `GitDiff` | `git` | — | `native/git/LICENSE` |
 | `GitLog` | `git` | — | `native/git/LICENSE` |
 | `GitShow` | `git` | — | `native/git/LICENSE` |
-| `GitBranch` | `git` | `list`, `create`, `switch`, `delete`, `rename`, `worktree_add`, `worktree_list` | `native/git/LICENSE` |
+| `GitBranch` | `git` | `list`, `create`, `switch`, `delete`, `rename`, `worktree_add`, `worktree_list`, `trash_list`, `trash_purge` | `native/git/LICENSE` |
 | `GitCommit` | `git` | — | `native/git/LICENSE` |
-| `GitCheckpoint` | `git` | `create`, `list`, `compare`, `restore` | `native/git/LICENSE` |
-| `GitStage` | `git` | `list`, `add`, `unstage`, `stash_push`, `stash_list`, `stash_apply`, `restore` | `native/git/LICENSE` |
+| `GitCheckpoint` | `git` | `create`, `list`, `compare`, `restore`, `delete` | `native/git/LICENSE` |
+| `GitStage` | `git` | `list`, `add`, `unstage`, `stash_push`, `stash_list`, `stash_apply`, `stash_drop`, `restore` | `native/git/LICENSE` |
 | `GitReview` | `git` | — | `native/git/LICENSE` |
 | `TestRun` | `verify` | `run`, `failed`, `show`, `list` | `native/verify/LICENSE` |
 | `TestGate` | `verify` | `check`, `policy`, `show` | `native/verify/LICENSE` |
 | `EvidenceRecord` | `verify` | `record`, `list`, `revoke` | `native/verify/LICENSE` |
 | `EvidenceVerify` | `verify` | `check`, `refresh` | `native/verify/LICENSE` |
 | `CodeAnalyze` | `verify` | `check`, `show`, `format`, `tools` | `native/verify/LICENSE` |
+| `PromptQuery` | `prompt-query` | `count`, `list`, `show`, `add`, `edit`, `move`, `first`, `last`, `swap`, `order`, `remove`, `skip`, `requeue`, `clear`, `pause`, `resume` | `native/prompt-query/LICENSE` |
+| `PromptAssist` | `prompt-assist` | `status`, `open`, `close`, `compose`, `revise`, `edit`, `approve`, `reject`, `answer`, `list`, `show`, `events` | `native/prompt-assist/LICENSE` |
 
-Nowe narzędzia bez odpowiednika MCP (20): `TestRun`, `TestGate`, `EvidenceRecord`, `EvidenceVerify`, `CodeAnalyze`, `CodeRename`, `CodeProfile`, `Delete`, `GitCheckpoint`, `GitStage`, `GitReview`, `AgentWorkflow`, `AgentHandback`, `AgentWait`, `AgentReview`, `AgentMerge`, `TaskDispatch`, `SessionCost`, `SessionAudit`, `SessionPolicy`. Ponadto `Undo` (program `safety`).
+Nowe narzędzia bez odpowiednika MCP (20): `TestRun`, `TestGate`, `EvidenceRecord`, `EvidenceVerify`, `CodeAnalyze`, `CodeRename`, `CodeProfile`, `Delete`, `GitCheckpoint`, `GitStage`, `GitReview`, `AgentWorkflow`, `AgentHandback`, `AgentWait`, `AgentReview`, `AgentMerge`, `TaskDispatch`, `SessionCost`, `SessionAudit`, `SessionPolicy`. Ponadto `Undo` (program `safety`) oraz narzędzia Operatora `PromptQuery` i `PromptAssist`.
 
 ## Pomiar względem serwera MCP
 

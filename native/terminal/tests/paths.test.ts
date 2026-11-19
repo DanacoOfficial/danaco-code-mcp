@@ -91,7 +91,7 @@ test("kontrola dołączona do listy poleceń czekających dostaje polecenie, dia
     bench = createBench();
     expect((await bench.bash("echo dozwolone", { stdin: "x" })).text).toMatch(/^OK /);
     expect((await bench.bash("echo zabronione")).text).toBe("ERR unresolved_program: Polecenie odrzucone.");
-    expect(seen[0]).toEqual({ command: "echo dozwolone", dialect: "bash", stdin: true, tmp: bench.scratch });
+    expect(seen[0]).toEqual({ command: "echo dozwolone", dialect: "bash", stdin: "x", tmp: bench.scratch });
   } finally {
     WAITING_CHECKS.splice(WAITING_CHECKS.indexOf(check), 1);
   }

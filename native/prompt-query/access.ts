@@ -2,25 +2,10 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { ToolError, contextual } from "../core/index.ts";
-import type { ContextualService, Receipt, ToolContext } from "../core/index.ts";
+import { ToolError, hasOperatorRole } from "../core/index.ts";
+import type { Receipt, ToolContext } from "../core/index.ts";
 
-/** Nazwa interfejsu pobieranego przez `context.service`. */
-const OPERATOR_SERVICE = "prompt_query_operator";
 const TOOL = "PromptQuery";
-
-interface OperatorAccess {
-  isOperator(): boolean;
-}
-
-/** Brak interfejsu albo jego błąd oznacza brak roli. */
-function hasOperatorRole(context: ToolContext): boolean {
-  try {
-    return context.service<OperatorAccess>(OPERATOR_SERVICE).isOperator() === true;
-  } catch {
-    return false;
-  }
-}
 
 function requireOperator(context: ToolContext): void {
   if (hasOperatorRole(context)) return;
@@ -29,19 +14,15 @@ function requireOperator(context: ToolContext): void {
   throw new ToolError("operator_required", "Polecenie " + command + " wymaga roli Operatora.", "Bez tej roli dostępne jest wyłącznie polecenie count.");
 }
 
-type Submit = (tool: string, input: unknown) => Receipt;
+/** Zgłoszenie wywołania wykonawcy rdzenia; trzeci argument niesie rolę Operatora. */
+type Submit = (tool: string, input: unknown, options?: { role: "operator" }) => Receipt;
 
-/** Rolę Operatora mają wyłącznie wywołania przyjęte przez `submit` tej bramki. */
+/** Zgłasza wywołania z rolą Operatora rdzenia; rolę ma wyłącznie wywołanie przyjęte przez `submit` tej bramki. */
 class OperatorGate {
-  readonly #granted = new Set<string>();
-  readonly service: ContextualService<OperatorAccess> = contextual((context) => ({ isOperator: () => this.#granted.delete(context.call.id) }));
-
   submit(submit: Submit, input: Record<string, unknown>): Receipt {
-    const receipt = submit(TOOL, input);
-    if (receipt.accepted && receipt.id !== null) this.#granted.add(receipt.id);
-    return receipt;
+    return submit(TOOL, input, { role: "operator" });
   }
 }
 
-export { OPERATOR_SERVICE, hasOperatorRole, requireOperator, OperatorGate };
-export type { OperatorAccess };
+export { hasOperatorRole, requireOperator, OperatorGate };
+export type { Submit };

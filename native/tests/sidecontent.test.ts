@@ -131,6 +131,8 @@ test("Edit plan i apply: zamiana masowa wymaga planu, plan traci ważność po z
   const before = [bench.text("a.ts"), bench.text("b.ts")];
   const refused = await bench.call("Edit", { action: "apply", plan_id: "plan-999" });
   expect(refused.isError).toBe(true);
+  await bench.call("Read", { file_path: first });
+  await bench.call("Read", { file_path: second });
   const plan = await bench.call("Edit", { action: "plan", files: [first, second], old_string: "limit", new_string: "quota", replace_all: true });
   const planId = /plan-\d+/.exec(plan.text)?.[0] ?? "";
   expect(planId).not.toBe("");

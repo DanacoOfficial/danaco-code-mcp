@@ -75,3 +75,26 @@ Polecenia wykonane w `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/in
 | `tsc --noEmit -p tsconfig.json` | kod 0 |
 | `bun core/scripts/check.ts all` | `OK (names, headers, licenses): 119 narzędzi w 13 programach` |
 | `bun test` | 1256 zaliczonych, 0 niezaliczonych, 91 plików |
+
+## 6. Stan ustaleń otwartych po etapie poprawek i scaleniu końcowym (19.11.2026)
+
+Stan dotyczy gałęzi `danacotools-integration` po scaleniu gałęzi `danacotools-fix-*`, `danacotools-promptquery` i `danacotools-promptassist`. Wartości pomiaru w sekcjach wcześniejszych i w `benchmark.md` pochodzą sprzed etapu poprawek.
+
+| Nr | Stan | Uzasadnienie |
+|---|---|---|
+| O1 | zamknięte | Polecenia czekające ocenia rozbiór składni (`core/cmdline.ts`, `core/invocation.ts`, `core/waitrules.ts`); `rejectWaitingCommand` i `findWaitingCommand` rdzenia korzystają z niego, a strażnica terminala, `CronCreate`, `ProgramsRun`, `TestRun`, `EvidenceRecord`, `Vm*Exec` i `SessionPolicy` mają jedno źródło oceny. Polecenie o nazwie programu albo treści nieustalonej statycznie daje `ERR unresolved_program`. Pozostaje z natury analizy statycznej: treść skryptu wskazanego plikiem nie jest czytana. |
+| O2 | częściowo | Analizator skutków `inspectCommand` obejmuje polecenia kopiowania, przenoszenia i nadpisywania; biblioteka `guardOverwrites` (`safety/overwrite.ts`, migawka celów i plan ponad próg) nie jest wywoływana przez `terminal/execute.ts` — terminal stosuje własny alarm z parametrem `intended` i obserwację celów potwierdzonych. |
+| O3 | zamknięte | Serwery języka i trwała sesja `pwsh` działają jako procesy usługowe rdzenia (`context.processes`). |
+| O4 | częściowo | Programy rozbiły funkcje wskazane w swoich zakresach; wykaz funkcji ponad próg wymaga ponownego pomiaru narzędziem `CodeAnalyze`. |
+| O5 | zamknięte | `Edit plan` wymaga odczytu plików narzędziem `Read`. |
+| O6 | częściowo | Scenariusze pomiaru obejmują 97 z 98 narzędzi MCP (bez `AgentStart`); pliki `docs/benchmark.md` i `docs/benchmark.json` nie zostały odtworzone po etapie poprawek. |
+| O7 | zamknięte | Pule i wywołania sterujące na poziomie polecenia (`pool`, `control` w rdzeniu, użyte przez programy `agents` i `tasks`). |
+| O8 | zamknięte | Tryb doręczenia (`delivery`), kod wyjścia w `WorkRecord`, oznaczenie zadań utraconych obcych (`origin` w `createNative`). |
+| O9 | zamknięte | `ttl_min` przez zadanie odroczone rdzenia. |
+| O10 | otwarte | Przebieg z rzeczywistym Code CLI i maszynami nie był wykonywany; testy używają mocków. |
+| O11 | częściowo | `tasks.update` ma jedną postać (`{ taskId, status?, owner?, note? }`); centrala zmian stanu agentów w procesie została usunięta (odbiorcy korzystają z `agentsService.subscribe`). Pozostaje `agents.describe` rozróżniane typem argumentu (numer agenta albo napis przypisania) oraz podwójna deklaracja `AgentsPort`. |
+| O12 | zamknięte | Znaczniki `[ZAMASKOWANO: rodzaj]`; stała `MASK` usunięta z rdzenia. |
+| O13 | częściowo | Bez parsera języka; zakres opisany w `safety/README.md`. |
+| O14 | do decyzji Operatora | Bez zmian. |
+| O15 | bez zmian | Rewizje scalające od etapu poprawek mają stopki; wcześniejszej historii nie przepisywano. |
+

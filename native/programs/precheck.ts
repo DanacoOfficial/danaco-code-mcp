@@ -30,7 +30,7 @@ function absolutePath(path: string, context: ToolContext): string {
 
 /** Odrzuca polecenia czekające; strażnica programu `terminal` działa, gdy integrator ją podłączył. */
 function reviewCommand(command: string, context: ToolContext): void {
-  rejectWaitingCommand(command);
+  rejectWaitingCommand(command, "bash", { env: context.env });
   let review: CommandReview;
   try {
     review = context.service<CommandReview>("terminal");

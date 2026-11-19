@@ -117,7 +117,7 @@ function appliedRows(input: Record<string, unknown>, prepared: readonly Prepared
       rows.push("OK " + item.file.path + " bez zmian");
       continue;
     }
-    if (item.permissions !== null) chmodSync(item.file.path, item.permissions);
+    if (item.permissions !== null && item.file.exists) chmodSync(item.file.path, item.permissions);
     rows.push(okLine(record, operation));
     if (input["diff"] === "unified") rows.push(unifiedDiff(item.file.text, item.after, item.file.path).trimEnd());
   }
@@ -132,7 +132,7 @@ async function runWrite(input: Record<string, unknown>, context: ToolContext): P
   const paths = prepared.map((item) => item.file.path);
   if (new Set(paths).size !== paths.length) throw new ToolError("invalid_argument", "Lista files wymienia ten sam plik więcej niż raz.");
   const preview = input["dry_run"] === true;
-  const edits: FileEdit[] = prepared.map((item) => ({ path: item.file.path, content: contentFor(item.file, item.after), target: item.target }));
+  const edits: FileEdit[] = prepared.map((item) => ({ path: item.file.path, content: contentFor(item.file, item.after), target: item.target, ...(item.permissions === null || item.file.exists ? {} : { mode: item.permissions }) }));
   if (!preview) await requireWrite(context, paths, settings);
   const result = await commit(context, {
     summary: "zapis plików: " + String(paths.length),

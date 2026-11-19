@@ -113,7 +113,6 @@ const BASH_ALLOWED = [
   "git add plik.txt",
   "python3 skrypt.py",
   "python3 -c 'print(1)'",
-  "echo 'print(1)' | python3",
   "python3 < skrypt.py",
   "node --version",
   "psql -c 'select 1'",
@@ -208,6 +207,12 @@ describe("polecenia interaktywne", () => {
   test.each(BASH_INTERACTIVE)("Bash odrzuca: %s", async (command) => {
     const event = await bench.bash(command);
     expect(event.text).toMatch(/^ERR interactive_command: /);
+  });
+
+  test("kod interpretera podany potokiem nie jest interaktywny, ale jego treść jest nieustalona statycznie", () => {
+    expect(() => rejectInteractive("echo 'print(1)' | python3", "bash", false)).not.toThrow();
+    expect(() => rejectWaiting("echo 'print(1)' | python3", "bash")).toThrow("treść polecenia nieustalona statycznie");
+    expect(() => rejectWaiting("python3 -c 'print(1)'", "bash")).not.toThrow();
   });
 
   test.each(BASH_ALLOWED)("strażnica przepuszcza: %s", (command) => {

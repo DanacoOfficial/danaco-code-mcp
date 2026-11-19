@@ -42,8 +42,13 @@ const BUILTIN_PREFIXES = ["/etc/shadow", "/etc/gshadow"];
 const REPOSITORY_SEGMENTS = [".git"];
 const WRITING_OPERATIONS = ["write", "delete"];
 
+const SESSION_PREFIX = "$DANACO_SESSION";
+
+/** Rozwija `~` oraz przedrostek `$DANACO_SESSION` (zapis zwięzły ścieżek w wynikach narzędzi sesji). */
 function expandUser(path: string, env: EnvSource): string {
   if (path === "~" || path.startsWith("~/")) return (env["HOME"] ?? "~") + path.slice(1);
+  const session = env["DANACO_SESSION"];
+  if (session !== undefined && session !== "" && (path === SESSION_PREFIX || path.startsWith(SESSION_PREFIX + "/"))) return session + path.slice(SESSION_PREFIX.length);
   return path;
 }
 

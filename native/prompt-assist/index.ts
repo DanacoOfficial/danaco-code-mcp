@@ -8,8 +8,8 @@ import { promptAssist } from "./tool.ts";
 const tools: readonly ToolDefinition[] = [promptAssist];
 
 export { tools, promptAssist };
-export { OPERATOR_SERVICE, OperatorGate, hasOperatorRole } from "./access.ts";
-export type { OperatorAccess } from "./access.ts";
+export { OperatorGate, hasOperatorRole, requireOperator } from "./access.ts";
+export type { Submit as OperatorSubmit } from "./access.ts";
 export { ASSISTANT_MODEL, AREA, DEFAULT_ASSISTANT_TOOLS, SERVICES, TOOL_NAME, readAssistSettings } from "./settings.ts";
 export type { AssistSettings } from "./settings.ts";
 export { SYSTEM_FILE, SKILL_FILE, loadInstructions } from "./instructions.ts";

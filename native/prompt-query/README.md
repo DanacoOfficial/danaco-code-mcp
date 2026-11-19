@@ -24,7 +24,7 @@ Kolejka służy Operatorowi, nie agentowi. Gdy model pracuje, Operator zapisuje 
 | `model.ts` | typy stanu i czyste funkcje zmian kolejności |
 | `store.ts` | plik stanu w katalogu sesji: zapis atomowy, blokada, ustawienia |
 | `release.ts` | mechanizm wydawania `createPromptRelease` |
-| `access.ts` | rola Operatora: interfejs `prompt_query_operator` i bramka `OperatorGate` |
+| `access.ts` | rola Operatora rdzenia (`context.call.role`) i pomocnicze zgłoszenie `OperatorGate` |
 | `render.ts` | wykaz numerowany i teksty wyników |
 | `cli.ts` | polecenie konsolowe Operatora |
 | `tests/*.test.ts` | testy (`bun test prompt-query`) |
@@ -58,15 +58,9 @@ Kody błędów: `operator_required`, `not_found`, `invalid_argument`, `queue_emp
 
 Decyzja: wywołanie bez roli Operatora może wyłącznie odczytać liczbę pozycji oczekujących i stan wydawania (`count`). Wykaz i podgląd ujawniają treść Operatora przed wydaniem, więc także wymagają roli. Odmowa ma postać `ERR operator_required: Polecenie add wymaga roli Operatora.` i jest zapisywana w dzienniku audytu jako `prompt_query_denied`.
 
-Rolę rozstrzyga interfejs `prompt_query_operator` pobierany przez `context.service`:
+Rolę rozstrzyga rdzeń: `context.call.role === "operator"` (funkcja `hasOperatorRole` rdzenia). Rolę nadaje wyłącznie kod Code CLI opcją wywołania `executor.submit("PromptQuery", wejście, { role: "operator" })`; wejście narzędzia jej nie niesie (pole `role` jest odrzucane jako nieznane). Wywołanie narzędzia przez model przechodzi zwykłą drogą wykonawcy i roli nie otrzymuje, więc treść pochodząca od modelu nie zmienia kolejki. `OperatorGate.submit(submit, wejście)` jest pomocniczym zgłoszeniem z rolą: przekazuje funkcji `submit` trzeci argument `{ role: "operator" }`.
 
-```ts
-interface OperatorAccess { isOperator(): boolean }
-```
-
-Brak interfejsu, wyjątek interfejsu i każda wartość inna niż `true` oznaczają brak roli. Wywołanie narzędzia przez model przechodzi zwykłą drogą wykonawcy i roli nie otrzymuje, więc treść pochodząca od modelu nie zmienia kolejki. Gotową realizacją jest `OperatorGate`: rolę ma tylko wywołanie przyjęte metodą `gate.submit`, a rola jest jednorazowa dla identyfikatora zadania.
-
-Ograniczenie: plik stanu leży w katalogu sesji, do którego mają dostęp narzędzia plikowe i terminal agenta. Ochronę przed zapisem bezpośrednim zapewnia Code CLI: ścieżka `$DANACO_SESSION/native/prompt-query` powinna zostać dopisana do `DANACO_TOOLS_FILES_PATHS_PROTECTED`, a polityka uprawnień terminala powinna odmawiać uruchomienia `native/prompt-query/cli.ts` przez agenta.
+Ochrona stanu: rejestr zbiorczy (`native/index.ts`, `createNative`) dopisuje `$DANACO_SESSION/native/prompt-query` do ścieżek chronionych strażnicy (`DANACO_TOOLS_FILES_PATHS_PROTECTED`), więc narzędzia plików i polecenia terminala wymieniające tę ścieżkę kończą się `ERR protected_path`; strażnica terminala odrzuca uruchomienie `prompt-query/cli.ts` (`ERR operator_required`), także przez `ProgramsRun`. Ograniczenie: ścieżka złożona dopiero w trakcie wykonania polecenia nie jest widoczna dla strażnicy tekstu polecenia.
 
 ## 5. Trwałość
 
@@ -136,23 +130,20 @@ Code CLI rozpoznaje wiadomość Operatora po `data.kind === "operator_message"` 
 Rola Operatora dla poleceń narzędzia:
 
 ```ts
-import { OPERATOR_SERVICE, OperatorGate } from "./prompt-query/index.ts";
-
-const gate = new OperatorGate();
-// przy tworzeniu wykonawcy: services: { [OPERATOR_SERVICE]: gate.service }
-gate.submit((tool, input) => executor.submit(tool, input), { action: "add", content: "…" }); // polecenie wpisane przez Operatora
+executor.submit("PromptQuery", { action: "add", content: "…" }, { role: "operator" }); // polecenie wpisane przez Operatora
+// w rejestrze zbiorczym: native.operator("PromptQuery", { action: "add", content: "…" })
 ```
 
-`gate.submit` wolno wywołać wyłącznie dla polecenia wpisanego przez Operatora w interfejsie Code CLI. Wywołania narzędzi pochodzące od modelu idą przez `executor.submit` bez bramki.
+Rolę wolno nadać wyłącznie poleceniu wpisanemu przez Operatora w interfejsie Code CLI. Wywołania narzędzi pochodzące od modelu idą przez `executor.submit` bez roli.
 
 ## 7. Połączenie w rejestrze zbiorczym
 
-W `native/index.ts` (zmianę wykonuje etap scalenia):
+Połączenie jest wykonane w `native/index.ts`:
 
-1. import `tools as promptQueryTools` z `./prompt-query/index.ts` i wpis `"prompt-query": promptQueryTools` w obiekcie `programs`;
-2. utworzenie `OperatorGate` i dołożenie `[OPERATOR_SERVICE]: gate.service` do interfejsów wykonawcy;
-3. udostępnienie w obiekcie `Native` metody polecenia Operatora (`gate.submit`) oraz mechanizmu `createPromptRelease({ env, channel, clock })`;
-4. w `native/core/README.md` sekcja 10 wymaga dopisania nazwy `PromptQuery` i programu `prompt-query` (kod kontroli w `native/core/naming.ts` już je zawiera).
+1. wpis `"prompt-query": promptQueryTools` w obiekcie `programs`;
+2. metoda `native.operator(narzędzie, wejście)` zgłasza wywołanie z rolą Operatora rdzenia;
+3. `native.promptRelease` to mechanizm `createPromptRelease({ env, clock, channel })`; jego zdarzenie wydania rejestr zbiorczy zamienia na zdarzenie `operator` rdzenia (`executor.operatorMessage({ id, text, tool: "PromptQuery", command: "release", messagePath, data })`), więc Code CLI otrzymuje wiadomość Operatora jako zdarzenie typu `operator`, a nie `result`;
+4. obszar `$DANACO_SESSION/native/prompt-query` jest ścieżką chronioną strażnicy.
 
 ## 8. Polecenie konsolowe Operatora
 
