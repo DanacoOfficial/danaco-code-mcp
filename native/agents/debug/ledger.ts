@@ -156,6 +156,13 @@ class Ledger {
     this.keys.set(path, new BigUint64Array(0));
   }
 
+  /** Plik zepsuty edycją agenta pozostaje w zakresie jako nieodczytany w całości i blokuje pełne pokrycie. */
+  invalidate(path: string, note: string): void {
+    const entry = this.entries.get(path);
+    if (entry === undefined) return;
+    Object.assign(entry, { lines: Math.max(1, entry.lines), ranges: [], partial: null, note });
+  }
+
   totals(): CoverageTotals {
     const totals: CoverageTotals = { files: 0, filesRead: 0, lines: 0, linesRead: 0 };
     for (const entry of this.entries.values()) {

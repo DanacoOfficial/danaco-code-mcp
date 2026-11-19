@@ -3,9 +3,10 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, symlinkSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { ALLOWED_TOOLS } from "../index.ts";
+import { Ledger } from "../ledger.ts";
 import { call, createFixture, end, read, readBase, scripted } from "./helpers.ts";
 import type { Fixture, Step } from "./helpers.ts";
 
@@ -216,4 +217,70 @@ test("wyszukiwanie obejmuje pliki śledzone, pomija chronione i podaje trafienia
   expect(model.results[4]?.text).toStartWith("ERR invalid_argument: Niepoprawne wyrażenie regularne");
   expect(model.results[5]?.text).toBe("brak trafień");
   expect(model.results[6]?.text).toBe("plików 4\n.gitignore\ndocs/guide.md\nsrc/alpha.ts\nsrc/beta.ts");
+});
+
+test("edycja wstawiająca znak zerowy jest odrzucana i nie zwalnia z odczytu reszty pliku", async () => {
+  const model = scripted([
+    () => read("src/alpha.ts"),
+    () => read("docs/guide.md"),
+    () => read(".gitignore"),
+    () => read("src/beta.ts", { limit: 1 }),
+    () => call("Edit", { file_path: "src/beta.ts", old_string: "const beta 1", new_string: "const beta 1\u0000" }),
+    () => end(),
+    () => read("src/beta.ts", { offset: 2 }),
+    () => end(),
+  ]);
+  fixture = createFixture(model);
+  const event = await fixture.result(fixture.start());
+  expect(model.results[4]?.text).toStartWith("ERR binary_content: Edycja wprowadza do pliku src/beta.ts znak zerowy");
+  expect(fixture.repository.read("src/beta.ts")).toBe("const beta 1\nconst beta 2\nconst beta 3\nconst beta 4\nconst beta 5\n");
+  expect(model.prompts[6]).toContain("Nieodczytane:\nsrc/beta.ts: 2-5\n");
+  expect(model.steps).toBe(8);
+  expect(event.data).toMatchObject({ complete: true, edits: [] });
+  expect(fixture.record().totals).toEqual({ files: 4, filesRead: 4, lines: 12, linesRead: 12 });
+});
+
+test("plik zakresu zepsuty edycją agenta pozostaje nieodczytany i blokuje pełne pokrycie", () => {
+  const ledger = new Ledger();
+  ledger.add({ path: "a.ts", scope: true, lines: 5, hash: "h", size: 1, mtimeMs: 1, ranges: [[1, 5]], partial: null, note: "" }, ["1", "2", "3", "4", "5"]);
+  expect(ledger.complete()).toBe(true);
+  ledger.invalidate("a.ts", "treść binarna po edycji agenta");
+  expect(ledger.complete()).toBe(false);
+  expect(ledger.totals()).toEqual({ files: 1, filesRead: 0, lines: 5, linesRead: 0 });
+});
+
+test("SearchContent nie czyta śledzonego dowiązania wskazującego poza repozytorium", async () => {
+  const model = scripted([() => call("SearchContent", { pattern: "secret" }), () => read("link.txt"), ...readBase()]);
+  fixture = createFixture(model);
+  symlinkSync(fixture.repository.outside, join(fixture.repository.root, "link.txt"));
+  fixture.repository.commit();
+  await fixture.result(fixture.start());
+  expect(model.results[0]?.text).toBe("brak trafień");
+  expect(model.results[1]?.text).toStartWith("ERR outside_repository");
+});
+
+test("plik zakresu podmieniony na dowiązanie poza repozytorium nie jest czytany i wypada z zakresu", async () => {
+  const swap = (): void => {
+    const path = join(fixture?.repository.root ?? "", "src/beta.ts");
+    rmSync(path);
+    symlinkSync(fixture?.repository.outside ?? "", path);
+  };
+  const model = scripted([
+    () => {
+      swap();
+      return call("SearchContent", { pattern: "secret" });
+    },
+    () => read("src/beta.ts"),
+    () => read("src/alpha.ts"),
+    () => read("docs/guide.md"),
+    () => read(".gitignore"),
+    () => end(),
+  ]);
+  fixture = createFixture(model);
+  const event = await fixture.result(fixture.start());
+  expect(model.results[0]?.text).toBe("brak trafień");
+  expect(model.results[1]?.text).toStartWith("ERR outside_repository");
+  expect(model.steps).toBe(6);
+  expect(event.data).toMatchObject({ complete: true });
+  expect(fixture.record().totals).toEqual({ files: 4, filesRead: 4, lines: 7, linesRead: 7 });
 });
