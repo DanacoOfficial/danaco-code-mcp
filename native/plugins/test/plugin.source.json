@@ -1,5 +1,5 @@
 {
   "title": "Testy",
-  "description": "Uruchamianie testów projektu oraz bramka porównująca pokrycie i kontrole jakości z progami Operatora.",
+  "description": "Uruchamianie testów projektu z wynikiem strukturalnym oraz bramka jakości porównująca pokrycie, podatności zależności i analizę kodu z progami Operatora. TestRun służy do pracy nad testami i awariami, TestGate do werdyktu przed zgłoszeniem pracy.",
   "version": "1.1.0"
 }

@@ -1,6 +1,6 @@
 # Plugin web — Sieć
 
-Pobieranie stron i danych spod adresów http i https.
+Pobieranie stron i danych spod adresów http i https z wyborem wycinka treści, pamięcią podręczną sesji i blokadą adresów lokalnych oraz prywatnych.
 
 | | |
 |---|---|
@@ -14,7 +14,7 @@ Pobieranie stron i danych spod adresów http i https.
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `Fetch` | `web` | — | — |
+| `Fetch` | `web` | — | Pobiera stronę albo dane spod znanego adresu http lub https i zwraca treść główną jako markdown albo wybrany wycinek: sekcję, akapity na zadany temat, tabelę, odnośniki, nagłówki odpowiedzi lub fragment JSON. Użyj, gdy adres źródła jest znany; adresy stron na dany temat znajdzie SearchWeb, a pliki lokalne czyta Read. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

@@ -7,12 +7,12 @@
   "programs": [
     "web"
   ],
-  "description": "Pobieranie stron i danych spod adresów http i https.",
+  "description": "Pobieranie stron i danych spod adresów http i https z wyborem wycinka treści, pamięcią podręczną sesji i blokadą adresów lokalnych oraz prywatnych.",
   "license": "LICENSE",
   "tools": [
     {
       "name": "Fetch",
-      "short": "",
+      "short": "Pobiera stronę albo dane spod znanego adresu http lub https i zwraca treść główną jako markdown albo wybrany wycinek: sekcję, akapity na zadany temat, tabelę, odnośniki, nagłówki odpowiedzi lub fragment JSON. Użyj, gdy adres źródła jest znany; adresy stron na dany temat znajdzie SearchWeb, a pliki lokalne czyta Read.",
       "program": "web",
       "path": "tools/Fetch",
       "side_effects": "network",
@@ -25,7 +25,7 @@
       "name": "fetch",
       "tool": "Fetch",
       "path": "tools/Fetch/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Pobiera strony i dane spod adresów http i https i zwraca treść główną jako markdown albo jej wycinek: sekcję, akapity najtrafniejsze dla zapytania, trafienia wyrażenia regularnego, wycinek JSON, zarys, nagłówki, odnośniki, tabele lub metadane; do 10 adresów naraz, z pamięcią podręczną sesji. Używaj, gdy pada „pobierz tę stronę”, „co jest pod tym adresem”, „przeczytaj dokumentację z adresu”, „wyciągnij tabelę ze strony”, „sprawdź nagłówki odpowiedzi”, oraz gdy znasz adres źródła."
     }
   ],
   "variables": [

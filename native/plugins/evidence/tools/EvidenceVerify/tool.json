@@ -1,7 +1,7 @@
 {
   "name": "EvidenceVerify",
   "plugin": "evidence",
-  "short": "",
+  "short": "Sprawdza, czy zapisane dowody nadal odpowiadają bieżącemu kodowi, wskazuje pliki zmienione od zapisu i ocenia, czy kryteria ukończenia zadania są spełnione; na żądanie ponawia polecenia dowodów nieaktualnych. Użyj przed zamknięciem zadania i po każdej zmianie kodu następującej po zapisie dowodu; nowe dowody zapisuje EvidenceRecord.",
   "program": {
     "key": "verify",
     "directory": "verify"
@@ -22,5 +22,11 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "EvidenceRecord",
+    "TestRun",
+    "TestGate",
+    "TaskGet",
+    "TaskUpdate"
+  ]
 }

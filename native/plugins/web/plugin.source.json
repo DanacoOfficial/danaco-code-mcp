@@ -1,5 +1,5 @@
 {
   "title": "Sieć",
-  "description": "Pobieranie stron i danych spod adresów http i https.",
+  "description": "Pobieranie stron i danych spod adresów http i https z wyborem wycinka treści, pamięcią podręczną sesji i blokadą adresów lokalnych oraz prywatnych.",
   "version": "1.1.0"
 }
