@@ -1,6 +1,6 @@
 ---
 name: media-read
-description: "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+description: "Odczyt treści plików multimedialnych w procesie Code CLI: tekst z obrazu, skanu i PDF, opis obrazu, transkrypcja nagrania z sygnaturami czasu, klatki kluczowe i transkrypcja wideo, typ pliku rozpoznany po treści. Używaj, gdy pada „przeczytaj ten skan”, „co jest na zrzucie ekranu”, „zrób transkrypcję nagrania”, „co mówią w tym filmie”, „wyciągnij tekst z PDF”, „jaki to format pliku”, oraz gdy Operator dołączył obraz, nagranie albo wideo."
 license: "Plik LICENSE pluginu media"
 metadata:
   tool: MediaRead
@@ -8,97 +8,178 @@ metadata:
   version: "1.1.0"
 ---
 
-# MediaRead
+# MediaRead — treść obrazu, skanu, PDF, nagrania i wideo
 
 ## Do czego służy
 
-SZKIELET: dwa–cztery zdania: co narzędzie robi, na czym działa i co zwraca.
+`MediaRead` zamienia plik multimedialny na tekst: rozpoznaje tekst na obrazie, skanie i stronach PDF, opisuje obraz, transkrybuje nagranie, wybiera klatki kluczowe wideo oraz podaje typ i parametry pliku. Typ pliku wynika z pierwszych bajtów treści, nie z rozszerzenia. Wynik to wiersz podsumowania (liczby, pewność w procentach, ścieżki plików pochodnych) i pod nim treść. Pliki pochodne (położenie wierszy, słowa z czasem, napisy SRT, klatki JPEG) trafiają do `$DANACO_SESSION/native/media/`.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
-SZKIELET: tabela „Zadanie | Narzędzie” z wierszami dla tego narzędzia i dla narzędzi, z którymi bywa mylone.
+| Zadanie | Narzędzie |
+|---|---|
+| tekst ze skanu, zdjęcia dokumentu, zrzutu ekranu albo PDF bez warstwy tekstowej | `MediaRead` `ocr` |
+| co przedstawia obraz, odpowiedź na pytanie o obraz | `MediaRead` `image` |
+| transkrypcja nagrania dźwiękowego, napisy SRT | `MediaRead` `audio` |
+| przebieg filmu: klatki kluczowe, tekst z klatek, transkrypcja ścieżki dźwiękowej | `MediaRead` `video` |
+| nieznany plik: rodzaj, format, wymiary, czas trwania, liczba stron | `MediaRead` `info` |
+| plik tekstowy, kod, notatnik, zakres wierszy | `Read` |
+| rozmiar, czas zmiany i skrót pliku bez czytania treści | `Stat` |
+| dołączenie pliku Operatora do rozmowy | `SessionAttach` (dla multimediów wskazuje właściwe polecenie `MediaRead`) |
+| dyktowanie z mikrofonu, odczyt tekstu głosem, rozmowa głosowa | `MediaVoice` |
+
+Dobór polecenia przy nieznanym pliku: najpierw `info`, potem polecenie zgodne z rodzajem (`obraz` → `ocr` albo `image`, `dokument PDF` → `ocr`, `dźwięk` → `audio`, `wideo` → `video`).
 
 ## Polecenia i parametry
 
-SZKIELET: sprawdź tabele z kodu, dopisz znaczenie wartości i zależności między parametrami.
+Polecenie wybiera parametr `action` (wymagany, bez wartości domyślnej): `ocr`, `image`, `audio`, `video`, `info`.
 
-Polecenie wybiera parametr `action` (wymagany).
+Parametry wspólne wszystkich poleceń:
+
+| Parametr | Typ | Wymagany | Opis i wartość domyślna |
+|---|---|---|---|
+| `action` | `ocr`, `image`, `audio`, `video`, `info` | tak | Polecenie. |
+| `file_path` | string | tak | Ścieżka pliku; sprawdzana przez strażnicę ścieżek jak odczyt. Ścieżka względna jest liczona od katalogu roboczego wywołania. |
+| `cache` | boolean | nie | Zwraca wynik zapisany wcześniej dla tej samej treści pliku, polecenia i parametrów. Domyślnie `true`; `false` wymusza ponowne przetworzenie w jednym wywołaniu. |
+| `max_chars` | integer ≥ 0 | nie | Limit znaków wyniku w kontekście. Domyślnie 1000. |
 
 ### `ocr`
 
-tekst z obrazu, skanu albo stron PDF z pewnością i położeniem wierszy
+Tekst z obrazu, skanu albo stron PDF. Wynik: `Strony: N (warstwa tekstowa: K), znaki: M, pewność: P%, języki: …, układ wierszy: <plik.json>`, po nim tekst; przy wielu stronach każda zaczyna się znacznikiem `[strona N]`.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku do odczytu. Domyślnie brak (wymagany). |
-| `cache` | boolean | nie | Zwraca wynik zapisany wcześniej dla tej samej treści pliku i tych samych parametrów. Domyślnie true. |
-| `languages` | array<string> | nie | Języki rozpoznawania w kodach trzyliterowych, np. pol, eng. Domyślnie pol i eng. |
-| `layout` | `auto`, `block`, `column`, `line`, `word`, `sparse` | nie | Układ treści: strona z podziałem samoczynnym, jeden blok, jedna kolumna, jeden wiersz, jedno słowo albo tekst rozproszony. Domyślnie auto. |
-| `pages` | string | nie | Strony PDF numerowane od 1, np. 1-3,5. Domyślnie wszystkie strony do limitu Operatora. |
-| `dpi` | integer | nie | Rozdzielczość rasteryzacji stron PDF. Domyślnie 200. |
-| `min_confidence` | number | nie | Najniższa pewność wiersza w procentach; wiersze poniżej progu są pomijane. Domyślnie 0. |
-| `text_layer` | `auto`, `never` | nie | Użycie warstwy tekstowej PDF zamiast rozpoznawania: auto albo never. Domyślnie auto. |
+| `languages` | array<string>, 1–4 pozycje | nie | Języki rozpoznawania w kodach trzyliterowych (`pol`, `eng`). Domyślnie `pol` i `eng`; innych danych językowych nie ma. |
+| `layout` | `auto`, `block`, `column`, `line`, `word`, `sparse` | nie | Układ treści: strona z podziałem samoczynnym, jeden blok, jedna kolumna, jeden wiersz, jedno słowo, tekst rozproszony. Domyślnie `auto`. |
+| `pages` | string | nie | Strony PDF numerowane od 1, np. `1-3,5`. Domyślnie wszystkie strony do limitu Operatora (50 stron w jednym wywołaniu). |
+| `dpi` | integer 72–600 | nie | Rozdzielczość rasteryzacji stron PDF. Domyślnie 200. |
+| `min_confidence` | number 0–100 | nie | Wiersze o pewności poniżej progu są pomijane. Domyślnie 0. |
+| `text_layer` | `auto`, `never` | nie | `auto`: strona PDF z warstwą tekstową (co najmniej 20 znaków) jest czytana z warstwy, bez rozpoznawania; `never` wymusza rozpoznawanie z obrazu. Domyślnie `auto`. |
 
 ### `image`
 
-opis obrazu: format, wymiary, metadane, tekst oraz opis od modelu sesji
+Opis obrazu. Wynik: wiersz `format szer.×wys., rozmiar` (z danymi EXIF, gdy plik je zawiera), wiersz `Tekst (pewność P%): …`, wiersz `Opis: …` od modelu sesji.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku do odczytu. Domyślnie brak (wymagany). |
-| `cache` | boolean | nie | Zwraca wynik zapisany wcześniej dla tej samej treści pliku i tych samych parametrów. Domyślnie true. |
-| `ocr` | boolean | nie | Rozpoznaje tekst widoczny na obrazie albo na klatkach. Domyślnie true. |
-| `describe` | boolean | nie | Przekazuje obraz modelowi sesji i dołącza jego opis. Domyślnie true. |
-| `question` | string | nie | Pytanie do modelu sesji o zawartość obrazu. Domyślnie prośba o zwięzły opis. |
+| `ocr` | boolean | nie | Rozpoznaje tekst widoczny na obrazie. Domyślnie `true`. |
+| `describe` | boolean | nie | Przekazuje obraz modelowi sesji i dołącza jego opis. Domyślnie `true`. |
+| `question` | string, 1–2000 znaków | nie | Pytanie do modelu sesji o zawartość obrazu. Domyślnie prośba o zwięzły opis. |
 
 ### `audio`
 
-transkrypcja nagrania z sygnaturami czasu i rozpoznaniem języka
+Transkrypcja nagrania. Wynik: `Transkrypcja: czas, słowa: N, język, pewność: P%, słowa z czasem: <plik.json>, napisy: <plik.srt>`, po nim odcinki `[m:ss] tekst`. Polecenie działa także na pliku wideo ze ścieżką dźwiękową.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku do odczytu. Domyślnie brak (wymagany). |
-| `cache` | boolean | nie | Zwraca wynik zapisany wcześniej dla tej samej treści pliku i tych samych parametrów. Domyślnie true. |
-| `start_s` | number | nie | Początek zakresu w sekundach. Domyślnie 0. |
-| `end_s` | number | nie | Koniec zakresu w sekundach; 0 oznacza koniec pliku. Domyślnie 0. |
-| `timestamps` | `segment`, `none` | nie | Sygnatury czasu w wyniku: segment (początek każdego odcinka) albo none (sam tekst). Domyślnie segment. |
+| `start_s` | number ≥ 0 | nie | Początek zakresu w sekundach. Domyślnie 0. |
+| `end_s` | number ≥ 0 | nie | Koniec zakresu w sekundach; 0 oznacza koniec pliku. Musi być większy od `start_s`. Domyślnie 0. |
+| `timestamps` | `segment`, `none` | nie | `segment`: każdy odcinek zaczyna się sygnaturą `[m:ss]`; `none`: sam tekst. Domyślnie `segment`. |
 
 ### `video`
 
-metadane wideo, klatki kluczowe w zadanym odstępie, tekst z klatek i transkrypcja ścieżki dźwiękowej
+Odczyt wideo. Wynik: wiersz metadanych (kontener, czas, kodek i wymiary obrazu, kodek dźwięku), wiersz `Klatki kluczowe: N w <katalog>, szczegóły: <video.json>`, sekcja `Tekst na klatkach:` i sekcja `Transkrypcja (…):`.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku do odczytu. Domyślnie brak (wymagany). |
-| `cache` | boolean | nie | Zwraca wynik zapisany wcześniej dla tej samej treści pliku i tych samych parametrów. Domyślnie true. |
-| `start_s` | number | nie | Początek zakresu w sekundach. Domyślnie 0. |
-| `end_s` | number | nie | Koniec zakresu w sekundach; 0 oznacza koniec pliku. Domyślnie 0. |
-| `ocr` | boolean | nie | Rozpoznaje tekst widoczny na obrazie albo na klatkach. Domyślnie true. |
-| `interval_s` | number | nie | Najmniejszy odstęp między klatkami kluczowymi w sekundach. Domyślnie 10. |
-| `max_frames` | integer | nie | Najwyższa liczba zapisanych klatek, w granicach limitu Operatora. Domyślnie 12. |
-| `transcribe` | boolean | nie | Transkrybuje ścieżkę dźwiękową. Domyślnie true. |
+| `start_s`, `end_s` | number ≥ 0 | nie | Zakres w sekundach jak w poleceniu `audio`. Domyślnie cały plik. |
+| `interval_s` | number 0–3600 | nie | Najmniejszy odstęp między klatkami kluczowymi w sekundach. Domyślnie 10. |
+| `max_frames` | integer 0–2000 | nie | Najwyższa liczba zapisanych klatek; wartość ponad limit Operatora (60) jest obniżana do limitu. Domyślnie 12. |
+| `ocr` | boolean | nie | Rozpoznaje tekst na klatkach; do wyniku trafia tekst o pewności co najmniej 60%, bez powtórzeń na kolejnych klatkach. Domyślnie `true`. |
+| `transcribe` | boolean | nie | Transkrybuje ścieżkę dźwiękową. Domyślnie `true`. |
 
 ### `info`
 
-typ pliku rozpoznany po treści i jego parametry
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku do odczytu. Domyślnie brak (wymagany). |
-| `cache` | boolean | nie | Zwraca wynik zapisany wcześniej dla tej samej treści pliku i tych samych parametrów. Domyślnie true. |
+Typ pliku rozpoznany po treści. Wynik: `rodzaj format (typ MIME), rozmiar` i wiersz parametrów: wymiary obrazu, liczba stron PDF albo strumienie nagrania. Bez parametrów własnych.
 
 ## Przykłady
 
-SZKIELET: co najmniej dwa przykłady: blok json z wejściem wywołania i blok text z wynikiem.
+Typ nieznanego pliku:
+
+```json
+{ "action": "info", "file_path": "/repo/native/media/tests/fixtures/film.mp4" }
+```
+
+```text
+wideo mp4 (video/mp4), 125,5 kB
+mp4; czas 0:03 (3,9 s); obraz mpeg4 640×240 5,26 kl./s; dźwięk aac 22050 Hz, kanały: 1
+```
+
+Tekst ze zrzutu ekranu:
+
+```json
+{ "action": "ocr", "file_path": "/repo/native/media/tests/fixtures/tekst.png" }
+```
+
+```text
+Strony: 1, znaki: 36, pewność: 87%, języki: pol+eng, układ wierszy: $DANACO_SESSION/native/media/ocr/3bad79dae266a9651c316164054cb4f8.json
+Zażółć gęślą jaźń
+Faktura numer 2026
+```
+
+Transkrypcja nagrania:
+
+```json
+{ "action": "audio", "file_path": "/repo/native/media/tests/fixtures/mowa.wav" }
+```
+
+```text
+Transkrypcja: 3,9 s, słowa: 10, język pl, pewność: 98%, słowa z czasem: $DANACO_SESSION/native/media/audio/b4ad54e244bd4b3fd2cad13175824b41.json, napisy: $DANACO_SESSION/native/media/audio/b4ad54e244bd4b3fd2cad13175824b41.srt
+[0:00] Dzień dobry, to jest próba rozpoznawania mowy w języku polskim.
+```
+
+Wideo z klatką najwyżej co sekundę i limitem trzech klatek:
+
+```json
+{ "action": "video", "file_path": "/repo/native/media/tests/fixtures/film.mp4", "interval_s": 1, "max_frames": 3 }
+```
+
+```text
+mp4; czas 0:03 (3,9 s); obraz mpeg4 640×240 5,26 kl./s; dźwięk aac 22050 Hz, kanały: 1
+Klatki kluczowe: 3 w $DANACO_SESSION/native/media/video/686b0766ce919398b5ac34df0a0e1971, szczegóły: $DANACO_SESSION/native/media/video/686b0766ce919398b5ac34df0a0e1971/video.json
+Tekst na klatkach:
+[0:00] Zażółć gęślą jaźń Faktura numer 2026
+Transkrypcja (3,9 s, słowa: 10, język pl, pewność: 99%):
+[0:00] Dzień dobry, to jest próba rozpoznawania mowy w języku polskim.
+```
+
+Obraz bez podłączonego kanału modelu sesji:
+
+```json
+{ "action": "image", "file_path": "/repo/native/media/tests/fixtures/tekst.png" }
+```
+
+```text
+png 720×260, 12,9 kB
+Tekst (pewność 87%): Zażółć gęślą jaźń
+Faktura numer 2026
+Opis: kanał modelu sesji nie jest podłączony
+```
 
 ## Zasady działania
 
-SZKIELET: praca w tle, doręczenie wyniku zdarzeniem, limit 1000 znaków i plik pełnego wyniku; dla narzędzia zmieniającego treść: podgląd, alarm, cofanie.
+- Wywołanie działa w tle: potwierdzenie `work-N` wraca natychmiast, wynik przychodzi zdarzeniem `result`. Nie ma parametru oczekiwania; długie pliki zgłaszają postęp (strona, odcinek, klatka).
+- Do kontekstu trafia najwyżej 1000 znaków wyniku (`max_chars`); pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`, a pliki pochodne w `$DANACO_SESSION/native/media/ocr`, `audio` i `video`. Długą transkrypcję czytaj z pliku narzędziem `Read`, zakresami.
+- Narzędzie wyłącznie czyta: nie zmienia pliku wejściowego, nie ma podglądu ani cofania.
+- Przetwarzanie odbywa się w procesie Code CLI, bez sieci i bez programów zewnętrznych. Jedyny wyjątek: `image` z `describe` przekazuje obraz modelowi sesji.
+- Wynik jest zapamiętywany dla tej samej treści pliku i parametrów; powtórne wywołanie wraca od razu.
+- Limity ustawia Operator: plik do 2048 MB, PDF do 50 stron na wywołanie, transkrypcja do 14400 s, do 60 klatek. Agent nie ma parametru, który je znosi.
 
 ## Pułapki i typowe błędy
 
-SZKIELET: typowe błędy z kodami (np. `invalid_argument`) i sposób naprawy.
+- `ERR invalid_argument: action: wymagane` — narzędzie nie ma polecenia domyślnego.
+- `ERR unsupported_type: Plik … nie jest obrazem ani dokumentem PDF.` — `ocr` albo `image` na nagraniu; sprawdź rodzaj poleceniem `info`.
+- `ERR no_audio` i `ERR no_video` — plik bez ścieżki dźwiękowej albo bez obrazu; nagranie dźwiękowe czyta `audio`, nie `video`.
+- `ERR too_long: Zakres ma … s; limit to 14400 s.` — zawęź zakres parametrami `start_s` i `end_s`.
+- `ERR too_large`, `ERR not_found`, `ERR protected_path` — plik ponad limit, brak pliku, ścieżka chroniona.
+- `ERR backend_unavailable: … brak danych języka deu; dostępne: pol, eng.` — język spoza danych; ten sam kod oznacza brak zasobów modeli, które przygotowuje Operator.
+- `Opis: kanał modelu sesji nie jest podłączony` nie jest błędem: wynik zawiera wtedy wymiary i tekst, bez opisu.
+- Niska pewność w wierszu podsumowania oznacza tekst niepewny: nie cytuj liczb i nazw bez zastrzeżenia.
+- Język transkrypcji jest rozpoznawany po słowach (`pl`, `en`, `de`, `fr`, `es`, `it`, `cs`); krótkie nagranie daje „język nierozpoznany”.
 
 ## Narzędzia powiązane
 
-SZKIELET: lista narzędzi z pola related pliku tool.json z jednym zdaniem o każdym.
+- `Read` — pliki tekstowe oraz pliki pochodne tego narzędzia (transkrypcja JSON, napisy SRT, `video.json`), czytane zakresami.
+- `Stat` — rozmiar i istnienie pliku przed odczytem; `MediaRead` `info` podaje dodatkowo rodzaj rozpoznany po treści i parametry nagrania.
+- `SessionAttach` — dołącza plik Operatora do rozmowy; dla obrazu, nagrania i wideo wskazuje właściwe polecenie `MediaRead`.
+- `MediaVoice` — mowa na żywo: dyktowanie, odczyt głosem i rozmowa; `MediaRead` pracuje wyłącznie na gotowych plikach.

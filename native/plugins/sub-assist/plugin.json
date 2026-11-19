@@ -7,12 +7,12 @@
   "programs": [
     "sub-assist"
   ],
-  "description": "Asystenci Operatora w oknach bocznych: redakcja promptów, koordynator i weryfikator.",
+  "description": "Trzy okna boczne asystentów Operatora: asystent promptu redaguje treść Operatora w prompt i wysyła go po zatwierdzeniu, koordynator nadzoruje proces pracy agenta głównego, a weryfikator ocenia jej wynik. Wszystkie polecenia wymagają roli Operatora; agent główny nie steruje asystentami i nie czyta ich stanu.",
   "license": "LICENSE",
   "tools": [
     {
       "name": "SubcorAssist",
-      "short": "",
+      "short": "Okno boczne koordynatora Operatora: nadzoruje proces pracy agenta głównego (zakres, procedurę, decyzje Operatora), prowadzi rejestr ustaleń sesji i przy naruszeniu koryguje, zatrzymuje albo cofa agenta bądź eskaluje sprawę do Operatora. Każde polecenie wymaga roli Operatora; agent główny nie może go wywołać ani czytać jego stanu. Wynik pracy ocenia SubverAssist.",
       "program": "sub-assist",
       "path": "tools/SubcorAssist",
       "side_effects": "write",
@@ -40,7 +40,7 @@
     },
     {
       "name": "SubpromAssist",
-      "short": "",
+      "short": "Okno boczne asystenta promptu Operatora: redaguje treść Operatora w propozycję promptu zadaniowego, a po zatwierdzeniu wysyła ją do kolejki PromptQuery albo od razu do agenta głównego. Każde polecenie wymaga roli Operatora; agent główny nie może go wywołać i otrzymuje wyłącznie zatwierdzoną treść jako wiadomość Operatora.",
       "program": "sub-assist",
       "path": "tools/SubpromAssist",
       "side_effects": "write",
@@ -62,7 +62,7 @@
     },
     {
       "name": "SubverAssist",
-      "short": "",
+      "short": "Okno boczne weryfikatora Operatora: po zakończonej turze agenta głównego ocenia wynik, czyli pokrycie twierdzeń dowodami, testy i zgodność raportu końcowego ze stanem faktycznym, zapisuje kartę dowodową tury i przy rozbieżności interweniuje. Każde polecenie wymaga roli Operatora; agent główny nie może go wywołać ani czytać jego stanu. Proces pracy nadzoruje SubcorAssist.",
       "program": "sub-assist",
       "path": "tools/SubverAssist",
       "side_effects": "write",
@@ -95,19 +95,19 @@
       "name": "subcor-assist",
       "tool": "SubcorAssist",
       "path": "tools/SubcorAssist/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Okno boczne asystenta koordynatora Operatora: nadzór nad procesem pracy agenta głównego (zakres, procedura, decyzje Operatora, kolejność kroków), rejestr ustaleń sesji z regułami, interwencje (zatrzymanie, cofnięcie, korekta, eskalacja), przełączniki trybu, samodzielności i sposobu uruchamiania ocen. Używaj, gdy Operator mówi „pilnuj, żeby nie wychodził poza zakres”, „zapisz to ustalenie”, „zatrzymaj agenta i każ mu wrócić do zadania”, „przełącz koordynatora na zgodę”, „pokaż interwencje”, „co obowiązuje w tej sesji”."
     },
     {
       "name": "subprom-assist",
       "tool": "SubpromAssist",
       "path": "tools/SubpromAssist/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Okno boczne asystenta promptu Operatora: wierna redakcja treści Operatora w propozycję promptu zadaniowego, pytania asystenta, wersje propozycji oraz zatwierdzenie z wysyłką do kolejki albo od razu do agenta głównego. Używaj, gdy Operator mówi „zredaguj mi z tego prompt”, „popraw propozycję”, „zatwierdź i wyślij do kolejki”, „wyślij od razu do agenta”, „odrzuć propozycję”, oraz przy budowie okna bocznego i obsłudze jego przycisków."
     },
     {
       "name": "subver-assist",
       "tool": "SubverAssist",
       "path": "tools/SubverAssist/SKILL.md",
-      "description": "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+      "description": "Okno boczne asystenta weryfikatora Operatora: ocena wyniku zakończonej tury agenta głównego (dowody twierdzeń, uruchomienia testów, zgodność raportu końcowego ze stanem faktycznym), karta dowodowa tury, wykaz werdyktów, żądanie ponownej weryfikacji, interwencje i przełączniki trybu. Używaj, gdy Operator mówi „sprawdź, czy testy naprawdę przeszły”, „pokaż kartę dowodową tury”, „każ mu zweryfikować wynik jeszcze raz”, „pokaż werdykty”, „przełącz weryfikatora na ocenę okresową”."
     }
   ],
   "variables": [

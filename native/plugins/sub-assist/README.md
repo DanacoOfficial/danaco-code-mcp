@@ -1,6 +1,6 @@
 # Plugin sub-assist — Asystenci boczni
 
-Asystenci Operatora w oknach bocznych: redakcja promptów, koordynator i weryfikator.
+Trzy okna boczne asystentów Operatora: asystent promptu redaguje treść Operatora w prompt i wysyła go po zatwierdzeniu, koordynator nadzoruje proces pracy agenta głównego, a weryfikator ocenia jej wynik. Wszystkie polecenia wymagają roli Operatora; agent główny nie steruje asystentami i nie czyta ich stanu.
 
 | | |
 |---|---|
@@ -14,9 +14,9 @@ Asystenci Operatora w oknach bocznych: redakcja promptów, koordynator i weryfik
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `SubcorAssist` | `sub-assist` | `status`, `open`, `close`, `mode`, `trigger`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events`, `process`, `review` | — |
-| `SubpromAssist` | `sub-assist` | `status`, `open`, `close`, `compose`, `revise`, `edit`, `approve`, `reject`, `answer`, `list`, `show`, `events` | — |
-| `SubverAssist` | `sub-assist` | `status`, `open`, `close`, `mode`, `trigger`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events`, `verdicts`, `evidence`, `recheck` | — |
+| `SubcorAssist` | `sub-assist` | `status`, `open`, `close`, `mode`, `trigger`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events`, `process`, `review` | Okno boczne koordynatora Operatora: nadzoruje proces pracy agenta głównego (zakres, procedurę, decyzje Operatora), prowadzi rejestr ustaleń sesji i przy naruszeniu koryguje, zatrzymuje albo cofa agenta bądź eskaluje sprawę do Operatora. Każde polecenie wymaga roli Operatora; agent główny nie może go wywołać ani czytać jego stanu. Wynik pracy ocenia SubverAssist. |
+| `SubpromAssist` | `sub-assist` | `status`, `open`, `close`, `compose`, `revise`, `edit`, `approve`, `reject`, `answer`, `list`, `show`, `events` | Okno boczne asystenta promptu Operatora: redaguje treść Operatora w propozycję promptu zadaniowego, a po zatwierdzeniu wysyła ją do kolejki PromptQuery albo od razu do agenta głównego. Każde polecenie wymaga roli Operatora; agent główny nie może go wywołać i otrzymuje wyłącznie zatwierdzoną treść jako wiadomość Operatora. |
+| `SubverAssist` | `sub-assist` | `status`, `open`, `close`, `mode`, `trigger`, `assess`, `tell`, `approve`, `dismiss`, `interventions`, `ledger`, `ledger_add`, `ledger_edit`, `ledger_confirm`, `ledger_revoke`, `events`, `verdicts`, `evidence`, `recheck` | Okno boczne weryfikatora Operatora: po zakończonej turze agenta głównego ocenia wynik, czyli pokrycie twierdzeń dowodami, testy i zgodność raportu końcowego ze stanem faktycznym, zapisuje kartę dowodową tury i przy rozbieżności interweniuje. Każde polecenie wymaga roli Operatora; agent główny nie może go wywołać ani czytać jego stanu. Proces pracy nadzoruje SubcorAssist. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

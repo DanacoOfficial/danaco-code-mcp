@@ -1,7 +1,7 @@
 {
   "name": "PromptQuery",
   "plugin": "prompt-query",
-  "short": "",
+  "short": "Kolejka wiadomości Operatora: po każdej turze agenta zakończonej raportem końcowym wydaje mu jedną pozycję jako kolejną wiadomość Operatora. Agent może wyłącznie odczytać liczbę pozycji oczekujących i stan wydawania; dodawanie, podgląd, zmiana kolejności i usuwanie są zastrzeżone dla Operatora. Własne zadania agent prowadzi w TaskCreate i TaskList.",
   "program": {
     "key": "prompt-query",
     "directory": "prompt-query"
@@ -106,5 +106,9 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "SubpromAssist",
+    "SubcorAssist",
+    "TaskCreate"
+  ]
 }

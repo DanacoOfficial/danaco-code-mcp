@@ -1,7 +1,7 @@
 {
   "name": "SubcorAssist",
   "plugin": "sub-assist",
-  "short": "",
+  "short": "Okno boczne koordynatora Operatora: nadzoruje proces pracy agenta głównego (zakres, procedurę, decyzje Operatora), prowadzi rejestr ustaleń sesji i przy naruszeniu koryguje, zatrzymuje albo cofa agenta bądź eskaluje sprawę do Operatora. Każde polecenie wymaga roli Operatora; agent główny nie może go wywołać ani czytać jego stanu. Wynik pracy ocenia SubverAssist.",
   "program": {
     "key": "sub-assist",
     "directory": "sub-assist"
@@ -118,5 +118,11 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "SubverAssist",
+    "SubpromAssist",
+    "PromptQuery",
+    "Undo",
+    "GitCheckpoint"
+  ]
 }
