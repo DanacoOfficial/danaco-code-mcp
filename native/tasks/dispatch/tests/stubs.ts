@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import type { AgentRequest, AgentSnapshot, AgentsPort, TaskCard, TaskChange, TasksPort } from "../ports.ts";
+import type { AgentRequest, AgentSnapshot, AgentsPort, TaskCard, TaskChange, TaskUpdate, TasksPort } from "../ports.ts";
 
 type Reply = Partial<AgentSnapshot> | null;
 
@@ -76,6 +76,8 @@ interface StubCard extends TaskCard {
 class TasksStub implements TasksPort {
   readonly cards = new Map<string, StubCard>();
   readonly changes: Array<{ id: string; change: TaskChange }> = [];
+  /** Tekst błędu dla zmiany, którą lista ma odrzucić; `null` przyjmuje zmianę. */
+  refuse: (change: TaskUpdate) => string | null = () => null;
 
   add(id: string, patch: Partial<StubCard> = {}): void {
     this.cards.set(id, { id, subject: "zadanie " + id, description: "", status: "pending", priority: "normal", tags: [], owner: "", done_when: "", write_scope: ["/srv/t" + id], budget_usd: 0, blocked_by: [], ...patch });
@@ -90,9 +92,12 @@ class TasksStub implements TasksPort {
     return found === undefined ? undefined : { ...found };
   }
 
-  update(id: string, change: TaskChange): void {
+  update(update: TaskUpdate): void {
+    const { taskId: id, ...change } = update;
     const card = this.cards.get(id);
     if (card === undefined) throw new Error("brak zadania " + id);
+    const refusal = this.refuse(update);
+    if (refusal !== null) throw new Error(refusal);
     this.changes.push({ id, change });
     if (change.status !== undefined) card.status = change.status;
     if (change.owner !== undefined) card.owner = change.owner;
