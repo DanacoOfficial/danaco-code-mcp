@@ -19,7 +19,7 @@ const REFERENCE_SCAN_MAX = 5000;
 
 function summaryLine(label: string, count: number, analysis: string, bench: Workbench, root: string, extra = ""): string {
   const notes = bench.notes.length === 0 ? "" : "; " + bench.notes.join("; ");
-  return label + ": " + String(count) + extra + " (" + analysis + notes + ") w " + root;
+  return label + ": " + String(count) + extra + " (" + analysis + notes + ")" + bench.inPlace(root);
 }
 
 function symbolPosition(symbol: CodeSymbol): Position {
@@ -40,7 +40,8 @@ function positionsReport(label: string, positions: readonly Position[], analysis
 async function serverPositions(bench: Workbench, target: Target, method: string, extra: Record<string, unknown> = {}): Promise<{ positions: Position[]; server: string } | null> {
   return bench.withServer(target.language, target.root, async (client) => {
     bench.open(client, target.path);
-    const raw = await client.request(method, { ...lspPosition(target), ...extra }, bench.remainingMs());
+    if (method === "textDocument/references") await bench.openCandidates(client, target);
+    const raw = await bench.ask(client, method, { ...lspPosition(target), ...extra });
     return { positions: bench.positions(raw), server: client.name };
   });
 }
@@ -162,6 +163,17 @@ function firstSentence(text: string): string {
   return clip(end === null ? flat : flat.slice(0, end.index + 1), 200);
 }
 
+/** Sygnatura z bloku kodu w jednym wierszu: parametry zapisane w kolejnych wierszach są łączone bez odstępu przy nawiasie i bez przecinka końcowego. */
+function flatSignature(block: string): string {
+  let flat = "";
+  for (const line of block.trim().split("\n").map((item) => item.trim()).filter((item) => item !== "").slice(0, 12)) {
+    const closing = /^[)\]}]/.test(line);
+    if (closing && flat.endsWith(",")) flat = flat.slice(0, -1);
+    flat += (flat === "" || closing || /[([{]$/.test(flat) ? "" : " ") + line;
+  }
+  return flat;
+}
+
 /** Skraca treść hover do sygnatury (pierwszy blok kodu) i pierwszego zdania dokumentacji. */
 function shortenHover(text: string): { signature: string; doc: string } {
   const block = /```[^\n]*\n([\s\S]*?)```/.exec(text);
@@ -170,7 +182,7 @@ function shortenHover(text: string): { signature: string; doc: string } {
     return { signature: clip((lines[0] ?? "").trim(), 240), doc: firstSentence(lines.slice(1).join(" ")) };
   }
   const prose = text.replace(/```[\s\S]*?```/g, " ").replace(/^[\s\-*_]+$/gm, " ");
-  return { signature: clip((block[1] ?? "").trim().split("\n").slice(0, 3).map((line) => line.trim()).join(" "), 240), doc: firstSentence(prose) };
+  return { signature: clip(flatSignature(block[1] ?? ""), 240), doc: firstSentence(prose) };
 }
 
 const COMMENT_PREFIX = /^\s*(?:\/\/+|\/\*+|\*+\/?|#+|"""|''')\s?/;
@@ -188,7 +200,7 @@ function localDoc(bench: Workbench, symbol: CodeSymbol): string {
 async function hover(bench: Workbench, target: Target, verbose: boolean): Promise<Report> {
   const served = await bench.withServer(target.language, target.root, async (client) => {
     bench.open(client, target.path);
-    const raw = (await client.request("textDocument/hover", lspPosition(target), bench.remainingMs())) as { contents?: unknown } | null;
+    const raw = (await bench.ask(client, "textDocument/hover", lspPosition(target))) as { contents?: unknown } | null;
     return { text: hoverText(raw?.contents).trim(), server: client.name };
   });
   if (served !== null && served.text !== "") {
@@ -215,16 +227,23 @@ interface RawSymbol {
   children?: RawSymbol[];
 }
 
+/** Symbol narzędzia z pozycji odpowiedzi serwera; `null` dla pozycji niepełnej albo z pliku chronionego. */
+function toSymbol(bench: Workbench, item: RawSymbol, fallbackPath: string, container: string): CodeSymbol | null {
+  const range = item.selectionRange ?? item.location?.range ?? item.range;
+  const uri = item.location?.uri;
+  const path = uri?.startsWith("file:") === true ? fileURLToPath(uri) : fallbackPath;
+  if (typeof item.name !== "string" || range === undefined || path === "" || bench.context.guard.isProtected(path)) return null;
+  const whole = item.range ?? range;
+  return { name: item.name, kind: LSP_KINDS[item.kind ?? 0] ?? "variable", path, line: range.start.line + 1, column: range.start.character + 1, end_line: whole.end.line + 1, container: item.containerName ?? container, signature: item.detail ?? "", exported: true };
+}
+
 /** Spłaszcza odpowiedź serwera (`DocumentSymbol` z zagnieżdżeniem albo `SymbolInformation`) do symboli narzędzia. */
 function flattenSymbols(bench: Workbench, raw: readonly RawSymbol[], fallbackPath: string, container: string, into: CodeSymbol[]): CodeSymbol[] {
   for (const item of raw) {
-    const range = item.selectionRange ?? item.location?.range ?? item.range;
-    const uri = item.location?.uri;
-    const path = uri !== undefined && uri.startsWith("file:") ? fileURLToPath(uri) : fallbackPath;
-    if (typeof item.name !== "string" || range === undefined || path === "" || bench.context.guard.isProtected(path)) continue;
-    const owner = item.containerName ?? container;
-    into.push({ name: item.name, kind: LSP_KINDS[item.kind ?? 0] ?? "variable", path, line: range.start.line + 1, column: range.start.character + 1, end_line: (item.range ?? range).end.line + 1, container: owner, signature: item.detail ?? "", exported: true });
-    if (item.children !== undefined) flattenSymbols(bench, item.children, path, owner === "" ? item.name : owner + "." + item.name, into);
+    const symbol = toSymbol(bench, item, fallbackPath, container);
+    if (symbol === null) continue;
+    into.push(symbol);
+    if (item.children !== undefined) flattenSymbols(bench, item.children, symbol.path, symbol.container === "" ? symbol.name : symbol.container + "." + symbol.name, into);
   }
   return into;
 }
@@ -236,7 +255,7 @@ function qualified(symbol: CodeSymbol): string {
 async function documentSymbols(bench: Workbench, path: string, language: string, root: string, limit: number): Promise<Report> {
   const served = await bench.withServer(language, root, async (client) => {
     bench.open(client, path);
-    const raw = (await client.request("textDocument/documentSymbol", { textDocument: { uri: fileUri(path) } }, bench.remainingMs())) as RawSymbol[] | null;
+    const raw = (await bench.ask(client, "textDocument/documentSymbol", { textDocument: { uri: fileUri(path) } })) as RawSymbol[] | null;
     return { symbols: flattenSymbols(bench, raw ?? [], path, "", []), server: client.name };
   });
   const symbols = served === null || served.symbols.length === 0 ? bench.symbols(path) : served.symbols;
@@ -257,7 +276,7 @@ function symbolLine(symbol: CodeSymbol, root: string): string {
 
 async function workspaceSymbols(bench: Workbench, query: string, language: string | null, root: string, limit: number): Promise<Report> {
   const served = language === null ? null : await bench.withServer(language, root, async (client) => {
-    const raw = (await client.request("workspace/symbol", { query }, bench.remainingMs())) as RawSymbol[] | null;
+    const raw = (await bench.ask(client, "workspace/symbol", { query })) as RawSymbol[] | null;
     return { symbols: flattenSymbols(bench, raw ?? [], "", "", []), server: client.name };
   });
   let symbols = served?.symbols ?? [];

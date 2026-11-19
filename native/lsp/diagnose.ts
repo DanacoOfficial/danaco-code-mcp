@@ -52,7 +52,7 @@ async function fileDiagnostics(bench: Workbench, path: string, text?: string, ro
   const language = languageFor(path);
   const served = language === null ? null : await bench.withServer(language, root ?? projectRoot(path), async (client) => {
     bench.open(client, path, content);
-    const raw = await client.diagnostics(path, bench.remainingMs());
+    const raw = await client.diagnostics(path, bench.remainingMs(), bench.context.signal);
     if (raw === null) throw new ToolError("lsp_timeout", "brak diagnostyki w limicie czasu");
     return { raw, server: client.name };
   });
@@ -109,7 +109,7 @@ async function diagnostics(bench: Workbench, paths: readonly string[], minimum: 
     return displayPath(file.path, root) + " " + allowed.filter((severity) => own[severity] > 0).map((severity) => SEVERITY_MARKS[severity] + String(own[severity])).join(" ");
   });
   return {
-    summary: "diagnostyka: " + (items.length === 0 ? "brak problemów" : split) + " w " + String(perFile.length) + " plikach (" + analysis + notes + ") w " + root,
+    summary: "diagnostyka: " + (items.length === 0 ? "brak problemów" : split) + " w " + String(perFile.length) + " plikach (" + analysis + notes + ")" + bench.inPlace(root),
     body: [...shown.map((item) => SEVERITY_MARKS[item.severity] + " " + displayPath(item.path, root) + ":" + String(item.line) + ":" + String(item.column) + " " + clip(item.message, 200) + (item.code === "" ? "" : " [" + item.code + "]")), ...more],
     brief,
     data: { analysis, root, count: items.length, counts, files: perFile.map((file) => ({ path: file.path, analysis: file.analysis, count: file.items.length })), items: shown },

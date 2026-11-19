@@ -1,7 +1,7 @@
 // (c) 2026 Danaco Official. All rights reserved.
 // Danaco Code
 // Version: 1.1.0
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import type { EnvSource } from "../core/index.ts";
 import type { LspSettings } from "./settings.ts";
@@ -77,6 +77,31 @@ function findServer(language: string, settings: LspSettings, which: Which): stri
   return null;
 }
 
+const TSSERVER_LIBRARY = "node_modules/typescript/lib/tsserver.js";
+
+function hasOwnTypescript(root: string): boolean {
+  let current = root;
+  for (;;) {
+    if (existsSync(join(current, TSSERVER_LIBRARY))) return true;
+    const parent = dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
+
+/** Opcje inicjalizacji domyślne: `typescript-language-server` w projekcie bez zależności `typescript` dostaje bibliotekę `tsserver` hosta. */
+function defaultInitOptions(server: string, root: string, which: Which): unknown {
+  if (server !== "typescript-language-server" || hasOwnTypescript(root)) return undefined;
+  const found = which("tsserver");
+  if (found === null) return undefined;
+  try {
+    const library = join(dirname(dirname(realpathSync(found))), "lib", "tsserver.js");
+    return existsSync(library) ? { tsserver: { path: library } } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function isDirectory(path: string): boolean {
   try {
     return statSync(path).isDirectory();
@@ -97,5 +122,5 @@ function projectRoot(target: string): string {
   }
 }
 
-export { LANGUAGES, LANGUAGE_NAMES, EXTENSIONS, languageFor, languageId, isTestPath, whichIn, findServer, isDirectory, projectRoot };
+export { LANGUAGES, LANGUAGE_NAMES, EXTENSIONS, languageFor, languageId, isTestPath, whichIn, findServer, defaultInitOptions, isDirectory, projectRoot };
 export type { Which };

@@ -191,16 +191,26 @@ function recentByMtime(root: string, files: readonly string[], since: number): {
   return recent.sort((left, right) => right.at - left.at).map((item) => ({ path: item.path, changes: 1 }));
 }
 
-/** Ogniska zmian: pliki najczęściej zmieniane w historii git z ostatnich dni oraz zmiany niezatwierdzone; bez repozytorium pliki ostatnio modyfikowane. */
+/** Pliki blokad zależności i pliki wytwarzane: zmieniają się często, ale nie są miejscem pracy nad kodem. */
+const CHURN_NOISE = /(?:^|\/)(?:package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|Cargo\.lock|go\.sum|poetry\.lock|uv\.lock|Pipfile\.lock|composer\.lock|Gemfile\.lock|flake\.lock)$|\.(?:min\.js|min\.css|map|snap)$/;
+
+/** Zmiany niezatwierdzone repozytorium pod korzeniem, bez ścieżek chronionych; `null` poza repozytorium git. */
+async function findUncommitted(context: ToolContext, root: string): Promise<string[] | null> {
+  const status = await git(context, root, ["status", "--porcelain", "--", "."]);
+  if (status === null) return null;
+  const prefix = ((await git(context, root, ["rev-parse", "--show-prefix"])) ?? "").trim();
+  const paths = status.split("\n").filter((line) => line.length > 3).map((line) => line.slice(3).replace(/^.* -> /, "")).map((path) => (path.startsWith(prefix) ? path.slice(prefix.length) : path));
+  return paths.filter((path) => !context.guard.isProtected(join(root, path)));
+}
+
+/** Ogniska zmian: pliki najczęściej zmieniane w historii git z ostatnich dni (bez plików blokad i wytwarzanych) oraz zmiany niezatwierdzone; bez repozytorium pliki ostatnio modyfikowane. */
 async function findHotspots(context: ToolContext, root: string, files: readonly string[], days: number, keep: number): Promise<ProfileHotspots> {
   const log = await git(context, root, ["log", "--since=" + String(days) + ".days", "--no-merges", "--name-only", "--format=", "-n", "3000", "--", "."]);
   if (log === null) return { origin: "mtime", days, items: recentByMtime(root, files, context.clock.now() - days * DAY_MS).slice(0, keep), uncommitted: [] };
   const prefix = ((await git(context, root, ["rev-parse", "--show-prefix"])) ?? "").trim();
-  const known = new Set(files.map((path) => prefix + path));
+  const known = new Set(files.filter((path) => !CHURN_NOISE.test(path)).map((path) => prefix + path));
   const items = countChanges(log, known).slice(0, keep).map((item) => ({ path: item.path.slice(prefix.length), changes: item.changes }));
-  const status = (await git(context, root, ["status", "--porcelain", "--", "."])) ?? "";
-  const uncommitted = status.split("\n").filter((line) => line.length > 3).map((line) => line.slice(3).replace(/^.* -> /, "")).map((path) => (path.startsWith(prefix) ? path.slice(prefix.length) : path));
-  return { origin: "git", days, items, uncommitted: uncommitted.filter((path) => !context.guard.isProtected(join(root, path))) };
+  return { origin: "git", days, items, uncommitted: (await findUncommitted(context, root)) ?? [] };
 }
 
 /** Skrócony identyfikator bieżącej rewizji albo `null` poza repozytorium git. */
@@ -209,5 +219,5 @@ async function headOf(context: ToolContext, root: string): Promise<string | null
   return head === null ? null : head.trim();
 }
 
-export { listFiles, languageShares, findModules, findInstructions, findHotspots, headOf };
+export { listFiles, languageShares, findModules, findInstructions, findHotspots, findUncommitted, headOf };
 export type { FileListing, LanguageShare, ProfileModule, ProfileInstruction, ProfileHotspots };

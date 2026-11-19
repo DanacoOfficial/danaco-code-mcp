@@ -2,21 +2,32 @@
 // Danaco Code
 // Version: 1.1.0
 import { expect, test } from "bun:test";
-import { rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ToolError, checkHeaders, checkLicenses, discoverTools, systemClock, toolProblems } from "../../core/index.ts";
+import { ToolError, checkHeaders, checkLicenses, defineTool, discoverTools, systemClock, toolProblems } from "../../core/index.ts";
+import type { ServiceProcesses } from "../../core/index.ts";
 import { ManualClock, createHarness, temporarySession } from "../../core/testing.ts";
 import { LspClient } from "../client.ts";
 import { createLsp, tools } from "../index.ts";
-import { findServer, isTestPath, languageFor, languageId, projectRoot } from "../languages.ts";
+import { defaultInitOptions, findServer, isTestPath, languageFor, languageId, projectRoot } from "../languages.ts";
 import { shortenHover } from "../navigate.ts";
 import { ServerPool } from "../pool.ts";
-import { MessageDecoder, encodeMessage, processLauncher } from "../protocol.ts";
+import { MessageDecoder, encodeMessage, processLauncher, serviceName } from "../protocol.ts";
 import { readLspSettings } from "../settings.ts";
 import { fileSymbols, nameMatcher, nameWords, normalizeKind } from "../symbols.ts";
 import { MockServer, sampleProject } from "./mock-server.ts";
 
-const REQUEST = { argv: ["/mock/pyright-langserver", "--stdio"], root: "/projekt", env: {}, idleMs: 1000, maxServers: 2, initializeMs: 5000 };
+/** Procesy usługowe dla serwera w pamięci: launcher próbny ich nie używa, więc każde użycie jest błędem testu. */
+const NO_PROCESSES: ServiceProcesses = {
+  start: () => {
+    throw new Error("serwer w pamięci nie uruchamia procesów");
+  },
+  get: () => undefined,
+  list: () => [],
+  stop: () => false,
+};
+const HOST = { processes: NO_PROCESSES, idleMs: 1000 };
+const REQUEST = { argv: ["/mock/pyright-langserver", "--stdio"], root: "/projekt", env: {}, processes: NO_PROCESSES, idleMs: 1000, maxServers: 2, initializeMs: 5000 };
 
 function settle(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
@@ -107,6 +118,35 @@ test("skracanie hover bez bloku kodu i z pustą treścią", () => {
   expect(shortenHover("```ts\nfunction a(): void\n```")).toEqual({ signature: "function a(): void", doc: "" });
 });
 
+test("skracanie hover łączy sygnaturę zapisaną w wielu wierszach", () => {
+  const pyright = "```python\n(function) def area(\n    width: int,\n    height: int\n) -> int\n```\n---\nLiczy pole prostokąta. Drugie zdanie.";
+  expect(shortenHover(pyright)).toEqual({ signature: "(function) def area(width: int, height: int) -> int", doc: "Liczy pole prostokąta." });
+  expect(shortenHover("```ts\nfunction f(\n  a: number,\n): { x: number }\n```").signature).toBe("function f(a: number): { x: number }");
+});
+
+test("opcje inicjalizacji domyślne wskazują bibliotekę tsserver hosta tylko projektowi bez własnej zależności typescript", () => {
+  const host = temporarySession("danaco-native-lsp-tsserver-");
+  const project = temporarySession("danaco-native-lsp-tsproject-");
+  try {
+    mkdirSync(join(host, "typescript", "bin"), { recursive: true });
+    mkdirSync(join(host, "typescript", "lib"), { recursive: true });
+    writeFileSync(join(host, "typescript", "bin", "tsserver"), "");
+    const which = (command: string): string | null => (command === "tsserver" ? join(host, "typescript", "bin", "tsserver") : null);
+    expect(defaultInitOptions("typescript-language-server", project, which)).toBeUndefined();
+    writeFileSync(join(host, "typescript", "lib", "tsserver.js"), "");
+    expect(defaultInitOptions("typescript-language-server", project, which)).toEqual({ tsserver: { path: join(realpathSync(host), "typescript", "lib", "tsserver.js") } });
+    expect(defaultInitOptions("typescript-language-server", project, () => null)).toBeUndefined();
+    expect(defaultInitOptions("pyright-langserver", project, which)).toBeUndefined();
+    mkdirSync(join(project, "node_modules", "typescript", "lib"), { recursive: true });
+    writeFileSync(join(project, "node_modules", "typescript", "lib", "tsserver.js"), "");
+    mkdirSync(join(project, "packages", "app"), { recursive: true });
+    expect(defaultInitOptions("typescript-language-server", join(project, "packages", "app"), which)).toBeUndefined();
+  } finally {
+    rmSync(host, { recursive: true, force: true });
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
 test("pula dzieli uruchomienie, wygasza serwer po bezczynności i zamyka nadmiarowe", async () => {
   const server = new MockServer();
   const clock = new ManualClock();
@@ -166,7 +206,7 @@ test("pula przekazuje opcje inicjalizacji i nie ponawia nieudanego uruchomienia 
 test("klient ignoruje błędne ramki, zgłasza postęp i odrzuca żądania po zakończeniu serwera", async () => {
   const server = new MockServer();
   const clock = new ManualClock();
-  const client = new LspClient(server.launcher([], "/", {}), clock, "mock");
+  const client = new LspClient(server.launcher([], "/", {}, HOST), clock, "mock");
   const notes: string[] = [];
   client.onProgress = (note) => notes.push(note);
   await client.initialize("/projekt", 1000);
@@ -202,20 +242,77 @@ test("klient ignoruje błędne ramki, zgłasza postęp i odrzuca żądania po za
   client.notify("x/ignored", {});
 });
 
-test("serwer języka działa jako rzeczywisty proces potomny", async () => {
-  const code =
-    'let b=Buffer.alloc(0);process.stdin.on("data",c=>{b=Buffer.concat([b,c]);for(;;){const i=b.indexOf("\\r\\n\\r\\n");if(i<0)return;const n=Number(/Content-Length: (\\d+)/.exec(b.subarray(0,i).toString())[1]);if(b.length<i+4+n)return;const m=JSON.parse(b.subarray(i+4,i+4+n).toString());b=b.subarray(i+4+n);if(m.method==="exit")process.exit(0);if(m.id!==undefined){const s=JSON.stringify({jsonrpc:"2.0",id:m.id,result:m.method==="initialize"?{capabilities:{hoverProvider:true}}:{echo:m.method}});process.stdout.write("Content-Length: "+Buffer.byteLength(s)+"\\r\\n\\r\\n"+s);}}});';
+const SERVER_CODE =
+  'let b=Buffer.alloc(0);process.stdin.on("data",c=>{b=Buffer.concat([b,c]);for(;;){const i=b.indexOf("\\r\\n\\r\\n");if(i<0)return;const n=Number(/Content-Length: (\\d+)/.exec(b.subarray(0,i).toString())[1]);if(b.length<i+4+n)return;const m=JSON.parse(b.subarray(i+4,i+4+n).toString());b=b.subarray(i+4+n);if(m.method==="exit")process.exit(0);if(m.id!==undefined){const s=JSON.stringify({jsonrpc:"2.0",id:m.id,result:m.method==="initialize"?{capabilities:{hoverProvider:true}}:{echo:m.method}});process.stdout.write("Content-Length: "+Buffer.byteLength(s)+"\\r\\n\\r\\n"+s);}}});';
+
+/** Zwraca procesy usługowe rdzenia z kontekstu rzeczywistego wywołania narzędzia. */
+async function coreProcesses(harness: ReturnType<typeof createHarness>): Promise<ServiceProcesses> {
+  const receipt = harness.executor.submit("CodeProbe", {});
+  const event = await harness.channel.result(receipt.id ?? "");
+  return (event.data as { processes: ServiceProcesses }).processes;
+}
+
+const probe = defineTool<Record<string, never>>({
+  name: "CodeProbe",
+  description: "Zwraca procesy usługowe rdzenia do testu.",
+  sideEffects: "read",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  run: async (_input, context) => ({ text: "ok", data: { processes: context.processes } }),
+});
+
+test("serwer języka działa jako proces usługowy rdzenia i kończy się z wykonawcą", async () => {
   const directory = temporarySession("danaco-native-lsp-process-");
-  const transport = processLauncher([process.execPath, "-e", code], directory, { PATH: process.env["PATH"] ?? "" });
-  const exited = new Promise<void>((resolve) => transport.onExit(resolve));
+  const harness = createHarness([probe], { program: "lsp" });
+  const processes = await coreProcesses(harness);
+  const host = { processes, idleMs: 60_000 };
+  const transport = processLauncher([process.execPath, "-e", SERVER_CODE], directory, {}, host);
+  const exited = new Promise<string | undefined>((resolve) => transport.onExit(resolve));
   const client = new LspClient(transport, systemClock, "probe");
   await client.initialize(directory, 10_000);
   expect(transport.pid).toBeGreaterThan(0);
   expect(client.supports("hoverProvider")).toBe(true);
   expect(await client.request("x/echo", {}, 10_000)).toEqual({ echo: "x/echo" });
+  const name = harness.executor.services()[0]?.name ?? "";
+  expect(name).toMatch(/^lsp-[A-Za-z0-9._-]+-[0-9a-f]{8}$/);
+  expect(harness.executor.services()[0]).toMatchObject({ pid: transport.pid, state: "running", tool: "CodeProbe", host: process.pid });
+  expect(harness.executor.services()[0]?.stderrPath.startsWith(join(harness.sessionDir, "native", "services"))).toBe(true);
+  expect(serviceName(processes, process.execPath, directory)).toBe(name + "-2");
+  const second = processLauncher([process.execPath, "-e", SERVER_CODE], directory, {}, host);
+  const secondExit = new Promise<string | undefined>((resolve) => second.onExit(resolve));
+  expect(harness.executor.services().map((item) => item.name)).toEqual([name, name + "-2"]);
   client.close();
-  await exited;
-  transport.write(new Uint8Array([1]));
+  expect(await exited).toBeUndefined();
+  expect(transport.write(new Uint8Array([1]))).toBeUndefined();
+  expect(harness.executor.services()[0]?.state).not.toBe("running");
+  await harness.executor.shutdown();
+  await secondExit;
+  expect(harness.executor.services().every((item) => item.state !== "running")).toBe(true);
+  harness.cleanup();
+  rmSync(directory, { recursive: true, force: true });
+});
+
+test("koniec procesu serwera przekazuje ostatni wiersz wyjścia błędów, a zatrzymanie zadania anuluje żądanie", async () => {
+  const directory = temporarySession("danaco-native-lsp-process-");
+  const harness = createHarness([probe], { program: "lsp" });
+  const host = { processes: await coreProcesses(harness), idleMs: 60_000 };
+  const failing = processLauncher([process.execPath, "-e", 'console.error("pierwszy");console.error("Could not find a valid TypeScript installation");process.exit(3)'], directory, {}, host);
+  const broken = new LspClient(failing, systemClock, "tsls");
+  await expect(broken.initialize(directory, 10_000)).rejects.toMatchObject({ code: "lsp_closed", message: "Serwer języka tsls zakończył pracę: Could not find a valid TypeScript installation" });
+  const server = new MockServer();
+  const client = new LspClient(server.launcher([], "/", {}, HOST), new ManualClock(), "mock");
+  await client.initialize("/projekt", 1000);
+  server.mute = true;
+  const stopper = new AbortController();
+  const pending = client.request("x/slow", {}, 60_000, stopper.signal);
+  stopper.abort();
+  await expect(pending).rejects.toMatchObject({ code: "lsp_stopped" });
+  expect(server.received.at(-1)).toMatchObject({ method: "$/cancelRequest", params: { id: 2 } });
+  await expect(client.request("x/late", {}, 60_000, stopper.signal)).rejects.toMatchObject({ code: "lsp_stopped" });
+  server.published = null;
+  client.sync("/projekt/b.py", "python", "x = 1\n");
+  expect(await client.diagnostics("/projekt/b.py", 60_000, stopper.signal)).toBeNull();
+  await harness.executor.shutdown();
+  harness.cleanup();
   rmSync(directory, { recursive: true, force: true });
 });
 
