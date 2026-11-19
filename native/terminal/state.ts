@@ -10,9 +10,9 @@ const VARIABLES_END = "__danaco_unset=";
 /** Człony nazw zmiennych, których rdzeń nie przekazuje procesowi potomnemu. */
 const WITHHELD_FRAGMENTS = ["TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "API_KEY", "APIKEY", "PRIVATE_KEY", "AUTH"];
 
-/** Zmienne bash pomijane w migawce: wewnętrzne, tylko do odczytu albo zależne od procesu. */
+/** Zmienne bash pomijane w migawce: wewnętrzne, tylko do odczytu albo zależne od procesu, w tym znacznik procesów zadania nadawany każdemu wywołaniu osobno. */
 const SKIPPED_VARIABLE =
-  /^(?:BASH.*|EUID|PPID|UID|[S]HELLOPTS|FUNCNAME|GROUPS|HISTCMD|LINENO|RANDOM|SRANDOM|SECONDS|EPOCHREALTIME|EPOCHSECONDS|PIPESTATUS|DIRSTACK|COMP_.*|_|__danaco.*|PWD|OLDPWD|SHLVL|OPTIND|OPTERR|HOSTNAME|HOSTTYPE|MACHTYPE|OSTYPE|IFS|PS1|PS2|PS4|MAILCHECK|HISTFILE|HISTFILESIZE|HISTSIZE|COLUMNS|LINES)$/;
+  /^(?:BASH.*|EUID|PPID|UID|[S]HELLOPTS|FUNCNAME|GROUPS|HISTCMD|LINENO|RANDOM|SRANDOM|SECONDS|EPOCHREALTIME|EPOCHSECONDS|PIPESTATUS|DIRSTACK|COMP_.*|_|__danaco.*|DANACO_TOOLS_CORE_CALL(?:_ID)?|PWD|OLDPWD|SHLVL|OPTIND|OPTERR|HOSTNAME|HOSTTYPE|MACHTYPE|OSTYPE|IFS|PS1|PS2|PS4|MAILCHECK|HISTFILE|HISTFILESIZE|HISTSIZE|COLUMNS|LINES)$/;
 
 const PLAIN_VALUE = /^[A-Za-z0-9_@%+=:,.\/ -]*$/;
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;

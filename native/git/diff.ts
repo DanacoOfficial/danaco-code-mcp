@@ -144,7 +144,7 @@ const gitDiff = defineTool<Input>({
       base: { type: "string", description: "Rewizja wyjściowa. Domyślnie brak." },
       target: { type: "string", description: "Rewizja docelowa (wymaga base). Domyślnie brak." },
       stat: { type: "boolean", description: "Tylko zestawienie zmian zamiast fragmentów. Domyślnie false." },
-      context: { type: "integer", minimum: 0, maximum: 100, description: "Liczba wierszy kontekstu. Domyślnie 3." },
+      context: { type: "integer", minimum: 0, maximum: 200, description: "Liczba wierszy kontekstu. Domyślnie 3." },
       function_context: { type: "boolean", description: "Rozszerza fragmenty do całych funkcji. Domyślnie false." },
       symbol: { type: "string", description: "Nazwa albo ścieżka elementu (funkcja, klasa, klucz); zostają fragmenty w jego granicach wyznaczonych w nowej stronie różnicy (rewizja target, indeks albo plik roboczy), wymaga jednego pliku w paths. Domyślnie brak." },
       word_diff: { type: "boolean", description: "Różnica na poziomie słów ([-stare-]{+nowe+}) dla dokumentów i długich wierszy; suma liczy zmienione segmenty słów. Domyślnie false." },

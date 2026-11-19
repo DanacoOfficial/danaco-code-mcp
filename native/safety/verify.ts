@@ -37,11 +37,12 @@ const CHECK_TIMEOUT_MS = 20_000;
 const PYTHON_CHECK = "import sys\ntry:\n    compile(sys.stdin.read(), '<stdin>', 'exec', 1024)\nexcept SyntaxError as e:\n    print(f'{e.lineno}:{e.offset}: {e.msg}')\n    sys.exit(1)\n";
 /** Tryb izolowany bez modułu site: start interpretera o połowę krótszy, a katalog roboczy nie trafia na ścieżkę importu. */
 const PYTHON_FLAGS = ["-I", "-S"];
+/** Skrypt powłoki trafia do `bash -n` wejściem standardowym: ścieżka `/dev/stdin` nie otwiera się, gdy wejściem procesu jest gniazdo. */
 const EXTERNAL: Readonly<Record<string, readonly string[]>> = {
   ".py": ["python3", ...PYTHON_FLAGS, "-c", PYTHON_CHECK],
   ".pyi": ["python3", ...PYTHON_FLAGS, "-c", PYTHON_CHECK],
-  ".sh": ["bash", "-n", "/dev/stdin"],
-  ".bash": ["bash", "-n", "/dev/stdin"],
+  ".sh": ["bash", "-n"],
+  ".bash": ["bash", "-n"],
   ".go": ["gofmt", "-e"],
   ".rb": ["ruby", "-c"],
   ".php": ["php", "-l"],
@@ -171,7 +172,7 @@ function checkBalance(path: string, text: string): SyntaxProblem[] {
 function parseToolOutput(output: string, checker: string): SyntaxProblem[] {
   const problems: SyntaxProblem[] = [];
   for (const line of output.split("\n")) {
-    const match = /(?:line |:|^)(\d+)(?::(\d+))?:\s*(.+)$/.exec(line.trim());
+    const match = /(?:line |linia |:|^)(\d+)(?::(\d+))?:\s*(.+)$/.exec(line.trim());
     if (match !== null && problems.length < 5) problems.push({ line: Number(match[1]), column: Number(match[2] ?? 1), message: (match[3] as string).trim(), checker });
   }
   return problems;
@@ -197,7 +198,7 @@ async function runExternal(argv: readonly string[], text: string, runner: Comman
     return null;
   }
   if (outcome.exitCode === 0) return [];
-  if (outcome.exitCode === null || outcome.exitCode === 127) return null;
+  if (outcome.exitCode === null || outcome.exitCode === 126 || outcome.exitCode === 127) return null;
   const problems = parseToolOutput(outcome.stderr + "\n" + outcome.stdout, checker);
   return problems.length > 0 ? problems : [{ line: 1, column: 1, message: (outcome.stderr || outcome.stdout).trim().split("\n")[0] ?? "błąd składni", checker }];
 }

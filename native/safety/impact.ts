@@ -29,6 +29,8 @@ interface ImpactRequest {
   intended?: readonly string[];
   /** Czy zmiana zastępuje całą treść pliku: oceniana jest wtedy także utrata treści elementów pozostających z nazwy. */
   whole?: boolean;
+  /** Czy element znikający z wnętrza celu wymaga potwierdzenia: cel zastąpiony treścią bez części swoich elementów zagnieżdżonych. */
+  nested?: boolean;
 }
 
 interface ImpactReport {
@@ -219,6 +221,19 @@ function survivingLoss(request: ImpactRequest, touched: readonly ImpactItem[]): 
 }
 
 /** Analiza wpływu zmiany treści pliku: elementy naruszone, elementy poza celem i elementy wymagające potwierdzenia. */
+/**
+ * Elementy znikające z wnętrza celu, które same celem nie są: zastąpienie klasy, sekcji albo klucza treścią bez części
+ * elementów zagnieżdżonych. Zmiana, która dodaje co najmniej tyle elementów, ile usuwa (zmiana nazwy), nie jest utratą.
+ */
+function droppedInside(shape: Shape, touched: readonly ImpactItem[], target: ReadonlySet<string>, added: number): Set<ImpactItem> {
+  const named = (item: ImpactItem): boolean => {
+    const element = shape.elements[shape.byPath.get(item.path) ?? -1];
+    return target.has(item.path) || (element !== undefined && target.has(element.name));
+  };
+  const dropped = touched.filter((item) => item.effect === "removed" && !named(item) && inTarget(shape, item, target));
+  return new Set(dropped.length > added ? dropped : []);
+}
+
 function analyzeImpact(request: ImpactRequest): ImpactReport {
   const format = structureFormat(request.path);
   if (request.before === request.after) return { structured: format !== null, touched: [], outside: [], unconfirmed: [], added: [], primary: null, blocked: false };
@@ -233,9 +248,11 @@ function analyzeImpact(request: ImpactRequest): ImpactReport {
   const target = new Set(explicit ? (request.target as readonly string[]) : primary === null ? [] : [primary]);
   const loss = lost || request.target?.includes(CONTENT_LOSS) === true ? null : survivingLoss(request, touched);
   if (loss !== null) touched.push(loss);
-  const outside = touched.filter((item) => item === loss || !inTarget(before, item, target));
+  const added = lost ? [] : addedPaths(before, after);
+  const dropped = request.nested === true ? droppedInside(before, touched, target, added.length) : new Set<ImpactItem>();
+  const outside = touched.filter((item) => item === loss || dropped.has(item) || !inTarget(before, item, target));
   const unconfirmed = unconfirmedItems(request.path, outside, request.intended);
-  return { structured: true, touched, outside, unconfirmed, added: lost ? [] : addedPaths(before, after), primary, blocked: unconfirmed.length > 0 };
+  return { structured: true, touched, outside, unconfirmed, added, primary, blocked: unconfirmed.length > 0 };
 }
 
 /** Pliki leżące poza zadeklarowanymi katalogami albo plikami zakresu. */

@@ -148,6 +148,7 @@ function noteParts(done: Finished, extras: Extras): string[] {
   const parts = sessionNote(done, extras);
   if (done.outcome.exitCode === SETUP_FAILED) parts.push("(nie ustawiono katalogu albo limitu zasobów)");
   if (request.clamped.length > 0) parts.push("limit Operatora: " + request.clamped.join(", "));
+  if (done.outcome.lingeredMs !== undefined) parts.push("zadanie trwało do końca procesów odłączonych od polecenia (" + (done.outcome.lingeredMs / 1000).toFixed(1) + "s)");
   if (extras.operation !== null) parts.push("migawka " + extras.operation + " (cofnięcie: Undo)");
   if (extras.unobserved > 0) parts.push("bez migawki: " + extras.unobserved + " plików");
   return parts;
@@ -275,6 +276,7 @@ async function runProcess(launch: Launch, context: ToolContext): Promise<Finishe
       if (parsed.meta !== null) meta = parsed.meta;
       if (parsed.text !== null) accept(stream, parsed.text);
     };
+    spawn.lingering = true;
     outcome = await context.spawn(spawn);
   }
   collector.finish();
@@ -366,9 +368,10 @@ function claimSession(launch: Launch, context: ToolContext): void {
   context.session.write(relative + "/cwd", "");
 }
 
-function scratchRoots(context: ToolContext, request: TerminalRequest): string[] {
+/** Katalogi robocze wyznacza wyłącznie środowisko sesji: wartość `TMPDIR` z parametru `env` wywołania ich nie zmienia. */
+function scratchRoots(context: ToolContext): string[] {
   const configured = context.env["DANACO_TOOLS_TERMINAL_SCRATCH_PATHS"];
-  const roots = configured === undefined ? [request.env["TMPDIR"] ?? context.env["TMPDIR"] ?? "", "/tmp", "/var/tmp"] : configured.split(":");
+  const roots = configured === undefined ? [context.env["TMPDIR"] ?? "", "/tmp", "/var/tmp"] : configured.split(":");
   return roots.filter((root) => root !== "" && isAbsolute(root)).map((root) => resolve(root));
 }
 
@@ -405,7 +408,7 @@ async function executeCommand(dialect: Dialect, input: Input, context: ToolConte
   if (dialect === "powershell") requirePowershell(settings.powershellProgram, context);
   const launch = prepareLaunch(dialect, request, settings, context);
   const cwd = guardedCwd(launch, context);
-  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, ...(request.stdin === undefined ? {} : { stdin: request.stdin }), intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context, request), sessionDir: context.session.dir, paths: context.guard, ...(dialect === "bash" ? { carried: readCarried(launch.stateDir) } : {}) });
+  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, ...(request.stdin === undefined ? {} : { stdin: request.stdin }), intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context), sessionDir: context.session.dir, paths: context.guard, ...(dialect === "bash" ? { carried: readCarried(launch.stateDir) } : {}) });
   if (verdict.alarm !== null) return { text: verdict.alarm, isError: true, data: { state: "BLOCKED", alarm: true } };
   const decision = await context.permission({ tool: context.call.tool, sideEffects: "exec", input, target: request.command });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na uruchomienie polecenia" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));

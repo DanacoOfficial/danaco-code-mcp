@@ -23,6 +23,8 @@ interface FileEdit {
   mode?: number;
   /** Czy zmiana zastępuje całą treść pliku (zapis pełny): analiza wpływu ocenia wtedy utratę treści elementów pozostających z nazwy. */
   whole?: boolean;
+  /** Czy elementy znikające z wnętrza wskazanego celu wymagają potwierdzenia (zapis strukturalny zastępujący cały element). */
+  nested?: boolean;
 }
 
 interface ChangeRequest {
@@ -108,7 +110,7 @@ function prepare(request: ChangeRequest): Prepared[] {
     if (request.expected?.has(edit.path) === true) requireCurrent(edit.path, request.expected.get(edit.path) ?? null);
     const before = currentText(edit.path);
     if (before === null || edit.content === null) return { edit, before, report: null };
-    const impact = { path: edit.path, before, after: edit.content, target: edit.target ?? null, ...(edit.whole === true ? { whole: true } : {}) };
+    const impact = { path: edit.path, before, after: edit.content, target: edit.target ?? null, ...(edit.whole === true ? { whole: true } : {}), ...(edit.nested === true ? { nested: true } : {}) };
     return { edit, before, report: analyzeImpact(request.intended === undefined ? impact : { ...impact, intended: request.intended }) };
   });
 }

@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { spawnSync } from "node:child_process";
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, isAbsolute, join, resolve, sep } from "node:path";
 import { POWER_EXPRESSIONS, ToolError, foldCode, plainCommand, rejectOperatorConsole, rejectWaitingCommand } from "../core/index.ts";
 import type { EnvSource, GuardRules, PathGuard } from "../core/index.ts";
@@ -365,9 +365,19 @@ function overwrittenFiles(request: GuardRequest, directories: Directories): { fi
     for (const path of [...plan.existing, ...plan.directories.filter((entry) => !isDirectory(entry) && existsSync(entry))]) if (!inScratch(path, request)) files.add(path);
     for (const path of [...plan.replaced, ...plan.directories.filter((entry) => !isDirectory(entry) && existsSync(entry))]) if (!inScratch(path, request)) replaced.add(path);
     for (const note of plan.unknown) unknown.add(note);
+    for (const entry of plan.directories) if (isDirectory(entry) && !inScratch(entry, request) && occupied(entry)) unknown.add("zawartość zapisywana do " + shown(entry, request.cwd) + " nieznana przed uruchomieniem");
   }
   for (const path of files) request.paths.check("write", path);
   return { files: [...files], hits: overwriteHits(request, files.size, [...replaced], [...unknown]) };
+}
+
+/** Czy katalog zawiera wpisy inne niż dane repozytorium: rozpakowanie do katalogu pustego niczego nie nadpisuje. */
+function occupied(directory: string): boolean {
+  try {
+    return readdirSync(directory).some((name) => name !== ".git");
+  } catch {
+    return false;
+  }
 }
 
 /** Identyfikatory potwierdzenia: nadpisanie istniejących plików oraz polecenie nadpisujące o celu nieustalonym statycznie. */
@@ -413,7 +423,7 @@ function gitAliases(command: string, directories: Directories): Record<string, s
   const aliases: Record<string, string> = {};
   if (!/\bgit\b/.test(command)) return aliases;
   for (const directory of directories.list) {
-    for (const line of gitOutput(directory, ["config", "--get-regexp", "^alias\\."]).split("\n")) {
+    for (const line of (gitOutput(directory, ["config", "--get-regexp", "^alias\\."]) ?? "").split("\n")) {
       const match = /^alias\.(\S+)\s+([^]*)$/.exec(line);
       if (match !== null && !Object.hasOwn(aliases, match[1] ?? "")) aliases[match[1] ?? ""] = match[2] ?? "";
     }
@@ -421,31 +431,107 @@ function gitAliases(command: string, directories: Directories): Record<string, s
   return aliases;
 }
 
-const DISCARD_FILES_MAX = 2000;
+/** Wynik wykazu plików porzucanych: `failed`, gdy stanu repozytorium nie udało się odczytać. */
+interface Discarded {
+  files: string[];
+  failed: boolean;
+}
 
 /**
  * Pliki, których niezatwierdzone zmiany porzuca polecenie git bez wskazanych celów: zmienione i nieśledzone pliki
- * drzewa roboczego każdego możliwego katalogu bieżącego. Trafiają do migawki cofanej przez Undo.
+ * drzewa roboczego każdego możliwego katalogu bieżącego. Trafiają do migawki cofanej przez Undo; wykaz jest pełny,
+ * a jego rozmiar ponad limit migawki wstrzymuje polecenie alarmem.
  */
-function discarded(hit: CommandHit, directories: Directories): string[] {
+function discarded(hit: CommandHit, directories: Directories): Discarded {
   const blind = hit.effect === "overwrite" && hit.targets.length === 0;
-  if (hit.effect !== "discard" && !blind) return [];
-  const files: string[] = [];
+  if (hit.effect !== "discard" && !blind) return { files: [], failed: false };
+  const files = new Set<string>();
+  let failed = false;
   for (const directory of [...directories.list, ...(hit.roots ?? []).flatMap((root) => directories.list.map((directory) => resolve(directory, root)))]) {
-    const root = gitOutput(directory, ["rev-parse", "--show-toplevel"]).trim();
+    const root = (gitOutput(directory, ["rev-parse", "--show-toplevel"]) ?? "").trim();
     if (root === "") continue;
-    for (const name of gitOutput(root, ["status", "--porcelain", "-z", "--untracked-files=all"]).split("\0")) {
-      const path = name.slice(3);
-      if (name.length > 3 && files.length < DISCARD_FILES_MAX) files.push(join(root, path));
-    }
+    const status = gitOutput(root, ["status", "--porcelain", "-z", "--untracked-files=all"]);
+    if (status === null) failed = true;
+    for (const name of (status ?? "").split("\0")) if (name.length > 3) files.add(join(root, name.slice(3)));
   }
-  return [...new Set(files)];
+  return { files: [...files], failed };
 }
 
-function gitOutput(cwd: string, args: readonly string[]): string {
+const GIT_TIMEOUT_MS = 20_000;
+const GIT_BUFFER_BYTES = 256 * 1024 * 1024;
+
+/** Wyjście polecenia git; `null`, gdy polecenie się nie powiodło, przekroczyło limit czasu albo rozmiaru wyjścia. */
+function gitOutput(cwd: string, args: readonly string[]): string | null {
   if (!isDirectory(cwd)) return "";
-  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 5000, maxBuffer: 8 * 1024 * 1024 });
-  return result.status === 0 && typeof result.stdout === "string" ? result.stdout : "";
+  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: GIT_TIMEOUT_MS, maxBuffer: GIT_BUFFER_BYTES });
+  return result.status === 0 && typeof result.stdout === "string" ? result.stdout : null;
+}
+
+/** Identyfikator potwierdzenia polecenia, którego skutków migawka nie obejmie w całości. */
+const SNAPSHOT_INCOMPLETE = "snapshot-incomplete";
+const OBSERVE_FILES_DEFAULT = 2000;
+const OBSERVE_BYTES_DEFAULT = 64 * 1024 * 1024;
+
+function fileSize(path: string): number {
+  try {
+    const stat = statSync(path);
+    return stat.isFile() ? stat.size : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Alarm przed porzuceniem zmian, których migawka nie obejmie: wykaz dłuższy niż limit liczby plików, treść większa
+ * niż limit rozmiaru albo stan repozytorium nieodczytany. Bez alarmu polecenie zgłaszałoby migawkę, a część pracy
+ * przepadałaby bez śladu.
+ */
+function snapshotGap(dropped: readonly Discarded[], env: EnvSource): string | null {
+  const files = [...new Set(dropped.flatMap((item) => item.files))];
+  const limitFiles = Number(env["DANACO_TOOLS_SAFETY_OBSERVE_MAX_FILES"] ?? OBSERVE_FILES_DEFAULT);
+  const limitBytes = Number(env["DANACO_TOOLS_SAFETY_OBSERVE_MAX_BYTES"] ?? OBSERVE_BYTES_DEFAULT);
+  const reasons: string[] = [];
+  if (dropped.some((item) => item.failed)) reasons.push("stanu repozytorium nie udało się odczytać, więc wykaz porzucanych plików jest nieznany");
+  if (files.length > limitFiles) reasons.push("porzucanych plików " + String(files.length) + ", limit migawki " + String(limitFiles));
+  const bytes = files.length > limitFiles ? 0 : files.reduce((sum, path) => sum + fileSize(path), 0);
+  if (bytes > limitBytes) reasons.push("rozmiar porzucanych plików " + String(bytes) + " B, limit migawki " + String(limitBytes) + " B");
+  if (reasons.length === 0) return null;
+  return [
+    "ALARM: migawka nie obejmie wszystkich porzucanych zmian (" + reasons.join("; ") + ").",
+    "Polecenie nie zostało uruchomione. Zmiany poza migawką przepadną bez możliwości cofnięcia przez Undo.",
+    "Zabezpiecz pracę przed porzuceniem (GitCheckpoint create, git stash albo rewizja) lub zawęź polecenie do wskazanych plików.",
+    "Kontynuacja bez pełnej migawki wymaga dodania do intended: " + JSON.stringify([SNAPSHOT_INCOMPLETE]) + ".",
+  ].join("\n");
+}
+
+const NAMED_TOKEN = /[^\s'"`;|&()<>=,:]+/g;
+const NAMED_FILES_MAX = 40;
+const NAMED_FILE_BYTES = 1024 * 1024;
+const NAMED_TOTAL_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Istniejące pliki wymienione w poleceniu, także w treści skryptu w cudzysłowach: trafiają do migawki bez alarmu,
+ * więc zmianę wykonaną programem nieznanym strażnicy (plik wyjściowy w opcji, zapis z wnętrza programu) cofa Undo.
+ * Pliki duże i chronione są pomijane; migawka pliku niezmienionego nie tworzy operacji.
+ */
+function namedFiles(request: GuardRequest, directories: Directories): string[] {
+  const found = new Set<string>();
+  let seen = 0;
+  let bytes = 0;
+  for (const match of request.command.matchAll(NAMED_TOKEN)) {
+    seen += 1;
+    if (seen > LITERALS_MAX || found.size >= NAMED_FILES_MAX) break;
+    if (match[0].startsWith("-")) continue;
+    for (const directory of directories.list) {
+      const path = resolveTarget(match[0], directory, request.env);
+      if (path === null || found.has(path) || inScratch(path, request) || request.paths.isProtected(path)) continue;
+      const size = existsSync(path) && !isDirectory(path) ? fileSize(path) : -1;
+      if (size < 0 || size > NAMED_FILE_BYTES || bytes + size > NAMED_TOTAL_BYTES) continue;
+      bytes += size;
+      found.add(path);
+    }
+  }
+  return [...found];
 }
 
 /** Ocenia skutki polecenia dla plików: odrzuca masową edycję i usuwanie, wstrzymuje nadpisanie do potwierdzenia. */
@@ -465,7 +551,10 @@ function assessDestructive(request: GuardRequest): GuardVerdict {
   const intended = new Set(request.intended);
   const pending = assessed.filter((item) => !confirmKeys(item.hit).every((key) => intended.has(key)));
   if (pending.length > 0) return { alarm: alarmText(pending.map((item) => item.hit)), observe: [], confirmed: [] };
-  const observe = [...new Set([...assessed.flatMap((item) => item.resolved), ...assessed.flatMap((item) => discarded(item.hit, directories)), ...overwritten.files].filter((path): path is string => path !== null))];
+  const dropped = assessed.map((item) => discarded(item.hit, directories));
+  const gap = intended.has(SNAPSHOT_INCOMPLETE) ? null : snapshotGap(dropped, request.env);
+  if (gap !== null) return { alarm: gap, observe: [], confirmed: [] };
+  const observe = [...new Set([...assessed.flatMap((item) => item.resolved), ...dropped.flatMap((item) => item.files), ...overwritten.files, ...namedFiles(request, directories)].filter((path): path is string => path !== null))];
   return { alarm: null, observe, confirmed: assessed.map((item) => item.hit) };
 }
 
@@ -486,7 +575,7 @@ function pathCandidates(command: string): string[] {
   return [...found];
 }
 
-type PathRequest = Pick<GuardRequest, "command" | "cwd" | "env" | "paths">;
+type PathRequest = Pick<GuardRequest, "command" | "cwd" | "env" | "paths"> & { sessionDir?: string };
 
 /**
  * Przepuszcza przez strażnicę ścieżek chronionych każdą ścieżkę wymienioną w poleceniu: argument, cel
@@ -504,6 +593,7 @@ function checkCommandPaths(given: PathRequest): void {
   checkDeepReads(scope, matcher);
   checkReserved(scope);
   checkComposed(scope);
+  checkDerived(scope);
 }
 
 /** Polecenie dosłowne oraz bez ukośników odwrotnych: łączenie wierszy i znak ucieczki w nazwie (`.e\\⏎v`, `prompt-\\query`) nie ukrywają ścieżki. */
@@ -517,6 +607,35 @@ const HIDDEN_SEARCH = /^(?:--hidden|-\.|-[a-zA-Z]*uu[a-zA-Z]*|--unrestricted|--n
 const FIND_EXEC = /^-(?:exec|execdir|ok|okdir)$/;
 /** Programy wypisujące albo przenoszące treść plików, których nazwy dostają od programu nadrzędnego. */
 const CONTENT_READER = /^(?:cat|tac|head|tail|less|more|nl|grep|egrep|fgrep|zgrep|rg|ag|awk|gawk|sed|cut|sort|uniq|tr|strings|od|xxd|hexdump|base64|base32|paste|diff|tee|cp|bat|jq|yq|python[0-9.]*|node|perl|ruby|php|bash|sh|openssl|rev|column|fold|fmt|iconv|dd)$/;
+
+/** Programy pakujące albo kopiujące drzewo katalogu: treść plików z wnętrza trafia do strumienia albo kopii bez wymieniania nazw. */
+function packsTree(name: string, args: string[]): boolean {
+  if (name === "tar" || name === "bsdtar") return /^-?[a-zA-Z]*[cru]/.test(args[0] ?? "") || has(args, /^(?:-[a-zA-Z]*[cru][a-zA-Z]*|--create|--append|--update)$/);
+  if (name === "zip") return has(args, /^-[a-zA-Z0-9]*r/);
+  if (/^7z[arz]?$/.test(name)) return positional(args)[0] === "a";
+  return name === "rsync" && has(args, /^(?:-[a-zA-Z]*[ar][a-zA-Z]*|--archive|--recursive)$/);
+}
+
+const GIT_GLOBAL_VALUED = /^(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path)$/;
+const INTERPRETER = /^(?:python[0-9.]*|pypy[0-9.]*|node|bun|deno|perl|ruby|php|lua)$/;
+
+/** Polecenie podrzędne programu git po opcjach ogólnych. */
+function gitSubcommand(args: string[]): string {
+  let index = 0;
+  while (index < args.length && (args[index] ?? "").startsWith("-")) index += GIT_GLOBAL_VALUED.test(args[index] ?? "") ? 2 : 1;
+  return args[index] ?? "";
+}
+
+/**
+ * Sposób, w jaki człon czyta treść plików w głąb katalogu bez wymieniania ich nazw: `implicit` — także bez wskazanego
+ * katalogu (`grep -r`, `rg --hidden`, `find -exec cat`, `xargs cat`, `git grep`, kod wbudowany wyliczający katalog),
+ * `named` — tylko we wskazanych katalogach (`tar -c katalog`, `zip -r`, `rsync -a`).
+ */
+function deepReach(name: string, args: string[], code: string): "implicit" | "named" | null {
+  if (readsDeep(name, args) || (name === "git" && gitSubcommand(args) === "grep")) return "implicit";
+  if (INTERPRETER.test(name) && ENUMERATION.test(code)) return "implicit";
+  return packsTree(name, args) ? "named" : null;
+}
 
 /** Czy człon czyta treść plików w głąb katalogu bez wymieniania ich nazw (`grep -r`, `rg --hidden`, `find -exec cat`, `xargs cat`). */
 function readsDeep(name: string, args: string[]): boolean {
@@ -534,11 +653,13 @@ function checkDeepReads(scope: PathScope, matcher: NameMatcher): void {
   const { request, directories } = scope;
   const external = rulesOf(request.paths).external;
   if (matcher.empty && !external) return;
+  const code = foldCode(request.command);
   for (const segment of splitSegments(request.command)) {
     const program = programOf(segment);
-    if (!readsDeep(program.name, program.args)) continue;
+    const reach = deepReach(program.name, program.args, code);
+    if (reach === null) continue;
     const named = program.args.flatMap((arg) => directories.list.map((directory) => looseTarget(arg, directory, request.env) ?? "")).filter((path) => path !== "" && isDirectory(path));
-    for (const directory of named.length > 0 ? named : directories.list) {
+    for (const directory of named.length > 0 || reach === "named" ? named : directories.list) {
       const hit = protectedInTree(directory, request.paths, matcher, external);
       if (hit === null) continue;
       try {
@@ -686,8 +807,13 @@ const SHALLOW_PROGRAM = /^(?:cd|pushd|popd|chdir|ls|dir|stat|test|\[|\[\[|mkdir|
 /** Programy, które bez wskazanej ścieżki pracują na katalogu bieżącym w głąb albo wykonują kod sięgający do niego. */
 const DEEP_PROGRAM = /^(?:find|fd|grep|egrep|fgrep|rg|ag|ack|tar|zip|7z|rsync|cp|scp|xargs|bash|sh|zsh|dash|python[0-9.]*|node|perl|ruby|php|bun|deno|awk|sed|git)$/;
 
+/**
+ * Katalog sesji pochodzi ze środowiska sesji (`sessionDir`), nie ze zmiennej `DANACO_SESSION` polecenia: wartość
+ * nadpisana parametrem `env` albo przypisaniem w poleceniu nie wyłącza ochrony stanu Operatora.
+ */
 function sessionRoots(scope: PathScope): { session: string[]; inner: string[] } {
-  const raw = (scope.request.env["DANACO_SESSION"] ?? "").trim();
+  const given = (scope.request.sessionDir ?? "").trim();
+  const raw = given === "" ? (scope.request.env["DANACO_SESSION"] ?? "").trim() : given;
   if (raw === "") return { session: [], inner: [] };
   const session = [...new Set([resolve(raw), realOrSame(resolve(raw))])];
   return { session, inner: scope.roots.filter((root) => session.some((directory) => root !== directory && isWithin(root, directory))) };
@@ -701,15 +827,44 @@ function sessionRoots(scope: PathScope): { session: string[]; inner: string[] } 
 function checkReserved(scope: PathScope): void {
   const { session, inner } = sessionRoots(scope);
   if (inner.length === 0) return;
-  const reserved = (path: string | null): string | undefined => (path === null || !session.some((directory) => isWithin(path, directory)) ? undefined : inner.find((root) => isWithin(root, path)));
+  const inside = (path: string): boolean => session.some((directory) => isWithin(path, directory));
+  const reserved = (path: string, above: boolean): string | undefined => (path === "" || !(above || inside(path)) ? undefined : inner.find((root) => isWithin(root, path)));
   for (const segment of splitSegments(scope.request.command)) {
     const program = programOf(segment);
-    if (program.name === "" || (SHALLOW_PROGRAM.test(program.name) && !has(program.args, /^-[a-zA-Z]*R|^--recursive$|^-Recurse$/i))) continue;
+    const recursive = has(program.args, /^-[a-zA-Z]*R|^--recursive$|^-Recurse$/i);
+    if (program.name === "" || (SHALLOW_PROGRAM.test(program.name) && !recursive)) continue;
+    const deep = readsDeep(program.name, program.args);
+    const resolved = (args: readonly string[]): string[] => args.flatMap((arg) => scope.directories.list.flatMap((directory) => throughLinks(looseTarget(arg.replace(WORD_PREFIX, ""), directory, scope.request.env) ?? "", scope.links)));
     const implicit = DEEP_PROGRAM.test(program.name) ? scope.directories.list : [];
-    const named = program.args.flatMap((arg) => scope.directories.list.flatMap((directory) => throughLinks(looseTarget(arg.replace(WORD_PREFIX, ""), directory, scope.request.env) ?? "", scope.links)));
-    const hit = [...named, ...implicit].map((path) => reserved(path === "" ? null : path)).find((root) => root !== undefined);
+    const copied = recursive && COPY_PROGRAM.test(program.name) ? resolved(positional(program.args).slice(0, -1)) : [];
+    const candidates = [...resolved(program.args).map((path) => reserved(path, deep || packsTree(program.name, program.args))), ...copied.map((path) => reserved(path, true)), ...implicit.map((path) => reserved(path, deep))];
+    const hit = candidates.find((root) => root !== undefined);
     if (hit !== undefined) scope.request.paths.check("read", hit);
   }
+}
+
+/** Programy kopiujące drzewo katalogu: katalog nadrzędny katalogu sesji podany jako źródło kopii rekurencyjnej obejmuje stan Operatora. */
+const COPY_PROGRAM = /^(?:cp|scp)$/;
+/** Treść podstawienia polecenia (`$(…)` z jednym poziomem nawiasów wewnętrznych albo odwrotne apostrofy). */
+const SUBSTITUTION_BODY = /\$\(((?:[^()]|\([^()]*\))*)\)|`([^`]*)`/g;
+/** Rozwinięcie parametru z operatorem (`${x%/*}`, `${x/a/b}`, `${x:0:3}`): wartość wynikowa nie jest znana strażnicy. */
+const OPERATOR_EXPANSION = /\$\{!?([A-Za-z_][A-Za-z0-9_]*)[%#/:^,@]/g;
+
+/**
+ * Ścieżka wyliczana z katalogu sesji: podstawienie polecenia, rozwinięcie z operatorem albo `printf -v`, które
+ * dostają katalog sesji albo jego katalog zawierający stan Operatora, dają ścieżkę nieznaną strażnicy, więc
+ * polecenie jest odrzucane zamiast oceniane po wyniku, którego nie zna.
+ */
+function derivesReserved(scope: PathScope, session: readonly string[], inner: readonly string[]): boolean {
+  const { request, directories } = scope;
+  const holds = (path: string): boolean => path !== "" && session.some((directory) => isWithin(path, directory)) && inner.some((root) => isWithin(root, path));
+  const reaches = (text: string): boolean => pathCandidates(text).some((candidate) => directories.list.some((directory) => throughLinks(looseTarget(candidate, directory, request.env) ?? "", scope.links).some(holds)));
+  for (const match of request.command.matchAll(SUBSTITUTION_BODY)) if (reaches(match[1] ?? match[2] ?? "")) return true;
+  for (const match of request.command.matchAll(OPERATOR_EXPANSION)) if (reaches("$" + (match[1] ?? ""))) return true;
+  return splitSegments(request.command).some((segment) => {
+    const program = programOf(segment);
+    return program.name === "printf" && program.args.includes("-v") && reaches(program.args.join(" "));
+  });
 }
 
 /**
@@ -726,6 +881,11 @@ function checkComposed(scope: PathScope): void {
     if (new RegExp("(?<![\\w-])" + name + "(?![\\w-])").test(folded)) scope.request.paths.check("read", root);
   }
   if (SPLICED_PATH.test(scope.request.command) || ENUMERATION.test(folded)) scope.request.paths.check("read", inner[0] ?? "");
+}
+
+function checkDerived(scope: PathScope): void {
+  const { session, inner } = sessionRoots(scope);
+  if (inner.length > 0 && derivesReserved(scope, session, inner)) scope.request.paths.check("read", inner[0] ?? "");
 }
 
 /** Ścieżka składana podstawieniem polecenia (`$(echo …/prompt-qu)ery/…`): wartości nie da się ustalić przed uruchomieniem. */

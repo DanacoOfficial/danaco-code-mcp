@@ -55,6 +55,16 @@ const URL_USERINFO = /(?<head>\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:)(?<value>[^\s/@
 const CLI_SECRET = /(?<head>--(?:password|passwd|pass|token|secret|api-?key|access-?token|auth-?token)(?:=|\s+))(?<value>"[^"\n]*"|'[^'\n]*'|[^\s"']+)/gi;
 const DATABASE_PASSWORD = /(?<head>\b(?:mysql|mysqldump|mysqladmin|mariadb|sshpass)\b[^\n|;&]*?\s-p\s?)(?<value>(?!-)[^\s'"]+)/gi;
 const KEY_HEADER = /(?<head>\bx-[a-z0-9-]*(?:key|token|secret|auth)[a-z0-9-]*\s*:\s*)(?<value>[^\s'"]{6,})/gi;
+/** Wiersz pliku środowiska (`DB_PASSWORD=wartość`): nazwa wielkimi literami i znak równości bez odstępów; próg długości wyniku go nie obejmuje. */
+const ENV_LINE = /(?<head>(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|SEKRET|HASLO|TOKEN|API_?KEY|PRIVATE_KEY|CREDENTIAL)[A-Z0-9_]*=)(?<value>"[^"\n]{6,}"|'[^'\n]{6,}'|[^\s"',;\\$()<>{}[\]]{6,})/g;
+const PLAIN_VALUE = /^["']?(?:\d+(?:\.\d+)?|true|false|null|none|yes|no)["']?$/i;
+
+function envReplacement(match: RegExpExecArray, marker: string): string {
+  const head = match.groups?.["head"] ?? "";
+  const value = match.groups?.["value"] ?? "";
+  return PATH_SUFFIX.test(head.slice(0, -1)) || PLAIN_VALUE.test(value) || DOTTED.test(value) ? match[0] : head + marker;
+}
+
 const PATH_SUFFIX = /(?:_FILE|_PATH|_PATHS|_DIR|_PLIK|_SCIEZKA|_KATALOG|_TOKENS|_SECRETS)(?:_[A-Z]+)?$/i;
 const DOTTED = /^[A-Za-z_]\w*(?:\.\w+)+$/;
 
@@ -101,6 +111,7 @@ function masked(text: string, marker: (kind: MaskKind) => string, strict: boolea
   result = apply("password in command", CLI_SECRET, (match, mark) => (match.groups?.["head"] ?? "") + mark, result, marker, found);
   result = apply("password in command", DATABASE_PASSWORD, (match, mark) => (match.groups?.["head"] ?? "") + mark, result, marker, found);
   result = apply("key header", KEY_HEADER, (match, mark) => (match.groups?.["head"] ?? "") + mark, result, marker, found);
+  result = apply("credential value", ENV_LINE, envReplacement, result, marker, found);
   return apply("credential value", PAIR, (match, mark) => pairReplacement(match, mark, strict, thresholds), result, marker, found);
 }
 

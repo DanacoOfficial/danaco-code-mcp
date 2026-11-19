@@ -85,10 +85,10 @@ interface StrayProcess {
 }
 
 /** Numer procesu nadrzędnego i chwila startu z `/proc/<pid>/stat`; `null`, gdy proces nie istnieje. */
-function statOf(pid: number): { parent: number; started: string } | null {
+function statOf(pid: number): { parent: number; started: string; zombie: boolean } | null {
   try {
     const fields = readFileSync("/proc/" + String(pid) + "/stat", "utf8").replace(/^\d+ \([^]*\) /, "").split(" ");
-    return { parent: Number(fields[1] ?? 0), started: fields[19] ?? "" };
+    return { parent: Number(fields[1] ?? 0), started: fields[19] ?? "", zombie: fields[0] === "Z" || fields[0] === "X" };
   } catch {
     return null;
   }
@@ -133,6 +133,62 @@ function strayProcesses(root: number, token = ""): StrayProcess[] {
   if (token !== "") for (const pid of table.keys()) if (!found.has(pid) && carriesToken(pid, token)) found.add(pid);
   for (const excluded of [root, process.pid, 1]) found.delete(excluded);
   return [...found].map((pid) => ({ pid, started: table.get(pid)?.started ?? "" }));
+}
+
+const RANGE_MAX = 4096;
+
+/** Numery procesów, które mogły powstać po procesie startowym: krótki zakres numerów wprost, dłuższy z wykazu `/proc`. */
+function laterPids(root: number): number[] {
+  const last = lastPid();
+  if (last !== null && last >= root && last - root <= RANGE_MAX) return Array.from({ length: last - root }, (_, index) => root + 1 + index);
+  return processNumbers().filter((pid) => createdAfter(pid, root, last));
+}
+
+/** Procesy ze znacznikiem zadania uruchomione nie wcześniej niż jego proces startowy. */
+function tokenProcesses(token: string, since: string, root: number): number[] {
+  const found: number[] = [];
+  for (const pid of laterPids(root)) {
+    if (pid === process.pid || pid === root) continue;
+    const stat = statOf(pid);
+    if (stat === null || stat.zombie || Number(stat.started) < Number(since)) continue;
+    if (carriesToken(pid, token)) found.push(pid);
+  }
+  return found;
+}
+
+/** Numer ostatnio utworzonego procesu z `/proc/loadavg`; `null`, gdy pliku nie da się odczytać. */
+function lastPid(): number | null {
+  try {
+    const value = Number(readFileSync("/proc/loadavg", "utf8").trim().split(" ").pop());
+    return Number.isInteger(value) && value > 0 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Czy proces mógł powstać po procesie startowym: numery są przydzielane rosnąco i cyklicznie, więc procesy
+ * późniejsze mają numery od numeru startowego do ostatnio przydzielonego. Bez numeru ostatniego oceniany jest każdy.
+ */
+function createdAfter(pid: number, root: number, last: number | null): boolean {
+  if (last === null) return true;
+  return last >= root ? pid > root && pid <= last : pid > root || pid <= last;
+}
+
+const LINGER_FIRST_MS = 40;
+const LINGER_MAX_MS = 500;
+
+/**
+ * Wywołuje `done` po zakończeniu procesów odłączonych od grupy startowej, z czasem od końca procesu startowego.
+ * Sprawdzenia rozkłada zegar zadania, bez blokowania; zatrzymanie zadania i limit czasu kończą te procesy po znaczniku.
+ */
+function whenSettled(token: string, origin: { since: string; root: number }, clock: ProcessHost["clock"], done: (lingeredMs: number) => void): void {
+  const from = clock.monotonicNow();
+  const check = (delay: number): void => {
+    if (tokenProcesses(token, origin.since, origin.root).length === 0) return done(delay === LINGER_FIRST_MS ? 0 : clock.monotonicNow() - from);
+    clock.setTimeout(() => check(Math.min(delay * 2, LINGER_MAX_MS)), delay);
+  };
+  check(LINGER_FIRST_MS);
 }
 
 function signalStrays(strays: readonly StrayProcess[], signal: NodeJS.Signals): void {
@@ -312,22 +368,28 @@ function runProcess(request: SpawnRequest, host: ProcessHost): Promise<SpawnOutc
       release();
       reject(new ToolError("spawn_failed", "Nie udało się uruchomić " + program + ": " + failure.message));
     });
+    const since = request.lingering === true && child.pid !== undefined ? (statOf(child.pid)?.started ?? "0") : null;
     child.on("close", (exitCode, signal) => {
-      release();
-      host.onExit?.(exitCode, signal);
-      resolve({
-        pid: child.pid ?? 0,
-        exitCode,
-        signal,
-        ...supervision.flags,
-        stdout: stdout.text,
-        stderr: stderr.text,
-        stdoutPath: stdout.path,
-        stderrPath: stderr.path,
-        stdoutChars: stdout.chars,
-        stderrChars: stderr.chars,
-        durationMs: host.clock.monotonicNow() - started,
-      });
+      const settle = (lingeredMs: number): void => {
+        release();
+        host.onExit?.(exitCode, signal);
+        resolve({
+          pid: child.pid ?? 0,
+          exitCode,
+          signal,
+          ...supervision.flags,
+          stdout: stdout.text,
+          stderr: stderr.text,
+          stdoutPath: stdout.path,
+          stderrPath: stderr.path,
+          stdoutChars: stdout.chars,
+          stderrChars: stderr.chars,
+          durationMs: host.clock.monotonicNow() - started,
+          ...(lingeredMs > 0 ? { lingeredMs } : {}),
+        });
+      };
+      if (since === null) settle(0);
+      else whenSettled(callToken(host.store.id, host.workId, host.sequence), { since, root: child.pid ?? 0 }, host.clock, settle);
     });
   });
 }

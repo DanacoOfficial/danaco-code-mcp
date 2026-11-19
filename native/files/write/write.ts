@@ -24,6 +24,8 @@ interface PreparedWrite {
   permissions: number | null;
   /** Czy zapis zastępuje całą treść istniejącego pliku: analiza wpływu ocenia wtedy także utratę treści elementów pozostających z nazwy. */
   whole: boolean;
+  /** Zapis strukturalny: elementy znikające z wnętrza celu wymagają potwierdzenia. */
+  nested?: boolean;
 }
 
 const ITEM_PROPERTIES: Record<string, JsonSchemaProperty> = {
@@ -56,9 +58,14 @@ function shapeEol(file: LoadedFile, text: string, eol: unknown): string {
   return text;
 }
 
+/** Łączy dwie części treści na granicy wierszy: część pierwsza bez końcowego znaku nowego wiersza dostaje go, aby wiersze się nie skleiły. */
+function joinLines(first: string, second: string, eol: string): string {
+  return first === "" || second === "" || /[\r\n]$/.test(first) ? first + second : first + (eol === "" ? "\n" : eol) + second;
+}
+
 /** Treść po zapisie całego pliku: tryb zapisu, końce wierszy pliku i zachowany końcowy znak nowego wiersza. */
 function wholeContent(file: LoadedFile, content: string, mode: WriteMode, eol: unknown): string {
-  const joined = mode === "append" ? file.text + content : mode === "prepend" ? content + file.text : content;
+  const joined = mode === "append" ? joinLines(file.text, content, file.eol) : mode === "prepend" ? joinLines(content, file.text, file.eol) : content;
   const shaped = shapeEol(file, joined, eol);
   const ending = file.eol;
   return file.exists && file.text.endsWith("\n") && shaped !== "" && !shaped.endsWith("\n") ? shaped + ending : shaped;
@@ -82,7 +89,7 @@ function prepareWrite(item: Record<string, unknown>, context: ToolContext, setti
     if (!file.exists) throw new ToolError("not_found", label + "Zapis strukturalny wymaga istniejącego pliku: " + file.path + ".");
     checkFresh(context, file, item["expect_sha256"], settings);
     const step = runStep(file.path, file.text, parseSpec({ new_string: content, target: item["target"] }, label), { allowRemoval: false });
-    return { file, after: step.text, target: step.targets, permissions, whole: false };
+    return { file, after: step.text, target: step.targets, permissions, whole: false, nested: true };
   }
   if (mode === "overwrite") checkFresh(context, file, item["expect_sha256"], settings);
   if (mode === "overwrite" && typeof item["expect_sha256"] !== "string") requireUnraced(context, file.path);
@@ -140,7 +147,7 @@ async function writeFiles(input: Record<string, unknown>, context: ToolContext, 
   const paths = prepared.map((item) => item.file.path);
   if (new Set(paths).size !== paths.length) throw new ToolError("invalid_argument", "Lista files wymienia ten sam plik więcej niż raz.");
   const preview = input["dry_run"] === true;
-  const edits: FileEdit[] = prepared.map((item) => ({ path: item.file.path, content: contentFor(item.file, item.after), target: item.target, ...(item.whole ? { whole: true } : {}), ...(item.permissions === null || item.file.exists ? {} : { mode: item.permissions }) }));
+  const edits: FileEdit[] = prepared.map((item) => ({ path: item.file.path, content: contentFor(item.file, item.after), target: item.target, ...(item.whole ? { whole: true } : {}), ...(item.nested === true ? { nested: true } : {}), ...(item.permissions === null || item.file.exists ? {} : { mode: item.permissions }) }));
   if (!preview) await requireWrite(context, paths, settings);
   const result = await commit(context, {
     summary: "zapis plików: " + String(paths.length),

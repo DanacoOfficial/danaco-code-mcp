@@ -158,3 +158,39 @@ Każde ustalenie odtwarza test w `native/tests/round2.test.ts`.
 | 25 | naprawione | `GitCheckpoint restore` i `GitStage restore` zapisują operację w dzienniku cofaną przez `Undo`. |
 
 Granica ustaleń 3–5, 8, 15–17 pozostaje ta sama co w rundzie 1: ocena jest statyczna, więc zapis wstrzymania, połączenia albo zapisu pliku spoza znanych wzorców nie jest rozpoznawany przed uruchomieniem. Środkiem wykonawczym po stronie narzędzi jest limit domyślny czasu polecenia i zakończenie wszystkich procesów zadania.
+
+## 9. Stan po rundzie 3 weryfikacji niezależnej (19.11.2026)
+
+Każde ustalenie odtwarza test w `native/tests/round3.test.ts`.
+
+| Ustalenie | Stan | Rozstrzygnięcie |
+|---|---|---|
+| 1 | naprawione | Katalogi robocze strażnicy pochodzą wyłącznie ze środowiska sesji (`scratchRoots` w `native/terminal/execute.ts`), a katalog sesji z `context.session.dir` (`sessionRoots` w `native/terminal/guard.ts`): parametr `env` ani przypisanie `DANACO_SESSION=` w poleceniu nie zmieniają decyzji strażnicy. |
+| 2 | naprawione | Podstawienia polecenia w rozwinięciu parametru, w arytmetyce, we wzorcu `case` i w wartości przypisania w apostrofach są rozbierane (`embeddedCommands` w `native/core/cmdline.ts`, `Resolver.#embedded` w `native/core/invocation.ts`). |
+| 3 | naprawione | Program poprzedzający bez polecenia pod `xargs` (`xargs env`, `xargs timeout 9`), napis zastępowany `-I` na miejscu programu i `parallel` bez polecenia dają treść nieustaloną statycznie. |
+| 4 | naprawione | Skrót długiej opcji jest rozwijany do nazwy pełnej przed oceną reguły (`ABBREVIATED` w `native/core/waitrules.ts`). |
+| 5 | naprawione, z granicą | Warunek pętli odczytujący stan albo treść pliku, pętla licząca z odczytem i wyjściem oraz pętla i `xargs -n` zasilane generatorem bez końca są odrzucane. Pętla, której treść sama zmienia sprawdzany plik, jest odrzucana tak samo; wymaga zapisu z jawną granicą obrotów. |
+| 6 | naprawione częściowo | Polecenie terminala trwa do końca procesów, które odłączyły się od grupy startowej i niosą znacznik zadania (`lingering` w `SpawnRequest`, `whenSettled` w `native/core/process.ts`); znacznik nie jest przenoszony między wywołaniami trwałej sesji. Proces uruchomiony z wyczyszczonym środowiskiem i własną sesją nie niesie znacznika — wymaga środka systemowego po stronie Code CLI (grupa kontrolna albo proces nadrzędny przejmujący osierocone procesy). |
+| 7 | naprawione | Urządzenie nieskończone jest rozpoznawane po ścieżce znormalizowanej i przez dowiązanie utworzone w tym samym poleceniu; `grep -m`, `grep -q` oraz `awk` z wyjściem warunkowym nie ograniczają odczytu. |
+| 8, 11 | naprawione | Skrypt powłoki trafia do `bash -n` wejściem standardowym; kod 126 programu sprawdzającego oznacza brak kontroli, nie błąd składni (`native/safety/verify.ts`). |
+| 9 | naprawione, z granicą | Pętla, której nagłówek czyta zegar poleceniem zewnętrznym przez `getline`, jest odrzucana. Granica oceny statycznej kodu wbudowanego pozostaje. |
+| 10, 19 | naprawione | Podgląd pomiaru skraca ścieżki bezwzględne do ostatniego członu; tekst zdarzenia `Monitor` rezerwuje miejsce na ścieżkę pełnego zapisu. Niepowodzenia testu trwałej sesji PowerShell (19, 30) nie udało się odtworzyć. |
+| 12 | naprawione | Moduł o nazwie pospolitej albo krótkiej jest wyszukiwany nazwą modułu w trybie ścisłym: liczy się wiersz importu, którego ścieżka albo nazwy członów prowadzą do usuwanej pozycji (`native/files/delete/references.ts`). |
+| 13 | naprawione, z granicą | Alarm przed zapisem dla rozpakowania archiwum, pliku wyjściowego w opcji albo argumencie, zapisu z treści programu `awk`, `sed`, `sqlite3`, przekierowania `1<>` oraz `Export-Clixml` i `Start-Transcript`. Zabezpieczenie ogólne: istniejące pliki wymienione w poleceniu trafiają do migawki bez alarmu, więc zmianę programem nieznanym strażnicy cofa `Undo`. Plik niewymieniony w poleceniu i zmieniony programem nieznanym pozostaje poza migawką. |
+| 14 | naprawione | `git worktree remove --force`, `git update-ref -d`, `git reflog expire`, `git gc --prune`, `git reset --merge` i `--keep` wymagają potwierdzenia; łatka ze strumienia daje alarm `overwrite-undetermined` z migawką plików zmienionych; `xargs git checkout` jest odrzucane. |
+| 15 | naprawione, z granicą | Ścieżka wyliczana z katalogu sesji (podstawienie polecenia, rozwinięcie z operatorem, `printf -v`) oraz program czytający albo pakujący drzewo katalogu nadrzędnego sesji są odrzucane. |
+| 16 | naprawione | Zapis strukturalny zgłasza elementy znikające z wnętrza celu (`nested` w `FileEdit`, `droppedInside` w `native/safety/impact.ts`). |
+| 17 | naprawione | `Write` w trybach `append` i `prepend` rozdziela wiersze znakiem końca wiersza pliku. |
+| 18 | naprawione, z granicą | `tar -c`, `zip -r`, `7z a`, `rsync -a` na katalogu ze ścieżką chronioną, `git grep` oraz kod wbudowany wyliczający katalog są odrzucane; wiersz pliku środowiska (`NAZWA_PASSWORD=wartość`) jest maskowany od 6 znaków wartości. Polecenia `git diff`, `git show` i `git log -p` w terminalu nie ukrywają plików chronionych zapisanych w repozytorium; robią to narzędzia `GitDiff`, `GitShow`, `GitLog`. |
+| 20 | naprawione | Wykaz porzucanych plików jest pełny; wykaz ponad limit migawki, treść ponad limit rozmiaru albo nieodczytany stan repozytorium wstrzymuje polecenie osobnym alarmem (`snapshot-incomplete`). |
+| 21 | naprawione | Dane `stdin` zaczynające się od znacznika końca dokumentu osadzonego są odrzucane. |
+| 22 | naprawione | `Work stop`, `rerun` i `purge` nie obejmują zadań przyjętych z rolą Operatora, gdy wywołanie nie ma tej roli. |
+| 23 | naprawione | Treść agenta głównego i wyników narzędzi trafia do żądania asystenta jako dane (`inertText` w `native/prompt-assist/context.ts`). |
+| 24 | naprawione | `count --json` bez terminala wypisuje wyłącznie liczbę pozycji i stan wydawania. |
+| 25 | naprawione | Filtry `regex` i `pickaxe` narzędzia `GitLog` pomijają pliki ukryte polityką. |
+| 26 | otwarte | Definicje do żądania API nie powtarzają opisów pól pozycji list wsadowych (`compactItems` w `native/core/registry.ts`); definicje pozostają większe niż w MCP, bo niosą dodatkowe parametry. Rozstrzygnięcie należy do Operatora: ładowanie definicji na żądanie w Code CLI albo ograniczenie parametrów. |
+| 27 | naprawione częściowo | Pomiar odtworzony po zmianach rundy 3 (`docs/benchmark.md`, 121 narzędzi w rejestrze): 97 narzędzi zmierzonych po obu stronach w 120 scenariuszach, niezmierzone 1 (`AgentStart`); przyspieszenie co najmniej 2× ma 65 narzędzi, poniżej 32, wolniejsze od MCP są `Edit` i `VmWindowsStop` (0,96); wynik dłuższy niż MCP ma 8 narzędzi maszyn (`Stop`, `Upload`, `VmDesignStudioProfile`). `Edit` pliku `.ts` czeka po zapisie na diagnostykę serwera języka (1,9 s w pomiarze); sposób doręczania tej diagnostyki wymaga decyzji Operatora. Scenariusz `bash-background` używa polecenia, które przechodzi strażnicę poleceń czekających. |
+| 28 | naprawione | Zakresy `GitStatus limit`, `GitDiff context`, `GitShow context` i `CronCreate name` zgodne z MCP. |
+| 29 | naprawione | `gitCommand`, `readCarried` i `toolExec` mają złożoność do 15. |
+| 31 | naprawione | `naming.md` podaje 121 narzędzi; tytuł `ProgramsOwn` nie zawiera słowa zakazanego. |
+

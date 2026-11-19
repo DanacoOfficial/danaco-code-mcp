@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path";
 import { ToolError } from "../core/index.ts";
 import type { CommandDialect, Word } from "../core/index.ts";
 import { analyzeCommand, hasOption, operands, optionValue } from "../core/index.ts";
@@ -248,6 +248,18 @@ const outputOption = (option: RegExp, action: OverwriteAction = "overwrite"): Ha
   };
 };
 
+/**
+ * Plik wynikowy programu budującego: ponowna budowa nadpisuje własny wynik, więc celem wymagającym potwierdzenia jest
+ * tylko plik o rozszerzeniu pliku wejściowego (`bun build a.ts --outfile b.ts`); pozostałe wyniki obejmuje migawka.
+ */
+const builtOutput = (option: RegExp): Handler => {
+  return (invocation, collector) => {
+    const value = optionValue(invocation.args, option);
+    const kind = value === undefined ? "" : extname(value.text);
+    if (kind !== "" && operands(invocation.args, option).some((word) => word !== value && word.text !== value?.text && extname(word.text) === kind)) outputOption(option)(invocation, collector);
+  };
+};
+
 const curlHandler: Handler = (invocation, collector) => {
   outputOption(/^(?:-o|--output)$/)(invocation, collector);
   if (!hasOption(invocation.args, /^(?:-[a-zA-Z]*O[a-zA-Z]*|--remote-name|--remote-name-all)$/)) return;
@@ -303,6 +315,7 @@ function applyPatch(invocation: Invocation, files: readonly Word[], strip: numbe
   const text = patchText(invocation, files, collector);
   if (text === null) {
     collector.plan.undetermined.push(invocation.program + ": treść łatki nieznana przed uruchomieniem (potok albo brak pliku)");
+    collector.plan.unknown.push(invocation.program + ": łatka ze strumienia");
     return;
   }
   for (const name of patchedFiles(text, strip)) collector.add(resolve(directory, name), "overwrite", invocation.program);
@@ -391,7 +404,7 @@ const archiveHandler: Handler = (invocation, collector) => {
   const args = invocation.args;
   const first = args[0]?.text ?? "";
   const extracts = /^-?[a-zA-Z]*x/.test(first) || hasOption(args, /^(?:-[a-zA-Z]*x[a-zA-Z]*|--extract|--get)$/);
-  if (!extracts || hasOption(args, /^(?:-[a-zA-Z]*k[a-zA-Z]*|--keep-old-files|--skip-old-files|-O|--to-stdout)$/)) return;
+  if (!extracts || hasOption(args, /^(?:-[a-zA-Z]*[kO][a-zA-Z]*|--keep-old-files|--skip-old-files|--to-stdout)$/) || /^[a-zA-Z]*x[a-zA-Z]*[kO]|^[a-zA-Z]*[kO][a-zA-Z]*x/.test(first)) return;
   const directory = optionValue(args, /^(?:-C|--directory)$/)?.text ?? ".";
   collector.directory(collector.absolute(directory), "tar: zawartość archiwum nieznana przed uruchomieniem; migawka nie obejmuje rozpakowanych plików");
 };
@@ -400,6 +413,74 @@ const unzipHandler: Handler = (invocation, collector) => {
   if (!hasOption(invocation.args, /^-[a-zA-Z]*o[a-zA-Z]*$/) || hasOption(invocation.args, /^-[a-zA-Z]*[lptZvn][a-zA-Z]*$/)) return;
   const directory = optionValue(invocation.args, /^-d$/)?.text ?? ".";
   collector.directory(collector.absolute(directory), "unzip -o: zawartość archiwum nieznana przed uruchomieniem; migawka nie obejmuje rozpakowanych plików");
+};
+
+/** Rozpakowanie programem `cpio`, `7z` albo modułem archiwów interpretera: zawartość archiwum nie jest znana przed uruchomieniem. */
+const cpioHandler: Handler = (invocation, collector) => {
+  const args = invocation.args;
+  if (!hasOption(args, /^(?:-[a-zA-Z]*i[a-zA-Z]*|--extract)$/) || hasOption(args, /^(?:-[a-zA-Z]*t[a-zA-Z]*|--list)$/)) return;
+  const directory = optionValue(args, /^(?:-D|--directory)$/)?.text ?? ".";
+  collector.directory(collector.absolute(directory), "cpio: zawartość archiwum nieznana przed uruchomieniem; migawka nie obejmuje rozpakowanych plików");
+};
+
+const sevenHandler: Handler = (invocation, collector) => {
+  const args = invocation.args;
+  if (!/^[xe]$/.test(operands(args)[0]?.text ?? "") || hasOption(args, /^-(?:aos|aou|so)$/)) return;
+  const directory = args.map((word) => /^-o(.+)$/.exec(word.text)?.[1]).find((value) => value !== undefined) ?? ".";
+  collector.directory(collector.absolute(directory), "7z: zawartość archiwum nieznana przed uruchomieniem; migawka nie obejmuje rozpakowanych plików");
+};
+
+const pythonHandler: Handler = (invocation, collector) => {
+  const args = invocation.args;
+  const module = optionValue(args, /^-m$/)?.text ?? "";
+  if (!/^(?:tarfile|zipfile|shutil)$/.test(module) || !hasOption(args, /^(?:-e|--extract)$/)) return;
+  const plain = operands(args.slice(args.findIndex((word) => /^(?:-e|--extract)$/.test(word.text)) + 1));
+  collector.directory(collector.absolute(plain[1]?.text ?? "."), "python -m " + module + ": zawartość archiwum nieznana przed uruchomieniem; migawka nie obejmuje rozpakowanych plików");
+};
+
+/** Plik wyjściowy podany argumentem pozycyjnym: `index` liczony od zera, wartość ujemna od końca; `when` ogranicza regułę do wywołań z opcją. */
+const outputOperand = (index: number, valued?: RegExp, when?: RegExp, least = 1): Handler => {
+  return (invocation, collector) => {
+    if (when !== undefined && !hasOption(invocation.args, when)) return;
+    const plain = operands(invocation.args, valued);
+    if (plain.length < least) return;
+    const path = collector.single(plain.at(index), invocation.program);
+    if (path !== null) collector.add(path, "overwrite", invocation.program);
+  };
+};
+
+/** Nazwy plików zapisywanych z wnętrza programu, wybierane wzorcem z tekstu skryptu (`print > "plik"`, `w plik`, `.output plik`). */
+const scriptedOutput = (pattern: RegExp, action: OverwriteAction = "overwrite"): Handler => {
+  return (invocation, collector) => {
+    const body = invocation.unit.redirects.find((redirect) => redirect.body !== null)?.body ?? "";
+    for (const text of [...invocation.args.map((word) => word.text), body]) {
+      for (const match of text.matchAll(pattern)) {
+        const name = match[1] ?? match[2] ?? "";
+        if (name !== "" && !name.startsWith("/dev/")) collector.add(collector.absolute(name), action, invocation.program);
+      }
+    }
+  };
+};
+
+const AWK_OUTPUT = /\bprintf?\b[^;}>\n]*>{1,2}\s*"([^"]+)"|\|\s*"(?:cat|tee)\s*>?\s*([^"\s|;]+)"/g;
+const AWK_VARIABLE_OUTPUT = /\bprintf?\b[^;}>\n]*>{1,2}\s*[A-Za-z_]/;
+
+/** `awk` zapisujący do pliku z treści programu; nazwa w zmiennej z `-v` jest celem, gdy program przekierowuje wyjście do zmiennej. */
+const awkHandler: Handler = (invocation, collector) => {
+  scriptedOutput(AWK_OUTPUT)(invocation, collector);
+  if (!invocation.args.some((word) => AWK_VARIABLE_OUTPUT.test(word.text))) return;
+  invocation.args.forEach((word, index) => {
+    const value = /^(?:-v)?[A-Za-z_]\w*=(.+)$/.exec(word.text)?.[1];
+    if (value !== undefined && (word.text.startsWith("-v") || invocation.args[index - 1]?.text === "-v")) collector.add(collector.absolute(value), "overwrite", invocation.program);
+  });
+};
+
+const SED_WRITE = /(?:^|[;{}\s\d$/])w\s+([^\s;}'"]+)/g;
+const SQLITE_OUTPUT = /\.(?:output|once|backup|save|dump\s+>)\s+(?:-\S+\s+)*([^\s;'"]+)/g;
+
+const sedHandler: Handler = (invocation, collector) => {
+  if (hasOption(invocation.args, /^(?:-[a-zA-Z]*i|--in-place)/)) return;
+  scriptedOutput(SED_WRITE)(invocation, collector);
 };
 
 const syncHandler: Handler = (invocation, collector) => {
@@ -460,6 +541,21 @@ const HANDLERS = new Map<string, Handler>(
     tar: archiveHandler, bsdtar: archiveHandler,
     unzip: unzipHandler,
     rsync: syncHandler,
+    cpio: cpioHandler, "7z": sevenHandler, "7za": sevenHandler, "7zr": sevenHandler, "7zz": sevenHandler, python: pythonHandler,
+    iconv: outputOption(/^(?:-o|--output)$/), pandoc: outputOption(/^(?:-o|--output)$/), gpg: outputOption(/^(?:-o|--output)$/), gpg2: outputOption(/^(?:-o|--output)$/),
+    openssl: outputOption(/^-(?:out|keyout|certout)$/), "ssh-keygen": outputOption(/^-f$/), jq: outputOption(/^--output-file$/), xsltproc: outputOption(/^(?:-o|--output)$/),
+    bun: builtOutput(/^--outfile$/), esbuild: builtOutput(/^--outfile$/), gcc: builtOutput(/^-o$/), cc: builtOutput(/^-o$/), "g++": builtOutput(/^-o$/), clang: builtOutput(/^-o$/), go: builtOutput(/^-o$/),
+    uniq: outputOperand(1, /^(?:-[fsw]|--skip-fields|--skip-chars|--check-chars)$/, undefined, 2),
+    objcopy: outputOperand(1, /^(?:-[OIBFjRNKLGWSs]|--\w[\w-]*)$/, undefined, 2),
+    ffmpeg: outputOperand(-1, /^-(?!y$|n$|nostdin$|hide_banner$|an$|vn$|sn$|shortest$)[a-zA-Z_:0-9]+$/, /^-y$/),
+    convert: outputOperand(-1, undefined, undefined, 2), magick: outputOperand(-1, undefined, undefined, 2),
+    script: outputOperand(0, /^(?:-[cEoIOBTtm]|--command|--echo|--output-limit|--log-\w+|--timing|--logging-format)$/),
+    fallocate: outputOperand(-1, /^(?:-[olx]|--offset|--length)$/, /^(?:-[a-zA-Z]*[pdzc][a-zA-Z]*|--punch-hole|--dig-holes|--zero-range|--collapse-range)$/),
+    awk: awkHandler, gawk: awkHandler, mawk: awkHandler, nawk: awkHandler,
+    sed: sedHandler, gsed: sedHandler,
+    sqlite3: scriptedOutput(SQLITE_OUTPUT),
+    "export-clixml": powerOutput(/^-(?:Path|LiteralPath)$/i, "overwrite", /^-NoClobber$/i),
+    "start-transcript": powerOutput(/^-(?:Path|LiteralPath)$/i, "overwrite", /^-(?:Append|NoClobber)$/i),
     gzip: compressHandler, gunzip: compressHandler, bzip2: compressHandler, bunzip2: compressHandler, xz: compressHandler, unxz: compressHandler, zstd: (invocation, collector) => (hasOption(invocation.args, /^--rm$/) ? compressHandler(invocation, collector) : undefined),
     chmod: attributeHandler, chown: attributeHandler, chgrp: attributeHandler,
     "move-item": (invocation, collector) => transfer(invocation, withoutPathNames(invocation.args), POWER_MOVE, collector),
@@ -476,15 +572,16 @@ const HANDLERS = new Map<string, Handler>(
   } satisfies Record<string, Handler>),
 );
 
-/** Przekierowania dopisujące (`>>`): istniejący plik zmienia treść, więc wchodzi do migawki. */
+/** Przekierowania dopisujące (`>>`) wchodzą do migawki; otwarcie do odczytu i zapisu na deskryptorze wyjścia (`1<> plik`) nadpisuje treść od początku. */
 function appended(analysis: CommandAnalysis, collector: Collector): void {
   for (const line of analysis.lines) {
     for (const unit of line.units) {
       for (const redirect of unit.redirects) {
-        if (redirect.operator !== ">>" && redirect.operator !== "&>>") continue;
+        const both = redirect.operator === "<>" && /^[1-9]\d*$/.test(redirect.descriptor);
+        if (redirect.operator !== ">>" && redirect.operator !== "&>>" && !both) continue;
         if (redirect.target === null || /^(?:\/dev\/|\$null$|nul$)/i.test(redirect.target.text)) continue;
         const known = collector.plan.unknown.length;
-        for (const path of collector.paths(redirect.target, ">>") ?? []) collector.add(path, "append", ">>");
+        for (const path of collector.paths(redirect.target, ">>") ?? []) collector.add(path, both ? "overwrite" : "append", both ? "<>" : ">>");
         collector.plan.unknown.length = known;
       }
     }

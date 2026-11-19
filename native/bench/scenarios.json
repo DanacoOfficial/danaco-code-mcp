@@ -160,14 +160,14 @@
       "mcp": {
         "tool": "Bash",
         "arguments": {
-          "command": "i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done; echo done",
+          "command": "python3 -c 'sum(i * i for i in range(3000000))' && echo done",
           "background": true
         }
       },
       "native": {
         "tool": "Bash",
         "arguments": {
-          "command": "i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done; echo done"
+          "command": "python3 -c 'sum(i * i for i in range(3000000))' && echo done"
         }
       }
     },
@@ -2869,10 +2869,10 @@
     "AgentSend": "Zmierzono wyłącznie ścieżkę odmowy (agent nie istnieje): obie strony odpowiadają poniżej 0,6 ms, różnica jest na poziomie szumu pomiaru. Pełna ścieżka wymaga pracującego agenta Code CLI.",
     "AgentStop": "Zmierzono wyłącznie ścieżkę odmowy (agent nie istnieje): obie strony odpowiadają poniżej 0,6 ms, różnica jest na poziomie szumu pomiaru. Pełna ścieżka wymaga pracującego agenta Code CLI.",
     "AgentList": "Obie strony odpowiadają poniżej 0,6 ms; iloraz zależy od szumu pomiaru.",
-    "Bash": "Scenariusz zadania w tle trwa ok. 200 ms po obu stronach (czas samego polecenia); polecenia milisekundowe są ok. dwukrotnie szybsze. Start procesu bash z odtworzeniem i zapisem stanu sesji to ok. 4 ms.",
+    "Bash": "Scenariusz zadania w tle trwa ok. 80 ms po obu stronach (czas samego polecenia); polecenia milisekundowe są ok. dwukrotnie szybsze. Start procesu bash z odtworzeniem i zapisem stanu sesji to ok. 4 ms.",
     "CronCreate": "Obie strony odpowiadają w ok. 1 ms; narzędzie natywne dodatkowo zapisuje migawkę i wpis dziennika operacji (Undo).",
     "CronDelete": "Narzędzie natywne przenosi definicję do kosza sesji i zapisuje wpis dziennika operacji (Undo); MCP usuwa wpis bez możliwości cofnięcia.",
-    "Edit": "Narzędzie natywne wykonuje przed zapisem analizę wpływu na elementy poza celem, migawkę i wpis dziennika operacji, a po zapisie kontrolę składni (wymaganie 7); MCP zapisuje bez tych kroków. Czas bezwzględny ok. 1,3 ms.",
+    "Edit": "Narzędzie natywne wykonuje przed zapisem analizę wpływu na elementy poza celem, migawkę i wpis dziennika operacji, a po zapisie kontrolę składni (wymaganie 7); MCP zapisuje bez tych kroków. Scenariusze zmieniają plik .ts: po zapisie narzędzie czeka na diagnostykę serwera języka (1,9–3,0 s na wywołanie w pomiarze ręcznym), a plik bez serwera języka (.txt, .md) zapisuje w 1–2 ms. Sposób doręczania diagnostyki po zapisie jest sprawą otwartą dla Operatora.",
     "Fetch": "Pobranie z lokalnego serwera pomiaru: czas wyznaczają zapytanie HTTP i wyodrębnienie treści strony; odczyt z pamięci podręcznej jest szybszy.",
     "GitBranch": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",
     "GitLog": "Czas wyznaczają procesy git (ok. 1 ms każdy), jednakowe po obu stronach; narzędzie natywne dodatkowo odczytuje sterowniki filtrów repozytorium przed każdym odczytem (ochrona przed uruchomieniem obcego programu).",

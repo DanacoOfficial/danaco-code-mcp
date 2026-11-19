@@ -29,6 +29,8 @@ interface CategoryInput extends Record<string, unknown> {
 interface CategoryName {
   member: string;
   summary: string;
+  /** Nazwa kategorii w tytule narzędzia, gdy klucz kategorii zawiera słowo niedozwolone w nazwach narzędzi. */
+  title?: string;
 }
 
 async function listingOptions(context: ToolContext) {
@@ -72,7 +74,7 @@ function categoryNames(file = join(DATA_DIRECTORY, "categories.json")): Record<s
 function categoryTool(category: string, info: CategoryName): ToolDefinition {
   return defineTool<CategoryInput>({
     name: "Programs" + info.member,
-    title: "Kategoria " + category,
+    title: "Kategoria " + (info.title ?? category),
     description:
       info.summary +
       " Bez parametrów zwraca podkategorie z licznikami (kategoria bez podziału: wszystkie programy), `subcategory` programy podkategorii, a `query` programy kategorii pasujące do słów kluczowych. " +

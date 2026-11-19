@@ -164,7 +164,7 @@ Nazwa ma postać `Vm<Pula><Operacja>`; pule: `Windows`, `Android`, `Linux`, `Des
 | 19 | `SessionAudit` | Session | `session` | `native/session/operator` | integralność dziennika audytu, wyciąg, odmowy i anomalie |
 | 20 | `SessionPolicy` | Session | `session` | `native/session/operator` | przewidywana decyzja bramki uprawnień i zakresu zapisu bez wykonania wywołania |
 
-Poza wykazem dwudziestu narzędzi powstaje `Undo` (program `safety`, katalog `native/safety`): cofnięcie operacji zmieniających treść. Rejestr `native/` liczy więc 98 narzędzi o nazwach z MCP (w tym `Work`), 20 nowych i `Undo` — razem 119.
+Poza wykazem dwudziestu narzędzi powstaje `Undo` (program `safety`, katalog `native/safety`): cofnięcie operacji zmieniających treść. Rejestr `native/` liczy więc 98 narzędzi o nazwach z MCP (w tym `Work`), 20 nowych, `Undo` oraz narzędzia Operatora `PromptQuery` i `PromptAssist` — razem 121.
 
 ## 7. Polecenia wewnątrz narzędzia
 

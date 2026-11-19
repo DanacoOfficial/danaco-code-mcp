@@ -4,7 +4,7 @@
 
 import { ToolError, isFinished } from "../../core/index.ts";
 import type { OperatorLimits, ToolContext, ToolResult, WorkRecord } from "../../core/index.ts";
-import { optionalHost, present, requireHost, requireOperator, requirePermission, signalGroups } from "./common.ts";
+import { controllable, optionalHost, present, requireControllable, requireHost, requireOperator, requirePermission, signalGroups } from "./common.ts";
 import type { Input } from "./common.ts";
 import { TERMINAL_SERVICE } from "./host.ts";
 import type { TerminalSessions, WorkHost } from "./host.ts";
@@ -14,7 +14,7 @@ const DEFAULT_GRACE_S = 5;
 
 function activeWorks(context: ToolContext, tool: unknown): WorkRecord[] {
   return visibleWorks(context, workFiles(context)).filter(
-    (record) => !isFinished(record) && !isControl(record) && record.id !== context.call.id && (tool === undefined || record.tool === tool),
+    (record) => !isFinished(record) && !isControl(record) && record.id !== context.call.id && (tool === undefined || record.tool === tool) && controllable(context, record),
   );
 }
 
@@ -23,7 +23,9 @@ function stopTargets(input: Input, context: ToolContext): WorkRecord[] {
   const ids = Array.isArray(input["work_ids"]) ? (input["work_ids"] as string[]) : [input["work_id"]];
   if (ids[0] === undefined) throw new ToolError("invalid_argument", "stop wymaga work_id, work_ids, tool albo all=true.");
   const files = workFiles(context);
-  return ids.map((id) => selectWork(context, files, id));
+  const records = ids.map((id) => selectWork(context, files, id));
+  for (const record of records) requireControllable(context, record);
+  return records;
 }
 
 /**
@@ -67,6 +69,7 @@ async function stopCommand(input: Input, context: ToolContext): Promise<ToolResu
 async function rerunCommand(input: Input, context: ToolContext): Promise<ToolResult> {
   const host = requireHost(context, "Ponowienie");
   const record = selectWork(context, workFiles(context), String(input["work_id"]));
+  requireControllable(context, record);
   if (isControl(record)) throw new ToolError("rerun_unavailable", "Wywołań narzędzia " + record.tool + " nie ponawia się.");
   const call = host.recorded(record.id);
   if (call === undefined) throw new ToolError("rerun_unavailable", "Brak zapisanego wejścia zadania " + record.id + ".", "Wywołaj narzędzie " + record.tool + " ponownie.");

@@ -89,20 +89,29 @@ async function readMainContext(context: ToolContext): Promise<{ snapshot: MainSe
   return { snapshot: normalized(await provider.snapshot(), context.cwd), connected: true };
 }
 
+/**
+ * Treść pochodząca od agenta głównego albo z wyniku narzędzia zapisana tak, aby nie dało się jej pomylić ze strukturą
+ * żądania: znaki `<` i `>` jako encje, a nawias kwadratowy na początku wiersza (etykieta roli albo decyzji Operatora)
+ * jako encja. Znaczniki bloków i etykiety w żądaniu pochodzą wtedy wyłącznie z kodu narzędzia.
+ */
+function inertText(text: string): string {
+  return text.replace(/&(?=(?:lt|gt|#91);)/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/^([ \t]*)\[/gm, "$1&#91;");
+}
+
 function taskLines(tasks: readonly MainTask[]): string {
-  return tasks.map((task) => "- [" + String(task.state) + "] " + String(task.id) + ": " + String(task.subject)).join("\n");
+  return tasks.map((task) => "- [" + inertText(String(task.state)) + "] " + inertText(String(task.id)) + ": " + inertText(String(task.subject))).join("\n");
 }
 
 /** Składa blok kontekstu: instrukcje, katalog i zadania w całości, rozmowa od najnowszych w granicach budżetu. */
 function renderMainContext(snapshot: MainSessionContext, connected: boolean, settings: AssistSettings): RenderedContext {
-  const instructions = cutTail(snapshot.instructions.trim(), settings.instructionsChars);
+  const instructions = cutTail(inertText(snapshot.instructions.trim()), settings.instructionsChars);
   const tasks = cutTail(taskLines(snapshot.tasks), Math.floor(settings.mainContextChars / 4));
-  const lines = snapshot.conversation.map((message) => "[" + message.role + "]\n" + message.text.trim());
+  const lines = snapshot.conversation.map((message) => "[" + inertText(String(message.role)).replace(/[\]\s]/g, "_") + "]\n" + inertText(message.text.trim()));
   const budget = Math.max(settings.mainContextChars - instructions.length - tasks.length, 0);
   const { kept, omitted } = keepNewest(lines, budget);
   const text = [
     '<kontekst_sesji_glownej podlaczony="' + (connected ? "tak" : "nie") + '">',
-    "<katalog_roboczy>" + snapshot.cwd + "</katalog_roboczy>",
+    "<katalog_roboczy>" + inertText(snapshot.cwd) + "</katalog_roboczy>",
     "<instrukcje_projektu>\n" + instructions + "\n</instrukcje_projektu>",
     "<stan_zadan>\n" + tasks + "\n</stan_zadan>",
     '<rozmowa wiadomosci="' + kept.length + '" pominieto_starszych="' + omitted + '">\n' + kept.join("\n\n") + "\n</rozmowa>",
@@ -111,5 +120,5 @@ function renderMainContext(snapshot: MainSessionContext, connected: boolean, set
   return { text, connected, messages: kept.length, omitted };
 }
 
-export { keepNewest, cutTail, readMainContext, renderMainContext };
+export { keepNewest, cutTail, inertText, readMainContext, renderMainContext };
 export type { MainMessage, MainTask, MainSessionContext, MainContextProvider, RenderedContext, Kept };

@@ -132,7 +132,7 @@ Sesja bash pozostaje na migawce stanu: polecenie `echo` trwa około 2 ms wobec 5
 | `MAX_MEM_MB`, `MAX_CPU_S` | limity zasobów każdego polecenia; parametr agenta może je tylko zmniejszyć | 0 (brak) |
 | `NICE` | najmniejsze obniżenie priorytetu | 0 |
 | `TIMEOUT_S` | limit czasu każdego polecenia; parametr agenta może go tylko skrócić | 0 (brak) |
-| `ENV_ALLOWED` | nazwy dozwolone w parametrze `env` | `DANACO_SESSION,TMPDIR` |
+| `ENV_ALLOWED` | nazwy dozwolone w parametrze `env`; wartości trafiają do procesu polecenia, a strażnica wyznacza katalogi robocze i katalog sesji wyłącznie ze środowiska sesji | `DANACO_SESSION,TMPDIR` |
 | `PROGRESS_REGEX` | domyślne wyrażenie postępu | puste |
 | `QUIET_COMMANDS` | początki poleceń z cichym powodzeniem | `make`, `npm install`, `npm ci`, `bun install`, `cargo build`, `pip install` i podobne |
 | `ERROR_CONTEXT` | liczba wierszy otoczenia wiersza błędu | 2 |

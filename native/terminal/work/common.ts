@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { ToolError, hasOperatorRole, isFinished } from "../../core/index.ts";
+import { ToolError, hasOperatorRole, isFinished, operatorRequired } from "../../core/index.ts";
 import type { JsonSchemaProperty, KeepMode, ToolContext, ToolResult, WorkRecord } from "../../core/index.ts";
 import { WORK_SERVICE } from "./host.ts";
 import type { WorkHost } from "./host.ts";
@@ -64,6 +64,16 @@ function requireHost(context: ToolContext, feature: string): WorkHost {
 async function requirePermission(context: ToolContext, input: Input, target: string): Promise<void> {
   const decision = await context.permission({ tool: context.call.tool, sideEffects: "exec", input, target });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na " + target + (decision.reason === undefined ? "" : ": " + decision.reason) + ".");
+}
+
+/** Czy wywołanie może sterować zadaniem: zadanie przyjęte z rolą Operatora zatrzymuje, ponawia i usuwa tylko Operator. */
+function controllable(context: ToolContext, record: { role?: string | null }): boolean {
+  return record.role !== "operator" || hasOperatorRole(context);
+}
+
+/** Odrzuca sterowanie zadaniem Operatora przez wywołanie bez roli Operatora. */
+function requireControllable(context: ToolContext, record: { id: string; role?: string | null }): void {
+  if (!controllable(context, record)) throw operatorRequired("Work", context.call.command, "Zadanie " + record.id + " zlecił Operator.");
 }
 
 /**
@@ -157,5 +167,5 @@ function signalGroups(pids: readonly number[], signal: NodeJS.Signals): number {
   return sent;
 }
 
-export { PROPERTIES, settingsOf, optionalHost, requireHost, requirePermission, requireOperator, workRow, rowOf, workLine, present, signalGroups };
+export { PROPERTIES, settingsOf, optionalHost, requireHost, requirePermission, requireOperator, controllable, requireControllable, workRow, rowOf, workLine, present, signalGroups };
 export type { Input, WorkRow };

@@ -19,6 +19,14 @@ const ALIAS_LINE = /^alias ([^=\s]+)='([^]*)'$/;
 const FUNCTION_LINE = /^([A-Za-z_][\w.:-]*) \(\) ?$/;
 const RESERVED_VARIABLE = /^(?:DANACO_|HOME$|TMPDIR$|PATH$)/;
 
+/** Dopisuje zmienną albo alias zapisany w jednym wierszu migawki; zmienne zastrzeżone są pomijane. */
+function noteAssigned(carried: Carried, line: string): void {
+  const variable = VARIABLE_LINE.exec(line);
+  if (variable !== null && !RESERVED_VARIABLE.test(variable[1] ?? "")) carried.variables[variable[1] ?? ""] = (variable[2] ?? "").replace(/\\([^])/g, "$1");
+  const alias = ALIAS_LINE.exec(line);
+  if (alias !== null) carried.aliases[alias[1] ?? ""] = (alias[2] ?? "").replace(/'\\''/g, "'");
+}
+
 /** Stan sesji z migawki `state`; brak pliku albo plik ponad granicę daje stan pusty. */
 function readCarried(stateDir: string): Carried {
   const path = join(stateDir, "state");
@@ -27,10 +35,7 @@ function readCarried(stateDir: string): Carried {
   const lines = readFileSync(path, "utf8").split("\n");
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? "";
-    const variable = VARIABLE_LINE.exec(line);
-    if (variable !== null && !RESERVED_VARIABLE.test(variable[1] ?? "")) carried.variables[variable[1] ?? ""] = (variable[2] ?? "").replace(/\\([^])/g, "$1");
-    const alias = ALIAS_LINE.exec(line);
-    if (alias !== null) carried.aliases[alias[1] ?? ""] = (alias[2] ?? "").replace(/'\\''/g, "'");
+    noteAssigned(carried, line);
     if (!FUNCTION_LINE.test(line) || lines[index + 1] !== "{ ") continue;
     const end = lines.indexOf("}", index + 2);
     if (end === -1) break;

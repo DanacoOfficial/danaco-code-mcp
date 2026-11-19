@@ -4,7 +4,7 @@
 
 import { existsSync, readdirSync } from "node:fs";
 import type { Dirent } from "node:fs";
-import { basename, dirname, extname, join, relative } from "node:path";
+import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
 import { candidateFiles, contextRunner, findReferences, formatReferences, unconfirmedItems } from "../../safety/index.ts";
 import type { AlarmGroup, ImpactItem, Reference, ReferenceCategory, ReferenceReport } from "../../safety/index.ts";
@@ -32,12 +32,71 @@ const INNER_SCAN_MAX = 5000;
 const INNER_SKIPPED = new Set(["node_modules", ".git", ".venv", "__pycache__", "dist", "build", "target"]);
 const EMPTY_COUNTS: Readonly<Record<ReferenceCategory, number>> = { code: 0, import: 0, config: 0, docs: 0, test: 0, filename: 0 };
 
-/** Nazwa wyszukiwana dla pozycji: nazwa modułu bez rozszerzenia dla plików kodu, w pozostałych przypadkach pełna nazwa. */
-function searchName(target: Target): string {
+const INDEX_STEMS = new Set(["index", "__init__", "mod"]);
+
+/** Nazwa wyszukiwana dla pozycji i tryb oceny trafień: `strict` wymaga wiersza importu wskazującego dokładnie tę pozycję. */
+interface Lookup {
+  name: string;
+  strict: boolean;
+}
+
+/**
+ * Nazwy wyszukiwane dla pozycji: nazwa modułu bez rozszerzenia dla plików kodu, w pozostałych przypadkach pełna nazwa.
+ * Moduł o nazwie pospolitej albo krótszej niż trzy znaki jest dodatkowo wyszukiwany nazwą modułu w trybie ścisłym,
+ * a plik wejściowy katalogu (`index`, `__init__`, `mod`) także nazwą katalogu, bo import zwykle nie zawiera rozszerzenia.
+ */
+function lookups(target: Target): Lookup[] {
   const name = basename(target.path);
   const stem = basename(name, extname(name));
-  const usable = target.kind !== "directory" && MODULE_EXTENSIONS.has(extname(name).toLowerCase()) && stem.length >= STEM_LENGTH_MIN && !GENERIC_STEMS.has(stem.toLowerCase());
-  return usable ? stem : name;
+  const module = target.kind !== "directory" && MODULE_EXTENSIONS.has(extname(name).toLowerCase());
+  if (module && stem.length >= STEM_LENGTH_MIN && !GENERIC_STEMS.has(stem.toLowerCase())) return [{ name: stem, strict: false }];
+  if (!module || stem === "") return [{ name, strict: false }];
+  const parent = basename(dirname(target.path));
+  return [{ name, strict: false }, { name: stem, strict: true }, ...(INDEX_STEMS.has(stem.toLowerCase()) && parent !== "" ? [{ name: parent, strict: true }] : [])];
+}
+
+/** Pierwsza nazwa wyszukiwana dla pozycji. */
+function searchName(target: Target): string {
+  return lookups(target)[0]?.name ?? basename(target.path);
+}
+
+const SPECIFIER = /['"`]([^'"`\s]+)['"`]/g;
+
+/** Czy ścieżka z wiersza importu wskazuje usuwany moduł albo katalog, którego jest plikiem wejściowym. */
+function specifierHits(specifier: string, from: string, target: Target, stem: string): boolean {
+  const base = target.path.slice(0, target.path.length - extname(target.path).length);
+  const directory = dirname(target.path);
+  const entry = INDEX_STEMS.has(stem.toLowerCase());
+  if (specifier.startsWith(".")) {
+    const pointed = resolve(dirname(from), specifier);
+    const bare = MODULE_EXTENSIONS.has(extname(pointed).toLowerCase()) ? pointed.slice(0, pointed.length - extname(pointed).length) : pointed;
+    return bare === base || pointed === target.path || (entry && pointed === directory);
+  }
+  const parent = basename(directory);
+  const plain = specifier.replace(/\.[a-z]+$/i, "");
+  return plain.endsWith(parent + "/" + stem) || (entry && (plain === parent || plain.endsWith("/" + parent)));
+}
+
+/** Import zapisany nazwami członów bez cudzysłowów (`from pkg import io`, `import pkg.io`, `from . import io`, `mod io;`). */
+function dottedHits(text: string, from: string, target: Target, stem: string): boolean {
+  const directory = dirname(target.path);
+  const parent = escaped(basename(directory));
+  const name = escaped(stem);
+  const entry = INDEX_STEMS.has(stem.toLowerCase());
+  if (new RegExp("\\b" + parent + "(?:\\.|::)" + name + "\\b").test(text)) return true;
+  if (new RegExp("\\bfrom\\s+\\.*[\\w.]*\\b" + parent + "\\s+import\\s+[^#]*\\b" + name + "\\b").test(text)) return true;
+  if (entry && new RegExp("\\b(?:import|from|use)\\s+\\.*[\\w.:]*\\b" + parent + "\\b").test(text)) return true;
+  if (dirname(from) !== directory) return false;
+  return new RegExp("\\bfrom\\s+\\.+" + name + "\\b|\\bfrom\\s+\\.+\\s+import\\s+[^#]*\\b" + name + "\\b|^\\s*(?:import|mod|use)\\s+" + name + "\\b").test(text);
+}
+
+/** Ocena ścisła: wiersz importu, którego ścieżka albo nazwy członów prowadzą do usuwanej pozycji. */
+function importsTarget(reference: Reference, target: Target): boolean {
+  if (reference.line === 0 || !IMPORT_WORDS.test(reference.text)) return false;
+  const name = basename(target.path);
+  const stem = basename(name, extname(name));
+  for (const match of reference.text.matchAll(SPECIFIER)) if (specifierHits(match[1] ?? "", reference.path, target, stem)) return true;
+  return dottedHits(reference.text, reference.path, target, stem);
 }
 
 function escaped(text: string): string {
@@ -111,12 +170,19 @@ async function leftoverReferences(context: ToolContext, targets: readonly Target
   const { checked, unchecked } = checkedTargets(targets, limit);
   for (const target of checked) {
     if (context.signal.aborted) break;
-    const name = searchName(target);
-    const candidates = await candidateFiles(name, [root], runner);
-    const request = { name, roots: [root], guard: context.guard };
-    const report = findReferences(candidates === null ? request : { ...request, candidates });
-    const kept = report.references.filter((reference) => !targets.some((item) => contains(item.path, reference.path)) && pointsAtTarget(reference, target, name));
-    if (kept.length > 0) leftovers.push({ target: target.path, report: filtered(report, kept, basename(target.path)) });
+    const kept = new Map<string, Reference>();
+    let last: ReferenceReport | null = null;
+    for (const lookup of lookups(target)) {
+      const candidates = await candidateFiles(lookup.name, [root], runner);
+      const request = { name: lookup.name, roots: [root], guard: context.guard };
+      const report = findReferences(candidates === null ? request : { ...request, candidates });
+      last = report;
+      for (const reference of report.references) {
+        if (targets.some((item) => contains(item.path, reference.path))) continue;
+        if (lookup.strict ? importsTarget(reference, target) : pointsAtTarget(reference, target, lookup.name)) kept.set(reference.path + ":" + String(reference.line), reference);
+      }
+    }
+    if (kept.size > 0 && last !== null) leftovers.push({ target: target.path, report: filtered(last, [...kept.values()], basename(target.path)) });
   }
   return { leftovers, unchecked };
 }

@@ -77,7 +77,7 @@ const NETWORK = /\burlopen\s*\(|\burllib\b|\brequests\.\w+\s*\(|\bhttpx?\.(?:get
 const NETWORK_LIMIT = /timeout|AbortSignal|deadline/i;
 
 const LOOP_HEAD = "\\b(?:while|until|for)\\b[^\\n:]" + SPAN + "?(?:";
-const CLOCK_WORD = /\bDate\.now\b|\bnew\s+Date\b|\b(?:performance|process)\.(?:now|hrtime|uptime)\b|\bhrtime\b|\btime\.(?:time|monotonic|perf_counter|process_time|clock)\w*\b|\b(?:perf_counter|monotonic|time_ns|systime|microtime|clock_gettime|gettimeofday|os\.clock|os\.time|Time\.now|Sys\.time)\b|\btime\s*\(\s*\)|(?<![.\w$])time\s*[<>+-]|[<>]=?\s*time\b|\.(?:now|utcnow|today)\s*\(|\bclock\s+(?:seconds|milliseconds|clicks|microseconds)\b|\b[Ss]topwatch\b/;
+const CLOCK_WORD = /\bDate\.now\b|\bnew\s+Date\b|\b(?:performance|process)\.(?:now|hrtime|uptime)\b|\bhrtime\b|\btime\.(?:time|monotonic|perf_counter|process_time|clock)\w*\b|\b(?:perf_counter|monotonic|time_ns|systime|microtime|clock_gettime|gettimeofday|os\.clock|os\.time|Time\.now|Sys\.time)\b|\btime\s*\(\s*\)|(?<![.\w$])time\s*[<>+-]|[<>]=?\s*time\b|\.(?:now|utcnow|today)\s*\(|\bclock\s+(?:seconds|milliseconds|clicks|microseconds)\b|\b[Ss]topwatch\b|\bdate\s*\+\s*%|\bdate\b[^\n]{0,60}\bgetline\b|\bgetline\b[^\n]{0,60}\b(?:date|uptime)\b|\buptime\b[^\n]{0,60}\bgetline\b|\/proc\/uptime|\bstrftime\s*\(/;
 
 /** Pętla, której warunek odczytuje zegar: zajęte oczekiwanie do wyznaczonej chwili. */
 const BUSY_CLOCK = new RegExp(LOOP_HEAD + CLOCK_WORD.source + ")");

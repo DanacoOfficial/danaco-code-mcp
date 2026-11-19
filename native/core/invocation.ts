@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { bareText, parseCommandLine } from "./cmdline.ts";
+import { bareText, embeddedCommands, parseCommandLine } from "./cmdline.ts";
 import type { CommandDialect, CommandLine, CommandUnit, Word, WordPart } from "./cmdline.ts";
 import { codeLaunches } from "./embedded.ts";
 
@@ -171,6 +171,8 @@ class Resolver {
   readonly #variables = new Map<string, string | null>();
   /** Nazwy plików zapisywanych przez polecenie (przekierowanie, `tee`, `dd of=`). */
   readonly #written = new Set<string>();
+  /** Treści podstawień polecenia już rozebranych; każda jest oceniana raz. */
+  readonly #parsed = new Set<string>();
 
   constructor(options: AnalysisOptions) {
     this.options = options;
@@ -186,6 +188,23 @@ class Resolver {
     this.lines.push(line);
     if (dialect === "powershell" && DYNAMIC_BLOCK.test(line.masked)) this.unresolved.push({ reason: "treść polecenia nieustalona statycznie (blok tworzony z napisu)", fragment });
     line.units.forEach((unit, unitIndex) => this.#unit(line, unit, unitIndex, via, inherited));
+    this.#embedded(text, line, dialect, via, fragment);
+  }
+
+  /**
+   * Podstawienia polecenia, których rozbiór słów nie wydzielił: w rozwinięciu parametru (`${x:-$(…)}`), w arytmetyce,
+   * we wzorcu `case` oraz w wartości przypisania w apostrofach, którą powłoka rozwija później (`PS4`, indeks tablicy).
+   */
+  #embedded(text: string, line: CommandLine, dialect: CommandDialect, via: string[], fragment: string): void {
+    if (dialect !== "bash") return;
+    let plain = text;
+    for (const unit of line.units) for (const redirect of unit.redirects) if (redirect.body !== null && redirect.body !== "") plain = plain.replace(redirect.body, " ");
+    const quoted = line.units.flatMap((unit) => unit.assignments.flatMap((item) => item.value.parts.flatMap((part) => (part.kind === "literal" ? embeddedCommands(part.value, false) : []))));
+    for (const body of [...embeddedCommands(plain, true), ...quoted]) {
+      if (this.#parsed.has(body)) continue;
+      this.#parsed.add(body);
+      this.script(body, dialect, [...via, "$()"], fragment);
+    }
   }
 
   #unit(line: CommandLine, unit: CommandUnit, unitIndex: number, via: string[], inherited: Inherited): void {
@@ -212,6 +231,7 @@ class Resolver {
 
   #substitutions(word: Word, dialect: CommandDialect, via: string[], fragment: string): void {
     for (const part of word.parts) {
+      if (part.kind === "command") this.#parsed.add(part.body);
       if (part.kind === "command" || part.kind === "process") this.script(part.body, dialect, [...via, part.kind === "command" ? "$()" : "<()"], fragment);
     }
   }
@@ -291,7 +311,10 @@ class Resolver {
 
   /** Polecenie zagnieżdżone podane słowami programu nadrzędnego. */
   nested(parent: Invocation, words: readonly Word[], supplied = false): void {
-    if (words.length === 0) return;
+    if (words.length === 0) {
+      if (parent.supplied) this.unknown(parent, "nazwa programu dostarczana strumieniem wejścia (" + parent.program + " bez polecenia)");
+      return;
+    }
     this.launch({ ...parent, program: "", args: [], via: [...parent.via, parent.program], supplied: supplied || parent.supplied, code: null }, words);
   }
 
@@ -503,6 +526,37 @@ const findExpander: Expander = (invocation, resolver) => {
   }
 };
 
+const XARGS_SPEC: WrapperSpec = { valued: /^(?:-[EILnPsda]|--(?:max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|process-slot-var))$/, supplied: true };
+const PARALLEL_SPEC: WrapperSpec = { valued: /^(?:-[jSaNnL]|--jobs|--sshlogin|--arg-file|--colsep)$/, supplied: true, terminator: /^:{3,4}\+?$/ };
+
+/** Napis zastępowany wierszem wejścia: `-I R`, `-IR`, `-i`, `--replace[=R]`. */
+function replaceMark(args: readonly Word[]): string | null {
+  for (let index = 0; index < args.length; index += 1) {
+    const text = args[index]?.text ?? "";
+    if (text === "-I") return args[index + 1]?.text ?? null;
+    const attached = /^(?:-I|-i|--replace=)(.+)$/.exec(text)?.[1];
+    if (attached !== undefined) return attached;
+    if (text === "-i" || text === "--replace") return "{}";
+  }
+  return null;
+}
+
+/** `xargs`: polecenie dostaje argumenty ze strumienia; słowo z napisem zastępowanym ma wartość nieznaną przed uruchomieniem. */
+const xargsExpander: Expander = (invocation, resolver) => {
+  const mark = replaceMark(invocation.args);
+  const words = invocation.args.slice(commandIndex(invocation.args, XARGS_SPEC));
+  resolver.nested(invocation, mark === null || mark === "{}" ? words : words.map((word) => (word.text.includes(mark) ? makeWord(word.text.split(mark).join("{}")) : word)), true);
+};
+
+/** `parallel` bez polecenia wykonuje wiersze wejścia jako polecenia. */
+const parallelExpander: Expander = (invocation, resolver) => {
+  const words = invocation.args.slice(commandIndex(invocation.args, PARALLEL_SPEC));
+  const end = words.findIndex((word) => PARALLEL_SPEC.terminator?.test(word.text) === true);
+  const command = end === -1 ? words : words.slice(0, end);
+  if (command.length === 0 && !hasOption(invocation.args, /^(?:--version|--help|-V|-h)$/)) return resolver.unknown(invocation, "treść polecenia dostarczana strumieniem wejścia (parallel bez polecenia)");
+  resolver.nested(invocation, command, true);
+};
+
 const suExpander: Expander = (invocation, resolver) => {
   const code = optionValue(invocation.args, /^(?:-c|--command|--session-command)$/);
   if (code !== undefined) resolver.inner(invocation, code.text, "bash");
@@ -670,8 +724,8 @@ const EXPANDERS = new Map<string, Expander>(Object.entries({
   strace: wrapper({ valued: /^-[eoEpsuaPIObSX]$/ }),
   ltrace: wrapper({ valued: /^-[eoEpsuanl]$/ }),
   "systemd-run": wrapper({ valued: /^(?:-[pEuGM]|--(?:unit|property|setenv|uid|gid|machine|working-directory|slice|description))$/ }),
-  xargs: wrapper({ valued: /^(?:-[EILnPsda]|--(?:max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|replace|process-slot-var))$/, supplied: true }),
-  parallel: wrapper({ valued: /^(?:-[jSaNnL]|--jobs|--sshlogin|--arg-file|--colsep)$/, supplied: true, terminator: /^:{3,4}\+?$/ }),
+  xargs: xargsExpander,
+  parallel: parallelExpander,
   watch: joined({ valued: /^(?:-n|--interval)$/ }),
   npx: callExpander, npm: callExpander, pnpm: callExpander, bunx: callExpander,
   ssh: joined({ valued: SSH_VALUED, positional: 1 }, "bash"),

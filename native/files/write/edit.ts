@@ -111,7 +111,7 @@ async function editFile(input: Record<string, unknown>, context: ToolContext, se
   if (!preview) await requireWrite(context, [file.path], settings);
   const result = await commit(context, {
     summary: "zmiana " + String(change.step.replaced) + " fragmentów",
-    edits: [{ path: file.path, content: contentFor(file, change.after), target: change.target }],
+    edits: [{ path: file.path, content: contentFor(file, change.after), target: change.target, ...(specs.some((spec) => spec.target !== undefined) ? { nested: true } : {}) }],
     before: new Map([[file.path, file.exists ? file.text : null]]),
     intended: stringList(input["intended"]),
     validate: validateMode(input, settings),
