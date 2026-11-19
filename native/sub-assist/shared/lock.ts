@@ -4,6 +4,7 @@
 
 import { linkSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { ToolError } from "../../core/index.ts";
+import type { Clock } from "../../core/index.ts";
 
 interface LockOptions {
   timeoutMs: number;
@@ -11,8 +12,12 @@ interface LockOptions {
   now(): number;
 }
 
+interface RetryOptions extends LockOptions {
+  clock: Pick<Clock, "setTimeout">;
+}
+
 const RETRY_MS = 5;
-const pause = new Int32Array(new SharedArrayBuffer(4));
+const BUSY_CODE = "state_busy";
 
 function processAlive(pid: number): boolean {
   try {
@@ -38,7 +43,6 @@ function tryLock(path: string, now: number): boolean {
   }
 }
 
-/** Treść pliku blokady; plik powstaje kompletny, więc treść nieczytelna nie pochodzi od tego programu. */
 function holderOf(raw: string): { pid?: unknown; at?: unknown } {
   try {
     const parsed: unknown = JSON.parse(raw);
@@ -61,15 +65,20 @@ function breakStale(path: string, options: LockOptions): void {
   if (dead || old) rmSync(path, { force: true });
 }
 
-/** Wykonuje czynność synchroniczną pod blokadą między procesami; blokada trwa wyłącznie przez czas czynności. */
+/** Jedna próba; blokada porzucona jest zdejmowana i próba powtarzana raz. */
+function acquire(path: string, options: LockOptions): boolean {
+  if (tryLock(path, options.now())) return true;
+  breakStale(path, options);
+  return tryLock(path, options.now());
+}
+
+function isBusy(error: unknown): boolean {
+  return error instanceof ToolError && error.code === BUSY_CODE;
+}
+
+/** Czynność pod blokadą między procesami; blokada zajęta daje od razu `state_busy`, bez oczekiwania. */
 function withFileLock<T>(path: string, options: LockOptions, action: () => T): T {
-  const attempts = Math.max(1, Math.ceil(options.timeoutMs / RETRY_MS));
-  for (let attempt = 0; ; attempt += 1) {
-    if (tryLock(path, options.now())) break;
-    breakStale(path, options);
-    if (attempt >= attempts) throw new ToolError("state_busy", "Stan asystenta jest zablokowany przez inny proces.", "Ponów polecenie; blokada: " + path + ".");
-    Atomics.wait(pause, 0, 0, RETRY_MS);
-  }
+  if (!acquire(path, options)) throw new ToolError(BUSY_CODE, "Stan asystenta jest zablokowany przez inny proces.", "Ponów polecenie; blokada: " + path + ".");
   try {
     return action();
   } finally {
@@ -77,5 +86,21 @@ function withFileLock<T>(path: string, options: LockOptions, action: () => T): T
   }
 }
 
-export { withFileLock };
-export type { LockOptions };
+/** Ponawia czynność odrzuconą blokadą; odstęp odmierza zegar rdzenia, pętla zdarzeń pozostaje wolna. */
+function unblocked<T>(options: RetryOptions, action: () => T): Promise<T> {
+  const attempts = Math.max(1, Math.ceil(options.timeoutMs / RETRY_MS));
+  return new Promise((resolve, reject) => {
+    const attempt = (made: number): void => {
+      try {
+        resolve(action());
+      } catch (error) {
+        if (!isBusy(error) || made >= attempts) reject(error);
+        else options.clock.setTimeout(() => attempt(made + 1), RETRY_MS, { unref: true });
+      }
+    };
+    attempt(0);
+  });
+}
+
+export { RETRY_MS, isBusy, withFileLock, unblocked };
+export type { LockOptions, RetryOptions };

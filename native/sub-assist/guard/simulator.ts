@@ -5,6 +5,7 @@
 import type { Clock } from "../../core/index.ts";
 import type { MainEvent, MainListener, MainSessionStream } from "./events.ts";
 import type { ControlMeta, MainControl } from "./intervention.ts";
+import type { GuardSchedule, ScheduleEntry } from "./schedule.ts";
 
 /** Czynność sterowania zarejestrowana przez symulator wraz z chwilą względem zdarzeń sesji głównej. */
 interface ControlRecord {
@@ -117,5 +118,49 @@ class MainSessionSimulator implements MainSessionStream, MainControl {
   }
 }
 
-export { MainSessionSimulator };
+/** Symulator harmonogramu do testów: wpisy okresowe odmierzane zegarem, każde uruchomienie zgłaszane funkcją `fire`. */
+class ScheduleSimulator implements GuardSchedule {
+  /** Zapis wywołań interfejsu w kolejności. */
+  readonly calls: string[] = [];
+  readonly #clock: Clock;
+  readonly #entries = new Map<string, ScheduleEntry & { cancel(): void }>();
+  #counter = 0;
+  fire: (name: string) => void = () => undefined;
+  /** Wartość true powoduje odrzucenie kolejnego utworzenia wpisu. */
+  failing = false;
+
+  constructor(clock: Clock) {
+    this.#clock = clock;
+  }
+
+  #arm(entry: ScheduleEntry): () => void {
+    return this.#clock.setTimeout(() => {
+      const held = this.#entries.get(entry.id);
+      if (held === undefined) return;
+      held.cancel = this.#arm(entry);
+      this.fire(entry.name);
+    }, entry.every_min * 60_000);
+  }
+
+  async create(wanted: { name: string; every_min: number }): Promise<ScheduleEntry> {
+    this.calls.push("create " + wanted.name + " " + wanted.every_min);
+    if (this.failing) throw new Error("harmonogram odrzucił wpis");
+    this.#counter += 1;
+    const entry: ScheduleEntry = { id: "cron-" + this.#counter, name: wanted.name, every_min: wanted.every_min };
+    this.#entries.set(entry.id, { ...entry, cancel: this.#arm(entry) });
+    return entry;
+  }
+
+  async remove(id: string): Promise<void> {
+    this.calls.push("remove " + id);
+    this.#entries.get(id)?.cancel();
+    this.#entries.delete(id);
+  }
+
+  async list(): Promise<ScheduleEntry[]> {
+    return [...this.#entries.values()].map((entry) => ({ id: entry.id, name: entry.name, every_min: entry.every_min }));
+  }
+}
+
+export { MainSessionSimulator, ScheduleSimulator };
 export type { ControlRecord, CallOptions };

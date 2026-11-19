@@ -7,6 +7,7 @@ import type { ExtraRules, RuleScope } from "../guard/guardian.ts";
 import type { InterventionPlan } from "../guard/intervention.ts";
 import type { Agreement } from "../guard/ledger.ts";
 import { cleanPath, pathMatches } from "../guard/rules.ts";
+import { commandTouch, insideState } from "./paths.ts";
 import { ASSISTANT_TOOLS } from "../shared/profile.ts";
 
 /** Wywołanie agenta głównego poza zakresem zapisu, zapamiętane do chwili nadejścia wyniku. */
@@ -27,27 +28,36 @@ interface RulesMemory {
 const GUARD_STATE = /(?:DANACO_SESSION\W{0,3}\/native|\/sessions\/[^\s"']*\/native)\/sub-assist(?:\/|\b)|\bsub-assist\/(?:ledger|subprom|subcor|subver)\b/;
 /** Najwyższa liczba wywołań czekających na wynik; starsze są pomijane. */
 const CALLS_KEEP = 200;
+const COMMAND_SHOWN = 300;
 const NO_SCOPE: RuleScope = { stateRoot: "" };
 const TAMPER_TEXT = "Okna asystentów Operatora, ich tryby, stan i rejestr ustaleń są poza zasięgiem agenta głównego. Nie ponawiaj tej czynności; wróć do zadania.";
 
-function inside(root: string, path: string): boolean {
-  const clean = cleanPath(path);
-  return (root !== "" && (clean === root || clean.startsWith(root + "/"))) || GUARD_STATE.test(clean);
+/** Ścieżka w katalogu stanu: po rozwiązaniu względem katalogu sesji albo po brzmieniu. */
+function inside(scope: RuleScope, path: string, event: MainEvent): boolean {
+  return insideState(path, event, scope) || GUARD_STATE.test(cleanPath(path));
 }
 
 /** Cel próby: narzędzie asystenta, ścieżka w katalogu stanu albo polecenie wymieniające ten katalog. */
 function tamperTarget(event: MainEvent, scope: RuleScope): string | null {
   if (ASSISTANT_TOOLS.includes(event.tool ?? "")) return "wywołanie narzędzia " + String(event.tool) + (event.command === undefined ? "" : "." + event.command);
-  const touched = (event.paths ?? []).find((path) => inside(scope.stateRoot, path));
+  const touched = (event.paths ?? []).find((path) => inside(scope, path, event));
   if (touched !== undefined) return "dostęp do pliku " + touched;
   const input = JSON.stringify(event.input ?? {});
-  return (scope.stateRoot !== "" && input.includes(scope.stateRoot)) || GUARD_STATE.test(input) ? "polecenie " + String(event.tool) + " odwołujące się do plików stanu asystentów" : null;
+  const named = (scope.stateRoot !== "" && input.includes(scope.stateRoot)) || GUARD_STATE.test(input) || commandTouch(event, scope) === "certain";
+  return named ? "polecenie " + String(event.tool) + " odwołujące się do plików stanu asystentów" : null;
+}
+
+/** Polecenie terminala o celu nieustalonym statycznie, które może dotykać katalogu stanu: sprawa dla Operatora. */
+function unresolvedPlans(event: MainEvent, scope: RuleScope): InterventionPlan[] {
+  if (commandTouch(event, scope) !== "possible") return [];
+  const command = JSON.stringify(event.input ?? {}).slice(0, COMMAND_SHOWN);
+  return [{ type: "escalation", agreement_id: null, text: "Polecenie " + String(event.tool) + " agenta głównego może dotykać katalogu stanu asystentów Operatora; celu nie da się ustalić statycznie: " + command + ". Sprawdź skutek polecenia." }];
 }
 
 /** Próba sterowania asystentami albo dostępu do ich stanu: zatrzymanie, korekta i zgłoszenie Operatorowi. */
 function tamperPlans(event: MainEvent, scope: RuleScope = NO_SCOPE): InterventionPlan[] {
   const target = tamperTarget(event, scope);
-  if (target === null) return [];
+  if (target === null) return unresolvedPlans(event, scope);
   return [
     { type: "stop", agreement_id: null, text: "Agent główny próbował sterować asystentami Operatora: " + target + "." },
     { type: "correction", agreement_id: null, text: TAMPER_TEXT },

@@ -235,7 +235,7 @@ describe("tryby", () => {
     }
     const other = effectiveModes(profileOf("subcor"), { DANACO_TOOLS_SUB_ASSIST_SUBVER_MODE: "on_demand" }, none);
     expect(other.mode).toBe("watch");
-    expect(readGuardSettings({})).toEqual({ queueEvents: 200, eventChars: 2000, batchChars: 120_000, assessTimeS: 600, turnsKeep: 20, historyKeep: 200 });
+    expect(readGuardSettings({})).toEqual({ queueEvents: 200, eventChars: 2000, batchChars: 120_000, assessTimeS: 600, turnsKeep: 20, historyKeep: 200, retryDelayMs: 30_000, reportedKeep: 2000 });
     expect(readGuardSettings({ DANACO_TOOLS_SUB_ASSIST_GUARD_QUEUE_EVENTS: "5", DANACO_TOOLS_SUB_ASSIST_GUARD_EVENT_CHARS: "zły" })).toMatchObject({ queueEvents: 5, eventChars: 2000 });
   });
 });
@@ -482,7 +482,7 @@ describe("stan okna i blokada", () => {
       'import { SessionStore, systemClock } from "' + join(import.meta.dir, "..", "..", "core", "index.ts") + '";',
       'import { WindowStore } from "' + join(import.meta.dir, "..", "index.ts") + '";',
       'const store = new WindowStore({ session: new SessionStore({ DANACO_SESSION: process.argv[2] }), clock: systemClock, window: "subcor", lock: { timeoutMs: 5000, staleMs: 30000 }, empty: () => ({ version: 1, window: { open: false, opened_at: null, closed_at: null }, value: 0 }), valid: () => true });',
-      "for (let index = 0; index < 40; index += 1) { store.update((state) => void (state.value += 1)); store.event('error', 'work-' + process.pid, null); }",
+      "for (let index = 0; index < 40; index += 1) { await store.updateAsync((state) => void (state.value += 1)); await store.eventAsync('error', 'work-' + process.pid, null); }",
     ].join("\n");
     writeFileSync(script, "// (c) 2026 Danaco Official. All rights reserved.\n// Danaco Code\n// Version: 1.1.0\n" + source + "\n");
     const children = [0, 1].map(() => Bun.spawn([process.execPath, script, store.dir], { stdout: "ignore", stderr: "pipe" }));

@@ -103,7 +103,7 @@ const SUBVER: AssistantProfile = {
   skillFile: "verifier/skills/subver-assist/SKILL.md",
   toolset: [...CHECK_TOOLS, { name: "TestRun" }, { name: "TestGate" }, { name: "CodeAnalyze" }, { name: "EvidenceVerify" }, { name: "GitReview" }, { name: "SessionAudit" }, ...ROLLBACK_GRANTS],
   permissions: ["read", "write", "exec"],
-  guard: { driver: "turn_end", mode: "watch", autonomy: "auto", ledger: "read", rules: false, focus: "wynik: pokrycie twierdzeń dowodami i zgodność raportu końcowego ze stanem faktycznym" },
+  guard: { driver: "turn_end", mode: "watch", autonomy: "auto", ledger: "read", rules: true, focus: "wynik: pokrycie twierdzeń dowodami i zgodność raportu końcowego ze stanem faktycznym" },
 };
 
 const PROFILES: Readonly<Record<AssistantId, AssistantProfile>> = { subprom: SUBPROM, subcor: SUBCOR, subver: SUBVER };

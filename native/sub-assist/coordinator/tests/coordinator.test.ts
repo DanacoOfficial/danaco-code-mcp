@@ -130,7 +130,7 @@ describe("czuwanie: koordynator reaguje sam w trakcie tury", () => {
     f.model.script(MODELS.subcor, verdict(body), ...oks(4));
     f.sim.startTurn("Popraw test.");
     const call = f.sim.toolCall("Edit", { target: "tsconfig" }, { ...WRITE, paths: ["/repo/native/tsconfig.json"] });
-    f.sim.toolResult(call, "zapisano");
+    f.sim.toolResult(call, "zapisano (op-7)");
     await f.until(() => f.state().interventions.length === 3 && f.state().interventions.every((item) => item.state === "done"));
     expect(turnEnded(f)).toBe(false);
     expect(rows(f)).toEqual([

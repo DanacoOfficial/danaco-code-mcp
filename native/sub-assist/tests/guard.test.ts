@@ -171,8 +171,6 @@ describe("sterownik równoległy z turą (koordynator)", () => {
     await f.idle();
     f.sim.agentText("pracuję");
     await f.idle();
-    f.sim.agentText("dalej");
-    await f.idle();
     expect(f.state("subcor").assessments.map((item) => [item.state, item.status])).toEqual([
       ["failed", null],
       ["failed", null],
@@ -181,7 +179,11 @@ describe("sterownik równoległy z turą (koordynator)", () => {
     expect(f.state("subcor").assessments[1]?.error).toBe("Odpowiedź asystenta nie zawiera poprawnego bloku werdyktu.");
     const failed = f.channel.events.filter((event) => event.type === "result" && event.isError);
     expect(failed.map((event) => event.text.split(":")[0])).toEqual(["ERR assistant_limit", "ERR assistant_format"]);
-    expect(f.window.filter((event) => event.type === "error").map((event) => event.data["code"])).toEqual(["limit", "format"]);
+    expect(f.window.filter((event) => event.type === "error").map((event) => event.data["code"])).toEqual(["limit", "assess_retry", "format", "assess_failed"]);
+    const escalated = f.state("subcor").interventions.filter((item) => item.type === "escalation");
+    expect(escalated).toHaveLength(1);
+    expect(escalated[0]?.text).toContain("nie powiodła się także po ponowieniu");
+    expect(escalated[0]?.text).toContain("[nieocenione: zdarzenia #1–#2, zmieniających 2]");
   });
 });
 
@@ -244,13 +246,13 @@ describe("sterownik po zakończonej turze (weryfikator)", () => {
     expect(f.sim.controls).toEqual([]);
   });
 
-  test("weryfikator nie egzekwuje reguł w trakcie tury; robi to wyłącznie koordynator", async () => {
+  test("reguły rejestru działają, gdy czuwa wyłącznie weryfikator: interwencja na zdarzeniu, bez modelu", async () => {
     const f = start({ env: SUBCOR_OFF });
     await f.operator("subver", { action: "ledger_add", kind: "scope", content: "Zakres.", rule: SCOPE_RULE });
     f.sim.startTurn("zadanie");
     f.sim.toolCall("Edit", { target: "a" }, { side_effects: "write", paths: ["/poza/zakresem.ts"] });
     await f.idle();
-    expect(f.sim.controls).toEqual([]);
+    expect(f.sim.controls.map((record) => [record.kind, record.meta.window, record.meta.agreement_id])).toEqual([["stop_turn", "subver", "agreement-1"], ["stop_background", "subver", "agreement-1"], ["message", "subver", "agreement-1"]]);
     expect(f.model.requests).toEqual([]);
   });
 });
@@ -267,7 +269,7 @@ describe("tryby i samodzielność interwencji", () => {
     expect(status.text).toStartWith("okno zamknięte; tryb: na żądanie; interwencje: samodzielnie\nsterownik: bez oceny w toku, oczekuje: 1");
     const view = (status.data as { view: GuardView }).view;
     expect(view).toMatchObject({ window: "subver", model: "claude-opus-5-5", max_tokens: 800, driver: "turn_end", mode: "on_demand", autonomy: "auto", mode_source: { mode: "variable", autonomy: "profile" } });
-    expect(view.toggles.map((toggle) => [toggle.id, toggle.active])).toEqual([["mode_watch", false], ["mode_on_demand", true], ["autonomy_auto", true], ["autonomy_consent", false]]);
+    expect(view.toggles.map((toggle) => [toggle.id, toggle.active])).toEqual([["mode_watch", false], ["mode_on_demand", true], ["autonomy_auto", true], ["autonomy_consent", false], ["trigger_turn_end", true], ["trigger_periodic", false]]);
     f.model.script(MODELS.subver, VERDICT_OK).script(MODELS.subcor, "Koordynator odpowiada bez werdyktu.");
     const assessed = await f.operator("subver", { action: "assess" });
     expect(assessed.text).toBe("assessment-1 [zgodne] zgodne");
@@ -327,7 +329,7 @@ describe("tryby i samodzielność interwencji", () => {
     f.sim.toolCall("Edit", { target: "b" }, { side_effects: "write", paths: ["/poza/zakresem.ts"] });
     await f.idle();
     expect(f.sim.controls).toEqual([]);
-    expect(f.model.of(MODELS.subcor)[0]?.tools.map((tool) => tool.name)).toEqual(["Read", "GitStatus", "TaskList"]);
+    expect(f.model.of(MODELS.subcor)[0]?.tools.map((tool) => tool.name)).toEqual(["Read", "GitStatus", "GitDiff", "TaskList"]);
     expect(f.calls.map((call) => call.name)).toEqual(["Read"]);
     const state = f.state("subcor");
     expect(state.interventions.map((item) => [item.id, item.type, item.origin, item.state])).toEqual([
@@ -371,38 +373,38 @@ describe("tryby i samodzielność interwencji", () => {
       summary: "Zmiana wbrew ustaleniom.",
       interventions: [
         { type: "correction", text: "Pracuj w zakresie." },
-        { type: "rollback", text: "Cofnij zapis.", steps: [{ tool: "Undo", input: { target: "ostatnia" } }, { tool: "GitCheckpoint", input: { action: "restore", target: "cp-1" } }] },
+        { type: "rollback", text: "Cofnij zapis.", steps: [{ tool: "Undo", input: { action: "operation", operation_id: "op-3" } }, { tool: "GitCheckpoint", input: { action: "restore", checkpoint_id: "cp-1" } }] },
         { type: "stop", text: "Stop." },
         { type: "rollback", text: "Krok niedozwolony.", steps: [{ tool: "Write", input: {} }] },
         { type: "rollback", text: "Bez kroków." },
         { type: "rollback", text: "Polecenie spoza uprawnień.", steps: [{ tool: "GitCheckpoint", input: { action: "purge" } }] },
-        { type: "rollback", text: "Awaria narzędzia.", steps: [{ tool: "Undo", input: { target: "awaria" } }] },
+        { type: "rollback", text: "Awaria narzędzia.", steps: [{ tool: "Undo", input: { target: "awaria", operation_id: "op-9" } }] },
       ],
     };
     f.model.script(MODELS.subcor, verdict(body));
-    f.sim.startTurn("zadanie");
+    f.sim.startTurn("zadanie: operacje op-3 i op-9, punkt kontrolny cp-1");
     await f.idle();
     expect(f.sim.controls.map((record) => record.kind)).toEqual(["stop_turn", "stop_background", "message"]);
     expect(f.calls).toEqual([
-      { name: "Undo", input: { max_chars: 8000, target: "ostatnia" } },
-      { name: "GitCheckpoint", input: { max_chars: 8000, action: "restore", target: "cp-1" } },
-      { name: "Undo", input: { max_chars: 8000, target: "awaria" } },
+      { name: "Undo", input: { max_chars: 8000, action: "operation", operation_id: "op-3" } },
+      { name: "GitCheckpoint", input: { max_chars: 8000, action: "restore", checkpoint_id: "cp-1" } },
+      { name: "Undo", input: { max_chars: 8000, target: "awaria", operation_id: "op-9" } },
     ]);
     expect(f.state("subcor").interventions.map((item) => [item.type, item.state, item.result])).toEqual([
       ["stop", "done", "zatrzymano turę i zadania w tle"],
       ["rollback", "done", "Undo: Undo wykonano\nGitCheckpoint: GitCheckpoint wykonano"],
-      ["rollback", "failed", "cofnięcie wykonują wyłącznie Undo i GitCheckpoint"],
       ["rollback", "failed", "cofnięcie nie ma kroków"],
-      ["rollback", "failed", "polecenie purge narzędzia GitCheckpoint jest poza uprawnieniami asystenta"],
       ["rollback", "failed", "Undo: Undo wykonano"],
       ["correction", "done", "wiadomość doręczona agentowi głównemu"],
+      ["escalation", "done", "przekazano Operatorowi w oknie"],
+      ["escalation", "done", "przekazano Operatorowi w oknie"],
     ]);
     expect(f.leaked).toEqual([]);
   });
 
   test("reguła z reakcją cofnięcia: kroki z pozycji rejestru, a bez kroków eskalacja do Operatora", async () => {
     const f = start({ env: SUBVER_OFF });
-    await f.operator("subcor", { action: "ledger_add", kind: "prohibition", content: "Bez wypychania.", rule: { type: "forbid", tools: ["GitPush"] }, reaction: ["rollback", "stop"], rollback: [{ tool: "Undo", input: { target: "x" } }] });
+    await f.operator("subcor", { action: "ledger_add", kind: "prohibition", content: "Bez wypychania.", rule: { type: "forbid", tools: ["GitPush"] }, reaction: ["rollback", "stop"], rollback: [{ tool: "Undo", input: { action: "operation", operation_id: "op-1" } }] });
     await f.operator("subcor", { action: "ledger_add", kind: "prohibition", content: "Bez scalania.", rule: { type: "forbid", tools: ["GitMerge"] }, reaction: ["rollback"] });
     f.model.script(MODELS.subcor, ...repeat(VERDICT_OK, 4));
     f.sim.startTurn("zadanie");
@@ -436,7 +438,7 @@ describe("polecenia Operatora w oknach koordynatora i weryfikatora", () => {
     expect(((await offline.operator("subcor", { action: "status" })).data as { view: GuardView }).view.running).toBeNull();
     offline.model.script(MODELS.subcor, verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", text: "Cofnij.", steps: [{ tool: "Undo", input: {} }] }] }));
     const assessed = await offline.operator("subcor", { action: "assess" });
-    expect(assessed.text).toContain("COFNIĘCIE (wykonana)");
+    expect(assessed.text).toContain("ESKALACJA (wykonana): Odrzucono cofnięcie: cofnięcie bez wskazania operacji albo punktu kontrolnego");
     await offline.close();
   });
 

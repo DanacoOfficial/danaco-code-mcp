@@ -82,7 +82,7 @@ async function runRecheck(input: Input, runtime: GuardRuntime): Promise<ToolResu
   const turn = turnOfInput(input);
   const card = turn === null ? readCard(runtime.store, null) : requireCard(runtime, turn);
   const text = recheckText(card);
-  runtime.store.event("operator_message", runtime.context.call.id, null, { kind: "recheck", text, turn: card?.turn ?? null });
+  await runtime.store.eventAsync("operator_message", runtime.context.call.id, null, { kind: "recheck", text, turn: card?.turn ?? null });
   const meta = { origin: "operator" as const, turn: card?.turn ?? null, event_seq: runtime.port?.lastSeq() ?? null, assessment_id: null, work_id: runtime.context.call.id };
   const done = await runtime.interventions.submit([{ type: "correction", agreement_id: null, text }], meta, "auto", actuatorsOf(runtime));
   return { text: done.map(interventionLine).join("\n"), data: { interventions: done }, isError: done.some((item) => item.state === "failed") };
@@ -95,12 +95,22 @@ async function enforce(runtime: GuardRuntime, findings: readonly Finding[], turn
   return runtime.interventions.submit(plansOf(findings, runtime.ledger.active()), meta, runtime.modes().autonomy, actuatorsOf(runtime));
 }
 
-/** Tury, których ocena modelu nie powiodła się: rozbieżności ustalone bez modelu nie giną. */
-async function enforceFailed(runtime: GuardRuntime, drafts: Map<number, CardDraft>): Promise<void> {
+/** Okno, z którego pochodzi materiał tury. */
+const owners = new WeakMap<CardDraft, string>();
+
+function draftKey(draft: CardDraft): string {
+  return (owners.get(draft) ?? "") + ":" + draft.turn + ":" + String(draft.last_seq);
+}
+
+/** Tury, których ocena modelu nie powiodła się: rozbieżności ustalone bez modelu nie giną; ponowienie oceny ich nie powtarza. */
+async function enforceFailed(runtime: GuardRuntime, drafts: Map<number, CardDraft>, handled: Set<string>): Promise<void> {
   const failed = runtime.store.read().assessments.filter((item) => item.state === "failed");
   for (const draft of [...drafts.values()]) {
     if (!failed.some((item) => item.turn === draft.turn && item.last_seq === draft.last_seq)) continue;
     drafts.delete(draft.turn);
+    if (handled.has(draftKey(draft))) continue;
+    handled.add(draftKey(draft));
+    for (const key of [...handled].slice(0, -DRAFTS_KEEP)) handled.delete(key);
     await enforce(runtime, draft.findings, draft.turn, null);
   }
 }
@@ -108,11 +118,13 @@ async function enforceFailed(runtime: GuardRuntime, drafts: Map<number, CardDraf
 /** Rozszerzenie weryfikatora: zlecenie z faktami tury, reguły wyniku i karta dowodowa po werdykcie, polecenia roli. */
 function createExtension(): GuardExtension {
   const drafts = new Map<number, CardDraft>();
+  const handled = new Set<string>();
   return {
     brief(input) {
       const parts = [defaultBrief(input), criteriaBlock(input)];
       const draft = draftOf(input.assignment);
       if (draft !== null) {
+        owners.set(draft, input.stateKey ?? "");
         drafts.set(draft.turn, draft);
         for (const turn of [...drafts.keys()].slice(0, -DRAFTS_KEEP)) drafts.delete(turn);
         parts.push('<fakty_tury tura="' + draft.turn + '">\n' + factsText(draft) + "\n</fakty_tury>");
@@ -124,16 +136,16 @@ function createExtension(): GuardExtension {
       let done: Intervention[] = [];
       if (draft !== undefined) {
         drafts.delete(draft.turn);
-        const pending = uncovered(draft.findings, verdict.interventions);
+        const pending = handled.has(draftKey(draft)) ? [] : uncovered(draft.findings, verdict.interventions);
         done = await enforce(runtime, pending, draft.turn, assessment.id);
         saveCard(runtime.store, draft, assessment, pending, done);
       }
-      await enforceFailed(runtime, drafts);
+      await enforceFailed(runtime, drafts, handled);
       return done;
     },
     /** Ocena nieudana: rozbieżności ustalone bez modelu są zgłaszane od razu. */
     async afterFailure(_assessment, runtime) {
-      await enforceFailed(runtime, drafts);
+      await enforceFailed(runtime, drafts, handled);
     },
     commands: {
       verdicts: { description: "wykaz werdyktów tur z wynikiem i interwencjami", sideEffects: "read", properties: { outcome: OUTCOME }, run: runVerdicts },

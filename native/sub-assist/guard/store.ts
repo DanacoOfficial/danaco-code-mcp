@@ -67,6 +67,8 @@ interface GuardMessage {
 
 interface GuardState extends BaseState {
   mode: ModeChoice;
+  /** Wpis harmonogramu oceny okresowej utrzymywany przez sterownik. */
+  schedule?: { id: string; name: string; every_min: number } | null;
   counters: { intervention: number; assessment: number };
   interventions: Intervention[];
   assessments: Assessment[];
@@ -74,6 +76,7 @@ interface GuardState extends BaseState {
 }
 
 const JOURNAL_FILE = "interventions.jsonl";
+const BACKLOG_FILE = "backlog.jsonl";
 
 function emptyGuardState(): GuardState {
   return { version: 1, window: emptyWindow(), mode: { mode: null, autonomy: null, changed_at: null }, counters: { intervention: 0, assessment: 0 }, interventions: [], assessments: [], messages: [] };
@@ -93,11 +96,14 @@ function trimHistory(state: GuardState, keep: number): void {
 /** Trwały stan okna asystenta nadzorującego oraz dziennik interwencji. */
 class GuardStore extends WindowStore<GuardState> {
   readonly journalPath: string;
+  /** Dziennik zdarzeń sesji głównej czekających na ocenę. */
+  readonly backlogPath: string;
   #modeCache: { stamp: string; mode: ModeChoice } | null = null;
 
   constructor(base: Pick<StoreOptions<GuardState>, "session" | "clock" | "lock">, window: AssistantId) {
     super({ ...base, window, empty: emptyGuardState, valid: (state) => Array.isArray(state.interventions) && Array.isArray(state.assessments) });
     this.journalPath = base.session.path(AREA, window, JOURNAL_FILE);
+    this.backlogPath = base.session.path(AREA, window, BACKLOG_FILE);
   }
 
   /** Wybór trybu bez rozbioru pliku stanu, gdy plik nie zmienił się od poprzedniego odczytu. */
@@ -121,5 +127,5 @@ class GuardStore extends WindowStore<GuardState> {
   }
 }
 
-export { JOURNAL_FILE, GuardStore, emptyGuardState, trimHistory };
+export { JOURNAL_FILE, BACKLOG_FILE, GuardStore, emptyGuardState, trimHistory };
 export type { InterventionOrigin, InterventionState, VerdictStatus, RollbackStep, Intervention, Assessment, GuardMessage, GuardState };

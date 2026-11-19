@@ -59,20 +59,20 @@ function operatorMessage(runtime: Runtime, state: AssistState, proposalId: strin
   state.messages.push({ role: "operator", kind, proposal_id: proposalId, text: body, at: runtime.store.now() });
 }
 
-function openWindow(runtime: Runtime): void {
-  setWindowOpen(runtime.store, true, runtime.context.call.id);
+async function openWindow(runtime: Runtime): Promise<void> {
+  await setWindowOpen(runtime.store, true, runtime.context.call.id);
 }
 
 async function runOpen(_input: Input, context: ToolContext): Promise<ToolResult> {
   const runtime = begin(context);
-  openWindow(runtime);
+  await openWindow(runtime);
   const state = runtime.store.read();
   return { text: statusText(state), data: { view: windowView(state, runtime.settings.listLimit), events_path: runtime.store.eventsPath } };
 }
 
 async function runClose(_input: Input, context: ToolContext): Promise<ToolResult> {
   const runtime = begin(context);
-  setWindowOpen(runtime.store, false, context.call.id);
+  await setWindowOpen(runtime.store, false, context.call.id);
   return { text: statusText(runtime.store.read()) };
 }
 
@@ -86,8 +86,8 @@ async function runCompose(input: Input, context: ToolContext): Promise<ToolResul
   const runtime = begin(context);
   const content = text(input, "content");
   checkContent(runtime, content);
-  openWindow(runtime);
-  const id = runtime.store.update((state) => {
+  await openWindow(runtime);
+  const id = await runtime.store.updateAsync((state) => {
     if (state.proposals.length >= runtime.settings.proposalsMax) throw new ToolError("limit", "Osiągnięto limit propozycji sesji: " + runtime.settings.proposalsMax + ".");
     state.counters.proposal += 1;
     const proposalId = "proposal-" + state.counters.proposal;
@@ -96,14 +96,14 @@ async function runCompose(input: Input, context: ToolContext): Promise<ToolResul
     operatorMessage(runtime, state, proposalId, "content", content);
     return proposalId;
   });
-  runtime.store.event("operator_message", context.call.id, id, { kind: "content", text: content });
+  await runtime.store.eventAsync("operator_message", context.call.id, id, { kind: "content", text: content });
   return result(runtime, await runTurn(runtime, id, "compose"), id);
 }
 
 async function runRevise(input: Input, context: ToolContext): Promise<ToolResult> {
   const runtime = begin(context);
   const remarks = text(input, "remarks");
-  const id = runtime.store.update((state) => {
+  const id = await runtime.store.updateAsync((state) => {
     const proposal = chosenProposal(state, input);
     requireIdle(runtime, proposal, ["ready", "failed"]);
     if (proposal.state === "ready" && remarks === "") throw new ToolError("invalid_argument", "Polecenie revise dla propozycji gotowej wymaga parametru remarks.");
@@ -112,7 +112,7 @@ async function runRevise(input: Input, context: ToolContext): Promise<ToolResult
     if (remarks !== "") operatorMessage(runtime, state, proposal.id, "remarks", remarks);
     return proposal.id;
   });
-  if (remarks !== "") runtime.store.event("operator_message", context.call.id, id, { kind: "remarks", text: remarks });
+  if (remarks !== "") await runtime.store.eventAsync("operator_message", context.call.id, id, { kind: "remarks", text: remarks });
   return result(runtime, await runTurn(runtime, id, "revise"), id);
 }
 
@@ -129,7 +129,7 @@ async function runEdit(input: Input, context: ToolContext): Promise<ToolResult> 
   const content = text(input, "content");
   checkContent(runtime, content);
   const handoff = input["handoff"] === true;
-  const { state, id } = runtime.store.update((current) => {
+  const { state, id } = await runtime.store.updateAsync((current) => {
     const proposal = chosenProposal(current, input);
     requireIdle(runtime, proposal, ["ready", "failed", "waiting_operator"]);
     closeQuestions(runtime, current, proposal.id);
@@ -142,8 +142,8 @@ async function runEdit(input: Input, context: ToolContext): Promise<ToolResult> 
   });
   const proposal = findProposal(state, id);
   const version = proposal.versions[proposal.versions.length - 1];
-  runtime.store.event("operator_message", context.call.id, proposal.id, { kind: "edit", text: content, handoff });
-  runtime.store.event("proposal", context.call.id, proposal.id, { version: version?.number, author: "operator", content, confirmations: [], path: version?.path });
+  await runtime.store.eventAsync("operator_message", context.call.id, proposal.id, { kind: "edit", text: content, handoff });
+  await runtime.store.eventAsync("proposal", context.call.id, proposal.id, { version: version?.number, author: "operator", content, confirmations: [], path: version?.path });
   if (handoff) return result(runtime, await runTurn(runtime, proposal.id, "revise"), proposal.id);
   stateEvent(runtime, state, proposal);
   return result(runtime, state, proposal.id);
@@ -160,7 +160,7 @@ async function runApprove(input: Input, context: ToolContext): Promise<ToolResul
 async function runReject(input: Input, context: ToolContext): Promise<ToolResult> {
   const runtime = begin(context);
   const reason = text(input, "reason");
-  const { state, id } = runtime.store.update((current) => {
+  const { state, id } = await runtime.store.updateAsync((current) => {
     const proposal = chosenProposal(current, input);
     requireIdle(runtime, proposal, ["ready", "failed", "waiting_operator"]);
     closeQuestions(runtime, current, proposal.id);
@@ -190,7 +190,7 @@ async function runAnswer(input: Input, context: ToolContext): Promise<ToolResult
   const runtime = begin(context);
   const answer = text(input, "answer");
   if (answer === "") throw new ToolError("invalid_argument", "Odpowiedź jest pusta.");
-  const outcome = runtime.store.update((state) => {
+  const outcome = await runtime.store.updateAsync((state) => {
     const question = chosenQuestion(state, input);
     const proposal = findProposal(state, question.proposal_id);
     requireIdle(runtime, proposal, ["waiting_operator"]);
@@ -202,7 +202,7 @@ async function runAnswer(input: Input, context: ToolContext): Promise<ToolResult
     proposal.updated_at = runtime.store.now();
     return { state, question: question.id, proposal: proposal.id, remaining };
   });
-  runtime.store.event("question_answered", context.call.id, outcome.proposal, { question_id: outcome.question, answer, remaining: outcome.remaining });
+  await runtime.store.eventAsync("question_answered", context.call.id, outcome.proposal, { question_id: outcome.question, answer, remaining: outcome.remaining });
   if (outcome.remaining > 0) return result(runtime, outcome.state, outcome.proposal);
   return result(runtime, await runTurn(runtime, outcome.proposal, "answer"), outcome.proposal);
 }

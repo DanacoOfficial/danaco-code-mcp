@@ -235,9 +235,9 @@ describe("zestawy narzędzi i uprawnienia", () => {
   test("połączenia dają każdemu asystentowi wyłącznie zestaw jego profilu", () => {
     const f = start();
     const names = (id: AssistantId): string[] => (f.wiring.services["sub_assist_tools_" + id] as { definitions(): Array<{ name: string }> }).definitions().map((spec) => spec.name);
-    expect(names("subprom")).toEqual(["Read", "GitStatus", "TaskList", "Fetch"]);
-    expect(names("subcor")).toEqual(["Read", "GitStatus", "TaskList", "TaskUpdate", "Work", "PromptQuery", "Undo", "GitCheckpoint"]);
-    expect(names("subver")).toEqual(["Read", "GitStatus", "TaskList", "TestRun", "Undo", "GitCheckpoint"]);
+    expect(names("subprom")).toEqual(["Read", "GitStatus", "GitDiff", "TaskList", "Fetch"]);
+    expect(names("subcor")).toEqual(["Read", "GitStatus", "GitDiff", "TaskList", "TaskUpdate", "Work", "PromptQuery", "Undo", "GitCheckpoint"]);
+    expect(names("subver")).toEqual(["Read", "GitStatus", "GitDiff", "TaskList", "TestRun", "TestGate", "CodeAnalyze", "EvidenceVerify", "GitReview", "SessionAudit", "Undo", "GitCheckpoint"]);
     for (const id of ASSISTANT_IDS) for (const name of ["Write", "Edit", "Bash", "AgentStart", "TaskDispatch"]) expect(names(id)).not.toContain(name);
     expect(f.wiring.excluded.subprom).toContain("SearchWeb");
   });

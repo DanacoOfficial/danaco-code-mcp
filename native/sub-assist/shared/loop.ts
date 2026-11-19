@@ -21,7 +21,7 @@ interface LoopRuntime {
   context: ToolContext;
   profile: AssistantProfile;
   settings: AssistSettings;
-  store: { event(type: EventType, workId: string, subjectId: string | null, data?: Record<string, unknown>): WindowEvent };
+  store: { eventAsync(type: EventType, workId: string, subjectId: string | null, data?: Record<string, unknown>): Promise<WindowEvent> };
 }
 
 interface LoopOptions {
@@ -32,11 +32,16 @@ interface LoopOptions {
   complete(text: string): boolean;
   /** Zawężenie narzędzi w tym przebiegu; narzędzie odrzucone nie trafia do żądania i nie jest wykonywane. */
   allow?(spec: ToolSpec): boolean;
+  /** Powód odmowy pojedynczego wywołania albo `null`; odmowa nie wykonuje narzędzia. */
+  deny?(call: ToolCall): string | null;
+  /** Wynik wykonanego wywołania. */
+  onResult?(call: ToolCall, outcome: ToolOutcome): void;
 }
 
 interface Checks {
   tools: AssistantTools | null;
   specs: ToolSpec[];
+  hooks: Pick<LoopOptions, "deny" | "onResult">;
 }
 
 const INPUT_PREVIEW = 1000;
@@ -47,7 +52,7 @@ async function ask(runtime: LoopRuntime, model: AssistantModel, request: ModelRe
   requireAssistantModel(profile, request);
   let reply: ModelReply;
   try {
-    reply = await model.stream(request, (text) => void store.event("assistant_chunk", context.call.id, subjectId, { text }), context.signal);
+    reply = await model.stream(request, (text) => void store.eventAsync("assistant_chunk", context.call.id, subjectId, { text }).catch(() => undefined), context.signal);
   } catch (error) {
     throw asFailure(error, context.signal.aborted, profile);
   }
@@ -67,6 +72,8 @@ async function callTool(tools: AssistantTools, call: ToolCall, signal: AbortSign
 function denialOf(runtime: LoopRuntime, checks: Checks, call: ToolCall): string | null {
   const reason = denialReason(runtime.profile, call.name, call.input);
   if (reason !== null) return reason;
+  const refused = checks.hooks.deny?.(call) ?? null;
+  if (refused !== null) return refused;
   return checks.tools !== null && checks.specs.some((spec) => spec.name === call.name) ? null : "narzędzie " + call.name + " jest spoza zestawu narzędzi dostępnych w tym przebiegu";
 }
 
@@ -75,18 +82,19 @@ async function runCheck(runtime: LoopRuntime, checks: Checks, call: ToolCall, su
   const { store, context, settings, profile } = runtime;
   const denial = denialOf(runtime, checks, call);
   const allowed = denial === null;
-  store.event("tool_call", context.call.id, subjectId, { call_id: call.id, name: call.name, input: cutTail(JSON.stringify(call.input), INPUT_PREVIEW), allowed });
+  await store.eventAsync("tool_call", context.call.id, subjectId, { call_id: call.id, name: call.name, input: cutTail(JSON.stringify(call.input), INPUT_PREVIEW), allowed });
   context.audit({ event: allowed ? "sub_assist_tool" : "sub_assist_tool_denied", assistant: profile.id, name: call.name, call: call.id, subject: subjectId, input_keys: Object.keys(call.input).sort() });
   const outcome = checks.tools === null || !allowed ? { text: "ERR tool_denied: " + String(denial) + ".", is_error: true } : await callTool(checks.tools, call, context.signal);
+  if (allowed) checks.hooks.onResult?.(call, outcome);
   const content = cutTail(outcome.text, settings.toolResultChars);
-  store.event("tool_result", context.call.id, subjectId, { call_id: call.id, name: call.name, is_error: outcome.is_error, denied: !allowed, chars: outcome.text.length, preview: content.slice(0, RESULT_PREVIEW) });
+  await store.eventAsync("tool_result", context.call.id, subjectId, { call_id: call.id, name: call.name, is_error: outcome.is_error, denied: !allowed, chars: outcome.text.length, preview: content.slice(0, RESULT_PREVIEW) });
   return { role: "tool", tool_call_id: call.id, name: call.name, content, is_error: outcome.is_error };
 }
 
 function checksOf(runtime: LoopRuntime, options: LoopOptions): Checks {
   const tools = optionalService<AssistantTools>(runtime.context, toolsService(runtime.profile.id));
   const offered = (tools?.definitions() ?? []).filter((spec) => grantOf(runtime.profile, spec.name) !== null);
-  return { tools, specs: offered.filter((spec) => options.allow?.(spec) ?? true) };
+  return { tools, specs: offered.filter((spec) => options.allow?.(spec) ?? true), hooks: options };
 }
 
 /** Pętla narzędzi: żądanie z modelem i limitem tokenów profilu, wywołania zgłoszone przez model, kolejne żądanie z wynikami. */
