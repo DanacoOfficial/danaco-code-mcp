@@ -49,6 +49,7 @@ Lista zamknięta, 15 nazw: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bas
 | `Write`, `Edit`, `NotebookEdit` | `files` | `native/files/write` |
 | `Delete` | `files` | `native/files/delete` |
 | `Undo` | `safety` | `native/safety` |
+| `PromptAssist` (nazwa nadana przez Operatora, obowiązuje dosłownie) | `prompt-assist` | `native/prompt-assist` |
 | `Bash`, `PowerShell` | `terminal` | `native/terminal` |
 | `Work`, `Monitor` | `terminal` | `native/terminal/work` |
 | `Fetch` | `web` | `native/web` |
@@ -72,6 +73,7 @@ Lista zamknięta, 14 programów. Program importuje wyłącznie `native/core` i `
 | `programs` | `native/programs` | `programs` | — |
 | `vm` | `native/vm` | `vm` | — |
 | `cron` | `native/cron` | `cron` | — |
+| `prompt-assist` | `native/prompt-assist` | — (nowy, Danaco PromptAssist) | — |
 | `lsp` | `native/lsp` | `lsp` | `code` |
 | `git` | `native/git` | `git` | — |
 | `verify` | `native/verify` | — (nowy, Danaco Verify) | — |
