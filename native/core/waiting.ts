@@ -36,18 +36,18 @@ function rejectWaitingCommand(command: string, dialect: CommandDialect = "bash",
   denyWaiting(command, dialect, options);
 }
 
-const OPERATOR_PROGRAM = /prompt[-_]?(?:query|assist|[qa][\w-]*[*?\]}]|[*?[{])/i;
+const OPERATOR_PROGRAM = /prompt[-_]?(?:query|q[\w-]*[*?\]}]|[*?[{])|sub[-_]?(?:assist|a[\w-]*[*?\]}]|[*?[{])/i;
 const CONSOLE_FILE = /\bcli(?:\.ts)?\b|\bcl[*?[][\w*?[\]{}.]*|\bc[*?[{][\w*?[\]{}]*\.ts\b|(?:^|[\s/])[*?[][\w*?[\]{}]*\.ts\b/;
 
 /**
- * Odmawia uruchomienia poleceń konsolowych Operatora (`prompt-query/cli.ts`, `prompt-assist/cli.ts`): kolejką
- * i asystentem promptów steruje wyłącznie Operator. Ocena obejmuje nazwę złożoną z części, wzorzec nazw w miejscu
+ * Odmawia uruchomienia poleceń konsolowych Operatora (`prompt-query/cli.ts`, `sub-assist/cli.ts`): kolejką
+ * i asystentami bocznymi steruje wyłącznie Operator. Ocena obejmuje nazwę złożoną z części, wzorzec nazw w miejscu
  * nazwy katalogu albo pliku oraz wejście w katalog programu przed uruchomieniem pliku.
  */
 function rejectOperatorConsole(command: string): void {
   const plain = foldCode(plainCommand(command));
   if (!OPERATOR_PROGRAM.test(plain) || !CONSOLE_FILE.test(plain)) return;
-  throw new ToolError("operator_required", "Polecenie konsolowe Operatora (prompt-query, prompt-assist) jest odrzucane.", "Kolejką i asystentem promptów steruje wyłącznie Operator; agent odczytuje liczbę pozycji narzędziem PromptQuery.");
+  throw new ToolError("operator_required", "Polecenie konsolowe Operatora (prompt-query, sub-assist) jest odrzucane.", "Kolejką i asystentami bocznymi steruje wyłącznie Operator; agent odczytuje liczbę pozycji narzędziem PromptQuery.");
 }
 
 /** Strażnica programu terminal udostępniana innym programom interfejsem `terminal`. */

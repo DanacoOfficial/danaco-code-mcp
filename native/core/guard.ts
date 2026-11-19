@@ -30,6 +30,13 @@ interface GuardOptions {
   tool?: string;
   audit?: (event: Record<string, unknown>) => void;
   secrets?: SecretsGuard | null;
+  /** Przestrzeń robocza sesji; bez niej strażnica nie zna adresów `alias:ścieżka` ani trybu zapisu korzeni. */
+  workspace?: WorkspaceGate | null;
+}
+
+/** Przestrzeń robocza podłączana przez integratora: rozwiązuje adres `alias:ścieżka` i odmawia zapisu poza korzeniami do zapisu. */
+interface WorkspaceGate {
+  check(op: "read" | "write" | "delete", address: string, cwd?: string): string;
 }
 
 const ALWAYS_SEGMENTS = [".gnupg"];
@@ -150,17 +157,43 @@ class Guard implements PathGuard {
   check(op: string, path: unknown, cwd?: string): string {
     const directory = cwd ?? this.#options.cwd;
     let real: string;
+    let target: unknown;
     try {
-      real = canonical(path, directory, this.#options.env)[1];
+      target = this.#located(path, directory);
+      real = canonical(target, directory, this.#options.env)[1];
     } catch (failure) {
       this.#record({ op, decision: "deny", reason: "invalid" });
       throw failure;
     }
-    const denied = this.isProtected(path, directory) || (WRITING_OPERATIONS.includes(op) && segmentHit(real, REPOSITORY_SEGMENTS));
+    const denied = this.isProtected(target, directory) || (WRITING_OPERATIONS.includes(op) && segmentHit(real, REPOSITORY_SEGMENTS));
     const hash = createHash("sha256").update(real, "utf8").digest("hex").slice(0, this.#options.settings.pathHashLength);
-    this.#record({ op, decision: denied ? "deny" : "allow", path_hash: hash });
-    if (denied) throw new PolicyDenied();
+    if (denied) {
+      this.#record({ op, decision: "deny", path_hash: hash });
+      throw new PolicyDenied();
+    }
+    this.#workspace(op, real, directory, hash);
+    this.#record({ op, decision: "allow", path_hash: hash });
     return real;
+  }
+
+  /** Adres `alias:ścieżka` zastępuje ścieżka z przestrzeni roboczej; zwykła ścieżka zostaje bez zmian. */
+  #located(path: unknown, directory: string): unknown {
+    const workspace = this.#options.workspace ?? null;
+    if (workspace === null || typeof path !== "string" || !path.includes(":")) return path;
+    const resolved = workspace.check("read", path, directory);
+    return resolved === canonical(path, directory, this.#options.env)[1] ? path : resolved;
+  }
+
+  /** Zapis i usunięcie poza korzeniami do zapisu przestrzeni roboczej odrzuca jej własny błąd `workspace_*`. */
+  #workspace(op: string, real: string, directory: string, hash: string): void {
+    const workspace = this.#options.workspace ?? null;
+    if (workspace === null || !WRITING_OPERATIONS.includes(op)) return;
+    try {
+      workspace.check(op === "delete" ? "delete" : "write", real, directory);
+    } catch (failure) {
+      this.#record({ op, decision: "deny", reason: "workspace", path_hash: hash });
+      throw failure;
+    }
   }
 
   partition(paths: Iterable<string>, cwd?: string): [string[], number] {
@@ -196,4 +229,4 @@ class Guard implements PathGuard {
 }
 
 export { PolicyDenied, Guard, canonical, isUnder };
-export type { SecretsGuard, GuardOptions };
+export type { SecretsGuard, GuardOptions, WorkspaceGate };

@@ -281,6 +281,15 @@ interface DeferredRecord {
   fired: number;
   lastWork: string | null;
   lastError: string | null;
+  /** Sygnał okresowy Code CLI: uruchomienie zgłasza nazwę odbiorcom wykonawcy zamiast wywołania narzędzia. */
+  signal?: boolean;
+}
+
+/** Sygnał okresowy ustawiany wyłącznie przez kod Code CLI (`executor.setSignal`). */
+interface SignalRequest {
+  name: string;
+  delayMs: number;
+  everyMs: number;
 }
 
 /** Zadania odroczone i okresowe na zegarze rdzenia; uruchomienie jest zwykłym wywołaniem narzędzia w tle. */
@@ -639,6 +648,7 @@ export type {
   ServiceProcesses,
   DeferredRequest,
   DeferredRecord,
+  SignalRequest,
   DeferredControl,
   NoticeRequest,
   PermissionRequest,

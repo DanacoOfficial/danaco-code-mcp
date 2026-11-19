@@ -42,7 +42,7 @@ Słownik jest zamknięty; rozszerza go wyłącznie decyzja Operatora.
 
 ## 3. Nazwy bez rodziny
 
-Lista zamknięta, 17 nazw (stała `BARE` w `core/naming.ts`): `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bash`, `PowerShell`, `Work`, `Monitor`, `Fetch`, `Report`, `Status`, `Lsp` oraz nowe `Delete`, `Undo`, `PromptQuery`, `PromptAssist`. Nazwy `PromptQuery` i `PromptAssist` nadał Operator; obowiązują dosłownie.
+Lista zamknięta, 19 nazw: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bash`, `PowerShell`, `Work`, `Monitor`, `Fetch`, `Report`, `Status`, `Lsp` oraz nowe `Delete`, `Undo`, `PromptQuery`, `SubpromAssist`, `SubcorAssist`, `SubverAssist`. Nazwę `PromptQuery` nadał Operator; obowiązuje dosłownie. Nazwy `SubpromAssist`, `SubcorAssist`, `SubverAssist` nadał Operator; obowiązują dosłownie.
 
 | Nazwa | Program | Katalog definicji |
 |---|---|---|
@@ -50,17 +50,19 @@ Lista zamknięta, 17 nazw (stała `BARE` w `core/naming.ts`): `Read`, `Write`, `
 | `Write`, `Edit`, `NotebookEdit` | `files` | `native/files/write` |
 | `Delete` | `files` | `native/files/delete` |
 | `Undo` | `safety` | `native/safety` |
-| `PromptAssist` (nazwa nadana przez Operatora, obowiązuje dosłownie) | `prompt-assist` | `native/prompt-assist` |
 | `Bash`, `PowerShell` | `terminal` | `native/terminal` |
 | `Work`, `Monitor` | `terminal` | `native/terminal/work` |
 | `Fetch` | `web` | `native/web` |
 | `Report`, `Status` | `session` | `native/session` |
 | `Lsp` | `lsp` | `native/lsp` |
 | `PromptQuery` | `prompt-query` | `native/prompt-query` |
+| `SubpromAssist` | `sub-assist` | `native/sub-assist` |
+| `SubcorAssist` | `sub-assist` | `native/sub-assist/coordinator` |
+| `SubverAssist` | `sub-assist` | `native/sub-assist/verifier` |
 
 ## 4. Programy
 
-Lista zamknięta, 17 pozycji tabeli: 16 programów z narzędziami w rejestrze oraz rdzeń `core`. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
+Lista zamknięta, 16 programów. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
 
 | Program | Katalog | Odpowiednik MCP | Podkatalogi z narzędziami |
 |---|---|---|---|
@@ -75,12 +77,11 @@ Lista zamknięta, 17 pozycji tabeli: 16 programów z narzędziami w rejestrze or
 | `programs` | `native/programs` | `programs` | — |
 | `vm` | `native/vm` | `vm` | — |
 | `cron` | `native/cron` | `cron` | — |
-| `prompt-assist` | `native/prompt-assist` | — (nowy, Danaco PromptAssist) | — |
 | `lsp` | `native/lsp` | `lsp` | `code` |
 | `git` | `native/git` | `git` | — |
 | `verify` | `native/verify` | — (nowy, Danaco Verify) | — |
 | `prompt-query` | `native/prompt-query` | — (nowy, Danaco PromptQuery) | — |
-| `media` | `native/media` | — (nowy, Danaco Media) | — |
+| `sub-assist` | `native/sub-assist` | — (nowy, Danaco SubAssist) | `coordinator`, `verifier` |
 
 Program MCP `shell` nosi w `native/` nazwę `terminal` (Danaco Terminal). Nazwa `shell` nie występuje w nazwach katalogów, plików, typów, parametrów ani opisów.
 

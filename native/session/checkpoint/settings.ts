@@ -97,11 +97,8 @@ function directoryOf(path: string, base: string): string | null {
 
 function declaredRoots(context: Pick<ToolContext, "env" | "cwd" | "service">): string[] {
   try {
-    return context
-      .service<WorkspaceRoots>("workspace")
-      .roots()
-      .filter((root) => root.writable)
-      .map((root) => root.path);
+    const roots = context.service<WorkspaceRoots>("workspace").roots();
+    if (roots.length > 0) return roots.filter((root) => root.writable).map((root) => root.path);
   } catch (failure) {
     if (!(failure instanceof ToolError) || failure.code !== "service_missing") throw failure;
   }

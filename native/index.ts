@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import { resolve } from "node:path";
+import { tools as debugTools } from "./agents/debug/index.ts";
 import { tools as agentsTools } from "./agents/index.ts";
 import { disarmSession, tools as orchestrationTools } from "./agents/orchestration/index.ts";
 import { tools as reviewTools } from "./agents/review/index.ts";
@@ -15,14 +16,21 @@ import { tools as writeTools } from "./files/write/index.ts";
 import { tools as gitTools } from "./git/index.ts";
 import { tools as codeTools } from "./lsp/code/index.ts";
 import { api as lspApi, tools as lspTools } from "./lsp/index.ts";
+import { tools as mediaTools } from "./media/index.ts";
 import { tools as programsTools } from "./programs/index.ts";
-import { AREA as ASSIST_AREA, SERVICES as ASSIST_SERVICES, createAssistantChecks, tools as promptAssistTools } from "./prompt-assist/index.ts";
 import { AREA as QUEUE_AREA, PromptQueue, createPromptRelease, tools as promptQueryTools } from "./prompt-query/index.ts";
 import type { PromptRelease } from "./prompt-query/index.ts";
 import { SAFETY_AREA, onRestored, tools as safetyTools } from "./safety/index.ts";
 import { RelayChannel, contextualServices, permissionsPreview, toolsCatalog } from "./services.ts";
+import { tools as attachTools } from "./session/attach/index.ts";
+import { connectTurnSignal, tools as checkpointTools } from "./session/checkpoint/index.ts";
+import type { TurnSignal } from "./session/checkpoint/index.ts";
 import { tools as sessionTools } from "./session/index.ts";
 import { tools as operatorTools } from "./session/operator/index.ts";
+import { tools as rewindTools } from "./session/rewind/index.ts";
+import { createWorkspaceAccess, tools as workspaceTools } from "./session/workspace/index.ts";
+import { AREA as ASSIST_AREA, GUARD_RULES, SERVICES as ASSIST_SERVICES, createWiring, tools as subAssistTools } from "./sub-assist/index.ts";
+import type { AssistantModel, GuardSchedule, MainContextProvider, MainControl, MainSessionStream, OperatorGate, WindowSink } from "./sub-assist/index.ts";
 import { tools as dispatchTools } from "./tasks/dispatch/index.ts";
 import { tools as tasksTools } from "./tasks/index.ts";
 import { tools as terminalTools } from "./terminal/index.ts";
@@ -40,8 +48,8 @@ const programs: Readonly<Record<string, readonly ToolDefinition[]>> = {
   terminal: [...terminalTools, ...workTools],
   web: webTools,
   tasks: [...tasksTools, ...dispatchTools],
-  session: [...sessionTools, ...operatorTools],
-  agents: [...agentsTools, ...orchestrationTools, ...reviewTools],
+  session: [...sessionTools, ...operatorTools, ...attachTools, ...workspaceTools, ...checkpointTools, ...rewindTools],
+  agents: [...agentsTools, ...orchestrationTools, ...reviewTools, ...debugTools],
   programs: programsTools,
   vm: vmTools,
   cron: cronTools,
@@ -49,7 +57,8 @@ const programs: Readonly<Record<string, readonly ToolDefinition[]>> = {
   git: gitTools,
   verify: verifyTools,
   "prompt-query": promptQueryTools,
-  "prompt-assist": promptAssistTools,
+  "sub-assist": subAssistTools,
+  media: mediaTools,
 };
 
 /** Wszystkie narzędzia natywne w kolejności programów. */
@@ -58,19 +67,22 @@ const tools: readonly ToolDefinition[] = Object.values(programs).flat();
 /** Interfejsy między programami niezależne od wykonawcy; `createNative` dokłada `executor`, `work`, `tools` i połączenia programów prompt. */
 const services: Readonly<Record<string, unknown>> = contextualServices();
 
+/** Stan przestrzeni roboczej, magazyn punktów kontrolnych i rejestr prób ponownego wykonania tury w obszarze programu `session`. */
+const SESSION_AREAS: readonly string[] = ["session/workspace", "session/checkpoint", "session/rewind"];
 /**
- * Obszary katalogu sesji ze stanem Operatora (kolejka, asystent, wyniki wywołań z rolą Operatora) oraz magazyn migawek,
+ * Obszary katalogu sesji ze stanem Operatora (kolejka, asystenci boczni, wyniki wywołań z rolą Operatora, przestrzeń robocza, punkty kontrolne) oraz magazyn migawek,
  * dziennik i kosz warstwy safety: agent nie czyta ich ani nie zapisuje narzędziami plików i terminalem.
  */
-const OPERATOR_AREAS: readonly string[] = [QUEUE_AREA, ASSIST_AREA, OPERATOR_RESULTS_DIRECTORY, SAFETY_AREA];
+const OPERATOR_AREAS: readonly string[] = [QUEUE_AREA, ASSIST_AREA, OPERATOR_RESULTS_DIRECTORY, SAFETY_AREA, ...SESSION_AREAS];
 const PROTECTED_VARIABLE = "DANACO_TOOLS_FILES_PATHS_PROTECTED";
 /** Obszar stanu programu i narzędzie odczytu, które po przywróceniu pliku przez Undo odświeża terminy albo tablicę zadań. */
 const RESTORE_REFRESH: ReadonlyArray<[string, string]> = [
   ["cron", "CronList"],
   ["tasks", "TaskList"],
 ];
-/** Limit znaków wyniku narzędzi sprawdzających asystenta promptów. */
-const ASSISTANT_RESULT_CHARS = 8000;
+/** Narzędzie, którego polecenia Operatora asystenci boczni wykonują w jego imieniu. */
+const QUEUE_TOOL = "PromptQuery";
+const MINUTE_MS = 60_000;
 
 interface NativeOptions {
   /** Środowisko sesji; wymaga `DANACO_SESSION`. */
@@ -84,7 +96,9 @@ interface NativeOptions {
   secrets?: SecretsGuard | null;
   /** Stały identyfikator rozmowy Code CLI; bez niego zadania utracone są zgłaszane jako obce. */
   origin?: string;
-  /** Interfejsy dostarczane przez Code CLI (`usage`, `hooks`, `vm_client`, `prompt_assist_model`, `prompt_assist_main_context`, `prompt_assist_window`) albo zastępujące domyślne. */
+  /** Sygnał końca tury agenta głównego; podłączony zleca stan początkowy i punkt kontrolny SessionCheckpoint po każdej turze. */
+  turnSignal?: TurnSignal;
+  /** Interfejsy dostarczane przez Code CLI (`usage`, `hooks`, `vm_client`, `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window`, `sub_assist_main_stream`, `sub_assist_main_control`) albo zastępujące domyślne. */
   services?: Record<string, unknown>;
 }
 
@@ -101,6 +115,8 @@ interface Native {
   isOperatorWork(id: string): boolean;
   /** Wydawanie pozycji kolejki PromptQuery po zakończonej turze; wiadomość nadchodzi zdarzeniem `operator`. */
   promptRelease: PromptRelease;
+  /** Wywołania okien bocznych asystentów w roli Operatora: `assistants.submit(native.operator, wejście, okno)`; zdarzenia tych zadań nie trafiają do agenta głównego. */
+  assistants: OperatorGate;
   attach(channel: DeliveryChannel): void;
   /** Zatrzymuje subskrypcje, bariery agentów, serwery języka i wszystkie zadania w tle. */
   shutdown(reason?: string): Promise<void>;
@@ -123,7 +139,7 @@ function guardedEnv(env: EnvSource): EnvSource {
   return { ...env, [PROTECTED_VARIABLE]: [...new Set([...current, ...areas])].join(":") };
 }
 
-/** Kanał wiadomości Operatora: treść wydana przez PromptQuery albo zatwierdzona w PromptAssist trafia do agenta zdarzeniem `operator`. */
+/** Kanał wiadomości Operatora: treść wydana przez PromptQuery albo zatwierdzona w SubpromAssist trafia do agenta zdarzeniem `operator`. */
 function operatorChannel(executor: Executor, fallback: DeliveryChannel): DeliveryChannel {
   return {
     deliver(event: DeliveryEvent): void {
@@ -133,7 +149,7 @@ function operatorChannel(executor: Executor, fallback: DeliveryChannel): Deliver
   };
 }
 
-/** Interfejs `prompt_assist_queue`: zatwierdzony prompt trafia do kolejki PromptQuery. */
+/** Interfejs `sub_assist_queue`: zatwierdzony prompt trafia do kolejki PromptQuery. */
 function queuePort(queue: PromptQueue) {
   return {
     async add(content: string, position?: number): Promise<{ id: string; number: number }> {
@@ -150,6 +166,50 @@ function refreshOnRestore(executor: Executor): () => void {
   const areas = RESTORE_REFRESH.map(([area, tool]): [string, string] => [executor.session.path(area) + "/", tool]);
   return onRestored((paths) => {
     for (const [prefix, tool] of areas) if (paths.some((path) => path.startsWith(prefix))) executor.submit(tool, {}, { delivery: "none" });
+  });
+}
+
+/** Harmonogram ocen okresowych asystentów na sygnałach okresowych rdzenia; wpis znika z katalogu sesji przy `remove`. */
+function guardSchedule(executor: Executor): GuardSchedule {
+  const entryOf = (record: { name: string; everyMs: number | null }) => ({ id: record.name, name: record.name, every_min: Math.round((record.everyMs ?? 0) / MINUTE_MS) });
+  return {
+    create: (entry) => entryOf(executor.setSignal({ name: entry.name, delayMs: entry.every_min * MINUTE_MS, everyMs: entry.every_min * MINUTE_MS })),
+    remove: (id) => void executor.cancelDeferred(id),
+    list: () =>
+      executor
+        .deferred()
+        .filter((record) => record.signal === true)
+        .map(entryOf),
+  };
+}
+
+/** Interfejs Code CLI podany w `options.services`; brak daje `undefined`. */
+function provided<T>(options: NativeOptions, name: string): T | undefined {
+  return options.services?.[name] as T | undefined;
+}
+
+/** Połączenia trzech asystentów bocznych: narzędzia sprawdzające z rejestru, kolejka, kanał agenta głównego i harmonogram. */
+function assistantWiring(options: NativeOptions, executor: Executor, registry: ToolRegistry, parts: { env: EnvSource; clock: Clock; queue: PromptQueue; mainAgent: DeliveryChannel }) {
+  const stream = provided<MainSessionStream>(options, ASSIST_SERVICES.mainStream);
+  const control = provided<MainControl>(options, ASSIST_SERVICES.mainControl);
+  const model = provided<AssistantModel>(options, ASSIST_SERVICES.model);
+  const mainContext = provided<MainContextProvider>(options, ASSIST_SERVICES.mainContext);
+  const window = provided<WindowSink>(options, ASSIST_SERVICES.window);
+  return createWiring({
+    env: parts.env,
+    session: executor.session,
+    clock: parts.clock,
+    submit: (tool, input, role) => executor.submit(tool, input, role ?? (tool === QUEUE_TOOL ? { role: "operator" } : {})),
+    definitions: registry.list(),
+    queue: queuePort(parts.queue),
+    mainAgent: parts.mainAgent,
+    rules: GUARD_RULES,
+    schedule: guardSchedule(executor),
+    ...(model === undefined ? {} : { model }),
+    ...(mainContext === undefined ? {} : { mainContext }),
+    ...(window === undefined ? {} : { window }),
+    ...(stream === undefined ? {} : { stream }),
+    ...(control === undefined ? {} : { control }),
   });
 }
 
@@ -170,23 +230,25 @@ function createNative(options: NativeOptions): Native {
     ...(options.origin === undefined ? {} : { origin: options.origin }),
     ...(options.permission === undefined ? {} : { permission: options.permission }),
     ...(options.secrets === undefined ? {} : { secrets: options.secrets }),
+    workspace: (host) => createWorkspaceAccess(host),
   });
   const work = createWorkHost({ executor, channel: relay, env, clock });
   const submit = (tool: string, input: unknown): Receipt => work.submit(tool, input);
-  const checks = createAssistantChecks({ submit: (tool, input) => executor.submit(tool, input), definitions: registry.list(), resultChars: ASSISTANT_RESULT_CHARS });
-  relay.intercept((event) => checks.deliver(event));
   const messages = operatorChannel(executor, relay);
+  const assistants = assistantWiring(options, executor, registry, { env, clock, queue: new PromptQueue({ env, clock }), mainAgent: messages });
+  relay.intercept((event) => assistants.deliver(event));
+  const stopSignals = executor.onSignal((name) => void assistants.fire(name));
   Object.assign(wired, {
     executor: { submit },
     work,
     tools: toolsCatalog(registry, () => executor.settings.resultLimit),
-    [ASSIST_SERVICES.tools]: checks.service,
-    [ASSIST_SERVICES.queue]: queuePort(new PromptQueue({ env, clock })),
-    [ASSIST_SERVICES.mainAgent]: messages,
+    ...assistants.services,
   });
   if (options.permissionPreview !== undefined) wired["permissions"] = permissionsPreview(options.permissionPreview);
   Object.assign(wired, options.services ?? {});
   const stopRefresh = refreshOnRestore(executor);
+  assistants.start();
+  const stopTurns = options.turnSignal === undefined ? null : connectTurnSignal(options.turnSignal, executor);
   return {
     registry,
     executor,
@@ -195,10 +257,14 @@ function createNative(options: NativeOptions): Native {
     operator: (tool, input) => executor.submit(tool, input, { role: "operator" }),
     isOperatorWork: (id) => executor.work(id)?.role === "operator",
     promptRelease: createPromptRelease({ env, clock, channel: messages }),
+    assistants: assistants.gate,
     attach: (channel) => relay.attach(channel),
     async shutdown(reason) {
       work.monitors.close();
       stopRefresh();
+      stopSignals();
+      stopTurns?.();
+      await assistants.stop();
       disarmSession(executor.session.dir);
       await executor.shutdown(reason);
       lspApi.shutdown();
