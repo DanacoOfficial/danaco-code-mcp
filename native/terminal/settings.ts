@@ -15,6 +15,8 @@ interface TerminalSettings {
   maxCpuS: number;
   nice: number;
   timeoutS: number;
+  /** Limit czasu polecenia bez parametru `timeout_s`; `0` oznacza brak limitu. */
+  defaultTimeoutS: number;
   envAllowed: string[];
   progressRegex: string;
   quietCommands: string[];
@@ -32,6 +34,8 @@ interface TerminalSettings {
   notify: NotifyMode;
   /** Najmniejszy okres zdarzeń stanu, jaki polecenie może ustawić parametrem `timer_interval_s`. */
   timerIntervalMinS: number;
+  /** Najdłuższy okres zdarzeń stanu, jaki może ustawić wywołanie parametrem `timer_interval_s`. */
+  timerIntervalMaxS: number;
 }
 
 type NotifyMode = "exit" | "error" | "none";
@@ -89,6 +93,7 @@ function readTerminalSettings(env: EnvSource): TerminalSettings {
     maxCpuS: integer(env, "MAX_CPU_S", 0),
     nice: integer(env, "NICE", 0, 19),
     timeoutS: integer(env, "TIMEOUT_S", 0),
+    defaultTimeoutS: integer(env, "DEFAULT_TIMEOUT_S", 3600, 86_400),
     envAllowed: list(env, "ENV_ALLOWED", ["DANACO_SESSION", "TMPDIR"]),
     progressRegex: (env[PREFIX + "PROGRESS_REGEX"] ?? "").trim(),
     quietCommands: list(env, "QUIET_COMMANDS", DEFAULT_QUIET_COMMANDS),
@@ -102,6 +107,7 @@ function readTerminalSettings(env: EnvSource): TerminalSettings {
     powershellIdleS: integer(env, "POWERSHELL_IDLE_S", 900),
     notify: notifyMode(text(env, "NOTIFY", "exit").toLowerCase(), "exit"),
     timerIntervalMinS: integer(env, "TIMER_INTERVAL_MIN_S", 10),
+    timerIntervalMaxS: integer(env, "TIMER_INTERVAL_MAX_S", 600, 86_400),
   };
 }
 

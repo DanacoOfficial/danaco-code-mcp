@@ -45,7 +45,7 @@ export type { FileEdit, ChangeRequest, ChangeOutcome, FileProblem } from "./chan
 export { findReferences, candidateFiles, formatReferences } from "./completeness.ts";
 export type { Reference, ReferenceCategory, ReferenceRequest, ReferenceReport } from "./completeness.ts";
 export { DESTRUCTIVE_COMMAND_PATTERNS, inspectCommand, commandAlarm } from "./commands.ts";
-export type { CommandDialect, CommandEffect, CommandPattern, CommandHit, CommandInspection } from "./commands.ts";
+export type { CommandDialect, CommandEffect, CommandPattern, CommandHit, CommandInspection, InspectOptions } from "./commands.ts";
 export { parseCommandLine } from "../core/index.ts";
 export type { CommandLine, CommandUnit, LoopBlock, Word, WordPart, Redirect, Assignment } from "../core/index.ts";
 export { analyzeCommand } from "../core/index.ts";

@@ -191,7 +191,7 @@ const BASH_ALLOWED: readonly string[] = [
   "ping -c 3 host",
   "ping -c 5 -i 0.2 host",
   "ping -w 5 host",
-  "nc -z host 80",
+  "nc -z -w 3 host 80",
   "flock -n /tmp/l true",
   "flock -w 5 /tmp/l true",
   "timeout 60 make test",

@@ -172,7 +172,7 @@ describe("wyciszenie doręczenia", () => {
     expect(rejected).toMatchObject({ accepted: false, text: "ERR invalid_argument: delivery: dozwolone: all, error, none" });
   });
 
-  test("tryb none wycisza także timer i stan, tryb error ich nie wycisza", async () => {
+  test("żaden tryb nie wycisza timera i stanu długiego zadania; tryb none wycisza tylko wynik", async () => {
     const clock = new ManualClock();
     const hold = openGate();
     const h = harness({ clock, services: { gate: hold.gate } });
@@ -180,8 +180,8 @@ describe("wyciszenie doręczenia", () => {
     const errors = h.executor.submit("TestQuiet", { action: "hold" }, { delivery: "error" });
     clock.advance(60_000);
     clock.advance(60_000);
-    expect(h.channel.of("timer").map((event) => event.id)).toEqual([errors.id ?? ""]);
-    expect(h.channel.of("status").map((event) => event.id)).toEqual([errors.id ?? ""]);
+    expect(h.channel.of("timer").map((event) => event.id).sort()).toEqual([silent.id ?? "", errors.id ?? ""].sort());
+    expect(h.channel.of("status").map((event) => event.id).sort()).toEqual([silent.id ?? "", errors.id ?? ""].sort());
     expect(h.executor.work(silent.id ?? "")?.timer).toBe(true);
     hold.open();
     await settled(h.executor, errors.id);

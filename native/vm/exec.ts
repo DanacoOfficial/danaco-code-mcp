@@ -115,7 +115,7 @@ async function toolExec(call: Call): Promise<ToolResult> {
   const env = environmentOf(call);
   const stdin = textOf(call.input, "stdin");
   const dialect = call.pool === "windows" ? "powershell" : "bash";
-  for (const command of commands) rejectWaitingCommand(command, dialect, stdin === "" ? {} : { stdin });
+  for (const command of commands) rejectWaitingCommand(command, dialect, { platform: call.pool === "windows" ? "windows" : "unix", ...(stdin === "" ? {} : { stdin }) });
   const mode = textOf(call.input, "output") || "auto";
   const shaping: Shaping = { mode, filter: compileFilter(textOf(call.input, "output_filter"), "output_filter"), quiet: flagOf(call.input, "quiet_on_success") };
   const timeoutS = Math.min(numberOf(call.input, "timeout_s") ?? call.settings.numbers.EXEC_TIMEOUT_DEFAULT_S, call.settings.numbers.EXEC_TIMEOUT_MAX_S);

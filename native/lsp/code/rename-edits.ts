@@ -138,9 +138,39 @@ function toOffsetEdits(path: string, text: string, edits: readonly LanguageTextE
   return normalized(converted, path);
 }
 
-/** Zamiany całego identyfikatora w wybranych strefach składni. */
-function identifierEdits(path: string, text: string, oldName: string, newName: string, regions: ReadonlySet<RegionKind>): OffsetEdit[] {
-  return findOccurrences(text, oldName, languageOf(path), true).filter((hit) => regions.has(hit.region)).map((hit) => ({ start: hit.offset, end: hit.offset + oldName.length, text: newName }));
+/** Czy symbol jest składową (metoda, pole): jego odwołania mają wtedy postać dostępu przez kropkę. */
+function isMember(path: string, text: string, location: SymbolLocation): boolean {
+  const defined = outline(path, text).find((element) => element.name === location.name && element.start <= location.offset && location.offset < element.end);
+  return defined === undefined ? /(?:\.|->|::)\s*$/.test(text.slice(Math.max(0, location.offset - 40), location.offset)) : defined.path.includes(".");
+}
+
+const NAMESPACE_IMPORTS = [/\bimport\s+\*\s+as\s+([\p{L}\p{N}_$]+)/gu, /\b(?:const|let|var)\s+([\p{L}\p{N}_$]+)\s*=\s*(?:await\s+import|require)\s*\(/gu, /^[ \t]*import\s+[\w.]*?(\w+)[ \t]*$/gm, /\bas\s+(\w+)/g, /^[ \t]*from\s+\S+\s+import\s+(\w+)/gm];
+
+/** Nazwy, pod którymi plik sprowadza całe moduły: `nazwa.symbol` jest wtedy odwołaniem do symbolu, a nie polem danych. */
+function namespacesOf(text: string): Set<string> {
+  return new Set(NAMESPACE_IMPORTS.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => match[1] ?? "")));
+}
+
+/**
+ * Pozycje nazwy, które w kodzie są dostępem do pola obiektu (`body.nazwa`) albo kluczem literału (`{ nazwa: … }`):
+ * dla symbolu niebędącego składową to inne nazwy, których analiza tekstowa nie zamienia.
+ */
+function fieldUses(path: string, text: string, name: string): number[] {
+  const namespaces = namespacesOf(text);
+  return findOccurrences(text, name, languageOf(path), true)
+    .filter((hit) => {
+      if (hit.region !== "code") return false;
+      const before = text.slice(Math.max(0, hit.offset - 80), hit.offset);
+      const access = /([\p{L}\p{N}_$]*)[)\]]?\s*(?:\?\.|\.|->|::)\s*$/u.exec(before);
+      if (access !== null) return !namespaces.has(access[1] ?? "");
+      return /^\s*:(?!:)/.test(text.slice(hit.offset + name.length, hit.offset + name.length + 20)) && /[{,]\s*$/.test(before);
+    })
+    .map((hit) => hit.offset);
+}
+
+/** Zamiany całego identyfikatora w wybranych strefach składni; `skipped` to pozycje wyłączone z zamiany. */
+function identifierEdits(path: string, text: string, oldName: string, newName: string, regions: ReadonlySet<RegionKind>, skipped: readonly number[] = []): OffsetEdit[] {
+  return findOccurrences(text, oldName, languageOf(path), true).filter((hit) => regions.has(hit.region) && !skipped.includes(hit.offset)).map((hit) => ({ start: hit.offset, end: hit.offset + oldName.length, text: newName }));
 }
 
 /** Dołącza zmiany dodatkowe, które nie zachodzą na zmiany podstawowe. */
@@ -161,5 +191,5 @@ function applyEdits(text: string, edits: readonly OffsetEdit[]): string {
   return parts.join("");
 }
 
-export { isIdentifier, sameFamily, projectRoot, locateSymbol, toOffsetEdits, identifierEdits, mergeEdits, applyEdits };
+export { isIdentifier, sameFamily, projectRoot, locateSymbol, toOffsetEdits, identifierEdits, mergeEdits, applyEdits, isMember, fieldUses };
 export type { OffsetEdit, FilePlan, SymbolLocation, LocateInput };

@@ -47,7 +47,13 @@ interface Detected {
 }
 
 /** Zwraca cele polecenia, gdy wywołanie spełnia regułę; `null`, gdy jej nie spełnia. */
-type Detect = (invocation: Invocation) => string[] | Detected | null;
+type Detect = (invocation: Invocation, options: InspectOptions) => string[] | Detected | null;
+
+/** Dane do oceny skutków spoza treści polecenia. */
+interface InspectOptions extends AnalysisOptions {
+  /** Aliasy git z konfiguracji repozytorium i konta (`nazwa` → treść); bez nich polecenie podrzędne spoza listy wbudowanych jest oceniane jako nieznane. */
+  gitAliases?: Readonly<Record<string, string>>;
+}
 
 interface ProgramRule extends CommandPattern {
   detect: Detect;
@@ -82,16 +88,48 @@ function afterScript(invocation: Invocation, scriptOption: RegExp): string[] {
 
 const GIT_VALUED = /^(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path)$/;
 
-/** Polecenie podrzędne programu git i jego argumenty po opcjach ogólnych. */
-function gitCommand(invocation: Invocation): { name: string; rest: Word[] } {
+const GIT_BUILTIN = new Set(
+  ("add am annotate apply archive bisect blame branch bugreport bundle cat-file check-attr check-ignore check-mailmap check-ref-format checkout checkout-index cherry cherry-pick citool clean clone column commit commit-graph commit-tree config count-objects credential daemon describe diagnose diff diff-files diff-index diff-tree difftool fast-export fast-import fetch fetch-pack filter-branch fmt-merge-msg for-each-ref for-each-repo format-patch fsck gc get-tar-commit-id grep gui hash-object help hook index-pack init instaweb interpret-trailers log ls-files ls-remote ls-tree mailinfo mailsplit maintenance merge merge-base merge-file merge-index merge-tree mergetool mktag mktree multi-pack-index mv name-rev notes pack-objects pack-redundant pack-refs patch-id prune prune-packed pull push range-diff read-tree rebase reflog refs remote repack replace replay request-pull rerere reset restore rev-list rev-parse revert rm send-email send-pack shortlog show show-branch show-index show-ref sparse-checkout stage stash status stripspace submodule switch symbolic-ref tag unpack-file unpack-objects update-index update-ref update-server-info var verify-commit verify-pack verify-tag version whatchanged worktree write-tree lfs flow svn").split(" "),
+);
+const ALIAS_DEPTH = 4;
+
+interface GitCall {
+  name: string;
+  rest: Word[];
+  /** Alias o treści nieznanej albo wykonujący polecenie powłoki: skutku nie da się ocenić. */
+  opaque: boolean;
+}
+
+const plainWord = (text: string): Word => ({ parts: [{ kind: "literal", value: text }], text, raw: text, quoted: false, start: 0, end: 0 });
+
+/** Aliasy nadane opcją `-c alias.nazwa=treść` tego samego wywołania. */
+function inlineAliases(args: readonly Word[]): Record<string, string> {
+  const found: Record<string, string> = {};
+  args.forEach((word, index) => {
+    const match = word.text === "-c" ? /^alias\.([^=]+)=([^]*)$/.exec(args[index + 1]?.text ?? "") : null;
+    if (match !== null) found[match[1] ?? ""] = match[2] ?? "";
+  });
+  return found;
+}
+
+/** Polecenie podrzędne programu git i jego argumenty po opcjach ogólnych, po rozwinięciu aliasów. */
+function gitCommand(invocation: Invocation, options: InspectOptions = {}): GitCall {
   const args = invocation.args;
   let index = 0;
   while (index < args.length && (args[index]?.text ?? "").startsWith("-")) index += GIT_VALUED.test(args[index]?.text ?? "") ? 2 : 1;
-  return { name: args[index]?.text ?? "", rest: args.slice(index + 1) };
+  const aliases = { ...options.gitAliases, ...inlineAliases(args.slice(0, index)) };
+  let call: GitCall = { name: args[index]?.text ?? "", rest: args.slice(index + 1), opaque: false };
+  for (let depth = 0; depth < ALIAS_DEPTH && call.name !== "" && !GIT_BUILTIN.has(call.name); depth += 1) {
+    const value = Object.hasOwn(aliases, call.name) ? (aliases[call.name] ?? "").trim() : null;
+    if (value === null || value === "" || value.startsWith("!")) return { ...call, opaque: true };
+    const words = value.split(/\s+/).map((text) => plainWord(text.replace(/^(["'])(.*)\1$/, "$2")));
+    call = { name: words[0]?.text ?? "", rest: [...words.slice(1), ...call.rest], opaque: false };
+  }
+  return call;
 }
 
-const gitRemove: Detect = (invocation) => {
-  const git = gitCommand(invocation);
+const gitRemove: Detect = (invocation, options) => {
+  const git = gitCommand(invocation, options);
   return when(git.name === "rm" && !hasOption(git.rest, /^--cached$/), () => files(operands(git.rest)));
 };
 
@@ -120,10 +158,11 @@ const DISCARDING: Readonly<Record<string, (rest: Word[]) => boolean>> = {
 /** Jedyny argument `git checkout` wyglądający jak ścieżka pliku (ukośnik albo rozszerzenie), a nie nazwa gałęzi. */
 const PATH_LIKE = /\/|\.[A-Za-z0-9]+$/;
 
-const gitDiscard: Detect = (invocation) => {
-  const git = gitCommand(invocation);
-  if (!Object.hasOwn(DISCARDING, git.name)) return null;
+const gitDiscard: Detect = (invocation, options) => {
+  const git = gitCommand(invocation, options);
   const roots = invocation.args.flatMap((word, index) => (word.text === "-C" ? [invocation.args[index + 1]?.text ?? ""] : [])).filter((root) => root !== "");
+  if (git.opaque) return { targets: [], roots };
+  if (!Object.hasOwn(DISCARDING, git.name)) return null;
   if (DISCARDING[git.name]?.(git.rest) === true) return { targets: [], roots };
   const single = git.name === "checkout" && !hasOption(git.rest, /^(?:-b|-B|--orphan|--detach|-t|--track)$/) ? files(operands(git.rest, CHECKOUT_VALUED)) : [];
   return single.length === 1 && PATH_LIKE.test(single[0] ?? "") ? { targets: single, roots } : null;
@@ -147,6 +186,22 @@ const POWER_VALUED = /^-(?:Include|Exclude|Filter|Encoding|Value|Stream|Credenti
 const POWER_RECURSE = /^-(?:r(?:e(?:c(?:u(?:r(?:se?)?)?)?)?)?|rf|fr)$/i;
 const SHRED_VALUED = /^(?:-[sn]|--size|--iterations|--reference|-r)$/;
 
+/** Programy nadpisujące pliki, których cele dostarcza program nadrzędny (`find -exec`, `xargs`). */
+const SUPPLIED_WRITERS = ["mv", "cp", "install", "ln", "rsync", "dd", "tee", "truncate", "sponge", "gzip", "gunzip", "bzip2", "xz", "zstd", "patch", "rename"];
+
+const TARGET_LAST = new Set(["cp", "install", "ln", "rsync"]);
+
+/** Czy cel zapisu dostarcza program nadrzędny: `{}` na miejscu celu albo argumenty dopisywane przez `xargs` na końcu. */
+function suppliedTarget(invocation: Invocation): boolean {
+  const found = invocation.via.includes("find");
+  if (!found && !invocation.via.includes("xargs") && !invocation.via.includes("parallel")) return false;
+  if (!TARGET_LAST.has(invocation.program)) return true;
+  if (hasOption(invocation.args, /^(?:-t|--target-directory)/)) return false;
+  const words = texts(operands(invocation.args));
+  if ((words[words.length - 1] ?? "").includes("{}")) return true;
+  return !found && !words.some((word) => word.includes("{}"));
+}
+
 const rule = (id: string, dialect: CommandPattern["dialect"], effect: CommandEffect, mass: boolean, programs: readonly string[], description: string, detect: Detect): ProgramRule => ({ id, dialect, effect, mass, programs, description, detect });
 const never: Detect = () => null;
 
@@ -157,7 +212,7 @@ const RULES: readonly ProgramRule[] = [
   rule("ruby-in-place", "bash", "edit", true, ["ruby"], "edycja plików w miejscu (ruby -i)", (invocation) => when(clusterHas(invocation.args, "i", "eIrCEFKWxS"), () => afterScript(invocation, PERL_SCRIPT))),
   rule("awk-in-place", "bash", "edit", true, ["awk", "gawk"], "edycja plików w miejscu (awk -i inplace)", (invocation) => when(/(?:^| )(?:-i ?inplace|--include=inplace)(?: |$)/.test(texts(invocation.args).join(" ")), () => afterScript(invocation, /^(?:-[fve]|-i)$/))),
   rule("find-delete", "bash", "delete", true, ["find"], "usuwanie wyników wyszukiwania (find -delete)", (invocation) => when(hasOption(invocation.args, /^-delete$/), () => [])),
-  rule("find-exec", "bash", "delete", true, ["mv"], "polecenie zmieniające na wynikach wyszukiwania (find -exec)", (invocation) => when(invocation.via.includes("find"), () => [])),
+  rule("find-exec", "bash", "delete", true, SUPPLIED_WRITERS, "polecenie zmieniające na wynikach wyszukiwania (find -exec)", (invocation) => when(suppliedTarget(invocation), () => [])),
   rule("xargs-remove", "bash", "delete", true, [], "polecenie zmieniające na liście plików (xargs)", never),
   rule("rm-recursive", "bash", "delete", true, ["rm"], "usuwanie drzewa katalogów (rm -r)", (invocation) => when(hasOption(invocation.args, RM_RECURSIVE), () => files(operands(invocation.args)))),
   rule("rm", "bash", "delete", false, ["rm", "unlink", "shred", "rmdir"], "usuwanie plików (rm)", (invocation) => when(invocation.program !== "rm" || !hasOption(invocation.args, RM_RECURSIVE), () => files(operands(invocation.args, SHRED_VALUED)))),
@@ -185,12 +240,26 @@ const RULE_BY_ID = new Map(RULES.map((item) => [item.id, item]));
 const POWER_EXPRESSIONS: ReadonlyArray<{ id: string; pattern: RegExp }> = [
   { id: "replace-pipeline", pattern: /-replace\b[^|]*\|[^;]*(?:Set-Content|Out-File)/i },
   { id: "foreach-write", pattern: /(?:ForEach-Object|foreach|%)\s*[({][^}]*(?:Set-Content|Out-File|Remove-Item)/i },
-  { id: "io-file", pattern: /\[(?:System\.)?IO\.(?:File|Directory)\]::(?:WriteAll\w+|AppendAll\w+|Delete|Move)/i },
+  { id: "io-file", pattern: /\[(?:System\.)?IO\.(?:File|Directory)\]::(?:WriteAll\w+|AppendAll\w+|Delete|Move|Copy|Replace|Create\w*|Open\w*)|\[(?:System\.)?IO\.(?:StreamWriter|FileStream|BinaryWriter|FileInfo|DirectoryInfo)\]|\b(?:IO\.)?(?:StreamWriter|FileStream)\b|\.(?:Delete|MoveTo|CopyTo|Replace|Create\w*|OpenWrite|AppendText|SetLength)\s*\(/i },
 ];
 
-const CODE_DELETE = /\b(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir|removedirs)|rmSync|unlinkSync|rmdirSync|fs\.(?:rm|unlink|rmdir)|FileUtils\.rm\w*|File\.(?:delete|unlink))\b|\.unlink\s*\(|\bunlink\s*[(\s]/;
-const CODE_WRITE = /\bopen\s*\([^)]*,\s*["'][wax]|\b(?:writeFileSync|writeFile|truncateSync|write_text|write_bytes|File\.write)\b/;
-const OVERWRITING = new Set([">", ">|", "&>"]);
+const CODE_DELETE = /\b(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir|removedirs)|rmSync|unlinkSync|rmdirSync|fs\.(?:rm|unlink|rmdir)|FileUtils\.rm\w*|File\.(?:delete|unlink)|Deno\.remove\w*)\b|\.unlink\s*\(|\bunlink\s*[(\s]/;
+/** Zapis, kopiowanie, zmiana nazwy i strumienie zapisu w kodzie wbudowanym interpreterów (Python, Node.js, Bun, Deno, Perl, Ruby, PHP). */
+const CODE_WRITE = new RegExp(
+  [
+    "\\bopen\\s*\\([^)]{0,300},\\s*[\"'][wax+]",
+    "\\.open\\s*\\(\\s*[\"'][wax]",
+    "\\bopen\\s*\\(?\\s*(?:my\\s+)?[$\\w]+\\s*,\\s*[\"']\\s*\\+?>",
+    "\\b(?:writeFileSync|writeFile|appendFileSync|appendFile|truncateSync|copyFileSync|copyFile|cpSync|renameSync|createWriteStream|write_text|write_bytes|file_put_contents|fwrite|fputs|ftruncate)\\b",
+    "\\bshutil\\.(?:copy\\w*|move)\\b|\\bos\\.(?:replace|rename|renames|truncate|link|symlink)\\b|\\bPath\\s*\\([^)]{0,200}\\)\\.(?:rename|replace|touch|symlink_to|hardlink_to)\\s*\\(",
+    "\\bfs(?:\\.promises)?\\.(?:rename|cp|copyFile|writeFile|appendFile|truncate|open)\\b|\\bBun\\.write\\b|\\bDeno\\.(?:write\\w+|copyFile\\w*|rename\\w*|truncate\\w*|create\\w*|open\\w*)\\b",
+    "\\b(?:IO|File)\\.(?:write|binwrite|rename|truncate|symlink|link)\\b|\\bFile\\.(?:open|new)\\s*\\(?[^)\\n]{0,200},\\s*[\"'][wax]|\\bFileUtils\\.(?:cp|mv|copy|move|install|ln|touch)\\w*\\b",
+    "\\bfopen\\s*\\([^)]{0,300},\\s*[\"'][wax]|(?<![.\\w])(?:copy|rename)\\s*\\(",
+  ].join("|"),
+);
+const OVERWRITING = new Set([">", ">|", "&>", ">&"]);
+/** Cel operatora `>&`, który jest numerem deskryptora albo jego zamknięciem, a nie plikiem. */
+const DESCRIPTOR_TARGET = /^(?:\d+|-)$/;
 
 function hitOf(item: CommandPattern, fragment: string, detected: string[] | Detected): CommandHit {
   const found: Detected = Array.isArray(detected) ? { targets: detected } : detected;
@@ -208,11 +277,11 @@ function named(id: string, fragment: string, targets: string[] = []): CommandHit
 }
 
 /** Trafienia reguł programu; polecenie wykonywane przez `find -exec` albo `xargs` jest zgłaszane regułą programu nadrzędnego. */
-function invocationHits(invocation: Invocation): CommandHit[] {
+function invocationHits(invocation: Invocation, options: InspectOptions): CommandHit[] {
   const found: CommandHit[] = [];
   for (const item of RULES) {
     if ((item.dialect !== "any" && item.dialect !== invocation.dialect) || !item.programs.includes(invocation.program)) continue;
-    const targets = item.detect(invocation);
+    const targets = item.detect(invocation, options);
     if (targets !== null) found.push(hitOf(item, invocation.fragment, targets));
   }
   const first = invocation.fragment.split("\n")[0] ?? "";
@@ -228,7 +297,8 @@ function redirectHits(unit: CommandUnit): CommandHit[] {
   for (const redirect of unit.redirects) {
     const target = redirect.target?.text ?? "";
     const process = redirect.target?.parts.some((part) => part.kind === "process") === true;
-    if (OVERWRITING.has(redirect.operator) && target !== "" && !process && !DEVICE_TARGET.test(target)) hits.push(named("redirect-overwrite", unit.raw.trim(), [target]));
+    const descriptor = redirect.operator === ">&" && DESCRIPTOR_TARGET.test(target);
+    if (OVERWRITING.has(redirect.operator) && target !== "" && !process && !descriptor && !DEVICE_TARGET.test(target)) hits.push(named("redirect-overwrite", unit.raw.trim(), [target]));
   }
   return hits;
 }
@@ -250,11 +320,11 @@ function unique(hits: CommandHit[]): CommandHit[] {
 }
 
 /** Trafienia reguł na gotowym rozbiorze polecenia. */
-function inspectAnalysis(analysis: CommandAnalysis): CommandInspection {
+function inspectAnalysis(analysis: CommandAnalysis, options: InspectOptions = {}): CommandInspection {
   const found: CommandHit[] = analysis.lines.flatMap(expressionHits);
   const seen = new Set<CommandUnit>();
   for (const invocation of analysis.invocations) {
-    const own = invocationHits(invocation);
+    const own = invocationHits(invocation, options);
     const redirected = seen.has(invocation.unit) ? [] : redirectHits(invocation.unit);
     seen.add(invocation.unit);
     found.push(...(invocation.dialect === "powershell" ? [...redirected, ...own] : [...own, ...redirected]));
@@ -271,8 +341,8 @@ function inspectAnalysis(analysis: CommandAnalysis): CommandInspection {
  * Wykrywa w poleceniu skutki edycji, nadpisania albo usunięcia plików na podstawie rozbioru składni:
  * cytowanie, słowa poprzedzające, potoki, podpowłoki, podstawienia i polecenia zagnieżdżone w napisach.
  */
-function inspectCommand(command: string, dialect: CommandDialect = "bash", options: AnalysisOptions = {}): CommandInspection {
-  return inspectAnalysis(analyzeCommand(command, dialect, options));
+function inspectCommand(command: string, dialect: CommandDialect = "bash", options: InspectOptions = {}): CommandInspection {
+  return inspectAnalysis(analyzeCommand(command, dialect, options), options);
 }
 
 /** Wyróżniony blok alarmu dla polecenia o skutku edycji albo usuwania; pusty napis, gdy polecenie nie pasuje do żadnej reguły. */
@@ -287,4 +357,4 @@ function commandAlarm(inspection: CommandInspection): string {
 }
 
 export { DESTRUCTIVE_COMMAND_PATTERNS, UNRESOLVED_PROGRAM, inspectCommand, inspectAnalysis, commandAlarm };
-export type { CommandDialect, CommandEffect, CommandPattern, CommandHit, CommandInspection };
+export type { CommandDialect, CommandEffect, CommandPattern, CommandHit, CommandInspection, InspectOptions };

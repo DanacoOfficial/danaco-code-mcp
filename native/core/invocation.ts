@@ -638,6 +638,11 @@ const containerExpander: Expander = (invocation, resolver) => {
 
 const SSH_VALUED = /^-[bcDEeFIiJLlmOopQRSWw]$/;
 const bare = wrapper();
+/** Menedżer pakietów wykonujący polecenie powłoki z opcji (`npx -c 'polecenie'`, `npm exec -c`). */
+const callExpander: Expander = (invocation, resolver) => {
+  const call = optionValue(invocation.args, /^(?:-c|--call)$/);
+  if (call !== undefined) resolver.inner(invocation, call.text, "bash");
+};
 const scriptCode = codeExpander({ option: /^-[a-zA-Z0-9]*[eE]$/, valued: /^-[IMmCFx0]$/ });
 const nodeCode = codeExpander({ option: /^(?:-[a-zA-Z]*[ep]|--eval|--print)$/, valued: /^(?:-r|--require|--import|--loader|--preload)$/ });
 const tclCode = codeExpander({ option: /^-c$/ });
@@ -668,6 +673,7 @@ const EXPANDERS = new Map<string, Expander>(Object.entries({
   xargs: wrapper({ valued: /^(?:-[EILnPsda]|--(?:max-args|max-procs|max-lines|max-chars|delimiter|arg-file|eof|replace|process-slot-var))$/, supplied: true }),
   parallel: wrapper({ valued: /^(?:-[jSaNnL]|--jobs|--sshlogin|--arg-file|--colsep)$/, supplied: true, terminator: /^:{3,4}\+?$/ }),
   watch: joined({ valued: /^(?:-n|--interval)$/ }),
+  npx: callExpander, npm: callExpander, pnpm: callExpander, bunx: callExpander,
   ssh: joined({ valued: SSH_VALUED, positional: 1 }, "bash"),
   wsl: joined({ valued: /^(?:-d|-u|--distribution|--user|--cd)$/ }, "bash"),
   su: suExpander, runuser: suExpander,

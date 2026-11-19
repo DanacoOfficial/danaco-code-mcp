@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { defineTool } from "../core/index.ts";
+import { defineTool, killTree } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
 import { NUMBERS_PROPERTY, NUMBER_PROPERTY, WORK_ID_PROPERTY, agentView, optionalService, requirePermission, resolveAgents, runtimeOf } from "./common.ts";
 import type { AgentView, GitService } from "./common.ts";
@@ -25,12 +25,7 @@ interface StopInput extends Record<string, unknown> {
 function terminateForeignTurn(runtime: AgentsRuntime, record: AgentRecord): void {
   const work = record.currentWork === null ? undefined : runtime.context.work.get(record.currentWork);
   for (const pid of work?.pids ?? []) {
-    if (!processAlive(pid)) continue;
-    try {
-      process.kill(-pid, "SIGTERM");
-    } catch {
-      continue;
-    }
+    if (processAlive(pid)) killTree(pid, "SIGTERM");
   }
 }
 

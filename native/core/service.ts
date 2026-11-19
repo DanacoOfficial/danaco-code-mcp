@@ -9,7 +9,8 @@ import { StringDecoder } from "node:string_decoder";
 import type { Clock } from "./clock.ts";
 import { ToolError } from "./contract.ts";
 import type { ServiceListener, ServiceProcess, ServiceProcessRecord, ServiceProcessRequest, ServiceProcesses } from "./contract.ts";
-import { childEnvironment, killGroup } from "./process.ts";
+import { CALL_TOKEN, callToken, childEnvironment, killTree } from "./process.ts";
+import type { StrayProcess } from "./process.ts";
 import type { SessionStore } from "./session.ts";
 import type { EnvSource } from "./settings.ts";
 
@@ -153,13 +154,18 @@ class RunningService implements ServiceProcess {
     this.#stopping = true;
     this.record.reason = reason;
     this.#host.audit({ event: "service_stop", service: this.name, reason });
-    killGroup(this.pid, "SIGTERM");
-    this.#cancelKill = this.#host.clock.setTimeout(() => killGroup(this.pid, "SIGKILL"), this.#host.graceMs, { unref: true });
+    const strays = this.#signal("SIGTERM");
+    this.#cancelKill = this.#host.clock.setTimeout(() => this.#signal("SIGKILL", strays), this.#host.graceMs, { unref: true });
   }
 
   /** Natychmiastowe zakończenie grupy przy zamykaniu procesu gospodarza. */
   kill(): void {
-    killGroup(this.pid, "SIGKILL");
+    this.#signal("SIGKILL");
+  }
+
+  /** Sygnał do grupy procesu usługowego i do procesów, które ją opuściły. */
+  #signal(signal: NodeJS.Signals, known: readonly StrayProcess[] = []): StrayProcess[] {
+    return killTree(this.pid, signal, callToken(this.#host.store.id, "service", this.name), known);
   }
 
   #onData(stream: Stream, chunk: Buffer): void {
@@ -185,7 +191,6 @@ class RunningService implements ServiceProcess {
 
   #onClose(exitCode: number | null, signal: string | null): void {
     this.#cancelIdle();
-    this.#cancelKill();
     for (const stream of ["stdout", "stderr"] as const) {
       const lines = this.#splitters[stream].flush();
       for (const listener of this.#listeners) for (const line of lines) quietly(() => listener.line?.(stream, line));
@@ -223,7 +228,7 @@ class ServiceManager {
     const stderrPath = capture === "none" ? "" : this.#host.store.target(base + ".stderr");
     const child = spawn(program, request.argv.slice(1), {
       cwd: request.cwd ?? this.#host.cwd,
-      env: childEnvironment(this.#host.env, request.env),
+      env: childEnvironment(this.#host.env, { ...request.env, [CALL_TOKEN]: callToken(this.#host.store.id, "service", request.name) }),
       detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
@@ -272,7 +277,7 @@ class ServiceManager {
     }
     const record = this.#load(name);
     if (record === undefined || record.state !== "running" || !this.#sameProcess(record)) return false;
-    killGroup(record.pid, "SIGTERM");
+    killTree(record.pid, "SIGTERM", callToken(this.#host.store.id, "service", record.name));
     this.#host.audit({ event: "service_stop", service: name, foreign: true });
     return true;
   }
@@ -282,7 +287,7 @@ class ServiceManager {
     const lost: ServiceProcessRecord[] = [];
     for (const record of this.list()) {
       if (record.state !== "running" || record.host === process.pid || alive(record.host)) continue;
-      if (this.#sameProcess(record)) killGroup(record.pid, "SIGTERM");
+      if (this.#sameProcess(record)) killTree(record.pid, "SIGTERM", callToken(this.#host.store.id, "service", record.name));
       const updated: ServiceProcessRecord = { ...record, state: "lost", endedAt: this.#host.clock.now(), reason: "proces gospodarza zakończony" };
       this.#save(updated);
       this.#host.audit({ event: "service_lost", service: record.name });

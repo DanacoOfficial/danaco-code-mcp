@@ -4,7 +4,7 @@
 
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readdirSync, writeSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import type { Clock } from "./clock.ts";
 import { ToolError } from "./contract.ts";
@@ -68,6 +68,95 @@ function killGroup(pid: number, signal: NodeJS.Signals): void {
   } catch {
     return;
   }
+}
+
+/** Zmienna środowiska procesu zadania z jego znacznikiem; po niej odnajdywane są procesy, które opuściły grupę startową. */
+const CALL_TOKEN = "DANACO_TOOLS_CORE_CALL_ID";
+
+/** Znacznik procesów jednego uruchomienia: sesja, zadanie albo proces usługowy i numer kolejny. */
+function callToken(sessionId: string, name: string, sequence: number | string = ""): string {
+  return sessionId + ":" + name + ":" + String(sequence) + ";";
+}
+
+/** Proces poza grupą startową: numer i chwila startu, po której rozpoznawany jest ten sam proces przy wymuszeniu. */
+interface StrayProcess {
+  pid: number;
+  started: string;
+}
+
+/** Numer procesu nadrzędnego i chwila startu z `/proc/<pid>/stat`; `null`, gdy proces nie istnieje. */
+function statOf(pid: number): { parent: number; started: string } | null {
+  try {
+    const fields = readFileSync("/proc/" + String(pid) + "/stat", "utf8").replace(/^\d+ \([^]*\) /, "").split(" ");
+    return { parent: Number(fields[1] ?? 0), started: fields[19] ?? "" };
+  } catch {
+    return null;
+  }
+}
+
+function carriesToken(pid: number, token: string): boolean {
+  try {
+    return readFileSync("/proc/" + String(pid) + "/environ", "utf8").split("\0").some((entry) => entry.startsWith(CALL_TOKEN + "=" + token));
+  } catch {
+    return false;
+  }
+}
+
+function processNumbers(): number[] {
+  try {
+    return readdirSync("/proc").filter((name) => /^\d+$/.test(name)).map(Number);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Procesy zadania poza grupą startową (`timeout`, `setsid`): potomkowie procesu według `/proc` oraz procesy
+ * ze znacznikiem zadania w środowisku startowym, także po utracie procesu nadrzędnego.
+ */
+function strayProcesses(root: number, token = ""): StrayProcess[] {
+  const table = new Map<number, { parent: number; started: string }>();
+  for (const pid of processNumbers()) {
+    const stat = statOf(pid);
+    if (stat !== null) table.set(pid, stat);
+  }
+  const found = new Set<number>([root]);
+  let grown = true;
+  while (grown) {
+    grown = false;
+    for (const [pid, stat] of table) {
+      if (found.has(pid) || !found.has(stat.parent)) continue;
+      found.add(pid);
+      grown = true;
+    }
+  }
+  if (token !== "") for (const pid of table.keys()) if (!found.has(pid) && carriesToken(pid, token)) found.add(pid);
+  for (const excluded of [root, process.pid, 1]) found.delete(excluded);
+  return [...found].map((pid) => ({ pid, started: table.get(pid)?.started ?? "" }));
+}
+
+function signalStrays(strays: readonly StrayProcess[], signal: NodeJS.Signals): void {
+  for (const stray of strays) {
+    if (statOf(stray.pid)?.started !== stray.started) continue;
+    try {
+      process.kill(stray.pid, signal);
+    } catch {
+      continue;
+    }
+  }
+}
+
+/**
+ * Kończy grupę startową i procesy, które ją opuściły. Zwraca procesy spoza grupy; wymuszenie po karencji
+ * przekazuje je w `known`, bo po zakończeniu procesu nadrzędnego nie da się ich odnaleźć po pokrewieństwie.
+ */
+function killTree(pid: number, signal: NodeJS.Signals, token = "", known: readonly StrayProcess[] = []): StrayProcess[] {
+  const strays = strayProcesses(pid, token);
+  const seen = new Set(strays.map((stray) => stray.pid));
+  const all = [...strays, ...known.filter((stray) => !seen.has(stray.pid))];
+  killGroup(pid, signal);
+  signalStrays(all, signal);
+  return all;
 }
 
 /** Odbiornik jednego strumienia: pełny zapis do pliku sesji, początek w pamięci, wiersze do wywołania zwrotnego. */
@@ -147,11 +236,13 @@ class Supervision {
     this.#terminate();
   };
 
+  /** Wymuszenie po karencji nie jest odwoływane przy zwolnieniu: procesy spoza grupy żyją dłużej niż proces zadania. */
   #terminate(): void {
     const pid = this.#pid;
     if (pid === undefined) return;
-    killGroup(pid, "SIGTERM");
-    this.#cancels.push(this.#host.clock.setTimeout(() => killGroup(pid, "SIGKILL"), this.#host.graceMs, { unref: true }));
+    const token = callToken(this.#host.store.id, this.#host.workId, this.#host.sequence);
+    const strays = killTree(pid, "SIGTERM", token);
+    this.#host.clock.setTimeout(() => killTree(pid, "SIGKILL", token, strays), this.#host.graceMs, { unref: true });
   }
 }
 
@@ -203,7 +294,7 @@ function runProcess(request: SpawnRequest, host: ProcessHost): Promise<SpawnOutc
   return new Promise((resolve, reject) => {
     const child = spawn(program, request.argv.slice(1), {
       cwd: request.cwd ?? host.cwd,
-      env: childEnvironment(host.env, request.env),
+      env: childEnvironment(host.env, { ...request.env, [CALL_TOKEN]: callToken(host.store.id, host.workId, host.sequence) }),
       detached: true,
       stdio: [piped ? "pipe" : "ignore", "pipe", "pipe"],
     });
@@ -241,5 +332,6 @@ function runProcess(request: SpawnRequest, host: ProcessHost): Promise<SpawnOutc
   });
 }
 
-export { CALL_MARKER, childEnvironment, killGroup, launchedByTool, runProcess };
+export { CALL_MARKER, CALL_TOKEN, callToken, childEnvironment, killGroup, killTree, launchedByTool, runProcess, strayProcesses };
+export type { StrayProcess };
 export type { ProcessHost };

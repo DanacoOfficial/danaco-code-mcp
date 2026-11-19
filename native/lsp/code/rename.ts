@@ -8,7 +8,7 @@ import { ToolError, defineCommandTool } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolDefinition, ToolResult } from "../../core/index.ts";
 import { WHOLE_STRUCTURE, analyzeImpact, applyChanges, candidateFiles, contextRunner, decodeText, findOccurrences, findReferences, formatReferences, languageOf, lineAt, lineStarts, openSafety, outline, unifiedDiff } from "../../safety/index.ts";
 import type { AlarmGroup, ChangeRequest, ImpactItem, ReferenceCategory, ReferenceReport, RegionKind, SyntaxProblem } from "../../safety/index.ts";
-import { applyEdits, identifierEdits, isIdentifier, locateSymbol, mergeEdits, projectRoot, sameFamily, toOffsetEdits } from "./rename-edits.ts";
+import { applyEdits, fieldUses, identifierEdits, isIdentifier, isMember, locateSymbol, mergeEdits, projectRoot, sameFamily, toOffsetEdits } from "./rename-edits.ts";
 import type { FilePlan, LocateInput, OffsetEdit, SymbolLocation } from "./rename-edits.ts";
 import { LANGUAGE_SERVICE, optionalService } from "./services.ts";
 import type { LanguageService, LanguageTextEdit } from "./services.ts";
@@ -107,12 +107,12 @@ async function candidatePaths(context: ToolContext, name: string, root: string, 
   return [...new Set([file, ...context.guard.partition(paths, context.cwd)[0]])];
 }
 
-function regionPlans(paths: readonly string[], file: string, oldName: string, newName: string, regions: ReadonlySet<RegionKind>): FilePlan[] {
+function regionPlans(paths: readonly string[], file: string, oldName: string, newName: string, regions: ReadonlySet<RegionKind>, member = true): FilePlan[] {
   const plans: FilePlan[] = [];
   for (const path of paths) {
     if (!sameFamily(path, file)) continue;
     const text = readTextOrNull(path);
-    const edits = text === null ? [] : identifierEdits(path, text, oldName, newName, regions);
+    const edits = text === null ? [] : identifierEdits(path, text, oldName, newName, regions, member ? [] : fieldUses(path, text, oldName));
     if (edits.length > 0) plans.push({ path, edits });
   }
   return plans;
@@ -142,7 +142,7 @@ async function collectPlans(context: ToolContext, input: Record<string, unknown>
   if (semantic !== null && extra.size === 0) return semantic;
   const paths = await candidatePaths(context, location.name, root, file);
   if (semantic !== null) return { ...semantic, files: mergePlans(semantic.files, regionPlans(paths, file, location.name, newName, extra)) };
-  return { analysis: "text", server: null, files: regionPlans(paths, file, location.name, newName, new Set<RegionKind>(["code", ...extra])) };
+  return { analysis: "text", server: null, files: regionPlans(paths, file, location.name, newName, new Set<RegionKind>(["code", ...extra]), isMember(file, readText(file), location)) };
 }
 
 function prepare(files: readonly FilePlan[]): Prepared[] {
@@ -214,9 +214,19 @@ function unrelatedItems(entry: Prepared, file: string, location: SymbolLocation)
   return [item(NOT_IMPORTED, "plik używa nazwy bez importu symbolu:", 0, 0, "reference")];
 }
 
+/** Dostępy do pola i klucze literału o nazwie symbolu, wyłączone z zamiany tekstowej; alarm wymienia je do sprawdzenia. */
+function fieldGroups(prepared: readonly Prepared[], file: string, location: SymbolLocation): AlarmGroup[] {
+  if (isMember(file, prepared.find((entry) => entry.path === file)?.before ?? readText(file), location)) return [];
+  return prepared.map((entry) => {
+    const starts = lineStarts(entry.before);
+    const lines = [...new Set(fieldUses(entry.path, entry.before, location.name).map((offset) => lineAt(starts, offset)))];
+    return { file: entry.path, items: lines.map((line) => item("L" + String(line) + " pole", "pole albo klucz o tej samej nazwie, bez zamiany:", line, line, "reference")) };
+  });
+}
+
 function extraGroups(prepared: readonly Prepared[], collected: Collected, file: string, location: SymbolLocation, newName: string): AlarmGroup[] {
   const groups: AlarmGroup[] = prepared.map((entry) => ({ file: entry.path, items: [...unexpectedItems(entry, location.name, newName), ...collisionItems(entry, newName)] }));
-  if (collected.analysis === "text") groups.push(...foreignDefinitions(prepared, file, location), ...prepared.map((entry) => ({ file: entry.path, items: unrelatedItems(entry, file, location) })));
+  if (collected.analysis === "text") groups.push(...foreignDefinitions(prepared, file, location), ...prepared.map((entry) => ({ file: entry.path, items: unrelatedItems(entry, file, location) })), ...fieldGroups(prepared, file, location));
   return groups.filter((group) => group.items.length > 0);
 }
 

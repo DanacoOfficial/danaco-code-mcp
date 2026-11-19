@@ -23,6 +23,13 @@ const FAKE_RSYNC = [
 /** Zamiennik ssh uruchamiający skrypt w osobnej sesji: zatrzymanie procesu lokalnego nie kończy procesów strony zdalnej. */
 const DETACHED_SSH = ["#!/bin/bash", 'while [ "$1" = "-o" ]; do shift 2; done', "shift", 'setsid -w bash -c "$1"', ""].join("\n");
 
+/** Skrypt długiego zadania obciążającego procesor; strażnica odrzuca takie polecenie zapisane wprost. */
+function long(): string {
+  const path = join(source.root, "dlugie.sh");
+  writeFileSync(path, "head -c 40000000000 /dev/zero | sha256sum\n");
+  return path;
+}
+
 function alive(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -130,7 +137,7 @@ test("tryb zdalny: kod wyjścia polecenia w rekordzie zadania i limity zasobów 
   const event = await remote.call("ProgramsRun", { command: "ulimit -t; exit 7", max_cpu_s: 33 });
   expect(event.text).toMatch(/^EXIT 7 · \d+,\d s · 0 plików\n33$/);
   expect(remote.executor.work(event.id)).toMatchObject({ exitCode: 7, signal: null });
-  const late = await remote.call("ProgramsRun", { command: "echo przed; head -c 40000000000 /dev/zero | sha256sum", timeout_s: 10, max_cpu_s: 1 });
+  const late = await remote.call("ProgramsRun", { command: "echo przed; bash " + long(), timeout_s: 10, max_cpu_s: 1 });
   expect(late.isError).toBe(true);
   expect(late.text).toContain("\nprzed");
 });
@@ -152,7 +159,7 @@ test("zatrzymanie zadania w trybie zdalnym kończy polecenie po stronie serwera 
   });
   try {
     writeFileSync(join(source.catalog, ".synced"), "");
-    const receipt = detached.executor.submit("ProgramsRun", { command: "echo $$ > pid.txt; echo start; head -c 40000000000 /dev/zero | sha256sum", results_dir: join(source.root, "wyniki-zatrzymane") });
+    const receipt = detached.executor.submit("ProgramsRun", { command: "echo $$ > pid.txt; echo start; bash " + long(), results_dir: join(source.root, "wyniki-zatrzymane") });
     while (detached.executor.work(receipt.id ?? "")?.note !== "start") await new Promise((resolve) => setImmediate(resolve));
     const account = readdirSync(exchange)[0] ?? "";
     const host = readdirSync(join(exchange, account))[0] ?? "";

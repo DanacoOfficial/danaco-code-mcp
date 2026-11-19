@@ -237,13 +237,13 @@ describe("treść wyniku", () => {
 
 describe("limity i zatrzymanie", () => {
   test("timeout zatrzymuje polecenie ze stanem TIMEOUT", async () => {
-    const event = await bench.bash("echo start; seq 1 99999999999 >/dev/null", { timeout: 200 });
+    const event = await bench.bash("echo start; bash dlugie.sh", { timeout: 200 });
     expect(event.text).toMatch(/^TIMEOUT \S+ 1L\nstart$/);
     expect(event.isError).toBe(true);
   });
 
   test("zatrzymanie zadania kończy proces i zwraca wynik częściowy", async () => {
-    const receipt = bench.harness.executor.submit("Bash", { command: "echo czesc; seq 1 99999999999 >/dev/null" });
+    const receipt = bench.harness.executor.submit("Bash", { command: "echo czesc; bash dlugie.sh" });
     await Bun.sleep(150);
     bench.harness.executor.stop(receipt.id ?? "", "test");
     const event = await bench.harness.channel.result(receipt.id);

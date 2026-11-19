@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ResultEvent } from "../../core/index.ts";
@@ -21,11 +21,15 @@ interface Bench {
   close(): Promise<void>;
 }
 
+/** Skrypt długiego zadania w katalogu roboczym: strażnica odrzuca długie polecenie zapisane wprost, więc testy limitu i zatrzymania uruchamiają plik. */
+const LONG_SCRIPT = "dlugie.sh";
+
 /** Składa wykonawcę z narzędziami terminala, katalogiem roboczym i katalogiem zwolnionym w `$TMPDIR`. */
 function createBench(options: HarnessOptions = {}): Bench {
   const workspace = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "danaco-terminal-"));
   const scratch = join(workspace, "scratch");
   mkdirSync(scratch);
+  writeFileSync(join(workspace, LONG_SCRIPT), "seq 1 99999999999 >/dev/null\n");
   const harness = createHarness(tools, {
     ...options,
     program: "terminal",
@@ -51,5 +55,5 @@ function createBench(options: HarnessOptions = {}): Bench {
   };
 }
 
-export { createBench };
+export { createBench, LONG_SCRIPT };
 export type { Bench };

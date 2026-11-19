@@ -246,11 +246,15 @@ describe("obszary stanu Operatora w terminalu", () => {
 describe("polecenia terminala nadpisujące pliki", () => {
   const overwriting = ["mv other.ts k.ts", "cp other.ts k.ts", "cp -f other.ts k.ts", "install other.ts k.ts", "ln -sf other.ts k.ts", "sort -o k.ts other.ts"];
   for (const command of overwriting) {
-    test("migawka i cofnięcie: " + command, async () => {
+    test("alarm przed zapisem, migawka po potwierdzeniu i cofnięcie: " + command, async () => {
       const bench = open();
       repository(bench);
       const original = bench.read("k.ts");
-      const event = await bench.call("Bash", { command });
+      const blocked = await bench.call("Bash", { command });
+      expect(blocked.text).toContain("ALARM");
+      expect(blocked.text).toContain('intended: ["k.ts"]');
+      expect(bench.read("k.ts")).toBe(original);
+      const event = await bench.call("Bash", { command, intended: ["k.ts"] });
       expect(event.text).toMatch(/^OK .*migawka op-1 \(cofnięcie: Undo\)/);
       expect(readFileSync(join(bench.project, "k.ts"), "utf8")).not.toBe(original);
       const undone = await bench.call("Undo", { action: "last" });

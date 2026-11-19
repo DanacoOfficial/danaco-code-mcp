@@ -166,8 +166,20 @@ function outsideScope(path: string, settings: WriteSettings): boolean {
   return !settings.scope.some((root) => path === root || path.startsWith(root.endsWith(sep) ? root : root + sep));
 }
 
+/** Czy istniejący plik nie ma prawa zapisu dla żadnego konta: zapis przez plik tymczasowy ominąłby to oznaczenie. */
+function readOnly(path: string): boolean {
+  try {
+    const stat = statSync(path);
+    return stat.isFile() && (stat.mode & 0o222) === 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Zgoda Code CLI przed skutkiem ubocznym; zapis poza korzeniami zapisu Operatora jest oznaczony w prośbie. */
 async function requireWrite(context: ToolContext, paths: readonly string[], settings: WriteSettings): Promise<void> {
+  const locked = paths.filter(readOnly);
+  if (locked.length > 0) throw new ToolError("read_only", "Plik jest oznaczony tylko do odczytu: " + locked.join(", ") + ".", "Zmiana pliku bez prawa zapisu wymaga jego nadania (chmod u+w) poleceniem terminala.");
   const outside = paths.filter((path) => outsideScope(path, settings));
   if (outside.length > 0 && settings.scopeStrict && !hasOperatorRole(context)) throw new ToolError("outside_scope", "Zapis poza korzeniami zapisu Operatora: " + outside.join(", ") + ".", "Dozwolone korzenie: " + settings.scope.join(", ") + ".");
   const decision = await context.permission({
@@ -219,6 +231,21 @@ async function applyMarked(context: ToolContext, base: ChangeRequest, request: C
 }
 
 const FILE_QUEUES = new Map<string, Promise<void>>();
+/** Chwila rozpoczęcia wywołania oraz ostatni zapis pliku przez narzędzia tej sesji (chwila i wywołanie). */
+const ENTERED = new WeakMap<ToolContext, number>();
+const WRITTEN = new Map<string, { at: number; wall: number; call: string }>();
+
+/**
+ * Zapis całej treści odrzucany, gdy inne wywołanie zmieniło plik po przyjęciu tego wywołania: treść została wyliczona
+ * ze stanu sprzed tamtej zmiany i po cichu by ją cofnęła. Zmiany fragmentów (Edit) są wyliczane od nowa na bieżącej treści.
+ */
+function requireUnraced(context: ToolContext, path: string): void {
+  const last = WRITTEN.get(path);
+  if (last === undefined || last.call === context.call.id) return;
+  const accepted = context.work.get(context.call.id)?.acceptedAt ?? Number.POSITIVE_INFINITY;
+  if (last.at <= (ENTERED.get(context) ?? Number.POSITIVE_INFINITY) && last.wall <= accepted) return;
+  throw new ToolError("stale", "Plik został zmieniony przez równoległe wywołanie " + last.call + " po przyjęciu tego zapisu: " + path + ".", "Zapis nie został wykonany; odczytaj aktualną treść pliku i powtórz zmianę.");
+}
 
 async function queued<T>(path: string, run: () => Promise<T>): Promise<T> {
   const previous = FILE_QUEUES.get(path) ?? Promise.resolve();
@@ -240,6 +267,7 @@ async function queued<T>(path: string, run: () => Promise<T>): Promise<T> {
  * z treści zapisanej przez poprzednie wywołanie, więc żadna zmiana nie ginie. Pliki są zajmowane w stałej kolejności.
  */
 function serialized<T>(context: ToolContext, rawPaths: readonly unknown[], run: () => Promise<T>): Promise<T> {
+  if (!ENTERED.has(context)) ENTERED.set(context, performance.now());
   const paths = [...new Set(rawPaths.filter((path): path is string => typeof path === "string").map((path) => resolve(context.cwd, path)))].sort();
   return paths.reduceRight<() => Promise<T>>((inner, path) => () => queued(path, inner), run)();
 }
@@ -264,7 +292,10 @@ async function commit(context: ToolContext, request: CommitRequest): Promise<Com
   const outcome = marked ? await applyMarked(context, base, request) : await applyChanges(openSafety(context).changes, base);
   if (outcome.status !== "applied") return { outcome, warnings: [] };
   const ledger = optionalService<ReadLedger>(context, "reads");
-  for (const file of outcome.operation?.files ?? []) if (ledger !== null && file.afterHash !== null) ledger.note(file.path, file.afterHash);
+  for (const file of outcome.operation?.files ?? []) {
+    WRITTEN.set(file.path, { at: performance.now(), wall: context.clock.now(), call: context.call.id });
+    if (ledger !== null && file.afterHash !== null) ledger.note(file.path, file.afterHash);
+  }
   return { outcome, warnings: request.validate === "warn" ? await syntaxWarnings(context, request) : [] };
 }
 
@@ -321,5 +352,5 @@ function stringList(value: unknown): string[] | undefined {
 }
 
 export { BYTE_ORDER_MARK, DIFF, DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY };
-export { changedRange, checkFresh, commit, commonRoot, diffSample, loadFile, okLine, optionalService, outcomeResult, readWriteSettings, requireParent, requireWrite, serialized, stringList, validateMode, contentFor };
+export { changedRange, checkFresh, commit, commonRoot, diffSample, loadFile, okLine, optionalService, outcomeResult, readWriteSettings, requireParent, requireUnraced, requireWrite, serialized, stringList, validateMode, contentFor };
 export type { CommitRequest, CommitResult, DiagnosticsProvider, DiffMode, LoadedFile, ReadLedger, ValidateMode, Verbosity, WriteSettings };

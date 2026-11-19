@@ -8,7 +8,7 @@ import { openSafety, unifiedDiff } from "../../safety/index.ts";
 import type { UndoSelector } from "../../safety/index.ts";
 import { DIFF, DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY, changedRange, checkFresh, commit, diffSample, loadFile, okLine, outcomeResult, readWriteSettings, requireWrite, serialized, stringList, validateMode, contentFor } from "./common.ts";
 import type { CommitResult, LoadedFile, WriteSettings } from "./common.ts";
-import { changedNames, computeChange, leftoverReferences, stepNotes } from "./compute.ts";
+import { changedNames, computeChange, leftoverReferences, removedNames, stepNotes } from "./compute.ts";
 import type { FileComputation } from "./compute.ts";
 import { applyEdit, planEdit } from "./plan.ts";
 import { CHANGE_PROPERTIES, parseSpec } from "./steps.ts";
@@ -78,7 +78,7 @@ async function appliedResult(input: Record<string, unknown>, context: ToolContex
   const record = operation?.files[0];
   if (operation === null || record === undefined) return outcomeResult(result, change.file.path);
   const head = okLine(record, operation, changedRange(change.file.text, change.after)) + (change.step.replaced > 1 ? " zamian=" + String(change.step.replaced) : "");
-  const leftovers = await leftoverReferences(context, changedNames([change.step]), [change.file.path]);
+  const leftovers = await leftoverReferences(context, [...changedNames([change.step]), ...removedNames(change.file.path, change.file.text, change.after)], [change.file.path]);
   const lines = [head, ...leftovers, ...diffRows(input, change, settings, operation.diffPath)];
   if (input["verbosity"] !== "quiet") lines.push(...stepNotes(change.step));
   if (result.warnings.length > 0) lines.push("UWAGA składnia: " + result.warnings.join("; "));

@@ -18,6 +18,7 @@ import type { Input, TerminalRequest } from "./request.ts";
 import { BASH_DRIVER, POWERSHELL_DRIVER, parseMeta, sessionCwd, stateDirectory, takeTurn } from "./session.ts";
 import type { Dialect, SessionMeta, Turn } from "./session.ts";
 import { compactState } from "./state.ts";
+import { readCarried } from "./carried.ts";
 import { readTerminalSettings } from "./settings.ts";
 import type { TerminalSettings } from "./settings.ts";
 
@@ -404,7 +405,7 @@ async function executeCommand(dialect: Dialect, input: Input, context: ToolConte
   if (dialect === "powershell") requirePowershell(settings.powershellProgram, context);
   const launch = prepareLaunch(dialect, request, settings, context);
   const cwd = guardedCwd(launch, context);
-  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, ...(request.stdin === undefined ? {} : { stdin: request.stdin }), intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context, request), sessionDir: context.session.dir, paths: context.guard });
+  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, ...(request.stdin === undefined ? {} : { stdin: request.stdin }), intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context, request), sessionDir: context.session.dir, paths: context.guard, ...(dialect === "bash" ? { carried: readCarried(launch.stateDir) } : {}) });
   if (verdict.alarm !== null) return { text: verdict.alarm, isError: true, data: { state: "BLOCKED", alarm: true } };
   const decision = await context.permission({ tool: context.call.tool, sideEffects: "exec", input, target: request.command });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na uruchomienie polecenia" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));

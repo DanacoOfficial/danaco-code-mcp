@@ -326,9 +326,11 @@ async function applyRestore(input: Input, context: ToolContext): Promise<ToolRes
   const decision = await context.permission({ tool: TOOL, sideEffects: "write", input, target: plan.files.join(", ") });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na odrzucenie zmian roboczych.");
   const checkpoint = await createCheckpoint(git, root, "przed odrzuceniem zmian roboczych");
+  const observation = openSafety(context).changes.observe(plan.files.map((file) => join(root, file)), { tool: TOOL, summary: "odrzucenie zmian roboczych: pliki " + String(plan.files.length) });
   await applyPatch(git, root, plan.patch, ["-R"]);
+  const operation = observation.finish();
   context.audit({ event: "stage_restore", files: plan.files.length, checkpoint: checkpoint.id });
-  const body = "odrzucono zmiany robocze: pliki " + String(plan.files.length) + " | punkt kontrolny " + checkpoint.id + " | cofnięcie: GitCheckpoint action=restore checkpoint_id=" + checkpoint.id;
+  const body = "odrzucono zmiany robocze: pliki " + String(plan.files.length) + " | punkt kontrolny " + checkpoint.id + " | cofnięcie: " + (operation === null ? "" : "Undo (" + operation.id + ") albo ") + "GitCheckpoint action=restore checkpoint_id=" + checkpoint.id;
   return finish(input, body, { root, action: "restore", files: plan.files, checkpoint: checkpoint.id });
 }
 

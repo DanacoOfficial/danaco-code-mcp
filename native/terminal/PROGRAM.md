@@ -60,7 +60,7 @@ Pozostałe parametry MCP (`command`, `cwd`, `timeout_s`, `timeout`, `restart`, `
 | `intended` | oba | potwierdzenie celów wymienionych w alarmie strażnicy |
 | `changed_files` | oba | wykaz plików repozytorium git zmienionych przez polecenie |
 | `on_error` | `PowerShell` | wartość `$ErrorActionPreference` (`continue`, `stop`) |
-| `timer_interval_s` | oba | okres zdarzeń stanu jednego polecenia (`context.timer`), nie mniejszy od `TIMER_INTERVAL_MIN_S` |
+| `timer_interval_s` | oba | okres zdarzeń stanu jednego polecenia (`context.timer`), w granicach od `TIMER_INTERVAL_MIN_S` do `TIMER_INTERVAL_MAX_S` |
 
 ## Zastosowanie wymagań Operatora
 
