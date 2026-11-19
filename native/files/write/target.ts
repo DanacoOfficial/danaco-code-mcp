@@ -88,13 +88,30 @@ const VALUE_HEADS: Readonly<Record<string, RegExp>> = {
   toml: /^\s*[^=\n[]+=[ \t]*/,
 };
 
-/** Zakres wartości klucza (bez nazwy klucza i końca wiersza); dla pozostałych elementów zakres całego elementu. */
+/** Długość jednowierszowej wartości YAML albo TOML bez komentarza kończącego wiersz i odstępu przed nim; znak `#` w napisie nie jest komentarzem. */
+function valueLength(value: string, format: string): number {
+  if ((format !== "yaml" && format !== "toml") || value.includes("\n")) return value.length;
+  let quote = "";
+  for (let index = 0; index < value.length; index += 1) {
+    const char = value.charAt(index);
+    if (quote !== "") {
+      if (char === "\\" && quote === '"') index += 1;
+      else if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") quote = char;
+    else if (char === "#" && (format === "toml" || index === 0 || /\s/.test(value.charAt(index - 1)))) return value.slice(0, index).trimEnd().length;
+  }
+  return value.length;
+}
+
+/** Zakres wartości klucza (bez nazwy klucza, komentarza kończącego wiersz i końca wiersza); dla pozostałych elementów zakres całego elementu. */
 function valueRange(path: string, text: string, element: Element): [number, number] {
-  const head = element.kind === "key" ? VALUE_HEADS[structureFormat(path) ?? ""]?.exec(text.slice(element.start, element.end)) : null;
+  const format = structureFormat(path) ?? "";
+  const head = element.kind === "key" ? VALUE_HEADS[format]?.exec(text.slice(element.start, element.end)) : null;
   let end = element.end;
   if (head === null || head === undefined) return [element.start, end];
-  while (end > element.start + head[0].length && /[\r\n]/.test(text.charAt(end - 1))) end -= 1;
-  return [element.start + head[0].length, end];
+  const start = element.start + head[0].length;
+  while (end > start && /[\r\n]/.test(text.charAt(end - 1))) end -= 1;
+  return [start, start + valueLength(text.slice(start, end), format)];
 }
 
 /** Zakres do usunięcia elementu: w JSON z sąsiednim przecinkiem i wierszem, w pozostałych formatach z jednym pustym wierszem poniżej. */

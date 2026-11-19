@@ -2,7 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
+import type { Dirent } from "node:fs";
 import { basename, dirname, extname, join, relative } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
 import { candidateFiles, contextRunner, findReferences, formatReferences, unconfirmedItems } from "../../safety/index.ts";
@@ -27,6 +28,8 @@ const GENERIC_STEMS = new Set(["index", "main", "mod", "init", "__init__", "lib"
 const IMPORT_WORDS = /\b(?:import|from|require|include|use|source|load|mod)\b/;
 const STEM_LENGTH_MIN = 3;
 const ROOT_LEVELS_MAX = 16;
+const INNER_SCAN_MAX = 5000;
+const INNER_SKIPPED = new Set(["node_modules", ".git", ".venv", "__pycache__", "dist", "build", "target"]);
 const EMPTY_COUNTS: Readonly<Record<ReferenceCategory, number>> = { code: 0, import: 0, config: 0, docs: 0, test: 0, filename: 0 };
 
 /** Nazwa wyszukiwana dla pozycji: nazwa modułu bez rozszerzenia dla plików kodu, w pozostałych przypadkach pełna nazwa. */
@@ -41,9 +44,9 @@ function escaped(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Czy wiersz odwołuje się do pozycji jako do ścieżki albo modułu, a nie do przypadkowego słowa o tej samej nazwie. */
+/** Czy wiersz odwołuje się do pozycji jako do ścieżki albo modułu, a nie do przypadkowego słowa o tej samej nazwie. Zbieżność samej nazwy pliku liczy się wyłącznie dla usuwanego pliku (na przykład test modułu), nie dla katalogu. */
 function pointsAtTarget(reference: Reference, target: Target, name: string): boolean {
-  if (reference.line === 0) return true;
+  if (reference.line === 0) return target.kind !== "directory";
   const full = basename(target.path);
   if (full !== name && reference.text.includes(full)) return true;
   const pathLike = new RegExp("(?:[/'\"`]" + escaped(name) + "(?:[/'\"`.]|$))|(?:" + escaped(name) + "/)");
@@ -69,11 +72,44 @@ function projectRoot(start: string, fallback: string): string {
   return fallback;
 }
 
-/** Wyszukuje odwołania do usuwanych pozycji pozostające w plikach, które nie są usuwane. */
+function entriesOf(directory: string): Dirent[] {
+  try {
+    return readdirSync(directory, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
+/** Pliki modułów wewnątrz usuwanego katalogu (bez katalogów zależności i danych repozytorium), najwyżej `INNER_SCAN_MAX` wpisów. */
+function innerModules(directory: string): Target[] {
+  const found: Target[] = [];
+  const pending = [directory];
+  let scanned = 0;
+  while (pending.length > 0 && scanned < INNER_SCAN_MAX) {
+    const current = pending.pop() as string;
+    for (const entry of entriesOf(current)) {
+      scanned += 1;
+      const path = join(current, entry.name);
+      if (entry.isDirectory() && !INNER_SKIPPED.has(entry.name)) pending.push(path);
+      else if (entry.isFile() && MODULE_EXTENSIONS.has(extname(entry.name).toLowerCase())) found.push({ path, kind: "file", files: 1, bytes: 0 });
+    }
+  }
+  return found.sort((a, b) => (a.path < b.path ? -1 : 1));
+}
+
+/** Pozycje objęte kontrolą: pozycje planu, a po nich pliki modułów z usuwanych katalogów; razem najwyżej limit Operatora. */
+function checkedTargets(targets: readonly Target[], limit: number): { checked: Target[]; unchecked: number } {
+  const inner = targets.filter((target) => target.kind === "directory").flatMap((target) => innerModules(target.path));
+  const all = [...targets, ...inner.filter((item) => !targets.some((target) => target.path === item.path))];
+  return { checked: all.slice(0, limit), unchecked: Math.max(0, all.length - limit) };
+}
+
+/** Wyszukuje odwołania do usuwanych pozycji pozostające w plikach, które nie są usuwane; katalog jest sprawdzany razem z plikami modułów w jego wnętrzu. */
 async function leftoverReferences(context: ToolContext, targets: readonly Target[], root: string, limit: number): Promise<LeftoverSummary> {
   const runner = contextRunner(context);
   const leftovers: Leftover[] = [];
-  for (const target of targets.slice(0, limit)) {
+  const { checked, unchecked } = checkedTargets(targets, limit);
+  for (const target of checked) {
     if (context.signal.aborted) break;
     const name = searchName(target);
     const candidates = await candidateFiles(name, [root], runner);
@@ -82,7 +118,7 @@ async function leftoverReferences(context: ToolContext, targets: readonly Target
     const kept = report.references.filter((reference) => !targets.some((item) => contains(item.path, reference.path)) && pointsAtTarget(reference, target, name));
     if (kept.length > 0) leftovers.push({ target: target.path, report: filtered(report, kept, basename(target.path)) });
   }
-  return { leftovers, unchecked: Math.max(0, targets.length - limit) };
+  return { leftovers, unchecked };
 }
 
 /** Grupy alarmu: dla każdej usuwanej pozycji pliki, w których zostają odwołania; nazwą potwierdzenia jest ścieżka pliku względem korzenia. */

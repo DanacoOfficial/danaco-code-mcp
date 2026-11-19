@@ -7,6 +7,8 @@ import type { EnvSource } from "../core/index.ts";
 /** Ustawienia Operatora programu files; agent nie ma parametru, który je znosi. */
 interface FilesSettings {
   readMaxBytes: number;
+  /** Górna granica rozmiaru pliku czytanego z selektorem zakresu. */
+  readSelectMaxBytes: number;
   readMaxLines: number;
   readLineMax: number;
   readImageMaxBytes: number;
@@ -19,6 +21,8 @@ interface FilesSettings {
   searchMaxFilesize: string;
   searchAdaptiveThreshold: number;
   searchStructureMaxBytes: number;
+  /** Liczba wierszy treści, po której przeszukiwanie jest przerywane. */
+  searchMaxRows: number;
   statMaxPaths: number;
 }
 
@@ -26,6 +30,7 @@ const PREFIX = "DANACO_TOOLS_FILES_";
 
 const DEFAULTS: Readonly<FilesSettings> = {
   readMaxBytes: 10_000_000,
+  readSelectMaxBytes: 200_000_000,
   readMaxLines: 2000,
   readLineMax: 2000,
   readImageMaxBytes: 5_000_000,
@@ -38,6 +43,7 @@ const DEFAULTS: Readonly<FilesSettings> = {
   searchMaxFilesize: "5M",
   searchAdaptiveThreshold: 50,
   searchStructureMaxBytes: 1_000_000,
+  searchMaxRows: 50_000,
   statMaxPaths: 200,
 };
 
@@ -56,6 +62,7 @@ function sizeText(env: EnvSource, name: string, fallback: string): string {
 function readFilesSettings(env: EnvSource): FilesSettings {
   return {
     readMaxBytes: integer(env, "READ_MAX_BYTES", DEFAULTS.readMaxBytes),
+    readSelectMaxBytes: integer(env, "READ_SELECT_MAX_BYTES", DEFAULTS.readSelectMaxBytes),
     readMaxLines: integer(env, "READ_MAX_LINES", DEFAULTS.readMaxLines),
     readLineMax: integer(env, "READ_LINE_MAX", DEFAULTS.readLineMax, 20),
     readImageMaxBytes: integer(env, "READ_IMAGE_MAX_BYTES", DEFAULTS.readImageMaxBytes),
@@ -68,6 +75,7 @@ function readFilesSettings(env: EnvSource): FilesSettings {
     searchMaxFilesize: sizeText(env, "SEARCH_MAX_FILESIZE", DEFAULTS.searchMaxFilesize),
     searchAdaptiveThreshold: integer(env, "SEARCH_ADAPTIVE_THRESHOLD", DEFAULTS.searchAdaptiveThreshold),
     searchStructureMaxBytes: integer(env, "SEARCH_STRUCTURE_MAX_BYTES", DEFAULTS.searchStructureMaxBytes),
+    searchMaxRows: integer(env, "SEARCH_MAX_ROWS", DEFAULTS.searchMaxRows),
     statMaxPaths: integer(env, "STAT_MAX_PATHS", DEFAULTS.statMaxPaths),
   };
 }
