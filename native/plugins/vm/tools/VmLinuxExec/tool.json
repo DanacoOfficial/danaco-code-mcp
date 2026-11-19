@@ -1,7 +1,7 @@
 {
   "name": "VmLinuxExec",
   "plugin": "vm",
-  "short": "",
+  "short": "Wykonuje polecenie bash albo serię poleceń w działającej maszynie Linux i zwraca wiersz stanu z kodem wyjścia i czasem oraz koniec wyjścia. Użyj do budowania, instalacji i testów w odizolowanym systemie Debian 13; polecenia na serwerze wykonuje Bash, a pliki między serwerem i maszyną przenoszą VmLinuxUpload i VmLinuxGet.",
   "program": {
     "key": "vm",
     "directory": "vm"
@@ -9,5 +9,11 @@
   "side_effects": "exec",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "VmLinuxInfo",
+    "VmLinuxUpload",
+    "VmLinuxGet",
+    "VmLinuxStart",
+    "Bash"
+  ]
 }

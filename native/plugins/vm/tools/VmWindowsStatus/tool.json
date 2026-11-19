@@ -1,7 +1,7 @@
 {
   "name": "VmWindowsStatus",
   "plugin": "vm",
-  "short": "",
+  "short": "Pokazuje w trzech wierszach stan puli maszyn Windows: wolne gniazda, kolejkę oraz własną sesję z czasem pracy, bezczynnością i czasem do samoczynnego zatrzymania. Użyj, aby sprawdzić, czy sesja działa albo ile gniazd jest wolnych, bez uruchamiania maszyny; zajętość wszystkich pul naraz podaje VmCatalog.",
   "program": {
     "key": "vm",
     "directory": "vm"
@@ -9,5 +9,10 @@
   "side_effects": "read",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "VmWindowsStart",
+    "VmWindowsStop",
+    "VmWindowsInfo",
+    "VmCatalog"
+  ]
 }
