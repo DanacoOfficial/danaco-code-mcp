@@ -118,7 +118,12 @@ function gitCommand(invocation: Invocation, options: InspectOptions = {}): GitCa
   let index = 0;
   while (index < args.length && (args[index]?.text ?? "").startsWith("-")) index += GIT_VALUED.test(args[index]?.text ?? "") ? 2 : 1;
   const aliases = { ...options.gitAliases, ...inlineAliases(args.slice(0, index)) };
-  let call: GitCall = { name: args[index]?.text ?? "", rest: args.slice(index + 1), opaque: false };
+  return expandAliases({ name: args[index]?.text ?? "", rest: args.slice(index + 1), opaque: false }, aliases);
+}
+
+/** Rozwija aliasy polecenia podrzędnego do polecenia wbudowanego; alias nieznany albo uruchamiający powłokę daje wynik nieprzejrzysty. */
+function expandAliases(given: GitCall, aliases: Readonly<Record<string, string | undefined>>): GitCall {
+  let call = given;
   for (let depth = 0; depth < ALIAS_DEPTH && call.name !== "" && !GIT_BUILTIN.has(call.name); depth += 1) {
     const value = Object.hasOwn(aliases, call.name) ? (aliases[call.name] ?? "").trim() : null;
     if (value === null || value === "" || value.startsWith("!")) return { ...call, opaque: true };
@@ -149,11 +154,18 @@ const DISCARDING: Readonly<Record<string, (rest: Word[]) => boolean>> = {
   apply: (rest) => !hasOption(rest, /^--(?:check|stat|numstat|summary|cached)$/) && (hasOption(rest, /^(?:-R|--reverse|--index|--3way|-3)$/) || operands(rest, /^(?:-p|-C|--directory|--exclude|--include|--whitespace)$/).length === 0),
   am: (rest) => !hasOption(rest, /^--(?:abort|quit|show-current-patch)$/),
   restore: () => true,
-  reset: (rest) => hasOption(rest, /^--hard$/),
+  reset: (rest) => hasOption(rest, /^--(?:hard|merge|keep)$/),
+  worktree: (rest) => rest[0]?.text === "remove" && hasOption(rest, /^(?:-[a-zA-Z]*f[a-zA-Z]*|--force)$/),
+  "update-ref": (rest) => hasOption(rest, /^(?:-d|--delete|--stdin)$/),
+  reflog: (rest) => /^(?:expire|delete)$/.test(rest[0]?.text ?? ""),
+  gc: (rest) => hasOption(rest, /^--prune/),
   clean: (rest) => hasOption(rest, /^(?:-[a-zA-Z]*f[a-zA-Z]*|--force)$/),
   stash: (rest) => /^(?:drop|clear)$/.test(rest[0]?.text ?? ""),
   switch: (rest) => hasOption(rest, /^(?:-f|--force|--discard-changes)$/),
 };
+
+/** Polecenia git porzucające zmiany plików, których nazwy dostarcza program nadrzędny (`git ls-files -m | xargs git checkout`). */
+const SUPPLIED_DISCARDS = /^(?:checkout|restore|checkout-index|clean|rm)$/;
 
 /** Jedyny argument `git checkout` wyglądający jak ścieżka pliku (ukośnik albo rozszerzenie), a nie nazwa gałęzi. */
 const PATH_LIKE = /\/|\.[A-Za-z0-9]+$/;
@@ -163,7 +175,8 @@ const gitDiscard: Detect = (invocation, options) => {
   const roots = invocation.args.flatMap((word, index) => (word.text === "-C" ? [invocation.args[index + 1]?.text ?? ""] : [])).filter((root) => root !== "");
   if (git.opaque) return { targets: [], roots };
   if (!Object.hasOwn(DISCARDING, git.name)) return null;
-  if (DISCARDING[git.name]?.(git.rest) === true) return { targets: [], roots };
+  if (git.name === "worktree" && DISCARDING["worktree"]?.(git.rest) === true) return { targets: [], roots: [...roots, ...texts(operands(git.rest.slice(1)))] };
+  if (DISCARDING[git.name]?.(git.rest) === true || (invocation.supplied && SUPPLIED_DISCARDS.test(git.name))) return { targets: [], roots };
   const single = git.name === "checkout" && !hasOption(git.rest, /^(?:-b|-B|--orphan|--detach|-t|--track)$/) ? files(operands(git.rest, CHECKOUT_VALUED)) : [];
   return single.length === 1 && PATH_LIKE.test(single[0] ?? "") ? { targets: single, roots } : null;
 };
@@ -222,7 +235,7 @@ const RULES: readonly ProgramRule[] = [
   rule("git-remove", "bash", "delete", false, ["git"], "usuwanie plików z drzewa roboczego (git rm)", gitRemove),
   rule("editor-script", "bash", "edit", true, ["ex", "vi", "vim", "nvim"], "edycja plików skryptem edytora (ex, vim -es)", (invocation) => when(hasOption(invocation.args, /^-(?:[eE]s|sc|c|s)$/), () => [])),
   rule("rsync-delete", "bash", "delete", true, ["rsync"], "usuwanie plików w katalogu docelowym (rsync --delete)", (invocation) => when(hasOption(invocation.args, /^--(?:del|delete(?:-\w+)*|remove-source-files)$/), () => [])),
-  rule("git-discard", "any", "discard", true, ["git"], "porzucenie zmian w drzewie roboczym (git)", gitDiscard),
+  rule("git-discard", "any", "discard", true, ["git"], "porzucenie zmian w drzewie roboczym albo usunięcie punktów powrotu (git)", gitDiscard),
   rule("redirect-overwrite", "any", "overwrite", false, [], "przekierowanie nadpisujące plik (>)", never),
   rule("remove-item", "powershell", "delete", false, ["remove-item"], "usuwanie plików (Remove-Item)", (invocation) => when(!hasOption(invocation.args, POWER_RECURSE), () => files(operands(invocation.args, POWER_VALUED)))),
   rule("remove-item-recursive", "powershell", "delete", true, ["remove-item"], "usuwanie drzewa katalogów (Remove-Item -Recurse)", (invocation) => when(hasOption(invocation.args, POWER_RECURSE), () => files(operands(invocation.args, POWER_VALUED)))),

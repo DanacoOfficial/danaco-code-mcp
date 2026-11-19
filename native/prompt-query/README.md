@@ -172,7 +172,7 @@ Historia: pusta
 | `remove POZYCJA...`, `skip [POZYCJA]`, `requeue POZYCJA` | usunięcie, pominięcie, ponowne wstawienie |
 | `clear [queue\|history\|all]`, `pause`, `resume` | wyczyszczenie, wstrzymanie, wznowienie |
 
-Opcje: `--session KATALOG`, `--position N` (dla `add` i `requeue`), `--json` (stan kolejki po poleceniu jako JSON), `--help`; `--` kończy opcje. Kody wyjścia: 0 sukces, 1 błąd polecenia, 2 błędne użycie.
+Opcje: `--session KATALOG`, `--position N` (dla `add` i `requeue`), `--json` (stan kolejki po poleceniu jako JSON; bez terminala polecenie `count` podaje w tej postaci wyłącznie liczbę pozycji i stan wydawania), `--help`; `--` kończy opcje. Kody wyjścia: 0 sukces, 1 błąd polecenia, 2 błędne użycie.
 
 Polecenia inne niż `count` wymagają terminala: co najmniej jeden ze strumieni standardowych musi być terminalem. Proces uruchomiony przez narzędzie agenta ma strumienie przekierowane i dostaje `ERR operator_required`. Jest to zabezpieczenie pomocnicze; granicę wyznacza polityka Code CLI z sekcji 4.
 

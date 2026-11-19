@@ -14,6 +14,8 @@ Sekcje poniżej są zapisem z przebiegu budowy i nie zostały przepisane pozycja
 
 Pozostają otwarte: `guardOverwrites` nieużywane przez terminal (O2), `agents.describe` o dwóch postaciach i podwójna deklaracja `AgentsPort` (O11), odtworzenie `benchmark.md` i `benchmark.json`, przebieg z rzeczywistym Code CLI, klientem okienkowym i maszynami (O10) oraz decyzje Operatora (O14).
 
+Stan po rundzie 3 weryfikacji niezależnej opisuje `review.md`, sekcja 9. Otwarte po tej rundzie: procesy odłączone bez znacznika zadania (wymaga środka systemowego po stronie Code CLI), rozmiar definicji narzędzi względem MCP (decyzja Operatora) oraz nieodtworzone niepowodzenie testu trwałej sesji PowerShell.
+
 ## core
 
 - Hook zapisu środowiska (narzędzia Write i Edit) dopisuje na początku każdego pliku wiersz '// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official', czyli przed wymaganym nagłówkiem. W plikach rdzenia usunąłem ten wiersz przed rewizją, bo wymaganie Operatora mówi o nagłówku od pierwszego znaku. Każdy kolejny agent musi zrobić to samo przed rewizją; kontrola nagłówków (bun core/scripts/check.ts headers) wykrywa ten wiersz jako naruszenie.

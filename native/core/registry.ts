@@ -46,6 +46,40 @@ function validateCall(tool: ToolDefinition, input: unknown, limitFallback: numbe
   return { command, input: record };
 }
 
+const SAME_MEANING = " Pola pozycji o nazwach parametrów narzędzia mają to samo znaczenie.";
+
+type SchemaNode = Record<string, unknown>;
+
+const isNode = (value: unknown): value is SchemaNode => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** Pozycja listy bez opisów pól, które powtarzają opis parametru narzędzia o tej samej nazwie; `null`, gdy nic nie powtarza. */
+function trimmedItems(property: SchemaNode, top: SchemaNode): SchemaNode | null {
+  const items = property["items"];
+  const inner = isNode(items) ? items["properties"] : undefined;
+  if (!isNode(items) || !isNode(inner)) return null;
+  let dropped = 0;
+  const trimmed: SchemaNode = {};
+  for (const [name, value] of Object.entries(inner)) {
+    const outer = top[name];
+    const same = isNode(value) && isNode(outer) && typeof value["description"] === "string" && value["description"] === outer["description"];
+    if (same) dropped += 1;
+    trimmed[name] = same ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "description")) : value;
+  }
+  return dropped === 0 ? null : { ...property, description: String(property["description"] ?? "") + SAME_MEANING, items: { ...items, properties: trimmed } };
+}
+
+/**
+ * Schemat do żądania API bez powtórzeń: pozycja listy wsadowej (`edits`, `files`, `tasks`) o polach nazwanych jak
+ * parametry narzędzia zachowuje typy i ograniczenia, a opis pola zostaje raz, przy parametrze. Walidacja wejścia
+ * korzysta ze schematu pełnego.
+ */
+function compactItems(schema: JsonSchemaObject): JsonSchemaObject {
+  const top = schema.properties as SchemaNode;
+  const properties: SchemaNode = {};
+  for (const [name, value] of Object.entries(top)) properties[name] = (isNode(value) ? trimmedItems(value, top) : null) ?? value;
+  return { ...schema, properties } as JsonSchemaObject;
+}
+
 /** Rejestr narzędzi: nazwa jest kluczem, a rejestracja przechodzi kontrolę nazw. */
 class ToolRegistry {
   readonly #tools = new Map<string, ToolDefinition>();
@@ -87,9 +121,9 @@ class ToolRegistry {
 
   /** Definicje do pola `tools` żądania API, ze wspólnym parametrem limitu znaków. */
   wire(limitFallback: number): WireTool[] {
-    return this.list().map((tool) => ({ name: tool.name, description: tool.description, input_schema: withLimit(tool.inputSchema, limitFallback) }));
+    return this.list().map((tool) => ({ name: tool.name, description: tool.description, input_schema: compactItems(withLimit(tool.inputSchema, limitFallback)) }));
   }
 }
 
-export { ToolRegistry, validateCall, withLimit };
+export { ToolRegistry, validateCall, withLimit, compactItems };
 export type { WireTool, ValidatedCall };

@@ -366,8 +366,7 @@ class BashLexer extends Scanner {
   substitution(builder: WordBuilder): void {
     const start = this.position;
     if (this.startsWith("$((")) {
-      const end = this.source.indexOf("))", start);
-      const stop = end === -1 ? this.source.length : end + 2;
+      const stop = Math.min(this.source.length, this.closing(start + 1) + 1);
       builder.part({ kind: "pattern", raw: this.source.slice(start, stop) });
       this.position = stop;
       return;
@@ -912,5 +911,50 @@ function parseCommandLine(source: string, dialect: CommandDialect = "bash"): Com
   return { dialect, source, masked: maskQuoted(source, tokens), units: assembler.units, loops: assembler.loops };
 }
 
-export { parseCommandLine, bareText };
+/** Koniec napisu w cudzysłowie otwartego na pozycji `index`; podstawienia w napisie podwójnym pozostają do rozbioru. */
+function quoteEnd(text: string, index: number): number {
+  const end = text.indexOf("'", index + 1);
+  return end === -1 ? text.length : end + 1;
+}
+
+/** Pozycja nawiasu zamykającego podstawienie otwarte na pozycji `open`; napisy w apostrofach są pomijane. */
+function substitutionEnd(text: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < text.length; index += 1) {
+    const char = text.charAt(index);
+    if (char === "\\") index += 1;
+    else if (char === "'") index = quoteEnd(text, index) - 1;
+    else if (char === "(") depth += 1;
+    else if (char === ")" && (depth -= 1) === 0) return index;
+  }
+  return text.length;
+}
+
+/**
+ * Treści podstawień polecenia (`$(…)`, odwrotne apostrofy) najwyższego poziomu w dowolnym tekście: w rozwinięciu
+ * parametru, w arytmetyce i we wzorcu `case`. Z `quotes` napisy w apostrofach są pomijane.
+ */
+function embeddedCommands(text: string, quotes: boolean): string[] {
+  const found: string[] = [];
+  let index = 0;
+  while (index < text.length) {
+    const char = text.charAt(index);
+    if (char === "\\") index += 2;
+    else if (char === "'" && quotes) index = quoteEnd(text, index);
+    else if (char === "`") {
+      let end = index + 1;
+      while (end < text.length && text.charAt(end) !== "`") end += text.charAt(end) === "\\" ? 2 : 1;
+      found.push(text.slice(index + 1, end).replace(/\\([`\\$])/g, "$1"));
+      index = end + 1;
+    } else if (text.startsWith("$((", index)) index += 3;
+    else if (text.startsWith("$(", index)) {
+      const end = substitutionEnd(text, index + 1);
+      found.push(text.slice(index + 2, end));
+      index = end + 1;
+    } else index += 1;
+  }
+  return found;
+}
+
+export { parseCommandLine, bareText, embeddedCommands };
 export type { CommandDialect, CommandLine, CommandUnit, LoopBlock, Word, WordPart, Redirect, Assignment };

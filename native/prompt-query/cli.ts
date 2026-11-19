@@ -159,7 +159,7 @@ async function execute(parsed: Parsed, io: CliIo): Promise<void> {
   const env: EnvSource = parsed.session === null ? io.env : { ...io.env, DANACO_SESSION: parsed.session };
   const queue = new PromptQueue(io.clock === undefined ? { env } : { env, clock: io.clock });
   const text = await handler(queue, parsed, io);
-  io.out(parsed.json ? JSON.stringify(queue.snapshot(), null, 1) : text);
+  io.out(parsed.json ? JSON.stringify(io.interactive ? queue.snapshot() : queue.count(), null, 1) : text);
 }
 
 /** Wykonuje polecenie; kod 0 po sukcesie, 1 po błędzie polecenia, 2 po błędnym użyciu. */

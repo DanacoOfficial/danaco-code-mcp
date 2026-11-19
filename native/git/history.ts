@@ -101,6 +101,19 @@ async function symbolTrace(git: Git, root: string, input: Input, paths: readonly
   return ["-s", "-L" + String(found.line) + "," + String(found.endLine) + ":" + path];
 }
 
+/**
+ * Ścieżki filtru treści (`regex`, `pickaxe`) bez plików ukrytych polityką: filtr działa na treści rewizji, więc bez
+ * wyłączenia tych plików wynik zdradzałby, czy podany napis występuje w pliku chronionym.
+ */
+async function visibleSpecs(git: Git, root: string, input: Input, revisions: readonly string[], specs: readonly string[]): Promise<string[]> {
+  if (text(input, "regex") === "" && text(input, "pickaxe") === "") return [...specs];
+  const done = await git.exec(root, ["log", "--format=", "--name-only", "-z", "--no-renames", "--extended-regexp", ...logFilters(input), "--end-of-options", ...revisions, "--", ...specs]);
+  if (done.code !== 0) return [...specs];
+  const hidden = [...new Set(done.stdout.split(/[\0\n]/).filter((path) => path !== "" && git.isHidden(root, path)))];
+  if (hidden.length === 0) return [...specs];
+  return [...(specs.length === 0 ? [":(top)"] : specs), ...git.excludeSpecs(hidden)];
+}
+
 /** Czyta stronę historii; repozytorium bez rewizji daje pusty wykaz. */
 async function readLog(git: Git, root: string, input: Input, count: number, skip: number): Promise<LogEntry[]> {
   const paths = git.relativePaths(root, list(input, "paths"));
@@ -112,7 +125,9 @@ async function readLog(git: Git, root: string, input: Input, count: number, skip
   if (symbol !== "") args.push(...(await symbolTrace(git, root, input, paths, range)));
   else if (flag(input, "stat")) args.push("--numstat");
   if (follow) args.push("--follow");
-  args.push("--end-of-options", ...(range === "" ? [] : [git.revision(range, "range")]), "--", ...(symbol !== "" ? [] : follow ? paths : git.specs(paths)));
+  const revisions = range === "" ? [] : [git.revision(range, "range")];
+  const specs = symbol !== "" ? [] : follow ? paths : await visibleSpecs(git, root, input, revisions, git.specs(paths));
+  args.push("--end-of-options", ...revisions, "--", ...specs);
   const done = await git.exec(root, args);
   if (done.code !== 0 && !done.stderr.includes(EMPTY_HISTORY)) throw new ToolError("git_failed", done.stderr.trim().slice(0, 400));
   return done.code === 0 ? parseLog(done.stdout) : [];
@@ -250,7 +265,7 @@ const gitShow = defineTool<Input>({
       offset: { type: "integer", minimum: 1, description: "Numer pierwszego wiersza treści pliku (z polem file). Domyślnie 1." },
       limit: { type: "integer", minimum: 1, maximum: 5000, description: "Liczba wierszy treści pliku (z polem file). Domyślnie 200." },
       stat: { type: "boolean", description: "Tylko zestawienie zmian zamiast fragmentów. Domyślnie false." },
-      context: { type: "integer", minimum: 0, maximum: 100, description: "Liczba wierszy kontekstu. Domyślnie 3." },
+      context: { type: "integer", minimum: 0, maximum: 200, description: "Liczba wierszy kontekstu. Domyślnie 3." },
       ...COMMON,
     },
     additionalProperties: false,

@@ -154,7 +154,7 @@ const cronCreate = defineCommandTool({
         cwd: { type: "string", minLength: 1, description: "Katalog roboczy polecenia. Domyślnie katalog roboczy sesji." },
         max_runs: { type: "integer", minimum: 1, description: "Liczba uruchomień terminowych, po której zadanie się kończy. Domyślnie bez limitu." },
         expires: { type: "string", minLength: 1, maxLength: 64, description: "Wygaśnięcie: czas względny (2h, 1d) albo data ISO 8601. Domyślnie bez wygaśnięcia." },
-        name: { type: "string", minLength: 1, maxLength: 60, description: "Krótka nazwa zadania w wykazie. Domyślnie brak." },
+        name: { type: "string", minLength: 1, maxLength: 80, description: "Krótka nazwa zadania w wykazie. Domyślnie brak." },
         deliver: { type: "string", enum: ["always", "error", "change", "none"], description: "Które uruchomienia terminowe są doręczane do kontekstu: always (każde), error (tylko nieudane), change (tylko gdy wynik różni się od poprzedniego), none (żadne; stan pokazuje CronList). Przypomnienie wycisza wyłącznie none. Domyślnie always." },
         run_max_chars: { type: "integer", minimum: 0, maximum: 200000, description: "Limit znaków wyniku każdego uruchomienia terminowego w kontekście. Domyślnie limit wspólny (1000)." },
         overlap: { type: "string", enum: ["skip", "queue"], description: "Termin w czasie trwania poprzedniego uruchomienia: skip (pominięcie) albo queue (jedno uruchomienie zaraz po zakończeniu). Domyślnie skip." },

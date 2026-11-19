@@ -277,7 +277,8 @@ class MonitorHub {
     const shown = subscription.pending.slice(-maxLines);
     let hidden = subscription.folded + subscription.pending.length - shown.length;
     const closing = subscription.closing === "" ? [] : ["[koniec subskrypcji " + subscription.request.id + ": " + subscription.closing + "; wierszy " + subscription.lines + "]"];
-    const budget = Math.max(200, this.#host.resultLimit()) - 120;
+    const reserve = HEAD_CHARS + subscription.logPath.length + closing.join("").length;
+    const budget = Math.max(BODY_CHARS_MIN, Math.max(200, this.#host.resultLimit()) - reserve);
     let body = cleanOutput(shown.join("\n")).split("\n");
     let size = body.reduce((sum, line) => sum + line.length + 1, 0);
     while (body.length > 1 && size > budget) {
@@ -291,6 +292,10 @@ class MonitorHub {
     return [...head, ...body.filter((line) => line !== ""), ...closing].join("\n");
   }
 }
+
+/** Znaki wiersza licznika bez ścieżki pełnego zapisu oraz najmniejsza część limitu wyniku przeznaczona na wiersze. */
+const HEAD_CHARS = 50;
+const BODY_CHARS_MIN = 60;
 
 export { MonitorHub };
 export type { HubHost, SubscriptionRequest, SubscriptionView };

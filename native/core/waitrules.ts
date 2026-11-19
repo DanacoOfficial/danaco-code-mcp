@@ -4,7 +4,7 @@
 
 import { ToolError } from "./contract.ts";
 import type { CommandDialect, CommandLine, LoopBlock, Word } from "./cmdline.ts";
-import { analyzeCommand, hasOption, operands, optionValue } from "./invocation.ts";
+import { analyzeCommand, hasOption, makeWord, operands, optionValue } from "./invocation.ts";
 import type { AnalysisOptions, CommandAnalysis, Invocation } from "./invocation.ts";
 import { foldCode, inspectCode } from "./embedded.ts";
 
@@ -83,6 +83,40 @@ const flockRule: WaitRule = (invocation, context) => {
 };
 
 const INFINITE_DEVICE = /^\/dev\/(?:zero|urandom|random|full)$/;
+const LINKERS = new Set(["ln", "cp", "new-item", "mklink"]);
+
+/** Ścieżka bez członów pustych, `.` i `..` oraz bez przedrostka `/proc/<pid>/root`. */
+function plainPath(path: string): string {
+  if (!path.startsWith("/")) return path;
+  const parts: string[] = [];
+  for (const part of path.split("/")) {
+    if (part === "..") parts.pop();
+    else if (part !== "" && part !== ".") parts.push(part);
+  }
+  return ("/" + parts.join("/")).replace(/^\/proc\/[^/]+\/root(?=\/)/, "");
+}
+
+/** Nazwy dowiązań do urządzenia nieskończonego tworzonych w tym samym poleceniu (`ln -s /dev/zero z`). */
+function deviceLinks(context: RuleContext): Map<string, string> {
+  const links = new Map<string, string>();
+  for (const other of context.analysis.invocations) {
+    if (!LINKERS.has(other.program)) continue;
+    const plain = operands(other.args).map((word) => word.text);
+    const device = plain.map(plainPath).find((name) => INFINITE_DEVICE.test(name));
+    const last = plain[plain.length - 1] ?? "";
+    if (device !== undefined) links.set((INFINITE_DEVICE.test(plainPath(last)) ? device : last).replace(/\/+$/, "").replace(/^.*\//, ""), device);
+  }
+  return links;
+}
+
+/** Urządzenie nieskończone wskazane ścieżką albo nazwą dowiązania; `undefined`, gdy argument nim nie jest. */
+function deviceOf(text: string, links: ReadonlyMap<string, string>): string | undefined {
+  const plain = plainPath(text);
+  if (INFINITE_DEVICE.test(plain)) return plain;
+  if (links.size === 0) return undefined;
+  const parts = plain.split("/").filter((part) => part !== "");
+  return parts.map((part) => links.get(part)).find((device) => device !== undefined);
+}
 const STREAM_READERS = new Set(["cat", "tac", "od", "xxd", "hexdump", "strings", "wc", "sort", "uniq", "grep", "egrep", "fgrep", "md5sum", "sha1sum", "sha256sum", "sha512sum", "cksum", "base64", "tr", "cut", "sed", "awk", "tee", "pv", "gzip", "bzip2", "xz", "zstd", "cp", "get-content"]);
 
 /** Granice ilości danych, do których odczyt strumienia bez końca jest oceniany jako ograniczony. */
@@ -137,9 +171,8 @@ function bounded(invocation: Invocation, lineless = false): boolean {
     od: () => sizeOf(optionText(args, "-N", "--read-bytes")) <= DUMP_MAX,
     hexdump: () => sizeOf(optionText(args, "-n", "--length")) <= DUMP_MAX,
     xxd: () => sizeOf(optionText(args, "-l", "-len")) <= DUMP_MAX,
-    grep: () => !lineless && args.some((arg) => /^(?:-[a-zA-Z]*[mq]|--max-count|--quiet)/.test(arg)),
-    sed: () => !lineless && args.some((arg) => /(?:^|[\d;{\s])q\b/.test(arg)),
-    awk: () => !lineless && args.some((arg) => /\bexit\b/.test(arg)),
+    sed: () => !lineless && args.some((arg) => /(?:^|[;{\s])\d+\s*q\b/.test(arg)),
+    awk: () => !lineless && args.some((arg) => /\bF?NR\s*(?:==|>=|>)\s*\d+[^}]*\bexit\b/.test(arg)),
   };
   return Object.hasOwn(rules, invocation.program) && rules[invocation.program]?.() === true;
 }
@@ -151,10 +184,12 @@ function boundedDownstream(invocation: Invocation, context: RuleContext, lineles
 
 /** Czytanie urządzenia nieskończonego (`/dev/zero`, `/dev/urandom`) bez ograniczenia ilości danych. */
 const deviceRule: WaitRule = (invocation, context) => {
-  const redirected = invocation.unit.redirects.find((redirect) => redirect.operator === "<" && INFINITE_DEVICE.test(redirect.target?.text ?? ""))?.target?.text;
+  const links = deviceLinks(context);
+  const first = (candidates: readonly string[]): string | undefined => candidates.map((text) => deviceOf(text, links)).find((device) => device !== undefined);
+  const redirected = first(invocation.unit.redirects.filter((redirect) => redirect.operator === "<").map((redirect) => redirect.target?.text ?? ""));
   const reads = STREAM_READERS.has(invocation.program) || invocation.program === "head" || invocation.program === "tail";
-  const named = reads ? texts(invocation).find((arg) => INFINITE_DEVICE.test(arg)) : undefined;
-  const copied = invocation.program === "dd" ? texts(invocation).find((arg) => arg.startsWith("if=") && INFINITE_DEVICE.test(arg.slice(3)))?.slice(3) : undefined;
+  const named = reads ? first(texts(invocation)) : undefined;
+  const copied = invocation.program === "dd" ? first(texts(invocation).filter((arg) => arg.startsWith("if=")).map((arg) => arg.slice(3))) : undefined;
   const device = redirected ?? named ?? copied;
   if (device === undefined) return null;
   const lineless = /zero|full/.test(device);
@@ -472,6 +507,7 @@ const WAIT_RULES = new Map<string, WaitRule>(
     "receive-job": option(/^-Wait$/i, "receive-job -wait"),
     timeout: option(/^\/t$/i, "timeout /t"),
     cat: catRule,
+    xargs: xargsRule,
     yes: yesRule,
     mkfifo: fifoRule, mknod: fifoRule,
     socat: socatRule,
@@ -494,7 +530,31 @@ function ruleOf(program: string): WaitRule | undefined {
   return WAIT_RULES.get(program) ?? (CMDLET_NAME.test(program) ? WAIT_RULES.get(program.toLowerCase()) : undefined);
 }
 
-function invocationFinding(invocation: Invocation, context: RuleContext): string | null {
+/**
+ * Długie opcje, od których zależy ocena, z najkrótszym skrótem przyjmowanym przez program: programy GNU rozwijają
+ * jednoznaczny początek nazwy opcji (`tail --fol`), więc reguły dostają nazwę pełną.
+ */
+const ABBREVIATED: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  tail: { follow: 1 }, journalctl: { follow: 3 }, dmesg: { follow: 3 }, pv: { "rate-limit": 6 }, wget: { "limit-rate": 2 },
+  systemctl: { wait: 3 }, "systemd-run": { wait: 3 }, nc: { listen: 2 }, ncat: { listen: 2 }, netcat: { listen: 2 },
+};
+const LONG_OPTION = /^--([a-z][a-z-]*)(=[^]*)?$/;
+
+function fullOption(text: string, known: Readonly<Record<string, number>>): string {
+  const match = LONG_OPTION.exec(text);
+  const name = match?.[1] ?? "";
+  const full = Object.keys(known).find((option) => option !== name && option.startsWith(name) && name.length >= (known[option] ?? 1));
+  return match === null || full === undefined ? text : "--" + full + (match[2] ?? "");
+}
+
+function withFullOptions(invocation: Invocation): Invocation {
+  const known = ABBREVIATED[invocation.program];
+  if (known === undefined) return invocation;
+  return { ...invocation, args: invocation.args.map((word) => (fullOption(word.text, known) === word.text ? word : makeWord(fullOption(word.text, known)))) };
+}
+
+function invocationFinding(given: Invocation, context: RuleContext): string | null {
+  const invocation = withFullOptions(given);
   return ruleOf(invocation.program)?.(invocation, context) ?? deviceRule(invocation, context);
 }
 
@@ -511,8 +571,23 @@ function probes(invocation: Invocation, files: boolean): boolean {
   if (invocation.program === "kill") return args.includes("-0");
   if (invocation.program === "systemctl") return args.some((arg) => /^is-(?:active|enabled|failed)$/.test(arg));
   if (invocation.program === "docker" || invocation.program === "podman") return args.includes("inspect") || args.includes("ps");
-  const tests = invocation.program === "[" || invocation.program === "test" || invocation.program === "[[";
-  return files && tests && FILE_TEST.test((args[0] === "!" ? args[1] : args[0]) ?? "");
+  if (files && CONTENT_PROBES.has(invocation.program)) return true;
+  return files && TEST_PROGRAMS.has(invocation.program) && FILE_TEST.test((args[0] === "!" ? args[1] : args[0]) ?? "");
+}
+
+const TEST_PROGRAMS = new Set(["[", "test", "[["]);
+/** Programy odczytujące stan pliku albo jego treść: w warunku pętli i w pętli liczącej z wyjściem są odpytywaniem. */
+const CONTENT_PROBES = new Set(["grep", "egrep", "fgrep", "zgrep", "rg", "ag", "cat", "ls", "stat", "find", "diff", "cmp", "wc", "jq", "head", "tail", "pgrep"]);
+/** Warunek pętli porównujący wynik odczytu pliku albo stanu (`[ "$(cat plik)" != gotowe ]`). */
+const PROBING_HEADER = /(?:\$\(|`)\s*(?:<|(?:cat|grep|egrep|fgrep|rg|ls|stat|find|wc|jq|head|tail|pgrep|pidof|ps|curl|wget|date|sed|awk|cut|tr)\b)/;
+const GENERATORS = new Set(["seq", "yes", "jot"]);
+
+/** Generator zasilający pętlę potokiem: `endless` dla strumienia bez końca albo o liczbie wierszy od progu pętli zajętej. */
+function feeder(upstream: readonly Invocation[]): "endless" | "counted" | null {
+  const generators = upstream.filter((invocation) => GENERATORS.has(invocation.program));
+  if (generators.length === 0) return null;
+  const huge = generators.some((invocation) => invocation.program === "yes" || texts(invocation).some((arg) => !(Number(arg) < BUSY_TURNS)));
+  return huge ? "endless" : "counted";
 }
 
 /** Polecenia, które nie wykonują pracy: przypisanie, polecenie puste, arytmetyka. */
@@ -523,13 +598,13 @@ const BUSY_TURNS = 100000;
 const CONSTANT_TEST = /^while\s+(?:\[\[?|test)\s+[^$`]*$/;
 
 /** Pętla zajęta: warunek zależny od zegara, warunek stały albo treść bez żadnego polecenia wykonującego pracę. */
-function busyLoop(loop: LoopBlock, condition: Invocation[], body: Invocation[]): string | null {
+function busyLoop(loop: LoopBlock, condition: Invocation[], body: Invocation[], fed: "endless" | "counted" | null): string | null {
   if (loop.kind !== "for" && (CLOCK_HEADER.test(loop.header) || condition.some((invocation) => invocation.program === "date"))) return "pętla zajęta z warunkiem czasu";
   if (CONSTANT_TEST.test(loop.header.trim())) return "pętla bez końca";
   const idle = body.every((invocation) => IDLE_PROGRAMS.has(invocation.program));
   if (!idle) return null;
   if (loop.kind === "for") return COUNTING_FOR.test(loop.header) ? "pętla zajęta bez polecenia w treści" : null;
-  if (condition.some((invocation) => invocation.program === "read" || invocation.program === "mapfile")) return null;
+  if (condition.some((invocation) => invocation.program === "read" || invocation.program === "mapfile")) return fed === "endless" ? "pętla zajęta zasilana generatorem" : null;
   const bounds = loop.header.match(/(?<![\w$])\d+(?!\w)/g) ?? [];
   const counted = bounds.length > 0 && bounds.every((bound) => Number(bound) < BUSY_TURNS) && !body.every((invocation) => invocation.program === ":" || invocation.program === "true");
   return counted ? null : "pętla zajęta bez polecenia w treści";
@@ -540,18 +615,34 @@ function loopFinding(loop: LoopBlock, line: CommandLine, analysis: CommandAnalys
   const members = (indexes: readonly number[]): Invocation[] => analysis.invocations.filter((invocation) => invocation.line === line && indexes.includes(invocation.unitIndex));
   const condition = members(loop.condition);
   const body = members(loop.body);
-  return knownLoop(loop, condition, body) ?? (line.dialect === "powershell" ? null : busyLoop(loop, condition, body));
+  const head = condition[0];
+  const upstream = head === undefined ? [] : analysis.invocations.filter((invocation) => invocation.line === line && invocation.unit.pipeline === head.unit.pipeline && invocation.unitIndex < head.unitIndex);
+  const fed = feeder(upstream);
+  return knownLoop(loop, condition, body, fed) ?? (line.dialect === "powershell" ? null : busyLoop(loop, condition, body, fed));
 }
 
-function knownLoop(loop: LoopBlock, condition: Invocation[], body: Invocation[]): string | null {
+/** Czy pętla `while` liczy obroty: warunek z samych porównań albo odczyt wierszy generatora. */
+function countingWhile(condition: readonly Invocation[], fed: "endless" | "counted" | null): boolean {
+  if (condition.some((invocation) => invocation.program === "read" || invocation.program === "mapfile")) return fed !== null;
+  return condition.length > 0 && condition.every((invocation) => TEST_PROGRAMS.has(invocation.program) || invocation.program === "((" || invocation.program === "let");
+}
+
+function knownLoop(loop: LoopBlock, condition: Invocation[], body: Invocation[], fed: "endless" | "counted" | null): string | null {
   const leaves = body.some((invocation) => invocation.program === "break" || invocation.program === "exit" || invocation.program === "return");
   if (loop.kind === "for") {
     if (ENDLESS_FOR.test(loop.header)) return "pętla bez końca";
     return leaves && body.some((invocation) => probes(invocation, COUNTING_FOR.test(loop.header))) ? "pętla odpytująca" : null;
   }
   if (ENDLESS_HEADER.test(loop.header) || condition.some((invocation) => invocation.program === "true" || invocation.program === ":")) return "pętla bez końca";
-  if (condition.some((invocation) => probes(invocation, true))) return "pętla odpytująca";
-  return leaves && body.some((invocation) => probes(invocation, false)) ? "pętla odpytująca" : null;
+  if (condition.some((invocation) => probes(invocation, true)) || PROBING_HEADER.test(loop.header)) return "pętla odpytująca";
+  return leaves && body.some((invocation) => probes(invocation, countingWhile(condition, fed))) ? "pętla odpytująca" : null;
+}
+
+/** `xargs` uruchamiający polecenie dla każdego wiersza generatora bez końca: pętla zajęta zapisana potokiem. */
+function xargsRule(invocation: Invocation, context: RuleContext): string | null {
+  if (!hasOption(invocation.args, /^(?:-[nLIi]|--max-args|--max-lines|--replace)/)) return null;
+  const upstream = context.analysis.invocations.filter((other) => other.line === invocation.line && other.unit.pipeline === invocation.unit.pipeline && other.unitIndex < invocation.unitIndex);
+  return feeder(upstream) === "endless" ? "pętla zajęta zasilana generatorem" : null;
 }
 
 /** Wyrażenia PowerShell poza pozycją nazwy programu; sprawdzane na tekście bez treści napisów. */

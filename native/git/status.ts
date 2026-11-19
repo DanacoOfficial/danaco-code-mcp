@@ -185,7 +185,7 @@ const gitStatus = defineTool<Input>({
       ...REPO,
       repos: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 20, description: "Katalogi kilku repozytoriów albo drzew roboczych; zastępuje repo. Domyślnie brak." },
       untracked: { type: "string", enum: ["normal", "all", "no"], description: "Pliki nieśledzone: normal, all (rozwija katalogi) albo no. Domyślnie normal." },
-      limit: { type: "integer", minimum: 1, maximum: 2000, description: "Najwyżej tyle plików na grupę w tekście wyniku. Domyślnie 200." },
+      limit: { type: "integer", minimum: 1, maximum: 5000, description: "Najwyżej tyle plików na grupę w tekście wyniku. Domyślnie 200." },
       stat: { type: "boolean", description: "Dodaje liczbę dodanych i usuniętych wierszy każdego pliku. Domyślnie false." },
       ...COMMON,
     },

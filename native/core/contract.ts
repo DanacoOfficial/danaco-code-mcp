@@ -89,6 +89,12 @@ interface SpawnRequest {
   onLine?: (stream: "stdout" | "stderr", line: string) => void;
   /** Wywoływane po starcie procesu; uchwyt pozwala pisać na wejście procesu aż do jego końca. */
   onStart?: (handle: SpawnHandle) => void;
+  /**
+   * Proces zadania kończy się dopiero z ostatnim procesem, który odłączył się od grupy startowej (`nohup … &`,
+   * `setsid -f`, `disown`): zadanie pozostaje czynne, podlega limitowi czasu i zatrzymaniu, a zdarzenie końca
+   * przychodzi po zakończeniu pracy w tle.
+   */
+  lingering?: boolean;
 }
 
 /** Uchwyt działającego procesu zadania: zapis na wejście bez oczekiwania. */
@@ -111,6 +117,8 @@ interface SpawnOutcome {
   stdoutChars: number;
   stderrChars: number;
   durationMs: number;
+  /** Czas od końca procesu startowego do końca procesów odłączonych; brak, gdy takich procesów nie było. */
+  lingeredMs?: number;
 }
 
 type WorkState = "queued" | "running" | "done" | "error" | "stopped" | "lost";

@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import type { SpawnOutcome, ToolContext } from "../core/index.ts";
+import { inertText } from "./context.ts";
 import { ModelFailure, classifyFailure, requireAssistantModel } from "./model.ts";
 import type { AssistantModel, ModelMessage, ModelReply, ModelRequest, ToolCall } from "./model.ts";
 import type { AssistSettings } from "./settings.ts";
@@ -55,9 +56,14 @@ function readLine(line: string, state: StreamState, onChunk: (text: string) => v
   onChunk(text);
 }
 
+/** Wartość atrybutu znacznika bez znaków kończących atrybut albo znacznik. */
+function attribute(value: string): string {
+  return inertText(value).replace(/"/g, "&quot;");
+}
+
 function messageText(message: ModelMessage): string {
   if (message.role === "user") return "<operator>\n" + message.content + "\n</operator>";
-  if (message.role === "tool") return '<wynik id="' + message.tool_call_id + '" narzedzie="' + message.name + '" blad="' + (message.is_error ? "tak" : "nie") + '">\n' + message.content + "\n</wynik>";
+  if (message.role === "tool") return '<wynik id="' + attribute(message.tool_call_id) + '" narzedzie="' + attribute(message.name) + '" blad="' + (message.is_error ? "tak" : "nie") + '">\n' + inertText(message.content) + "\n</wynik>";
   const calls = message.tool_calls.map((call) => '<wywolanie narzedzie="' + call.name + '">' + JSON.stringify(call.input) + "</wywolanie>");
   return "<asystent>\n" + [message.content, ...calls].filter((part) => part !== "").join("\n") + "\n</asystent>";
 }

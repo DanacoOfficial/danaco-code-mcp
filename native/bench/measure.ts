@@ -6,6 +6,8 @@ import { resolveCall } from "./scenarios.ts";
 import type { BenchSide, Measurement, Sample, Scenario, ScenarioOutcome, SideCall, SideOutcome, Spread, Step, ToolOutcome } from "./types.ts";
 
 const PREVIEW_CHARS = 160;
+/** Ścieżka bezwzględna o co najmniej trzech członach: w podglądzie zostaje ostatni człon, aby długość katalogu nie wypierała treści. */
+const LONG_PATH = /(?:\/[^\s/]+){3,}\/([^\s/]+)/g;
 const PRECISION = 1000;
 const WORK_ID = /\b(?:job|work)-\d+\b/;
 
@@ -52,7 +54,7 @@ function summarize(tool: string, samples: Sample[], failures: string[], preview:
     extraCalls: samples.reduce((sum, sample) => sum + sample.extraCalls, 0),
     clientCalls: samples.length === 0 ? null : median(samples.map((sample) => sample.clientCalls)),
     errors: failures.length + samples.filter((sample) => sample.isError).length,
-    preview: preview.replace(/\s+/g, " ").slice(0, PREVIEW_CHARS),
+    preview: preview.replace(/\s+/g, " ").replace(LONG_PATH, "…/$1").slice(0, PREVIEW_CHARS),
   };
 }
 

@@ -160,6 +160,8 @@ Co Code CLI ma dostarczać w `snapshot()`:
 
 `snapshot()` jest wywoływane przed **każdym** żądaniem do modelu, także między rundami sprawdzeń, więc asystent widzi stan aktualny. Bez podłączonego dostawcy blok ma atrybut `podlaczony="nie"`, pustą rozmowę i katalog roboczy wywołania.
 
+Treść pochodząca od agenta głównego (instrukcje, zadania, wiadomości rozmowy, katalog) oraz treść wyników narzędzi sprawdzających jest zapisywana jako dane: znaki `<` i `>` jako `&lt;` i `&gt;`, a nawias `[` na początku wiersza jako `&#91;` (`inertText` w `context.ts`). Znaczniki bloków, etykiety ról i etykiety `[proposal-N · …]` w żądaniu pochodzą wyłącznie z kodu narzędzia.
+
 Postać w żądaniu:
 
 ```

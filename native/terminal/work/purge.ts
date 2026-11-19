@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { RESULTS_DIRECTORY, ToolError, isFinished } from "../../core/index.ts";
 import type { ToolContext, ToolResult, WorkRecord } from "../../core/index.ts";
 import { ChangeStore, PlanStore } from "../../safety/index.ts";
-import { optionalHost, present, requirePermission, rowOf, workLine } from "./common.ts";
+import { controllable, optionalHost, present, requirePermission, rowOf, workLine } from "./common.ts";
 import type { Input } from "./common.ts";
 import { inputFile } from "./host.ts";
 import { fileSize, visibleWorks, workFiles } from "./records.ts";
@@ -42,6 +42,7 @@ function candidates(input: Input, context: ToolContext, files: WorkFiles): WorkR
     (record) =>
       isFinished(record) &&
       record.id !== context.call.id &&
+      controllable(context, record) &&
       (ids === null || ids.has(record.id)) &&
       (input["tool"] === undefined || record.tool === input["tool"]) &&
       now - (record.endedAt ?? now) >= olderMs,

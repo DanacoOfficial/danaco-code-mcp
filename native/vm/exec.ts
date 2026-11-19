@@ -44,7 +44,7 @@ function workDirectory(call: Call): string {
 function wrapWindows(command: string, cwd: string, env: [string, string][], stdin: string): string {
   const prefix = (cwd === "" ? "" : "Set-Location -LiteralPath " + powershellQuote(cwd) + "; ") + env.map(([name, value]) => "$env:" + name + " = " + powershellQuote(value) + "; ").join("");
   if (stdin === "") return prefix + command;
-  if (stdin.includes("\n'@")) throw invalid("Pole stdin nie może zawierać wiersza zaczynającego się od '@.");
+  if (/(?:^|\n)'@/.test(stdin)) throw invalid("Pole stdin nie może zawierać wiersza zaczynającego się od '@.");
   return prefix + "@'\n" + stdin + "\n'@ | & { " + command + " }";
 }
 
@@ -108,14 +108,18 @@ function commandsOf(call: Call): string[] {
   return single === "" ? many : [single];
 }
 
+function rejectWaitingCommands(call: Call, commands: readonly string[], stdin: string): void {
+  const windows = call.pool === "windows";
+  for (const command of commands) rejectWaitingCommand(command, windows ? "powershell" : "bash", { platform: windows ? "windows" : "unix", ...(stdin === "" ? {} : { stdin }) });
+}
+
 /** Wykonuje polecenie albo kolejne polecenia w maszynie; seria kończy się na pierwszym błędzie. */
 async function toolExec(call: Call): Promise<ToolResult> {
   const commands = commandsOf(call);
   const cwd = workDirectory(call);
   const env = environmentOf(call);
   const stdin = textOf(call.input, "stdin");
-  const dialect = call.pool === "windows" ? "powershell" : "bash";
-  for (const command of commands) rejectWaitingCommand(command, dialect, { platform: call.pool === "windows" ? "windows" : "unix", ...(stdin === "" ? {} : { stdin }) });
+  rejectWaitingCommands(call, commands, stdin);
   const mode = textOf(call.input, "output") || "auto";
   const shaping: Shaping = { mode, filter: compileFilter(textOf(call.input, "output_filter"), "output_filter"), quiet: flagOf(call.input, "quiet_on_success") };
   const timeoutS = Math.min(numberOf(call.input, "timeout_s") ?? call.settings.numbers.EXEC_TIMEOUT_DEFAULT_S, call.settings.numbers.EXEC_TIMEOUT_MAX_S);
