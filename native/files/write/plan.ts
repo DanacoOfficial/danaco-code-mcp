@@ -247,6 +247,7 @@ async function planEdit(input: Record<string, unknown>, context: ToolContext): P
   const settings = readWriteSettings(context.env);
   const files = scopeFiles(input, context, settings);
   const ops = plannedOps(input, context, settings);
+  if (files.length === 0 && typeof input["glob"] === "string" && ops.every((op) => op.file === null)) throw new ToolError("no_match", "Wzorzec glob " + input["glob"] + " nie obejmuje żadnego pliku.", "Sprawdź wzorzec i pole path; pliki po nazwie znajduje SearchFile.");
   if (files.length === 0 && ops.every((op) => op.file === null)) throw new ToolError("invalid_argument", "Plan wymaga zakresu: file_path, files albo glob.");
   const computed = await computePlan(context, settings, files, ops);
   if (computed.changes.length === 0) throw new ToolError("no_match", "Żaden plik zakresu nie zawiera szukanego fragmentu (plików: " + String(files.length) + ").");

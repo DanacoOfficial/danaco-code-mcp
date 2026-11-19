@@ -12,7 +12,7 @@
       "subcategory": {
         "type": "string",
         "maxLength": 120,
-        "description": "Klucz podkategorii z wykazu kategorii; zwraca jej programy. Domyślnie brak; kategoria z podziałem zwraca wtedy wykaz podkategorii."
+        "description": "Klucz podkategorii z wykazu kategorii; zwraca jej programy; pomijany, gdy podano query, i odrzucany w kategorii bez podziału. Domyślnie brak; kategoria z podziałem zwraca wtedy wykaz podkategorii."
       },
       "max_chars": {
         "type": "integer",

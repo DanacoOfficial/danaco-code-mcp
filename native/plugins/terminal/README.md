@@ -10,6 +10,24 @@ Wykonywanie poleceń bash i PowerShell na hoście sesji jako zadań w tle ze str
 | **Programy** | `terminal` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| polecenie bash na hoście sesji | Bash |
+| cmdlety, skrypty ps1 i potoki obiektów na hoście sesji | PowerShell |
+| stan, wyjście, zatrzymanie i ponowienie zadań w tle | Work |
+| bieżące wyjście długiego zadania doręczane zdarzeniami | Monitor |
+| odczyt, zmiana i usunięcie plików | Read, Edit, Delete |
+| program katalogu programów na plikach | ProgramsRun |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Polecenia czekające (sleep, pętle odpytujące, śledzenie pliku) i interaktywne są odrzucane kodem waiting_command; wynik długiego polecenia przychodzi sam.
+4. Polecenia nadpisujące albo usuwające pliki są wstrzymywane alarmem albo odrzucane; pliki zmienia się narzędziami Edit, Write i Delete.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |

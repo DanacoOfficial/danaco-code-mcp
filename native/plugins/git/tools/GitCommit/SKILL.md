@@ -12,7 +12,7 @@ metadata:
 
 ## Do czego służy
 
-`GitCommit` tworzy rewizję na bieżącej gałęzi roboczej. Z parametrem `files` zapisuje od razu pełną treść roboczą wskazanych plików i katalogów; z `all: true` najpierw zwraca podgląd z wykazem plików i identyfikatorem `plan-N`, a rewizję tworzy drugie wywołanie z `plan_id`. Komunikat musi mieć nagłówek Conventional Commits; narzędzie dopisuje stopkę `Signed-off-by` i stopkę autorstwa agenta. Wynik to jeden wiersz `skrót temat | pliki N +A -R | gałąź`. Narzędzie niczego nie wysyła do repozytorium zdalnego i nie przepisuje historii.
+`GitCommit` tworzy rewizję na bieżącej gałęzi roboczej. Z parametrem `files` zapisuje od razu pełną treść roboczą wskazanych plików i katalogów; z `all: true` najpierw zwraca podgląd z wykazem plików i identyfikatorem `plan-N`, a rewizję tworzy drugie wywołanie z `plan_id`. Komunikat musi mieć nagłówek Conventional Commits; narzędzie dopisuje stopkę `Signed-off-by` i stopkę autorstwa agenta. Wynik to jeden wiersz `skrót temat | pliki N +A -R | gałąź`. Narzędzie niczego nie wysyła do repozytorium zdalnego, a poprawić pozwala wyłącznie ostatnią rewizję utworzoną w tej sesji.
 
 ## Kiedy używać, a kiedy innego narzędzia
 

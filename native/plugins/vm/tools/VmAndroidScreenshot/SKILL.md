@@ -82,7 +82,7 @@ zrzut: $DANACO_SESSION/native/vm/screens/android-abcd1234-ekran-3.png 400x100 33
 
 ## Pułapki i typowe błędy
 
-- Zrzut z `region` albo `scale` zapamiętuje wymiary zmniejszonego obrazu: następne `VmAndroidInput` odrzuci współrzędne spoza nich (`ERR invalid_argument: Akcja …: x=… poza ekranem 540x120.`). Przed serią akcji wykonaj zrzut pełnego ekranu.
+- Zrzut z `region` albo `scale` zapisuje plik zmniejszony, ale granicą współrzędnych `VmAndroidInput` pozostaje rozdzielczość pełnego ekranu, a `diff_since: "last"` porównuje z ostatnim zrzutem pełnym (bez `region` i `scale`).
 - `…; brak poprzedniego zrzutu do porównania` — `diff_since: "last"` przy pierwszym zrzucie sesji; wynik nie jest błędem.
 - `…; obraz odniesienia nieczytelny` — ścieżka z `diff_since` nie istnieje; `…; porównanie niedostępne dla tego wariantu PNG` — obraz nie jest 8-bitowym PNG bez przeplotu.
 - `ERR unsupported_image: Pola region i scale wymagają obrazu PNG 8-bitowego bez przeplotu.` — plik został zapisany bez zmian; pomiń `region` i `scale`.

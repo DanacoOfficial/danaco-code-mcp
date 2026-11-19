@@ -16,6 +16,8 @@ import { DEFAULTS } from "./settings.ts";
 
 const LICENSE_FILE = "LICENSE";
 const README_FILE = "README.md";
+/** Opis programu; jego tabele zmiennych uzupełniają tabele README programu. */
+const PROGRAM_FILE = "PROGRAM.md";
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const INITIAL_VERSION = "1.1.0";
 const DESCRIPTION_LIMIT = 1024;
@@ -30,6 +32,10 @@ interface PluginSource {
   title: string;
   description: string;
   version: string;
+  /** Tabela doboru narzędzia w pluginie: zadanie i narzędzie; pole opcjonalne. */
+  selection?: Array<{ task: string; tool: string }>;
+  /** Zasady wspólne narzędzi pluginu; pole opcjonalne. */
+  rules?: string[];
 }
 
 interface PluginPlan {
@@ -126,7 +132,10 @@ function readSource(directory: string, plugin: string): { source: PluginSource; 
   const stored = readJson(join(directory, PLUGIN_SOURCE_FILE)) as Partial<PluginSource> | null;
   const seed = PLUGIN_SEEDS[plugin] ?? { title: "", description: "" };
   if (stored === null || typeof stored !== "object") return { source: { ...seed, version: INITIAL_VERSION }, exists: false };
-  return { source: { title: String(stored.title ?? ""), description: String(stored.description ?? ""), version: String(stored.version ?? "") }, exists: true };
+  const source: PluginSource = { title: String(stored.title ?? ""), description: String(stored.description ?? ""), version: String(stored.version ?? "") };
+  if (Array.isArray(stored.selection)) source.selection = stored.selection.map((row) => ({ task: String(row?.task ?? ""), tool: String(row?.tool ?? "") }));
+  if (Array.isArray(stored.rules)) source.rules = stored.rules.map((rule) => String(rule));
+  return { source, exists: true };
 }
 
 /** Opis narzędzia: pola techniczne z definicji w kodzie, pola `short` i `related` z istniejącego pliku. */
@@ -227,8 +236,8 @@ function headerColumns(cells: readonly string[]): { name: number; fallback: numb
  * Zmienne środowiska z tabel README programu: tabela z kolumnami „Zmienna” i „Domyślnie”; nazwa skrócona
  * dostaje przedrostek z ostatniego wcześniejszego zapisu `DANACO_TOOLS_<PROGRAM>_<NAZWA>`.
  */
-function readmeVariables(root: string, directory: string): PluginVariable[] {
-  const path = join(directory, README_FILE);
+function readmeVariables(root: string, directory: string, file: string = README_FILE): PluginVariable[] {
+  const path = join(directory, file);
   const text = readText(path);
   if (text === null) return [];
   const source = relative(root, path).split(sep).join("/");
@@ -253,11 +262,22 @@ function readmeVariables(root: string, directory: string): PluginVariable[] {
 function pluginVariables(root: string, plan: PluginPlan): PluginVariable[] {
   const directories = [...new Set(plan.items.flatMap((item) => [join(root, item.program), item.directory]))].sort();
   const byName = new Map<string, PluginVariable>();
-  for (const directory of directories) for (const variable of readmeVariables(root, directory)) if (!byName.has(variable.name)) byName.set(variable.name, variable);
+  const found = directories.flatMap((directory) => [...readmeVariables(root, directory), ...readmeVariables(root, directory, PROGRAM_FILE)]);
+  for (const variable of found) if (!byName.has(variable.name)) byName.set(variable.name, variable);
   return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name));
 }
 
-function pluginReadme(manifest: PluginManifest): string {
+/** Sekcje README pisane w `plugin.source.json`: tabela doboru narzędzia i zasady wspólne. */
+function guideLines(source: PluginSource | undefined): string[] {
+  const selection = source?.selection ?? [];
+  const rules = source?.rules ?? [];
+  const lines: string[] = [];
+  if (selection.length > 0) lines.push("## Dobór narzędzia", "", "| Zadanie | Narzędzie |", "|---|---|", ...selection.map((row) => "| " + cell(row.task) + " | " + cell(row.tool) + " |"), "");
+  if (rules.length > 0) lines.push("## Zasady wspólne", "", ...rules.map((rule, index) => index + 1 + ". " + cell(rule)), "");
+  return lines;
+}
+
+function pluginReadme(manifest: PluginManifest, source?: PluginSource): string {
   const kind = manifest.kind === "family" ? "rodzina `" + manifest.family + "`" : "program `" + manifest.name + "`";
   const tools = manifest.tools.map((tool) => "| `" + tool.name + "` | `" + tool.program + "` | " + (tool.commands.map((name) => "`" + name + "`").join(", ") || "—") + " | " + (cell(tool.short) || "—") + " |");
   const variables = manifest.variables.map((item) => "| `" + item.name + "` | " + (cell(item.default) || "—") + " | " + cell(item.description) + " | `" + item.source + "` |");
@@ -274,6 +294,7 @@ function pluginReadme(manifest: PluginManifest): string {
     "| **Programy** | " + manifest.programs.map((name) => "`" + name + "`").join(", ") + " |",
     "| **Licencja** | `" + manifest.license + "` |",
     "",
+    ...guideLines(source),
     "## Narzędzia",
     "",
     "| Narzędzie | Program | Polecenia | Opis krótki |",
@@ -324,7 +345,7 @@ function buildPlugin(root: string, plan: PluginPlan, baseLicense: string): Built
   const generated = new Map<string, string>([
     [join(directory, PLUGIN_FILE), serialize(manifest)],
     [join(directory, LICENSE_FILE), licenseText(baseLicense, tools.map((built) => built.manifest.name))],
-    [join(directory, README_FILE), pluginReadme(manifest)],
+    [join(directory, README_FILE), pluginReadme(manifest, source)],
   ]);
   const scaffold = new Map<string, string>([[join(directory, PLUGIN_SOURCE_FILE), serialize(source)]]);
   for (const built of tools) {
@@ -406,7 +427,11 @@ function membershipProblems(base: string, located: readonly LocatedTool[]): stri
   return problems;
 }
 
-function wordProblems(subject: string, text: string): string[] {
+/** Zapis nazwy `PowerShell` z łącznikami (pole `name` skilla) jest dopuszczony tak jak sama nazwa. */
+const HYPHENATED_NAME = /power-shell/g;
+
+function wordProblems(subject: string, raw: string): string[] {
+  const text = raw.replace(HYPHENATED_NAME, "powershell");
   const found = textProblems(subject, text).filter((problem) => !problem.endsWith("brak opisu"));
   return BANNED_WORD.test(text) ? [...found, subject + ": tekst zawiera zakazane słowo (silnik)"] : found;
 }
@@ -519,6 +544,23 @@ function skillProblems(built: BuiltTool, subject: string, version: string): stri
   return found;
 }
 
+/** Tabela doboru jest wymagana w pluginie o co najmniej dwóch narzędziach; nazwy narzędzi w niej muszą istnieć w rejestrze. */
+function guideProblems(subject: string, built: BuiltPlugin, names: ReadonlySet<string>): string[] {
+  const selection = built.source.selection ?? [];
+  const rules = built.source.rules ?? [];
+  const found: string[] = [];
+  if (built.tools.length > 1 && selection.length === 0) found.push(subject + ": brak tabeli doboru narzędzia (pole selection)");
+  if (selection.some((row) => row.task.trim() === "" || row.tool.trim() === "")) found.push(subject + ": wiersz pola selection wymaga niepustych pól task i tool");
+  if (rules.some((rule) => rule.trim() === "")) found.push(subject + ": pusta pozycja pola rules");
+  const text = [...selection.flatMap((row) => [row.task, row.tool]), ...rules].join(" ");
+  if (text !== "") found.push(...wordProblems(subject, text));
+  if (selection.length === 0) return found;
+  const listed = selection.map((row) => row.tool).join(" ");
+  const known = (name: string): boolean => names.has(name) || /[<…]/.test(name);
+  for (const name of listed.match(/[A-Z][A-Za-z0-9<>…]+/g) ?? []) if (!known(name)) found.push(subject + ": pole selection wskazuje " + name + ", którego nie ma w rejestrze");
+  return found;
+}
+
 function contentProblems(builds: readonly BuiltPlugin[], names: ReadonlySet<string>): string[] {
   const problems: string[] = [];
   for (const built of builds) {
@@ -526,6 +568,7 @@ function contentProblems(builds: readonly BuiltPlugin[], names: ReadonlySet<stri
     if (built.source.title.trim() === "") problems.push(source + ": pusty tytuł pluginu");
     if (built.source.description.trim() === "") problems.push(source + ": pusty opis pluginu");
     else problems.push(...wordProblems(source, built.source.title + " " + built.source.description));
+    problems.push(...guideProblems(source, built, names));
     for (const tool of built.tools) {
       const base = built.plan.name + "/" + TOOLS_DIRECTORY + "/" + tool.manifest.name + "/";
       problems.push(...toolFileProblems(tool, base + TOOL_FILE, names), ...skillProblems(tool, base + SKILL_FILE, built.source.version));

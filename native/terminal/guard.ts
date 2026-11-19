@@ -117,8 +117,8 @@ const INTERACTIVE_RULES: readonly InteractiveRule[] = [
 ];
 
 const POWERSHELL_INTERACTIVE: ReadonlyArray<{ pattern: RegExp; hint: string }> = [
-  { pattern: /\b(?:Read-Host|Get-Credential|Out-GridView|Enter-PSSession|Show-Command)\b|(?:^|[;|{\n])\s*pause\b/i, hint: "Wartość przekaż w poleceniu albo w parametrze stdin." },
-  { pattern: /\$Host\.UI\.(?:ReadLine|ReadLineAsSecureString|PromptForChoice|Prompt|RawUI\.ReadKey)/i, hint: "Wartość przekaż w poleceniu albo w parametrze stdin." },
+  { pattern: /\b(?:Read-Host|Get-Credential|Out-GridView|Enter-PSSession|Show-Command)\b|(?:^|[;|{\n])\s*pause\b/i, hint: "Wartość przekaż w poleceniu (zmienna albo argument); parametr stdin trafia wyłącznie do programów zewnętrznych." },
+  { pattern: /\$Host\.UI\.(?:ReadLine|ReadLineAsSecureString|PromptForChoice|Prompt|RawUI\.ReadKey)/i, hint: "Wartość przekaż w poleceniu (zmienna albo argument); parametr stdin trafia wyłącznie do programów zewnętrznych." },
   { pattern: /\s-Confirm(?!\s*:\s*\$false)\b/i, hint: "Pomiń -Confirm albo użyj -Confirm:$false." },
 ];
 

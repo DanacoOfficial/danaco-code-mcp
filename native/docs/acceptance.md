@@ -317,3 +317,26 @@ Stan po zbudowaniu standardu `native/plugins`, mechanizmu w rdzeniu i kontroli `
 | Pomiar | wykaz startowy 21 015 znaków wobec 348 705 znaków pełnych definicji (nazwa, opis, schemat) i 5575 znaków skilli: 5,93% |
 
 Do wykonania w następnych krokach: uzupełnienie pola `short`, pola `related` i skilla 129 narzędzi (kontrola `bun core/scripts/check.ts plugins --strict`); wpięcie w Code CLI wykazu `executor.catalog()` w miejsce pełnych definicji z `executor.tools()` oraz wywołanie `executor.compacted()` po kompakcji kontekstu.
+
+## 13. Katalog narzędzi z ładowaniem na żądanie (komplet treści i przegląd)
+
+Stan po uzupełnieniu opisów krótkich i skilli wszystkich narzędzi, przeglądzie jakości i poprawkach kodu z uwag autorów skilli. Wynik przeglądu: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/plugins-review.md`.
+
+| Pozycja | Wynik |
+|---|---|
+| Pluginy i narzędzia | 19 pluginów, 130 narzędzi w 16 programach; komplet (opis krótki, `schema.json`, `SKILL.md`, pole `related`) ma 130 z 130 narzędzi |
+| Tabela doboru narzędzia | 15 pluginów o co najmniej dwóch narzędziach ma pole `selection`; 4 pluginy jednego narzędzia (`lsp`, `prompt-query`, `safety`, `web`) go nie wymagają |
+| Pliki w `native/plugins` | 467: standard `README.md`, 19 × (`plugin.json`, `plugin.source.json`, `README.md`, `LICENSE`), 130 × (`tool.json`, `schema.json`, `SKILL.md`) |
+| Opis krótki | od 240 do 457 znaków, średnio 348; limit 500 |
+| Rozmiar wykazu startowego | 48 290 znaków (`bun core/scripts/plugins.ts measure`) |
+| Suma pełnych definicji | 351 922 znaki definicji przekazywanych modelowi (nazwa, opis, schemat) i 1 087 502 znaki skilli, razem 1 439 424 znaki |
+| Wykaz wobec pełnych definicji | 3,35% łącznie ze skillami; 13,72% samych definicji |
+| `bun core/scripts/check.ts all` | kod 0: `OK (names, headers, licenses, plugins): 130 narzędzi w 16 programach`; kontrola pluginów zawsze w trybie ścisłym, rozjazd z kodem 0, braki treści 0 |
+| `bun core/scripts/plugins.ts` | `zapisano 0 plików`: pliki generowane zgodne z kodem |
+| `tsc --noEmit -p tsconfig.json` | kod 0 |
+| `bun test` | 2298 testów zaliczonych, 0 niezaliczonych, 167 plików testów, 19566 sprawdzeń |
+| Test zbiorczy katalogu | `tests/catalog.test.ts`: wykaz startowy obejmuje komplet rejestru; dla każdego ze 130 narzędzi `load` zwraca schemat z pluginu równy schematowi z kodu oraz skill z częścią zasadniczą do 3000 znaków; pierwsze wywołanie każdego narzędzia doręcza schemat i skill raz, drugie sam schemat |
+| Poprawki kodu z uwag autorów skilli | 20 pozycji w 14 programach i rdzeniu, wykaz z testami w `docs/plugins-review.md`, sekcja 5 |
+| Uwagi pozostawione do decyzji albo naprawy | 16 pozycji, `docs/plugins-review.md`, sekcja 6 |
+
+Do wykonania w następnym etapie: wpięcie w Code CLI wykazu `executor.catalog()` w miejsce pełnych definicji z `executor.tools()` oraz wywołanie `executor.compacted()` po kompakcji kontekstu.

@@ -1,5 +1,28 @@
 {
   "title": "Testy",
   "description": "Uruchamianie testów projektu z wynikiem strukturalnym oraz bramka jakości porównująca pokrycie, podatności zależności i analizę kodu z progami Operatora. TestRun służy do pracy nad testami i awariami, TestGate do werdyktu przed zgłoszeniem pracy.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "uruchomienie testów po zmianie kodu i ponowienie samych nieudanych",
+      "tool": "TestRun"
+    },
+    {
+      "task": "werdykt pokrycia, regresji pokrycia, podatności i analizy względem progów Operatora",
+      "tool": "TestGate"
+    },
+    {
+      "task": "ocena jakości kodu bez uruchamiania testów",
+      "tool": "CodeAnalyze"
+    },
+    {
+      "task": "zapis dowodu spełnienia kryterium zadania",
+      "tool": "EvidenceRecord"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "Progi bramki ustawia Operator; parametry wywołania mogą próg wyłącznie podnieść."
+  ]
 }

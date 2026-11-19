@@ -20,6 +20,11 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 
 ## Zmienne środowiska
 
-Programy pluginu nie deklarują zmiennych w tabelach README.
+| Zmienna | Domyślnie | Znaczenie | Źródło |
+|---|---|---|---|
+| `DANACO_TOOLS_SAFETY_OBSERVE_MAX_BYTES` | 67108864 | najwyższy łączny rozmiar migawek obserwacji w bajtach | `safety/PROGRAM.md` |
+| `DANACO_TOOLS_SAFETY_OBSERVE_MAX_FILES` | 2000 | najwyższa liczba plików w migawce obserwacji polecenia | `safety/PROGRAM.md` |
+| `DANACO_TOOLS_SAFETY_OVERWRITE_MAX_FILES` | 20 | najwyższa liczba istniejących plików nadpisywanych albo usuwanych poleceniem terminala bez podglądu w dwóch krokach | `safety/PROGRAM.md` |
+| `DANACO_TOOLS_SAFETY_PLAN_TTL_S` | 900 | ważność planu dwukrokowego w sekundach | `safety/PROGRAM.md` |
 
 Plik generowany poleceniem `bun core/scripts/plugins.ts`; zmiany wprowadza się w `plugin.source.json`, `tool.json` i `SKILL.md`.

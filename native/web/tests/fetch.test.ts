@@ -191,6 +191,7 @@ test("Fetch obsługuje JSON: wycinek json_path, find i błędy ścieżki", async
   const created = harness();
   const names = await call(created, "Fetch", { url: server.base + "/json", json_path: "items[*].name" });
   expect(JSON.parse(names.text.split("\n").slice(1).join("\n"))).toEqual(["a", "b"]);
+  expect((await call(created, "Fetch", { url: server.base + "/json", section: "items" })).text).toContain("Pole section działa dla odpowiedzi HTML i markdown; fragment odpowiedzi JSON wybiera pole json_path.");
   const one = await call(created, "Fetch", { url: server.base + "/json", json_path: "$.items[1].id" });
   expect(one.text.split("\n")[1]).toBe("2");
   const found = await call(created, "Fetch", { url: server.base + "/json", find: "total" });

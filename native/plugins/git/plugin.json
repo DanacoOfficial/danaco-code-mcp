@@ -46,7 +46,7 @@
     },
     {
       "name": "GitCommit",
-      "short": "Tworzy rewizję z jawnie wskazanych plików albo, w dwóch krokach, ze wszystkich zmian, z komunikatem Conventional Commits, podpisem i stopką autorstwa; przed zapisem sam sprawdza zmiany i wstrzymuje rewizję alarmem przy sekrecie, pliku poza zakresem zapisu albo znaczniku konfliktu. Użyj po zakończeniu spójnej zmiany na gałęzi roboczej; niczego nie wysyła do repozytorium zdalnego i nie przepisuje historii.",
+      "short": "Tworzy rewizję z jawnie wskazanych plików albo, w dwóch krokach, ze wszystkich zmian, z komunikatem Conventional Commits, podpisem i stopką autorstwa; przed zapisem sam sprawdza zmiany i wstrzymuje rewizję alarmem przy sekrecie, pliku poza zakresem zapisu albo znaczniku konfliktu. Użyj po zakończeniu spójnej zmiany na gałęzi roboczej; niczego nie wysyła do repozytorium zdalnego, a poprawić pozwala wyłącznie ostatnią rewizję utworzoną w tej sesji.",
       "program": "git",
       "path": "tools/GitCommit",
       "side_effects": "write",
@@ -173,5 +173,72 @@
       "description": "Stan repozytorium git: gałąź, śledzenie zdalne, operacja w toku, znacznik gałęzi chronionej oraz pliki w indeksie, zmienione, nieśledzone i w konflikcie, także dla kilku repozytoriów i drzew roboczych naraz. Używaj, gdy pada „co jest zmienione”, „jaki jest stan repozytorium”, „na jakiej gałęzi jestem”, „czy są konflikty”, „czy coś jest nieśledzone”, oraz na początku pracy w repozytorium i przed każdą rewizją."
     }
   ],
-  "variables": []
+  "variables": [
+    {
+      "name": "DANACO_TOOLS_GIT_CAPTURE_CHARS",
+      "default": "400000",
+      "description": "liczba znaków wyjścia git trzymana w pamięci; nadwyżka jest czytana z pliku sesji",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_COMMIT_TIMEOUT_S",
+      "default": "120",
+      "description": "limit czasu rewizji z hakami w sekundach",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_CONVENTIONAL_COMMITS",
+      "default": "1",
+      "description": "`0` wyłącza wymóg nagłówka Conventional Commits",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_LOG_MAX_COUNT_DEFAULT",
+      "default": "30",
+      "description": "domyślna i największa liczba rewizji w `GitLog`",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_LOG_MAX_COUNT_MAX",
+      "default": "500",
+      "description": "domyślna i największa liczba rewizji w `GitLog`",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_PROTECTED_BRANCHES",
+      "default": "main,master,release/*",
+      "description": "wzorce gałęzi chronionych rozdzielone przecinkami",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_REVIEW_STRICT",
+      "default": "0",
+      "description": "`1`: znalezisk sekretów nie można potwierdzić parametrem `intended`",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_STATUS_LIMIT_DEFAULT",
+      "default": "200",
+      "description": "domyślna liczba plików na grupę w `GitStatus`",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_SUBJECT_MAX",
+      "default": "72",
+      "description": "największa długość nagłówka komunikatu w samokontroli",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_TIMEOUT_S",
+      "default": "30",
+      "description": "limit czasu polecenia git w sekundach",
+      "source": "git/PROGRAM.md"
+    },
+    {
+      "name": "DANACO_TOOLS_GIT_WRITE_SCOPE",
+      "default": "brak kontroli",
+      "description": "katalogi zakresu zapisu rozdzielone dwukropkami; plik spoza zakresu blokuje rewizję",
+      "source": "git/PROGRAM.md"
+    }
+  ]
 }

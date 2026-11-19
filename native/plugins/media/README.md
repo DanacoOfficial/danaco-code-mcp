@@ -10,6 +10,21 @@ Odczyt treści obrazów, skanów, plików PDF, nagrań i wideo w procesie Code C
 | **Programy** | `media` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| tekst z obrazu, skanu albo PDF, opis obrazu, transkrypcja nagrania, klatki wideo | MediaRead |
+| odczyt tekstu głosem do pliku dźwiękowego, stan sesji głosowych i wykaz głosów | MediaVoice |
+| dyktowanie i rozmowa głosowa (wyłącznie Operator) | MediaVoice |
+| plik tekstowy, kod, notatnik | Read |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Polecenia dyktowania, rozmowy i zatrzymania w MediaVoice wymagają roli Operatora.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |

@@ -55,7 +55,7 @@ function texts(value: unknown): string[] {
 function dispatchOptions(params: Input, env: EnvSource): DispatchOptions {
   const type = typeof params["type"] === "string" ? params["type"] : "";
   return {
-    tasks: Array.isArray(params["tasks"]) ? texts(params["tasks"]) : null,
+    tasks: Array.isArray(params["tasks"]) ? texts(params["tasks"]).map((id) => id.replace(/^#/, "")) : null,
     tags: texts(params["tags"]),
     minPriority: (params["min_priority"] as TaskPriority | undefined) ?? "low",
     maxAgents: Math.max(1, Math.floor(capped(params["max_agents"], operatorNumber(env, "MAX_AGENTS", 4)))),
@@ -264,7 +264,7 @@ async function stopCommand(input: Input, context: ToolContext): Promise<ToolResu
 const DISPATCH_ID: JsonSchemaProperty = { type: "string", pattern: "^dispatch-[0-9]+$", description: "Identyfikator przekazania z wyniku polecenia run albo plan. Domyślnie brak." };
 
 const SELECTION: Record<string, JsonSchemaProperty> = {
-  tasks: { type: "array", items: { type: "string", pattern: "^[0-9]{1,9}$" }, minItems: 1, maxItems: 200, description: "Numery zadań do przekazania; zadanie niegotowe trafia do odroczonych z powodem. Domyślnie wszystkie gotowe zadania." },
+  tasks: { type: "array", items: { type: ["string", "integer"], pattern: "^#?[0-9]{1,9}$", minimum: 1 }, minItems: 1, maxItems: 200, description: "Numery zadań do przekazania (liczby albo napisy, także z prefiksem #); zadanie niegotowe trafia do odroczonych z powodem. Domyślnie wszystkie gotowe zadania." },
   tags: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 20, description: "Przekazuje wyłącznie zadania z co najmniej jednym z tagów. Domyślnie brak filtra." },
   min_priority: { type: "string", enum: ["low", "normal", "high", "urgent"], description: "Najniższy priorytet przekazywanych zadań. Domyślnie low." },
   max_agents: { type: "integer", minimum: 1, maximum: 64, description: "Najwyższa liczba zadań przekazanych w jednej fali, przycinana do limitu Operatora. Domyślnie limit Operatora (4)." },

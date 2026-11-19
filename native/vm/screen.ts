@@ -67,6 +67,16 @@ function reduceImage(call: Call, path: string, bytes: Uint8Array): Uint8Array {
   return reduced;
 }
 
+/**
+ * Zapamiętuje rozdzielczość pełnego ekranu (granica współrzędnych akcji) niezależnie od `region` i `scale`;
+ * obrazem odniesienia `diff_since=last` zostaje wyłącznie zrzut pełny, bo zmniejszonego nie da się porównać z ekranem.
+ */
+function rememberScreen(call: Call, path: string, full: { width: number; height: number } | null, whole: boolean): void {
+  updateMachine(call.context, call.pool, call.vmSession, (machine) => {
+    machine.screen = { path: whole ? path : (machine.screen?.path ?? ""), width: full?.width ?? 0, height: full?.height ?? 0 };
+  });
+}
+
 /** Opis zapisanego obrazu: ścieżka, wymiary, skrót i opcjonalnie różnica; obraz trafia do danych tylko przy `attach=true`. */
 function describeImage(call: Call, path: string, label: string): ToolResult {
   let bytes: Uint8Array;
@@ -79,11 +89,7 @@ function describeImage(call: Call, path: string, label: string): ToolResult {
   const difference = textOf(call.input, "diff_since") === "" ? "" : diffText(reference, bytes);
   const final = reduceImage(call, path, bytes);
   const size = pngSize(final);
-  if (label === "zrzut") {
-    updateMachine(call.context, call.pool, call.vmSession, (machine) => {
-      machine.screen = { path, width: size?.width ?? 0, height: size?.height ?? 0 };
-    });
-  }
+  if (label === "zrzut") rememberScreen(call, path, pngSize(bytes), final === bytes);
   const data: Record<string, unknown> = { path, width: size?.width ?? null, height: size?.height ?? null };
   const attach = flagOf(call.input, "attach") && final.byteLength <= call.settings.numbers.IMAGE_LIMIT_BYTES;
   if (attach) data["image"] = { mimeType: "image/png", base64: Buffer.from(final).toString("base64") };

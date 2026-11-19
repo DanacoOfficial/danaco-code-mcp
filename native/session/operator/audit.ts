@@ -96,7 +96,7 @@ function verifyLines(view: AuditView): string[] {
   const totals = "odmowy " + denials + ", anomalie " + view.anomalies.length + " (wysokie " + high + "); szczegóły: polecenia denials i anomalies";
   if (view.ok) return ["OK łańcuch skrótów spójny: " + range, anchorLine(view), totals];
   const breaks = view.chain.breaks;
-  const head = breaks.length === 0 ? "ALARM dziennik niezgodny z kotwicą: " + range : "ALARM łańcuch skrótów zerwany w " + breaks.length + " miejscach: " + range;
+  const head = breaks.length === 0 ? "ALARM dziennik niezgodny " + (view.anchorIssue === null ? "ze skrótem zewnętrznym: " : "z kotwicą: ") + range : "ALARM łańcuch skrótów zerwany w " + breaks.length + " miejscach: " + range;
   const shown = breaks.slice(0, SHOWN_BREAKS).map((item) => "wiersz " + item.line + " (seq " + item.seq + "): " + BREAK_LABEL[item.reason]);
   if (breaks.length > SHOWN_BREAKS) shown.push("+" + (breaks.length - SHOWN_BREAKS) + " dalszych zerwań");
   return [head, ...shown, anchorLine(view), totals];

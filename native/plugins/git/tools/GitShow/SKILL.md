@@ -128,7 +128,7 @@ M src/calc.ts +4 -0
 - `ERR invalid_argument: Pole rev nie wskazuje rewizji: "nieznana".` — nazwa nie jest rewizją; skróty podaje `GitLog`, nazwy gałęzi `GitBranch`.
 - `ERR git_failed: fatal: path 'brak.ts' does not exist in '…'` — pliku z `file` nie było w tej rewizji; sprawdź nazwę przez `GitShow` z `stat` albo `GitLog` z `follow`.
 - `ERR protected_path: Ścieżka chroniona: dostęp odrzucony przez politykę.` — `file` wskazuje plik z poświadczeniami (np. `.env`) albo ścieżkę chronioną; treści takiego pliku narzędzie nie zwraca.
-- `offset` większy niż liczba wierszy pliku nie jest błędem: wynik zawiera sam nagłówek z pustym zakresem, np. `src/calc.ts@a19941d wiersze 100–99 z 15`.
+- `ERR invalid_argument: Pole offset=100 wykracza poza plik src/calc.ts (wierszy: 15).` — `offset` większy niż liczba wierszy pliku.
 - Z `file` parametry `stat`, `context` i `paths` nie mają znaczenia, a z listy `revs` brana jest tylko pierwsza rewizja.
 - Rewizja scalająca bez ręcznie rozwiązanych konfliktów nie ma własnej różnicy: wynik zawiera metadane i `brak zmian`; zmiany scalenia pokazuje `GitDiff` z `base` i `target`.
 - Wynik `format: "json"` nie zawiera treści fragmentów; treść jest w tekście wyniku i w pliku `diff_path`.

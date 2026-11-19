@@ -18,12 +18,16 @@
       "tasks": {
         "type": "array",
         "items": {
-          "type": "string",
-          "pattern": "^[0-9]{1,9}$"
+          "type": [
+            "string",
+            "integer"
+          ],
+          "pattern": "^#?[0-9]{1,9}$",
+          "minimum": 1
         },
         "minItems": 1,
         "maxItems": 200,
-        "description": "Numery zadań do przekazania; zadanie niegotowe trafia do odroczonych z powodem. Domyślnie wszystkie gotowe zadania."
+        "description": "Numery zadań do przekazania (liczby albo napisy, także z prefiksem #); zadanie niegotowe trafia do odroczonych z powodem. Domyślnie wszystkie gotowe zadania."
       },
       "tags": {
         "type": "array",

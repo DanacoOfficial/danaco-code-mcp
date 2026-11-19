@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { existsSync, readFileSync } from "node:fs";
-import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { ToolError, defineCommandTool } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
 import { buildAlarm, candidateFiles, checkSyntax, contextRunner, decodeText, describeProblem, findReferences, formatReferences, newProblems, openSafety, unconfirmedItems, unifiedDiff } from "../../safety/index.ts";
@@ -61,10 +61,16 @@ function agentSource(input: Record<string, unknown>, context: ToolContext, numbe
   return { worktree: record.worktree, main: typeof input["directory"] === "string" ? input["directory"] : record.directory, scope, label: "agenta #" + String(number) };
 }
 
+/** Etykieta źródła: nazwa katalogu, a dla katalogu o nazwie „worktree” także nazwa katalogu nadrzędnego. */
+function sourceLabel(path: string): string {
+  const name = basename(path);
+  return "worktree " + (name === "worktree" ? basename(dirname(path)) + "/" + name : name);
+}
+
 function explicitSource(input: Record<string, unknown>, context: ToolContext): Source {
   if (typeof input["worktree"] !== "string") throw new ToolError("invalid_argument", "Brak źródła zmian.", "Podaj number (agent w tle) albo worktree (ścieżka).");
   const main = typeof input["directory"] === "string" ? input["directory"] : context.cwd;
-  return { worktree: input["worktree"], main, scope: (input["write_scope"] as string[] | undefined) ?? [], label: "worktree " + basename(input["worktree"]) };
+  return { worktree: input["worktree"], main, scope: (input["write_scope"] as string[] | undefined) ?? [], label: sourceLabel(input["worktree"]) };
 }
 
 async function mergeRequest(input: Record<string, unknown>, context: ToolContext): Promise<{ request: MergeRequest; label: string }> {

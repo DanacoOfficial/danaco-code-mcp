@@ -89,7 +89,7 @@ zrzut: /projekty/app/ekran.png 100x50 d72473380ffc
 - `ERR unsupported_image: Pola region i scale wymagają obrazu PNG 8-bitowego bez przeplotu.` — zrzut został zapisany bez zmian pod podaną ścieżką; pomiń `region` i `scale`.
 - `ERR protected_path: Ścieżka chroniona: dostęp odrzucony przez politykę.` — `path` wskazuje obszar chroniony.
 - Dopisek `brak poprzedniego zrzutu do porównania` przy `diff_since: "last"` oznacza pierwszy zrzut tej sesji maszyny; dopisek `obraz odniesienia nieczytelny` oznacza błędną ścieżkę pliku odniesienia.
-- Po zrzucie z `region` albo `scale` zapamiętane zostają wymiary pliku zmniejszonego: następne `diff_since: "last"` porównuje z nim (wynik `zmiana 100%`), a `VmWindowsInput` odrzuca współrzędne spoza tych wymiarów (`poza ekranem 100x50`). Po takim zrzucie wykonaj pełny zrzut bez `region` i `scale`.
+- Zrzut z `region` albo `scale` zapisuje plik zmniejszony, ale granicą współrzędnych `VmWindowsInput` pozostaje rozdzielczość pełnego ekranu, a `diff_since: "last"` porównuje z ostatnim zrzutem pełnym (bez `region` i `scale`).
 - Współrzędne akcji w `VmWindowsInput` odnoszą się do pełnego ekranu, a nie do wycinka `region`.
 
 ## Narzędzia powiązane

@@ -10,6 +10,28 @@ Stan, raport i nadzór nad sesją: pulpit i raport z pracy, koszt i budżet, kon
 | **Programy** | `session` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| pulpit chwili bieżącej: co trwa i co wymaga reakcji | Status |
+| raport z wykonanej pracy, wpisy decyzji i problemów, dziennik zdarzeń | Report |
+| pliki załączone przez Operatora w oknie rozmowy | SessionAttach |
+| punkt kontrolny plików przestrzeni roboczej i powrót do niego | SessionCheckpoint |
+| cofnięcie tury rozmowy z przywróceniem plików (wyłącznie Operator) | SessionRewind |
+| koszt sesji, tokeny, budżet i limity | SessionCost |
+| spójność dziennika audytu, odmowy i anomalie | SessionAudit |
+| ocena planowanego wywołania bez jego wykonania | SessionPolicy |
+| praca na kilku repozytoriach albo katalogach jednocześnie | SessionWorkspace |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Stan, raporty i punkty kontrolne leżą wyłącznie w katalogu sesji wskazanym zmienną DANACO_SESSION.
+4. Przywrócenie punktu kontrolnego przebiega w dwóch krokach: podgląd z planem, potem wykonanie.
+5. Polecenia zmieniające skład przestrzeni roboczej, załączniki i tury rozmowy wymagają roli Operatora.
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |
