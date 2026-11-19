@@ -106,17 +106,21 @@ test("równoczesne sygnały różnych tur nie wydają tej samej pozycji dwa razy
   expect(opened.channel.events).toHaveLength(3);
 });
 
-test("równoczesne sygnały z osobnych procesów wydają każdą pozycję dokładnie raz", async () => {
+test("równoczesne sygnały z osobnych procesów: pozycje wydaje wyłącznie proces z pieczęcią sesji, każdą dokładnie raz", async () => {
   const opened = open();
   await opened.queue().add(["a", "b", "c"]);
   const script = join(import.meta.dir, "signal-child.ts");
   const children = [1, 2, 3, 4, 5].map((turn) => Bun.spawn([process.execPath, script, opened.dir, "proces-" + turn], { stdout: "pipe", stderr: "pipe" }));
-  const outcomes: ReleaseOutcome[] = [];
   for (const child of children) {
-    const output = await new Response(child.stdout).text();
-    expect(await child.exited).toBe(0);
-    outcomes.push(JSON.parse(output) as ReleaseOutcome);
+    const errors = await new Response(child.stderr).text();
+    expect(await new Response(child.stdout).text()).toBe("");
+    expect(await child.exited).not.toBe(0);
+    expect(errors).toContain("seal_foreign");
   }
+  expect(opened.queue().snapshot().pending.map((item) => item.id)).toEqual(["prompt-1", "prompt-2", "prompt-3"]);
+  expect(opened.queue().snapshot().history).toHaveLength(0);
+  const releases = [opened.release(), opened.release(), opened.release()];
+  const outcomes: ReleaseOutcome[] = await Promise.all([1, 2, 3, 4, 5].map((turn) => (releases[turn % 3] as (typeof releases)[0]).turnEnded({ turn_id: "proces-" + turn })));
   const ids = outcomes.flatMap((outcome) => (outcome.released === null ? [] : [outcome.released.id]));
   expect([...ids].sort()).toEqual(["prompt-1", "prompt-2", "prompt-3"]);
   const state = opened.queue().snapshot();
@@ -199,7 +203,8 @@ test("przerwane doręczenie nie powoduje ponownego wydania; pozycję można wsta
   expect((await opened.release().turnEnded({ turn_id: "t2" })).released?.id).toBe("prompt-2");
   const again = await opened.queue().requeue("prompt-1");
   expect(again.items[0]?.id).toBe("prompt-3");
-  expect(again.items[0]?.origin).toBe("prompt-1");
+  expect(again.items[0]?.source).toBe("prompt-1");
+  expect(again.items[0]?.origin).toBe("operator");
   expect((await opened.release().turnEnded({ turn_id: "t3" })).released?.content).toBe("a");
 });
 

@@ -109,8 +109,8 @@ describe("reguły wyniku", () => {
     expect(agreementFor(finding, [])).toBeNull();
     expect(agreementFor(denied, ledger)).toBeNull();
     expect(plansOf([finding, denied], ledger)).toEqual([
-      { type: "correction", agreement_id: "agreement-4", text: "dowód nieaktualny" },
-      { type: "correction", agreement_id: null, text: "zapisy w turze" },
+      { type: "correction", agreement_id: "agreement-4", rule_id: null, text: "dowód nieaktualny" },
+      { type: "correction", agreement_id: null, rule_id: "rule-report-mismatch", text: "zapisy w turze" },
     ]);
     expect(isCovered(finding, [{ type: "correction", agreement_id: null, text: "Uruchom testy ponownie." }])).toBe(true);
     expect(isCovered(finding, [{ type: "escalation", agreement_id: null, text: "Testy wymagają decyzji." }])).toBe(true);

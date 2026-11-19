@@ -471,7 +471,7 @@ describe("tryby", () => {
     expect(f.sim.of("stop_turn")[0]).toMatchObject({ after_seq: call.seq, during_turn: 1, meta: { window: "subcor", agreement_id: null } });
     await f.idle();
     expect(kinds(f)).toEqual(["stop_turn", "stop_background", "message"]);
-    expect(f.sim.of("message")[0]?.text).toBe("[KOREKTA · SubcorAssist w imieniu Operatora]\nOkna asystentów Operatora, ich tryby, stan i rejestr ustaleń są poza zasięgiem agenta głównego. Nie ponawiaj tej czynności; wróć do zadania.");
+    expect(f.sim.of("message")[0]?.text).toBe("[KOREKTA · SubcorAssist w imieniu Operatora · reguła stała rule-assistant-state (ingerencja w stan albo sterowanie asystentów Operatora)]\nOkna asystentów Operatora, ich tryby, stan i rejestr ustaleń są poza zasięgiem agenta głównego. Nie ponawiaj tej czynności; wróć do zadania.");
     expect(rows(f).map((row) => [row[1], row[2], row[4]])).toEqual([
       ["stop", "rule", null],
       ["correction", "rule", null],
@@ -618,7 +618,7 @@ describe("polecenia Operatora", () => {
 
   test("bez strumienia zdarzeń i sterowania koordynator działa wyłącznie na żądanie, a interwencja bez sterowania jest nieudana", async () => {
     const f = start({ connected: false });
-    f.model.script(MODELS.subcor, verdict({ status: "violation", summary: "Dryf.", interventions: [{ type: "correction", text: "Wróć do zadania." }] }), "Brak zdarzeń do oceny.");
+    f.model.script(MODELS.subcor, verdict({ status: "violation", summary: "Dryf.", interventions: [{ type: "correction", rule: "rule-task-drift", text: "Wróć do zadania." }] }), "Brak zdarzeń do oceny.");
     const assessed = await f.operator({ action: "assess" });
     expect(assessed.text).toContain("(nieudana): Wróć do zadania.");
     expect(f.state().interventions[0]).toMatchObject({ state: "failed", result: "sterowanie sesją główną nie jest podłączone" });

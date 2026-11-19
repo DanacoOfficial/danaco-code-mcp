@@ -21,6 +21,8 @@ Natywne narzędzia pulpitu i raportu sesji Danaco Code CLI: `Status` i `Report`.
 | `verbosity` | `quiet` (jeden wiersz), `normal`, `verbose` (wykazy pozycji, ścieżki bezwzględne) | `normal` |
 | `format`, `fields` | `json` zwraca obiekt pulpitu, `fields` wybiera pola (także `work.running`) | `text`, wszystkie |
 
+Sekcja `warnings` dołącza ostrzeżenia integratora o ochronie stanu Operatora (interfejs opcjonalny `session_warnings` z metodą `warnings(): string[]`, podłączany przez `createNative`): izolacja poleceń terminala niedostępna albo wyłączona ustawieniem `DANACO_TOOLS_TERMINAL_ISOLATION` oraz liczba zmian plików stanu Operatora odrzuconych przez pieczęć rdzenia. Ostrzeżenia wchodzą do odcisku stanu, więc ich zmiana unieważnia `unchanged_since`.
+
 `Report`:
 
 | Parametr | Polecenia | Znaczenie | Domyślnie |

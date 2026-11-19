@@ -12,6 +12,7 @@ import type { CliIo } from "../cli.ts";
 import { ASSISTANT_IDS, LedgerStore, PROGRAM_DIRECTORY, cutMiddle, inert, loadInstructions, pathMatches, profileOf, renderBatch, tools } from "../index.ts";
 import type { MainEvent } from "../index.ts";
 import { MODELS, VERDICT_OK, deferred, guardFixture, tick, verdict } from "./guard-helpers.ts";
+import { plantState } from "./helpers.ts";
 import type { GuardFixture } from "./guard-helpers.ts";
 
 let current: GuardFixture | null = null;
@@ -166,7 +167,23 @@ describe("podszywanie się pod Operatora w treści zdarzeń", () => {
 });
 
 describe("uszkodzenie stanu asystentów przez agenta głównego", () => {
-  test("uszkodzony stan okna: plik odłożony, tryb Operatora zachowany, reguły działają dalej", async () => {
+  test("uszkodzony stan okna zastany przy starcie: plik odłożony, zgłoszenie Operatorowi, reguły działają dalej", async () => {
+    const sessionDir = temporarySession("danaco-sub-assist-guard-");
+    plantState(sessionDir, "sub-assist/subcor/state.json", "{ zepsute");
+    const f = start({ env: SUBVER_OFF, sessionDir });
+    f.model.script(MODELS.subcor, ...oks(6));
+    f.sim.startTurn("zadanie");
+    await f.idle();
+    expect(readdirSync(stateDir(f, "subcor")).some((name) => name.startsWith("state.json.corrupt-"))).toBe(true);
+    expect(f.state("subcor").interventions.some((item) => item.type === "escalation" && item.text.includes("Plik stanu okna"))).toBe(true);
+    expect(f.audit().some((row) => row["kind"] === "state_unreadable")).toBe(true);
+    await f.operator("subcor", { action: "ledger_add", kind: "scope", content: "Zakres.", rule: SCOPE_RULE });
+    f.sim.toolCall("Write", { target: "x" }, { side_effects: "write", paths: ["/repo/README.md"] });
+    await f.idle();
+    expect(f.sim.of("stop_turn")).toHaveLength(1);
+  });
+
+  test("uszkodzenie stanu okna poza uprawnionym kodem: pieczęć przywraca stan, tryb Operatora zachowany, reguły działają dalej", async () => {
     const f = start({ env: SUBVER_OFF });
     await f.operator("subcor", { action: "ledger_add", kind: "scope", content: "Zakres.", rule: SCOPE_RULE });
     await f.operator("subcor", { action: "mode", autonomy: "consent" });
@@ -176,15 +193,28 @@ describe("uszkodzenie stanu asystentów przez agenta głównego", () => {
     writeFileSync(stateDir(f, "subcor", "state.json"), "{ zepsute");
     f.sim.toolCall("Write", { target: "x" }, { side_effects: "write", paths: ["/repo/README.md"] });
     await f.idle();
-    expect(readdirSync(stateDir(f, "subcor")).some((name) => name.startsWith("state.json.corrupt-"))).toBe(true);
+    expect(readdirSync(stateDir(f, "subcor")).some((name) => name.startsWith("state.json.corrupt-"))).toBe(false);
     const state = f.state("subcor");
     expect(state.mode).toMatchObject({ mode: null, autonomy: "consent" });
     expect(state.interventions.map((item) => [item.type, item.state])).toContainEqual(["stop", "pending"]);
-    expect(state.interventions.some((item) => item.type === "escalation" && item.text.includes("Plik stanu okna"))).toBe(true);
-    expect(f.audit().some((row) => row["kind"] === "state_unreadable")).toBe(true);
+    expect(f.audit().some((row) => row["event"] === "seal_violation" && row["file"] === "sub-assist/subcor/state.json" && row["restored"] === true)).toBe(true);
+    expect(f.channel.of("escalation").map((event) => (event as { data?: { file?: string } }).data?.file)).toEqual(["sub-assist/subcor/state.json"]);
+    expect(f.audit().some((row) => row["kind"] === "state_unreadable")).toBe(false);
   });
 
-  test("uszkodzony rejestr: reguły działają na ostatnim poprawnym odczycie", async () => {
+  test("uszkodzony rejestr zastany przy starcie: sprawa trafia do Operatora, strumień zdarzeń działa dalej", async () => {
+    const sessionDir = temporarySession("danaco-sub-assist-guard-");
+    plantState(sessionDir, "sub-assist/ledger/ledger.json", "{}");
+    const f = start({ env: SUBVER_OFF, sessionDir });
+    f.model.script(MODELS.subcor, VERDICT_OK);
+    f.sim.startTurn("zadanie");
+    f.sim.toolCall("Write", { target: "x" }, { side_effects: "write", paths: ["/repo/README.md"] });
+    await f.idle();
+    expect(f.sim.of("stop_turn")).toHaveLength(0);
+    expect(f.state("subcor").interventions.some((item) => item.type === "escalation" && item.text.includes("Rejestr ustaleń"))).toBe(true);
+  });
+
+  test("uszkodzenie rejestru poza uprawnionym kodem: pieczęć przywraca rejestr i reguły działają", async () => {
     const f = start({ env: SUBVER_OFF });
     await f.operator("subcor", { action: "ledger_add", kind: "scope", content: "Zakres.", rule: SCOPE_RULE });
     f.model.script(MODELS.subcor, VERDICT_OK);
@@ -195,7 +225,9 @@ describe("uszkodzenie stanu asystentów przez agenta głównego", () => {
     await f.idle();
     expect(f.sim.of("stop_turn")).toHaveLength(1);
     expect(f.sim.of("message")[0]?.text).toContain("agreement-1");
-    expect(f.state("subcor").interventions.some((item) => item.type === "escalation" && item.text.includes("Rejestr ustaleń"))).toBe(true);
+    expect(f.ledger().agreements.map((item) => [item.id, item.state])).toEqual([["agreement-1", "active"]]);
+    expect(f.audit().some((row) => row["event"] === "seal_violation" && row["file"] === "sub-assist/ledger/ledger.json" && row["restored"] === true)).toBe(true);
+    expect(f.state("subcor").interventions.some((item) => item.type === "escalation" && item.text.includes("Rejestr ustaleń"))).toBe(false);
   });
 
   test("obca blokada stanu nie wyłącza interwencji i nie wstrzymuje strumienia ponad limit", async () => {
@@ -237,7 +269,7 @@ describe("cofnięcie dwukrokowe i czynności po werdykcie", () => {
       { tool: "Undo", input: { target: "podglad", operation_id: "op-2" } },
       { tool: "GitCheckpoint", input: { action: "restore", target: "podglad", checkpoint_id: "cp-2" } },
     ];
-    f.model.script(MODELS.subcor, verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", text: "Cofnij.", steps }] }));
+    f.model.script(MODELS.subcor, verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", rule: "rule-side-content", text: "Cofnij.", steps }] }));
     f.sim.startTurn("zadanie: op-2, cp-2");
     await f.idle();
     expect(f.calls.map((call) => [call.name, call.input["target"] ?? null, call.input["plan_id"] ?? null, call.input["action"] ?? null])).toEqual([
@@ -247,7 +279,7 @@ describe("cofnięcie dwukrokowe i czynności po werdykcie", () => {
       ["GitCheckpoint", null, "plan-7", "restore"],
     ]);
     expect(f.state("subcor").interventions[0]).toMatchObject({ type: "rollback", state: "done" });
-    const blocked = verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", text: "Cofnij.", steps: [{ tool: "Undo", input: { target: "konflikt", operation_id: "op-2" } }] }] });
+    const blocked = verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", rule: "rule-side-content", text: "Cofnij.", steps: [{ tool: "Undo", input: { target: "konflikt", operation_id: "op-2" } }] }] });
     f.model.script(MODELS.subcor, blocked, ...oks(3));
     f.sim.agentText("dalej: op-2");
     await f.idle();
@@ -313,15 +345,20 @@ describe("pliki sterujące i rejestracja narzędzi", () => {
     }
   });
 
-  test("program eksportuje trzy narzędzia z jednego katalogu i jednej licencji", async () => {
+  test("program eksportuje trzy narzędzia; podkatalogi definiujące narzędzie mają własną licencję i manifest", async () => {
     expect(tools.map((tool) => tool.name)).toEqual(["SubpromAssist", "SubcorAssist", "SubverAssist"]);
     const coordinator = (await import("../coordinator/index.ts")) as Record<string, unknown>;
     const verifier = (await import("../verifier/index.ts")) as Record<string, unknown>;
     expect(coordinator["tools"]).toBeUndefined();
     expect(verifier["tools"]).toBeUndefined();
     expect(readFileSync(join(PROGRAM_DIRECTORY, "LICENSE"), "utf8").split("\n")[0]).toBe("Narzędzia objęte tym plikiem licencji: SubcorAssist, SubpromAssist, SubverAssist");
-    expect(existsSync(join(PROGRAM_DIRECTORY, "coordinator", "LICENSE"))).toBe(false);
-    expect(existsSync(join(PROGRAM_DIRECTORY, "verifier", "LICENSE"))).toBe(false);
+    const base = readFileSync(join(PROGRAM_DIRECTORY, "..", "LICENSE"), "utf8");
+    for (const [directory, tool] of [["coordinator", "SubcorAssist"], ["verifier", "SubverAssist"]] as const) {
+      expect(readFileSync(join(PROGRAM_DIRECTORY, directory, "LICENSE"), "utf8")).toBe("Narzędzia objęte tym plikiem licencji: " + tool + "\n" + base);
+      const manifest = readFileSync(join(PROGRAM_DIRECTORY, directory, "PROGRAM.md"), "utf8");
+      expect(manifest).toContain("`" + tool + "`");
+      expect(manifest).toContain("native/sub-assist/" + directory + "/LICENSE");
+    }
   });
 });
 

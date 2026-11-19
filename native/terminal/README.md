@@ -161,6 +161,20 @@ Strażnica ocenia cele wyznaczalne statycznie; proces polecenia nie jest zamkni�
 | `TIMER_INTERVAL_MIN_S` | najmniejszy okres zdarzeń stanu ustawiany parametrem `timer_interval_s` | 10 |
 | `TIMER_INTERVAL_MAX_S` | największy okres zdarzeń stanu ustawiany parametrem `timer_interval_s`; wartość większą narzędzie obniża i odnotowuje w wierszu stanu | 600 |
 | `DEFAULT_TIMEOUT_S` | limit czasu polecenia bez parametru `timeout_s`; `0` wyłącza limit domyślny | 3600 |
+| `ISOLATION` | izolacja procesu polecenia od katalogów stanu Operatora: `auto` (włączona, gdy samosprawdzenie rdzenia ją potwierdziło), `on` (wymagana; bez niej polecenie kończy się `ERR isolation_unavailable`), `off` (wyłączona) | `auto` |
+
+### Izolacja od stanu Operatora
+
+Polecenia `Bash` i `PowerShell` (także trwały proces sesji `pwsh`) działają w osobnej przestrzeni nazw montowań rdzenia (`SpawnRequest.isolate`, `native/core/isolation.ts`): katalogi stanu Operatora w `$DANACO_SESSION/native` — `prompt-query`, `sub-assist`, `seal`, `operator-results`, `safety`, `session/workspace`, `session/checkpoint`, `session/rewind` — są dla procesu polecenia pustym systemem plików w pamięci. Polecenie nie odczyta ich ani nie zmieni, także gdy ścieżka nie występuje w nim dosłownie (ścieżka zakodowana, złożona w skrypcie, przekazana przez zmienną). Reszta systemu plików, katalog stanu sesji terminala, PID, sygnały i kod wyjścia polecenia pozostają bez zmian.
+
+| Stan | Zachowanie | Informacja |
+|---|---|---|
+| izolacja dostępna, `ISOLATION=auto` albo `on` | polecenie w izolacji | `verbosity=verbose`: wiersz `izolacja stanu Operatora: tak` |
+| izolacja niedostępna, `ISOLATION=auto` | polecenie bez izolacji; integralność stanu Operatora zapewnia pieczęć rdzenia, poufności treści kolejki nic nie zapewnia | pulpit `Status`, sekcja `warnings`: „izolacja terminala niedostępna (przyczyna)…” |
+| izolacja niedostępna, `ISOLATION=on` | `ERR isolation_unavailable` z przyczyną | jak wyżej |
+| `ISOLATION=off` | polecenie bez izolacji | pulpit `Status`: „izolacja terminala wyłączona ustawieniem Operatora…” |
+
+Samosprawdzenie wykonuje rdzeń raz na proces Code CLI, przy starcie (`createNative`). W izolacji nie działają programy z bitem setuid (`sudo`, `su`); polecenie, które ich wymaga, wykonuje się przy `ISOLATION=off`. Konta i grupy inne niż własne są w izolacji widoczne jako `nobody` i `nogroup`; prawa dostępu działają bez zmian.
 
 Liczbę równoległych poleceń ustawia rdzeń: `DANACO_TOOLS_CORE_WORK_PARALLEL_BASH`, `DANACO_TOOLS_CORE_WORK_PARALLEL_POWERSHELL`. Liczbę trwałych procesów sesji ogranicza limit procesów usługowych rdzenia `DANACO_TOOLS_CORE_SERVICE_MAX` (16); Operator widzi je przez `executor.services()` i kończy przez `executor.stopService(nazwa)`.
 

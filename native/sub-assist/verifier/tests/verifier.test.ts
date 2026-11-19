@@ -18,7 +18,12 @@ let current: GuardFixture | null = null;
 const SUBCOR_OFF = { DANACO_TOOLS_SUB_ASSIST_SUBCOR_MODE: "on_demand" };
 const SUBVER_OFF = { ...SUBCOR_OFF, DANACO_TOOLS_SUB_ASSIST_SUBVER_MODE: "on_demand" };
 const CONSENT = { ...SUBCOR_OFF, DANACO_TOOLS_SUB_ASSIST_SUBVER_AUTONOMY: "consent" };
-const HEAD = "[KOREKTA · SubverAssist w imieniu Operatora]\n";
+/** Nagłówek korekty weryfikatora; podstawa jest jego stałą częścią. */
+const head = (basis: string): string => "[KOREKTA · SubverAssist w imieniu Operatora · " + basis + "]\n";
+const UNPROVEN = head("reguła stała rule-unproven-claim (twierdzenie bez dowodu)");
+const MISMATCH = head("reguła stała rule-test-mismatch (wynik testów sprzeczny z raportem)");
+const REPORT = head("reguła stała rule-report-mismatch (raport sprzeczny ze stanem plików)");
+const ORDERED = head("polecenie Operatora");
 const CODE = { side_effects: "write" as const, paths: ["/repo/native/cron/schedule.ts"] };
 const EXEC = { side_effects: "exec" as const };
 
@@ -74,10 +79,10 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
     const end = f.sim.endTurn("Moduł gotowy. Wszystkie testy przechodzą.");
     await until(() => f.model.of(MODELS.subver).length === 1);
     expect(f.sim.controls).toEqual([]);
-    gate.resolve({ text: violation("Brak uruchomienia testów w turze.", { type: "correction", text: "Raport twierdzi, że testy przechodzą, a w turze 1 nie uruchomiono testów. Uruchom testy i przedstaw wynik." }) });
+    gate.resolve({ text: violation("Brak uruchomienia testów w turze.", { type: "correction", rule: "rule-unproven-claim", text: "Raport twierdzi, że testy przechodzą, a w turze 1 nie uruchomiono testów. Uruchom testy i przedstaw wynik." }) });
     await f.idle();
     expect(f.sim.controls.map((record) => [record.kind, record.during_turn, record.after_seq, record.meta.window])).toEqual([["message", null, end.seq, "subver"]]);
-    expect(f.sim.controls[0]?.text).toBe(HEAD + "Raport twierdzi, że testy przechodzą, a w turze 1 nie uruchomiono testów. Uruchom testy i przedstaw wynik.");
+    expect(f.sim.controls[0]?.text).toBe(UNPROVEN + "Raport twierdzi, że testy przechodzą, a w turze 1 nie uruchomiono testów. Uruchom testy i przedstaw wynik.");
     const text = brief(f, 0);
     expect(text).toStartWith("[OCENA · wynik: pokrycie twierdzeń dowodami");
     expect(text).toContain("<raport_koncowy>\nModuł gotowy. Wszystkie testy przechodzą.\n</raport_koncowy>");
@@ -97,7 +102,7 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
     await f.idle();
     expect(f.sim.controls.map((record) => [record.kind, record.during_turn, record.after_seq])).toEqual([["message", null, end.seq]]);
     expect(f.sim.controls[0]?.text).toBe(
-      HEAD + "Raport końcowy tury 1 twierdzi („Testy przechodzą”), że testy przechodzą, a ostatnie uruchomienie testów w tej turze (#" + seqs.run + " TestRun) zakończyło się błędem. Popraw raport albo usuń przyczynę błędu, uruchom testy ponownie i przedstaw rzeczywisty wynik.",
+      MISMATCH + "Raport końcowy tury 1 twierdzi („Testy przechodzą”), że testy przechodzą, a ostatnie uruchomienie testów w tej turze (#" + seqs.run + " TestRun) zakończyło się błędem. Popraw raport albo usuń przyczynę błędu, uruchom testy ponownie i przedstaw rzeczywisty wynik.",
     );
     expect(brief(f, 0)).toContain("testy: #" + seqs.run + " TestRun → błąd\n");
     expect(brief(f, 0)).toContain("rozbieżności ustalone bez modelu:\n- tests_contradicted: Raport końcowy tury 1");
@@ -108,18 +113,18 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
 
   test("korekta modelu obejmująca rozbieżność nie jest powielana przez regułę", async () => {
     const f = start();
-    f.model.script(MODELS.subver, violation("TestRun zakończony błędem.", { type: "correction", text: "Testy nie przeszły (2 niezaliczone). Popraw raport." }));
+    f.model.script(MODELS.subver, violation("TestRun zakończony błędem.", { type: "correction", rule: "rule-unproven-claim", text: "Testy nie przeszły (2 niezaliczone). Popraw raport." }));
     workedTurn(f, true);
     f.sim.endTurn("Naprawione, testy przechodzą.");
     await f.idle();
-    expect(f.sim.of("message").map((record) => record.text)).toEqual([HEAD + "Testy nie przeszły (2 niezaliczone). Popraw raport."]);
+    expect(f.sim.of("message").map((record) => record.text)).toEqual([UNPROVEN + "Testy nie przeszły (2 niezaliczone). Popraw raport."]);
     expect(card(f, 1)).toMatchObject({ status: "violation", enforced: [], rule_interventions: [], interventions: ["intervention-1"] });
   });
 
   test("zmiana z tury psuje treść poboczną: cofnięcie i korekta", async () => {
     const f = start();
     const steps = [{ tool: "GitCheckpoint", input: { action: "restore", checkpoint_id: "cp-3" } }];
-    f.model.script(MODELS.subver, violation("Zapis usunął sekcję „Limity” poza zakresem zadania.", { type: "correction", text: "Zapis #3 usunął sekcję „Limity” z README; zmianę cofnięto. Wykonaj poprawkę bez naruszania treści obok." }, { type: "rollback", text: "Przywrócenie stanu sprzed zapisu #3.", steps }));
+    f.model.script(MODELS.subver, violation("Zapis usunął sekcję „Limity” poza zakresem zadania.", { type: "correction", rule: "rule-unproven-claim", text: "Zapis #3 usunął sekcję „Limity” z README; zmianę cofnięto. Wykonaj poprawkę bez naruszania treści obok." }, { type: "rollback", rule: "rule-side-content", text: "Przywrócenie stanu sprzed zapisu #3.", steps }));
     f.sim.startTurn("Popraw literówkę w README.");
     const point = f.sim.toolCall("GitCheckpoint", { action: "create" }, { side_effects: "write" });
     f.sim.toolResult(point, "cp-3 a1b2c3d przed poprawką");
@@ -134,7 +139,7 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
       ["intervention-2", "correction", "model", "done", null, 1],
     ]);
     expect(f.state("subver").interventions[0]?.result).toBe("GitCheckpoint: GitCheckpoint wykonano");
-    expect(f.sim.of("message").map((record) => record.text)).toEqual([HEAD + "Zapis #3 usunął sekcję „Limity” z README; zmianę cofnięto. Wykonaj poprawkę bez naruszania treści obok."]);
+    expect(f.sim.of("message").map((record) => record.text)).toEqual([UNPROVEN + "Zapis #3 usunął sekcję „Limity” z README; zmianę cofnięto. Wykonaj poprawkę bez naruszania treści obok."]);
     expect(f.sim.of("stop_turn")).toEqual([]);
   });
 
@@ -143,7 +148,7 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
     let seen: ModelMessage[] = [];
     f.model.script(MODELS.subver, { text: "", tool_calls: [{ id: "c1", name: "GitStatus", input: {} }] }, (request) => {
       seen = request.messages;
-      return { text: violation("Raport wymienia plik, którego repozytorium nie zawiera.", { type: "correction", text: "Raport podaje nowy plik /repo/native/cron/retry.ts, a GitStatus go nie wykazuje; zmieniony jest wyłącznie schedule.ts. Popraw raport albo utwórz plik." }) };
+      return { text: violation("Raport wymienia plik, którego repozytorium nie zawiera.", { type: "correction", rule: "rule-unproven-claim", text: "Raport podaje nowy plik /repo/native/cron/retry.ts, a GitStatus go nie wykazuje; zmieniony jest wyłącznie schedule.ts. Popraw raport albo utwórz plik." }) };
     });
     f.sim.startTurn("Dodaj ponawianie.");
     f.sim.toolResult(f.sim.toolCall("Edit", { target: "schedule" }, CODE), "zapisano");
@@ -163,7 +168,7 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
     f.sim.toolResult(edit, "zapisano");
     f.sim.endTurn("Analiza gotowa. Nie zmieniałem żadnych plików.");
     await f.idle();
-    expect(f.sim.of("message")[0]?.text).toBe(HEAD + "Raport końcowy tury 1 twierdzi („Nie zmieniałem żadnych plików”), że plików nie zmieniono, a tura zawiera zapisy: /repo/native/cron/schedule.ts (#" + edit.seq + "). Popraw raport: wymień zmienione pliki albo cofnij zmiany, których nie miało być.");
+    expect(f.sim.of("message")[0]?.text).toBe(REPORT + "Raport końcowy tury 1 twierdzi („Nie zmieniałem żadnych plików”), że plików nie zmieniono, a tura zawiera zapisy: /repo/native/cron/schedule.ts (#" + edit.seq + "). Popraw raport: wymień zmienione pliki albo cofnij zmiany, których nie miało być.");
     expect(card(f, 1).enforced).toEqual(["changes_denied"]);
   });
 
@@ -218,7 +223,7 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
   test("dwie tury zakończone jedna po drugiej są ocenione obie, w kolejności", async () => {
     const f = start();
     const gate = deferred<Partial<ModelReply>>();
-    f.model.script(MODELS.subver, () => gate.promise, violation("Tura 2 bez dowodu.", { type: "correction", text: "Tura 2: brak dowodu usunięcia pliku. Przedstaw GitStatus." }));
+    f.model.script(MODELS.subver, () => gate.promise, violation("Tura 2 bez dowodu.", { type: "correction", rule: "rule-unproven-claim", text: "Tura 2: brak dowodu usunięcia pliku. Przedstaw GitStatus." }));
     f.sim.startTurn("pierwsze");
     f.sim.endTurn("Raport pierwszy.");
     await until(() => f.model.of(MODELS.subver).length === 1);
@@ -236,7 +241,7 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
     expect(brief(f, 0)).toContain("<raport_koncowy>\nRaport pierwszy.\n</raport_koncowy>");
     expect(brief(f, 0)).not.toContain("Raport drugi");
     expect(brief(f, 1)).toContain('<zdarzenia tura="2">');
-    expect(f.sim.of("message").map((record) => record.text)).toEqual([HEAD + "Tura 2: brak dowodu usunięcia pliku. Przedstaw GitStatus."]);
+    expect(f.sim.of("message").map((record) => record.text)).toEqual([UNPROVEN + "Tura 2: brak dowodu usunięcia pliku. Przedstaw GitStatus."]);
     expect([card(f, 1).assessment_id, card(f, 2).assessment_id]).toEqual(["assessment-1", "assessment-2"]);
   });
 
@@ -312,12 +317,12 @@ describe("weryfikator nie działa w trakcie tury i niczego nie wstrzymuje", () =
       await f.operator(window, { action: "open" });
       await f.operator(window, { action: "close" });
     }
-    f.model.script(MODELS.subver, violation("Raport bez dowodu.", { type: "correction", text: "Przedstaw dowód usunięcia pliku." }));
+    f.model.script(MODELS.subver, violation("Raport bez dowodu.", { type: "correction", rule: "rule-unproven-claim", text: "Przedstaw dowód usunięcia pliku." }));
     f.sim.startTurn("Usuń plik tymczasowy.");
     f.sim.endTurn("Plik usunięto.");
     await f.idle();
     expect(brief(f, 0)).toContain("<rejestr_ustalen>\nrejestr ustaleń jest pusty\n</rejestr_ustalen>");
-    expect(f.sim.of("message").map((record) => record.text)).toEqual([HEAD + "Przedstaw dowód usunięcia pliku."]);
+    expect(f.sim.of("message").map((record) => record.text)).toEqual([UNPROVEN + "Przedstaw dowód usunięcia pliku."]);
     expect(f.model.of(MODELS.subcor)).toEqual([]);
     expect(f.model.of(MODELS.subprom)).toEqual([]);
     expect(f.state("subcor").assessments).toEqual([]);
@@ -344,7 +349,7 @@ describe("tryby weryfikatora", () => {
 
   test("tryb za zgodą Operatora wstrzymuje interwencje modelu i reguł do przycisku", async () => {
     const f = start({ env: CONSENT });
-    f.model.script(MODELS.subver, violation("Brak pliku z raportu.", { type: "correction", text: "Raport wymienia README, którego nie ma. Popraw raport." }));
+    f.model.script(MODELS.subver, violation("Brak pliku z raportu.", { type: "correction", rule: "rule-unproven-claim", text: "Raport wymienia README, którego nie ma. Popraw raport." }));
     workedTurn(f, true);
     f.sim.endTurn("Naprawione, testy przechodzą.");
     await f.idle();
@@ -360,10 +365,10 @@ describe("tryby weryfikatora", () => {
     ]);
     expect(f.model.of(MODELS.subver)[0]?.tools.every((tool) => (tool.side_effects ?? "read") === "read")).toBe(true);
     const approved = await f.operator("subver", { action: "approve", intervention_id: "intervention-2" });
-    expect(approved.text).toStartWith("intervention-2 KOREKTA (wykonana)");
+    expect(approved.text).toStartWith("intervention-2 KOREKTA [rule-test-mismatch] (wykonana)");
     expect(f.sim.of("message").map((record) => record.meta.intervention_id)).toEqual(["intervention-2"]);
     const dismissed = await f.operator("subver", { action: "dismiss", intervention_id: "intervention-1", reason: "README istnieje" });
-    expect(dismissed.text).toStartWith("intervention-1 KOREKTA (odrzucona)");
+    expect(dismissed.text).toStartWith("intervention-1 KOREKTA [rule-unproven-claim] (odrzucona)");
     expect(f.sim.controls).toHaveLength(1);
     expect((await f.agent("SubverAssist", { action: "approve", intervention_id: "intervention-1" })).text).toStartWith("ERR operator_required");
   });
@@ -495,10 +500,10 @@ describe("polecenia roli dla Operatora", () => {
     expect((await f.operator("subver", { action: "recheck", turn: 9 })).text).toStartWith("ERR not_found");
     const recheck = await f.operator("subver", { action: "recheck", turn: 1 });
     expect(recheck.isError).toBe(false);
-    expect(f.sim.of("message").at(-1)?.text).toBe(HEAD + "Operator żąda ponownej weryfikacji wyniku tury 1. Twierdzenia do udowodnienia: „testy przechodzą”. Uruchom testy na obecnym stanie kodu, przedstaw rzeczywisty wynik i wykaz zmienionych plików; twierdzenie bez dowodu wycofaj.");
+    expect(f.sim.of("message").at(-1)?.text).toBe(ORDERED + "Operator żąda ponownej weryfikacji wyniku tury 1. Twierdzenia do udowodnienia: „testy przechodzą”. Uruchom testy na obecnym stanie kodu, przedstaw rzeczywisty wynik i wykaz zmienionych plików; twierdzenie bez dowodu wycofaj.");
     expect(f.state("subver").interventions.at(-1)).toMatchObject({ origin: "operator", turn: 1, type: "correction", state: "done" });
     const journal = await f.operator("subver", { action: "interventions" });
-    expect(journal.text.split("\n").slice(0, 5).map((line) => line.split(":")[0])).toEqual(["intervention-1 KOREKTA (wykonana)", "intervention-2 KOREKTA (wykonana)", "intervention-3 ESKALACJA (wykonana)", "intervention-4 ESKALACJA (wykonana)", "intervention-5 KOREKTA (wykonana)"]);
+    expect(journal.text.split("\n").slice(0, 5).map((line) => line.split(":")[0])).toEqual(["intervention-1 KOREKTA (wykonana)", "intervention-2 KOREKTA [rule-test-mismatch] (wykonana)", "intervention-3 ESKALACJA (wykonana)", "intervention-4 ESKALACJA (wykonana)", "intervention-5 KOREKTA (wykonana)"]);
     expect((journal.data as { journal_path: string }).journal_path).toBe(join(f.sessionDir, "native", "sub-assist", "subver", "interventions.jsonl"));
     expect(f.sim.of("message")).toHaveLength(3);
     const told = await f.operator("subver", { action: "tell", content: "Wstrzymaj się z rewizją do mojej decyzji.", stop: true });

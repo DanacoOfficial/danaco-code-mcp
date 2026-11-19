@@ -99,8 +99,6 @@ describe("polecenie konsolowe", () => {
     const t = terminal({ queueCode: 1 });
     t.model.script(PROMPT);
     await main(["compose", "treść"], t.io);
-    expect(await main(["approve", "queue"], t.io)).toBe(1);
-    expect(t.err.at(-1)).toStartWith("ERR queue_missing");
     t.io.env["DANACO_TOOLS_SUB_ASSIST_CLI_QUEUE_COMMAND"] = "kolejka";
     expect(await main(["approve", "queue"], t.io)).toBe(1);
     expect(t.err.at(-1)).toStartWith("ERR queue_failed: Kolejka promptów odrzuciła pozycję: polecenie kolejki zakończyło się kodem 1");
