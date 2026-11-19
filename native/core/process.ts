@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
 import { closeSync, openSync, writeSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import type { Clock } from "./clock.ts";
@@ -25,6 +26,7 @@ interface ProcessHost {
   graceMs: number;
   sequence: number;
   onPid(pid: number): void;
+  onExit?(exitCode: number | null, signal: string | null): void;
 }
 
 /** Środowisko procesu potomnego bez zmiennych o nazwach wskazujących poświadczenia. */
@@ -85,6 +87,85 @@ class StreamSink {
   }
 }
 
+/** Nadzór procesu zadania: zatrzymanie sygnałem zadania albo żądania, limit czasu, zwolnienie zasobów. */
+class Supervision {
+  readonly flags = { timedOut: false, stopped: false };
+  readonly #host: ProcessHost;
+  readonly #request: SpawnRequest;
+  readonly #pid: number | undefined;
+  readonly #cancels: Array<() => void> = [];
+  #released = false;
+
+  constructor(host: ProcessHost, request: SpawnRequest, pid: number | undefined) {
+    this.#host = host;
+    this.#request = request;
+    this.#pid = pid;
+    host.signal.addEventListener("abort", this.#onAbort, { once: true });
+    request.signal?.addEventListener("abort", this.#onAbort, { once: true });
+    if (request.timeoutMs !== undefined) this.#cancels.push(host.clock.setTimeout(this.#onTimeout, request.timeoutMs, { unref: true }));
+  }
+
+  /** Zwalnia nasłuchy i odliczania; `false` oznacza, że zwolnienie już nastąpiło. */
+  release(): boolean {
+    if (this.#released) return false;
+    this.#released = true;
+    this.#host.signal.removeEventListener("abort", this.#onAbort);
+    this.#request.signal?.removeEventListener("abort", this.#onAbort);
+    for (const cancel of this.#cancels) cancel();
+    return true;
+  }
+
+  readonly #onAbort = (): void => {
+    this.flags.stopped = true;
+    this.#terminate();
+  };
+
+  readonly #onTimeout = (): void => {
+    this.flags.timedOut = true;
+    this.#terminate();
+  };
+
+  #terminate(): void {
+    const pid = this.#pid;
+    if (pid === undefined) return;
+    killGroup(pid, "SIGTERM");
+    this.#cancels.push(this.#host.clock.setTimeout(() => killGroup(pid, "SIGKILL"), this.#host.graceMs, { unref: true }));
+  }
+}
+
+/** Podaje wejście procesu: jednorazowo z `stdin` albo uchwytem `onStart` otwartym do końca procesu. */
+function feedInput(child: ChildProcess, request: SpawnRequest): void {
+  const input = child.stdin;
+  if (input === null) return;
+  input.on("error", () => undefined);
+  if (request.onStart === undefined || child.pid === undefined) {
+    input.end(request.stdin ?? "");
+    return;
+  }
+  if (request.stdin !== undefined) input.write(request.stdin);
+  request.onStart({
+    pid: child.pid,
+    write: (text) => {
+      if (!input.writable) return false;
+      input.write(text);
+      return true;
+    },
+    end: () => {
+      if (input.writable) input.end();
+    },
+  });
+}
+
+function openSinks(request: SpawnRequest, host: ProcessHost): { stdout: StreamSink; stderr: StreamSink } {
+  const base = WORK_DIRECTORY + "/" + host.workId + "." + host.sequence;
+  const capture = request.captureChars ?? DEFAULT_CAPTURE_CHARS;
+  const onLine = request.onLine;
+  return {
+    stdout: new StreamSink(host.store.target(base + ".stdout"), capture, onLine && ((line) => onLine("stdout", line))),
+    stderr: new StreamSink(host.store.target(base + ".stderr"), capture, onLine && ((line) => onLine("stderr", line))),
+  };
+}
+
 /**
  * Uruchamia proces potomny w osobnej grupie; zatrzymanie zadania i limit czasu kończą całą grupę
  * (TERM, po czasie karencji KILL). Wyjście trafia w całości do plików w katalogu sesji.
@@ -93,69 +174,39 @@ function runProcess(request: SpawnRequest, host: ProcessHost): Promise<SpawnOutc
   const program = request.argv[0];
   if (program === undefined || program === "") return Promise.reject(new ToolError("invalid_argument", "argv: wymagany program"));
   if (host.signal.aborted || request.signal?.aborted === true) return Promise.reject(new ToolError("stopped", "Zadanie zostało zatrzymane przed uruchomieniem procesu."));
-  const base = WORK_DIRECTORY + "/" + host.workId + "." + host.sequence;
-  const onLine = request.onLine;
-  const stdout = new StreamSink(host.store.target(base + ".stdout"), request.captureChars ?? DEFAULT_CAPTURE_CHARS, onLine && ((line) => onLine("stdout", line)));
-  const stderr = new StreamSink(host.store.target(base + ".stderr"), request.captureChars ?? DEFAULT_CAPTURE_CHARS, onLine && ((line) => onLine("stderr", line)));
+  const { stdout, stderr } = openSinks(request, host);
   const started = host.clock.monotonicNow();
+  const piped = request.stdin !== undefined || request.onStart !== undefined;
 
   return new Promise((resolve, reject) => {
     const child = spawn(program, request.argv.slice(1), {
       cwd: request.cwd ?? host.cwd,
       env: childEnvironment(host.env, request.env),
       detached: true,
-      stdio: [request.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+      stdio: [piped ? "pipe" : "ignore", "pipe", "pipe"],
     });
-    const flags = { timedOut: false, stopped: false };
-    const cancels: Array<() => void> = [];
-    const terminate = (): void => {
-      if (child.pid === undefined) return;
-      const pid = child.pid;
-      killGroup(pid, "SIGTERM");
-      cancels.push(host.clock.setTimeout(() => killGroup(pid, "SIGKILL"), host.graceMs, { unref: true }));
-    };
-    const onAbort = (): void => {
-      flags.stopped = true;
-      terminate();
-    };
-    let released = false;
+    const supervision = new Supervision(host, request, child.pid);
     const release = (): void => {
-      if (released) return;
-      released = true;
-      host.signal.removeEventListener("abort", onAbort);
-      request.signal?.removeEventListener("abort", onAbort);
-      for (const cancel of cancels) cancel();
+      if (!supervision.release()) return;
       stdout.close();
       stderr.close();
     };
-    host.signal.addEventListener("abort", onAbort, { once: true });
-    request.signal?.addEventListener("abort", onAbort, { once: true });
-    if (request.timeoutMs !== undefined)
-      cancels.push(
-        host.clock.setTimeout(
-          () => {
-            flags.timedOut = true;
-            terminate();
-          },
-          request.timeoutMs,
-          { unref: true },
-        ),
-      );
     if (child.pid !== undefined) host.onPid(child.pid);
     child.stdout?.on("data", (chunk: Buffer) => stdout.write(chunk));
     child.stderr?.on("data", (chunk: Buffer) => stderr.write(chunk));
-    if (request.stdin !== undefined) child.stdin?.end(request.stdin);
+    feedInput(child, request);
     child.on("error", (failure) => {
       release();
       reject(new ToolError("spawn_failed", "Nie udało się uruchomić " + program + ": " + failure.message));
     });
     child.on("close", (exitCode, signal) => {
       release();
+      host.onExit?.(exitCode, signal);
       resolve({
         pid: child.pid ?? 0,
         exitCode,
         signal,
-        ...flags,
+        ...supervision.flags,
         stdout: stdout.text,
         stderr: stderr.text,
         stdoutPath: stdout.path,
@@ -168,5 +219,5 @@ function runProcess(request: SpawnRequest, host: ProcessHost): Promise<SpawnOutc
   });
 }
 
-export { childEnvironment, runProcess };
+export { childEnvironment, killGroup, runProcess };
 export type { ProcessHost };

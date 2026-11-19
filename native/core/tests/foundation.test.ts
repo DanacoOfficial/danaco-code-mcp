@@ -5,7 +5,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AuditLog, DEFAULTS, Guard, MetricsLog, PolicyDenied, SessionStore, WorkRegistry, canonical, childEnvironment, cleanOutput, eventHeading, findWaitingCommand, formatDuration, isUnder, isoStamp, mask, maskResult, maskValue, parseMetrics, readSettings, rejectWaitingCommand, resolveLimit, shapeResult, systemClock, toolSetting, verifyAudit } from "../index.ts";
+import { AuditLog, DEFAULTS, Guard, MetricsLog, PolicyDenied, SessionStore, WorkRegistry, canonical, childEnvironment, cleanOutput, eventHeading, findWaitingCommand, formatDuration, isUnder, isoStamp, mask, maskMarker, maskResult, maskValue, parseMetrics, readSettings, rejectWaitingCommand, resolveLimit, shapeResult, systemClock, toolSetting, verifyAudit } from "../index.ts";
 import type { MaskKind } from "../index.ts";
 import { ManualClock, temporarySession } from "../testing.ts";
 import { sampleReader, sampleTool } from "./sample-tool.ts";
@@ -243,7 +243,7 @@ describe("maskowanie sekretów", () => {
     for (const [text, kind] of cases) {
       const [masked, kinds] = maskResult(text, DEFAULTS);
       expect(kinds).toContain(kind);
-      expect(masked).toContain("[MASKED: " + kind + "]");
+      expect(masked).toContain(maskMarker(kind));
     }
   });
 
@@ -253,12 +253,12 @@ describe("maskowanie sekretów", () => {
   });
 
   test("maskowanie dziennika i wartości zagnieżdżonych", () => {
-    expect(mask("SECRET=abcdefgh", DEFAULTS)).toBe("SECRET=[MASKED]");
+    expect(mask("SECRET=abcdefgh", DEFAULTS)).toBe("SECRET=[ZAMASKOWANO: wartość poświadczenia]");
     expect(mask("SECRET=abc", DEFAULTS)).toBe("SECRET=abc");
     expect(mask("", DEFAULTS)).toBe("");
     const found: MaskKind[] = [];
     const value = maskValue({ a: ["API_TOKEN=abcdefghijklmnopqrstuvwxyz", 5], b: { c: null } }, found, DEFAULTS);
-    expect(value).toEqual({ a: ["API_TOKEN=[MASKED: credential value]", 5], b: { c: null } });
+    expect(value).toEqual({ a: ["API_TOKEN=[ZAMASKOWANO: wartość poświadczenia]", 5], b: { c: null } });
     expect(found).toEqual(["credential value"]);
   });
 

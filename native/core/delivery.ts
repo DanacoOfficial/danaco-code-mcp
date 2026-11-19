@@ -22,6 +22,10 @@ interface ResultEvent extends EventBase {
   resultPath: string;
   durationMs: number;
   data?: unknown;
+  exitCode?: number | null;
+  signal?: string | null;
+  /** `true` oznacza zadanie utracone, którego nie zlecił odbiorca zdarzenia. */
+  foreign?: boolean;
 }
 
 interface TimerEvent extends EventBase {
@@ -37,9 +41,25 @@ interface StatusEvent extends EventBase {
   note: string;
 }
 
-type DeliveryEvent = ResultEvent | TimerEvent | StatusEvent;
+interface NoticeEvent extends EventBase {
+  type: "notice";
+  topic: string;
+  chars: number;
+  omitted: number;
+  noticePath: string;
+  data?: unknown;
+}
 
-/** Kanał doręczeń do kontekstu agenta; podłącza go Code CLI, w testach kanał w pamięci. */
+/** Wiadomość Operatora dla agenta; wysyła ją wyłącznie kod Code CLI przez `Executor.operatorMessage`. */
+interface OperatorEvent extends EventBase {
+  type: "operator";
+  chars: number;
+  messagePath: string;
+  data?: unknown;
+}
+
+type DeliveryEvent = ResultEvent | TimerEvent | StatusEvent | NoticeEvent | OperatorEvent;
+
 interface DeliveryChannel {
   deliver(event: DeliveryEvent): void;
 }
@@ -53,6 +73,15 @@ interface Receipt {
   state: "queued" | "running" | "rejected";
   text: string;
   error?: { code: string; message: string; hint: string };
+}
+
+interface OperatorMessage {
+  id: string;
+  text: string;
+  tool?: string;
+  command?: string | null;
+  messagePath?: string;
+  data?: unknown;
 }
 
 function label(event: EventBase): string {
@@ -69,9 +98,12 @@ function statusText(event: Omit<StatusEvent, "text">): string {
 }
 
 function eventHeading(event: DeliveryEvent): string {
+  if (event.type === "operator") return "Operator " + event.id;
+  if (event.type === "notice") return label(event) + " [" + (event.topic === "" ? "notice" : event.topic) + "]";
   if (event.type !== "result") return "";
-  return label(event) + " [" + event.state + ", " + formatDuration(event.durationMs) + "]";
+  const exit = event.exitCode === undefined || event.exitCode === null ? "" : ", kod " + event.exitCode;
+  return label(event) + " [" + event.state + exit + ", " + formatDuration(event.durationMs) + "]";
 }
 
 export { timerText, statusText, eventHeading };
-export type { ResultEvent, TimerEvent, StatusEvent, DeliveryEvent, DeliveryChannel, Receipt };
+export type { ResultEvent, TimerEvent, StatusEvent, NoticeEvent, OperatorEvent, OperatorMessage, DeliveryEvent, DeliveryChannel, Receipt };
