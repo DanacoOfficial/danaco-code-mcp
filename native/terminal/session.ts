@@ -136,6 +136,8 @@ interface SessionInfo {
   turn: string;
   /** Czas ostatniego zapisu stanu w milisekundach epoki albo `null`, gdy stan nie został zapisany. */
   savedAt: number | null;
+  /** Czy polecenie sesji trwa albo czeka w kolejce w tym procesie. */
+  busy: boolean;
 }
 
 /** Wykaz sesji terminala w katalogu sesji narzędzi (dla polecenia `sessions` narzędzia Work i dla Operatora). */
@@ -149,9 +151,24 @@ function listSessions(session: SessionAccess): SessionInfo[] {
     const directory = join(root, entry);
     const dialect = match[1] as Dialect;
     const state = join(directory, dialect === "bash" ? "state" : "state.clixml");
-    found.push({ dialect, name: match[2] ?? "", cwd: readText(join(directory, "cwd")), turn: readText(join(directory, "turn")), savedAt: existsSync(state) ? statSync(state).mtimeMs : null });
+    found.push({ dialect, name: match[2] ?? "", cwd: readText(join(directory, "cwd")), turn: readText(join(directory, "turn")), savedAt: existsSync(state) ? statSync(state).mtimeMs : null, busy: queues.has(directory) });
   }
   return found;
+}
+
+/** Wpis wykazu sesji w układzie interfejsu `terminal` oczekiwanego przez narzędzie Work. */
+interface SessionEntry {
+  name: string;
+  pid: number | null;
+  cwd: string;
+  busy: boolean;
+  work_id: string | null;
+}
+
+/** Interfejs `terminal` dla `context.service`: wykaz sesji; sesja PowerShell ma nazwę z przedrostkiem `powershell:`. */
+function sessionsService(session: SessionAccess): { sessions(): SessionEntry[] } {
+  const entry = (item: SessionInfo): SessionEntry => ({ name: item.dialect === "bash" ? item.name : "powershell:" + item.name, pid: null, cwd: item.cwd, busy: item.busy, work_id: item.turn === "" ? null : item.turn });
+  return { sessions: () => listSessions(session).map(entry) };
 }
 
 interface Turn {
@@ -197,5 +214,5 @@ async function takeTurn(key: string, id: string, clock: Clock, signal: AbortSign
   return { overtook: outcome === "late" ? previous.id : null, latest, release };
 }
 
-export { BASH_DRIVER, POWERSHELL_DRIVER, META_MARK, DEFAULT_SESSION, SESSION_NAME_PATTERN, PROGRAM_AREA, parseMeta, stateDirectory, sessionCwd, listSessions, takeTurn };
-export type { Dialect, SessionMeta, SessionInfo, Turn };
+export { BASH_DRIVER, POWERSHELL_DRIVER, META_MARK, DEFAULT_SESSION, SESSION_NAME_PATTERN, PROGRAM_AREA, parseMeta, stateDirectory, sessionCwd, listSessions, sessionsService, takeTurn };
+export type { Dialect, SessionMeta, SessionInfo, SessionEntry, Turn };
