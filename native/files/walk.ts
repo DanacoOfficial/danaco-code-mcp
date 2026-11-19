@@ -33,6 +33,17 @@ interface ListOptions {
   maxEntries: number;
 }
 
+/** Katalog oczekujący na przejście: ścieżka względna i głębokość. */
+interface Level {
+  rel: string;
+  depth: number;
+}
+
+interface ExcludeRule {
+  negate: boolean;
+  matches: (rel: string) => boolean;
+}
+
 interface Listing {
   candidates: Candidate[];
   scanned: number;
@@ -67,17 +78,28 @@ function hasHiddenSegment(pattern: string): boolean {
 }
 
 /** Buduje test wykluczeń w składni zbliżonej do gitignore: nazwa bez ukośnika dotyczy dowolnego członu ścieżki. */
-function excludeTest(patterns: readonly string[]): (rel: string) => boolean {
-  const names: Bun.Glob[] = [];
-  const paths: Bun.Glob[] = [];
-  for (const raw of patterns) {
-    const pattern = raw.replace(/^\//, "").replace(/\/$/, "");
-    if (pattern === "") continue;
-    if (pattern.includes("/")) paths.push(new Bun.Glob(pattern), new Bun.Glob(pattern + "/**"));
-    else names.push(new Bun.Glob(pattern));
+/** Reguła wykluczenia w składni gitignore: wzorzec ze znakiem `/` dotyczy ścieżki, bez niego nazwy dowolnego członu; `!` przywraca wpis. */
+function excludeRule(raw: string): ExcludeRule | null {
+  const negate = raw.startsWith("!");
+  const pattern = (negate ? raw.slice(1) : raw).replace(/^\//, "").replace(/\/$/, "");
+  if (pattern === "") return null;
+  if (pattern.includes("/")) {
+    const globs = [new Bun.Glob(pattern), new Bun.Glob(pattern + "/**")];
+    return { negate, matches: (rel) => globs.some((glob) => glob.match(rel)) };
   }
-  if (names.length === 0 && paths.length === 0) return () => false;
-  return (rel) => paths.some((glob) => glob.match(rel)) || rel.split("/").some((part) => names.some((glob) => glob.match(part)));
+  const glob = new Bun.Glob(pattern);
+  return { negate, matches: (rel) => rel.split("/").some((part) => glob.match(part)) };
+}
+
+/** Test wykluczenia: rozstrzyga ostatnia pasująca reguła, jak w gitignore; wpis wewnątrz wykluczonego katalogu nie jest przywracany. */
+function excludeTest(patterns: readonly string[]): (rel: string) => boolean {
+  const rules = patterns.map(excludeRule).filter((rule): rule is ExcludeRule => rule !== null);
+  if (rules.length === 0) return () => false;
+  return (rel) => {
+    let excluded = false;
+    for (const rule of rules) if (rule.matches(rel)) excluded = !rule.negate;
+    return excluded;
+  };
 }
 
 function blockedNames(presets: readonly string[]): Set<string> {
@@ -105,25 +127,15 @@ function pause(): Promise<void> {
 /** Przechodzi drzewo katalogów bez wchodzenia w dowiązania; kończy po limicie wpisów Operatora albo sygnale zatrzymania. */
 async function listTree(context: ToolContext, options: ListOptions): Promise<Listing> {
   const candidates: Candidate[] = [];
-  const stack: Array<{ rel: string; depth: number }> = [{ rel: "", depth: 0 }];
-  let scanned = 0;
+  const stack: Level[] = [{ rel: "", depth: 0 }];
+  const budget = options.maxEntries;
   let truncated = false;
   let nextPause = YIELD_EVERY;
   let nextProgress = PROGRESS_EVERY;
   while (stack.length > 0 && !truncated) {
-    const directory = stack.pop() as { rel: string; depth: number };
-    for (const entry of readDirectory(join(options.root, directory.rel))) {
-      const type = typeOf(entry);
-      const rel = directory.rel === "" ? entry.name : directory.rel + "/" + entry.name;
-      if (type === null || (!options.includeHidden && entry.name.startsWith(".")) || (type === "d" && options.blockedNames.has(entry.name)) || options.excluded(rel)) continue;
-      scanned += 1;
-      candidates.push({ rel, type });
-      if (type === "d" && (options.maxDepth === 0 || directory.depth < options.maxDepth)) stack.push({ rel, depth: directory.depth + 1 });
-      if (scanned >= options.maxEntries) {
-        truncated = true;
-        break;
-      }
-    }
+    const directory = stack.pop() as Level;
+    truncated = collectLevel(directory, options, candidates, stack, budget);
+    const scanned = candidates.length;
     if (scanned >= nextProgress) {
       nextProgress = scanned + PROGRESS_EVERY;
       context.emit("przejrzano wpisów: " + String(scanned));
@@ -133,7 +145,28 @@ async function listTree(context: ToolContext, options: ListOptions): Promise<Lis
     await pause();
     if (context.signal.aborted) truncated = true;
   }
-  return { candidates, scanned, truncated, source: "walk" };
+  return { candidates, scanned: candidates.length, truncated, source: "walk" };
+}
+
+/** Typ wpisu przyjętego do wykazu albo `null` dla wpisu ukrytego, zablokowanego zestawem, wykluczonego wzorcem i nieobsługiwanego. */
+function acceptedType(entry: Dirent, rel: string, options: ListOptions): EntryType | null {
+  const type = typeOf(entry);
+  if (type === null || (!options.includeHidden && entry.name.startsWith("."))) return null;
+  if ((type === "d" && options.blockedNames.has(entry.name)) || options.excluded(rel)) return null;
+  return type;
+}
+
+/** Dopisuje wpisy jednego katalogu i podkatalogi do dalszego przejścia; zwraca prawdę po osiągnięciu limitu wpisów. */
+function collectLevel(directory: Level, options: ListOptions, candidates: Candidate[], stack: Level[], budget: number): boolean {
+  for (const entry of readDirectory(join(options.root, directory.rel))) {
+    const rel = directory.rel === "" ? entry.name : directory.rel + "/" + entry.name;
+    const type = acceptedType(entry, rel, options);
+    if (type === null) continue;
+    candidates.push({ rel, type });
+    if (type === "d" && (options.maxDepth === 0 || directory.depth < options.maxDepth)) stack.push({ rel, depth: directory.depth + 1 });
+    if (candidates.length >= budget) return true;
+  }
+  return false;
 }
 
 /** Katalog główny repozytorium git obejmującego ścieżkę albo `null`. */

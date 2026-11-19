@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Narzędzie `Delete` (`native/files/delete`)
 
 ## Cel
@@ -76,7 +75,7 @@ Gdy odwołania istnieją, podgląd i wynik `apply` zaczynają się blokiem `!!! 
 | `DANACO_TOOLS_FILES_DELETE_MAX_BYTES` | najwyższy łączny rozmiar planu w bajtach | 1073741824 |
 | `DANACO_TOOLS_FILES_DELETE_ROOTS` | katalogi, w których usuwanie jest dozwolone (rozdzielone dwukropkiem) | bez ograniczenia |
 | `DANACO_TOOLS_FILES_DELETE_REFERENCES` | `0` wyłącza kontrolę odwołań | włączona |
-| `DANACO_TOOLS_FILES_DELETE_REFERENCE_TARGETS` | liczba pozycji planu objętych kontrolą odwołań | 20 |
+| `DANACO_TOOLS_FILES_DELETE_REFERENCE_TARGETS` | liczba pozycji objętych kontrolą odwołań: pozycje planu, a po nich pliki modułów z wnętrza usuwanych katalogów | 20 |
 
 Agent nie ma parametru, który znosi te ustawienia.
 
@@ -127,3 +126,9 @@ Przywrócenie: Delete action=restore operation_id=op-9
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/delete/targets.ts` | wyznaczanie pozycji, odmowy, pomiar, limity Operatora |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/delete/references.ts` | kontrola pozostawionych odwołań i grupy alarmu |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/delete/tests/delete.test.ts` | testy (`cd /danaco-nexus/danaco-projects/danaco-code-mcp/native && bun test files/delete`) |
+
+## Zmiany po przeglądzie
+
+- Usuwany katalog jest sprawdzany razem z plikami modułów w jego wnętrzu (najwyżej 5000 przejrzanych wpisów, bez `node_modules`, `.git`, `.venv`, `__pycache__`, `dist`, `build`, `target`): import pliku z wnętrza katalogu w pliku, który zostaje, trafia do alarmu, podglądu i wyniku. Pozycje ponad limit `REFERENCE_TARGETS` podaje wiersz „Kontrola kompletności nie objęła N pozycji (limit Operatora)”.
+- Zbieżność samej nazwy pliku z nazwą usuwanego katalogu (plik `lib.ts` obok katalogu `lib`) nie jest odwołaniem; dla usuwanego pliku zbieżność nazwy pozostaje odwołaniem (na przykład test modułu).
+- Scenariusze psucia treści pobocznej: `tests/sidecontent.test.ts` (katalog z odwołaniem do wnętrza, wzorzec nazw i sąsiedzi o podobnych nazwach, plik dopisany po podglądzie, przywrócenie wybranej pozycji bez naruszenia plików zmienionych później).
