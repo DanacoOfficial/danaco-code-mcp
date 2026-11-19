@@ -6,7 +6,6 @@ import { afterEach, expect, test } from "bun:test";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { systemClock } from "../../core/index.ts";
-import { startCron, stopCron } from "../index.ts";
 import { cronHarness } from "./helpers.ts";
 import type { CronHarness } from "./helpers.ts";
 
@@ -44,8 +43,9 @@ test("szczegóły zadania: wiersz stanu, akcja i ostatnie uruchomienia z plikiem
   await cron.call("CronCreate", { schedule: "every 1m", command: "echo a", confirm_command: true, max_runs: 9, overlap: "queue", deliver: "none" });
   for (let round = 1; round <= 6; round += 1) {
     cron.clock.advance(60_000);
-    await cron.delivered("cron-1 #" + round + " ");
+    expect(await cron.outcomes("cron-1 #" + round + " ")).toHaveLength(1);
   }
+  expect(cron.harness.channel.of("result").filter((event) => event.text.startsWith("cron-1 #"))).toHaveLength(0);
   const details = await cron.call("CronList", { id: "cron-1", max_chars: 4000 });
   const lines = details.text.split("\n");
   expect(lines[0]).toBe("cron-1 active every 1m następne 08:07 ostatnie 0 (6×)");
@@ -79,6 +79,9 @@ test("usunięcie jednego zadania jest natychmiastowe, a Undo przywraca definicj�
   cron.clock.advance(600_000);
   expect(cron.harness.channel.of("result").filter((event) => event.text.startsWith("cron-1: "))).toHaveLength(0);
   expect((await cron.call("Undo")).isError).toBe(false);
+  expect((await cron.call("CronList", { verbosity: "quiet" })).text).toBe("cron-1 active");
+  cron.clock.advance(0);
+  expect((await cron.delivered("cron-1: ")).text).toBe("cron-1: wraca");
   expect((await cron.call("CronList")).text).toStartWith("cron-1 active every 10m następne 08:20");
   cron.clock.advance(600_000);
   expect((await cron.delivered("cron-1: ")).text).toBe("cron-1: wraca");
@@ -145,6 +148,9 @@ test("overlap=skip pomija termin w czasie trwania poprzedniego uruchomienia", as
   const work = await untilRunning(cron, "cron-1");
   expect((await cron.call("CronCreate", { action: "run", id: "cron-1" })).text).toStartWith("ERR busy");
   cron.clock.advance(30_000);
+  const skipped = await cron.finished(cron.lastTick("cron-1"));
+  expect(skipped.text).toBe("cron-1 pominięte: poprzednie uruchomienie trwa (" + work + ")");
+  expect(skipped.record.delivered).toBe(false);
   expect((await cron.call("CronList")).text).toBe("cron-1 active every 30s następne 08:01:30 (1×) pominięte 1 trwa " + work);
   gate.release();
   expect((await cron.delivered("cron-1 #1 ")).text).toEndWith("\nzwolniono");
@@ -157,8 +163,10 @@ test("overlap=queue uruchamia jedno odłożone wykonanie zaraz po zakończeniu p
   cron.clock.advance(30_000);
   await untilRunning(cron, "cron-1");
   cron.clock.advance(60_000);
+  await cron.finished(cron.lastTick("cron-1"));
   gate.release();
   await cron.delivered("cron-1 #1 ");
+  cron.clock.advance(0);
   await untilRunning(cron, "cron-1");
   gate.release();
   expect((await cron.delivered("cron-1 #2 ")).text).toContain("zwolniono");
@@ -181,12 +189,31 @@ test("terminy spóźnione ponad próg nie są nadrabiane, a harmonogram wznawia 
   const cron = open();
   await cron.call("CronCreate", { schedule: "every 10m", message: "wznowione" });
   await cron.call("CronCreate", { at: "5m", message: "przepadło" });
-  stopCron();
-  cron.clock.advance(3_600_000);
-  startCron({ sessionDir: cron.harness.sessionDir, clock: cron.clock, env: cron.harness.env, host: cron.host });
+  await cron.reopen(3_600_000);
+  cron.clock.advance(0);
+  expect((await cron.outcomes("cron-")).map((outcome) => outcome.text).filter((text) => text.includes("pominięte"))).toEqual(["cron-1 pominięte: termin spóźniony ponad 120 s", "cron-2 pominięte: termin spóźniony ponad 120 s"]);
   expect((await cron.call("CronList")).text).toBe("cron-1 active every 10m następne 09:10 pominięte 1\ncron-2 expired jednorazowo 08:05 pominięte 1");
   cron.clock.advance(600_000);
   expect((await cron.delivered("cron-1: ")).text).toBe("cron-1: wznowione");
+});
+
+test("termin nieprzyjęty przez pełną kolejkę jest widoczny w szczegółach i ponawiany w granicy spóźnienia", async () => {
+  const cron = open({ env: { DANACO_TOOLS_CORE_WORK_POOL_LIMIT_CRON: "1", DANACO_TOOLS_CORE_WORK_QUEUE_MAX: "1" } });
+  const gate = blocker(cron);
+  await cron.call("CronCreate", { schedule: "every 1h", command: gate.command, confirm_command: true });
+  await cron.call("CronCreate", { schedule: "every 1m", message: "po kolejce" });
+  const running = cron.harness.executor.submit("CronCreate", { action: "run", id: "cron-1" });
+  const waiting = cron.harness.executor.submit("CronCreate", { action: "run", id: "cron-2" });
+  expect([running.state, waiting.state]).toEqual(["running", "queued"]);
+  cron.clock.advance(60_000);
+  const details = await cron.call("CronList", { id: "cron-2" });
+  expect(details.text).toContain("  ostatni termin nieprzyjęty: ERR queue_full");
+  gate.release();
+  await cron.delivered("cron-1 ręcznie ");
+  expect((await cron.delivered("cron-2: ")).text).toBe("cron-2: po kolejce");
+  cron.clock.advance(60_000);
+  expect((await cron.delivered("cron-2: ")).text).toBe("cron-2: po kolejce");
+  expect((await cron.call("CronList", { state: "active", fields: ["id", "run_count", "skipped"] })).text).toBe("id=cron-1 run_count=0 skipped=0\nid=cron-2 run_count=1 skipped=0");
 });
 
 test("limit czasu kończy uruchomienie stanem TIMEOUT", async () => {
