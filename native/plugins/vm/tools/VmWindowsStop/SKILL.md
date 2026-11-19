@@ -92,7 +92,7 @@ ERR plan_stale: Plan plan-1 jest nieaktualny: pliki maszyny zmieniły się po po
 ## Pułapki i typowe błędy
 
 - `ERR plan_stale: Plan plan-N jest nieaktualny: pliki maszyny zmieniły się po podglądzie.` — wykonaj podgląd ponownie i użyj nowego `plan_id`.
-- `ERR plan_used: Plan plan-N został już wykonany.` — plan zużywa także wykonanie przerwane błędem pobrania albo brakiem `target_dir`; potrzebny jest nowy podgląd.
+- `ERR plan_used: Plan plan-N został już wykonany.` — plan jest jednorazowy. Błąd pobrania `get_paths` albo brak `target_dir` (`ERR invalid_argument: Pole get_paths wymaga pola target_dir.`) nie zużywa planu: popraw wywołanie i powtórz je z tym samym `plan_id`.
 - `ERR plan_mismatch: Plan plan-N dotyczy sesji windows/…` — podaj to samo `vm_session` co w podglądzie.
 - `ERR plan_not_found: Brak planu plan-N.` — identyfikator spoza tej sesji.
 - `ERR invalid_argument: Pole get_paths działa razem z plan_id.` — najpierw podgląd.

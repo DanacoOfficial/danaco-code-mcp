@@ -76,7 +76,7 @@ Limit znaków równy 0: do kontekstu trafia sam wiersz ze ścieżką pliku pełn
 ## Pułapki i typowe błędy
 
 - `ERR invalid_argument: query: co najmniej 2 zn.` — zapytanie jednoznakowe; odrzucenie wraca od razu w potwierdzeniu, bez `work-N`.
-- `ERR not_found: Podkategoria „…” nie istnieje w kategorii …. Dostępne: .` — ta kategoria nie ma podkategorii, lista „Dostępne” jest pusta; pomiń `subcategory`.
+- `ERR not_found: Podkategoria „…” nie istnieje w kategorii …. Kategoria … nie ma podkategorii; wywołaj bez pola subcategory.` — ta kategoria nie ma podziału; pomiń `subcategory`.
 - `ERR not_found: Kategoria „…” nie istnieje.` — przydział profilu nie zawiera żadnego programu tej kategorii; dostępne kategorie podaje `ProgramsCatalog`.
 - `query` podane razem z `subcategory` przeszukuje całą kategorię; `subcategory` jest pomijane.
 - Brak trafień nie jest błędem: wynik to `Brak wyników: „…” w kategorii ….`; wtedy szukaj w całym katalogu narzędziem `SearchPrograms`.

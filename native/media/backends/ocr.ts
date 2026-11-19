@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import { dirname } from "node:path";
+import { ToolError } from "../../core/index.ts";
 import type { AssetStore } from "../assets.ts";
 import { unavailable } from "../assets.ts";
 import type { OcrBackend, OcrLayout, OcrLine, OcrPage, OcrRequest } from "./types.ts";
@@ -65,7 +66,7 @@ class TesseractOcr implements OcrBackend {
   private async worker(languages: string[]): Promise<TesseractWorker> {
     const known = this.languages();
     const missing = languages.filter((language) => !known.includes(language));
-    if (missing.length > 0) throw unavailable("rozpoznawania tekstu", "brak danych języka " + missing.join(", ") + "; dostępne: " + known.join(", "));
+    if (missing.length > 0) throw new ToolError("invalid_argument", "Rozpoznawanie tekstu: brak danych języka " + missing.join(", ") + "; dostępne: " + known.join(", ") + ".");
     const key = languages.join("+");
     let pending = this.workers.get(key);
     if (pending === undefined) {

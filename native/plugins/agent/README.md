@@ -10,6 +10,30 @@ Agenci w tle jako osobne procesy Code CLI: uruchomienie, wiadomości, zatrzymani
 | **Programy** | `agents` |
 | **Licencja** | `LICENSE` |
 
+## Dobór narzędzia
+
+| Zadanie | Narzędzie |
+|---|---|
+| samodzielna praca jednego agenta opisana w całości w zadaniu | AgentStart |
+| kilku agentów zależnych od siebie: wachlarz, potok kroków albo panel sędziów ze wspólnym budżetem | AgentWorkflow |
+| błąd o nieznanej przyczynie wymagający odczytu całego zakresu kodu | AgentDebug |
+| odpowiedź na pytanie agenta, korekta zadania albo kolejny etap tej samej pracy | AgentSend |
+| ponowny odczyt wyniku, wybranej części raportu albo ostatnich kroków jednego agenta | AgentResult |
+| wykaz agentów sesji z numerami, stanem, kosztem i pozostałym budżetem | AgentList |
+| dalsza praca dopiero po zakończeniu wszystkich, dowolnego albo N z M agentów | AgentWait |
+| wynik agenta jako obiekt JSON sprawdzany względem schematu | AgentHandback |
+| niezależny przegląd zmiany panelem agentów tylko do odczytu | AgentReview |
+| przeniesienie zmian z worktree agenta do drzewa głównego | AgentMerge |
+| przerwanie pracy jednego, kilku albo wszystkich agentów | AgentStop |
+
+## Zasady wspólne
+
+1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
+2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
+3. Agent nie widzi rozmowy: zadanie musi zawierać cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik.
+4. Wynik tury agenta przychodzi sam; AgentResult i AgentList nie służą do odpytywania w pętli.
+5. Zmiany agenta w osobnym worktree trafiają do drzewa głównego dopiero przez AgentMerge (podgląd z planem, potem wykonanie cofane przez Undo).
+
 ## Narzędzia
 
 | Narzędzie | Program | Polecenia | Opis krótki |
@@ -59,6 +83,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_AGENTS_MESSAGE_MAX_CHARS` | 50000 | granice długości zadania i wiadomości | `agents/README.md` |
 | `DANACO_TOOLS_AGENTS_MODELS` | brak | dozwolone modele, model i typ domyślny | `agents/README.md` |
 | `DANACO_TOOLS_AGENTS_NOTIFY` | finish | wartość domyślna parametru `notify`: `finish`, `error` albo `none` | `agents/README.md` |
+| `DANACO_TOOLS_AGENTS_NUMBER` | brak | numer bieżącego agenta w tle; ustawia `AgentStart` w procesie agenta | `agents/review/PROGRAM.md` |
 | `DANACO_TOOLS_AGENTS_PASS_ENV` | brak | nazwy zmiennych przekazywanych procesowi agenta mimo filtra poświadczeń rdzenia | `agents/README.md` |
 | `DANACO_TOOLS_AGENTS_REVIEW_BUDGET_USD` | 0 (bez limitu) | budżet przeglądu dzielony równo między recenzentów; `budget_usd` nie przekroczy udziału | `agents/review/README.md` |
 | `DANACO_TOOLS_AGENTS_REVIEW_MAX_DIFF_CHARS` | 2000000 | najwyższy rozmiar materiału przeglądu | `agents/review/README.md` |

@@ -73,7 +73,7 @@ function resolveAgents(runtime: AgentsRuntime, input: Record<string, unknown>): 
   if (Array.isArray(input["numbers"])) for (const item of input["numbers"]) numbers.add(Number(item));
   if (typeof input["work_id"] === "string") numbers.add(recordByWork(runtime, input["work_id"]).number);
   if (input["all"] === true) for (const record of runtime.store.all()) if (record.state === "working") numbers.add(record.number);
-  if (numbers.size === 0 && input["all"] !== true) throw new ToolError("invalid_argument", "Brak wskazania agenta.", "Podaj number, numbers albo work_id.");
+  if (numbers.size === 0 && input["all"] !== true) throw new ToolError("invalid_argument", "Brak wskazania agenta.", "Podaj number, numbers albo work_id; AgentStop przyjmuje także all.");
   return [...numbers].sort((left, right) => left - right).map((number) => runtime.store.load(number));
 }
 

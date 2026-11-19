@@ -65,7 +65,7 @@ function parseRows(ranges: string): number[] {
 
 function parseHunkId(id: string): Wanted {
   const match = HUNK_ID.exec(id);
-  if (match === null) throw new ToolError("invalid_argument", "Niepoprawny identyfikator fragmentu: " + id + ".", "Postać: plik#numer albo plik#numer@3-5; wykaz: GitStage action=list.");
+  if (match === null) throw new ToolError("invalid_argument", "Niepoprawny identyfikator fragmentu: " + id + ".", "Postać: plik#numer, plik#numer:odcisk (odcisk dokładnie z wykazu) albo plik#numer@3-5; wykaz: GitStage action=list.");
   return { path: match[1] ?? "", number: Number(match[2]), hash: match[3] ?? "", rows: match[4] === undefined ? null : parseRows(match[4]) };
 }
 

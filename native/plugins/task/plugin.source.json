@@ -1,5 +1,41 @@
 {
   "title": "Zadania sesji",
   "description": "Lista zadań sesji jako plan pracy widoczny dla Operatora: zadania z priorytetem, zależnościami, kryterium ukończenia, zakresem zapisu i budżetem, w jednym pliku stanu katalogu sesji z tablicą i koszem. Zadania tworzy TaskCreate, przegląd i wybór następnego daje TaskList, kartę z historią TaskGet, zmianę, usunięcie w dwóch krokach i przywrócenie TaskUpdate, a przekazanie gotowych zadań agentom w tle TaskDispatch.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "rozpisanie planu: nowe zadanie albo wsad zadań z zależnościami",
+      "tool": "TaskCreate"
+    },
+    {
+      "task": "przegląd listy i wybór następnego zadania",
+      "tool": "TaskList"
+    },
+    {
+      "task": "karta wskazanego zadania z historią i dowodami",
+      "tool": "TaskGet"
+    },
+    {
+      "task": "zmiana statusu, pól i zależności, usunięcie i przywrócenie zadania",
+      "tool": "TaskUpdate"
+    },
+    {
+      "task": "przekazanie gotowych zadań agentom w tle",
+      "tool": "TaskDispatch"
+    },
+    {
+      "task": "procesy działające w tle",
+      "tool": "Work"
+    },
+    {
+      "task": "czynność o wyznaczonej porze",
+      "tool": "CronCreate"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "Lista zadań jest planem widocznym dla Operatora; status zmienia się przy rozpoczęciu i zakończeniu każdego etapu.",
+    "Usunięcie zadań przebiega w dwóch krokach z alarmem o zadaniach tracących zależność; usunięte zadania leżą w koszu sesji."
+  ]
 }

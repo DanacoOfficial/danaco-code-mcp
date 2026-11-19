@@ -77,7 +77,7 @@ Kategoria nie ma podkategorii, więc każdy klucz podkategorii kończy się bł�
 ```
 
 ```text
-ERR not_found: Podkategoria „mobile-android” nie istnieje w kategorii mobile. Dostępne: .
+ERR not_found: Podkategoria „mobile-android” nie istnieje w kategorii mobile. Kategoria mobile nie ma podkategorii; wywołaj bez pola subcategory.
 ```
 
 ## Zasady działania
@@ -92,7 +92,7 @@ ERR not_found: Podkategoria „mobile-android” nie istnieje w kategorii mobile
 ## Pułapki i typowe błędy
 
 - `ERR invalid_argument: query: co najmniej 2 zn.` — zapytanie jednoznakowe; odrzucenie wraca od razu w potwierdzeniu, bez `work-N`.
-- `ERR not_found: Podkategoria „…” nie istnieje w kategorii mobile. Dostępne: .` — ta kategoria nie ma podkategorii, lista „Dostępne” jest pusta; pomiń `subcategory`.
+- `ERR not_found: Podkategoria „…” nie istnieje w kategorii mobile. Kategoria mobile nie ma podkategorii; wywołaj bez pola subcategory.` — ta kategoria nie ma podziału; pomiń `subcategory`.
 - `ERR not_found: Kategoria „mobile” nie istnieje.` — przydział profilu nie zawiera żadnego programu tej kategorii; dostępne kategorie podaje `ProgramsCatalog`.
 - `query` podane razem z `subcategory` przeszukuje całą kategorię; `subcategory` jest pomijane.
 - Brak trafień nie jest błędem: wynik to `Brak wyników: „…” w kategorii mobile.`; wtedy szukaj w całym katalogu narzędziem `SearchPrograms`.

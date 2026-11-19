@@ -172,7 +172,7 @@ Opis: kanał modelu sesji nie jest podłączony
 - `ERR no_audio` i `ERR no_video` — plik bez ścieżki dźwiękowej albo bez obrazu; nagranie dźwiękowe czyta `audio`, nie `video`.
 - `ERR too_long: Zakres ma … s; limit to 14400 s.` — zawęź zakres parametrami `start_s` i `end_s`.
 - `ERR too_large`, `ERR not_found`, `ERR protected_path` — plik ponad limit, brak pliku, ścieżka chroniona.
-- `ERR backend_unavailable: … brak danych języka deu; dostępne: pol, eng.` — język spoza danych; ten sam kod oznacza brak zasobów modeli, które przygotowuje Operator.
+- `ERR invalid_argument: Rozpoznawanie tekstu: brak danych języka deu; dostępne: pol, eng.` — język spoza danych. Kod `backend_unavailable` oznacza brak zasobów modeli, które przygotowuje Operator.
 - `Opis: kanał modelu sesji nie jest podłączony` nie jest błędem: wynik zawiera wtedy wymiary i tekst, bez opisu.
 - Niska pewność w wierszu podsumowania oznacza tekst niepewny: nie cytuj liczb i nazw bez zastrzeżenia.
 - Język transkrypcji jest rozpoznawany po słowach (`pl`, `en`, `de`, `fr`, `es`, `it`, `cs`); krótkie nagranie daje „język nierozpoznany”.

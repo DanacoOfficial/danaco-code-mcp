@@ -8,7 +8,7 @@ Katalog: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm`. Eksport: `to
 
 `VmCatalog` oraz `Vm<Pula><Operacja>` dla pul `Linux`, `Windows`, `Android`, `DesignStudio`.
 
-| Operacja | Pule | Parametry (poza `vm_session` i `max_chars`) | Wynik |
+| Operacja | Pule | Parametry (poza `max_chars` i `vm_session`; `VmCatalog` i `Info` nie mają `vm_session`) | Wynik |
 |---|---|---|---|
 | `VmCatalog` | — | `pool`, `pools`, `include_skill` (true), `section`, `occupancy` (false) | wiersz na pulę: system, liczba gniazd, znacznik odczytu skilla; z `occupancy=true` wolne gniazda i kolejka; z `pool` skrót opisu i ścieżka pliku z pełnym opisem i skillem |
 | `Info` | wszystkie | `include_skill` (true), `section` | skrót opisu puli; skill w pliku sesji; odczyt zapisany w stanie sesji |

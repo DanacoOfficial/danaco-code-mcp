@@ -79,7 +79,7 @@ function environment(input: Input, settings: TerminalSettings): Record<string, s
   if (raw === undefined || raw === null) return {};
   const result: Record<string, string> = {};
   for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
-    if (!settings.envAllowed.includes(name)) throw invalid("env: zmienna " + name + " nie jest na liście dozwolonych (" + settings.envAllowed.join(", ") + ").", "Ustaw ją w poleceniu: " + name + "=wartość polecenie.");
+    if (!settings.envAllowed.includes(name)) throw invalid("env: zmienna " + name + " nie jest na liście dozwolonych (" + settings.envAllowed.join(", ") + ").", "Ustaw ją w poleceniu: w bash " + name + "=wartość polecenie, w PowerShell $env:" + name + " = 'wartość'.");
     if (typeof value !== "string") throw invalid("env: wartość zmiennej " + name + " musi być napisem.");
     result[name] = value;
   }
@@ -187,7 +187,7 @@ function commonProperties(dialect: Dialect): Record<string, JsonSchemaProperty> 
     timeout: { type: "integer", minimum: 1, maximum: 86_400_000, description: "Limit czasu polecenia w milisekundach (równoważnik timeout_s). Domyślnie limit Operatora, a bez niego 3 600 000." },
     session_name: { type: "string", pattern: SESSION_NAME_PATTERN, description: "Nazwa sesji terminala; inna nazwa daje niezależny stan (katalog, zmienne, funkcje). Domyślnie main." },
     restart: { type: "boolean", description: "Czyści stan sesji terminala przed poleceniem. Domyślnie false." },
-    stdin: { type: "string", maxLength: STDIN_CHARS_MAX, description: "Tekst przekazany poleceniu na standardowe wejście, do 1000000 znaków. Domyślnie brak (wejście zamknięte)." },
+    stdin: { type: "string", maxLength: STDIN_CHARS_MAX, description: "Tekst przekazany poleceniu na standardowe wejście, do 1000000 znaków" + (dialect === "powershell" ? "; treść czytają wyłącznie programy zewnętrzne uruchomione w poleceniu, a kod PowerShell jej nie widzi (zmienna $input jest pusta), więc wartość dla skryptu podaje się w poleceniu" : "") + ". Domyślnie brak (wejście zamknięte)." },
     env: { type: "object", description: "Dodatkowe zmienne środowiska {nazwa: wartość} z listy dozwolonej Operatora (DANACO_SESSION, TMPDIR); bez poświadczeń; stan sesji pozostaje bez zmian. Domyślnie brak." },
     max_output_chars: { type: "integer", minimum: 0, description: "Najwyższa liczba znaków wyniku w kontekście (równoważnik max_chars). Domyślnie 1000." },
     tail: { type: "boolean", description: "Zwraca koniec wyjścia; równoważne output=tail, gdy output jest pominięty. Domyślnie false." },

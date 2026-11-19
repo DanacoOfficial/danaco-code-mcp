@@ -68,14 +68,10 @@ gotowa: design-studio/abcd1234 po 1.2 s
 gniazdo 2, sesja już działała — bez ponownego startu z wzorca
 ```
 
-Brak katalogu projektu:
-
-```json
-{"profile": "web"}
-```
+Brak katalogu projektu: wywołanie z samym polem `profile` (wejście `{"profile": "web"}`) jest odrzucane przez schemat, zanim powstanie zadanie w tle:
 
 ```text
-ERR invalid_argument: Start sandboxa studia wymaga pól profile i project.
+ERR invalid_argument: project: wymagane
 ```
 
 ## Zasady działania
@@ -90,7 +86,7 @@ ERR invalid_argument: Start sandboxa studia wymaga pól profile i project.
 ## Pułapki i typowe błędy
 
 - `ERR skill_required: Skill maszyny vm-design-studio nie został odczytany w tej sesji.` — najpierw `VmDesignStudioInfo`.
-- `ERR invalid_argument: Start sandboxa studia wymaga pól profile i project.` — podaj oba pola.
+- `ERR invalid_argument: project: wymagane` albo `profile: wymagane` — schemat wymaga obu pól; podaj profil i katalog projektu.
 - `ERR invalid_argument: Pole ttl_min może wynosić najwyżej 240 (limit Operatora).` — schemat dopuszcza 1440, limit Operatora jest niższy.
 - `ERR invalid_argument: Pole get_on_stop wymaga pól ttl_min i target_dir.` — podaj wszystkie trzy pola.
 - `ERR session_limit: Limit Operatora: najwyżej 4 sesji maszyn naraz; działają: ….` — zatrzymaj zbędną sesję.

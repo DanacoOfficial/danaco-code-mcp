@@ -58,7 +58,7 @@ test("start: profil android, wymagania studia, limity Operatora, wysyłka po sta
   harness = createVmHarness({ env: { DANACO_TOOLS_VM_MAX_SESSIONS: "1", DANACO_TOOLS_VM_MAX_TTL_MIN: "30", DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
   const project = temporaryDirectory("danaco-vm-project-");
   writeTree(project, { "a.txt": "alfa" });
-  expect((await harness.call("VmDesignStudioStart", { profile: "web" })).text).toStartWith("ERR invalid_argument: Start sandboxa studia wymaga");
+  expect((await harness.call("VmDesignStudioStart", { profile: "web" })).text).toBe("ERR invalid_argument: project: wymagane");
   expect((await harness.call("VmAndroidStart", { ttl_min: 31 })).text).toContain("najwyżej 30");
   expect((await harness.call("VmAndroidStart", { get_on_stop: ["a"] })).text).toContain("get_on_stop wymaga");
   const started = await harness.call("VmAndroidStart", { profile: "tablet", ttl_min: 5, upload_dir: project });
@@ -137,8 +137,10 @@ test("stop: plan traci ważność po zmianie plików maszyny, a błąd pobrania 
   harness.client.on("pobierz", { code: 1, stderr: "danaco-vm: brak sesji" });
   const blocked = await harness.call("VmWindowsStop", { plan_id: "plan-2", get_paths: ["a.txt"], target_dir: temporaryDirectory("danaco-vm-target-") });
   expect(second.text).toContain("plan-2");
-  expect(blocked.text).toEndWith("maszyna NIE została zatrzymana");
+  expect(blocked.text).toEndWith("maszyna NIE została zatrzymana; plan plan-2 pozostaje ważny");
   expect(harness.client.of("stop")).toHaveLength(0);
+  expect((await harness.call("VmWindowsStop", { plan_id: "plan-2", get_paths: ["a.txt"] })).text).toStartWith("ERR invalid_argument: Pole get_paths wymaga pola target_dir.");
+  expect((await harness.call("VmWindowsStop", { plan_id: "plan-2", get_paths: ["a.txt"], target_dir: temporaryDirectory("danaco-vm-target-") })).text).not.toContain("plan_used");
   const android = await harness.call("VmAndroidStop");
   expect(android.text).toContain("wykaz plików maszyny niedostępny");
   harness.client.on("stop", { code: 1, stderr: "danaco-vm: nie ma sesji" });

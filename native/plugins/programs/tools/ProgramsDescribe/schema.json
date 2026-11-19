@@ -27,18 +27,18 @@
       "section": {
         "type": "string",
         "maxLength": 120,
-        "description": "Nagłówek sekcji skilla albo etykieta karty (np. Pułapki); wynik zawiera tylko tę sekcję. Domyślnie brak."
+        "description": "Nagłówek sekcji skilla albo etykieta karty (np. Pułapki); wynik zawiera tylko tę sekcję; podane razem z query ma pierwszeństwo, a query jest pomijane. Domyślnie brak."
       },
       "query": {
         "type": "string",
         "minLength": 2,
         "maxLength": 200,
-        "description": "Słowa zadania; wynik zawiera najwyżej trzy najlepiej pasujące sekcje skilla i karty. Domyślnie brak."
+        "description": "Słowa zadania; wynik zawiera najwyżej trzy najlepiej pasujące sekcje skilla i karty; pomijane, gdy podano section. Domyślnie brak."
       },
       "unchanged_since": {
         "type": "string",
         "maxLength": 64,
-        "description": "Etag z poprzedniego odczytu; zgodny daje potwierdzenie bez treści. Domyślnie brak."
+        "description": "Etag z poprzedniego odczytu; zgodny daje potwierdzenie bez treści i także zapisuje kartę jako odczytaną. Domyślnie brak."
       },
       "max_chars": {
         "type": "integer",

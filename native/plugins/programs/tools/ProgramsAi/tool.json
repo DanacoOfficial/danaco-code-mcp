@@ -1,7 +1,7 @@
 {
   "name": "ProgramsAi",
   "plugin": "programs",
-  "short": "Wykaz programów z modelami AI działającymi lokalnie: modele językowe Bielik, PLLuM i llama.cpp, generowanie, edycja i opisywanie obrazów oraz budowa agentów i serwerów MCP. Zwraca podkategorie albo programy z opisem w jednym wierszu. Użyj, gdy potrzebny jest model lokalny albo dane nie mogą opuścić serwera; mowa i muzyka są w ProgramsAudio, a retusz zdjęć w ProgramsImages.",
+  "short": "Wykaz programów z modelami AI działającymi lokalnie: modele językowe Bielik, PLLuM i llama.cpp, generowanie, edycja i opisywanie obrazów oraz budowa agentów i serwerów MCP. Użyj, gdy potrzebny jest model lokalny albo dane nie mogą opuścić serwera; mowa i muzyka są w ProgramsAudio, a retusz zdjęć w ProgramsImages.",
   "program": {
     "key": "programs",
     "directory": "programs"

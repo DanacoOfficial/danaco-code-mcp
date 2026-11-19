@@ -1,5 +1,50 @@
 {
   "title": "Sesja",
   "description": "Stan, raport i nadzór nad sesją: pulpit i raport z pracy, koszt i budżet, kontrola dziennika, ocena planowanego wywołania, załączniki Operatora, przestrzeń robocza wielu repozytoriów, punkty kontrolne plików i ponowne wykonanie tury. Status i Report pokazują stan i podsumowanie; SessionCost, SessionAudit i SessionPolicy odpowiadają na pytania o koszt, odmowy i dopuszczalność wywołania; SessionAttach, SessionWorkspace, SessionCheckpoint i SessionRewind zmieniają stan sesji w dwóch krokach z możliwością cofnięcia, przy czym przyjmowanie załączników, skład przestrzeni roboczej i cofanie tur należą wyłącznie do Operatora.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "pulpit chwili bieżącej: co trwa i co wymaga reakcji",
+      "tool": "Status"
+    },
+    {
+      "task": "raport z wykonanej pracy, wpisy decyzji i problemów, dziennik zdarzeń",
+      "tool": "Report"
+    },
+    {
+      "task": "pliki załączone przez Operatora w oknie rozmowy",
+      "tool": "SessionAttach"
+    },
+    {
+      "task": "punkt kontrolny plików przestrzeni roboczej i powrót do niego",
+      "tool": "SessionCheckpoint"
+    },
+    {
+      "task": "cofnięcie tury rozmowy z przywróceniem plików (wyłącznie Operator)",
+      "tool": "SessionRewind"
+    },
+    {
+      "task": "koszt sesji, tokeny, budżet i limity",
+      "tool": "SessionCost"
+    },
+    {
+      "task": "spójność dziennika audytu, odmowy i anomalie",
+      "tool": "SessionAudit"
+    },
+    {
+      "task": "ocena planowanego wywołania bez jego wykonania",
+      "tool": "SessionPolicy"
+    },
+    {
+      "task": "praca na kilku repozytoriach albo katalogach jednocześnie",
+      "tool": "SessionWorkspace"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "Stan, raporty i punkty kontrolne leżą wyłącznie w katalogu sesji wskazanym zmienną DANACO_SESSION.",
+    "Przywrócenie punktu kontrolnego przebiega w dwóch krokach: podgląd z planem, potem wykonanie.",
+    "Polecenia zmieniające skład przestrzeni roboczej, załączniki i tury rozmowy wymagają roli Operatora."
+  ]
 }

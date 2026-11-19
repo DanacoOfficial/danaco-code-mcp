@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { defineTool } from "../core/index.ts";
+import { defineTool, ToolError } from "../core/index.ts";
 import type { ToolAnnotations, ToolContext, ToolDefinition, ToolResult } from "../core/index.ts";
 import { openAccess, withWarning } from "./access.ts";
 import { readMarks } from "./cards.ts";
@@ -42,6 +42,7 @@ async function listingOptions(context: ToolContext) {
 async function programsCatalog(input: CatalogInput, context: ToolContext): Promise<ToolResult> {
   const { access, options } = await listingOptions(context);
   const category = input.category ?? "";
+  if (category === "" && (input.subcategory ?? "") !== "") throw new ToolError("invalid_argument", "Pole subcategory wymaga pola category.", "Podaj kategorię, do której należy podkategoria; wykaz kategorii zwraca wywołanie bez parametrów.");
   const text = category === "" ? categoriesList(options) : categoryList(options, category, input.subcategory ?? "");
   return { text: withWarning(access, text) };
 }
@@ -59,7 +60,7 @@ const catalogTool = defineTool<CatalogInput>({
     type: "object",
     properties: {
       category: { type: "string", maxLength: 60, description: "Kategoria do otwarcia; bez niej wynikiem jest wykaz kategorii. Domyślnie brak." },
-      subcategory: { type: "string", maxLength: 120, description: "Klucz podkategorii z wykazu kategorii; zwraca jej programy. Domyślnie brak." },
+      subcategory: { type: "string", maxLength: 120, description: "Klucz podkategorii z wykazu kategorii; zwraca jej programy; wymaga pola category, a kategoria bez podziału nie przyjmuje tego pola. Domyślnie brak." },
     },
     additionalProperties: false,
   },
@@ -85,7 +86,7 @@ function categoryTool(category: string, info: CategoryName): ToolDefinition {
       type: "object",
       properties: {
         query: { type: "string", minLength: 2, maxLength: 200, description: "Słowa kluczowe zawężające wykaz do programów tej kategorii. Domyślnie brak." },
-        subcategory: { type: "string", maxLength: 120, description: "Klucz podkategorii z wykazu kategorii; zwraca jej programy. Domyślnie brak; kategoria z podziałem zwraca wtedy wykaz podkategorii." },
+        subcategory: { type: "string", maxLength: 120, description: "Klucz podkategorii z wykazu kategorii; zwraca jej programy; pomijany, gdy podano query, i odrzucany w kategorii bez podziału. Domyślnie brak; kategoria z podziałem zwraca wtedy wykaz podkategorii." },
       },
       additionalProperties: false,
     },

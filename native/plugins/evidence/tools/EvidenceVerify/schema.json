@@ -25,7 +25,7 @@
       "name": {
         "type": "string",
         "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
-        "description": "Nazwa dowodu, do której odwołuje się done_when {evidence}; nowszy dowód tej nazwy zastępuje starszy. Domyślnie identyfikator dowodu."
+        "description": "Zawęża dowody do nazwy nadanej przy zapisie. Domyślnie wszystkie dowody."
       },
       "done_when": {
         "type": [

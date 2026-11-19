@@ -149,16 +149,19 @@ describe("skrypt kontroli", () => {
     output.mockClear();
   });
 
-  test("drzewo poprawne daje kod 0 i wykaz narzędzi", async () => {
+  test("drzewo bez treści pluginów daje kod 1 kontroli zbiorczej, a kontrole nazw i licencji kod 0", async () => {
     const root = tree();
     expect(await main(["all", "--root", root])).toBe(1);
     expect(String(errors.mock.calls[0]?.[0])).toContain("plugins: Read: narzędzie należy do 0 pluginów (brak), wymagany dokładnie jeden");
     generatePlugins(root, (await discoverTools(root)).located);
     errors.mockClear();
-    expect(await main(["all", "--root", root, "--list"])).toBe(0);
-    expect(errors.mock.calls[0]?.[0]).toBe("plugins: braki treści: 6 (wykaz: bun core/scripts/check.ts plugins; tryb ścisły: --strict)");
-    expect(errors.mock.calls[1]?.[0]).toBe("OK (names, headers, licenses, plugins): 2 narzędzi w 1 programach");
+    expect(await main(["all", "--root", root, "--list"])).toBe(1);
+    expect(String(errors.mock.calls[0]?.[0])).toContain("plugins (treść): files/tools/Edit/tool.json: pusty opis krótki (pole short)");
+    expect(String(errors.mock.calls[0]?.[0])).toContain("plugins (treść): files/plugin.source.json: brak tabeli doboru narzędzia (pole selection)");
     expect(output.mock.calls.map((call) => call[0])).toEqual(["files\tRead", "files\tEdit"]);
+    errors.mockClear();
+    expect(await main(["licenses", "--root", root])).toBe(0);
+    expect(errors.mock.calls.at(-1)?.[0]).toBe("OK (licenses): 2 narzędzi w 1 programach");
     expect(await main(["names", "--root", root, "--json"])).toBe(0);
     expect(JSON.parse(String(output.mock.calls.at(-1)?.[0]))).toHaveLength(2);
   });

@@ -1,5 +1,33 @@
 {
   "title": "Zadania terminowe",
   "description": "Harmonogram sesji: polecenia bash i przypomnienia wykonywane według wyrażenia cron, co interwał albo jednorazowo, z wynikiem każdego uruchomienia doręczanym zdarzeniem i terminami trwałymi po wznowieniu sesji. Zadanie tworzy i uruchamia ręcznie CronCreate, wykaz z historią uruchomień podaje CronList, a wstrzymanie, wznowienie i usunięcie do kosza sesji wykonuje CronDelete; zadania nie uruchamiają agentów.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "polecenie albo przypomnienie o wyznaczonej porze, cyklicznie albo jednorazowo",
+      "tool": "CronCreate"
+    },
+    {
+      "task": "wykaz zadań terminowych, następny termin i historia uruchomień",
+      "tool": "CronList"
+    },
+    {
+      "task": "usunięcie, wstrzymanie albo wznowienie zadania terminowego",
+      "tool": "CronDelete"
+    },
+    {
+      "task": "polecenie wykonywane teraz",
+      "tool": "Bash"
+    },
+    {
+      "task": "plan pracy sesji bez terminu wykonania",
+      "tool": "TaskCreate"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "Wynik każdego uruchomienia zadania terminowego przychodzi zdarzeniem; zadania zastępują czekanie i pętle odpytujące.",
+    "Usunięte zadanie trafia do kosza sesji i daje się przywrócić narzędziem Undo."
+  ]
 }

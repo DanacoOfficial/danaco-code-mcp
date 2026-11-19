@@ -26,7 +26,7 @@ const MILESTONES = 4;
 
 type Input = Record<string, unknown>;
 
-const RUN_ID: JsonSchemaProperty = { type: "string", pattern: "^run-[0-9]+$", description: "Identyfikator przebiegu (run-N). Domyślnie najnowszy przebieg sesji." };
+const RUN_ID: JsonSchemaProperty = { type: "string", pattern: "^run-[0-9]+$", description: "Identyfikator przebiegu (run-N); polecenie stop wymaga go zawsze. Domyślnie w poleceniach status, coverage i findings najnowszy przebieg sesji." };
 
 /** Znacznik uruchamiającego: Operator albo agent rozpoznany po numerze ze środowiska. */
 function launcherOf(context: ToolContext): string {

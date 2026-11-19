@@ -254,7 +254,7 @@ plan-1: plików 1, zmian 1 (+0 -6); nic nie zapisano — wykonanie: action=apply
 - `ERR no_match: … Najbliższy fragment w. 7: return sum;` — odczytaj aktualną treść; w `edits` komunikat ma przedrostek `edits[1]:` i żadna pozycja nie jest zapisana.
 - `ERR two_step_required: Usunięcie elementu median wymaga dwóch kroków.` — użyj `plan` ze zmianą w `edits`, potem `apply`.
 - `ERR plan_used`, `ERR plan_stale`, `ERR plan_expired`, `ERR plan_not_found` — wykonaj podgląd ponownie.
-- `ERR invalid_argument: replace_all i occurrence wykluczają się.`; `pole new_string jest wymagane.`; `Plan wymaga zakresu: file_path, files albo glob.` (także gdy `glob` nie obejmuje żadnego pliku).
+- `ERR invalid_argument: replace_all i occurrence wykluczają się.`; `pole new_string jest wymagane.`; `Plan wymaga zakresu: file_path, files albo glob.`; `ERR no_match: Wzorzec glob … nie obejmuje żadnego pliku.`.
 - `ERR count_mismatch: Dopasowań jest 6, oczekiwano 9.`; `ERR element_not_found`; `ERR unsupported_target` (plik bez elementów strukturalnych: użyj `old_string` albo `line_range`).
 - Wstawienie komentarza bezpośrednio przed funkcją zmienia tę funkcję (komentarz przylegający należy do elementu): podaj `target` albo potwierdź element w `intended`.
 - `target` bez `old_string` wstawia `new_string` dosłownie: pierwszy wiersz zagnieżdżonej metody musi mieć własne wcięcie.
