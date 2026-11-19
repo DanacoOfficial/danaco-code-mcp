@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "defaults": { "repeat": 5, "warmup": 1 },
+  "scenarios": [
+    {
+      "id": "read-head",
+      "title": "Read: pierwsze 40 wierszy pliku tekstowego",
+      "mcp": { "tool": "Read", "arguments": { "file_path": "{text}", "limit": 40 } },
+      "native": { "tool": "Read", "arguments": { "file_path": "{text}", "limit": 40 } }
+    },
+    {
+      "id": "read-full",
+      "title": "Read: cały plik 400 wierszy przy domyślnym limicie znaków",
+      "mcp": { "tool": "Read", "arguments": { "file_path": "{text}" } },
+      "native": { "tool": "Read", "arguments": { "file_path": "{text}" } }
+    },
+    {
+      "id": "search-content-files",
+      "title": "SearchContent: pliki z trafieniem w drzewie 200 plików",
+      "mcp": { "tool": "SearchContent", "arguments": { "pattern": "benchNeedle", "path": "{tree}" } },
+      "native": { "tool": "SearchContent", "arguments": { "pattern": "benchNeedle", "path": "{tree}" } }
+    },
+    {
+      "id": "search-content-lines",
+      "title": "SearchContent: wiersze trafień z numerami, 20 pierwszych",
+      "mcp": { "tool": "SearchContent", "arguments": { "pattern": "benchNeedle\\(", "path": "{tree}", "output_mode": "content", "-n": true, "head_limit": 20 } },
+      "native": { "tool": "SearchContent", "arguments": { "pattern": "benchNeedle\\(", "path": "{tree}", "output_mode": "content", "-n": true, "head_limit": 20 } }
+    },
+    {
+      "id": "search-file-glob",
+      "title": "SearchFile: wzorzec glob w drzewie 200 plików, 50 wpisów",
+      "mcp": { "tool": "SearchFile", "arguments": { "pattern": "**/*.ts", "path": "{tree}", "limit": 50 } },
+      "native": { "tool": "SearchFile", "arguments": { "pattern": "**/*.ts", "path": "{tree}", "limit": 50 } }
+    },
+    {
+      "id": "stat-path",
+      "title": "Stat: metadane jednego pliku",
+      "mcp": { "tool": "Stat", "arguments": { "paths": ["{text}"] } },
+      "native": { "tool": "Stat", "arguments": { "paths": ["{text}"] } }
+    },
+    {
+      "id": "bash-echo",
+      "title": "Bash: polecenie milisekundowe",
+      "mcp": { "tool": "Bash", "arguments": { "command": "echo bench" } },
+      "native": { "tool": "Bash", "arguments": { "command": "echo bench" } }
+    },
+    {
+      "id": "bash-output",
+      "title": "Bash: 2000 wierszy wyjścia przy domyślnym limicie znaków",
+      "mcp": { "tool": "Bash", "arguments": { "command": "seq 1 2000" } },
+      "native": { "tool": "Bash", "arguments": { "command": "seq 1 2000" } }
+    },
+    {
+      "id": "bash-background",
+      "title": "Bash: zadanie w tle; MCP wymaga odpytywania Jobs, natywne doręcza wynik samo",
+      "repeat": 3,
+      "mcp": { "tool": "Bash", "arguments": { "command": "i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done; echo done", "background": true } },
+      "native": { "tool": "Bash", "arguments": { "command": "i=0; while [ $i -lt 150000 ]; do i=$((i+1)); done; echo done" } }
+    },
+    {
+      "id": "work-list",
+      "title": "Work (MCP Jobs): wykaz zadań w tle",
+      "mcp": { "tool": "Jobs", "arguments": { "action": "list" } },
+      "native": { "tool": "Work", "arguments": { "action": "list" } }
+    },
+    {
+      "id": "git-status",
+      "title": "GitStatus: repozytorium z plikiem zmienionym i nieśledzonym",
+      "mcp": { "tool": "GitStatus", "arguments": { "repo": "{repo}" } },
+      "native": { "tool": "GitStatus", "arguments": { "repo": "{repo}" } }
+    },
+    {
+      "id": "git-diff",
+      "title": "GitDiff: zmiany robocze względem indeksu",
+      "mcp": { "tool": "GitDiff", "arguments": { "repo": "{repo}" } },
+      "native": { "tool": "GitDiff", "arguments": { "repo": "{repo}" } }
+    },
+    {
+      "id": "git-log",
+      "title": "GitLog: pięć ostatnich rewizji",
+      "mcp": { "tool": "GitLog", "arguments": { "repo": "{repo}", "max_count": 5 } },
+      "native": { "tool": "GitLog", "arguments": { "repo": "{repo}", "max_count": 5 } }
+    }
+  ]
+}
