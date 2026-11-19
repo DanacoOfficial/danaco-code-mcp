@@ -155,3 +155,26 @@ test("literał wyrażenia regularnego z klamrą, cudzysłowem i ukośnikiem w kl
     ["second", 5, 8],
   ]);
 });
+
+test("literał wyrażenia regularnego po warunku instrukcji jest napisem, dzielenie po nawiasie pozostaje kodem", () => {
+  const source = [
+    "function pick(text: string, a: number, b: number): number {",
+    "  if (text) /\\{open/.test(text);",
+    "  while (a > 0) /[}\"]/.exec(text);",
+    "  for (const c of text) /'/.test(c);",
+    "  const ratio = (a + b) / 2 / b;",
+    "  const call = pick(text, a, b) / 3;",
+    "  return ratio + call;",
+    "}",
+    "",
+    "function next(): void {}",
+    "",
+  ].join("\n");
+  const regions = scanRegions(source, "javascript");
+  expect(regionAt(regions, source.indexOf("\\{open") + 2)).toBe("string");
+  expect(regionAt(regions, source.indexOf("[}\"]") + 1)).toBe("string");
+  expect(regionAt(regions, source.indexOf("/'/") + 1)).toBe("string");
+  expect(regionAt(regions, source.indexOf(") / 2") + 2)).toBe("code");
+  expect(regionAt(regions, source.indexOf(") / 3") + 2)).toBe("code");
+  expect(outline("/x/pick.ts", source).map((element) => element.path + " " + String(element.line) + "-" + String(element.endLine))).toEqual(["pick 1-8", "next 10-10"]);
+});

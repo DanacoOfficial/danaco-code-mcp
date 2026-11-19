@@ -18,6 +18,8 @@ interface FileEdit {
   content: string | null;
   /** Elementy wskazane przez agenta jako cel zmiany w tym pliku. */
   target?: readonly string[] | null;
+  /** Prawa nowego pliku (np. `0o755`); plik istniejący zachowuje własne prawa. */
+  mode?: number;
 }
 
 interface ChangeRequest {
@@ -149,7 +151,7 @@ async function writeVerified(changes: ChangeStore, request: ChangeRequest, prepa
   const transaction = changes.begin(request.tool === undefined ? { summary: request.summary } : { summary: request.summary, tool: request.tool });
   for (const item of prepared) {
     if (item.edit.content === null) transaction.remove(item.edit.path);
-    else transaction.write(item.edit.path, keepMark(item.edit.path, item.edit.content));
+    else transaction.write(item.edit.path, keepMark(item.edit.path, item.edit.content), item.edit.mode ?? null);
   }
   const operation = transaction.commit();
   if (operation === null) return { ...base, status: "unchanged", text: "Bez zmian: treść plików jest już zgodna z żądaną." };

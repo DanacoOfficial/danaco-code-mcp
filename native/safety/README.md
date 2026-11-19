@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Warstwa bezpieczeństwa zmian (`native/safety`)
 
 Biblioteka wspólna narzędzi zmieniających i usuwających treść (`Edit`, `Write`, `NotebookEdit`, zamiana masowa, `CodeRename`, `Delete`, strażnice `Bash` i `PowerShell`) oraz narzędzie `Undo`. Dokument wystarcza do użycia biblioteki bez czytania kodu. Wszystkie symbole importuje się z `../safety/index.ts`. Biblioteka zapisuje wyłącznie w `$DANACO_SESSION/native/safety/` i w plikach wskazanych przez narzędzie wywołujące; nie sprawdza ścieżek strażnicą — `context.guard.check` wywołuje narzędzie przed przekazaniem ścieżki.
@@ -23,7 +22,7 @@ return { text: outcome.text, isError: outcome.status === "blocked" || outcome.st
 | Pole `ChangeRequest` | Znaczenie | Domyślnie |
 |---|---|---|
 | `summary` | opis operacji w dzienniku | wymagane |
-| `edits` | `{ path, content, target? }[]`; `content` to pełna nowa treść albo `null` (usunięcie do kosza); `target` to elementy wskazane przez agenta | wymagane |
+| `edits` | `{ path, content, target?, mode? }[]`; `content` to pełna nowa treść albo `null` (usunięcie do kosza); `target` to elementy wskazane przez agenta; `mode` to prawa nowego pliku (np. `0o755`, zapisywane w dzienniku operacji; plik istniejący zachowuje własne prawa) | wymagane |
 | `tool` | nazwa narzędzia w dzienniku | `context.call.tool` |
 | `intended` | elementy spoza celu potwierdzone jako zamierzone (ścieżka elementu, `plik::ścieżka` albo ścieżka pliku spoza zakresu) | brak |
 | `scope` | katalogi i pliki zakresu; plik spoza zakresu wymaga potwierdzenia | brak kontroli |
@@ -60,6 +59,8 @@ transaction.rollback("przyczyna");              // po commit: przywraca wszystko
 - `commit()` jest atomowe dla całej transakcji: przed każdą zmianą powstaje migawka; błąd dowolnego kroku przywraca pliki już zmienione i zgłasza `ERR write_failed` (albo `is_directory`, `not_found`, `conflict`). Zapis pliku jest atomowy (plik tymczasowy i zmiana nazwy), prawa pliku są zachowane, zapis przez dowiązanie trafia do pliku docelowego.
 - `OperationRecord`: `id` (`op-N`), `at`, `tool`, `work` (`work-N`), `summary`, `state` (`committed`, `rolled_back`), `reason`, `undoes`, `diffPath`, `files`.
 - `FileChange`: `path`, `action` (`create`, `modify`, `delete`), `directory`, `beforeHash`, `afterHash`, `mode`, `snapshot` (ścieżka migawki), `trash` (ścieżka w koszu), `added`, `removed`, `undoneBy`.
+- `onRestored((ścieżki, operacja) => …)` rejestruje odbiorcę wywoływanego po każdym cofnięciu (program odświeża stan zbudowany z przywróconych plików); zwraca funkcję wyrejestrowującą.
+- `moveEntry(źródło, cel)` przenosi plik albo katalog; między systemami plików (`EXDEV`) kopiuje drzewo i usuwa źródło.
 - `changes.list({ path?, limit?, deleted? })` (od najnowszej), `changes.get(id)`, `changes.diff(id)`, `changes.last()` (najnowsza operacja możliwa do cofnięcia).
 
 Układ w katalogu sesji:
@@ -118,7 +119,7 @@ const ready = safety.plans.redeem<{ paths: string[] }>(input.plan_id, "Delete");
 | TOML | `.toml` | `table`, `key` | `tabela.klucz`, `tabela[0].klucz` |
 | Markdown | `.md .markdown` | `section` | `Tytuł > Podtytuł` |
 
-Element kodu zaczyna się od początku wiersza i obejmuje przylegające powyżej komentarze, dekoratory i atrybuty; kończy się z końcem wiersza zamykającego. Nazwa powtórzona dostaje przyrostek `#2`, `#3`. Granice JSON są dokładne co do znaku (`"klucz": wartość` bez przecinka).
+Element kodu zaczyna się od początku wiersza i obejmuje przylegające powyżej komentarze, dekoratory i atrybuty, także wielowierszowe (`@Component({ … })`, `#[derive(\n…)]`, dekorator Pythona z argumentami w kilku wierszach); kończy się z końcem wiersza zamykającego. Klamra po dwukropku przed treścią funkcji jest literałem typu (`function f(): { a: number } { … }`), a nie treścią. Pola struktury Rust oddzielone przecinkami są elementami `property`. Deklaracja C z typem zwracanym w osobnym wierszu zaczyna się od wiersza z typem; funkcja zwracająca strukturę (`struct node *make(void)`) jest elementem `function`. Granice wyznacza analiza bez parsera języka: funkcje zagnieżdżone w treści funkcji nie są osobnymi elementami. Nazwa powtórzona dostaje przyrostek `#2`, `#3`. Granice JSON są dokładne co do znaku (`"klucz": wartość` bez przecinka).
 
 - `findElement(elementy, selektor, kind?)` — po ścieżce kwalifikowanej albo po nazwie; `ERR element_not_found` (z wykazem dostępnych) i `ERR element_ambiguous` (z kandydatami i wierszami).
 - `enclosingElement(elementy, pozycja)` — najgłębszy element zawierający pozycję.
@@ -201,23 +202,118 @@ const text = formatReferences(report, 12);
 
 `findReferences` wyszukuje pozostawione odwołania do usuniętej albo przemianowanej nazwy i dzieli je na `code`, `import`, `config`, `docs`, `test`, `filename` (plik o nazwie odpowiadającej nazwie, także w zapisie z myślnikami i podkreślnikami). `ReferenceReport`: `references` (`path`, `line`, `text`, `category`, `region`), `counts`, `total`, `truncated`, `filesScanned`. Pomijane: `.git`, `node_modules`, `dist`, `build`, `target`, środowiska wirtualne, pliki binarne i większe niż 2 MiB, dowiązania, pliki chronione (`guard`). `formatReferences` zwraca jeden wiersz podsumowania i najwyżej `max` wierszy pozycji; wykaz należy podać w podglądzie i w wyniku operacji usuwającej albo zmieniającej nazwę.
 
-## 10. Wzorce poleceń terminala
+## 10. Strażnica poleceń terminala: rozbiór składni
+
+Strażnica nie dopasowuje wzorców do tekstu polecenia. Polecenie jest rozbierane na polecenia proste (tokenizacja bash albo PowerShell), a reguły działają na nazwie programu i argumentach po zdjęciu cytowania. Cztery funkcje korzystają z jednego rozbioru:
+
+| Funkcja | Wynik | Zastosowanie |
+|---|---|---|
+| `inspectCommand(polecenie, dialekt, opcje?)` | `{ hits, mass, targets }` | polecenia o skutku masowej edycji, nadpisania albo usunięcia (alarm, odmowa) |
+| `inspectWaiting(polecenie, dialekt, opcje?)` | `WaitingFinding[]` | polecenia czekające i polecenia o nazwie programu nieustalonej statycznie |
+| `planOverwrites(polecenie, dialekt, { cwd, env? })` | `OverwritePlan` | pliki, które polecenie nadpisze albo usunie inną drogą (`cp`, `mv`, `patch` …) |
+| `guardOverwrites(żądanie)` | `OverwriteVerdict` | migawka tych plików przed wykonaniem, odmowa albo podgląd w dwóch krokach |
+
+Opcje wspólne (`AnalysisOptions`): `env` — znane wartości zmiennych (rozwinięcie `$NAZWA` w pozycji nazwy programu i w celach); `stdin` — treść wejścia przekazana poleceniu przez narzędzie (`string`: treść jest rozbierana jak skrypt interpretera; `true`: wejście istnieje, treść nieznana).
+
+### 10.1 Rozbiór (`parseCommandLine`, `analyzeCommand`)
 
 ```ts
-const inspection = inspectCommand("sed -i 's/a/b/' src/*.ts && rm -rf build", "bash");
+const line = parseCommandLine("A=1 sudo rm -rf \"$DIR\" | tee log", "bash");
+// line.units[0]: { words, assignments, redirects, raw, fed, piped, pipeline, loops }; line.loops: [{ kind, header, condition, body }]
+const analysis = analyzeCommand("timeout 5 bash -c 'x=rm; $x -rf build'", "bash", { env });
+// analysis.invocations: [{ program: "timeout" }, { program: "bash" }, { program: "rm", args, via: ["timeout", "bash"], fragment }]
+// analysis.unresolved: [{ reason, fragment }]; analysis.lines: rozbiory wszystkich poziomów zagnieżdżenia
+```
+
+| Składnia | Obsługa |
+|---|---|
+| cytowanie bash | `'…'`, `"…"`, `$'…'` (sekwencje `\x`, `\u`, ósemkowe), ukośnik wsteczny w dowolnym miejscu słowa (`s\leep`, `sl""eep`), kontynuacja wiersza |
+| cytowanie PowerShell | `'…'` (`''`), `"…"`, znak ucieczki `` ` ``, napisy wielowierszowe `@'…'@` i `@"…"@`, komentarze `#` i `<# … #>` |
+| operatory | `;`, `&`, `&&`, `\|\|`, `\|`, `\|&`, koniec wiersza, podpowłoka `( … )`, grupa `{ … }`, bloki PowerShell |
+| przekierowania | `>`, `>>`, `>\|`, `&>`, `N>`, `<`, `<<`, `<<-`, `<<<` (treść dokumentu wbudowanego w polu `body`), `>&N`; operatory wewnątrz `[[ … ]]` i `(( … ))` nie są przekierowaniami |
+| rozwinięcia | `$x`, `${x}`, `${x:-domyślna}`, `$(…)`, `` `…` ``, `<(…)`, `>(…)`, `$((…))`, wzorce nazw `* ? […]`, rozwinięcie klamrowe; treść podstawień jest rozbierana jak polecenie |
+| słowa zastrzeżone | `if then else elif fi`, `while until for select do done` (pętle w `loops`), `case … esac` (wzorce gałęzi nie są poleceniami), `function`, `nazwa()`, `time`, `!`, tablice `x=(…)` |
+| słowa poprzedzające | `sudo`, `doas`, `env` (także `-S`), `nohup`, `setsid`, `command`, `builtin`, `exec`, `time`, `nice`, `ionice`, `stdbuf`, `chrt`, `taskset`, `timeout`, `chroot`, `strace`, `systemd-run`, `busybox`, `toybox`, `xargs`, `parallel`, `flock`; ścieżka bezwzględna i względna programu |
+| polecenia zagnieżdżone | `bash -c`, `sh -c` (także `zsh`, `dash`, `ksh`, `ash`), `eval`, `trap`, `alias`, `su -c`, `ssh host '…'`, `watch`, `find -exec`, `pwsh -Command`, `pwsh -EncodedCommand`, `cmd /c`, `Invoke-Expression`, `Start-Process`, `& 'nazwa'`, powłoka z `-c` wśród argumentów innego programu (`docker exec … sh -c`), dokument wbudowany i napis wejściowy powłoki; głębokość do 6 poziomów |
+| kod interpretera | `python -c`, `perl -e`, `ruby -e`, `node -e`, `bun -e`, `deno eval`, `php -r`, `lua -e`, program `awk`, dokument wbudowany (`python3 - <<EOF`); pole `code` wywołania; polecenia w `system("…")`, `subprocess.run("…")` są rozbierane |
+| przypisania | `x=wartość`, `export`, `declare`, `local`, `readonly` — wartość statyczna rozwija późniejsze `$x` w pozycji nazwy programu |
+
+Nazwa programu, której nie da się ustalić statycznie, trafia do `analysis.unresolved` z przyczyną: rozwinięcie zmiennej o nieznanej wartości (`$x 5`), podstawienie polecenia (`$(echo rm) f`), wzorzec nazw albo rozwinięcie klamrowe (`/bin/sl?ep`, `{rm,f}`), potok albo strumień do interpretera (`echo … | sh`, `bash <(…)`, `source /dev/stdin`), `eval "$x"`, `& $x`, `iex $x`, zagnieżdżenie ponad limit. Nazwa z katalogiem dynamicznym i stałym ostatnim członem (`$HOME/bin/tool`, `$(npm bin)/eslint`) jest ustalona. Interpreter z plikiem skryptu, modułem (`python -m`) albo wejściem z pliku (`bash < skrypt.sh`) nie jest zgłaszany.
+
+### 10.2 Polecenia zmieniające i usuwające pliki (`inspectCommand`, `commandAlarm`)
+
+```ts
+const inspection = inspectCommand("sed -i 's/a/b/' src/*.ts && /bin/rm -rf build", "bash", { env: context.env });
 // inspection.hits: [{ id: "sed-in-place", effect: "edit", mass: true, fragment, targets: ["src/*.ts"] }, { id: "rm-recursive", … }]
 const alarm = commandAlarm(inspection);   // "" gdy brak trafień
 ```
 
-`DESTRUCTIVE_COMMAND_PATTERNS` (pola `id`, `dialect`, `effect`, `mass`, `pattern`, `description`) obejmuje:
+`DESTRUCTIVE_COMMAND_PATTERNS` (pola `id`, `dialect`, `effect`, `mass`, `description`, `programs`) obejmuje:
 
-| Dialekt | Wzorce (`id`) |
+| Dialekt | Reguły (`id`) |
 |---|---|
-| `bash` | `sed-in-place`, `perl-in-place`, `ruby-in-place`, `awk-in-place`, `find-delete`, `find-exec`, `xargs-remove`, `rm-recursive`, `rm` (także `unlink`, `shred`, `rmdir`), `truncate`, `dd-output`, `tee-overwrite`, `rsync-delete`, `git-remove`, `editor-script` (`ex -sc`, `vim -es -c`), `inline-delete` i `inline-write` (kod wbudowany interpretera: `python -c`, `node -e`, dokument wbudowany) |
-| `powershell` | `remove-item`, `remove-item-recursive`, `set-content`, `replace-pipeline`, `foreach-write`, `io-file`, `move-force` |
-| oba | `redirect-overwrite` (`>`, `2>`, `&>` do pliku; `>>` i urządzenia są pomijane), `git-discard` (`checkout --`, `restore`, `reset --hard`, `clean -f`, `stash drop`) |
+| `bash` | `sed-in-place`, `perl-in-place`, `ruby-in-place`, `awk-in-place`, `find-delete`, `find-exec` (każde polecenie zmieniające wykonywane przez `find -exec`, także `mv` i `sh -c`), `xargs-remove` (każde polecenie zmieniające wykonywane przez `xargs`), `rm-recursive`, `rm` (także `unlink`, `shred`, `rmdir`), `truncate`, `dd-output`, `tee-overwrite`, `rsync-delete`, `git-remove`, `editor-script` (`ex -sc`, `vim -es -c`) |
+| `powershell` | `remove-item` (także aliasy `rm`, `del`, `erase`, `rd`, `ri`, `rmdir`), `remove-item-recursive`, `set-content` (także `Out-File`, `Clear-Content`), `replace-pipeline`, `foreach-write`, `io-file`, `move-force` |
+| oba | `redirect-overwrite` (`>`, `>\|`, `2>`, `&>` do pliku; `>>` i urządzenia są pomijane), `git-discard` (`checkout --`, `checkout -f`, `restore`, `reset --hard`, `clean -f`, `stash drop`, `switch --discard-changes`) |
 
-`inspectCommand(polecenie, dialekt)` dzieli polecenie na człony poza napisami, rozpoznaje polecenia poprzedzone `sudo`, `env`, przypisaniami zmiennych oraz zagnieżdżone w napisach (`bash -c '…'`, `ssh host "…"`, do trzech poziomów) i zwraca `{ hits, mass, targets }`. `targets` to argumenty bez rozwijania wzorców nazw i zmiennych — strażnica rozwija je względem katalogu roboczego, sprawdza strażnicą ścieżek i przekazuje do `changes.observe`. `effect`: `edit`, `delete`, `overwrite`, `discard`; `mass` jest prawdą także dla wielu celów i wzorców nazw.
+Trafienia spoza wykazu: `inline-delete` i `inline-write` (kod wbudowany interpretera usuwający albo zapisujący plik) oraz `unresolved-program` (stała `UNRESOLVED_PROGRAM`, `effect: "delete"`, `mass: true`) — polecenie o nazwie programu nieustalonej statycznie; opis trafienia podaje przyczynę. `targets` to argumenty po zdjęciu cytowania, bez rozwijania wzorców nazw i zmiennych — strażnica rozwija je względem katalogu roboczego, sprawdza strażnicą ścieżek i przekazuje do `changes.observe`. `effect`: `edit`, `delete`, `overwrite`, `discard`; `mass` jest prawdą dla reguł masowych, wielu celów i wzorców nazw. `inspectAnalysis(analysis)` zwraca ten sam wynik dla gotowego rozbioru.
+
+### 10.3 Polecenia czekające (`inspectWaiting`, `denyWaiting`)
+
+```ts
+const findings = inspectWaiting(command, dialect, { env: context.env, stdin: input.stdin, maxSeconds: 10 });
+// [{ kind: "waiting", name: "sleep", fragment }, { kind: "unresolved", name: "nazwa programu nieustalona statycznie (…)", fragment }]
+denyWaiting(command, dialect, options);   // ERR waiting_command albo ERR unresolved_program
+```
+
+| Grupa | Wykrywane |
+|---|---|
+| wstrzymanie | `sleep`, `usleep`, `snooze`, `wait`, `watch`, `inotifywait`, `fswatch`, `entr`, `pause`, `Start-Sleep`, `Wait-Process`, `Wait-Job`, `Wait-Event`, `timeout /t`, `Start-Process -Wait`, `Receive-Job -Wait`, `[Threading.Thread]::Sleep`, `.WaitForExit()`, `ReadKey()` |
+| śledzenie | `tail -f`, `tail -F`, `tail --follow`, `less +F`, `journalctl -f`, `dmesg -w`, `docker logs -f`, `kubectl logs -f`, `kubectl … -w`, `kubectl wait`, `kubectl rollout status`, `docker wait`, `gh run watch`, `gh … --watch`, `systemctl --wait`, `systemd-run --wait`, `pm2 logs`, `Get-Content -Wait`, `read -t` |
+| bez słowa kluczowego | `cat` bez pliku i bez wejścia, odczyt `/dev/zero`, `/dev/urandom`, `/dev/random`, `/dev/full` bez ograniczenia (dozwolone z `head`, `dd count=`, `grep -m`, `od -N` w tym samym potoku), `yes` bez odbiorcy w potoku, `nc -l`, `ping` bez limitu albo z limitem ponad `maxSeconds`, `Test-Connection -Count`, `flock` bez `-n` i bez `-w` do `maxSeconds`, `lockfile` bez `-r`, `dd if=/dev/zero` bez `count=` |
+| kod wbudowany | `time.sleep`, `sleep(`, `setTimeout(`, `setInterval(`, `Bun.sleep`, `Atomics.wait`, `select(undef…)`, pętla bez końca w kodzie (`while True:`, `for(;;)`) |
+| pętle | `while true`, `while :`, `while [ 1 ]`, `while ((1))`, `for ((;;))`, każda pętla `until`, pętla `while` z warunkiem odpytującym (`pgrep`, `pidof`, `kill -0`, `curl`, `wget`, `nc`, `ping`, test pliku), pętla `for` albo `while` z odpytywaniem i `break` w treści, `while ($true)`, `for (;;)`, `do … until ($false)` |
+
+Reguły działają po zdjęciu cytowania i słów poprzedzających, więc `/bin/sleep 5`, `s\leep 5`, `x=sleep; $x 5`, `busybox sleep 5`, `timeout 60 cat`, `bash -c 'sleep 5'` i `echo 5 | xargs sleep` dają to samo ustalenie. `waitingOf(analysis, maxSeconds)` zwraca ustalenia dla gotowego rozbioru (jeden rozbiór dla obu strażnic).
+
+### 10.4 Pliki nadpisywane inną drogą (`planOverwrites`, `guardOverwrites`)
+
+Polecenia `cp`, `mv`, `git mv`, `install`, `ln -sf`, `sponge`, `sort -o`, `patch`, `git apply`, `rename`, `curl -o`, `curl -O`, `wget -O`, `tar x`, `unzip -o`, `rsync`, `gzip`, `chmod -R`, `chown -R`, `git branch -D`, `tee -a`, `>>`, `Move-Item`, `Copy-Item`, `Rename-Item`, `New-Item -Force`, `Add-Content`, `Tee-Object`, `Export-Csv`, `Invoke-WebRequest -OutFile`, `Expand-Archive -Force` nie są trafieniami `inspectCommand` (to zwykła praca budowania). Strażnica wyznacza ich cele i zakłada migawkę, aby `Undo` przywracało stan sprzed polecenia.
+
+```ts
+const verdict = guardOverwrites({ command, dialect, cwd, env: context.env, guard: context.guard, changes: safety.changes, plans: safety.plans, sessionDir: context.session.dir, tool: "Bash", plan: input.plan_id });
+if (verdict.status === "denied" || verdict.status === "preview") return { text: verdict.text, isError: true };
+// … wykonanie polecenia …
+const record = verdict.observation?.finish();   // OperationRecord (op-N) albo null; Undo op-N przywraca pliki
+```
+
+| `status` | Znaczenie | `text` |
+|---|---|---|
+| `clear` | brak celów do migawki | ostrzeżenia albo `""` |
+| `observed` | migawka założona; po poleceniu `observation.finish()` | ostrzeżenia albo `""` |
+| `preview` | liczba istniejących plików do nadpisania albo usunięcia przekracza próg; polecenie nie jest uruchamiane | wykaz plików i `plan=plan-N` do drugiego kroku |
+| `denied` | cel w ścieżce chronionej, w `.git` albo w katalogu sesji | wykaz celów z przyczyną |
+
+- `OverwritePlan`: `targets` (`path`, `action`: `overwrite`, `remove`, `append`, `attributes`; `program`; `exists`), `existing` (istniejące pliki do nadpisania albo usunięcia, katalogi rozwinięte), `directories` (katalogi o zawartości nieznanej przed uruchomieniem: `tar x`, `unzip -o`, `rsync`), `undetermined`, `notes`.
+- Cele wyznaczane statycznie: argumenty po zdjęciu cytowania, zmienne ze znanego `env`, wzorce nazw rozwijane względem `cwd`, katalog docelowy (`cp a dir/` daje `dir/a`), drzewo kopiowane rekurencyjnie, pliki z wierszy `+++` łatki (`patch -pN -i plik`, `patch < plik`, dokument wbudowany, `git apply plik`).
+- Cel nieustalony statycznie (zmienna o nieznanej wartości, łatka z potoku, zawartość archiwum, nazwy z `rename 's/…/…/'`) nie blokuje polecenia: trafia do `undetermined` i do ostrzeżenia w `text` (`OSTRZEŻENIE: cel nieustalony: …`).
+- Próg: 20 plików, parametr `threshold` albo `DANACO_TOOLS_SAFETY_OVERWRITE_MAX_FILES`. Drugi krok wymaga tego samego polecenia i niezmienionych plików (`ERR plan_mismatch`, `plan_stale`, `plan_used`, `plan_expired`).
+- `git branch -D` nie ma celów w plikach roboczych; `notes` podaje rewizję usuwanej gałęzi i polecenie przywrócenia. Zmiana praw (`chmod -R`, `chown -R`) przechodzi kontrolę ścieżek, ale nie jest cofana przez `Undo`.
+
+### 10.5 Dołączenie w programie przyjmującym wiersz poleceń
+
+```ts
+const options = { env: { ...context.env, ...input.env }, stdin: input.stdin };          // treść wejścia albo true
+denyWaiting(command, dialect, options);                                                // ERR waiting_command, ERR unresolved_program
+const inspection = inspectCommand(command, dialect, options);                           // alarm albo odmowa według polityki programu
+const verdict = guardOverwrites({ command, dialect, cwd, env: options.env, guard: context.guard, changes, plans, sessionDir: context.session.dir, tool: context.call.tool, plan: input.plan_id });
+```
+
+Program `terminal` ma listę kontroli `WAITING_CHECKS` (`native/terminal/guard.ts`); analizator dołącza się wpisem `(command, dialect, options) => denyWaiting(command, dialect, options)`. Pola wywołania przydatne regułom własnym programu: `program`, `args`, `via`, `fed` (wejście z potoku, przekierowania albo od narzędzia), `stream` (wejście zapisane w poleceniu), `supplied` (argumenty od `xargs`, `find -exec`), `code`, `input` (dokument wbudowany polecenia nadrzędnego), `fragment`.
+
+### 10.6 Granice strażnicy
+
+Rozbiór jest statyczny: nie wykonuje polecenia i nie czyta skryptów wskazanych plikiem (`bash skrypt.sh`, `python3 x.py`), więc oczekiwanie albo usuwanie zapisane w pliku skryptu nie jest wykrywane. Pełna ochrona przed zadaniem czekającym wymaga limitu czasu procesu egzekwowanego poza poleceniem (parametr `timeout_s`, limit Operatora) albo sandboxu.
 
 ## 11. Pomoce tekstowe
 

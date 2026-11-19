@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ToolError } from "../../core/index.ts";
-import { fingerprint, openSafety } from "../index.ts";
+import { fingerprint, moveEntry, onRestored, openSafety } from "../index.ts";
 import type { Safety } from "../index.ts";
 import { createWorkspace } from "./helpers.ts";
 import type { Workspace } from "./helpers.ts";
@@ -306,4 +306,47 @@ test("plany dwukrokowe: wykonanie jednorazowe, unieważnienie po zmianie plików
   expect(fingerprint(space.path("brak"))).toBe("brak");
   symlinkSync("/nie/ma", space.path("martwe"));
   expect(fingerprint(space.path("martwe"))).toBe("inny");
+});
+
+test("przeniesienie między systemami plików: kopia drzewa i usunięcie źródła", () => {
+  space.file("zrodlo/a.txt", "a");
+  space.file("zrodlo/pod/b.txt", "b");
+  const refused = (): void => {
+    throw Object.assign(new Error("cross-device link not permitted"), { code: "EXDEV" });
+  };
+  moveEntry(space.path("zrodlo"), space.path("cel/kopia"), refused);
+  expect(space.exists("zrodlo")).toBe(false);
+  expect(space.read("cel/kopia/a.txt")).toBe("a");
+  expect(space.read("cel/kopia/pod/b.txt")).toBe("b");
+  const failing = (): void => {
+    throw Object.assign(new Error("brak dostępu"), { code: "EACCES" });
+  };
+  expect(() => moveEntry(space.path("cel/kopia/a.txt"), space.path("inny.txt"), failing)).toThrow("brak dostępu");
+  expect(space.exists("cel/kopia/a.txt")).toBe(true);
+});
+
+test("cofnięcie powiadamia zarejestrowanych odbiorców o przywróconych ścieżkach", () => {
+  const path = space.file("stan.json", "{}\n");
+  safety.changes.begin({ summary: "zmiana", tool: "Write" }).write(path, "{\"a\":1}\n").commit();
+  const seen: Array<{ paths: readonly string[]; operation: string | null }> = [];
+  const release = onRestored((paths, operation) => void seen.push({ paths, operation }));
+  safety.changes.undo({ kind: "last" });
+  expect(seen).toEqual([{ paths: [path], operation: "op-2" }]);
+  release();
+  safety.changes.undo({ kind: "operation", id: "op-2" });
+  expect(seen).toHaveLength(1);
+  expect(space.read("stan.json")).toBe("{\"a\":1}\n");
+});
+
+test("przywrócenie katalogu na zajętą ścieżkę podaje sposób zwolnienia ścieżki", () => {
+  space.file("dane/a.txt", "a");
+  safety.changes.begin({ summary: "usunięcie", tool: "Delete" }).remove(space.path("dane")).commit();
+  mkdirSync(space.path("dane"));
+  try {
+    safety.changes.planUndo({ kind: "last" });
+    throw new Error("brak odmowy");
+  } catch (failure) {
+    expect(failure).toBeInstanceOf(ToolError);
+    expect((failure as ToolError).hint).toBe("Usuń bieżący katalog narzędziem Delete (trafi do kosza sesji), a następnie powtórz Undo.");
+  }
 });

@@ -152,6 +152,7 @@ const undo: ToolDefinition = defineCommandTool({
     list: {
       description: "wykaz operacji od najnowszej",
       sideEffects: "read",
+      control: true,
       properties: {
         file_path: FILE_PATH,
         limit: { type: "integer", minimum: 1, maximum: 500, description: "Najwyższa liczba operacji w wykazie. Domyślnie 20." },
@@ -159,7 +160,7 @@ const undo: ToolDefinition = defineCommandTool({
       },
       run: runList,
     },
-    show: { description: "szczegóły operacji z różnicą treści", sideEffects: "read", properties: { operation_id: OPERATION_ID }, required: ["operation_id"], run: runShow },
+    show: { description: "szczegóły operacji z różnicą treści", sideEffects: "read", control: true, properties: { operation_id: OPERATION_ID }, required: ["operation_id"], run: runShow },
   },
 });
 
