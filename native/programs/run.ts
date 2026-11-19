@@ -8,8 +8,10 @@ import type { Observation } from "../safety/index.ts";
 import { openAccess } from "./access.ts";
 import type { CatalogAccess } from "./access.ts";
 import { cardGate, checkAssignment, commandAlarm, inputFiles, observeTargets, progressPattern, resultsDirectory, reviewCommand } from "./precheck.ts";
+import { runLimits } from "./limits.ts";
+import type { RunLimits } from "./limits.ts";
 import { SlotQueue } from "./queue.ts";
-import { execute, fetchResults, listFiles, prepareStage, removeWork, streamText, trashPrevious } from "./stage.ts";
+import { dropEmptyResults, execute, fetchResults, listFiles, prepareStage, removeWork, streamText, trashPrevious } from "./stage.ts";
 import type { ResultFile, Stage } from "./stage.ts";
 import { globPattern, humanSize, plural, seconds } from "./text.ts";
 
@@ -19,6 +21,7 @@ const ERROR_TAIL_LINES = 10;
 const HEAVY = new SlotQueue();
 
 type OutputMode = "auto" | "errors" | "none";
+type NotifyMode = "all" | "error" | "none";
 
 interface RunInput extends Record<string, unknown> {
   command: string;
@@ -31,6 +34,10 @@ interface RunInput extends Record<string, unknown> {
   progress_regex?: string;
   output?: OutputMode;
   intended?: string[];
+  max_mem_mb?: number;
+  max_cpu_s?: number;
+  nice?: number;
+  notify?: NotifyMode;
 }
 
 /** Dane uruchomienia ustalone przed startem polecenia. */
@@ -44,6 +51,7 @@ interface RunPlan {
   progress: RegExp | null;
   note: string;
   observation: Observation | null;
+  limits: RunLimits;
 }
 
 function runName(context: ToolContext): string {
@@ -61,7 +69,8 @@ function progressNote(pattern: RegExp | null, line: string): string {
 function statusWord(outcome: SpawnOutcome, timeoutS: number): string {
   if (outcome.stopped) return "STOP";
   if (outcome.timedOut || outcome.exitCode === 124) return "TIMEOUT " + String(timeoutS) + " s";
-  return "EXIT " + String(outcome.exitCode ?? outcome.signal);
+  if (outcome.exitCode === null && outcome.signal !== null) return "SIG " + outcome.signal.replace(/^SIG/, "");
+  return "EXIT " + String(outcome.exitCode);
 }
 
 function missingExpected(patterns: readonly string[], files: readonly ResultFile[]): string[] {
@@ -108,6 +117,7 @@ function noteLines(plan: RunPlan, done: Finished, missing: readonly string[]): s
   else if (plan.input.keep_work === true) lines.push("katalog roboczy: " + done.stage.workDir);
   if (done.trashed !== "") lines.push("poprzednia zawartość katalogu wyników w koszu sesji: " + done.trashed + " (Undo)");
   if (done.changed !== "") lines.push("zmiany poza katalogiem wyników: " + done.changed + " (Undo)");
+  if (plan.limits.clamped.length > 0) lines.push("limit Operatora: " + plan.limits.clamped.join(", "));
   if (plan.note !== "") lines.push(plan.note);
   return lines;
 }
@@ -117,6 +127,12 @@ function resultType(done: Finished, failed: boolean, missing: readonly string[])
   return failed || done.fetchError !== "" || missing.length > 0 ? "error" : "success";
 }
 
+/** Pusty katalog wyników założony domyślnie nie zostaje w katalogu roboczym; katalog wskazany w `results_dir` zostaje zawsze. */
+function dropDefault(plan: RunPlan, done: Finished, files: readonly ResultFile[]): boolean {
+  if (files.length > 0 || done.fetchError !== "" || (plan.input.results_dir ?? "").trim() !== "") return false;
+  return dropEmptyResults(plan.resultsDir);
+}
+
 /** Wynik: wiersz stanu, pliki wynikowe, uwagi i wyjście polecenia; rdzeń zachowuje początek i koniec przy ucięciu. */
 function report(plan: RunPlan, done: Finished): ToolResult {
   const files = listFiles(plan.resultsDir);
@@ -124,31 +140,34 @@ function report(plan: RunPlan, done: Finished): ToolResult {
   const missing = missingExpected(plan.input.expect_files ?? [], files);
   const failed = done.outcome.exitCode !== 0 || done.outcome.timedOut || done.outcome.stopped;
   const count = String(files.length) + " " + plural(files.length, "plik", "pliki", "plików") + (files.length === 0 ? "" : " " + humanSize(bytes));
-  const head = statusWord(done.outcome, plan.timeoutS) + " · " + seconds(done.durationMs) + " · " + count + " → " + plan.resultsDir;
+  const dropped = dropDefault(plan, done, files);
+  const head = statusWord(done.outcome, plan.timeoutS) + " · " + seconds(done.durationMs) + " · " + count + (dropped ? "" : " → " + plan.resultsDir);
   const output = outputPart(plan.input.output ?? "auto", done.outcome, failed);
   const type = resultType(done, failed, missing);
   const data = {
     type,
     exitCode: done.outcome.exitCode,
+    signal: done.outcome.signal,
     durationMs: done.durationMs,
     bytes,
     stdoutPath: done.outcome.stdoutPath,
     stderrPath: done.outcome.stderrPath,
-    resultsDir: plan.resultsDir,
+    resultsDir: dropped ? null : plan.resultsDir,
     files: files.slice(0, MAX_RESULT_FILES).map((file) => plan.resultsDir + "/" + file.name),
     missing,
     work: plan.name,
   };
   const lines = [head, ...fileLines(files), ...noteLines(plan, done, missing), ...(output === "" ? [] : [output])];
-  return { text: lines.join("\n"), isError: type !== "success", keep: "both", data };
+  return { text: lines.join("\n"), isError: type !== "success", keep: "both", data, exitCode: done.outcome.exitCode, signal: done.outcome.signal };
 }
 
 async function perform(plan: RunPlan, context: ToolContext): Promise<ToolResult> {
   const settings = plan.access.settings;
   const started = context.clock.monotonicNow();
   const stage = await prepareStage(context, settings, plan.name, plan.files, plan.resultsDir, plan.timeoutS * 1000);
+  context.delivery(plan.input.notify ?? "all");
   context.emit(stage.remote ? "wykonanie na " + settings.nexus : "wykonanie");
-  const outcome = await execute(context, settings, stage, plan.input.command, plan.timeoutS, (_stream, line) => {
+  const outcome = await execute(context, settings, stage, plan.input.command, plan.timeoutS, plan.limits, (_stream, line) => {
     const note = progressNote(plan.progress, line);
     if (note !== "") context.emit(note);
   });
@@ -183,7 +202,7 @@ async function programsRun(input: RunInput, context: ToolContext): Promise<ToolR
   if (!granted) return { text: "STOP · zatrzymano przed uruchomieniem polecenia", isError: true, data: { type: "error" } };
   try {
     const observation = observeTargets(context, alarm.confirmed, input.command);
-    return await perform({ input, access, files, resultsDir, name, timeoutS: input.timeout_s ?? 3600, progress, note: gate.note, observation }, context);
+    return await perform({ input, access, files, resultsDir, name, timeoutS: input.timeout_s ?? 3600, progress, note: gate.note, observation, limits: runLimits(input, access.settings) }, context);
   } finally {
     HEAVY.release();
   }
@@ -194,13 +213,16 @@ const runTool = defineTool<RunInput>({
   title: "Uruchomienie programów katalogu",
   description:
     "Wykonuje polecenie bash z programami katalogu Danaco na danaco-nexus; z innego serwera przesyła pliki wejściowe i pobiera wyniki. Pliki z `files` leżą w $INPUT_DIR, polecenie działa w $OUTPUT_DIR, " +
-    "a zawartość $OUTPUT_DIR trafia do `results_dir`. Wynik (wiersz stanu z kodem wyjścia i czasem, pliki wynikowe z rozmiarami, koniec wyjścia) jest doręczany samoczynnie po zakończeniu; " +
-    "postęp z `progress_regex` widać w zdarzeniach stanu. `expect_files` wymienia pliki, których brak oznacza błąd. Katalog wyników z zawartością wymaga `replace=true` (poprzednia zawartość trafia do kosza sesji). " +
+    "a zawartość $OUTPUT_DIR trafia do `results_dir`. Wynik (wiersz stanu z kodem wyjścia i czasem, pliki wynikowe z rozmiarami, początek i koniec wyjścia) jest doręczany samoczynnie po zakończeniu; " +
+    "`notify` ogranicza zdarzenie wyniku, a postęp z `progress_regex` widać w zdarzeniach stanu. `expect_files` wymienia pliki, których brak oznacza błąd. Katalog wyników z zawartością wymaga `replace=true` " +
+    "(poprzednia zawartość trafia do kosza sesji); pusty katalog domyślny jest usuwany. `max_mem_mb`, `max_cpu_s` i `nice` ograniczają zasoby polecenia. " +
     "Polecenie zmieniające albo usuwające pliki poza $OUTPUT_DIR jest wstrzymywane alarmem do potwierdzenia w `intended`. Program bez odczytanej karty wstrzymuje pierwsze wywołanie i zwraca kartę skróconą. " +
+    "Zatrzymanie zadania kończy polecenie także na serwerze programów. " +
     "Odrzucane: programy spoza przydziału profilu, brak pliku wejściowego, ścieżka chroniona, polecenia czekające. Zwykłe polecenia systemu sesji (ls, git, edycja plików) wykonuje Bash.",
   sideEffects: "exec",
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
   keep: "both",
+  pool: "programs",
   inputSchema: {
     type: "object",
     properties: {
@@ -214,6 +236,10 @@ const runTool = defineTool<RunInput>({
       progress_regex: { type: "string", maxLength: 200, description: "Wyrażenie regularne wiersza postępu; grupa 1 liczbowa daje procent w zdarzeniach stanu. Domyślnie brak (ostatni wiersz wyjścia)." },
       output: { type: "string", enum: ["auto", "errors", "none"], description: "Wyjście polecenia w wyniku: auto (stdout i stderr), errors (wiersze błędów) albo none. Domyślnie auto." },
       intended: { type: "array", maxItems: 50, items: { type: "string", minLength: 1 }, description: "Cele spoza $OUTPUT_DIR wymienione w alarmie, potwierdzone jako zamierzone. Domyślnie brak." },
+      max_mem_mb: { type: "integer", minimum: 0, description: "Limit pamięci wirtualnej polecenia w MB, nie większy od limitu Operatora; 0 oznacza limit Operatora. Domyślnie 0." },
+      max_cpu_s: { type: "integer", minimum: 0, description: "Limit czasu CPU procesu polecenia w sekundach, nie większy od limitu Operatora; 0 oznacza limit Operatora. Domyślnie 0." },
+      nice: { type: "integer", minimum: 0, maximum: 19, description: "Obniżenie priorytetu polecenia (nice), nie mniejsze od wartości Operatora. Domyślnie 0." },
+      notify: { type: "string", enum: ["all", "error", "none"], description: "Zdarzenie wyniku uruchomionego polecenia: all, error (tylko wynik z błędem) albo none (wynik wyłącznie w pliku sesji i w Work); odrzucenia przed uruchomieniem są doręczane zawsze. Domyślnie all." },
     },
     required: ["command"],
     additionalProperties: false,

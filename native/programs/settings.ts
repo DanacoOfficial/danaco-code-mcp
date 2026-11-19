@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { EnvSource } from "../core/index.ts";
 
 const NEXUS_CATALOG = "/danaco-nexus/danaco-programs/catalog";
+/** Ścieżka serwera programów wspólna z MCP (`DANACO_EXCHANGE_DIR`); nazwa katalogu nie jest nazwą narzędzia ani parametru. */
 const DEFAULT_EXCHANGE = "/danaco-nexus/danaco-cache/system/programs-jobs";
 const DATA_DIRECTORY = join(import.meta.dir, "data");
 
@@ -25,6 +26,10 @@ interface ProgramsSettings {
   runParallel: number;
   cardGate: CardGate;
   login: boolean;
+  /** Limity Operatora dla `ProgramsRun`; 0 oznacza brak limitu. */
+  maxMemMb: number;
+  maxCpuS: number;
+  nice: number;
   syncIntervalMs: number;
   syncRetryMs: number;
 }
@@ -56,6 +61,9 @@ function readProgramsSettings(env: EnvSource, area: string): ProgramsSettings {
     runParallel: numberSetting(env, "RUN_PARALLEL", 1, 1),
     cardGate: cardGate(env),
     login: (env["DANACO_TOOLS_PROGRAMS_RUN_LOGIN"] ?? "1") !== "0",
+    maxMemMb: numberSetting(env, "RUN_MAX_MEM_MB", 0, 0),
+    maxCpuS: numberSetting(env, "RUN_MAX_CPU_S", 0, 0),
+    nice: Math.min(19, numberSetting(env, "RUN_NICE", 0, 0)),
     syncIntervalMs: numberSetting(env, "SYNC_INTERVAL_S", 600, 0) * 1000,
     syncRetryMs: numberSetting(env, "SYNC_RETRY_S", 180, 0) * 1000,
   };
