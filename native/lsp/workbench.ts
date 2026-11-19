@@ -10,7 +10,7 @@ import type { ReferenceReport } from "../safety/index.ts";
 import type { Clock, ToolContext } from "../core/index.ts";
 import { fileUri } from "./client.ts";
 import type { LspClient } from "./client.ts";
-import { findServer, isDirectory, languageFor, languageId, projectRoot, whichIn } from "./languages.ts";
+import { defaultInitOptions, findServer, isDirectory, languageFor, languageId, projectRoot, whichIn } from "./languages.ts";
 import type { Which } from "./languages.ts";
 import { ServerPool } from "./pool.ts";
 import { processLauncher } from "./protocol.ts";
@@ -47,6 +47,9 @@ interface Report {
 
 const IDENTIFIER = /[A-Za-z_$][\w$]*/g;
 const INITIALIZE_MS = 120_000;
+const WARM_ROUNDS = 5;
+const WARM_WAIT_MS = 5000;
+const PREOPEN_MAX = 60;
 const SKIPPED_PATH = /(?:^|\/)(?:\.git|node_modules|__pycache__|venv|\.venv)\//;
 
 /** Stan programu wspólny dla wywołań: pule serwerów języka według katalogu sesji i indeks symboli. */
@@ -165,29 +168,125 @@ class Workbench {
   async withServer<T>(language: string, root: string, work: (client: LspClient) => Promise<T>): Promise<T | null> {
     const argv = this.serverCommand(language);
     if (argv === null) return null;
+    const server = basename(argv[0] ?? "");
     const pool = this.runtime.pool(this.context.session.dir, this.context.clock);
-    const starting = pool.acquire({ argv, root, env: childEnvironment(this.context.env), idleMs: this.settings.idleMs, maxServers: this.settings.maxServers, initializeMs: INITIALIZE_MS, initOptions: this.settings.initOptions[language], retryMs: this.settings.retryMs });
+    const initOptions = this.settings.initOptions[language] ?? defaultInitOptions(server, root, this.runtime.which(this.context));
+    const starting = pool.acquire({ argv, root, env: childEnvironment(this.context.env), processes: this.context.processes, idleMs: this.settings.idleMs, maxServers: this.settings.maxServers, initializeMs: INITIALIZE_MS, initOptions, retryMs: this.settings.retryMs });
     try {
-      const client = await this.#within(starting, basename(argv[0] ?? ""));
+      const client = await this.#within(starting, server);
       client.onProgress = (note) => this.context.emit(note.slice(0, 200));
+      this.#refresh(client);
       return await work(client);
     } catch (error) {
       if (!isLspFailure(error)) throw error;
-      this.notes.push(error.code === "lsp_timeout" ? "serwer " + basename(argv[0] ?? "") + " przekroczył limit czasu, wynik z analizy lokalnej" : "serwer " + basename(argv[0] ?? "") + ": " + clip(error.message.replace(/\s+/g, " "), 120));
+      this.notes.push(failureNote(server, error));
       return null;
     }
   }
 
+  /** Uzgadnia dokumenty otwarte w serwerze z dyskiem: plik zmieniony od ostatniej synchronizacji dostaje nową treść, usunięty albo nieczytelny jest zamykany. */
+  #refresh(client: LspClient): void {
+    for (const document of client.documents()) {
+      const stamp = fileStamp(document.path);
+      if (stamp !== "" && stamp === document.stamp) continue;
+      const text = stamp === "" ? null : this.text(document.path);
+      if (text === null) client.forget(document.path);
+      else client.sync(document.path, document.languageId, text, stamp);
+    }
+  }
+
+  /**
+   * Żądanie do serwera w pozostałym budżecie czasu; zatrzymanie zadania anuluje je po stronie serwera.
+   * Odpowiedź serwera, który jeszcze ładuje projekt, bywa pusta albo niepełna, więc żądanie jest ponawiane po zakończeniu ładowania:
+   * przy odpowiedzi pustej w całym budżecie czasu, przy niepustej jeden raz i najwyżej po `WARM_WAIT_MS`.
+   */
+  async ask(client: LspClient, method: string, params: unknown): Promise<unknown> {
+    let answer = await this.#attempt(client, method, params);
+    const patience = this.context.clock.monotonicNow() + WARM_WAIT_MS;
+    for (let round = 0; round < WARM_ROUNDS && answer.loading && (answer.empty || round === 0); round += 1) {
+      this.context.emit("serwer " + client.name + " ładuje projekt");
+      const waitMs = answer.empty ? this.remainingMs() : Math.min(this.remainingMs(), patience - this.context.clock.monotonicNow());
+      const ready = waitMs > 0 && (await client.settled(waitMs, this.context.signal));
+      if (!ready && answer.empty) throw new ToolError(this.context.signal.aborted ? "lsp_stopped" : "lsp_timeout", "Serwer języka " + client.name + " nie zakończył ładowania projektu w limicie czasu.");
+      if (!ready) break;
+      answer = await this.#attempt(client, method, params);
+    }
+    if (answer.error !== null) throw answer.error;
+    return answer.value;
+  }
+
+  /** Jedno żądanie; `loading` oznacza, że serwer ładował projekt w chwili wysłania, odpowiedzi albo między nimi. */
+  async #attempt(client: LspClient, method: string, params: unknown): Promise<{ value: unknown; empty: boolean; error: ToolError | null; loading: boolean }> {
+    const loads = client.loads;
+    const busyBefore = client.busy();
+    const loading = (): boolean => busyBefore || client.busy() || client.loads !== loads;
+    try {
+      const value = await client.request(method, params, this.remainingMs(), this.context.signal);
+      return { value, empty: isEmptyAnswer(value), error: null, loading: loading() };
+    } catch (error) {
+      if (error instanceof ToolError && error.code === "lsp_error") return { value: null, empty: true, error, loading: loading() };
+      throw error;
+    }
+  }
+
+  /** Otwiera w serwerze pliki projektu zawierające nazwę celu, aby odpowiedź objęła pliki, których rozgrzewający się serwer jeszcze nie wczytał. */
+  async openCandidates(client: LspClient, target: Target): Promise<void> {
+    if (target.word === "") return;
+    const listed = await candidateFiles(target.word, [target.root], contextRunner(this.context));
+    const server = this.serverCommand(target.language)?.[0];
+    const sameServer = new Map<string, boolean>();
+    let opened = 0;
+    for (const path of listed ?? []) {
+      if (opened >= PREOPEN_MAX) break;
+      const language = languageFor(path);
+      if (language === null || path === target.path || SKIPPED_PATH.test(path)) continue;
+      if (!sameServer.has(language)) sameServer.set(language, this.serverCommand(language)?.[0] === server);
+      const text = sameServer.get(language) === true ? this.text(path) : null;
+      if (text === null) continue;
+      client.sync(path, languageId(path, language), text, fileStamp(path));
+      opened += 1;
+    }
+  }
+
+  /** Zapis korzenia w podsumowaniu: pusty dla katalogu roboczego, względny wewnątrz niego, w pozostałych przypadkach bezwzględny. */
+  place(root: string): string {
+    if (!isAbsolute(root)) return root;
+    if (root === this.context.cwd) return "";
+    const inside = relative(this.context.cwd, root);
+    return inside.startsWith("..") || isAbsolute(inside) ? root : inside.split(sep).join("/");
+  }
+
+  /** Człon podsumowania z korzeniem (` w <korzeń>`) albo pusty napis dla katalogu roboczego. */
+  inPlace(root: string): string {
+    const place = this.place(root);
+    return place === "" ? "" : " w " + place;
+  }
+
+  /** Czeka na uruchomienie serwera najwyżej do końca budżetu czasu albo do zatrzymania zadania. */
   #within<T>(promise: Promise<T>, server: string): Promise<T> {
+    const signal = this.context.signal;
+    if (signal.aborted) return Promise.reject(new ToolError("lsp_stopped", "Zadanie zatrzymane."));
     return new Promise<T>((resolvePromise, reject) => {
-      const cancel = this.context.clock.setTimeout(() => reject(new ToolError("lsp_timeout", "Serwer języka " + server + " nie odpowiedział w limicie czasu.")), this.remainingMs());
+      const onAbort = (): void => {
+        cancel();
+        reject(new ToolError("lsp_stopped", "Zadanie zatrzymane."));
+      };
+      const cancel = this.context.clock.setTimeout(() => {
+        signal.removeEventListener("abort", onAbort);
+        reject(new ToolError("lsp_timeout", "Serwer języka " + server + " nie odpowiedział w limicie czasu."));
+      }, this.remainingMs());
+      signal.addEventListener("abort", onAbort, { once: true });
+      const release = (): void => {
+        cancel();
+        signal.removeEventListener("abort", onAbort);
+      };
       promise.then(
         (value) => {
-          cancel();
+          release();
           resolvePromise(value);
         },
         (error: unknown) => {
-          cancel();
+          release();
           reject(error instanceof Error ? error : new Error(String(error)));
         },
       );
@@ -196,7 +295,7 @@ class Workbench {
 
   /** Synchronizuje treść pliku z serwerem i zwraca jego identyfikator URI. */
   open(client: LspClient, path: string, text?: string): void {
-    client.sync(path, languageId(path, languageFor(path) ?? ""), text ?? this.requireText(path));
+    client.sync(path, languageId(path, languageFor(path) ?? ""), text ?? this.requireText(path), text === undefined ? fileStamp(path) : "");
   }
 
   /** Miejsce z odpowiedzi serwera (`Location` albo `LocationLink`); `null` dla pliku chronionego albo spoza systemu plików. */
@@ -223,6 +322,29 @@ class Workbench {
     }
     return found;
   }
+}
+
+/** Znacznik stanu pliku na dysku (czas zmiany i rozmiar); pusty, gdy pliku nie ma. */
+function fileStamp(path: string): string {
+  try {
+    const stat = statSync(path);
+    return String(stat.mtimeMs) + ":" + String(stat.size);
+  } catch {
+    return "";
+  }
+}
+
+function isEmptyAnswer(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  if (Array.isArray(value)) return value.length === 0;
+  return typeof value === "object" && Object.keys(value).length === 0;
+}
+
+/** Uwaga do podsumowania o przejściu na analizę lokalną. */
+function failureNote(server: string, error: ToolError): string {
+  if (error.code === "lsp_timeout") return "serwer " + server + " przekroczył limit czasu, wynik z analizy lokalnej";
+  if (error.code === "lsp_stopped") return "zadanie zatrzymane, wynik z analizy lokalnej";
+  return "serwer " + server + ": " + clip(error.message.replace(/\s+/g, " "), 120);
 }
 
 interface RawRange {

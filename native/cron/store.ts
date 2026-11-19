@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ToolError } from "../core/index.ts";
 
@@ -27,6 +27,10 @@ interface TaskDefinition {
   overlap: OverlapMode;
   paused: boolean;
   created_at: number;
+  /** Wzorce zmiany i usuwania plików uznane przy tworzeniu za zamierzone; strażnica sprawdza je ponownie przed każdym uruchomieniem. */
+  intended?: string[];
+  /** Limit znaków wyniku uruchomienia terminowego w kontekście; `null` oznacza limit wspólny. */
+  run_max_chars?: number | null;
 }
 
 interface RunEntry {
@@ -54,6 +58,8 @@ interface TaskRuntime {
 }
 
 const ID_PATTERN = "^cron-[0-9]+$";
+const ID_FORMAT = new RegExp(ID_PATTERN);
+const DEFINITION_FILE = /^(cron-[0-9]+)\.json$/;
 
 function emptyRuntime(): TaskRuntime {
   return { next_run: null, last_run: null, last_exit: null, run_count: 0, skipped: 0, ended: null, running: null, queued: false, last_hash: null, history: [] };
@@ -82,13 +88,20 @@ class CronStore {
   readonly root: string;
   readonly #tasks: string;
   readonly #state: string;
+  #prepared = false;
 
   constructor(root: string) {
     this.root = root;
     this.#tasks = join(root, "tasks");
     this.#state = join(root, "state");
+  }
+
+  /** Tworzy katalogi magazynu przed pierwszym zapisem; sam odczyt ich nie wymaga. */
+  #prepare(): void {
+    if (this.#prepared) return;
     mkdirSync(this.#tasks, { recursive: true });
     mkdirSync(this.#state, { recursive: true });
+    this.#prepared = true;
   }
 
   definitionPath(id: string): string {
@@ -98,18 +111,42 @@ class CronStore {
   /** Nadaje kolejny identyfikator; numery zadań usuniętych nie wracają do obiegu. */
   nextId(): string {
     const path = join(this.root, "counter");
-    const stored = existsSync(path) ? Number(readFileSync(path, "utf8")) : 0;
-    const highest = this.list().reduce((top, task) => Math.max(top, idNumber(task.id)), Number.isFinite(stored) ? stored : 0);
-    writeAtomic(path, String(highest + 1));
+    const stored = Number(readJson<number>(path) ?? 0);
+    const highest = this.ids().reduce((top, id) => Math.max(top, idNumber(id)), Number.isFinite(stored) ? stored : 0);
+    this.#prepare();
+    writeFileSync(path, String(highest + 1));
     return "cron-" + (highest + 1);
   }
 
+  /** Identyfikatory zapisanych definicji odczytane z nazw plików, bez czytania treści. */
+  ids(): string[] {
+    try {
+      return readdirSync(this.#tasks).flatMap((name) => DEFINITION_FILE.exec(name)?.[1] ?? []);
+    } catch {
+      return [];
+    }
+  }
+
+  /** Usuwa definicję i stan zadania, którego utworzenie nie doszło do skutku. */
+  discard(id: string): void {
+    rmSync(this.definitionPath(id), { force: true });
+    rmSync(join(this.#state, id + ".json"), { force: true });
+  }
+
+  /** Zapisuje nowe zadanie; pliki jeszcze nie istnieją, więc zapis nie wymaga podmiany. */
+  create(definition: TaskDefinition, runtime: TaskRuntime): void {
+    this.#prepare();
+    writeFileSync(this.definitionPath(definition.id), JSON.stringify(definition, null, 1) + "\n");
+    writeFileSync(join(this.#state, definition.id + ".json"), JSON.stringify(runtime) + "\n");
+  }
+
   save(definition: TaskDefinition): void {
+    this.#prepare();
     writeAtomic(this.definitionPath(definition.id), JSON.stringify(definition, null, 1) + "\n");
   }
 
   find(id: string): TaskDefinition | null {
-    return new RegExp(ID_PATTERN).test(id) ? readJson<TaskDefinition>(this.definitionPath(id)) : null;
+    return ID_FORMAT.test(id) ? readJson<TaskDefinition>(this.definitionPath(id)) : null;
   }
 
   load(id: string): TaskDefinition {
@@ -120,8 +157,8 @@ class CronStore {
 
   list(): TaskDefinition[] {
     const found: TaskDefinition[] = [];
-    for (const name of readdirSync(this.#tasks)) {
-      const definition = name.endsWith(".json") ? readJson<TaskDefinition>(join(this.#tasks, name)) : null;
+    for (const id of this.ids()) {
+      const definition = readJson<TaskDefinition>(this.definitionPath(id));
       if (definition !== null) found.push(definition);
     }
     return found.sort((left, right) => idNumber(left.id) - idNumber(right.id));
@@ -132,6 +169,7 @@ class CronStore {
   }
 
   saveRuntime(id: string, runtime: TaskRuntime): void {
+    this.#prepare();
     writeAtomic(join(this.#state, id + ".json"), JSON.stringify(runtime) + "\n");
   }
 

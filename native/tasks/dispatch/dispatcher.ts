@@ -7,7 +7,7 @@ import type { Clock } from "../../core/index.ts";
 import { planDispatch } from "./plan.ts";
 import type { Assignment, Deferred, DispatchOptions, DispatchPlan } from "./plan.ts";
 import { agentFinished, firstLine, usd } from "./ports.ts";
-import type { AgentRequest, AgentSnapshot, AgentsPort, TasksPort } from "./ports.ts";
+import type { AgentRequest, AgentSnapshot, AgentsPort, TaskUpdate, TasksPort } from "./ports.ts";
 
 type AssignmentState = "running" | "completed" | "review" | "blocked" | "released" | "failed";
 type DispatchState = "planned" | "running" | "done" | "failed" | "stopped";
@@ -31,6 +31,8 @@ interface DispatchRecord {
   id: string;
   state: DispatchState;
   work: string;
+  /** Proces prowadzący przekazanie; pozwala odróżnić przekazanie przerwane od prowadzonego przez inny proces sesji. */
+  pid?: number;
   params: Record<string, unknown>;
   fingerprint: string;
   waves: number;
@@ -108,10 +110,32 @@ class Dispatcher {
       this.#record.waves += 1;
       this.#record.deferred = plan.deferred;
       await this.#wave(plan);
-      if (this.#deps.signal.aborted || this.#record.waves >= this.#deps.maxWaves || this.#deps.onDone !== "complete") break;
+      if (this.#lastWave()) break;
       plan = this.plan();
       this.#record.deferred = plan.deferred;
     }
+    return this.#finish();
+  }
+
+  /** Wznawia przekazanie przerwane końcem procesu: rozlicza agentów zapisanych jako pracujący, potem prowadzi dalsze fale. */
+  async resume(): Promise<DispatchState> {
+    const open = this.#record.assignments.filter((entry) => entry.state === "running");
+    for (const entry of open.filter((item) => item.agent === null)) {
+      entry.state = "failed";
+      entry.reason = "agent nie został uruchomiony przed przerwaniem";
+    }
+    await Promise.all(open.filter((entry) => entry.agent !== null).map((entry) => this.#follow(entry)));
+    if (this.#lastWave()) return this.#finish();
+    const plan = this.plan();
+    this.#record.deferred = plan.deferred;
+    return this.run(plan);
+  }
+
+  #lastWave(): boolean {
+    return this.#deps.signal.aborted || this.#record.waves >= this.#deps.maxWaves || this.#deps.onDone !== "complete";
+  }
+
+  #finish(): DispatchState {
     const accepted = this.#record.assignments.every((entry) => entry.state === "completed" || entry.state === "review");
     this.#record.state = this.#deps.signal.aborted ? "stopped" : accepted ? "done" : "failed";
     this.#save();
@@ -128,6 +152,16 @@ class Dispatcher {
     const entries = this.#record.assignments;
     const running = entries.filter((entry) => entry.state === "running").map((entry) => "#" + entry.task + "→#" + entry.agent);
     this.#deps.emit(this.#record.id + ": " + (entries.length - running.length) + "/" + entries.length + " zakończone, działa: " + (running.join(", ") || "—"));
+  }
+
+  /** Zmienia zadanie na liście; błąd listy nie przerywa przekazania i wraca jako tekst. */
+  #update(change: TaskUpdate): string {
+    try {
+      this.#deps.tasks.update(change);
+      return "";
+    } catch (failure) {
+      return errorText(failure);
+    }
   }
 
   async #wave(plan: DispatchPlan): Promise<void> {
@@ -151,10 +185,13 @@ class Dispatcher {
     this.#record.assignments.push(entry);
     try {
       entry.agent = (await this.#deps.agents.start(this.#request(item))).number;
-      this.#deps.tasks.update(entry.task, { status: "in_progress", owner: String(entry.agent), note: "przekazane agentowi #" + entry.agent + " (" + this.#record.id + ")" });
     } catch (failure) {
       entry.state = "failed";
       entry.reason = errorText(failure);
+    }
+    if (entry.agent !== null) {
+      const problem = this.#update({ taskId: entry.task, status: "in_progress", owner: String(entry.agent), note: "przekazane agentowi #" + entry.agent + " (" + this.#record.id + ")" });
+      if (problem !== "") entry.reason = "przypisanie nieudane: " + problem;
     }
     this.#save();
     this.#progress();
@@ -178,8 +215,16 @@ class Dispatcher {
     entry.state = state;
     entry.reason = reason;
     const note = this.#record.id + ": " + state + (reason === "" ? "" : " — " + reason);
-    if (state === "released") this.#deps.tasks.update(entry.task, { status: "pending", owner: "", note });
-    else this.#deps.tasks.update(entry.task, status === null ? { note } : { status, note });
+    const taskId = entry.task;
+    const problem = this.#update(state === "released" ? { taskId, status: "pending", owner: "", note } : status === null ? { taskId, note } : { taskId, status, note });
+    if (problem === "") return;
+    if (state !== "completed") {
+      entry.reason = [reason, "lista zadań: " + problem].filter((part) => part !== "").join("; ");
+      return;
+    }
+    entry.state = "review";
+    entry.reason = "zamknięcie odrzucone: " + problem;
+    this.#update({ taskId, note: this.#record.id + ": review — " + entry.reason });
   }
 
   #settle(entry: AssignmentRecord, snapshot: AgentSnapshot | undefined): void {

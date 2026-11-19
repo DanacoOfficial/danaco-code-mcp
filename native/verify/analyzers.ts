@@ -225,7 +225,7 @@ function pythonTools(dir: string): AnalyzerTool[] {
 
 function goTools(): AnalyzerTool[] {
   return [
-    { check: "lint", tool: "go vet", program: "go", extensions: [".go"], acceptsPaths: false, argv: () => ["go", "vet", "./..."], parse: (output, base) => parseColonLines(output.stderr, base, "lint", "go vet") },
+    { check: "lint", tool: "go vet", program: "go", extensions: [".go"], acceptsPaths: false, argv: () => ["go", "vet", "./..."], parse: (output, base) => parseColonLines(output.stderr.replace(/^vet: /gm, ""), base, "lint", "go vet") },
     { check: "format", tool: "gofmt", program: "gofmt", extensions: [".go"], acceptsPaths: true, argv: (paths) => ["gofmt", "-l", ...orProject(paths)], parse: parseFileList("gofmt", null), stdinArgv: () => ["gofmt"] },
   ];
 }

@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock, createHarness } from "../../core/testing.ts";
 import type { HarnessOptions, TestHarness } from "../../core/testing.ts";
@@ -206,12 +206,56 @@ test("plan usunięcia traci ważność po zmianie zadań, a Undo cofa usunięcie
   await call("TaskUpdate", { action: "plan", taskId: 1 });
   expect(await call("TaskUpdate", { action: "apply", plan_id: "plan-2", verbosity: "quiet" })).toBe("usunięto #1 (op-1)");
   expect(await call("TaskList", { view: "list", verbosity: "quiet" })).toBe("#2");
+  expect(readFileSync(sessionFile("tasks.md"), "utf8")).toContain("Kosz sesji: 1");
   expect(await call("Undo", { action: "operation", operation_id: "op-1" })).toContain("cofnięto op-1");
   expect(await call("TaskList", { view: "list", verbosity: "quiet" })).toBe("#1 #2");
+  const board = readFileSync(sessionFile("tasks.md"), "utf8");
+  expect(board).not.toContain("Kosz sesji");
+  expect(board).toContain("1. A");
   await call("TaskUpdate", { action: "plan", taskId: 2 });
   await call("TaskUpdate", { action: "plan", taskId: 2 });
   await call("TaskUpdate", { action: "apply", plan_id: "plan-3" });
   expect(await call("TaskUpdate", { action: "apply", plan_id: "plan-4" })).toStartWith("ERR plan_stale:");
+});
+
+test("plan innego narzędzia jest odrzucany przed użyciem jego danych", async () => {
+  start();
+  await call("TaskCreate", { subject: "A" });
+  const plans = join(harness.sessionDir, "native", "safety", "plans");
+  mkdirSync(plans, { recursive: true });
+  const foreign = { id: "plan-5", tool: "Delete", kind: "delete", summary: "usunięcie plików", createdAt: clock.now(), expiresAt: clock.now() + 60_000, files: {}, payload: { paths: [] } };
+  writeFileSync(join(plans, "plan-5.json"), JSON.stringify(foreign));
+  expect(await call("TaskUpdate", { action: "apply", plan_id: "plan-5" })).toBe("ERR plan_mismatch: Plan plan-5 należy do narzędzia Delete. Plan usunięcia zadań tworzy TaskUpdate action=plan.");
+  expect(await call("TaskList", { view: "list", verbosity: "quiet" })).toBe("#1");
+});
+
+test("błąd wejścia wykryty przed zapisem nie zostawia utworzonych zadań", async () => {
+  start();
+  expect(await call("TaskCreate", { subject: "A", save_template: "moj" })).toStartWith("ERR invalid_argument: Parametr save_template wymaga wsadu tasks.");
+  expect(await call("TaskCreate", { template: "change", save_template: "moj" })).toStartWith("ERR invalid_argument: Parametr save_template wymaga wsadu tasks.");
+  expect(await call("TaskCreate", { tasks: [{ subject: "B" }, { subject: "C", status: "completed", done_when: { command: "bun test" } }] })).toStartWith("ERR evidence_missing: Zadanie „C” ze sprawdzalnym done_when nie może powstać jako completed.");
+  expect(await call("TaskList")).toBe("0 · r0");
+  expect(existsSync(sessionFile("templates", "moj.json"))).toBe(false);
+  await harness.executor.shutdown();
+  harness.cleanup();
+  start({ env: { DANACO_TOOLS_TASKS_REQUIRE_EVIDENCE: "0" } });
+  expect(await call("TaskCreate", { subject: "C", status: "completed", done_when: { command: "bun test" } })).toBe("#1 completed");
+});
+
+test("wynik zmiany niesie w danych zdarzenie dla panelu Operatora bez wzrostu tekstu", async () => {
+  start();
+  const event = async (tool: string, input: Record<string, unknown>): Promise<unknown> => {
+    const result = await harness.channel.result(harness.executor.submit(tool, input).id);
+    return (result.data as { event?: unknown }).event;
+  };
+  const board = sessionFile("tasks.md");
+  expect(await event("TaskCreate", { tasks: [{ subject: "A" }, { subject: "B" }] })).toEqual({ kind: "task", action: "create", ids: ["1", "2"], rev: 1, board_path: board });
+  expect(await event("TaskUpdate", { ids: [1, 2], priority: "high" })).toEqual({ kind: "task", action: "update", ids: ["1", "2"], rev: 2, board_path: board });
+  expect(await event("TaskUpdate", { taskId: 1, priority: "high" })).toBeUndefined();
+  await call("TaskUpdate", { action: "plan", taskId: 2 });
+  expect(await event("TaskUpdate", { action: "apply", plan_id: "plan-1" })).toEqual({ kind: "task", action: "delete", ids: ["2"], rev: 3, board_path: board });
+  expect(await event("TaskUpdate", { action: "restore", taskId: 2 })).toEqual({ kind: "task", action: "restore", ids: ["2"], rev: 4, board_path: board });
+  expect(await call("TaskUpdate", { taskId: 1, priority: "low", format: "json" })).not.toContain("board_path");
 });
 
 test("usunięcie bez zgody Code CLI nie zmienia listy", async () => {
@@ -331,6 +375,7 @@ test("widoki board i timeline oraz filtr overdue", async () => {
   );
   expect(await call("TaskList", { view: "board" })).toBe("▶ in_progress 1\n  #2 Dziś termin:2026-11-19T18:00 [█████░░░░░] 50%\n○ pending 4\n  #5 high Bez\n  #1 Stare termin:2026-11-10\n  #3 Tydzień termin:2026-11-22\n  #4 Potem termin:2027-01-01");
   expect(await call("TaskList", { view: "list", overdue: true, verbosity: "quiet" })).toBe("#1");
+  expect(await call("TaskList", { view: "timeline", group_by: "tag" })).toBe("ERR invalid_argument: Parametr group_by nie łączy się z view=timeline. Grupowanie działa w view=list.");
   expect(await call("TaskGet", { taskId: 2, history: "none" })).toBe("#2 ▶ Dziś termin:2026-11-19T18:00 [█████░░░░░] 50% · rev 1");
   expect(readFileSync(sessionFile("tasks.md"), "utf8")).toContain("postęp [█████░░░░░] 50%");
 });

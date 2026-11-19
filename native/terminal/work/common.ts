@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { ToolError, isFinished } from "../../core/index.ts";
+import { ToolError, hasOperatorRole, isFinished } from "../../core/index.ts";
 import type { JsonSchemaProperty, KeepMode, ToolContext, ToolResult, WorkRecord } from "../../core/index.ts";
 import { WORK_SERVICE } from "./host.ts";
 import type { WorkHost } from "./host.ts";
@@ -13,7 +13,7 @@ import type { WorkSettings } from "./settings.ts";
 
 type Input = Record<string, unknown>;
 
-/** Wiersz danych o zadaniu: postać strukturalna wykazu i stanu. */
+/** Wiersz danych o zadaniu: postać strukturalna wykazu i stanu. Notatka postępu zadania zakończonego powodzeniem jest pomijana. */
 interface WorkRow {
   id: string;
   state: StateCode;
@@ -23,6 +23,9 @@ interface WorkRow {
   note: string;
   priority: number;
   timer: boolean;
+  /** Kod wyjścia i sygnał ostatniego procesu zadania z rekordu rdzenia; `null`, gdy zadanie nie prowadziło procesu. */
+  exit_code: number | null;
+  signal: string | null;
 }
 
 const LABEL_MAX = 48;
@@ -63,11 +66,15 @@ async function requirePermission(context: ToolContext, input: Input, target: str
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na " + target + (decision.reason === undefined ? "" : ": " + decision.reason) + ".");
 }
 
-/** Sterowanie Operatora: ustawienie `off` odrzuca polecenie, w przeciwnym razie decyduje kontrola uprawnień. */
+/**
+ * Sterowanie Operatora. Wywołanie z rolą Operatora nadaną przez rdzeń przechodzi od razu; bez roli ustawienie
+ * `off` odrzuca polecenie, a w pozostałych przypadkach decyduje kontrola uprawnień.
+ */
 async function requireOperator(context: ToolContext, input: Input, target: string): Promise<void> {
-  if (settingsOf(context).operatorControl === "off") throw new ToolError("operator_only", "Polecenie " + target + " jest zastrzeżone dla Operatora.");
-  await requirePermission(context, input, "operator:" + target);
-  context.audit({ event: "operator", action: target });
+  const role = hasOperatorRole(context);
+  if (!role && settingsOf(context).operatorControl === "off") throw new ToolError("operator_only", "Polecenie " + target + " jest zastrzeżone dla Operatora.");
+  if (!role) await requirePermission(context, input, "operator:" + target);
+  context.audit({ event: "operator", action: target, role });
 }
 
 function oneLine(value: unknown): string {
@@ -90,20 +97,28 @@ function workRow(record: WorkRecord, outputs: readonly OutputFile[], context: To
     tool: record.tool + (record.command === null ? "" : ":" + record.command),
     age_s: Math.round(ageMs(record, now) / 100) / 10,
     label: labelOf(record, host),
-    note: (suspended ? "wstrzymane " : "") + record.note,
+    note: record.state === "done" ? "" : (suspended ? "wstrzymane " : "") + record.note,
     priority: record.priority,
     timer: record.timer,
+    exit_code: record.exitCode ?? null,
+    signal: record.signal ?? null,
   };
+}
+
+/** Kod wyjścia w wierszu stanu: tylko niezerowy albo sygnał, bo powodzenie wynika ze stanu DONE. */
+function exitPart(row: WorkRow): string {
+  if (row.signal !== null) return "sig=" + row.signal.replace(/^SIG/, "");
+  return row.exit_code === null || row.exit_code === 0 ? "" : "kod=" + row.exit_code;
 }
 
 function rowOf(record: WorkRecord, files: WorkFiles, context: ToolContext, host: WorkHost | null): WorkRow {
   return workRow(record, files.outputs.get(record.id) ?? [], context, host);
 }
 
-/** Jeden wiersz na zadanie: `work-12 RUN Bash 42s etykieta | notatka`. */
+/** Jeden wiersz na zadanie: `work-12 RUN Bash 42s etykieta | notatka`; zakończone niepowodzeniem z `kod=N` albo `sig=NAZWA`. */
 function workLine(row: WorkRow): string {
   const tail = [row.label, row.note.trim()].filter((part) => part !== "").join(" | ");
-  return [row.id, row.state, row.tool, shortDuration(row.age_s * 1000), tail].filter((part) => part !== "").join(" ");
+  return [row.id, row.state, exitPart(row), row.tool, shortDuration(row.age_s * 1000), tail].filter((part) => part !== "").join(" ");
 }
 
 function pick(value: unknown, fields: readonly string[]): unknown {

@@ -2,10 +2,11 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { ToolError } from "../core/index.ts";
 import { publicView } from "./get.ts";
 import { isReady } from "./graph.ts";
 import { cleanId } from "./model.ts";
-import type { Status } from "./model.ts";
+import type { Status, TaskRecord } from "./model.ts";
 import { applyUpdate } from "./mutations.ts";
 import type { UpdateFields } from "./mutations.ts";
 import { isOverdue } from "./render.ts";
@@ -35,6 +36,12 @@ interface TasksService {
   update(taskId: string, patch: TaskPatch): { rev: number; unblocked: string[] };
 }
 
+/** Zamknięcie zadania ze sprawdzalnym kryterium wymaga kontroli dowodu, którą wykonuje wyłącznie TaskUpdate. */
+function refuseUnproven(task: TaskRecord | undefined): void {
+  if (task === undefined || task.status === "completed" || typeof task.done_when !== "object") return;
+  throw new ToolError("evidence_missing", "Zamknięcie zadania #" + task.id + " wymaga aktualnego dowodu.", "Zamknij zadanie narzędziem TaskUpdate po zapisaniu dowodu (EvidenceRecord).");
+}
+
 function createTasksService(host: StoreHost): TasksService {
   const store = () => openStore(host);
   return {
@@ -61,7 +68,9 @@ function createTasksService(host: StoreHost): TasksService {
       const { owner, ...rest } = patch;
       const fields: UpdateFields = { ...rest, ...(owner === undefined ? {} : { assignee: owner }) };
       const opened = store();
-      const outcome = opened.mutate((state, now) => applyUpdate(state, [{ ids: [cleanId(taskId)], fields }], limitsOf(opened), now));
+      const id = cleanId(taskId);
+      if (patch.status === "completed" && opened.settings.requireEvidence) refuseUnproven(opened.read().tasks[id]);
+      const outcome = opened.mutate((state, now) => applyUpdate(state, [{ ids: [id], fields }], limitsOf(opened), now));
       return { rev: outcome.state.rev, unblocked: outcome.value.unblocked };
     },
   };

@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program Agents — orkiestracja
 
 | | |
@@ -37,14 +36,14 @@ Parametr wyboru: `action`; polecenie domyślne: `register`.
 | Polecenie | Skutek | Parametry |
 |---|---|---|
 | `register` | rejestruje warunek (wszyscy, dowolny, N z M, termin) i kończy wywołanie od razu | `agents`, `mode`, `count`, `success_only`, `deadline_s`, `label` |
-| `status` | bieżący stan bariery i agentów; to polecenie niesie także jedyne zdarzenie po rozstrzygnięciu warunku | `barrier_id` (wymagany) |
+| `status` | bieżący stan bariery i agentów | `barrier_id` (wymagany) |
 | `list` | wykaz barier | `all` |
 | `cancel` | anuluje barierę bez zdarzenia | `barrier_id` (wymagany) |
 
 ## Zastosowanie wymagań wspólnych
 
-- Zawsze w tle: oba narzędzia działają wyłącznie przez `Executor.submit`; `AgentWait` jest narzędziem sterującym (`control`), więc pomija kolejkę.
-- Brak oczekiwania: `AgentWait register` kończy się przed zakończeniem agentów; rozstrzygnięcie warunku zleca rdzeniowi jedno wywołanie `status`, którego wynik jest zdarzeniem. Żadne polecenie nie ma parametru czekania. Stan agentów pochodzi z subskrypcji usługi `agents`, bez pętli odpytującej.
+- Zawsze w tle: oba narzędzia działają wyłącznie przez `Executor.submit`. `AgentWait` w całości oraz polecenia `status`, `list`, `plan` i `stop` narzędzia `AgentWorkflow` są sterujące (`control`): startują od razu, poza kolejką i limitami, także gdy trwa długi `run`. Polecenia `run` i `resume` należą do puli równoległości `agent` rdzenia (limit `DANACO_TOOLS_CORE_WORK_POOL_LIMIT_AGENT`, domyślnie 16) i nie zajmują limitu wspólnego `WORK_PARALLEL`.
+- Brak oczekiwania: `AgentWait register` kończy się przed zakończeniem agentów; rozstrzygnięcie warunku daje jedno zdarzenie `notice` (`context.notify`, temat `barrier`) pod identyfikatorem wywołania rejestrującego, bez dodatkowego zadania `work-N` i bez usługi `executor`. Żadne polecenie nie ma parametru czekania. Stan agentów pochodzi z subskrypcji usługi `agents`, bez pętli odpytującej.
 - Samoczynne doręczenie i timer: wynik `AgentWorkflow run` i `resume` doręcza rdzeń po zakończeniu drzewa; postęp trafia do zdarzeń `status` przez `context.emit`.
 - Tani wynik: pierwszy wiersz niesie stan i liczniki, po nim niepowodzenia; narzędzia nie ucinają wyniku i nie dopisują wskazań pliku.
 - Zapis wyłącznie w katalogu sesji przez `context.session.write`.
@@ -61,13 +60,22 @@ MCP nie ma odpowiedników; punktem odniesienia jest ręczne prowadzenie wielu wy
 | wznowienie od węzłów niezakończonych i ponowne wykonanie wskazanych | brak powtórnej pracy po przerwaniu | `polecenie stop zatrzymuje agentów, a resume kończy pozostałe węzły`, `rerun wykonuje ponownie wskazany węzeł i dolicza koszt poprzedniego przebiegu` |
 | walidacja całego drzewa z kolizją zakresów zapisu agentów równoległych | błąd przed wydaniem budżetu | `niepoprawne drzewo zwraca wszystkie naruszenia naraz` |
 | bariera zamiast `wait_s`: warunek, termin, `success_only`, jedno zdarzenie | agent nie wstrzymuje pracy i nie odpytuje | `rejestracja kończy się przed zakończeniem agentów, a spełnienie daje jedno zdarzenie` |
-| bariery trwałe w sesji | zdarzenie nadchodzi także po ponownym uruchomieniu procesu | `bariera zapisana w sesji jest uzbrajana ponownie przez nową usługę agentów` |
+| bariery trwałe w sesji | zdarzenie nadchodzi także po ponownym uruchomieniu procesu | `bariera zapisana w sesji jest uzbrajana ponownie po ponownym uruchomieniu procesu` |
+| bariery rozdzielone między sesjami jednego procesu, jedno uzbrojenie na barierę | brak zdarzeń obcej sesji i zdarzeń podwójnych | `bariery dwóch sesji w jednym procesie są rozdzielone`, `kolejne polecenia nie uzbrajają tej samej bariery ponownie, gdy usługa agentów powstaje dla każdego wywołania` |
+| polecenia sterujące poza kolejką, przebiegi w puli `agent` | stan i zatrzymanie dostępne przy zajętych limitach | `status, list, plan i stop są sterujące, a run i resume należą do puli agentów` |
 
 Pomiar szybkości względem MCP nie dotyczy tych narzędzi: MCP nie ma narzędzia do porównania.
+
+## Ograniczenia
+
+- Kontrolery przebiegów i uzbrojone bariery żyją w pamięci procesu. Po ponownym uruchomieniu workflow zapisany jako `running` ma stan `interrupted` i wymaga `resume` albo `stop`; bariery czynne uzbraja ponownie pierwsze polecenie `AgentWait`, a zdarzenie niesie wtedy identyfikator tego polecenia.
+- Przy zamknięciu sesji bez końca procesu integrator wywołuje `disarmSession(katalogSesji)` z `barrier.ts`, aby zwolnić subskrypcje i terminy barier tej sesji.
+- Typ `AgentsPort` jest zadeklarowany także w `native/tasks/dispatch/ports.ts` (programy nie importują się wzajemnie); zmiana interfejsu wymaga zmiany w obu plikach.
 
 ## Usługi wymagane od integratora
 
 | Usługa | Typ (`ports.ts`) | Korzysta |
 |---|---|---|
 | `agents` | `AgentsPort` | `AgentWorkflow`, `AgentWait` |
-| `executor` | `ExecutorPort` | `AgentWait` |
+
+Usługa `executor` nie jest już potrzebna; typ `ExecutorPort` pozostał w `ports.ts` wyłącznie dla zgodności eksportów.

@@ -2,13 +2,15 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { closeSync, cpSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { closeSync, cpSync, lstatSync, mkdirSync, openSync, readSync, readdirSync, renameSync, rmSync, rmdirSync, symlinkSync } from "node:fs";
 import { hostname } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { ToolError } from "../core/index.ts";
 import type { SpawnOutcome, ToolContext } from "../core/index.ts";
 import { openSafety } from "../safety/index.ts";
 import { SSH } from "./access.ts";
+import { commandWords, limitPrelude } from "./limits.ts";
+import type { RunLimits } from "./limits.ts";
 import type { ProgramsSettings } from "./settings.ts";
 import { quote } from "./text.ts";
 
@@ -18,6 +20,8 @@ const SETUP_TIMEOUT_MS = 60_000;
 const CLEANUP_TIMEOUT_MS = 300_000;
 const REMOTE_MARGIN_S = 120;
 const BATCH_FILES = 5;
+const REMOTE_KILL_AFTER_S = 10;
+const SETUP_FAILED = 125;
 
 /** Katalogi jednego uruchomienia: roboczy z `input` i `output` oraz katalog wyników po stronie sesji. */
 interface Stage {
@@ -36,9 +40,8 @@ interface ResultFile {
 
 const ACCOUNTS = new Map<string, string>();
 
-function onNexus(context: ToolContext, settings: ProgramsSettings, script: string, timeoutMs: number, onLine?: (stream: "stdout" | "stderr", line: string) => void): Promise<SpawnOutcome> {
-  const request = { argv: [...SSH, settings.nexus, "bash -lc " + quote(script)], timeoutMs, captureChars: CAPTURE_CHARS };
-  return context.spawn(onLine === undefined ? request : { ...request, onLine });
+function onNexus(context: ToolContext, settings: ProgramsSettings, script: string, timeoutMs: number): Promise<SpawnOutcome> {
+  return context.spawn({ argv: [...SSH, settings.nexus, "bash -lc " + quote(script)], timeoutMs, captureChars: CAPTURE_CHARS });
 }
 
 /** Konto na serwerze programów; katalog wymiany zadań zdalnych należy do tego konta. */
@@ -63,12 +66,20 @@ async function stageRemote(context: ToolContext, settings: ProgramsSettings, sta
   }
 }
 
+function makeResults(resultsDir: string): void {
+  try {
+    mkdirSync(resultsDir, { recursive: true });
+  } catch (error) {
+    throw new ToolError("results_dir", "Nie można założyć katalogu wyników " + resultsDir + ": " + (error instanceof Error ? error.message : String(error)) + ".", "Podaj inny results_dir.");
+  }
+}
+
 /** Zakłada katalog roboczy: lokalnie w obszarze sesji z dowiązaniami do plików wejściowych, zdalnie w katalogu wymiany. */
 async function prepareStage(context: ToolContext, settings: ProgramsSettings, name: string, files: readonly string[], resultsDir: string, timeoutMs: number): Promise<Stage> {
   const root = settings.remote ? join(settings.exchange, await nexusAccount(context, settings), hostname()) : join(context.session.area("programs"), "run");
   const workDir = join(root, name);
   const stage: Stage = { name, workDir, inputDir: join(workDir, "input"), outputDir: join(workDir, "output"), resultsDir, remote: settings.remote };
-  mkdirSync(resultsDir, { recursive: true });
+  makeResults(resultsDir);
   if (settings.remote) {
     await stageRemote(context, settings, stage, files, timeoutMs);
     return stage;
@@ -79,11 +90,44 @@ async function prepareStage(context: ToolContext, settings: ProgramsSettings, na
   return stage;
 }
 
-/** Wykonuje polecenie w katalogu `output`; proces należy do zadania, więc zatrzymanie zadania kończy całą grupę. */
-function execute(context: ToolContext, settings: ProgramsSettings, stage: Stage, command: string, timeoutS: number, onLine: (stream: "stdout" | "stderr", line: string) => void): Promise<SpawnOutcome> {
-  const prefix = "cd " + quote(stage.outputDir) + " && export INPUT_DIR=" + quote(stage.inputDir) + " OUTPUT_DIR=" + quote(stage.outputDir) + " && ";
-  if (stage.remote) return onNexus(context, settings, prefix + "timeout " + String(timeoutS) + " bash -c " + quote(command), (timeoutS + REMOTE_MARGIN_S) * 1000, onLine);
-  return context.spawn({ argv: ["bash", settings.login ? "-lc" : "-c", prefix + "exec bash -c " + quote(command)], timeoutMs: timeoutS * 1000, captureChars: CAPTURE_CHARS, onLine });
+/**
+ * Skrypt strony zdalnej: polecenie działa w osobnej grupie procesów pod `timeout`, a podproces czytający wejście połączenia
+ * kończy tę grupę, gdy połączenie zostanie zamknięte (zatrzymanie zadania); bez tego polecenie działałoby dalej na serwerze.
+ */
+function remoteScript(prefix: string, limits: RunLimits, command: string, timeoutS: number): string {
+  return [
+    prefix + "exec 3<&0 || exit " + String(SETUP_FAILED),
+    "timeout -k " + String(REMOTE_KILL_AFTER_S) + " " + String(timeoutS) + " " + commandWords(limits, command) + " </dev/null & main=$!",
+    '( while read -r _ <&3; do :; done; kill -TERM -- "-$main" ) 2>/dev/null & watch=$!',
+    'wait "$main"; code=$?',
+    'kill "$watch" 2>/dev/null',
+    'exit "$code"',
+  ].join("\n");
+}
+
+/** Wykonuje polecenie w katalogu `output`; proces należy do zadania, więc zatrzymanie zadania kończy całą grupę, także po stronie zdalnej. */
+function execute(context: ToolContext, settings: ProgramsSettings, stage: Stage, command: string, timeoutS: number, limits: RunLimits, onLine: (stream: "stdout" | "stderr", line: string) => void): Promise<SpawnOutcome> {
+  const prefix = "cd " + quote(stage.outputDir) + " && export INPUT_DIR=" + quote(stage.inputDir) + " OUTPUT_DIR=" + quote(stage.outputDir) + " && " + limitPrelude(limits);
+  if (stage.remote) {
+    const argv = [...SSH, settings.nexus, "bash -lc " + quote(remoteScript(prefix, limits, command, timeoutS))];
+    return context.spawn({ argv, timeoutMs: (timeoutS + REMOTE_MARGIN_S) * 1000, captureChars: CAPTURE_CHARS, onLine, onStart: () => undefined });
+  }
+  return context.spawn({ argv: ["bash", settings.login ? "-lc" : "-c", prefix + "exec " + commandWords(limits, command)], timeoutMs: timeoutS * 1000, captureChars: CAPTURE_CHARS, onLine });
+}
+
+/** Usuwa pusty katalog wyników założony domyślnie oraz pusty katalog nadrzędny; zwraca prawdę po usunięciu. */
+function dropEmptyResults(resultsDir: string): boolean {
+  try {
+    rmdirSync(resultsDir);
+  } catch {
+    return false;
+  }
+  try {
+    rmdirSync(dirname(resultsDir));
+  } catch {
+    return true;
+  }
+  return true;
 }
 
 /** Poprzednia zawartość katalogu wyników trafia do kosza sesji; zwraca identyfikator operacji do cofnięcia. */
@@ -166,5 +210,5 @@ function streamText(captured: string, chars: number, path: string): string {
   }
 }
 
-export { prepareStage, execute, trashPrevious, fetchResults, removeWork, listFiles, streamText };
+export { prepareStage, execute, dropEmptyResults, trashPrevious, fetchResults, removeWork, listFiles, streamText };
 export type { Stage, ResultFile };

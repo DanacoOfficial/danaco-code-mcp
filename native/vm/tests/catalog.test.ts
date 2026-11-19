@@ -11,7 +11,7 @@ import { tools } from "../index.ts";
 import { OPERATIONS, POOLS, toolName } from "../names.ts";
 import { readVmSettings } from "../settings.ts";
 import { loadState } from "../state.ts";
-import { createVmHarness, temporaryDirectory } from "./helpers.ts";
+import { createVmHarness, temporaryDirectory, writeTree } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 let harness: VmHarness;
@@ -35,7 +35,10 @@ test("wykaz podaje wiersz na pulę z zajętością i znacznikiem odczytu skilla"
   harness = createVmHarness();
   harness.client.on("strefy", { stdout: JSON.stringify([{ strefa: "linux", gniazda: 2, sesje: [{}], kolejka: [{}, {}] }]) });
   await harness.call("VmLinuxInfo");
-  const result = await harness.call("VmCatalog");
+  const plain = await harness.call("VmCatalog");
+  expect(plain.text.split("\n")[1]).toBe("linux — Debian 13, gniazda 2, skill maszyna-linux (odczytany)");
+  expect(harness.client.calls).toHaveLength(0);
+  const result = await harness.call("VmCatalog", { occupancy: true });
   const lines = result.text.split("\n");
   expect(lines).toHaveLength(6);
   expect(lines[1]).toBe("linux — Debian 13, gniazda wolne 1/2, kolejka 2, skill maszyna-linux (odczytany)");
@@ -144,4 +147,32 @@ test("katalog zdalny: synchronizacja wymaga zgody, bez niej zostaje kopia", asyn
   expect((await harness.call("VmCatalog")).text).toStartWith("ERR catalog_unavailable");
   expect(asked).toEqual(["danaco-nexus:/danaco-nexus/danaco-programs/catalog/"]);
   expect(existsSync(join(cache, "danaco-programs", "catalog"))).toBe(true);
+});
+
+test("katalog zdalny: udana synchronizacja zapisuje kopię i nie powtarza się przed upływem odstępu", async () => {
+  const cache = temporaryDirectory("danaco-vm-cache-");
+  const remote = temporaryDirectory("danaco-vm-remote-");
+  writeTree(remote, { "vms.json": JSON.stringify({ vms: { linux: { system: "Debian 13", skill: "maszyna-linux", slots: 2 } } }), "skills/maszyna-linux/SKILL.md": "# Maszyna\n\n## Start\n\nTreść.\n" });
+  const asked: string[] = [];
+  harness = createVmHarness({
+    env: {
+      DANACO_TOOLS_VM_CATALOG_DIR: "",
+      DANACO_TOOLS_VM_CATALOG_MODE: "remote",
+      DANACO_TOOLS_VM_NEXUS_CATALOG: remote,
+      XDG_CACHE_HOME: cache,
+      PATH: join(import.meta.dir, "fixtures") + ":" + (process.env["PATH"] ?? ""),
+    },
+    overrides: {
+      permission: async (request) => {
+        asked.push(request.target ?? "");
+        return { behavior: "allow" };
+      },
+    },
+  });
+  expect((await harness.call("VmCatalog")).text).toContain("linux — Debian 13, gniazda 2, skill maszyna-linux");
+  const copy = join(cache, "danaco-programs", "catalog");
+  expect(existsSync(join(copy, ".synced-vm"))).toBe(true);
+  expect(readFileSync(join(copy, "skills", "maszyna-linux", "SKILL.md"), "utf8")).toContain("## Start");
+  expect((await harness.call("VmLinuxInfo")).text).toContain("sekcje skilla (parametr section): Start");
+  expect(asked).toEqual(["danaco-nexus:" + remote + "/"]);
 });

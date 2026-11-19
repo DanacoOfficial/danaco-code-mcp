@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Orkiestracja agentów: `AgentWorkflow` i `AgentWait`
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/agents/orchestration` zawiera dwa narzędzia natywne programu `agents`. Oba działają wyłącznie w tle: `Executor.submit` zwraca potwierdzenie `work-N` od razu, a wynik doręcza rdzeń zdarzeniem `result`. Żadne z nich nie ma parametru oczekiwania.
@@ -73,7 +72,8 @@ Pierwszy wiersz: identyfikator, stan (`done`, `failed`, `stopped`, `budget`, a w
 
 - Budżet: przed startem agenta narzędzie wylicza wolną kwotę (budżet łączny minus koszty zakończonych agentów i rezerwy pracujących). Agent z własnym `budget_usd` dostaje najwyżej wolną kwotę; agent bez własnego budżetu dostaje wolną kwotę podzieloną przez liczbę agentów jeszcze nieuruchomionych. Po wyczerpaniu kolejne węzły mają stan `skipped`, a workflow stan `budget`.
 - Wznowienie: `resume` zostawia węzły `done`, pozostałe wykonuje ponownie; koszt poprzednich przebiegów węzłów powtarzanych pozostaje w sumie. Workflow ze stanem `budget` wymaga większego `budget_usd`. Przebieg zapisany jako `running`, którego proces już nie prowadzi, ma w `status` stan `interrupted`.
-- Zatrzymanie: polecenie `stop` albo zatrzymanie zadania `work-N` narzędziem `Work` (narzędzie sterujące, poza kolejką) zatrzymuje pracujących agentów i kończy przebieg stanem `stopped`.
+- Zatrzymanie: polecenie `stop` albo zatrzymanie zadania `work-N` narzędziem `Work` zatrzymuje pracujących agentów i kończy przebieg stanem `stopped`.
+- Kolejka i limity: polecenia `status`, `list`, `plan` i `stop` są sterujące (`control` na poleceniu) i startują od razu, także gdy limit równoległości jest zajęty; `run` i `resume` należą do puli `agent` rdzenia (limit `DANACO_TOOLS_CORE_WORK_POOL_LIMIT_AGENT`, domyślnie 16) i nie zajmują limitu wspólnego `WORK_PARALLEL`.
 - Walidacja zwraca wszystkie naruszenia naraz (`ERR invalid_tree`), w tym kolizję `write_scope` agentów pracujących równolegle.
 
 ### 1.6 Przykłady
@@ -98,7 +98,7 @@ Pierwszy wiersz: identyfikator, stan (`done`, `failed`, `stopped`, `budget`, a w
 
 ## 2. `AgentWait`
 
-Rejestruje barierę na zbiorze agentów w tle i kończy wywołanie od razu. Po rozstrzygnięciu warunku rdzeń doręcza dokładnie jedno zdarzenie `result` (zadanie `work-N` polecenia `status` zlecone przez narzędzie usługą `executor`). Narzędzie nie czeka i nie odpytuje: stan agentów dostaje z subskrypcji usługi `agents`, a termin odlicza `context.clock`.
+Rejestruje barierę na zbiorze agentów w tle i kończy wywołanie od razu. Po rozstrzygnięciu warunku rdzeń doręcza dokładnie jedno zdarzenie `notice` z tematem `barrier`: `id`, `tool` i `command` wskazują wywołanie, które barierę zarejestrowało (`work-N AgentWait register [barrier]`), `text` niesie stan bariery i agentów, a `data` pola `barrier_id`, `state`, `agents`. Zdarzenie nie tworzy dodatkowego zadania i nie wymaga usługi `executor`. Narzędzie nie czeka i nie odpytuje: stan agentów dostaje z subskrypcji usługi `agents`, a termin odlicza `context.clock`.
 
 ### 2.1 Polecenia (parametr `action`, domyślnie `register`)
 
@@ -124,7 +124,7 @@ Rejestruje barierę na zbiorze agentów w tle i kończy wywołanie od razu. Po r
 
 ### 2.3 Stany i wynik
 
-Stany bariery: `waiting`, `met` (warunek spełniony), `expired` (termin), `unreachable` (przy `success_only` warunek nie może się już spełnić; zdarzenie ma `isError`), `cancelled`.
+Stany bariery: `waiting`, `met` (warunek spełniony), `expired` (termin), `unreachable` (przy `success_only` warunek nie może się już spełnić; stan jest w tekście i w `data.state` zdarzenia, a polecenie `status` zwraca wtedy `isError`), `cancelled`.
 
 ```
 wait-1 met (2 z 3): 2/3 zakończonych, po 4 min 2 s, przegląd
@@ -133,7 +133,7 @@ wait-1 met (2 z 3): 2/3 zakończonych, po 4 min 2 s, przegląd
 #6 running
 ```
 
-Warunek rozstrzygnięty już przy rejestracji jest zwracany w wyniku rejestracji i nie daje drugiego zdarzenia. Stan trwały: `$DANACO_SESSION/native/agents/wait/wait-N.json`; bariery czynne zapisane w sesji są uzbrajane ponownie przy pierwszym wywołaniu narzędzia po ponownym uruchomieniu procesu.
+Warunek rozstrzygnięty już przy rejestracji jest zwracany w wyniku rejestracji i nie daje drugiego zdarzenia. Stan trwały: `$DANACO_SESSION/native/agents/wait/wait-N.json`; bariery czynne zapisane w sesji są uzbrajane ponownie przy pierwszym wywołaniu narzędzia po ponownym uruchomieniu procesu (zdarzenie niesie wtedy identyfikator tego wywołania). Bariery uzbrojone są prowadzone osobno dla każdego katalogu sesji, więc kilka sesji w jednym procesie nie dzieli zdarzeń, a każda bariera jest uzbrojona dokładnie raz niezależnie od tego, czy usługa `agents` powstaje dla każdego wywołania. `disarmSession(katalogSesji)` z `barrier.ts` zwalnia subskrypcje i terminy barier sesji bez zmiany zapisu.
 
 ### 2.4 Przykłady
 
@@ -165,7 +165,6 @@ Typy interfejsów: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/agents/
 | Usługa (`context.service`) | Typ | Zakres | Korzysta |
 |---|---|---|---|
 | `agents` | `AgentsPort` | `start(żądanie)` (zwraca stan po uruchomieniu, bez czekania na koniec tury), `get(numer)`, `list()`, `stop(numer, powód)`, `subscribe(słuchacz)` (każda zmiana stanu agenta; zwraca funkcję wypisującą) | `AgentWorkflow`, `AgentWait` |
-| `executor` | `ExecutorPort` | `submit(narzędzie, wejście)` — przekazanie do `Executor.submit` | `AgentWait` |
 
 Stan agenta (`AgentSnapshot`): `number`, `state` (`running`, `done`, `error`, `stopped`, `lost`), `description`, `cost_usd`, `turns`, `result`, `result_path`, `write_scope`.
 

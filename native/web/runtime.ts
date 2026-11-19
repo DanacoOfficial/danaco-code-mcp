@@ -5,7 +5,9 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { ToolError } from "../core/index.ts";
-import type { ToolContext } from "../core/index.ts";
+import type { JsonSchemaProperty, ToolContext, ToolResult } from "../core/index.ts";
+import { choiceArgument } from "./args.ts";
+import type { Args } from "./args.ts";
 import type { WebSettings } from "./config.ts";
 import type { WebResponse } from "./http.ts";
 import type { RenderLimits } from "./render.ts";
@@ -106,4 +108,49 @@ async function requireNetwork(context: ToolContext, tool: string, input: Record<
   throw new ToolError("permission", "Brak zgody dla " + tool + ": " + reason + ".", "Zgodę na dostęp do sieci wydaje Operator.");
 }
 
-export { AREA, renderLimits, cacheDirectory, resultLimit, etagOf, cutText, withScheme, cleanAddress, shortAddress, toToolError, asToolError, httpError, requireNetwork };
+/** Parametry wspólne zgodne z MCP: szczegółowość, postać wyniku i wybór pól. */
+const SHARED_PROPERTIES: Readonly<Record<string, JsonSchemaProperty>> = {
+  verbosity: { type: "string", enum: ["quiet", "normal", "verbose"], description: "Szczegółowość wyniku: quiet (sama treść, bez wiersza etag), normal albo verbose (z wierszem danych odpowiedzi). Domyślnie normal." },
+  format: { type: "string", enum: ["text", "json"], description: "Postać wyniku: text albo json (dane strukturalne z polem text). Domyślnie text." },
+  fields: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 30, description: "Nazwy pól wyniku w postaci json; reszta jest pomijana. Domyślnie wszystkie." },
+};
+
+/** Postać wyniku wybrana parametrami wspólnymi; `fields` włącza postać json. */
+interface Shape {
+  verbosity: string;
+  json: boolean;
+  fields: string[];
+}
+
+function resultShape(args: Args): Shape {
+  const raw = args["fields"] ?? [];
+  if (!Array.isArray(raw) || !raw.every((item) => typeof item === "string" && item.trim())) throw new ToolError("invalid_argument", "Pole fields musi być listą nazw pól.");
+  const fields = (raw as string[]).map((item) => item.trim());
+  return {
+    verbosity: choiceArgument(args, "verbosity", ["quiet", "normal", "verbose"], "normal"),
+    json: choiceArgument(args, "format", ["text", "json"], "text") === "json" || fields.length > 0,
+    fields,
+  };
+}
+
+/**
+ * Wynik w wybranej postaci: tekst albo JSON z danymi i polem `text`; nieznana nazwa pola jest
+ * błędem. Podgląd z `extra.view` trafia także do `data.preview` (zdarzenie wyniku niesie `data`).
+ */
+function shaped(shape: Shape, text: string, data: Record<string, unknown>, extra: Partial<ToolResult> = {}): ToolResult {
+  const carried = extra.view === undefined ? data : { ...data, preview: extra.view };
+  if (!shape.json) return { text, data: carried, ...extra };
+  const full: Record<string, unknown> = { ...data, text };
+  const unknown = shape.fields.filter((name) => !(name in full));
+  if (unknown.length > 0) throw new ToolError("invalid_argument", "Pole fields zawiera nieznane nazwy: " + unknown.join(", ") + ".", "Dostępne: " + Object.keys(full).join(", ") + ".");
+  const picked = shape.fields.length === 0 ? full : Object.fromEntries(shape.fields.map((name) => [name, full[name]]));
+  return { text: JSON.stringify(picked), data: carried, ...extra };
+}
+
+/** Dane podglądu Operatora (odpowiednik zdarzenia podglądu MCP): stan, cel i jednowierszowe streszczenie. */
+function webView(tool: string, target: string, summary: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return { kind: AREA, tool, state: "ok", target, summary, ...extra };
+}
+
+export { AREA, SHARED_PROPERTIES, resultShape, shaped, webView, renderLimits, cacheDirectory, resultLimit, etagOf, cutText, withScheme, cleanAddress, shortAddress, toToolError, asToolError, httpError, requireNetwork };
+export type { Shape };

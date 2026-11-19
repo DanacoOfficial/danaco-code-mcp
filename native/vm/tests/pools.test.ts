@@ -190,3 +190,13 @@ test("pomoce wyniku: zwięzły zapis JSON i rozmiary", () => {
   expect(parseJson("tekst")).toBeUndefined();
   expect(sizeText(5 * 1024 * 1024)).toBe("5.0 MB");
 });
+
+test("android: wiersze od startu są wybierane według czasu urządzenia, nie zegara serwera", async () => {
+  harness.client.on("shell", { stdout: "11-19 10:00:05\n" });
+  await harness.call("VmAndroidRun", { package: "pl.danaco.app" });
+  expect(harness.client.of("shell")[0]?.operation.slice(0, 2)).toEqual(["shell", "date '+%m-%d %H:%M:%S'"]);
+  harness.client.on("logcat", { stdout: "11-19 10:00:04.999 E a: stary\n11-19 10:00:05.000 E a: nowy\n--------- beginning of main\n" });
+  const log = await harness.call("VmAndroidLogcat", { since_start: true });
+  expect(log.text).toBe("11-19 10:00:05.000 E a: nowy\n--------- beginning of main");
+  expect(sinceLaunch(["12-31 23:59:59.000 I a: b", "bez znacznika"], 0, "12-31 23:59:59")).toEqual(["12-31 23:59:59.000 I a: b", "bez znacznika"]);
+});

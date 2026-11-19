@@ -9,6 +9,7 @@ import type { Clock, CoreSettings, DeliveryChannel, EnvSource, Executor, Operato
 import { MonitorHub } from "./hub.ts";
 import { CONTROL_TOOLS } from "./records.ts";
 import { readWorkSettings } from "./settings.ts";
+import type { WorkSettings } from "./settings.ts";
 
 /** Nazwa usługi, pod którą integrator podłącza wynik `createWorkHost`. */
 const WORK_SERVICE = "work";
@@ -52,7 +53,7 @@ interface TerminalSessions {
   sessions(): TerminalSession[];
 }
 
-type ExecutorPort = Pick<Executor, "submit" | "configure" | "prioritize" | "works" | "work" | "settings" | "session">;
+type ExecutorPort = Pick<Executor, "submit" | "configure" | "prioritize" | "works" | "work" | "settings" | "session"> & Partial<Pick<Executor, "forget">>;
 
 interface WorkHostOptions {
   executor: ExecutorPort;
@@ -71,21 +72,86 @@ function inputFile(id: string): string {
  * metodą `submit` tej usługi można ponowić; przyjęte z pominięciem usługi nie mają zapisanego wejścia.
  */
 function createWorkHost(options: WorkHostOptions): WorkHost {
-  const { executor, channel } = options;
+  const { executor } = options;
   const settings = readWorkSettings(options.env);
-  const clock = options.clock ?? systemClock;
-  const calls = new Map<string, RecordedCall>();
-  let parallelBefore: number | null = null;
-
-  const remember = (id: string, call: RecordedCall): void => {
-    calls.set(id, call);
-    for (const oldest of [...calls.keys()].slice(0, Math.max(0, calls.size - settings.inputsMax))) calls.delete(oldest);
-    if (!settings.keepInput || CONTROL_TOOLS.has(call.tool)) return;
-    const text = JSON.stringify(call);
-    if (mask(text, executor.settings) === text) executor.session.write(inputFile(id), text);
+  const inputs = inputStore(executor, settings);
+  const queue = queueSwitch(executor);
+  return {
+    monitors: monitorHub(options, settings),
+    suspended: new Set<string>(),
+    submit(tool, input) {
+      const receipt = executor.submit(tool, input);
+      if (receipt.accepted && receipt.id !== null && typeof input === "object" && input !== null) inputs.remember(receipt.id, { tool, input: { ...(input as Record<string, unknown>) } });
+      return receipt;
+    },
+    recorded: inputs.recorded,
+    forget: inputs.forget,
+    limits: () => executor.settings,
+    configure: (limits) => executor.configure(limits),
+    prioritize: (id, priority) => executor.prioritize(id, priority),
+    get paused() {
+      return queue.paused();
+    },
+    pause: queue.pause,
+    resume: queue.resume,
   };
+}
 
-  const monitors = new MonitorHub({
+/** Wejścia wywołań do ponowienia: w pamięci oraz (bez sekretów i wywołań sterujących) w katalogu sesji. */
+function inputStore(executor: ExecutorPort, settings: WorkSettings): Pick<WorkHost, "recorded" | "forget"> & { remember(id: string, call: RecordedCall): void } {
+  const calls = new Map<string, RecordedCall>();
+  return {
+    remember(id, call) {
+      calls.set(id, call);
+      for (const oldest of [...calls.keys()].slice(0, Math.max(0, calls.size - settings.inputsMax))) calls.delete(oldest);
+      if (!settings.keepInput || CONTROL_TOOLS.has(call.tool)) return;
+      const text = JSON.stringify(call);
+      if (mask(text, executor.settings) === text) executor.session.write(inputFile(id), text);
+    },
+    recorded(id) {
+      const known = calls.get(id);
+      if (known !== undefined) return known;
+      try {
+        const text = executor.session.read(inputFile(id));
+        return text === null ? undefined : (JSON.parse(text) as RecordedCall);
+      } catch {
+        return undefined;
+      }
+    },
+    forget(ids) {
+      for (const id of ids) {
+        calls.delete(id);
+        executor.forget?.(id);
+      }
+    },
+  };
+}
+
+/** Wstrzymanie startu zadań z kolejki: limit równoległości zero z zapamiętaną wartością poprzednią. */
+function queueSwitch(executor: ExecutorPort): { paused(): boolean; pause(): boolean; resume(): boolean } {
+  let parallelBefore: number | null = null;
+  return {
+    paused: () => parallelBefore !== null,
+    pause() {
+      if (parallelBefore !== null) return false;
+      parallelBefore = executor.settings.parallel;
+      executor.configure({ parallel: 0 });
+      return true;
+    },
+    resume() {
+      if (parallelBefore === null) return false;
+      const parallel = parallelBefore;
+      parallelBefore = null;
+      executor.configure({ parallel });
+      return true;
+    },
+  };
+}
+
+function monitorHub(options: WorkHostOptions, settings: WorkSettings): MonitorHub {
+  const { executor, channel } = options;
+  const clock = options.clock ?? systemClock;
+  const monitors: MonitorHub = new MonitorHub({
     works: () => executor.works(),
     work: (id) => executor.work(id),
     directory: executor.session.path(WORK_DIRECTORY),
@@ -105,48 +171,7 @@ function createWorkHost(options: WorkHostOptions): WorkHost {
       return join(directory, subscription + ".log");
     },
   });
-
-  return {
-    monitors,
-    suspended: new Set<string>(),
-    submit(tool, input) {
-      const receipt = executor.submit(tool, input);
-      if (receipt.accepted && receipt.id !== null && typeof input === "object" && input !== null) remember(receipt.id, { tool, input: { ...(input as Record<string, unknown>) } });
-      return receipt;
-    },
-    recorded(id) {
-      const known = calls.get(id);
-      if (known !== undefined) return known;
-      try {
-        const text = executor.session.read(inputFile(id));
-        return text === null ? undefined : (JSON.parse(text) as RecordedCall);
-      } catch {
-        return undefined;
-      }
-    },
-    forget(ids) {
-      for (const id of ids) calls.delete(id);
-    },
-    limits: () => executor.settings,
-    configure: (limits) => executor.configure(limits),
-    prioritize: (id, priority) => executor.prioritize(id, priority),
-    get paused() {
-      return parallelBefore !== null;
-    },
-    pause() {
-      if (parallelBefore !== null) return false;
-      parallelBefore = executor.settings.parallel;
-      executor.configure({ parallel: 0 });
-      return true;
-    },
-    resume() {
-      if (parallelBefore === null) return false;
-      const parallel = parallelBefore;
-      parallelBefore = null;
-      executor.configure({ parallel });
-      return true;
-    },
-  };
+  return monitors;
 }
 
 export { WORK_SERVICE, TERMINAL_SERVICE, PROGRAM_AREA, INPUTS, createWorkHost, inputFile };

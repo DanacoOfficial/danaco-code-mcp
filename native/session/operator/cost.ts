@@ -5,12 +5,15 @@
 import { defineCommandTool, isoStamp } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
 import { AREA, FORMAT_PROPERTY, SINCE_PROPERTY, UNTIL_PROPERTY, compact, numberOf, percent, render, textOf, usd } from "./common.ts";
+import { sessionRef } from "../common.ts";
 import { evaluateLimits, forecast, openLedger, readFilter, sum } from "./ledger.ts";
 import type { CostReport, Forecast, Ledger, LimitRow, LimitState, ToolRow, UsageRow } from "./ledger.ts";
 import { USAGE_FILE, findPrice, recordCost } from "./usage.ts";
 
 const STATE_LABEL: Record<LimitState, string> = { ok: "ok", warn: "ostrzeżenie", exceeded: "przekroczony" };
 const SUMMARY_TOP = 3;
+/** Domyślna liczba wierszy polecenia breakdown; mieści wynik w limicie znaków rdzenia. */
+const BREAKDOWN_ROWS = 8;
 const TIMELINE_ROWS = 24;
 
 /** Stan budżetu sesji dla innych programów (sekcja budżetu w narzędziu Status). */
@@ -133,19 +136,20 @@ async function summary(input: Record<string, unknown>, context: ToolContext): Pr
   return render(input, lines, { report, limits, forecast: outlook }, brief);
 }
 
+/** Wiersz modelu albo agenta; pamięć podręczna i jej oszczędność tylko przy wartościach niezerowych. */
 function usageRowLine(row: UsageRow): string {
   const unpriced = row.unpriced > 0 ? " | bez cennika " + row.unpriced : "";
-  return (
-    row.key + " " + usd(row.costUsd) + " | żądań " + row.requests + " | wej " + compact(row.inputTokens) + " wyj " + compact(row.outputTokens) + " odczyt " + compact(row.cacheReadTokens) + " zapis " + compact(row.cacheWriteTokens) +
-    " | pamięć " + usd(row.cacheSavedUsd) + unpriced
-  );
+  const cached = row.cacheReadTokens > 0 || row.cacheWriteTokens > 0 ? " odczyt " + compact(row.cacheReadTokens) + " zapis " + compact(row.cacheWriteTokens) : "";
+  const saved = row.cacheSavedUsd > 0 ? " | pamięć " + usd(row.cacheSavedUsd) : "";
+  return row.key + " " + usd(row.costUsd) + " | żądań " + row.requests + " | wej " + compact(row.inputTokens) + " wyj " + compact(row.outputTokens) + cached + saved + unpriced;
 }
 
+/** Wiersz narzędzia albo polecenia; znaki pełne i oszczędność ucięcia tylko wtedy, gdy wynik był ucinany. */
 function toolRowLine(row: ToolRow): string {
-  return (
-    row.key + " " + usd(row.costUsd) + " | wyw. " + row.calls + (row.errors > 0 ? " (błędy " + row.errors + ")" : "") + " | kontekst " + compact(row.delivered) + " zn. z " + compact(row.chars) +
-    " | ucięcie " + usd(row.savedUsd) + " | czas " + compact(row.totalMs) + " ms"
-  );
+  const errors = row.errors > 0 ? " (błędy " + row.errors + ")" : "";
+  const size = row.delivered === row.chars ? compact(row.chars) + " zn." : "kontekst " + compact(row.delivered) + " zn. z " + compact(row.chars);
+  const saved = row.savedUsd > 0 ? " | ucięcie " + usd(row.savedUsd) : "";
+  return row.key + " " + usd(row.costUsd) + " | wyw. " + row.calls + errors + " | " + size + saved + " | czas " + compact(row.totalMs) + " ms";
 }
 
 function sortRows<T>(rows: readonly T[], order: string, cost: (row: T) => number, tokens: (row: T) => number, calls: (row: T) => number): T[] {
@@ -157,7 +161,7 @@ async function breakdown(input: Record<string, unknown>, context: ToolContext): 
   const { view } = await ledgers(input, context);
   const dimension = textOf(input["by"], "model");
   const order = textOf(input["sort"], "cost");
-  const top = numberOf(input["top"], 10);
+  const top = numberOf(input["top"], BREAKDOWN_ROWS);
   const lines: string[] = [];
   let rows: readonly (UsageRow | ToolRow)[];
   if (dimension === "model" || dimension === "agent") {
@@ -229,7 +233,7 @@ async function exportReport(input: Record<string, unknown>, context: ToolContext
   const body = kind === "csv" ? csvRows(view.report) : JSON.stringify({ generatedAt: isoStamp(context.clock.now()), report: view.report, limits }, null, 2) + "\n";
   const path = context.session.write(AREA + "/cost-" + context.call.id + "." + kind, body);
   context.audit({ event: "cost_export", chars: body.length });
-  const lines = [path, "wierszy: modele " + view.report.models.length + ", agenci " + view.report.agents.length + ", narzędzia " + view.report.tools.length + ", polecenia " + view.report.commands.length + " | koszt " + usd(view.report.totalUsd)];
+  const lines = [sessionRef(context.session.dir, path), "wierszy: modele " + view.report.models.length + ", agenci " + view.report.agents.length + ", narzędzia " + view.report.tools.length + ", polecenia " + view.report.commands.length + " | koszt " + usd(view.report.totalUsd)];
   return render(input, lines, { path, chars: body.length });
 }
 
@@ -258,7 +262,7 @@ const sessionCost = defineCommandTool({
       properties: {
         by: { type: "string", enum: ["model", "agent", "tool", "command"], description: "Wymiar podziału: model, agent, tool albo command (narzędzie z poleceniem). Domyślnie model." },
         sort: { type: "string", enum: ["cost", "tokens", "calls"], description: "Kolejność malejąca: cost, tokens albo calls. Domyślnie cost." },
-        top: { type: "integer", minimum: 1, maximum: 200, description: "Największa liczba wierszy. Domyślnie 10." },
+        top: { type: "integer", minimum: 1, maximum: 200, description: "Największa liczba wierszy. Domyślnie " + BREAKDOWN_ROWS + "." },
       },
       run: breakdown,
     },

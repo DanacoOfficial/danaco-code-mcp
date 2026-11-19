@@ -15,6 +15,9 @@ const LENGTH_WEIGHT = 0.75;
 /** Najmniejsza długość wspólnego początku i największa długość końcówki odmian tego samego wyrazu. */
 const SHARED_MIN = 4;
 const ENDING_MAX = 4;
+/** Przy dłuższym wspólnym początku dopuszczalna jest dłuższa końcówka (install i installation). */
+const LONG_SHARED_MIN = 6;
+const LONG_ENDING_MAX = 5;
 
 function terms(text: string): string[] {
   return (text.match(WORD) ?? []).map((word) => word.toLowerCase().normalize("NFKD").replace(DIACRITICS, "").replace(/ł/g, "l"));
@@ -26,7 +29,8 @@ function related(left: string, right: string): boolean {
   const shorter = Math.min(left.length, right.length);
   let shared = 0;
   while (shared < shorter && left[shared] === right[shared]) shared++;
-  return shared >= SHARED_MIN && Math.max(left.length, right.length) - shared <= ENDING_MAX;
+  const ending = Math.max(left.length, right.length) - shared;
+  return (shared >= SHARED_MIN && ending <= ENDING_MAX) || (shared >= LONG_SHARED_MIN && ending <= LONG_ENDING_MAX);
 }
 
 interface Passage {

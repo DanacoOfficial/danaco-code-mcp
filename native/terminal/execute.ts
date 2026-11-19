@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { readFileSync } from "node:fs";
+import { accessSync, constants, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { ToolError } from "../core/index.ts";
 import type { SpawnOutcome, SpawnRequest, ToolContext, ToolResult } from "../core/index.ts";
@@ -11,6 +11,8 @@ import type { Observation } from "../safety/index.ts";
 import { guardCommand, programOf, splitSegments } from "./guard.ts";
 import { Collector, renderBody } from "./output.ts";
 import type { Body, OutputMode } from "./output.ts";
+import { DESCRIPTOR_PRELUDE, invalidatePersistent, runPersistent, settlePersistent } from "./persistent.ts";
+import type { PersistentCommand } from "./persistent.ts";
 import { parseRequest } from "./request.ts";
 import type { Input, TerminalRequest } from "./request.ts";
 import { BASH_DRIVER, POWERSHELL_DRIVER, parseMeta, sessionCwd, stateDirectory, takeTurn } from "./session.ts";
@@ -85,6 +87,8 @@ interface Finished {
   collector: Collector;
   meta: SessionMeta | null;
   failed: boolean;
+  /** Katalog sesji przed poleceniem; trwały proces sesji zna go dokładniej niż migawka. */
+  cwdBefore: string;
 }
 
 function stateWord(done: Finished): string {
@@ -119,26 +123,38 @@ function sessionNote(done: Finished, extras: Extras): string[] {
   const notes: string[] = [];
   const { launch } = extras;
   const cwd = done.meta?.cwd ?? "";
-  if (cwd !== "" && cwd !== launch.baseCwd && launch.keep) notes.push("cwd=" + cwd);
+  if (cwd !== "" && cwd !== done.cwdBefore && launch.keep) notes.push("cwd=" + cwd);
   if (launch.keep && done.meta?.saved !== 1 && !done.outcome.stopped && !done.outcome.timedOut) notes.push(done.meta === null ? "stan sesji bez zmian (polecenie zakończyło powłokę)" : "stan sesji bez zmian (sesję przejęło nowsze polecenie)");
   if (extras.overtook !== null) notes.push("wyprzedzono " + extras.overtook);
   return notes;
 }
 
-function statusLine(done: Finished, extras: Extras): string {
-  const { collector, outcome } = done;
-  const { request } = extras.launch;
-  const parts = [stateWord(done), formatSeconds(outcome.durationMs)];
+/** Liczniki wyjścia w wierszu stanu: wiersze, stderr, trafienia filtra, wiersze błędów, postęp. */
+function counterParts(done: Finished, request: TerminalRequest): string[] {
+  const { collector } = done;
+  const parts: string[] = [];
   if (collector.lines > 0) parts.push(collector.lines + "L");
   if (collector.stderrLines > 0 && !request.mergeStderr) parts.push("stderr=" + collector.stderrLines + "L");
   if (collector.matches !== null) parts.push("trafienia=" + collector.matches.hits);
   if (done.failed && collector.errors.hits > 0) parts.push("wiersze_błędów=" + collector.errors.hits);
   if (collector.percent !== null) parts.push(collector.percent + "%");
-  parts.push(...sessionNote(done, extras));
-  if (outcome.exitCode === SETUP_FAILED) parts.push("(nie ustawiono katalogu albo limitu zasobów)");
+  return parts;
+}
+
+/** Uwagi wiersza stanu: sesja, limity Operatora, migawka plików. */
+function noteParts(done: Finished, extras: Extras): string[] {
+  const { request } = extras.launch;
+  const parts = sessionNote(done, extras);
+  if (done.outcome.exitCode === SETUP_FAILED) parts.push("(nie ustawiono katalogu albo limitu zasobów)");
   if (request.clamped.length > 0) parts.push("limit Operatora: " + request.clamped.join(", "));
   if (extras.operation !== null) parts.push("migawka " + extras.operation + " (cofnięcie: Undo)");
   if (extras.unobserved > 0) parts.push("bez migawki: " + extras.unobserved + " plików");
+  return parts;
+}
+
+function statusLine(done: Finished, extras: Extras): string {
+  const { collector, outcome } = done;
+  const parts = [stateWord(done), formatSeconds(outcome.durationMs), ...counterParts(done, extras.launch.request), ...noteParts(done, extras)];
   const summary = collector.summaryHits.filter((hit): hit is string => hit !== null);
   const lines = [parts.join(" ") + (summary.length > 0 ? " | " + summary.join(", ") : "")];
   if (extras.changed !== null && extras.changed.length > 0) lines.push("zmienione pliki (" + extras.changed.length + "): " + extras.changed.slice(0, 10).join(", ") + (extras.changed.length > 10 ? " …+" + (extras.changed.length - 10) : ""));
@@ -204,10 +220,11 @@ function buildResult(done: Finished, extras: Extras): ToolResult {
   const mode = resolveMode(extras.launch, done, budget);
   const body = renderBody(collector, mode, Math.max(0, budget));
   const data = resultData(done, extras, body);
-  if (request.format === "json" || request.fields.length > 0) return { text: structuredText(data, request), data, isError: done.failed };
+  const exit = { exitCode: outcome.exitCode, signal: outcome.signal };
+  if (request.format === "json" || request.fields.length > 0) return { text: structuredText(data, request), data, isError: done.failed, ...exit };
   const pointer = body.omitted > 0 && mode !== "none" && mode !== "summary" ? pointerLine(body.omitted, done, request.mergeStderr) : "";
   const verbose = request.verbosity === "verbose" ? "stdout: " + outcome.stdoutPath + "\nstderr: " + outcome.stderrPath + "\nsesja: " + extras.launch.stateDir : "";
-  return { text: [status, body.text, pointer, verbose].filter((part) => part !== "").join("\n"), data, isError: done.failed };
+  return { text: [status, body.text, pointer, verbose].filter((part) => part !== "").join("\n"), data, isError: done.failed, ...exit };
 }
 
 /** Stan plików repozytorium git w katalogu: ścieżka i znacznik stanu; `null`, gdy katalog nie jest repozytorium. */
@@ -241,16 +258,86 @@ async function runProcess(launch: Launch, context: ToolContext): Promise<Finishe
     now: () => context.clock.monotonicNow(),
     onProgress: (note) => context.emit(request.label === "" ? note : request.label + ": " + note),
   });
-  const spawn = buildSpawn(launch, context);
-  spawn.onLine = (stream, line) => {
-    const parsed = parseMeta(line);
-    if (parsed.meta !== null) meta = parsed.meta;
-    if (parsed.text !== null) collector.accept(request.mergeStderr ? "stdout" : stream, parsed.text);
-  };
-  const outcome = await context.spawn(spawn);
+  const accept = (stream: "stdout" | "stderr", line: string): void => collector.accept(request.mergeStderr ? "stdout" : stream, line);
+  const hosted = persistentRun(launch, context, accept);
+  let outcome: SpawnOutcome;
+  let cwdBefore = launch.baseCwd;
+  if (hosted !== null) {
+    const result = await hosted;
+    ({ outcome, meta } = result);
+    cwdBefore = result.cwdBefore ?? cwdBefore;
+  } else {
+    if (launch.dialect === "powershell" && (launch.keep || request.restart)) invalidatePersistent(launch.stateDir, "stan sesji zapisuje osobny proces");
+    const spawn = buildSpawn(launch, context);
+    spawn.onLine = (stream, line) => {
+      const parsed = parseMeta(line);
+      if (parsed.meta !== null) meta = parsed.meta;
+      if (parsed.text !== null) accept(stream, parsed.text);
+    };
+    outcome = await context.spawn(spawn);
+  }
   collector.finish();
   const errors = (meta as SessionMeta | null)?.errors ?? 0;
-  return { outcome, collector, meta, failed: outcome.exitCode !== 0 || outcome.timedOut || errors > 0 };
+  return { outcome, collector, meta, failed: outcome.exitCode !== 0 || outcome.timedOut || errors > 0, cwdBefore };
+}
+
+const EXIT_WORD = /\bexit\b/i;
+
+/**
+ * Polecenie PowerShell w trwałym procesie sesji. Osobny proces z migawki stanu obsługuje polecenia ze standardowym
+ * wejściem, limitem zasobów albo priorytetem oraz polecenie jednorazowe ze słowem `exit` (kod wyjścia z procesu).
+ */
+function persistentRun(launch: Launch, context: ToolContext, onLine: PersistentCommand["onLine"]): ReturnType<typeof runPersistent> {
+  const { request, settings } = launch;
+  const limited = request.stdin !== undefined || request.memMb > 0 || request.cpuS > 0 || request.nice > 0;
+  if (launch.dialect !== "powershell" || !settings.powershellPersistent || limited || (!launch.keep && EXIT_WORD.test(request.command))) return null;
+  const program = [settings.bashProgram, "--noprofile", "--norc", "-c", DESCRIPTOR_PRELUDE, "bash", settings.powershellProgram, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command"];
+  const command: PersistentCommand = {
+    stateDir: launch.stateDir,
+    sessionName: request.sessionName,
+    command: request.command,
+    keep: launch.keep,
+    cwd: launch.onceCwd,
+    env: request.env,
+    onError: request.onError,
+    merge: request.mergeStderr,
+    timeoutMs: request.timeoutMs,
+    baseCwd: launch.baseCwd,
+    program,
+    processEnv: QUIET_ENVIRONMENT,
+    idleMs: settings.powershellIdleS * 1000,
+    onLine,
+  };
+  return runPersistent(command, request.restart, context);
+}
+
+/** Katalog polecenia po strażnicy ścieżek: katalog jednorazowy zawsze, katalog sesji, gdy pochodzi z jej stanu. */
+function guardedCwd(launch: Launch, context: ToolContext): string {
+  if (launch.onceCwd !== "") return context.guard.check("cwd", launch.onceCwd);
+  return launch.baseCwd === context.cwd ? launch.baseCwd : context.guard.check("cwd", launch.baseCwd);
+}
+
+const DELIVERY = { exit: "all", error: "error", none: "none" } as const;
+
+const available = new Set<string>();
+
+function isExecutable(path: string): boolean {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/** Odrzuca polecenie PowerShell, gdy na hoście sesji nie ma programu pwsh (ścieżka albo nazwa w katalogach PATH). */
+function requirePowershell(program: string, context: ToolContext): void {
+  const path = context.env["PATH"] ?? process.env["PATH"] ?? "";
+  const key = program + "\n" + path;
+  if (available.has(key)) return;
+  const candidates = program.includes("/") ? [program] : path.split(":").filter((directory) => directory !== "").map((directory) => join(directory, program));
+  if (!candidates.some(isExecutable)) throw new ToolError("unavailable", "Brak programu " + program + " na hoście sesji.", "Polecenia PowerShell w maszynie Windows wykonuje VmWindowsExec.");
+  available.add(key);
 }
 
 function baseDirectory(dialect: Dialect, request: TerminalRequest, context: ToolContext, own: string): string {
@@ -314,8 +401,9 @@ async function finishWatch(watch: Watch, launch: Launch, context: ToolContext): 
 async function executeCommand(dialect: Dialect, input: Input, context: ToolContext): Promise<ToolResult> {
   const settings = readTerminalSettings(context.env);
   const request = parseRequest(input, context, settings);
+  if (dialect === "powershell") requirePowershell(settings.powershellProgram, context);
   const launch = prepareLaunch(dialect, request, settings, context);
-  const cwd = launch.onceCwd === "" ? launch.baseCwd : context.guard.check("cwd", launch.onceCwd);
+  const cwd = guardedCwd(launch, context);
   const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context, request), sessionDir: context.session.dir, paths: context.guard });
   if (verdict.alarm !== null) return { text: verdict.alarm, isError: true, data: { state: "BLOCKED", alarm: true } };
   const decision = await context.permission({ tool: context.call.tool, sideEffects: "exec", input, target: request.command });
@@ -323,6 +411,9 @@ async function executeCommand(dialect: Dialect, input: Input, context: ToolConte
   const turn = await takeTurn(launch.stateDir, context.call.id, context.clock, context.signal, settings.sessionPatienceMs);
   try {
     if (context.signal.aborted) throw new ToolError("stopped", "Zadanie zatrzymano przed uruchomieniem polecenia.");
+    context.delivery(DELIVERY[request.notify]);
+    if (request.timerIntervalMs !== undefined) context.timer({ intervalMs: request.timerIntervalMs });
+    await settlePersistent(launch.stateDir);
     claimSession(launch, context);
     if (request.label !== "") context.emit(request.label);
     const watch: Watch = {

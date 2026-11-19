@@ -67,9 +67,24 @@ function jpegSize(data: Uint8Array): [number, number] {
   return [0, 0];
 }
 
-/** Wymiary obrazu z nagłówka PNG, GIF, BMP albo JPEG; nieznany format daje zera. */
+/** Wymiary obrazu WebP z pierwszego fragmentu: stratny `VP8 `, bezstratny `VP8L` albo rozszerzony `VP8X`. */
+function webpSize(data: Uint8Array, view: DataView): [number, number] {
+  const kind = String.fromCharCode(data[12] ?? 0, data[13] ?? 0, data[14] ?? 0, data[15] ?? 0);
+  if (kind === "VP8 ") return [view.getUint16(26, true) & 0x3fff, view.getUint16(28, true) & 0x3fff];
+  if (kind === "VP8X") return [1 + (view.getUint32(24, true) & 0xffffff), 1 + (view.getUint32(27, true) & 0xffffff)];
+  if (kind !== "VP8L") return [0, 0];
+  const bits = view.getUint32(21, true);
+  return [1 + (bits & 0x3fff), 1 + ((bits >>> 14) & 0x3fff)];
+}
+
+function isWebp(data: Uint8Array): boolean {
+  return data.length >= 31 && data[0] === 0x52 && data[1] === 0x49 && data[8] === 0x57 && data[9] === 0x45 && data[10] === 0x42 && data[11] === 0x50;
+}
+
+/** Wymiary obrazu z nagłówka PNG, GIF, BMP, JPEG albo WebP; nieznany format daje zera. */
 function imageSize(data: Uint8Array): [number, number] {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  if (isWebp(data)) return webpSize(data, view);
   if (data.length >= 24 && data[0] === 0x89 && data[1] === 0x50) return [view.getUint32(16), view.getUint32(20)];
   if (data.length >= 10 && data[0] === 0x47 && data[1] === 0x49) return [view.getUint16(6, true), view.getUint16(8, true)];
   if (data.length >= 26 && data[0] === 0x42 && data[1] === 0x4d) return [view.getInt32(18, true), Math.abs(view.getInt32(22, true))];

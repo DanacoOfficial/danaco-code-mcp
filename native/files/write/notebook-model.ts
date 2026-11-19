@@ -173,7 +173,7 @@ function locateCell(notebook: Notebook, op: Pick<CellOp, "cell_id" | "index">): 
 function describeCell(cell: Cell, index: number): string {
   const lines = splitLines(sourceText(cell));
   const outputs = cell.outputs?.length ?? 0;
-  const head = "[" + String(index) + "] " + cell.cell_type + (typeof cell.id === "string" ? " id=" + cell.id : "") + " " + String(lines.length) + "L" + (outputs > 0 ? " out:" + String(outputs) : "");
+  const head = String(index) + " " + cell.cell_type + (typeof cell.id === "string" ? " id=" + cell.id : "") + " " + String(lines.length) + "L" + (outputs > 0 ? " out:" + String(outputs) : "");
   const first = (lines.find((line) => line.trim() !== "") ?? "").trim().slice(0, 70);
   return first === "" ? head : head + " | " + first;
 }
@@ -221,10 +221,19 @@ function opReplace(notebook: Notebook, op: CellOp, position: number): OpEffect {
   if (op.source === undefined) throw new ToolError("invalid_argument", "Operacja replace wymaga pola source.");
   const cell = notebook.data.cells[position] as Cell;
   const before = describeCell(cell, position);
+  const defined = definedNames(cell);
   setSource(notebook, cell, op.source);
   if (op.cell_type !== undefined) convertType(notebook, cell, op.cell_type);
   if (op.reset_outputs === true) resetOutputs(notebook, cell);
-  return effect("replace", [before], [position]);
+  const result = effect("replace", [before], [position]);
+  result.removedNames = lostNames(defined, cell);
+  return result;
+}
+
+/** Nazwy zdefiniowane w komórce przed zmianą, których po zmianie komórka już nie definiuje. */
+function lostNames(defined: readonly string[], cell: Cell): string[] {
+  const kept = new Set(definedNames(cell));
+  return defined.filter((name) => !kept.has(name));
 }
 
 function opInsert(notebook: Notebook, op: CellOp): OpEffect {
@@ -286,6 +295,7 @@ function opSubstitute(notebook: Notebook, op: CellOp): OpEffect {
   const single = op.cell_id === undefined && op.index === undefined ? null : locateCell(notebook, op).position;
   const described: string[] = [];
   const positions: number[] = [];
+  const removed: string[] = [];
   let hits = 0;
   notebook.data.cells.forEach((cell, index) => {
     if (cell.cell_type !== type || (single !== null && single !== index)) return;
@@ -295,9 +305,13 @@ function opSubstitute(notebook: Notebook, op: CellOp): OpEffect {
     described.push(describeCell(cell, index) + " ×" + String(result.count));
     positions.push(index);
     hits += result.count;
+    const defined = definedNames(cell);
     setSource(notebook, cell, result.text);
+    removed.push(...lostNames(defined, cell));
   });
-  return effect("substitute", described, positions, 0, hits);
+  const result = effect("substitute", described, positions, 0, hits);
+  result.removedNames = removed;
+  return result;
 }
 
 /** Porządkuje notebook: nadaje brakujące i powtórzone identyfikatory oraz uzupełnia pola wymagane przez nbformat 4. */

@@ -9,4 +9,4 @@ const tools: readonly ToolDefinition[] = [taskDispatch];
 
 export { tools, taskDispatch };
 export { AGENTS_SERVICE, TASKS_SERVICE } from "./ports.ts";
-export type { AgentRequest, AgentSnapshot, AgentState, AgentsPort, TaskCard, TaskChange, TaskPriority, TasksPort } from "./ports.ts";
+export type { AgentRequest, AgentSnapshot, AgentState, AgentsPort, TaskCard, TaskChange, TaskPriority, TaskUpdate, TasksPort } from "./ports.ts";

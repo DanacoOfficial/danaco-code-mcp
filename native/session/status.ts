@@ -24,7 +24,7 @@ const DESCRIPTION =
   "# Instrukcje\n" +
   "- Pierwszy wiersz to etag stanu i liczba pozycji wymagających uwagi; wiersze „!” wymieniają najpilniejsze (agent czekający na decyzję, błąd zadania w tle, zadanie zablokowane).\n" +
   "- unchanged_since z etagiem poprzedniego wyniku zwraca samo potwierdzenie braku zmian, dopóki stan sesji się nie zmienił; własne wywołania pulpitu nie zmieniają etagu.\n" +
-  "- sections zawęża pulpit, activity_lines ustawia liczbę ostatnich zdarzeń dziennika, verbosity=verbose dodaje wykazy pozycji.\n" +
+  "- sections zawęża pulpit, activity_lines ustawia liczbę ostatnich zdarzeń dziennika, verbosity=verbose dodaje wykazy pozycji i ścieżki bezwzględne (domyślnie ścieżka zaczyna się od nazwy zmiennej katalogu sesji).\n" +
   "- Pełny obiekt pulpitu zwraca format=json; ten sam obiekt jest zapisywany w pliku status.json katalogu sesji.\n\n" +
   "NIE należy używać do odczytu treści zadania (TaskGet) ani wyjścia zadania w tle (Work). Wynik zadania w tle jest doręczany samoczynnie, pulpitu nie odpytuje się w oczekiwaniu na zakończenie.\n\n" +
   'Przykłady: {}; {sections: ["work", "agents"]}; {unchanged_since: "3f9c7a2b10de"}.';
@@ -46,7 +46,7 @@ async function runStatus(input: StatusInput, context: ToolContext): Promise<Tool
   const snapshot = await buildSnapshot(context, sources, { sections: parseSections(input.sections), activityLines: lines, settings, etag });
   const data = snapshot as unknown as Record<string, unknown>;
   context.session.write("session/status.json", JSON.stringify(snapshot));
-  return shapeOutput(input, renderStatus(snapshot, verbosityOf(input)), data);
+  return shapeOutput(input, renderStatus(snapshot, verbosityOf(input), context.session.dir), data);
 }
 
 const status = defineTool<StatusInput>({

@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Narzędzia Operatora programu `session`
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/session/operator` zawiera trzy narzędzia natywne Danaco Code CLI: `SessionCost`, `SessionAudit` i `SessionPolicy`. Narzędzia nie mają odpowiednika w serwerze MCP. Każde działa w tle przez wykonawcę rdzenia, wynik jest doręczany samoczynnie, tekst wyniku jest ucinany po 1000 znakach (parametr `max_chars`), a pełny wynik trafia do pliku `$DANACO_SESSION/native/results/work-N.txt`.
@@ -49,7 +48,7 @@ Agent nie ma parametru zmieniającego cennik ani limity.
 | `model`, `agent`, `tool` | wszystkie poza `budget` | zawężenie do jednej wartości | bez zawężenia |
 | `by` | `breakdown` | `model`, `agent`, `tool`, `command` | `model` |
 | `sort` | `breakdown` | `cost`, `tokens`, `calls` | `cost` |
-| `top` | `breakdown` | liczba wierszy, 1–200 | 10 |
+| `top` | `breakdown` | liczba wierszy, 1–200 | 8 |
 | `bucket_min` | `timeline` | długość przedziału w minutach, 1–1440 | 10 |
 | `file_format` | `export` | `json`, `csv` | `json` |
 | `format` | wszystkie | `text`, `json` | `text` |
@@ -84,8 +83,8 @@ Cel: kontrola integralności dziennika `$DANACO_SESSION/native/audit.jsonl`, wyc
 
 ### 3.1 Kontrola integralności
 
-- Łańcuch skrótów sprawdza reguła rdzenia (`verifyAudit`) oraz kontrola własna, która nie zatrzymuje się na pierwszym zerwaniu i podaje przyczynę każdego: `wiersz nieczytelny`, `skrót poprzednika niezgodny` (wpis usunięty, wstawiony albo przestawiony), `treść wpisu zmieniona po zapisie`.
-- Kotwica (`action=anchor`) zapisuje w `$DANACO_SESSION/native/session/audit-anchor.json` liczbę wpisów i skrót ostatniego wpisu. Kolejne kontrole wykrywają dzięki niej skrócenie końca dziennika i jego przepisanie, których sam łańcuch nie ujawnia. Kotwicy nie da się zapisać na dzienniku, który nie przeszedł kontroli. Ograniczenie: kotwica leży w katalogu sesji; ochronę przed jej usunięciem daje kopia skrótu poza sesją (wpis `audit_anchor` dziennika zawiera początek skrótu).
+- Łańcuch skrótów sprawdza reguła rdzenia (`verifyAudit`) oraz kontrola własna (`chain.ts`), która liczy skrót funkcją rdzenia `auditDigest` od wartości `AUDIT_GENESIS` — bez własnej kopii reguły — nie zatrzymuje się na pierwszym zerwaniu i podaje przyczynę każdego: `wiersz nieczytelny`, `skrót poprzednika niezgodny` (wpis usunięty, wstawiony albo przestawiony), `treść wpisu zmieniona po zapisie`.
+- Kotwica (`action=anchor`) zapisuje w `$DANACO_SESSION/native/session/audit-anchor.json` liczbę wpisów i skrót ostatniego wpisu. Kolejne kontrole wykrywają dzięki niej skrócenie końca dziennika i jego przepisanie, których sam łańcuch nie ujawnia. Kotwicy nie da się zapisać na dzienniku, który nie przeszedł kontroli. Kotwica leży w katalogu sesji, więc jej usunięcie przywraca stan bez kotwicy. Ochronę trwałą daje skrót przechowany poza sesją: wynik `anchor` podaje 16 znaków skrótu, a `verify` z parametrem `anchor_hash` zgłasza `ALARM`, gdy dziennik nie zawiera wpisu o tym skrócie (dziennik przepisany albo skrócony), także po usunięciu pliku kotwicy. Narzędzie nie zapisuje niczego poza katalogiem sesji; miejsce przechowania skrótu wybiera Operator.
 - Wynik niezgodny zaczyna się od słowa `ALARM`, a zdarzenie `audit_alarm` trafia do dziennika.
 
 ### 3.2 Odmowy i anomalie
@@ -117,7 +116,8 @@ Odmowy: zdarzenie `reject` rdzenia (kod błędu), zdarzenie `path` z decyzją `d
 | `seq_from`, `seq_to` | `extract`, `export` | zakres numerów wpisów | cały dziennik |
 | `order` | `extract` | `newest`, `oldest` | `newest` |
 | `severity` | `anomalies` | najniższa waga: `high`, `medium`, `low` | `low` |
-| `limit` | `extract`, `denials`, `anomalies`, `stats` | liczba wierszy, 1–500 | 20 |
+| `limit` | `extract`, `denials`, `anomalies`, `stats` | liczba wierszy, 1–500 | 20, dla `extract` 12 |
+| `anchor_hash` | `verify` | skrót końca dziennika przechowany poza sesją, 16–64 znaków szesnastkowych | brak |
 | `format` | wszystkie | `text`, `json` | `text` |
 
 ### 3.4 Przykłady
@@ -174,6 +174,8 @@ Parametry ścieżkowe: `file_path`, `notebook_path`, `path`, `paths`, `files`, `
 | `cwd` | wszystkie | katalog dla ścieżek względnych | katalog roboczy sesji |
 | `format` | wszystkie | `text`, `json` | `text` |
 
+Polecenie `rules` opisuje listę chronioną danymi strażnicy rdzenia (`context.guard.rules()`): katalogi Operatora, człony ścieżek, nazwy plików, drzewa i wnętrze repozytorium; pełny wykaz w polu `guard` danych. Gdy sekrety rozstrzyga usługa Code CLI, wiersz to zaznacza.
+
 ### 4.3 Przykłady
 
 ```json
@@ -205,7 +207,20 @@ interface PermissionPreview { preview(request: PermissionRequest): PermissionDec
 
 `HookFinding`: `rule`, `decision` (`allow`, `ask`, `deny`, `context`, `warn`), `reason`, `observe` (reguła w trybie obserwacji nie blokuje). Usługa `permissions` zwraca decyzję bez pytania Operatora i bez zapisu zgody.
 
-## 6. Testy
+## 6. Postać wyniku
+
+- Ścieżki plików w katalogu sesji (`export`, `anchor`) mają w tekście zapis `$DANACO_SESSION/native/session/…`; ścieżka bezwzględna jest w polu `path` danych.
+- Wiersz wyciągu `extract`: numer, godzina (wpis z innego dnia: pełny znacznik czasu), zdarzenie, narzędzie, zadanie, pola wpisu bez wartości pustych i bez `omitted=0`. Dwanaście wierszy domyślnych mieści się w 1000 znaków.
+- Wiersz `breakdown`: pamięć podręczna i oszczędność tylko przy wartościach niezerowych; znaki pełne obok doręczonych tylko wtedy, gdy wynik był ucinany. Osiem wierszy domyślnych mieści się w 1000 znaków.
+
+## 7. Ograniczenia i sprawy poza programem
+
+- Usługi `usage` i `hooks` dostarcza Code CLI; bez nich `SessionCost` podaje szacunek kosztu narzędzi, a `SessionPolicy` ocenę częściową z warstwą oznaczoną `?`. Usługi `tools`, `permissions` (opcja `permissionPreview`) i `cost` podłącza `native/index.ts`.
+- `SessionPolicy` przy ustawionym `write_scope` przewiduje zapis poleceń tylko dla celów wykrytych wzorcami `native/safety`; cele ze znakami wzorców nazw i zmiennymi są pomijane, a pozostałe skutki oznaczone jako nieocenione.
+- Koszt narzędzia w `SessionCost` jest szacunkiem jednokrotnego wczytania wyniku do kontekstu, nie kosztem rozliczonym.
+- Narzędzia nie mają odpowiednika MCP, więc nie mają pomiaru porównawczego.
+
+## 8. Testy
 
 ```bash
 cd /danaco-nexus/danaco-projects/danaco-code-mcp/native

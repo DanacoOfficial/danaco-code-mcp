@@ -5,7 +5,7 @@
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ToolError } from "../core/index.ts";
-import type { ToolContext } from "../core/index.ts";
+import type { SpawnOutcome, ToolContext } from "../core/index.ts";
 
 /** Wiersz wyniku ripgrep: trafienie albo wiersz kontekstu. */
 interface HitRow {
@@ -45,6 +45,8 @@ interface RgRequest {
   timeoutMs: number;
   /** Liczba wątków ripgrep; brak albo 0 zostawia wybór programowi. */
   threads?: number;
+  /** Liczba wierszy treści, po której proces ripgrep jest przerywany; brak albo 0 czyta do końca. */
+  stopAfterRows?: number;
 }
 
 interface RgOutcome {
@@ -53,6 +55,8 @@ interface RgOutcome {
   /** Prawda, gdy wiersze ponad limit pamięci zostały policzone bez zachowania treści. */
   truncated: boolean;
   timedOut: boolean;
+  /** Prawda, gdy proces przerwano po osiągnięciu `stopAfterRows`; liczniki obejmują wyłącznie część przeczytaną. */
+  cutShort: boolean;
 }
 
 interface RgText {
@@ -95,25 +99,40 @@ function searchThreads(paths: readonly string[]): number {
   return countEntries(paths, SMALL_TREE_ENTRIES) <= SMALL_TREE_ENTRIES ? 1 : 0;
 }
 
-function rgArguments(request: RgRequest): string[] {
-  const args = ["rg", "--no-messages", "--no-config", "--color", "never"];
-  if (request.mode === "json") args.push("--json");
-  else if (request.mode === "count") args.push("--count-matches", "--with-filename", "--null");
-  else args.push("--files-without-match");
+/** Argumenty trybu wyniku: zdarzenia JSON, liczniki albo pliki bez trafień. */
+function modeArguments(request: RgRequest): string[] {
+  if (request.mode === "count") return ["--count-matches", "--with-filename", "--null"];
+  return request.mode === "without" ? ["--files-without-match"] : ["--json"];
+}
+
+/** Argumenty dopasowania wzorca i kontekstu trafień (kontekst wyłącznie w trybie zdarzeń JSON). */
+function matchArguments(request: RgRequest): string[] {
+  const args: string[] = [];
+  const context = request.mode === "json";
   if (request.ignoreCase) args.push("-i");
   if (request.fixed) args.push("-F");
   if (request.multiline) args.push("-U", "--multiline-dotall");
-  if (request.mode === "json" && request.before > 0) args.push("-B", String(request.before));
-  if (request.mode === "json" && request.after > 0) args.push("-A", String(request.after));
+  if (context && request.before > 0) args.push("-B", String(request.before));
+  if (context && request.after > 0) args.push("-A", String(request.after));
   if (request.maxPerFile > 0) args.push("-m", String(request.maxPerFile));
+  return args;
+}
+
+/** Argumenty wyboru i kolejności plików. */
+function fileArguments(request: RgRequest): string[] {
+  const args: string[] = [];
   if (request.hidden) args.push("--hidden");
   if (request.sortPath) args.push("--sort", "path");
   else if (request.threads !== undefined && request.threads > 0) args.push("-j", String(request.threads));
   if (request.type !== undefined) args.push("--type", request.type);
   if (request.maxFilesize !== "") args.push("--max-filesize", request.maxFilesize);
   for (const glob of request.globs) args.push("--glob", glob);
-  for (const pattern of request.patterns) args.push("-e", pattern);
-  return [...args, "--", ...request.paths];
+  return args;
+}
+
+function rgArguments(request: RgRequest): string[] {
+  const patterns = request.patterns.flatMap((pattern) => ["-e", pattern]);
+  return ["rg", "--no-messages", "--no-config", "--color", "never", ...modeArguments(request), ...matchArguments(request), ...fileArguments(request), ...patterns, "--", ...request.paths];
 }
 
 function textOfField(field: RgText | undefined): string {
@@ -178,29 +197,40 @@ function countLine(line: string, files: FileHits[]): number {
   return count;
 }
 
-/** Uruchamia ripgrep jednym procesem i czyta wynik strumieniowo; błąd wzorca zgłasza jako `invalid_pattern`. */
+/** Zgłasza błąd wywołania ripgrep: odrzucony wzorzec albo brak programu; przerwanie i limit czasu nie są błędem. */
+function requireRun(outcome: SpawnOutcome): void {
+  if (outcome.timedOut || outcome.stopped) return;
+  if (outcome.exitCode !== null && outcome.exitCode > 1) {
+    const reason = outcome.stderr.split("\n").filter((line) => line.trim() !== "").slice(0, 3).join(" ").slice(0, 300);
+    throw new ToolError("invalid_pattern", "ripgrep odrzucił wywołanie: " + (reason === "" ? "kod " + String(outcome.exitCode) : reason) + ".", "Tekst dosłowny przyjmuje fixed_strings=true.");
+  }
+  if (outcome.exitCode === null && outcome.signal === null) throw new ToolError("program_missing", "Nie udało się uruchomić programu rg.");
+}
+
+/** Uruchamia ripgrep jednym procesem i czyta wynik strumieniowo; błąd wzorca zgłasza jako `invalid_pattern`. Po `stopAfterRows` wierszach treści proces jest przerywany. */
 async function runRipgrep(context: ToolContext, request: RgRequest): Promise<RgOutcome> {
   const collector = new JsonCollector();
   const plain: FileHits[] = [];
+  const enough = new AbortController();
+  const rowLimit = request.mode === "json" ? (request.stopAfterRows ?? 0) : 0;
   let counted = 0;
   const outcome = await context.spawn({
     argv: rgArguments({ ...request, threads: request.threads ?? searchThreads(request.paths) }),
     timeoutMs: request.timeoutMs,
     captureChars: 2000,
+    signal: enough.signal,
     onLine: (stream, line) => {
-      if (stream !== "stdout") return;
+      if (stream !== "stdout" || enough.signal.aborted) return;
       if (request.mode === "json") collector.feed(line);
       else if (request.mode === "count") counted += countLine(line, plain);
       else if (line !== "") plain.push({ path: line, rows: [], count: 0 });
+      if (rowLimit > 0 && collector.rows >= rowLimit) enough.abort();
     },
   });
-  if (outcome.exitCode !== null && outcome.exitCode > 1 && !outcome.timedOut && !outcome.stopped) {
-    const reason = outcome.stderr.split("\n").filter((line) => line.trim() !== "").slice(0, 3).join(" ").slice(0, 300);
-    throw new ToolError("invalid_pattern", "ripgrep odrzucił wywołanie: " + (reason === "" ? "kod " + String(outcome.exitCode) : reason) + ".", "Tekst dosłowny przyjmuje fixed_strings=true.");
-  }
-  if (outcome.exitCode === null && !outcome.timedOut && !outcome.stopped && outcome.signal === null) throw new ToolError("program_missing", "Nie udało się uruchomić programu rg.");
-  if (request.mode === "json") return { files: collector.files.filter((file) => file.count > 0), matches: collector.matches, truncated: collector.truncated, timedOut: outcome.timedOut };
-  return { files: plain, matches: counted, truncated: false, timedOut: outcome.timedOut };
+  requireRun(outcome);
+  const cutShort = enough.signal.aborted;
+  if (request.mode === "json") return { files: collector.files.filter((file) => file.count > 0), matches: collector.matches, truncated: collector.truncated, timedOut: outcome.timedOut, cutShort };
+  return { files: plain, matches: counted, truncated: false, timedOut: outcome.timedOut, cutShort };
 }
 
 export { rgArguments, runRipgrep, searchThreads, JsonCollector, charColumn };

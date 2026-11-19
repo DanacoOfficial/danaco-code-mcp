@@ -13,6 +13,9 @@ Program weryfikacji pracy agenta w Danaco Code CLI. Katalog `/danaco-nexus/danac
 | Rekordy | Każde wywołanie zapisuje rekord JSON w `$DANACO_SESSION/native/verify/<rodzaj>/<id>.json`; numer rekordu jest numerem zadania w tle (`work-12` → `run-12`, `gate-12`, `an-12`, `ev-12`). |
 | Zgoda | Przed uruchomieniem procesu i przed zapisem plików narzędzie pyta bramkę `context.permission`; odmowa daje `ERR permission_denied`. |
 | Dziennik | Zdarzenia `test_run`, `test_gate`, `code_analyze`, `evidence_record`, `evidence_revoke` trafiają do `audit.jsonl`. |
+| Pula równoległości | Wszystkie pięć narzędzi należy do puli `verify` (znacznik `pool` rdzenia), więc długi przebieg testów nie zajmuje limitu wspólnego `WORK_PARALLEL` pozostałych narzędzi. Limit puli ustawia Operator zmienną `DANACO_TOOLS_CORE_WORK_POOL_LIMIT_VERIFY` (domyślnie 16). |
+| Polecenia sterujące | Odczyt zapisanych rekordów (`TestRun show`, `TestRun list`, `TestGate policy`, `TestGate show`, `EvidenceRecord list`, `CodeAnalyze show`) ma znacznik `control`: startuje od razu, poza kolejką i limitami, także gdy pula jest zajęta przebiegami testów. |
+| Kod wyjścia w rekordzie zadania | `TestRun` przekazuje do rekordu zadania kod wyjścia procesu testów, `EvidenceRecord` kod polecenia dowodowego. `TestGate`, `EvidenceVerify` i `CodeAnalyze` uruchamiają kilka procesów, więc kodu nie podają (`null`); o wyniku świadczy werdykt. |
 
 Układ obszaru sesji:
 
@@ -33,13 +36,13 @@ Odcisk to 16 znaków szesnastkowych skrótu SHA-256 z wykazu `ścieżka → skr�
 
 ## 3. `TestRun`
 
-Uruchamia testy i zwraca wynik strukturalny. Wykrywanie frameworka po plikach katalogu projektu, w kolejności: `bun` (`bunfig.toml`, `bun.lock`, skrypt `bun test`), `vitest`, `jest`, `npm` (skrypt `test`), `pytest` (`pytest.ini`, `conftest.py`, `tox.ini`, sekcja pytest w `pyproject.toml`, pliki `test_*.py`), `go` (`go.mod`), `cargo` (`Cargo.toml`). Parametr `command` uruchamia własny wiersz poleceń (framework `custom`); liczniki powstają z wyjścia TAP albo wierszy `(pass)`, `(fail)`, `(skip)`.
+Uruchamia testy i zwraca wynik strukturalny. Wykrywanie frameworka po plikach katalogu projektu, w kolejności: `bun` (`bunfig.toml`, `bun.lock`, skrypt `bun test`), `vitest`, `jest`, `npm` (skrypt `test`), `pytest` (`pytest.ini`, `conftest.py`, `tox.ini`, sekcja pytest w `pyproject.toml`, pliki `test_*.py`), `go` (`go.mod`), `cargo` (`Cargo.toml`). Katalog bez konfiguracji frameworka i bez skryptu `test`, w którym leżą pliki `*.test.*` albo `*.spec.*` (w katalogu projektu, `test`, `tests`, `__tests__` albo `src`), jest uruchamiany przez `bun`. Parametr `command` uruchamia własny wiersz poleceń (framework `custom`); liczniki powstają z wyjścia TAP albo wierszy `(pass)`, `(fail)`, `(skip)`.
 
 | Polecenie | Parametr | Typ | Znaczenie | Domyślnie |
 |---|---|---|---|---|
 | `run` | `path` | string | katalog projektu | katalog roboczy |
 | `run` | `framework` | enum | `auto`, `bun`, `vitest`, `jest`, `npm`, `pytest`, `go`, `cargo`, `custom` | `auto` |
-| `run` | `targets` | string[] | pliki, katalogi albo pakiety testów | cały projekt |
+| `run` | `targets` | string[] | pliki, katalogi albo pakiety testów; wartość zaczynająca się od myślnika jest odrzucana (`ERR invalid_argument`), bo program odczytałby ją jako opcję | cały projekt |
 | `run` | `filter` | string | wzorzec nazwy testu (`-t`, `-k`, `-run`) | brak |
 | `run` | `bail` | boolean | przerwanie po pierwszej awarii | `false` |
 | `run` | `command` | string | własny wiersz poleceń testów | brak |
@@ -63,7 +66,20 @@ FAIL src/a.test.ts > grupa > liczy sumę (0.01s)
 ponowienie nieudanych: TestRun action=failed run_id=run-12
 ```
 
-Status: `PASS` (kod 0, bez awarii), `FAIL` (awarie albo kod różny od 0 przy znanych przypadkach), `ERROR` (limit czasu, zatrzymanie albo kod różny od 0 bez rozpoznanych przypadków; wynik zawiera koniec wyjścia i ścieżki plików wyjścia). Regresja to przypadek nieudany, który w ostatnim wcześniejszym przebiegu tego projektu w sesji przeszedł; „naprawione” to kierunek odwrotny. Polecenie `failed` buduje wywołanie frameworka obejmujące wyłącznie nieudane przypadki (`bun`, `vitest`, `jest`: pliki i wzorzec nazw; `pytest`: identyfikatory węzłów; `go`: pakiety i `-run`; `cargo`: nazwy z `--exact`); dla `npm` i `custom` ponawiany jest cały zakres z uwagą w wyniku.
+Status: `PASS` (kod 0, bez awarii), `FAIL` (awarie albo kod różny od 0 przy znanych przypadkach), `ERROR` (limit czasu, zatrzymanie albo kod różny od 0 bez rozpoznanych przypadków; wynik zawiera koniec wyjścia i ścieżki plików wyjścia). Regresja to przypadek nieudany, który w ostatnim wcześniejszym przebiegu tego projektu w sesji przeszedł; „naprawione” to kierunek odwrotny. Polecenie `failed` buduje wywołanie frameworka obejmujące wyłącznie nieudane przypadki (`bun`, `vitest`, `jest`: pliki i wzorzec nazw; `pytest`: identyfikatory węzłów; `go`: pakiety i `-run`; `cargo`: nazwy z `--exact`); dla `npm` i `custom` ponawiany jest cały zakres z uwagą w wyniku. Przypadki spoza wyboru, które `bun` i `vitest` zgłaszają przy ponowieniu jako pominięte, nie wchodzą do liczników. Awaria całego pakietu Go (`(pakiet)`) albo pliku jest (`(plik)`) ponawia pakiet albo plik bez wzorca nazw.
+
+Odczyt wyników frameworków, sprawdzony na rzeczywistym wyjściu (próbki w `native/verify/tests/fixtures`):
+
+| Framework | Wersja sprawdzona | Źródło przypadków | Szczegóły odczytu |
+|---|---|---|---|
+| `bun` | 1.4.2 | raport JUnit (`--reporter=junit`), a bez raportu wiersze `(pass)`, `(fail)`, `(skip)`, `(todo)` | grupa z zagnieżdżenia elementów `testsuite` (atrybut `classname` ma w tym raporcie porządek odwrócony); nazwy powtórzone dostają przyrostek `#2` |
+| `vitest` | 5.0.3 | raport JUnit | plik z atrybutu `classname`, grupy z nazwy przypadku rozdzielonej znakiem `>` |
+| `jest` | 30.5.2 | raport `--json` | plik, którego nie da się wczytać, jest przypadkiem `(plik)`; z treści awarii znikają ramki stosu z `node_modules` i modułów wewnętrznych, ścieżki są względne |
+| `pytest` | 9.1.1 | raport JUnit (`junit_family=xunit2`) | plik i klasy z atrybutu `classname` względem katalogu projektu; `xfail` jest pominięciem, błąd fixture awarią |
+| `go` | 1.26.0 | strumień `go test -json` | błąd budowania pakietu z treścią kompilatora (zdarzenia `build-output`); przypadek nadrzędny podtestów pomijany; wiersze `=== RUN` i `--- FAIL` usuwane z treści |
+| `cargo` | 1.98.1 | tekst `cargo test` | pełna ścieżka modułów jako nazwa; `ignored` jest pominięciem; treść paniki z bloku `stdout` przypadku |
+
+Czas przypadku jest dopisywany do wiersza awarii od 10 ms.
 
 Przykłady:
 
@@ -99,7 +115,9 @@ Werdykt: `PASS` (wszystkie kontrole wykonane, bez przekroczeń), `FAIL` (co najm
 | `checks` | enum[] | kontrole do wykonania | wszystkie |
 | `weakest` | integer | liczba plików o najniższym pokryciu w wyniku | 5 |
 
-Pomiar pokrycia uruchamiają: `bun test --coverage --coverage-reporter=lcov`, `vitest run --coverage`, `jest --coverage`, `pytest --cov=. --cov-report=lcov:<plik>` (wymaga `pytest-cov`), `go test -coverprofile=<plik>`, `cargo llvm-cov --lcov`. Dla `npm` i `custom` raport podaje się parametrem `coverage_file`.
+Pomiar pokrycia uruchamiają: `bun test --coverage --coverage-reporter=lcov`, `vitest run --coverage`, `jest --coverage`, `pytest --cov=. --cov-report=lcov:<plik>` (wymaga `pytest-cov`), `go test -coverprofile=<plik>`, `cargo llvm-cov --lcov`. Dla `npm` i `custom` raport podaje się parametrem `coverage_file`. Pomiar sprawdzono na rzeczywistych przebiegach `bun` 1.4.2, `jest` 30.5.2, `vitest` 5.0.3, `pytest` 9.1.1 z `pytest-cov`, `go` 1.26.0 i `cargo-llvm-cov` 0.9.1. Plik danych `coverage.py` trafia do katalogu sesji (zmienna `COVERAGE_FILE`), a ścieżki importu z profilu Go są sprowadzane do ścieżek względem katalogu projektu na podstawie `go.mod`.
+
+Przebieg testów wykonany przez samą bramkę jest podstawą kontroli `tests` także wtedy, gdy testy zmieniły pliki projektu (na przykład `cargo` zapisał `Cargo.lock`); wynik zawiera wtedy uwagę z odciskiem sprzed i po przebiegu. Przebieg wcześniejszy (przy `coverage_file`) musi mieć odcisk bieżącego kodu.
 
 ```
 FAIL gate-14: przekroczeń 2 | testy 41 ok, 0 fail | pokrycie 76.3% (próg 80) | krytyczne 91.0% (próg 90) | regresja −3.1 pkt (limit 2) | podatności 0 (≥high), wszystkich 1 | analiza PASS | odcisk 5f0c1d2a9b3e4f60
@@ -184,10 +202,10 @@ Uruchamia narzędzia projektu i kontrole wbudowane, łączy ustalenia bez powtó
 | `lint` | `biome` (`biome.json`), `eslint` (plik konfiguracji), `ruff` (pliki `.py`), `go vet` (`go.mod`), `clippy` (`Cargo.toml`) | według narzędzia |
 | `types` | `tsc` (`tsconfig.json`), `mypy` (konfiguracja mypy) | błąd |
 | `format` | `prettier` (konfiguracja), `biome`, `ruff format`, `gofmt`, `rustfmt` | ostrzeżenie |
-| `complexity` | wbudowana: 1 plus punkty decyzji w funkcji lub metodzie, bez komentarzy i napisów; granice z analizy struktury `native/safety` | błąd ponad próg 15 |
+| `complexity` | wbudowana: złożoność cyklomatyczna każdej funkcji osobno (sekcja 7.2) | błąd ponad próg 15 |
 | `duplication` | wbudowana: powtórzone bloki co najmniej 8 wierszy kodu; pliki testów pomijane, o ile nie podano `include_tests` | ostrzeżenie za blok, błąd przy udziale ponad 5% |
 
-Werdykt `FAIL` dają błędy, a przy `fail_on: "warning"` (albo polityce `ANALYZE_FAIL_ON=warning`) także ostrzeżenia. `complexity_max` może próg wyłącznie obniżyć. `paths` i `changed_only` zawężają zakres; analiza częściowa jest oznaczona w wyniku i nie zastępuje analizy pełnej w `TestGate`. Narzędzia projektu działają równolegle; brak programu albo konfiguracji jest odnotowany w wierszu `uwaga`.
+Werdykt `FAIL` dają błędy, a przy `fail_on: "warning"` (albo polityce `ANALYZE_FAIL_ON=warning`) także ostrzeżenia. `complexity_max` może próg wyłącznie obniżyć. `paths` i `changed_only` zawężają zakres; analiza częściowa jest oznaczona w wyniku i nie zastępuje analizy pełnej w `TestGate`. Narzędzia projektu działają równolegle; brak programu albo konfiguracji jest odnotowany w wierszu `uwaga`. Odczyt wyjścia sprawdzono na rzeczywistych przebiegach: `tsc`, `eslint` 10.12.0, `biome` 2.5.15 (lint i format), `prettier` 3.9.9, `ruff` 0.16.7 (lint i format), `mypy` 2.3.1, `go vet` i `gofmt` 1.26.0, `clippy` i `rustfmt` 1.98.1; polecenie `format` sprawdzono z `gofmt`, `rustfmt`, `biome` i `ruff`.
 
 | Polecenie | Parametr | Typ | Znaczenie | Domyślnie |
 |---|---|---|---|---|
@@ -229,14 +247,35 @@ wykonanie: CodeAnalyze action=format plan_id=plan-4
 op-9 sformatowano plików 2 (prettier 1, ruff 1), +2 −4 | cofnięcie: Undo action=operation operation_id=op-9
 ```
 
+### 7.2 Złożoność cyklomatyczna
+
+Złożoność funkcji to 1 plus liczba punktów decyzji w jej własnym kodzie; komentarze, napisy i literały wyrażeń regularnych są pomijane.
+
+| Język | Punkty decyzji | Granice funkcji | Narzędzie wzorcowe |
+|---|---|---|---|
+| JavaScript, TypeScript | `if`, `for`, `while`, `case`, `catch`, operator warunkowy `?:`, `&&`, `\|\|`, `??` oraz przypisania logiczne `&&=`, `\|\|=`, `??=` | własny rozbiór (`native/verify/scriptscan.ts`): deklaracje, wyrażenia funkcyjne, funkcje strzałkowe, metody klas i literałów obiektów, akcesory; funkcja zagnieżdżona jest liczona osobno i nie podnosi złożoności funkcji nadrzędnej | reguła `complexity` ESLint 10.12.0 |
+| Python | `if`, `elif`, `for`, `while`, `except`, `and`, `or`, gałąź `case` inna niż `case _`; wyrażenia składane liczą `for` i `if` | wcięcia (`native/verify/complexity.ts`); funkcja zagnieżdżona osobno, wyrażenie `lambda` z funkcją nadrzędną | radon 6.0.1 |
+| Go | `if`, `for`, `case`, `&&`, `\|\|` | analiza struktury `native/safety`; literał funkcyjny liczy się do funkcji nadrzędnej (jak w gocyclo) | lizard 1.24.0 |
+| Rust | `if`, `while`, `for`, ramię `match` inne niż `_`, `&&`, `\|\|` (pusta lista parametrów domknięcia `\|\|` nie jest operatorem); operator `?` nie jest punktem decyzji | analiza struktury `native/safety` | lizard 1.24.0 |
+| Java, C, C++, C#, PHP | `if`, `elseif`, `for`, `foreach`, `while`, `case`, `catch`, `?:`, `&&`, `\|\|`, `??` | analiza struktury `native/safety` | lizard 1.24.0 |
+
+Nazwa funkcji w ustaleniu niesie klasę (`Klasa.metoda`) i funkcję nadrzędną (`funkcja > (anonimowa)`); wiersz wskazuje początek funkcji.
+
+Zgodność z narzędziami wzorcowymi (próbki w `native/verify/tests/fixtures/complexity`, test `native/verify/tests/complexity.test.ts`):
+
+- Wszystkie wartości próbek są równe wartościom narzędzi wzorcowych, poza odstępstwami wymienionymi niżej.
+- Kod `native/` przepisany na JavaScript (8518 funkcji w 408 plikach): 8305 funkcji ma wartość równą wartości ESLint, 213 niższą, żadna wyższą; ESLint nie zgłasza żadnej funkcji, której kontrola nie znalazła, i odwrotnie. Wszystkie 213 różnic to wartości domyślne parametrów i wzorców rozkładu.
+- Odstępstwa zamierzone (definicja klasyczna): łańcuch opcjonalny `?.` oraz wartości domyślne nie są punktami decyzji (ESLint od wersji 9 liczy jedne i drugie); w Pythonie `assert`, `lambda` i gałąź `else` pętli nie są punktami decyzji (radon je liczy); lizard liczy literał funkcyjny Go osobno, a zapis `\|\|` domknięcia Rust jako operator.
+- Ograniczenia: w językach innych niż JavaScript, TypeScript i Python granice funkcji wyznacza analiza struktury `native/safety`, a domknięcia liczą się do funkcji nadrzędnej; typ funkcyjny w adnotacji może zostać policzony jako funkcja o złożoności 1 (zawyża liczbę funkcji w wierszu zbiorczym, nie zmienia ustaleń).
+
 ## 8. Usługi
 
-Program importuje wyłącznie `native/core` i `native/safety`.
+Program importuje wyłącznie `native/core` i `native/safety`. Usługi `lsp` i `git` nie są używane: kontrola typów całego projektu wymaga kompilatora (`tsc`, `mypy`), a nie diagnostyki pojedynczego pliku, natomiast odcisk kodu potrzebuje skrótów obiektów z indeksu (`git ls-files -s`), których usługa `git` nie udostępnia.
 
 | Usługa | Kierunek | Interfejs | Zachowanie bez usługi |
 |---|---|---|---|
 | `tasks` | używana przez `EvidenceVerify` | `TasksApi.get(taskId)` zwraca `{ id, subject?, status?, done_when? }` albo `undefined` (typ w `native/verify/evidencetools.ts`) | kryteria podaje parametr `done_when`; wynik zawiera notę |
-| `verify` | udostępniana (`verifyService`) | `taskEvidence(context, taskId)`, `doneWhen(context, taskId, doneWhen, dir?)` (bez wykonywania poleceń), `lastTestRun(context, dir?)`, `lastGate(context, dir?)`, `lastAnalysis(context, dir?)` | — |
+| `verify` | udostępniana (`verifyService`) | `taskEvidence(context, taskId)`, `doneWhen(context, taskId, doneWhen, dir?)` (bez wykonywania poleceń), `evidence(context, { taskId?, limit? })`, `lastTestRun(context, dir?)`, `lastGate(context, dir?)`, `lastAnalysis(context, dir?)`; integrator podłącza ją w `native/services.ts` | — |
 
 ## 9. Testy
 
@@ -248,4 +287,26 @@ bun run typecheck
 bun core/scripts/check.ts all
 ```
 
-Testy używają katalogu sesji i katalogów projektów w `$TMPDIR`. Testy integracyjne uruchamiają programy `bun`, `git`, `tsc`, `prettier` i `ruff` z `PATH`; programy audytu zależności są zastępowane skryptami tworzonymi w `$TMPDIR`.
+Testy używają katalogu sesji i katalogów projektów w `$TMPDIR` i usuwają je po sobie. Testy integracyjne uruchamiają programy `bun`, `git`, `tsc`, `prettier` i `ruff` z `PATH`; programy audytu zależności są zastępowane skryptami tworzonymi w `$TMPDIR`.
+
+| Plik testów | Zakres |
+|---|---|
+| `tests/realoutput.test.ts` | parsery na utrwalonym wyjściu rzeczywistych programów z `tests/fixtures`: raporty `bun`, `vitest`, `jest`, `pytest`, `go test -json`, `cargo test`, raporty pokrycia (LCOV z `bun` i `pytest-cov`, Cobertura z `coverage.py`, profil Go), audyty `cargo audit` i `govulncheck` |
+| `tests/complexity.test.ts` | złożoność cyklomatyczna na próbkach wzorcowych z `tests/fixtures/complexity` (wartości z ESLint, radon i lizard) oraz granice funkcji |
+| `tests/core.test.ts` | pula `verify`, polecenia sterujące, kod wyjścia w rekordzie zadania, przebieg własny bramki |
+| `tests/testrun.test.ts`, `tests/testgate.test.ts`, `tests/evidence.test.ts`, `tests/analyze.test.ts` | narzędzia od wywołania do zdarzenia wyniku |
+| `tests/frameworks.test.ts`, `tests/units.test.ts` | wykrywanie frameworków, budowa wierszy poleceń, parsery i funkcje pomocnicze |
+
+Pliki próbek mają rozszerzenia `.txt`, `.xml`, `.json`, `.jsonl` i `.lcov`; ścieżki bezwzględne i nazwa serwera zostały w nich zastąpione wartościami neutralnymi.
+
+## 10. Zgodność z MCP i pomiar
+
+Żadne z pięciu narzędzi nie ma odpowiednika w serwerze MCP, więc nie istnieje wykaz parametrów MCP do odwzorowania ani wynik MCP do porównania. Odpowiednikiem w pracy z MCP jest polecenie w `Bash` i ręczne czytanie wyjścia; pomiar porównuje więc wynik narzędzia z surowym wyjściem tego samego polecenia (próbki z trzema nieudanymi testami, serwer danaco-nexus, najlepszy z 3–5 przebiegów):
+
+| Scenariusz | Surowe wyjście polecenia | Wynik narzędzia przed poprawkami | Wynik narzędzia po poprawkach |
+|---|---|---|---|
+| `TestRun` jest (3 awarie i plik bez możliwości wczytania) | 1737 znaków | 1138 znaków (ponad limit 1000), 217 ms | 869 znaków, 191 ms |
+| `TestRun` bun (3 awarie) | 1604 znaki | 564 znaki, 5 ms | 540 znaków, 4 ms |
+| `TestRun` go (3 awarie, w tym błąd budowania) | 5384 znaki (`go test -json`) | 565 znaków bez treści błędu kompilatora, 93 ms | 596 znaków z treścią błędu kompilatora, 78 ms |
+| `CodeAnalyze checks=[complexity]` na katalogu `native` gałęzi integracyjnej | — | 785 znaków, 273 ms | 599 znaków, 156 ms |
+| sama kontrola złożoności na 408 plikach `native` (bez odcisku kodu) | — | 252,2 ms, 3835 funkcji | 131,4 ms, 8645 funkcji |

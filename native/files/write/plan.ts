@@ -2,17 +2,18 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { sep } from "node:path";
+import { resolve, sep } from "node:path";
 import { ToolError } from "../../core/index.ts";
 import type { ToolContext, ToolResult } from "../../core/index.ts";
-import { checkSyntax, contextRunner, describeProblem, newProblems, openSafety, sha256 } from "../../safety/index.ts";
+import { checkSyntax, describeProblem, newProblems, openSafety, sha256 } from "../../safety/index.ts";
 import type { FileEdit } from "../../safety/index.ts";
-import { commit, commonRoot, diffSample, loadFile, outcomeResult, readWriteSettings, requireWrite, stringList, validateMode, withMark } from "./common.ts";
-import type { ValidateMode, WriteSettings } from "./common.ts";
+import { checkFresh, commit, commonRoot, diffSample, loadFile, outcomeResult, readWriteSettings, requireWrite, stringList, validateMode, contentFor } from "./common.ts";
+import type { LoadedFile, ValidateMode, WriteSettings } from "./common.ts";
 import { changedNames, computeChange, leftoverReferences, stepNotes } from "./compute.ts";
 import type { FileComputation } from "./compute.ts";
 import { CHANGE_PROPERTIES, parseSpec } from "./steps.ts";
 import type { ChangeSpec } from "./steps.ts";
+import { syntaxRunner } from "./pycheck.ts";
 
 /** Zmiana planu: opis zmiany oraz plik, którego dotyczy; `file: null` oznacza wszystkie pliki zakresu. */
 interface PlannedOp {
@@ -28,6 +29,8 @@ interface PlanPayload {
   validate: ValidateMode;
   /** Skrót nowej treści każdego zmienianego pliku z chwili podglądu. */
   expected: Record<string, string>;
+  /** Skrót treści każdego zmienianego pliku sprzed zmiany, potwierdzony odczytem albo sumą kontrolną w podglądzie. */
+  sources: Record<string, string>;
 }
 
 interface Computed {
@@ -38,6 +41,7 @@ interface Computed {
 
 const SKIPPED_DIRECTORIES: readonly string[] = ["node_modules", ".git", "dist", "build", "target", ".venv", "__pycache__"];
 const FILES_SHOWN = 12;
+const UNREAD_SHOWN = 8;
 const PROGRESS_EVERY = 25;
 const CHANGE_FIELDS = Object.keys(CHANGE_PROPERTIES);
 
@@ -95,27 +99,40 @@ function specsFor(path: string, ops: readonly PlannedOp[], broadcast: boolean): 
   return specs;
 }
 
-/** Wylicza zmiany planu bez zapisu; ten sam przebieg służy podglądowi i wykonaniu. */
-function computePlan(context: ToolContext, settings: WriteSettings, files: readonly string[], ops: readonly PlannedOp[]): Computed {
+/** Wczytuje plik zakresu; w zmianie wielu plików plik binarny, zbyt duży albo katalog jest pomijany (`null`). */
+function loadPlanned(context: ToolContext, path: string, settings: WriteSettings, broadcast: boolean): LoadedFile | null {
+  try {
+    const file = loadFile(context, path, settings);
+    if (!file.exists) throw new ToolError("not_found", "Plik nie istnieje: " + path + ".");
+    return file;
+  } catch (failure) {
+    if (broadcast && failure instanceof ToolError && ["binary", "too_large", "is_directory"].includes(failure.code)) return null;
+    throw failure;
+  }
+}
+
+function pause(): Promise<void> {
+  return new Promise((done) => setImmediate(done));
+}
+
+/** Wylicza zmiany planu bez zapisu; ten sam przebieg służy podglądowi i wykonaniu. Co partię plików oddaje sterowanie, aby zatrzymanie zadania działało w trakcie wyliczania. */
+async function computePlan(context: ToolContext, settings: WriteSettings, files: readonly string[], ops: readonly PlannedOp[]): Promise<Computed> {
   const all = [...new Set([...files, ...ops.flatMap((op) => (op.file === null ? [] : [op.file]))])];
   const broadcast = all.length > 1;
   const computed: Computed = { changes: [], replaced: 0, skippedFiles: 0 };
   for (const [order, path] of all.entries()) {
+    if (order > 0 && order % PROGRESS_EVERY === 0) {
+      context.emit("wyliczanie zmian: " + String(order) + "/" + String(all.length) + " plików");
+      await pause();
+    }
     if (context.signal.aborted) throw new ToolError("stopped", "Zatrzymano przed zapisem; pliki bez zmian.");
-    if (order > 0 && order % PROGRESS_EVERY === 0) context.emit("wyliczanie zmian: " + String(order) + "/" + String(all.length) + " plików");
     const specs = specsFor(path, ops, broadcast);
     if (specs.length === 0) continue;
-    let file;
-    try {
-      file = loadFile(context, path, settings);
-    } catch (failure) {
-      if (broadcast && failure instanceof ToolError && ["binary", "too_large", "is_directory"].includes(failure.code)) {
-        computed.skippedFiles += 1;
-        continue;
-      }
-      throw failure;
+    const file = loadPlanned(context, path, settings, broadcast);
+    if (file === null) {
+      computed.skippedFiles += 1;
+      continue;
     }
-    if (!file.exists) throw new ToolError("not_found", "Plik nie istnieje: " + path + ".");
     const change = computeChange(file, specs, { allowRemoval: true });
     if (change.step.replaced === 0 || change.after === file.text) continue;
     computed.changes.push(change);
@@ -125,7 +142,7 @@ function computePlan(context: ToolContext, settings: WriteSettings, files: reado
 }
 
 function toEdits(changes: readonly FileComputation[]): FileEdit[] {
-  return changes.map((change) => ({ path: change.file.path, content: withMark(change.file, change.after), target: change.target }));
+  return changes.map((change) => ({ path: change.file.path, content: contentFor(change.file, change.after), target: change.target }));
 }
 
 function beforeMap(changes: readonly FileComputation[]): Map<string, string | null> {
@@ -133,7 +150,7 @@ function beforeMap(changes: readonly FileComputation[]): Map<string, string | nu
 }
 
 async function plannedProblems(context: ToolContext, changes: readonly FileComputation[]): Promise<string[]> {
-  const runner = contextRunner(context);
+  const runner = syntaxRunner(context);
   const rows: string[] = [];
   for (const change of changes) {
     const fresh = newProblems(await checkSyntax(change.file.path, change.file.text, runner), await checkSyntax(change.file.path, change.after, runner));
@@ -187,15 +204,54 @@ function requireCount(input: Record<string, unknown>, replaced: number): void {
   if (typeof expected === "number" && expected !== replaced) throw new ToolError("count_mismatch", "Zmian jest " + String(replaced) + ", oczekiwano " + String(expected) + ".");
 }
 
+/** Sumy kontrolne podane w podglądzie: pole `known` według ścieżki oraz `expect_sha256` dla planu jednego pliku. */
+function declaredSums(input: Record<string, unknown>, context: ToolContext, changes: readonly FileComputation[]): Map<string, string> {
+  const sums = new Map<string, string>();
+  const known = input["known"];
+  if (typeof known === "object" && known !== null && !Array.isArray(known)) {
+    for (const [path, sum] of Object.entries(known)) {
+      if (typeof sum !== "string" || !/^[0-9a-fA-F]{8,64}$/.test(sum)) throw new ToolError("invalid_argument", "known: suma pliku " + path + " musi mieć 8–64 znaki szesnastkowe.");
+      sums.set(resolve(context.cwd, path), sum);
+    }
+  }
+  const single = changes.length === 1 ? changes[0] : undefined;
+  if (typeof input["expect_sha256"] !== "string") return sums;
+  if (single === undefined) throw new ToolError("invalid_argument", "expect_sha256 dotyczy planu jednego pliku.", "Sumy wielu plików podaj w polu known.");
+  sums.set(single.file.path, input["expect_sha256"]);
+  return sums;
+}
+
+/** Wymóg odczytu przed zmianą dla każdego zmienianego pliku planu; wszystkie braki zgłasza jednym błędem. */
+function requireFresh(context: ToolContext, changes: readonly FileComputation[], sums: ReadonlyMap<string, string | undefined>, settings: WriteSettings): void {
+  const failed: string[] = [];
+  let first: ToolError | null = null;
+  for (const change of changes) {
+    try {
+      checkFresh(context, change.file, sums.get(change.file.path), settings);
+    } catch (failure) {
+      if (!(failure instanceof ToolError) || !["not_read", "stale"].includes(failure.code)) throw failure;
+      first ??= failure;
+      failed.push(change.file.path);
+    }
+  }
+  if (first === null) return;
+  if (failed.length === 1) throw first;
+  const root = commonRoot(failed);
+  const rest = failed.length > UNREAD_SHOWN ? " … i " + String(failed.length - UNREAD_SHOWN) + " kolejnych" : "";
+  const names = failed.slice(0, UNREAD_SHOWN).map((path) => path.slice(root.length)).join(", ");
+  throw new ToolError(first.code, "Plików bez aktualnego odczytu w tej sesji: " + String(failed.length) + " w " + root + ": " + names + rest + ".", "Odczytaj pliki narzędziem Read albo podaj ich sumy w polu known.");
+}
+
 /** Podgląd operacji masowej albo wieloplikowej: plan z identyfikatorem, wykaz plików, próbka różnic i pozostawione odwołania. */
 async function planEdit(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const settings = readWriteSettings(context.env);
   const files = scopeFiles(input, context, settings);
   const ops = plannedOps(input, context, settings);
   if (files.length === 0 && ops.every((op) => op.file === null)) throw new ToolError("invalid_argument", "Plan wymaga zakresu: file_path, files albo glob.");
-  const computed = computePlan(context, settings, files, ops);
+  const computed = await computePlan(context, settings, files, ops);
   if (computed.changes.length === 0) throw new ToolError("no_match", "Żaden plik zakresu nie zawiera szukanego fragmentu (plików: " + String(files.length) + ").");
   requireCount(input, computed.replaced);
+  requireFresh(context, computed.changes, declaredSums(input, context, computed.changes), settings);
   const intended = stringList(input["intended"]) ?? [];
   const validate = validateMode(input, settings);
   const preview = await commit(context, { summary: "podgląd planu", edits: toEdits(computed.changes), before: beforeMap(computed.changes), intended, validate, preview: true });
@@ -204,9 +260,10 @@ async function planEdit(input: Record<string, unknown>, context: ToolContext): P
   if (problems.length > 0) return { text: "PLAN ODRZUCONY: zmiana wprowadza nowy błąd składni, plan nie powstał.\n" + problems.map((row) => "  " + row).join("\n"), isError: true, data: { status: "rejected", problems } };
   const paths = computed.changes.map((change) => change.file.path);
   const expected = Object.fromEntries(computed.changes.map((change) => [change.file.path, sha256(change.after)]));
+  const sources = Object.fromEntries(computed.changes.map((change) => [change.file.path, change.file.sha256 ?? ""]));
   const count = totals(computed.changes);
   const summary = "plików " + String(paths.length) + ", zmian " + String(computed.replaced) + " (+" + String(count.added) + " -" + String(count.removed) + ")";
-  const plan = openSafety(context).plans.create<PlanPayload>({ tool: context.call.tool, kind: paths.length > 1 ? "mass" : "single", summary, files: paths, payload: { files, ops, intended, validate, expected } });
+  const plan = openSafety(context).plans.create<PlanPayload>({ tool: context.call.tool, kind: paths.length > 1 ? "mass" : "single", summary, files: paths, payload: { files, ops, intended, validate, expected, sources } });
   const leftovers = await leftoverReferences(context, changedNames(computed.changes.map((change) => change.step)), paths);
   const lines = [
     plan.id + ": " + summary + "; nic nie zapisano — wykonanie: action=apply plan_id=" + plan.id,
@@ -223,9 +280,10 @@ async function planEdit(input: Record<string, unknown>, context: ToolContext): P
 async function applyEdit(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const settings = readWriteSettings(context.env);
   const plan = openSafety(context).plans.redeem<PlanPayload>(String(input["plan_id"]), context.call.tool);
-  const computed = computePlan(context, settings, plan.payload.files, plan.payload.ops);
+  const computed = await computePlan(context, settings, plan.payload.files, plan.payload.ops);
   const drifted = computed.changes.filter((change) => plan.payload.expected[change.file.path] !== sha256(change.after)).map((change) => change.file.path);
   if (drifted.length > 0 || computed.changes.length !== Object.keys(plan.payload.expected).length) throw new ToolError("plan_stale", "Wynik planu " + plan.id + " różni się od podglądu: " + drifted.join(", ") + ".", "Wykonaj podgląd ponownie.");
+  requireFresh(context, computed.changes, new Map(Object.entries(plan.payload.sources ?? {})), settings);
   const paths = computed.changes.map((change) => change.file.path);
   await requireWrite(context, paths, settings);
   const result = await commit(context, { summary: "wykonanie " + plan.id + ": " + plan.summary, edits: toEdits(computed.changes), before: beforeMap(computed.changes), intended: plan.payload.intended, validate: plan.payload.validate, preview: false });
