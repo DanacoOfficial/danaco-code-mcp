@@ -12,7 +12,6 @@ const FAMILIES: readonly string[] = ["Search", "Task", "Agent", "Vm", "Programs"
 
 /** Zamknięta lista nazw bez rodziny. */
 const BARE: readonly string[] = [
-  "PromptAssist",
   "Read",
   "Write",
   "Edit",
@@ -28,9 +27,13 @@ const BARE: readonly string[] = [
   "Lsp",
   "Delete",
   "Undo",
+  "PromptQuery",
+  "SubpromAssist",
+  "SubcorAssist",
+  "SubverAssist",
 ];
 
-const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify", "prompt-assist"];
+const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify", "prompt-query", "sub-assist"];
 
 const FORBIDDEN_WORDS: readonly string[] = ["Danaco", "Shell", "Job"];
 

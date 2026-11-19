@@ -130,14 +130,14 @@ describe("narzędzie z poleceniami", () => {
 
 describe("kontrola nazw", () => {
   test("nazwy poprawne przechodzą", () => {
-    const names = ["Read", "Work", "Delete", "Undo", "PowerShell", "SearchContent", "TaskCreate", "VmCatalog", "Programs3d", "TestRun", "EvidenceList", "CodeRename", "SessionCost", "GitStatus"];
+    const names = ["Read", "Work", "Delete", "Undo", "PromptQuery", "PowerShell", "SearchContent", "TaskCreate", "VmCatalog", "Programs3d", "TestRun", "EvidenceList", "CodeRename", "SessionCost", "GitStatus"];
     for (const name of names) expect(nameProblems(name)).toEqual([]);
     expect(family("SearchWeb")).toBe("Search");
     expect(family("Programs3d")).toBe("Programs");
     expect(family("Read")).toBe("");
     expect(family("Searching")).toBe("");
-    expect(nameProblems("PromptAssist")).toEqual([]);
-    expect(checkNames({ "prompt-assist": [] })).toEqual([]);
+    for (const name of ["SubpromAssist", "SubcorAssist", "SubverAssist"]) expect(nameProblems(name)).toEqual([]);
+    expect(checkNames({ "sub-assist": [], "prompt-query": [] })).toEqual([]);
   });
 
   test("naruszenia nazw są odrzucane", () => {
@@ -187,7 +187,7 @@ describe("kontrola nazw", () => {
 
   test("kolizje między programami i nazwy programów", () => {
     const problems = checkNames({ files: [tool("Read")], terminal: [tool("Read"), tool("Bash")], shell: [tool("Work")] });
-    expect(problems).toEqual(["program shell: nazwa spoza listy programów (core, safety, files, terminal, web, tasks, session, agents, programs, vm, cron, lsp, git, verify, prompt-assist)", "Read: kolizja nazw w programach files, terminal"]);
+    expect(problems).toEqual(["program shell: nazwa spoza listy programów (core, safety, files, terminal, web, tasks, session, agents, programs, vm, cron, lsp, git, verify, prompt-query, sub-assist)", "Read: kolizja nazw w programach files, terminal"]);
     expect(() => requireNames({ files: [tool("Glob")] })).toThrow("Naruszenia reguł nazw narzędzi:\n- Glob: pierwszy człon");
     expect(() => requireNames({ files: [tool("Read")] })).not.toThrow();
   });
