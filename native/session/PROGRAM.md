@@ -90,7 +90,7 @@ Polecenia `show`, `stats`, `config` i `activity` mają znacznik `control` rdzeni
 | `Status`: pulpit w 1000 znaków, wiersz liczników na sekcję, 3 pozycje wymagające uwagi | wykonane |
 | `Status`: sekcje `work`, `timers`, `changes`, `budget` | wykonane; `budget` wymaga interfejsu `cost` |
 | `Status`: `unchanged_since` z odciskiem magazynów bez składania sekcji | wykonane |
-| scenariusz pomiaru w `native/bench/scenarios.json` | wykonane przez integratora: `status-default`, `report-render`, `report-add`, `report-stats`; brak scenariusza `status-unchanged` (plik innego autora) |
+| scenariusz pomiaru w `native/bench/scenarios.json` | wykonane przez autorów pomiaru: `status-default`, `status-unchanged`, `report-render`, `report-add`, `report-stats` |
 
 ## Interfejsy innych programów
 
