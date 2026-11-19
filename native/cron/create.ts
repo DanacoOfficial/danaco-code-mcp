@@ -3,18 +3,18 @@
 // Version: 1.1.0
 
 import { statSync } from "node:fs";
-import { ToolError, defineCommandTool, rejectWaitingCommand } from "../core/index.ts";
-import type { ToolContext, ToolResult } from "../core/index.ts";
-import { commandAlarm, inspectCommand } from "../safety/index.ts";
+import { ToolError, defineCommandTool, errorText } from "../core/index.ts";
+import type { JsonSchemaProperty, ToolContext, ToolResult } from "../core/index.ts";
 import { SHARED, present, taskData, taskLine, verbosityOf } from "./render.ts";
-import { runTask } from "./run.ts";
+import { checkCommand, runTask, tickTask } from "./run.ts";
 import { formatMoment, parseMoment, parseSchedule } from "./schedule.ts";
 import { schedulerFor } from "./scheduler.ts";
 import type { Scheduler } from "./scheduler.ts";
-import { ID_PATTERN, emptyRuntime, statusOf } from "./store.ts";
-import type { DeliverMode, OverlapMode, TaskDefinition } from "./store.ts";
+import { ID_PATTERN, emptyRuntime } from "./store.ts";
+import type { DeliverMode, OverlapMode, TaskDefinition, TaskRuntime } from "./store.ts";
 
 const TOOL = "CronCreate";
+const POOL = "cron";
 
 function text(input: Record<string, unknown>, key: string): string | null {
   const value = input[key];
@@ -28,11 +28,9 @@ function exactlyOne(input: Record<string, unknown>, first: string, second: strin
 
 /** Strażnica polecenia: odrzuca oczekiwanie, a zmianę i usuwanie plików wstrzymuje do jawnego wskazania wzorców w `intended`. */
 function commandAlarmText(command: string, intended: readonly string[]): string {
-  rejectWaitingCommand(command);
-  const inspection = inspectCommand(command, "bash");
-  const pending = [...new Set(inspection.hits.map((hit) => hit.id))].filter((id) => !intended.includes(id));
+  const { pending, alarm } = checkCommand(command, intended);
   if (pending.length === 0) return "";
-  return commandAlarm(inspection) + "\nZadanie NIE zostało utworzone: polecenie wykonywane cyklicznie zmienia albo usuwa pliki. Kontynuacja wymaga intended=" + JSON.stringify(pending) + ".";
+  return alarm + "\nZadanie NIE zostało utworzone: polecenie wykonywane cyklicznie zmienia albo usuwa pliki. Kontynuacja wymaga intended=" + JSON.stringify(pending) + ".";
 }
 
 function resolveDirectory(input: Record<string, unknown>, context: ToolContext): string | null {
@@ -50,13 +48,23 @@ function resolveTimeout(input: Record<string, unknown>, scheduler: Scheduler): n
   return requested;
 }
 
-function requireCapacity(scheduler: Scheduler, now: number): void {
-  const live = scheduler.store.list().filter((task) => ["active", "paused"].includes(statusOf(task, scheduler.store.runtime(task.id), now)));
-  if (live.length >= scheduler.settings.maxActive)
+function requireCapacity(scheduler: Scheduler): void {
+  if (scheduler.live >= scheduler.settings.maxActive)
     throw new ToolError("limit_reached", "Limit " + scheduler.settings.maxActive + " aktywnych zadań został osiągnięty.", "Usuń zbędne zadania narzędziem CronDelete.");
 }
 
-function buildDefinition(input: Record<string, unknown>, context: ToolContext, scheduler: Scheduler, now: number): Omit<TaskDefinition, "id"> {
+/** Zapisuje zadanie i ustawia jego termin w rdzeniu; gdy terminu nie da się ustawić, zadanie nie powstaje. */
+function register(scheduler: Scheduler, definition: TaskDefinition, runtime: TaskRuntime, now: number): void {
+  scheduler.store.create(definition, runtime);
+  try {
+    scheduler.arm(definition, runtime, now);
+  } catch (failure) {
+    scheduler.store.discard(definition.id);
+    throw failure;
+  }
+}
+
+function buildDefinition(input: Record<string, unknown>, context: ToolContext, scheduler: Scheduler, now: number): Omit<TaskDefinition, "id" | "intended"> {
   const schedule = text(input, "schedule");
   const at = text(input, "at");
   const expires = text(input, "expires");
@@ -75,14 +83,25 @@ function buildDefinition(input: Record<string, unknown>, context: ToolContext, s
     overlap: (input["overlap"] as OverlapMode | undefined) ?? "skip",
     paused: false,
     created_at: now,
+    run_max_chars: typeof input["run_max_chars"] === "number" ? input["run_max_chars"] : null,
   };
 }
 
 async function requireConsent(input: Record<string, unknown>, command: string, context: ToolContext): Promise<void> {
   if (input["confirm_command"] !== true)
-    throw new ToolError("confirmation_required", "Polecenie wykonywane cyklicznie wymaga confirm_command=true.", "Uruchomienia terminowe nie pytają ponownie o zgodę.");
+    throw new ToolError("confirmation_required", "Polecenie wykonywane cyklicznie wymaga confirm_command=true.", "Uruchomienia terminowe pytają ponownie o zgodę tylko wtedy, gdy włączył to Operator.");
   const decision = await context.permission({ tool: TOOL, sideEffects: "exec", input, target: command });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na zadanie cykliczne" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));
+}
+
+/** Zleca uruchomienie ręczne nowego zadania; odmowa rdzenia nie cofa utworzenia zadania. */
+function startNow(scheduler: Scheduler, id: string): string {
+  try {
+    scheduler.runNow(id);
+    return ", uruchomienie ręczne zlecone";
+  } catch (failure) {
+    return ", uruchomienia ręcznego nie zlecono (" + errorText(failure) + ")";
+  }
 }
 
 async function createTask(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -95,27 +114,26 @@ async function createTask(input: Record<string, unknown>, context: ToolContext):
   const alarm = command === null ? "" : commandAlarmText(command, intended);
   if (alarm !== "") return { text: alarm, isError: true, data: { created: false, alarm: true } };
   const draft = buildDefinition(input, context, scheduler, now);
-  requireCapacity(scheduler, now);
-  if (!scheduler.connected) throw new ToolError("service_missing", "Interfejs executor nie został podłączony.", "Harmonogram wymaga wykonawcy rdzenia podłączonego przez integratora.");
+  requireCapacity(scheduler);
   if (command !== null) await requireConsent(input, command, context);
-  const definition: TaskDefinition = { id: scheduler.store.nextId(), ...draft };
+  const definition: TaskDefinition = { id: scheduler.store.nextId(), ...draft, intended };
   const runtime = { ...emptyRuntime(), next_run: scheduler.first(definition, now) };
-  scheduler.store.save(definition);
-  scheduler.store.saveRuntime(definition.id, runtime);
+  register(scheduler, definition, runtime, now);
   context.audit({ event: "cron_create", cron: definition.id, schedule: definition.schedule, at: definition.at, action: command === null ? "message" : "command" });
-  const started = input["run_now"] === true ? " ręcznie " + scheduler.submitRun(definition.id) : "";
-  scheduler.sync();
+  const started = input["run_now"] === true ? startNow(scheduler, definition.id) : "";
   const when = definition.schedule === null ? " jednorazowo " + formatMoment(definition.at, now) : " " + definition.schedule + " następne " + formatMoment(runtime.next_run, now);
   const line = verbosityOf(input) === "normal" ? definition.id + when + started : taskLine(definition, runtime, now, verbosityOf(input)) + started;
   return present(input, [taskData(definition, runtime, now)], [line]);
 }
 
+const TASK_ID: JsonSchemaProperty = { type: "string", pattern: ID_PATTERN, description: "Identyfikator zadania (cron-N). Domyślnie brak (wymagany)." };
+
 const cronCreate = defineCommandTool({
   name: TOOL,
   description:
     "Tworzy zadanie harmonogramu sesji: powtarzalne (wyrażenie cron z pięcioma polami w czasie lokalnym albo interwał: every 10m, 30s, 2h, 1d) lub jednorazowe (at). " +
-    "Akcją jest dokładnie jedno: command (polecenie bash) albo message (przypomnienie). Wynik każdego uruchomienia trafia do kontekstu samoczynnie; niczego nie trzeba odpytywać. " +
-    "Polecenie wymaga confirm_command=true; polecenia czekające są odrzucane, a zmieniające albo usuwające pliki wstrzymuje alarm do wskazania wzorców w intended. " +
+    "Akcją jest dokładnie jedno: command (polecenie bash) albo message (przypomnienie). Wynik każdego uruchomienia trafia do kontekstu samoczynnie (zakres ustala deliver); niczego nie trzeba odpytywać, a pełny wynik jest w pliku sesji. " +
+    "Polecenie wymaga confirm_command=true; polecenia czekające są odrzucane, a zmieniające albo usuwające pliki wstrzymuje alarm do wskazania wzorców w intended; strażnica sprawdza polecenie ponownie przed każdym uruchomieniem. " +
     "Zadanie nie uruchamia agentów AI. Terminy spóźnione o ponad 2 minuty nie są nadrabiane. NIE należy używać do jednorazowego polecenia wykonywanego od razu; służy do tego Bash. " +
     "Wykaz zwraca CronList, usuwa i wstrzymuje CronDelete.",
   sideEffects: "exec",
@@ -137,17 +155,26 @@ const cronCreate = defineCommandTool({
         max_runs: { type: "integer", minimum: 1, description: "Liczba uruchomień terminowych, po której zadanie się kończy. Domyślnie bez limitu." },
         expires: { type: "string", minLength: 1, maxLength: 64, description: "Wygaśnięcie: czas względny (2h, 1d) albo data ISO 8601. Domyślnie bez wygaśnięcia." },
         name: { type: "string", minLength: 1, maxLength: 60, description: "Krótka nazwa zadania w wykazie. Domyślnie brak." },
-        deliver: { type: "string", enum: ["always", "error", "change", "none"], description: "Kiedy wyjście polecenia trafia do kontekstu: always, error (tylko błąd), change (tylko gdy różni się od poprzedniego), none (sam wiersz stanu). Domyślnie always." },
+        deliver: { type: "string", enum: ["always", "error", "change", "none"], description: "Które uruchomienia terminowe są doręczane do kontekstu: always (każde), error (tylko nieudane), change (tylko gdy wynik różni się od poprzedniego), none (żadne; stan pokazuje CronList). Przypomnienie wycisza wyłącznie none. Domyślnie always." },
+        run_max_chars: { type: "integer", minimum: 0, maximum: 200000, description: "Limit znaków wyniku każdego uruchomienia terminowego w kontekście. Domyślnie limit wspólny (1000)." },
         overlap: { type: "string", enum: ["skip", "queue"], description: "Termin w czasie trwania poprzedniego uruchomienia: skip (pominięcie) albo queue (jedno uruchomienie zaraz po zakończeniu). Domyślnie skip." },
-        run_now: { type: "boolean", description: "Uruchamia zadanie od razu po utworzeniu, poza terminami i limitem max_runs. Domyślnie false." },
+        run_now: { type: "boolean", description: "Zleca dodatkowe uruchomienie zaraz po utworzeniu, poza terminami i limitem max_runs; jego wynik jest doręczany osobno. Domyślnie false." },
       },
       run: createTask,
     },
     run: {
-      description: "uruchamia istniejące zadanie od razu, poza terminami i limitem max_runs",
-      properties: { id: { type: "string", pattern: ID_PATTERN, description: "Identyfikator zadania (cron-N). Domyślnie brak (wymagany)." } },
+      description: "uruchamia istniejące zadanie od razu, poza terminami i limitem max_runs; wynik jest doręczany zawsze",
+      properties: { id: TASK_ID },
       required: ["id"],
+      pool: POOL,
       run: runTask,
+    },
+    tick: {
+      description: "termin zadania zgłaszany przez zegar harmonogramu; poza terminem niczego nie uruchamia (do uruchomienia ręcznego służy run)",
+      properties: { id: TASK_ID },
+      required: ["id"],
+      pool: POOL,
+      run: tickTask,
     },
   },
 });
