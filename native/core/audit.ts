@@ -20,6 +20,7 @@ interface AuditVerdict {
   brokenAt: number | null;
 }
 
+/** Skrót wiersza dziennika: SHA-256 z poprzedniego skrótu i treści wiersza bez pola `hash`. */
 function digest(previous: string, body: string): string {
   return createHash("sha256").update(previous + "\n" + body, "utf8").digest("hex");
 }
@@ -103,5 +104,5 @@ class AuditLog {
   }
 }
 
-export { AUDIT_FILE, AuditLog, verifyAudit };
+export { AUDIT_FILE, GENESIS as AUDIT_GENESIS, digest as auditDigest, AuditLog, verifyAudit };
 export type { AuditVerdict };

@@ -69,7 +69,8 @@ describe("wykonawca w tle", () => {
   test("interfejs publiczny nie zawiera oczekiwania na zadanie", () => {
     const names = Object.getOwnPropertyNames(Executor.prototype);
     expect(names.filter((name) => /wait|await|join|sync|block|poll/i.test(name))).toEqual([]);
-    expect(names.sort()).toEqual(["attach", "auditPath", "configure", "constructor", "metrics", "metricsPath", "prioritize", "shutdown", "stop", "submit", "tools", "work", "works"]);
+    const expected = ["attach", "auditPath", "cancelDeferred", "configure", "constructor", "deferred", "forget", "metrics", "metricsPath", "operatorMessage", "prioritize", "services", "shutdown", "stop", "stopService", "submit", "tools", "work", "works"];
+    expect(names.sort()).toEqual(expected);
   });
 
   test("limit domyślny 1000 znaków, pełny wynik w katalogu sesji, ścieżka i liczba pominiętych", async () => {
@@ -299,7 +300,7 @@ describe("procesy potomne, strażnica i dzienniki", () => {
     const file = join(h.sessionDir, "config.txt");
     writeFileSync(file, "API_TOKEN=abcdefghijklmnopqrstuvwxyz0123\nport=8080\n");
     const read = await h.channel.result(h.executor.submit("TestSampleRead", { file_path: file }).id);
-    expect(read.text).toBe("API_TOKEN=[MASKED: credential value]\nport=8080\n");
+    expect(read.text).toBe("API_TOKEN=[ZAMASKOWANO: wartość poświadczenia]\nport=8080\n");
     expect(readFileSync(read.resultPath, "utf8")).not.toContain("abcdefghijklmnop");
     const unmasked = harness({ env: { DANACO_TOOLS_CORE_MASK_RESULTS: "0" } });
     const raw = await unmasked.channel.result(unmasked.executor.submit("TestSampleRead", { file_path: file }).id);
@@ -345,6 +346,8 @@ describe("procesy potomne, strażnica i dzienniki", () => {
     expect(readFileSync(executor.auditPath, "utf8")).toContain("delivery_failed");
     expect(executor.tools().map((tool) => tool.name)).toEqual(["TestSample", "TestSampleControl", "TestSampleRead"]);
     expect(executor.tools()[0]?.input_schema.properties["max_chars"]?.description).toContain("Domyślnie 1000");
+    await executor.shutdown();
+    rmSync(sessionDir, { recursive: true, force: true });
   });
 
   test("stan zadań jest trwały: numeracja trwa, a zadania martwego procesu są zgłaszane jako utracone", async () => {

@@ -45,12 +45,23 @@ interface ToolAnnotations {
 /** Która część wyniku zostaje w kontekście po ucięciu. */
 type KeepMode = "head" | "tail" | "both";
 
+/** Doręczanie zdarzeń zadania: wszystkie, wyłącznie wynik błędny albo żadne; plik wyniku powstaje zawsze. */
+type DeliveryMode = "all" | "error" | "none";
+
+/** Rola wywołania nadawana wyłącznie przez kod Code CLI w `Executor.submit`; wejście narzędzia jej nie niesie. */
+type CallRole = "operator";
+
 interface ToolResult {
   text: string;
   data?: unknown;
   isError?: boolean;
   view?: unknown;
   keep?: KeepMode;
+  /** `true` pomija zdarzenie `result` tego wywołania; wynik pozostaje w pliku sesji i w rekordzie zadania. */
+  silent?: boolean;
+  /** Kod wyjścia i sygnał do rekordu zadania; domyślnie z ostatniego procesu zadania. */
+  exitCode?: number | null;
+  signal?: string | null;
 }
 
 interface PermissionRequest {
@@ -76,6 +87,15 @@ interface SpawnRequest {
   /** Dodatkowy sygnał zatrzymania samego procesu; zadanie trwa dalej, a wynik ma `stopped: true`. */
   signal?: AbortSignal;
   onLine?: (stream: "stdout" | "stderr", line: string) => void;
+  /** Wywoływane po starcie procesu; uchwyt pozwala pisać na wejście procesu aż do jego końca. */
+  onStart?: (handle: SpawnHandle) => void;
+}
+
+/** Uchwyt działającego procesu zadania: zapis na wejście bez oczekiwania. */
+interface SpawnHandle {
+  pid: number;
+  write(text: string): boolean;
+  end(): void;
 }
 
 interface SpawnOutcome {
@@ -111,6 +131,18 @@ interface WorkRecord {
   resultPath: string;
   chars: number;
   inputHash: string;
+  /** Pola poniżej rdzeń wypełnia zawsze; są opcjonalne dla zgodności z rekordami sprzed ich dodania. */
+  exitCode?: number | null;
+  signal?: string | null;
+  /** Znacznik zlecającego z `ExecutorOptions.origin`; pusty, gdy go nie podano. */
+  origin?: string;
+  role?: CallRole | null;
+  /** Pula równoległości; pusty napis oznacza limit wspólny. */
+  pool?: string;
+  control?: boolean;
+  delivery?: DeliveryMode;
+  /** Czy zdarzenie `result` trafiło do kanału; `null` przed zakończeniem. */
+  delivered?: boolean | null;
 }
 
 interface StopOutcome {
@@ -127,7 +159,19 @@ interface WorkControl {
   stop(id: string, reason?: string): StopOutcome;
 }
 
+/** Opis reguł strażnicy do pokazania Operatorowi; bez wartości sekretów. */
+interface GuardRules {
+  roots: string[];
+  segments: string[];
+  names: string[];
+  trees: string[];
+  prefixes: string[];
+  repositorySegments: string[];
+  external: boolean;
+}
+
 interface PathGuard {
+  rules(): GuardRules;
   check(op: string, path: unknown, cwd?: string): string;
   isProtected(path: unknown, cwd?: string): boolean;
   partition(paths: Iterable<string>, cwd?: string): [string[], number];
@@ -144,6 +188,107 @@ interface SessionAccess {
   write(relative: string, text: string): string;
 }
 
+type ServiceCapture = "all" | "stderr" | "none";
+
+interface ServiceProcessRequest {
+  name: string;
+  argv: string[];
+  cwd?: string;
+  env?: EnvSource;
+  /** Strumienie zapisywane do plików sesji; domyślnie `stderr`. */
+  capture?: ServiceCapture;
+  /** Zatrzymanie po tylu ms bez wejścia i wyjścia; domyślnie bez limitu. */
+  idleMs?: number;
+}
+
+type ServiceProcessState = "running" | "exited" | "stopped" | "failed" | "lost";
+
+interface ServiceProcessRecord {
+  name: string;
+  program: string;
+  pid: number;
+  host: number;
+  state: ServiceProcessState;
+  startedAt: number;
+  endedAt: number | null;
+  exitCode: number | null;
+  signal: string | null;
+  tool: string;
+  work: string;
+  stdoutPath: string;
+  stderrPath: string;
+  reason: string;
+  /** Znacznik startu procesu z systemu; chroni przed sygnałem do obcego procesu o tym samym PID. */
+  stamp: string;
+}
+
+interface ServiceListener {
+  data?(stream: "stdout" | "stderr", chunk: Uint8Array): void;
+  line?(stream: "stdout" | "stderr", line: string): void;
+  exit?(record: ServiceProcessRecord): void;
+}
+
+/** Uchwyt procesu usługowego; żadna metoda nie czeka na proces. */
+interface ServiceProcess {
+  readonly name: string;
+  readonly pid: number;
+  info(): ServiceProcessRecord;
+  write(data: string | Uint8Array): boolean;
+  closeInput(): void;
+  /** Zwraca funkcję wyrejestrowania odbiorcy. */
+  subscribe(listener: ServiceListener): () => void;
+  stop(reason?: string): void;
+}
+
+/** Procesy usługowe sesji: żyją dłużej niż zadanie, kończą się najpóźniej z sesją. */
+interface ServiceProcesses {
+  start(request: ServiceProcessRequest): ServiceProcess;
+  get(name: string): ServiceProcess | undefined;
+  list(): ServiceProcessRecord[];
+  stop(name: string, reason?: string): boolean;
+}
+
+interface DeferredRequest {
+  name: string;
+  delayMs: number;
+  /** Okres powtórzeń w ms; bez niego zadanie jest jednorazowe. */
+  everyMs?: number;
+  runs?: number;
+  tool: string;
+  input: Record<string, unknown>;
+  delivery?: DeliveryMode;
+}
+
+interface DeferredRecord {
+  name: string;
+  tool: string;
+  input: Record<string, unknown>;
+  dueAt: number;
+  everyMs: number | null;
+  runsLeft: number | null;
+  delivery: DeliveryMode;
+  host: number;
+  setBy: string;
+  work: string;
+  fired: number;
+  lastWork: string | null;
+  lastError: string | null;
+}
+
+/** Zadania odroczone i okresowe na zegarze rdzenia; uruchomienie jest zwykłym wywołaniem narzędzia w tle. */
+interface DeferredControl {
+  set(request: DeferredRequest): DeferredRecord;
+  cancel(name: string): boolean;
+  get(name: string): DeferredRecord | undefined;
+  list(): DeferredRecord[];
+}
+
+interface NoticeRequest {
+  text: string;
+  topic?: string;
+  data?: unknown;
+}
+
 interface ToolContext {
   env: EnvSource;
   clock: Clock;
@@ -151,9 +296,16 @@ interface ToolContext {
   cwd: string;
   settings: CoreSettings;
   session: SessionAccess;
-  call: { id: string; tool: string; command: string | null };
+  call: { id: string; tool: string; command: string | null; role: CallRole | null };
   guard: PathGuard;
   work: WorkControl;
+  processes: ServiceProcesses;
+  deferred: DeferredControl;
+  /** Zmienia doręczanie zdarzeń tego wywołania; nie tworzy drogi oczekiwania. */
+  delivery(mode: DeliveryMode): void;
+  timer(change: { thresholdMs?: number; intervalMs?: number }): void;
+  /** Wysyła zdarzenie `notice` powiązane z wywołaniem. */
+  notify(notice: NoticeRequest): void;
   emit(note: string): void;
   permission(request: PermissionRequest): Promise<PermissionDecision>;
   audit(event: Record<string, unknown>): void;
@@ -181,6 +333,10 @@ interface CommandInfo {
   description: string;
   schema: JsonSchemaObject;
   sideEffects: SideEffects;
+  /** Znaczniki polecenia mają pierwszeństwo przed znacznikami narzędzia. */
+  control?: boolean;
+  pool?: string;
+  operator?: boolean;
 }
 
 interface CommandsInfo {
@@ -203,6 +359,10 @@ interface ToolDefinition<I extends Record<string, unknown> = Record<string, unkn
   masking?: boolean;
   /** Narzędzie sterujące: pomija kolejkę i limit równoległości, nadal działa w tle. */
   control?: boolean;
+  /** Pula równoległości zadań długich; zadania puli nie zajmują limitu wspólnego. */
+  pool?: string;
+  /** Wymaga roli Operatora nadanej przez Code CLI. */
+  operator?: boolean;
   run(input: I, context: ToolContext): Promise<ToolResult>;
 }
 
@@ -320,6 +480,9 @@ interface CommandSpec {
   properties?: Record<string, JsonSchemaProperty>;
   required?: string[];
   sideEffects?: SideEffects;
+  control?: boolean;
+  pool?: string;
+  operator?: boolean;
   run(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult>;
 }
 
@@ -338,6 +501,8 @@ interface CommandToolSpec {
   keep?: KeepMode;
   masking?: boolean;
   control?: boolean;
+  pool?: string;
+  operator?: boolean;
 }
 
 function sameSchema(left: JsonSchemaProperty, right: JsonSchemaProperty): boolean {
@@ -369,7 +534,7 @@ function commandEntries(spec: CommandToolSpec, parameter: string, names: string[
   for (const name of names) {
     const command = spec.commands[name];
     if (command === undefined) continue;
-    entries[name] = {
+    const info: CommandInfo = {
       description: command.description,
       sideEffects: command.sideEffects ?? spec.sideEffects,
       schema: {
@@ -379,6 +544,8 @@ function commandEntries(spec: CommandToolSpec, parameter: string, names: string[
         additionalProperties: false,
       },
     };
+    for (const key of ["control", "pool", "operator"] as const) if (command[key] !== undefined) Object.assign(info, { [key]: command[key] });
+    entries[name] = info;
   }
   return entries;
 }
@@ -402,13 +569,29 @@ function defineCommandTool(spec: CommandToolSpec): ToolDefinition {
       return command.run(input, context);
     },
   };
-  for (const key of ["title", "annotations", "limitParameter", "keep", "masking", "control"] as const)
+  for (const key of ["title", "annotations", "limitParameter", "keep", "masking", "control", "pool", "operator"] as const)
     if (spec[key] !== undefined) Object.assign(tool, { [key]: spec[key] });
   return tool;
 }
 
 function defineTool<I extends Record<string, unknown>>(tool: ToolDefinition<I>): ToolDefinition {
   return tool as unknown as ToolDefinition;
+}
+
+/** Czy wywołanie ma rolę Operatora nadaną przez Code CLI. */
+function hasOperatorRole(context: Pick<ToolContext, "call">): boolean {
+  return context.call.role === "operator";
+}
+
+/** Zgłasza `ERR operator_required`, gdy wywołanie nie ma roli Operatora. */
+function requireOperator(context: Pick<ToolContext, "call">, hint = ""): void {
+  if (hasOperatorRole(context)) return;
+  throw operatorRequired(context.call.tool, context.call.command, hint);
+}
+
+function operatorRequired(tool: string, command: string | null, hint = ""): ToolError {
+  const subject = command === null ? "Narzędzie " + tool : "Polecenie " + command;
+  return new ToolError("operator_required", subject + " wymaga roli Operatora.", hint);
 }
 
 /** Nazwa polecenia wybranego w wejściu albo `null` dla narzędzia bez poleceń. */
@@ -418,7 +601,7 @@ function selectedCommand(tool: ToolDefinition, input: Record<string, unknown>): 
   return typeof chosen === "string" ? chosen : tool.commands.fallback;
 }
 
-export { ToolError, ContextualService, contextual, errorText, validateInput, issuesText, defineTool, defineCommandTool, selectedCommand };
+export { ToolError, ContextualService, contextual, errorText, validateInput, issuesText, defineTool, defineCommandTool, selectedCommand, hasOperatorRole, requireOperator, operatorRequired };
 export type {
   JsonSchemaType,
   JsonSchemaProperty,
@@ -426,7 +609,22 @@ export type {
   SideEffects,
   ToolAnnotations,
   KeepMode,
+  DeliveryMode,
+  CallRole,
   ToolResult,
+  SpawnHandle,
+  GuardRules,
+  ServiceCapture,
+  ServiceProcessRequest,
+  ServiceProcessState,
+  ServiceProcessRecord,
+  ServiceListener,
+  ServiceProcess,
+  ServiceProcesses,
+  DeferredRequest,
+  DeferredRecord,
+  DeferredControl,
+  NoticeRequest,
   PermissionRequest,
   PermissionDecision,
   SpawnRequest,

@@ -23,6 +23,16 @@ interface CoreSettings {
   maskMinResultValue: number;
   pathHashLength: number;
   protectedPaths: string;
+  /** Limit równoległości puli bez własnego wpisu w `pools`. */
+  poolLimit: number;
+  pools: Record<string, number>;
+  /** Przydział narzędzia albo polecenia (`NARZĘDZIE` lub `NARZĘDZIE_POLECENIE`) do puli. */
+  toolPools: Record<string, string>;
+  /** Zadania utracone obcego zlecającego: `mark` doręcza zdarzenie oznaczone, `skip` nie doręcza. */
+  lostForeign: "mark" | "skip";
+  serviceMax: number;
+  deferredMax: number;
+  deferredMinIntervalMs: number;
 }
 
 const DEFAULTS: CoreSettings = {
@@ -40,6 +50,13 @@ const DEFAULTS: CoreSettings = {
   maskMinResultValue: 16,
   pathHashLength: 12,
   protectedPaths: "",
+  poolLimit: 16,
+  pools: {},
+  toolPools: {},
+  lostForeign: "mark",
+  serviceMax: 16,
+  deferredMax: 64,
+  deferredMinIntervalMs: 1_000,
 };
 
 function integer(env: EnvSource, name: string, fallback: number, minimum = 0): number {
@@ -66,6 +83,19 @@ function perTool(env: EnvSource, name: string, minimum: number): Record<string, 
   return found;
 }
 
+const POOL_NAME = /^[a-z][a-z0-9_]*$/;
+
+/** Przydziały do pul ze zmiennych `WORK_POOL_TOOL_<NARZĘDZIE>`; wartość jest nazwą puli. */
+function poolAssignments(env: EnvSource): Record<string, string> {
+  const head = PREFIX + "WORK_POOL_TOOL_";
+  const found: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    const pool = (value ?? "").trim().toLowerCase();
+    if (key.startsWith(head) && POOL_NAME.test(pool)) found[key.slice(head.length).toUpperCase()] = pool;
+  }
+  return found;
+}
+
 function readSettings(env: EnvSource): CoreSettings {
   return {
     resultLimit: integer(env, "RESULT_LIMIT", DEFAULTS.resultLimit),
@@ -82,6 +112,13 @@ function readSettings(env: EnvSource): CoreSettings {
     maskMinResultValue: integer(env, "MASK_MIN_RESULT_VALUE", DEFAULTS.maskMinResultValue),
     pathHashLength: integer(env, "PATH_HASH_LEN", DEFAULTS.pathHashLength, 4),
     protectedPaths: env["DANACO_TOOLS_FILES_PATHS_PROTECTED"] ?? "",
+    poolLimit: integer(env, "WORK_POOL_LIMIT", DEFAULTS.poolLimit, 1),
+    pools: perTool(env, "WORK_POOL_LIMIT", 1),
+    toolPools: poolAssignments(env),
+    lostForeign: (env[PREFIX + "WORK_LOST_FOREIGN"] ?? "").trim().toLowerCase() === "skip" ? "skip" : "mark",
+    serviceMax: integer(env, "SERVICE_MAX", DEFAULTS.serviceMax, 1),
+    deferredMax: integer(env, "DEFERRED_MAX", DEFAULTS.deferredMax, 1),
+    deferredMinIntervalMs: integer(env, "DEFERRED_MIN_INTERVAL_MS", DEFAULTS.deferredMinIntervalMs, 1),
   };
 }
 
@@ -89,5 +126,5 @@ function toolSetting(map: Record<string, number>, tool: string, fallback: number
   return map[tool.toUpperCase()] ?? fallback;
 }
 
-export { DEFAULTS, readSettings, toolSetting };
+export { DEFAULTS, POOL_NAME, readSettings, toolSetting };
 export type { CoreSettings, EnvSource };

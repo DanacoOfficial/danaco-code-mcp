@@ -12,6 +12,7 @@ const FAMILIES: readonly string[] = ["Search", "Task", "Agent", "Vm", "Programs"
 
 /** Zamknięta lista nazw bez rodziny. */
 const BARE: readonly string[] = [
+  "PromptAssist",
   "Read",
   "Write",
   "Edit",
@@ -27,6 +28,7 @@ const BARE: readonly string[] = [
   "Lsp",
   "Delete",
   "Undo",
+  "PromptQuery",
 ];
 
 const PROGRAMS: readonly string[] = ["core", "safety", "files", "terminal", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git", "verify"];
@@ -48,6 +50,12 @@ const PARAMETER_EXCEPTIONS: readonly string[] = [
   "-i",
   "-n",
 ];
+
+/**
+ * Programy nadane przez Operatora, budowane na osobnych gałęziach; kontrola nazw je dopuszcza,
+ * a lista `PROGRAMS` obejmuje je po scaleniu gałęzi programu.
+ */
+const ANNOUNCED_PROGRAMS: readonly string[] = ["prompt-query", "prompt-assist"];
 
 const PARAMETER_PATTERN = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 const FORBIDDEN_PARAMETER = /(?:^|_)(?:jobs?|shell)(?:_|$)/;
@@ -87,7 +95,7 @@ function nameProblems(name: string): string[] {
 }
 
 function programProblems(program: string): string[] {
-  return PROGRAMS.includes(program) ? [] : ["program " + program + ": nazwa spoza listy programów (" + PROGRAMS.join(", ") + ")"];
+  return PROGRAMS.includes(program) || ANNOUNCED_PROGRAMS.includes(program) ? [] : ["program " + program + ": nazwa spoza listy programów (" + PROGRAMS.join(", ") + ")"];
 }
 
 function textProblems(subject: string, text: string | undefined): string[] {
@@ -140,4 +148,4 @@ function requireNames(byProgram: Record<string, readonly ToolDefinition[]>): voi
   if (found.length > 0) throw new NamingError(found);
 }
 
-export { FAMILIES, BARE, PROGRAMS, FORBIDDEN_WORDS, PARAMETER_EXCEPTIONS, NamingError, family, nameProblems, programProblems, toolProblems, checkNames, requireNames };
+export { FAMILIES, BARE, PROGRAMS, ANNOUNCED_PROGRAMS, FORBIDDEN_WORDS, PARAMETER_EXCEPTIONS, NamingError, family, nameProblems, programProblems, toolProblems, checkNames, requireNames };

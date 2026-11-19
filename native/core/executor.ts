@@ -6,10 +6,28 @@ import { createHash } from "node:crypto";
 import { AuditLog } from "./audit.ts";
 import { defer, systemClock } from "./clock.ts";
 import type { Clock } from "./clock.ts";
-import { ContextualService, ToolError, errorText } from "./contract.ts";
-import type { PermissionDecision, PermissionRequest, StopOutcome, ToolContext, ToolDefinition, ToolResult, WorkControl, WorkRecord, WorkState } from "./contract.ts";
+import { ContextualService, ToolError, errorText, operatorRequired } from "./contract.ts";
+import type {
+  CallRole,
+  DeferredRecord,
+  DeliveryMode,
+  NoticeRequest,
+  PermissionDecision,
+  PermissionRequest,
+  ServiceProcessRecord,
+  SpawnOutcome,
+  SpawnRequest,
+  StopOutcome,
+  ToolContext,
+  ToolDefinition,
+  ToolResult,
+  WorkControl,
+  WorkRecord,
+  WorkState,
+} from "./contract.ts";
+import { DeferredManager } from "./deferred.ts";
 import { statusText, timerText } from "./delivery.ts";
-import type { DeliveryChannel, DeliveryEvent, Receipt, ResultEvent } from "./delivery.ts";
+import type { DeliveryChannel, DeliveryEvent, NoticeEvent, OperatorMessage, Receipt, ResultEvent } from "./delivery.ts";
 import { Guard } from "./guard.ts";
 import type { SecretsGuard } from "./guard.ts";
 import { mask, maskResult, maskValue } from "./mask.ts";
@@ -19,10 +37,12 @@ import { runProcess } from "./process.ts";
 import { validateCall } from "./registry.ts";
 import type { ToolRegistry, WireTool } from "./registry.ts";
 import { RESULTS_DIRECTORY, resolveLimit, shapeResult } from "./result.ts";
+import { ServiceManager } from "./service.ts";
 import { SessionStore } from "./session.ts";
 import { readSettings, toolSetting } from "./settings.ts";
 import type { CoreSettings, EnvSource } from "./settings.ts";
 import { WorkRegistry, isFinished } from "./work.ts";
+import type { StoredWork } from "./work.ts";
 
 interface ExecutorOptions {
   registry: ToolRegistry;
@@ -34,15 +54,29 @@ interface ExecutorOptions {
   /** Wąskie interfejsy innych programów udostępniane narzędziom przez `context.service`. */
   services?: Record<string, unknown>;
   secrets?: SecretsGuard | null;
+  /** Znacznik zlecającego (instancji Code CLI); rozstrzyga, czyje zadania utracone są własne. */
+  origin?: string;
+  /** Przydział do pul równoległości: klucz `Narzędzie` albo `Narzędzie.polecenie`, wartość to nazwa puli. */
+  pools?: Record<string, string>;
+  /** Wywołania sterujące wskazane przez integratora: `Narzędzie` albo `Narzędzie.polecenie`. */
+  control?: readonly string[];
+}
+
+/** Opcje wywołania podawane wyłącznie przez kod Code CLI; wejście narzędzia ich nie niesie. */
+interface SubmitOptions {
+  role?: CallRole;
+  delivery?: DeliveryMode;
 }
 
 /** Limity i progi zmieniane przez Operatora w trakcie sesji. */
-type OperatorLimits = Partial<Pick<CoreSettings, "parallel" | "parallelPerTool" | "priorities" | "queueMax" | "timerThresholdMs" | "timerIntervalMs" | "resultLimit" | "resultLimitMax">>;
+type OperatorLimits = Partial<
+  Pick<CoreSettings, "parallel" | "parallelPerTool" | "priorities" | "queueMax" | "timerThresholdMs" | "timerIntervalMs" | "resultLimit" | "resultLimitMax" | "poolLimit" | "pools" | "toolPools" | "serviceMax" | "deferredMax">
+>;
 
 type FinalState = Exclude<WorkState, "queued" | "running">;
 
 interface Entry {
-  record: WorkRecord;
+  record: StoredWork;
   tool: ToolDefinition;
   input: Record<string, unknown>;
   limit: number;
@@ -50,12 +84,24 @@ interface Entry {
   acceptedAt: number;
   startedAt: number;
   spawned: number;
+  notices: number;
   settled: boolean;
+  /** Próg i okres timera nadane temu zadaniu; `null` oznacza bieżące ustawienie Operatora. */
+  thresholdMs: number | null;
+  intervalMs: number | null;
   cancelTimer: () => void;
+}
+
+interface Traits {
+  control: boolean;
+  pool: string;
+  operator: boolean;
 }
 
 const NOTE_LIMIT = 200;
 const NO_TIMER = (): void => undefined;
+const DELIVERY_MODES: readonly DeliveryMode[] = ["all", "error", "none"];
+const OPERATOR_SENDER = "Operator";
 
 function inputDigest(input: unknown): string {
   return createHash("sha256").update(JSON.stringify(input) ?? "", "utf8").digest("hex").slice(0, 16);
@@ -75,6 +121,23 @@ function killGroups(pids: number[]): void {
   }
 }
 
+function requireMode(mode: DeliveryMode): DeliveryMode {
+  if (!DELIVERY_MODES.includes(mode)) throw new ToolError("invalid_argument", "delivery: dozwolone: " + DELIVERY_MODES.join(", "));
+  return mode;
+}
+
+/** Klucze wyszukiwania ustawień wywołania: najpierw polecenie, potem całe narzędzie. */
+function callKeys(tool: string, command: string | null, separator: string): string[] {
+  return command === null ? [tool] : [tool + separator + command, tool];
+}
+
+function lostText(record: StoredWork, own: boolean): string {
+  const head = "ERR lost: zadanie " + record.id + " (" + record.tool + ") utracone po zakończeniu procesu, który je prowadził";
+  if (own) return head + ".";
+  const who = record.origin === "" ? "zlecający nieustalony" : "zlecający " + record.origin;
+  return head + " (PID " + record.host + "); zadanie obce, nie zlecił go odbiorca tego zdarzenia: " + who + ".";
+}
+
 /**
  * Wykonawca w tle: jedyna droga wywołania narzędzia. `submit` zwraca potwierdzenie natychmiast,
  * praca biegnie w tle, a wynik trafia do agenta zdarzeniem kanału doręczeń. Interfejs nie zawiera
@@ -83,12 +146,15 @@ function killGroups(pids: number[]): void {
 class Executor {
   readonly settings: CoreSettings;
   readonly session: SessionStore;
+  readonly origin: string;
   readonly #options: ExecutorOptions;
   readonly #clock: Clock;
   readonly #cwd: string;
   readonly #audit: AuditLog;
   readonly #metrics: MetricsLog;
   readonly #works: WorkRegistry;
+  readonly #services: ServiceManager;
+  readonly #deferred: DeferredManager;
   readonly #running = new Map<string, Entry>();
   readonly #queue: Entry[] = [];
   readonly #pending: DeliveryEvent[] = [];
@@ -100,28 +166,42 @@ class Executor {
     this.#clock = options.clock ?? systemClock;
     this.#cwd = options.cwd ?? process.cwd();
     this.settings = readSettings(options.env);
+    this.origin = (options.origin ?? options.env["DANACO_TOOLS_CORE_ORIGIN"] ?? "").trim();
     this.session = new SessionStore(options.env);
     this.session.area(RESULTS_DIRECTORY);
     this.#audit = new AuditLog(this.session, this.#clock, this.settings);
     this.#metrics = new MetricsLog(this.session);
     this.#works = new WorkRegistry(this.session, this.#clock);
     this.#channel = options.channel ?? null;
+    const audit = (event: Record<string, unknown>): void => this.#audit.append(event);
+    this.#services = new ServiceManager({ store: this.session, clock: this.#clock, env: options.env, cwd: this.#cwd, graceMs: this.settings.stopGraceMs, max: () => this.settings.serviceMax, audit });
+    this.#deferred = new DeferredManager({
+      store: this.session,
+      clock: this.#clock,
+      limits: () => ({ max: this.settings.deferredMax, minIntervalMs: this.settings.deferredMinIntervalMs }),
+      audit,
+      check: (tool, input) => this.#checkCall(tool, input, {}),
+      submit: (tool, input, delivery) => this.submit(tool, input, { delivery }),
+    });
     for (const lost of this.#works.recoverLost()) this.#reportLost(lost);
+    this.#services.recover();
+    this.#deferred.recover();
   }
 
-  /** Przyjmuje wywołanie i wraca natychmiast; wynik nadejdzie zdarzeniem `result` o tym samym `id`. */
-  submit(name: string, input: unknown): Receipt {
-    const tool = this.#options.registry.get(name);
+  /**
+   * Przyjmuje wywołanie i wraca natychmiast; wynik nadejdzie zdarzeniem `result` o tym samym `id`.
+   * Opcje (rola Operatora, doręczanie) podaje wyłącznie kod Code CLI.
+   */
+  submit(name: string, input: unknown, options: SubmitOptions = {}): Receipt {
     try {
-      if (tool === undefined) throw new ToolError("unknown_tool", "Narzędzie " + name + " nie jest zarejestrowane.");
-      const call = validateCall(tool, input, this.settings.resultLimit);
-      const immediate = tool.control === true || this.#hasCapacity(tool);
+      const { tool, command, traits } = this.#checkCall(name, input, options);
+      const immediate = traits.control || this.#hasCapacity(tool.name, traits.pool);
       if (!immediate && this.#queue.length >= this.settings.queueMax) throw new ToolError("queue_full", "Kolejka zadań w tle jest pełna (" + this.settings.queueMax + ").");
-      const entry = this.#accept(tool, call.command, call.input);
+      const entry = this.#accept(tool, command, input as Record<string, unknown>, traits, options);
       if (immediate) this.#launch(entry);
       else this.#queue.push(entry);
       const position = immediate ? "" : " (kolejka: " + this.#queue.length + ")";
-      return { accepted: true, id: entry.record.id, tool: name, command: call.command, state: entry.record.state as "queued" | "running", text: entry.record.id + position };
+      return { accepted: true, id: entry.record.id, tool: name, command, state: entry.record.state as "queued" | "running", text: entry.record.id + position };
     } catch (failure) {
       const error = failure instanceof ToolError ? failure : new ToolError("internal", failure instanceof Error ? failure.message : String(failure));
       this.#metrics.rejected();
@@ -169,12 +249,52 @@ class Executor {
     return true;
   }
 
+  /** Wiadomość Operatora dla agenta jako zdarzenie `operator`; treść bez limitu znaków i bez maskowania. */
+  operatorMessage(message: OperatorMessage): void {
+    this.#audit.append({ event: "operator_message", id: message.id, chars: message.text.length });
+    const event: DeliveryEvent = {
+      type: "operator",
+      id: message.id,
+      tool: message.tool ?? OPERATOR_SENDER,
+      command: message.command ?? null,
+      at: this.#clock.now(),
+      text: message.text,
+      chars: message.text.length,
+      messagePath: message.messagePath ?? "",
+    };
+    if (message.data !== undefined) event.data = message.data;
+    this.#deliver(event);
+  }
+
   works(): WorkRecord[] {
     return this.#works.list();
   }
 
   work(id: string): WorkRecord | undefined {
     return this.#works.get(id);
+  }
+
+  /** Usuwa z pamięci rekord zadania zakończonego po usunięciu jego pliku stanu przez narzędzie porządkujące. */
+  forget(id: string): boolean {
+    return this.#works.forget(id);
+  }
+
+  /** Procesy usługowe sesji. */
+  services(): ServiceProcessRecord[] {
+    return this.#services.list();
+  }
+
+  stopService(name: string, reason?: string): boolean {
+    return this.#services.stop(name, reason);
+  }
+
+  /** Zadania odroczone i okresowe sesji. */
+  deferred(): DeferredRecord[] {
+    return this.#deferred.list();
+  }
+
+  cancelDeferred(name: string): boolean {
+    return this.#deferred.cancel(name);
   }
 
   metrics(): MetricsSummary {
@@ -193,16 +313,60 @@ class Executor {
     return this.#metrics.path;
   }
 
-  /** Zamknięcie przez Code CLI: zatrzymuje wszystkie zadania; obietnica spełnia się po ich rozliczeniu. */
+  /**
+   * Zamknięcie przez Code CLI: zatrzymuje odliczania, zadania i procesy usługowe; obietnica spełnia
+   * się po ich rozliczeniu.
+   */
   shutdown(reason = "zamknięcie sesji"): Promise<void> {
+    this.#deferred.close();
     for (const entry of [...this.#queue, ...this.#running.values()]) this.stop(entry.record.id, reason);
-    if (this.#running.size === 0) return Promise.resolve();
-    return new Promise((resolve) => this.#idle.push(resolve));
+    const settled = this.#running.size === 0 ? Promise.resolve() : new Promise<void>((resolve) => this.#idle.push(resolve));
+    return settled.then(() => this.#services.shutdown(reason));
   }
 
-  #accept(tool: ToolDefinition, command: string | null, input: Record<string, unknown>): Entry {
+  /** Sprawdza wywołanie bez jego przyjęcia: narzędzie, schemat, rola; zwraca cechy wywołania. */
+  #checkCall(name: string, input: unknown, options: SubmitOptions): { tool: ToolDefinition; command: string | null; traits: Traits } {
+    const tool = this.#options.registry.get(name);
+    if (tool === undefined) throw new ToolError("unknown_tool", "Narzędzie " + name + " nie jest zarejestrowane.");
+    const call = validateCall(tool, input, this.settings.resultLimit);
+    if (options.delivery !== undefined) requireMode(options.delivery);
+    const traits = this.#traits(tool, call.command);
+    if (traits.operator && options.role !== "operator") throw operatorRequired(tool.name, call.command);
+    return { tool, command: call.command, traits };
+  }
+
+  #traits(tool: ToolDefinition, command: string | null): Traits {
+    const info = command === null ? undefined : tool.commands?.entries[command];
+    const listed = callKeys(tool.name, command, ".").some((key) => this.#options.control?.includes(key) === true);
+    return {
+      control: listed || (info?.control ?? tool.control ?? false),
+      pool: this.#poolOf(tool, command, info?.pool),
+      operator: info?.operator ?? tool.operator ?? false,
+    };
+  }
+
+  /** Pula wywołania: ustawienie Operatora, przydział integratora, znacznik polecenia, znacznik narzędzia. */
+  #poolOf(tool: ToolDefinition, command: string | null, commandPool: string | undefined): string {
+    for (const key of callKeys(tool.name, command, "_")) {
+      const assigned = this.settings.toolPools[key.toUpperCase()];
+      if (assigned !== undefined) return assigned;
+    }
+    for (const key of callKeys(tool.name, command, ".")) {
+      const assigned = this.#options.pools?.[key];
+      if (assigned !== undefined) return assigned;
+    }
+    return commandPool ?? tool.pool ?? "";
+  }
+
+  #accept(tool: ToolDefinition, command: string | null, input: Record<string, unknown>, traits: Traits, options: SubmitOptions): Entry {
     const priority = toolSetting(this.settings.priorities, tool.name, 0);
-    const record = this.#works.create(tool.name, command, priority, inputDigest(input));
+    const record = this.#works.create(tool.name, command, priority, inputDigest(input), {
+      origin: this.origin,
+      role: options.role ?? null,
+      pool: traits.pool,
+      control: traits.control,
+      delivery: options.delivery ?? "all",
+    });
     const entry: Entry = {
       record,
       tool,
@@ -212,19 +376,24 @@ class Executor {
       acceptedAt: this.#clock.monotonicNow(),
       startedAt: 0,
       spawned: 0,
+      notices: 0,
       settled: false,
+      thresholdMs: null,
+      intervalMs: null,
       cancelTimer: NO_TIMER,
     };
     entry.cancelTimer = this.#clock.setTimeout(() => this.#onThreshold(entry), this.settings.timerThresholdMs, { unref: true });
-    this.#audit.append({ event: "accept", work: record.id, tool: tool.name, command, input: record.inputHash });
+    this.#audit.append({ event: "accept", work: record.id, tool: tool.name, command, input: record.inputHash, ...(record.role === null ? {} : { role: record.role }) });
     return entry;
   }
 
-  #hasCapacity(tool: ToolDefinition): boolean {
-    const counted = [...this.#running.values()].filter((entry) => entry.tool.control !== true);
-    if (counted.length >= this.settings.parallel) return false;
-    const perTool = toolSetting(this.settings.parallelPerTool, tool.name, Number.POSITIVE_INFINITY);
-    return counted.filter((entry) => entry.tool.name === tool.name).length < perTool;
+  /** Wolne miejsce w puli wywołania (pusta nazwa to limit wspólny) i w limicie narzędzia. */
+  #hasCapacity(toolName: string, pool: string): boolean {
+    const counted = [...this.#running.values()].filter((entry) => !entry.record.control);
+    const limit = pool === "" ? this.settings.parallel : toolSetting(this.settings.pools, pool, this.settings.poolLimit);
+    if (counted.filter((entry) => entry.record.pool === pool).length >= limit) return false;
+    const perTool = toolSetting(this.settings.parallelPerTool, toolName, Number.POSITIVE_INFINITY);
+    return counted.filter((entry) => entry.tool.name === toolName).length < perTool;
   }
 
   #launch(entry: Entry): void {
@@ -254,7 +423,7 @@ class Executor {
   #pump(): void {
     const ordered = [...this.#queue].sort((left, right) => right.record.priority - left.record.priority || left.acceptedAt - right.acceptedAt);
     for (const entry of ordered) {
-      if (!this.#hasCapacity(entry.tool)) continue;
+      if (!this.#hasCapacity(entry.tool.name, entry.record.pool)) continue;
       this.#queue.splice(this.#queue.indexOf(entry), 1);
       this.#launch(entry);
     }
@@ -266,21 +435,25 @@ class Executor {
     entry.settled = true;
     entry.cancelTimer();
     this.#running.delete(entry.record.id);
+    const { record } = entry;
+    if (result.exitCode !== undefined) record.exitCode = result.exitCode;
+    if (result.signal !== undefined) record.signal = result.signal;
     const now = this.#clock.monotonicNow();
     const event = this.#resultEvent(entry, result, state, now - entry.acceptedAt);
-    Object.assign(entry.record, { state, endedAt: this.#clock.now(), resultPath: event.resultPath, chars: event.chars });
-    this.#works.save(entry.record);
+    const delivered = result.silent !== true && (record.delivery === "all" || (record.delivery === "error" && state !== "done"));
+    Object.assign(record, { state, endedAt: this.#clock.now(), resultPath: event.resultPath, chars: event.chars, delivered });
+    this.#works.save(record);
     const runMs = entry.startedAt === 0 ? 0 : now - entry.startedAt;
     const metric = { id: event.id, tool: event.tool, command: event.command, state, at: event.at, queuedMs: event.durationMs - runMs, runMs, totalMs: event.durationMs };
-    this.#metrics.record({ ...metric, chars: event.chars, delivered: event.text.length, omitted: event.omitted });
-    this.#audit.append({ event: "finish", work: event.id, tool: event.tool, state, ms: Math.round(event.durationMs), chars: event.chars, omitted: event.omitted });
-    this.#deliver(event);
+    this.#metrics.record({ ...metric, chars: event.chars, delivered: delivered ? event.text.length : 0, omitted: event.omitted });
+    this.#audit.append({ event: "finish", work: event.id, tool: event.tool, state, ms: Math.round(event.durationMs), chars: event.chars, omitted: event.omitted, ...(delivered ? {} : { silent: true }) });
+    if (delivered) this.#deliver(event);
     this.#pump();
   }
 
   #resultEvent(entry: Entry, result: ToolResult, state: FinalState, durationMs: number): ResultEvent {
     const { record, tool } = entry;
-    const masking = this.settings.maskResults && tool.masking !== false;
+    const masking = this.#masking(tool);
     const full = masking ? maskResult(result.text, this.settings)[0] : result.text;
     const relative = RESULTS_DIRECTORY + "/" + record.id + ".txt";
     let resultPath = "";
@@ -306,12 +479,18 @@ class Executor {
       durationMs,
     };
     if (result.data !== undefined) event.data = masking ? maskValue(result.data, [], this.settings) : result.data;
+    if (record.exitCode !== null || record.signal !== null) Object.assign(event, { exitCode: record.exitCode, signal: record.signal });
     return event;
+  }
+
+  #masking(tool: ToolDefinition): boolean {
+    return this.settings.maskResults && tool.masking !== false;
   }
 
   #context(entry: Entry): ToolContext {
     const { record, tool } = entry;
-    const audit = (event: Record<string, unknown>): void => this.#audit.append({ ...event, tool: tool.name, work: record.id });
+    const by = { tool: tool.name, work: record.id };
+    const audit = (event: Record<string, unknown>): void => this.#audit.append({ ...event, ...by });
     const context: ToolContext = {
       env: this.#options.env,
       clock: this.#clock,
@@ -319,30 +498,90 @@ class Executor {
       cwd: this.#cwd,
       settings: this.settings,
       session: this.session,
-      call: { id: record.id, tool: tool.name, command: record.command },
+      call: { id: record.id, tool: tool.name, command: record.command, role: record.role },
       guard: new Guard({ env: this.#options.env, cwd: this.#cwd, settings: this.settings, tool: tool.name, audit, secrets: this.#options.secrets ?? null }),
       work: this.#control(),
-      emit: (note) => {
-        const visible = this.settings.maskResults && tool.masking !== false ? mask(note, this.settings) : note;
-        record.note = visible.slice(0, NOTE_LIMIT);
-      },
-      permission: (request) => (this.#options.permission === undefined ? Promise.resolve<PermissionDecision>({ behavior: "allow" }) : this.#options.permission(request)),
+      processes: this.#services.view(by),
+      deferred: this.#deferred.view(by),
+      delivery: (mode) => this.#setDelivery(entry, mode),
+      timer: (change) => this.#retime(entry, change),
+      notify: (notice) => this.#notice(entry, notice),
+      emit: (note) => this.#note(entry, note),
+      permission: (request) => this.#permission(request),
       audit,
-      spawn: (request) => {
-        entry.spawned += 1;
-        const onPid = (pid: number): void => {
-          record.pids.push(pid);
-          this.#works.save(record);
-        };
-        return runProcess(request, { store: this.session, clock: this.#clock, signal: entry.controller.signal, workId: record.id, env: this.#options.env, cwd: this.#cwd, graceMs: this.settings.stopGraceMs, sequence: entry.spawned, onPid });
-      },
-      service: <T>(name: string): T => {
-        const found = this.#options.services?.[name];
-        if (found === undefined) throw new ToolError("service_missing", "Interfejs " + name + " nie został podłączony.");
-        return (found instanceof ContextualService ? found.bind(context) : found) as T;
-      },
+      spawn: (request) => this.#spawn(entry, request),
+      service: <T>(name: string): T => this.#service<T>(context, name),
     };
     return context;
+  }
+
+  #note(entry: Entry, note: string): void {
+    const visible = this.#masking(entry.tool) ? mask(note, this.settings) : note;
+    entry.record.note = visible.slice(0, NOTE_LIMIT);
+  }
+
+  #permission(request: PermissionRequest): Promise<PermissionDecision> {
+    const ask = this.#options.permission;
+    return ask === undefined ? Promise.resolve<PermissionDecision>({ behavior: "allow" }) : ask(request);
+  }
+
+  #spawn(entry: Entry, request: SpawnRequest): Promise<SpawnOutcome> {
+    const { record } = entry;
+    entry.spawned += 1;
+    const onPid = (pid: number): void => {
+      record.pids.push(pid);
+      this.#works.save(record);
+    };
+    const onExit = (exitCode: number | null, signal: string | null): void => {
+      Object.assign(record, { exitCode, signal });
+    };
+    return runProcess(request, { store: this.session, clock: this.#clock, signal: entry.controller.signal, workId: record.id, env: this.#options.env, cwd: this.#cwd, graceMs: this.settings.stopGraceMs, sequence: entry.spawned, onPid, onExit });
+  }
+
+  #service<T>(context: ToolContext, name: string): T {
+    const found = this.#options.services?.[name];
+    if (found === undefined) throw new ToolError("service_missing", "Interfejs " + name + " nie został podłączony.");
+    return (found instanceof ContextualService ? found.bind(context) : found) as T;
+  }
+
+  #setDelivery(entry: Entry, mode: DeliveryMode): void {
+    entry.record.delivery = requireMode(mode);
+    if (!entry.settled) this.#works.save(entry.record);
+  }
+
+  /** Zmienia próg i okres timera jednego zadania; odliczanie biegnie od chwili przyjęcia zadania. */
+  #retime(entry: Entry, change: { thresholdMs?: number; intervalMs?: number }): void {
+    for (const value of [change.thresholdMs, change.intervalMs])
+      if (value !== undefined && !(Number.isInteger(value) && value >= 1)) throw new ToolError("invalid_argument", "timer: wymagana liczba całkowita ms, najmniej 1");
+    entry.thresholdMs = change.thresholdMs ?? entry.thresholdMs;
+    entry.intervalMs = change.intervalMs ?? entry.intervalMs;
+    if (entry.settled) return;
+    entry.cancelTimer();
+    if (entry.record.timer) {
+      entry.cancelTimer = this.#clock.setTimeout(() => this.#onInterval(entry), this.#intervalOf(entry), { unref: true });
+      return;
+    }
+    const left = Math.max(0, (entry.thresholdMs ?? this.settings.timerThresholdMs) - (this.#clock.monotonicNow() - entry.acceptedAt));
+    entry.cancelTimer = this.#clock.setTimeout(() => this.#onThreshold(entry), left, { unref: true });
+  }
+
+  /** Zdarzenie `notice` narzędzia: treść zamaskowana, ucięta do limitu wywołania; pełna trafia do pliku sesji. */
+  #notice(entry: Entry, notice: NoticeRequest): void {
+    const { record, tool } = entry;
+    const masking = this.#masking(tool);
+    const full = masking ? maskResult(notice.text, this.settings)[0] : notice.text;
+    entry.notices += 1;
+    let noticePath = "";
+    if (full.length > entry.limit) noticePath = this.session.write(RESULTS_DIRECTORY + "/" + record.id + ".notice-" + entry.notices + ".txt", full);
+    const shaped = shapeResult(full, entry.limit, noticePath);
+    const event: NoticeEvent = { type: "notice", id: record.id, tool: tool.name, command: record.command, at: this.#clock.now(), text: shaped.text, topic: notice.topic ?? "", chars: shaped.chars, omitted: shaped.omitted, noticePath };
+    if (notice.data !== undefined) event.data = masking ? maskValue(notice.data, [], this.settings) : notice.data;
+    this.#audit.append({ event: "notice", work: record.id, tool: tool.name, topic: event.topic, chars: event.chars });
+    this.#deliver(event);
+  }
+
+  #intervalOf(entry: Entry): number {
+    return entry.intervalMs ?? this.settings.timerIntervalMs;
   }
 
   #control(): WorkControl {
@@ -354,18 +593,18 @@ class Executor {
     const { record } = entry;
     record.timer = true;
     this.#works.save(record);
-    const base = { type: "timer" as const, id: record.id, tool: record.tool, command: record.command, at: this.#clock.now(), elapsedMs: this.#clock.monotonicNow() - entry.acceptedAt, intervalMs: this.settings.timerIntervalMs };
+    const base = { type: "timer" as const, id: record.id, tool: record.tool, command: record.command, at: this.#clock.now(), elapsedMs: this.#clock.monotonicNow() - entry.acceptedAt, intervalMs: this.#intervalOf(entry) };
     this.#audit.append({ event: "timer", work: record.id });
-    this.#deliver({ ...base, text: timerText(base) });
-    entry.cancelTimer = this.#clock.setTimeout(() => this.#onInterval(entry), this.settings.timerIntervalMs, { unref: true });
+    if (record.delivery !== "none") this.#deliver({ ...base, text: timerText(base) });
+    entry.cancelTimer = this.#clock.setTimeout(() => this.#onInterval(entry), this.#intervalOf(entry), { unref: true });
   }
 
   #onInterval(entry: Entry): void {
     if (entry.settled) return;
     const { record } = entry;
     const base = { type: "status" as const, id: record.id, tool: record.tool, command: record.command, at: this.#clock.now(), state: record.state, elapsedMs: this.#clock.monotonicNow() - entry.acceptedAt, note: record.note };
-    this.#deliver({ ...base, text: statusText(base) });
-    entry.cancelTimer = this.#clock.setTimeout(() => this.#onInterval(entry), this.settings.timerIntervalMs, { unref: true });
+    if (record.delivery !== "none") this.#deliver({ ...base, text: statusText(base) });
+    entry.cancelTimer = this.#clock.setTimeout(() => this.#onInterval(entry), this.#intervalOf(entry), { unref: true });
   }
 
   #deliver(event: DeliveryEvent): void {
@@ -390,13 +629,22 @@ class Executor {
     return { id, found: true, stopping: record.pids.length > 0, state: record.state };
   }
 
-  #reportLost(record: WorkRecord): void {
-    this.#audit.append({ event: "lost", work: record.id, tool: record.tool });
-    const text = "ERR lost: zadanie " + record.id + " (" + record.tool + ") utracone po zakończeniu procesu, który je prowadził.";
+  /**
+   * Zadanie utracone: własne (ten sam niepusty znacznik zlecającego) jest doręczane zwykłym zdarzeniem,
+   * obce zdarzeniem oznaczonym `foreign` albo wcale, zależnie od ustawienia `lostForeign`.
+   */
+  #reportLost(record: StoredWork): void {
+    const own = record.origin !== "" && record.origin === this.origin;
+    const reported = own || this.settings.lostForeign === "mark";
+    this.#audit.append({ event: "lost", work: record.id, tool: record.tool, ...(own ? {} : { foreign: true }), ...(reported ? {} : { silent: true }) });
+    if (!reported) return;
+    const text = lostText(record, own);
     const durationMs = (record.endedAt ?? record.acceptedAt) - record.acceptedAt;
-    this.#deliver({ type: "result", id: record.id, tool: record.tool, command: record.command, at: this.#clock.now(), text, state: "lost", isError: true, chars: text.length, omitted: 0, resultPath: "", durationMs });
+    const event: ResultEvent = { type: "result", id: record.id, tool: record.tool, command: record.command, at: this.#clock.now(), text, state: "lost", isError: true, chars: text.length, omitted: 0, resultPath: "", durationMs };
+    if (!own) event.foreign = true;
+    this.#deliver(event);
   }
 }
 
 export { Executor };
-export type { ExecutorOptions, OperatorLimits };
+export type { ExecutorOptions, SubmitOptions, OperatorLimits };
