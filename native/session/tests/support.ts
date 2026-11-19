@@ -25,7 +25,7 @@ function probe(name: string): ToolDefinition {
     inputSchema: {
       type: "object",
       properties: {
-        mode: { type: "string", description: "Tryb próby: ok, fail, big, deny, hold albo edit. Domyślnie ok." },
+        mode: { type: "string", description: "Tryb próby: ok, fail, big, deny, hold, edit albo exit. Domyślnie ok." },
         path: { type: "string", description: "Ścieżka pliku dla trybu edit. Domyślnie brak." },
       },
       required: [],
@@ -37,6 +37,7 @@ function probe(name: string): ToolDefinition {
         throw new ToolError("probe_failed", "awaria próbna");
       }
       if (input.mode === "big") return { text: "x".repeat(5000) };
+      if (input.mode === "exit") return { text: "kod wyjścia 3", exitCode: 3 };
       if (input.mode === "deny") return { text: context.guard.check("read", "/etc/shadow") };
       if (input.mode === "hold") {
         context.emit("trwa próba");

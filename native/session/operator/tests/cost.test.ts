@@ -27,17 +27,22 @@ const METRICS = [
 ];
 
 let harness: OperatorHarness | null = null;
+/** Wszystkie sesje otwarte w teście; każda jest zamykana i usuwana po teście. */
+const opened: OperatorHarness[] = [];
 
 function open(env: Record<string, string> = {}, usage: readonly unknown[] | null = USAGE): OperatorHarness {
   const options = usage === null ? { env } : { env, services: { usage: { records: () => usage } } };
   harness = createOperatorHarness(options);
   writeJsonLines(harness.native("metrics.jsonl"), METRICS);
+  opened.push(harness);
   return harness;
 }
 
 afterEach(async () => {
-  await harness?.executor.shutdown();
-  harness?.cleanup();
+  for (const item of opened.splice(0)) {
+    await item.executor.shutdown();
+    item.cleanup();
+  }
   harness = null;
 });
 
@@ -161,8 +166,9 @@ test("timeline pomija najstarsze przedziały ponad limit wierszy", async () => {
 test("export zapisuje zestawienie JSON i CSV wyłącznie w katalogu sesji", async () => {
   const session = open({ DANACO_TOOLS_SESSION_COST_PRICES: PRICES });
   const json = await session.call("SessionCost", { action: "export" });
-  const jsonPath = json.text.split("\n")[0] ?? "";
+  const jsonPath = (json.data as { path: string }).path;
   expect(jsonPath.startsWith(session.native("session") + "/cost-work-")).toBe(true);
+  expect(json.text.split("\n")[0]).toMatch(/^\$DANACO_SESSION\/native\/session\/cost-work-\d+\.json$/);
   expect((JSON.parse(readFileSync(jsonPath, "utf8")) as { report: { requests: number } }).report.requests).toBe(4);
   expect(json.text).toContain("wierszy: modele 3, agenci 2, narzędzia 2, polecenia 1 | koszt $5.05");
 });
@@ -170,7 +176,7 @@ test("export zapisuje zestawienie JSON i CSV wyłącznie w katalogu sesji", asyn
 test("export CSV zawiera wiersz na każdy wymiar", async () => {
   const session = open({ DANACO_TOOLS_SESSION_COST_PRICES: PRICES });
   const csv = await session.call("SessionCost", { action: "export", file_format: "csv" });
-  const csvPath = csv.text.split("\n")[0] ?? "";
+  const csvPath = (csv.data as { path: string }).path;
   expect(existsSync(csvPath)).toBe(true);
   const rows = readFileSync(csvPath, "utf8").trim().split("\n");
   expect(rows).toHaveLength(9);
@@ -212,4 +218,20 @@ test("cennik dobiera wpis dokładny, wzorzec z gwiazdką i wpis domyślny", () =
   expect(settings.charsPerToken).toBe(4);
   expect(normalizeUsage("tekst")).toBeNull();
   expect(normalizeUsage({ model: "m", at: "nie-data" })?.at).toBe(0);
+});
+
+test("breakdown bez parametru top mieści osiem wierszy w limicie znaków i pomija wartości zerowe", async () => {
+  const usage = Array.from({ length: 12 }, (_unused, index) => ({ at: START - 60_000 * (index + 1), model: "model-dostawcy-" + String(index).padStart(2, "0"), agent: "agent-" + index, input_tokens: 150_000 + index, output_tokens: 14_000, cache_read_tokens: index === 0 ? 1_000_000 : 0 }));
+  const session = open({ DANACO_TOOLS_SESSION_COST_PRICES: JSON.stringify({ "model-*": { input: 10, output: 50, cache_read: 1 } }) }, usage);
+  const models = await session.call("SessionCost", { action: "breakdown", sort: "tokens" });
+  const lines = models.text.split("\n");
+  expect(models.omitted).toBe(0);
+  expect(models.text.length).toBeLessThanOrEqual(1000);
+  expect(lines[0]).toStartWith("model-dostawcy-00 ");
+  expect(lines[0]).toContain(" odczyt 1.0M zapis 0 | pamięć ");
+  expect(lines[1]).toMatch(/^model-dostawcy-11 \$\S+ \| żądań 1 \| wej 150\.0k wyj 14\.0k$/);
+  expect(lines[8]).toBe("+4 dalszych (parametr top)");
+  expect((models.data as { rows: unknown[] }).rows).toHaveLength(12);
+  const toolRows = await session.call("SessionCost", { action: "breakdown", by: "tool" });
+  expect(toolRows.text).toMatch(/Work \$\S+ \| wyw\. 1 \(błędy 1\) \| 400 zn\. \| czas 5 ms/);
 });
