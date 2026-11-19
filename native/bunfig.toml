@@ -1,0 +1,6 @@
+[install]
+exact = true
+
+[test]
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = ["**/danaco-native-tree-*/**"]
