@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { checkHeaders, systemClock } from "../../core/index.ts";
 import { changedBetween, isQuietCommand } from "../execute.ts";
-import { listSessions, tools } from "../index.ts";
+import { listSessions, sessionsService, tools } from "../index.ts";
 import { Collector, cleanLine, compilePattern, isErrorLine, renderBody } from "../output.ts";
 import type { CollectorOptions } from "../output.ts";
 import { parseMeta, takeTurn } from "../session.ts";
@@ -122,8 +122,13 @@ describe("sesja i ustawienia", () => {
     const event = await bench.bash("cd scratch", { session_name: "budowa" });
     const sessions = listSessions(bench.harness.executor.session);
     expect(sessions).toHaveLength(1);
-    expect(sessions[0]).toMatchObject({ dialect: "bash", name: "budowa", cwd: bench.scratch, turn: event.id });
+    expect(sessions[0]).toMatchObject({ dialect: "bash", name: "budowa", cwd: bench.scratch, turn: event.id, busy: false });
     expect(sessions[0]?.savedAt).not.toBeNull();
+    const running = bench.harness.executor.submit("Bash", { command: "timeout 0.3 yes >/dev/null", session_name: "budowa" });
+    await Bun.sleep(100);
+    expect(sessionsService(bench.harness.executor.session).sessions()).toEqual([{ name: "budowa", pid: null, cwd: bench.scratch, busy: true, work_id: running.id }]);
+    await bench.harness.channel.result(running.id);
+    expect(sessionsService(bench.harness.executor.session).sessions()[0]?.busy).toBe(false);
   });
 
   test("zatrzymanie zadania czekającego w kolejce sesji nie uruchamia polecenia", async () => {
