@@ -1,7 +1,7 @@
 {
   "name": "TestGate",
   "plugin": "test",
-  "short": "",
+  "short": "Wydaje werdykt jakości projektu: uruchamia testy z pomiarem pokrycia i audyt zależności, a wynik porównuje z progami Operatora dla pokrycia, regresji pokrycia, podatności i analizy kodu. Użyj przed zgłoszeniem pracy jako gotowej; do samej pracy nad testami i awariami służy TestRun.",
   "program": {
     "key": "verify",
     "directory": "verify"
@@ -28,5 +28,10 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "TestRun",
+    "CodeAnalyze",
+    "EvidenceRecord",
+    "EvidenceVerify"
+  ]
 }

@@ -1,6 +1,6 @@
 # Plugin code — Analiza i przekształcenia kodu
 
-Analiza kodu narzędziami projektu, profil projektu oraz zmiana nazwy symbolu wraz z odwołaniami.
+Analiza i przekształcenia kodu całego projektu: analiza statyczna z werdyktem i formatowaniem, profil projektu oraz zmiana nazwy symbolu wraz z odwołaniami. CodeProfile opisuje nieznany projekt, CodeAnalyze ocenia jakość kodu, CodeRename zmienia nazwę w wielu plikach naraz.
 
 | | |
 |---|---|
@@ -14,9 +14,9 @@ Analiza kodu narzędziami projektu, profil projektu oraz zmiana nazwy symbolu wr
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `CodeAnalyze` | `verify` | `check`, `show`, `format`, `tools` | — |
-| `CodeProfile` | `lsp` | `show`, `refresh` | — |
-| `CodeRename` | `lsp` | `plan`, `apply` | — |
+| `CodeAnalyze` | `verify` | `check`, `show`, `format`, `tools` | Analizuje projekt jego własnym linterem, kontrolą typów i narzędziem formatującym oraz wbudowanymi kontrolami złożoności i duplikacji, po czym zwraca werdykt i ustalenia posortowane według wagi; potrafi też sformatować pliki z podglądem i możliwością cofnięcia. Użyj do oceny jakości kodu całego projektu; błędy pojedynczego pliku szybciej pokaże Lsp, a testy uruchamia TestRun. |
+| `CodeProfile` | `lsp` | `show`, `refresh` | Zwraca profil projektu: języki, moduły, punkty wejścia, polecenia budowania, testów i kontroli z plikiem pochodzenia, pliki instrukcji oraz pliki zmieniane najczęściej. Użyj na początku pracy w nieznanym repozytorium, zanim zaczniesz szukać plików i symboli; narzędzie niczego nie uruchamia i nie ocenia jakości kodu, co robi CodeAnalyze. |
+| `CodeRename` | `lsp` | `plan`, `apply` | Zmienia nazwę funkcji, klasy, metody albo zmiennej wraz ze wszystkimi odwołaniami w projekcie: najpierw podgląd zmian z wykazem pozostałych wystąpień starej nazwy, potem zapis wszystkich plików naraz z samoczynnym wycofaniem przy nowym błędzie. Użyj zamiast ręcznej zamiany tekstu w wielu plikach; sam zasięg zmiany bez zapisu pokaże Lsp. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 
