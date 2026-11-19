@@ -135,9 +135,9 @@ function fromCache(meta: CacheMeta, body: Uint8Array, state: string, redirects: 
  * bypass).
  */
 function activeStore(cfg: FetchConfig, method: string, hasCustom: boolean, mode: CacheMode): DiskCache | undefined {
-  if (!cfg.cacheDir || cfg.cacheTtlS <= 0) return undefined;
+  if (!cfg.cacheDir || cfg.cacheTtlS <= 0 || method !== "GET" || hasCustom || mode === "bypass") return undefined;
   const store = new DiskCache(cfg.cacheDir, cfg.cacheMaxBytes, cfg.cachePruneShare);
-  return store.usable && method === "GET" && !hasCustom && mode !== "bypass" ? store : undefined;
+  return store.usable ? store : undefined;
 }
 
 /**

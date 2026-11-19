@@ -176,3 +176,16 @@ test("Fetch nie kieruje połączenia przez serwer pośredniczący ze zmiennych �
     await proxy.stop();
   }
 });
+
+test("Fetch otwiera nowe połączenie dla każdego żądania: kolejne pobrania z tego samego hosta nie kończą się zerwaniem połączenia", async () => {
+  const origin = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("<p>treść serwera</p>", { headers: { "content-type": "text/html; charset=utf-8" } }) });
+  try {
+    const created = webHarness();
+    harnesses.push(created);
+    const texts: string[] = [];
+    for (let attempt = 0; attempt < 6; attempt++) texts.push((await call(created, "Fetch", { url: "http://127.0.0.1:" + origin.port + "/s", cache: "bypass", verbosity: "quiet" })).text);
+    expect(texts).toEqual(Array.from({ length: 6 }, () => "treść serwera"));
+  } finally {
+    await origin.stop(true);
+  }
+});

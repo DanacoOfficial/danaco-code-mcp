@@ -60,11 +60,11 @@ Postać wyniku: pierwszy wiersz `@ etag=<12 znaków>`, dalej treść. Zarys ma w
 | `fetch_top` | integer 0–5 | liczba pierwszych wyników, których treść jest pobierana i wstawiana pod tytułem | 0 |
 | `cache` | `use`, `bypass` | pamięć podręczna wyników w sesji | `use` |
 | `unchanged_since` | string | etag poprzedniego wyniku | brak |
-| `cursor` | string (cyfry) | pozycja z wiersza `dalej: cursor=N (+M)` poprzedniego wyniku; kolejne wyniki tych samych zapytań z pamięci podręcznej sesji | brak |
+| `cursor` | string (cyfry) | pozycja z wiersza `+M: cursor=N` poprzedniego wyniku; kolejne wyniki tych samych zapytań z pamięci podręcznej sesji | brak |
 | `verbosity` | `quiet`, `normal`, `verbose` | `quiet`: jeden wiersz na wynik bez fragmentów i bez etag; `verbose`: wiersz `dostawca: host · z pamięci podręcznej: n/m` | `normal` |
 | `format`, `fields` | jak w `Fetch` | postać `json` i wybór pól (`queries`, `count`, `results`, `provider`, `cached`, `etag`, `next_cursor`, `text`) | `text`, wszystkie |
 
-Postać wyniku: `@ etag=…`, potem dwa wiersze na pozycję: `N. tytuł — adres` (adres bez `https://`, bez parametrów śledzących i fragmentu) oraz fragment do 160 znaków. Przy `fetch_top` fragment zastępują akapity strony najtrafniejsze dla zapytania, a gdy żaden akapit nie pasuje — pierwszy akapit strony. Gdy wyników jest więcej niż `limit`, ostatni wiersz to `dalej: cursor=N (+M)`.
+Postać wyniku: `@ etag=…`, potem dwa wiersze na pozycję: `N. tytuł — adres` (adres bez `https://`, bez parametrów śledzących i fragmentu) oraz fragment do 160 znaków. Przy `fetch_top` fragment zastępują akapity strony najtrafniejsze dla zapytania, a gdy żaden akapit nie pasuje — pierwszy akapit strony. Gdy wyników jest więcej niż `limit`, ostatni wiersz to `+M: cursor=N`.
 
 ## Ulepszenia względem MCP
 
