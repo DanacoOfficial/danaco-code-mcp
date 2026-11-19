@@ -1,7 +1,7 @@
 {
   "name": "Report",
   "plugin": "session",
-  "short": "",
+  "short": "Składa raport sesji bez udziału modelu z dziennika aktywności, zadań, zmian plików, dowodów i wpisów ręcznych, zapisuje go do pliku w katalogu sesji i zwraca streszczenie; podaje też statystyki narzędzi i stronicowany dziennik zdarzeń. Użyj na koniec pracy albo do zapisania decyzji, problemu i następnego kroku; stan chwili bieżącej zwraca Status.",
   "program": {
     "key": "session",
     "directory": "session"
@@ -52,5 +52,13 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "Status",
+    "TaskUpdate",
+    "EvidenceRecord",
+    "EvidenceVerify",
+    "SessionAudit",
+    "SessionCost",
+    "Undo"
+  ]
 }

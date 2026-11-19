@@ -1,7 +1,7 @@
 {
   "name": "SessionCost",
   "plugin": "session",
-  "short": "",
+  "short": "Zestawia koszt sesji w USD według modelu, agenta, narzędzia i polecenia: tokeny, oszczędność z pamięci podręcznej, szacunek kosztu wyników narzędzi, pozostały budżet, limity Operatora i prognozę ich wyczerpania. Użyj, aby sprawdzić wydatek i zapas budżetu albo znaleźć najdroższe pozycje; sam wiersz budżetu obok stanu zadań zwraca Status.",
   "program": {
     "key": "session",
     "directory": "session/operator"
@@ -40,5 +40,11 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "Status",
+    "Report",
+    "SessionAudit",
+    "SessionPolicy",
+    "AgentList"
+  ]
 }

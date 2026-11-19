@@ -1,7 +1,7 @@
 {
   "name": "SessionPolicy",
   "plugin": "session",
-  "short": "",
+  "short": "Ocenia planowane wywołanie narzędzia, plan wielu wywołań albo same ścieżki bez ich wykonania i zwraca werdykt allow, ask albo deny z warstwą, która go wydała: rejestr narzędzi, strażnica ścieżek, zakres zapisu, polecenia czekające i zmieniające pliki, hooki, uprawnienia. Użyj przed ryzykownym albo kosztownym wywołaniem; odmowy, które już zaszły, pokazuje SessionAudit.",
   "program": {
     "key": "session",
     "directory": "session/operator"
@@ -34,5 +34,11 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "SessionAudit",
+    "SessionWorkspace",
+    "Stat",
+    "Bash",
+    "Edit"
+  ]
 }
