@@ -375,7 +375,7 @@ function lspFacade() {
 function terminalFacade() {
   return contextual((context) => ({
     sessions: () => sessionsService(context.session).sessions(),
-    review: (command: string): string | null => reviewCommand(command, "bash", { cwd: context.cwd, env: context.env, paths: context.guard }),
+    review: (command: string, cwd?: unknown): string | null => reviewCommand(command, "bash", { cwd: typeof cwd === "string" ? cwd : context.cwd, env: context.env, paths: context.guard }),
   }));
 }
 

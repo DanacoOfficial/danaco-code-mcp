@@ -246,7 +246,7 @@ async function runStart(input: StartInput, context: ToolContext): Promise<ToolRe
 }
 
 const START_DESCRIPTION =
-  "Uruchamia agenta w tle jako osobny proces Danaco Code CLI na koncie tej sesji; agent nie widzi rozmowy.\n\n" +
+  "Uruchamia agenta w tle jako osobny proces Code CLI na koncie tej sesji; agent nie widzi rozmowy.\n\n" +
   "# Instrukcje\n" +
   "- task musi być samowystarczalne: cel, zakres, zakazy, ścieżki bezwzględne i oczekiwany wynik.\n" +
   "- Wywołanie wraca od razu z identyfikatorem zadania w tle; wynik tury agenta (stan, podsumowanie, zmiany, testy, pytania, koszt) nadchodzi sam po jej zakończeniu. Niczego nie odpytuj.\n" +

@@ -178,7 +178,7 @@ describe("wykonanie w tle", () => {
     expect(event.omitted).toBeGreaterThan(0);
     expect(event.text).toContain("[pominięto " + event.omitted + " zn.; pełny wynik: " + event.resultPath + "]");
     expect(event.text.split("\n[pominięto")[0]?.length).toBe(1000);
-    expect(event.resultPath.startsWith(join(f.sessionDir, "native", "results"))).toBe(true);
+    expect(event.resultPath.startsWith(join(f.sessionDir, "native", "operator-results"))).toBe(true);
     expect(readFileSync(event.resultPath, "utf8")).toContain(long);
     const wider = await f.operator({ action: "show", max_chars: 5000 });
     expect(wider.omitted).toBe(0);

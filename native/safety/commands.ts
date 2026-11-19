@@ -30,6 +30,8 @@ interface CommandHit {
   fragment: string;
   /** Cele wyznaczone z argumentów, bez rozwijania wzorców nazw i zmiennych. */
   targets: string[];
+  /** Katalogi repozytoriów wskazane opcją `git -C`, względem katalogu bieżącego. */
+  roots?: string[];
 }
 
 interface CommandInspection {
@@ -38,8 +40,14 @@ interface CommandInspection {
   targets: string[];
 }
 
+/** Cele polecenia ze źródłami kopiowania albo katalogami repozytoriów. */
+interface Detected {
+  targets: string[];
+  roots?: string[];
+}
+
 /** Zwraca cele polecenia, gdy wywołanie spełnia regułę; `null`, gdy jej nie spełnia. */
-type Detect = (invocation: Invocation) => string[] | null;
+type Detect = (invocation: Invocation) => string[] | Detected | null;
 
 interface ProgramRule extends CommandPattern {
   detect: Detect;
@@ -87,8 +95,21 @@ const gitRemove: Detect = (invocation) => {
   return when(git.name === "rm" && !hasOption(git.rest, /^--cached$/), () => files(operands(git.rest)));
 };
 
+const CHECKOUT_VALUED = /^(?:-b|-B|--orphan|-t|--track|--conflict|--pathspec-from-file|-U|--unified)$/;
+
+/** `git checkout` porzuca zmiany, gdy wskazuje ścieżki: po `--`, z opcją wymuszenia albo jako argument po nazwie rewizji. */
+function checkoutDiscards(rest: Word[]): boolean {
+  if (texts(rest).some((text) => text === "--" || text === "." || text === "-f" || text === "--force" || text === "-p" || text === "--patch")) return true;
+  if (hasOption(rest, /^(?:-b|-B|--orphan|--detach|-t|--track)$/)) return false;
+  return operands(rest, CHECKOUT_VALUED).length >= 2;
+}
+
 const DISCARDING: Readonly<Record<string, (rest: Word[]) => boolean>> = {
-  checkout: (rest) => texts(rest).some((text) => text === "--" || text === "." || text === "-f" || text === "--force"),
+  checkout: checkoutDiscards,
+  "checkout-index": (rest) => hasOption(rest, /^(?:-[a-zA-Z]*[fa][a-zA-Z]*|--force|--all)$/),
+  "read-tree": (rest) => hasOption(rest, /^(?:-u|--reset|-m)$/),
+  apply: (rest) => !hasOption(rest, /^--(?:check|stat|numstat|summary|cached)$/) && (hasOption(rest, /^(?:-R|--reverse|--index|--3way|-3)$/) || operands(rest, /^(?:-p|-C|--directory|--exclude|--include|--whitespace)$/).length === 0),
+  am: (rest) => !hasOption(rest, /^--(?:abort|quit|show-current-patch)$/),
   restore: () => true,
   reset: (rest) => hasOption(rest, /^--hard$/),
   clean: (rest) => hasOption(rest, /^(?:-[a-zA-Z]*f[a-zA-Z]*|--force)$/),
@@ -96,9 +117,16 @@ const DISCARDING: Readonly<Record<string, (rest: Word[]) => boolean>> = {
   switch: (rest) => hasOption(rest, /^(?:-f|--force|--discard-changes)$/),
 };
 
+/** Jedyny argument `git checkout` wyglądający jak ścieżka pliku (ukośnik albo rozszerzenie), a nie nazwa gałęzi. */
+const PATH_LIKE = /\/|\.[A-Za-z0-9]+$/;
+
 const gitDiscard: Detect = (invocation) => {
   const git = gitCommand(invocation);
-  return when(Object.hasOwn(DISCARDING, git.name) && DISCARDING[git.name]?.(git.rest) === true, () => []);
+  if (!Object.hasOwn(DISCARDING, git.name)) return null;
+  const roots = invocation.args.flatMap((word, index) => (word.text === "-C" ? [invocation.args[index + 1]?.text ?? ""] : [])).filter((root) => root !== "");
+  if (DISCARDING[git.name]?.(git.rest) === true) return { targets: [], roots };
+  const single = git.name === "checkout" && !hasOption(git.rest, /^(?:-b|-B|--orphan|--detach|-t|--track)$/) ? files(operands(git.rest, CHECKOUT_VALUED)) : [];
+  return single.length === 1 && PATH_LIKE.test(single[0] ?? "") ? { targets: single, roots } : null;
 };
 
 const ddOutput: Detect = (invocation) => {
@@ -164,9 +192,13 @@ const CODE_DELETE = /\b(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir|removedirs)|
 const CODE_WRITE = /\bopen\s*\([^)]*,\s*["'][wax]|\b(?:writeFileSync|writeFile|truncateSync|write_text|write_bytes|File\.write)\b/;
 const OVERWRITING = new Set([">", ">|", "&>"]);
 
-function hitOf(item: CommandPattern, fragment: string, targets: string[]): CommandHit {
+function hitOf(item: CommandPattern, fragment: string, detected: string[] | Detected): CommandHit {
+  const found: Detected = Array.isArray(detected) ? { targets: detected } : detected;
+  const targets = found.targets;
   const mass = item.mass || targets.length > 1 || targets.some((target) => GLOB_CHARS.test(target));
-  return { id: item.id, effect: item.effect, mass, description: item.description, fragment, targets };
+  const hit: CommandHit = { id: item.id, effect: item.effect, mass, description: item.description, fragment, targets };
+  if (found.roots !== undefined && found.roots.length > 0) hit.roots = found.roots;
+  return hit;
 }
 
 function named(id: string, fragment: string, targets: string[] = []): CommandHit {

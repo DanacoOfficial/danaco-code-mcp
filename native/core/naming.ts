@@ -60,6 +60,10 @@ const ANNOUNCED_PROGRAMS: readonly string[] = [];
 const PARAMETER_PATTERN = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 const FORBIDDEN_PARAMETER = /(?:^|_)(?:jobs?|shell)(?:_|$)/;
 const FORBIDDEN_TEXT = /(?<![A-Za-z])(?:shell|jobs?)(?![A-Za-z])/i;
+/** Słowo zakazane w opisach narzędzi, poleceń i parametrów. */
+const FORBIDDEN_BRAND = /danaco/i;
+/** Zapisy dopuszczone w opisach: nazwy zmiennych środowiska `DANACO_*` oraz ścieżki plików. */
+const BRAND_ALLOWED = /\$?\{?DANACO_[A-Z0-9_*]+\}?|(?:~|\.)?\/[\w.\/-]*danaco[\w.\/-]*/gi;
 const COMMAND_PATTERN = /^[a-z][a-z0-9_]*$/;
 
 class NamingError extends Error {
@@ -100,7 +104,9 @@ function programProblems(program: string): string[] {
 
 function textProblems(subject: string, text: string | undefined): string[] {
   if (text === undefined || text.trim() === "") return [subject + ": brak opisu"];
-  return FORBIDDEN_TEXT.test(text) ? [subject + ": opis zawiera zakazane słowo (Shell albo Job)"] : [];
+  const found = FORBIDDEN_TEXT.test(text) ? [subject + ": opis zawiera zakazane słowo (Shell albo Job)"] : [];
+  if (FORBIDDEN_BRAND.test(text.replace(BRAND_ALLOWED, ""))) found.push(subject + ": opis zawiera zakazane słowo (Danaco)");
+  return found;
 }
 
 function parameterProblems(tool: string, name: string, property: JsonSchemaProperty): string[] {

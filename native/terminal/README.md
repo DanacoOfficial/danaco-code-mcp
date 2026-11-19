@@ -118,6 +118,13 @@ Sesja bash pozostaje na migawce stanu: polecenie `echo` trwa około 2 ms wobec 5
 - `reviewCommand(polecenie, dialekt, zakres?)` z `index.ts` oddaje innym programom powód odrzucenia polecenia czekającego albo interaktywnego; z zakresem `{ cwd, env, paths: context.guard }` także polecenia wymieniającego ścieżkę chronioną.
 - Analizator poleceń warstwy `native/safety` jest wpięty w dwóch miejscach pliku `guard.ts`: `inspectEffects` (skutki dla plików; przekazuje `env` i informację o `stdin`) oraz lista `WAITING_CHECKS` (kontrole poleceń czekających, do której dołącza się kontrolę składniową jednym wpisem). Skutek nieznany tej wersji programu jest wstrzymywany alarmem z potwierdzeniem w `intended`.
 
+- Ścieżka względna jest oceniana względem katalogu wywołania i każdego katalogu, do którego polecenie przechodzi (`cd`, `pushd`, `Set-Location`): `cd sub && echo x > ../plik` daje alarm dla istniejącego pliku, a `cd "$DANACO_SESSION" && cd native && cd prompt-query` kończy się `ERR protected_path`.
+- Wzorzec nazw jest oceniany bez rozwijania na dysku: wzorzec, który może wskazać korzeń chroniony albo nazwę chronioną (`prompt-q*/queue.json`, `.e*`), kończy się `ERR protected_path`.
+- Katalog sesji i jego podkatalog zawierający obszar chroniony (stan Operatora, wyniki wywołań z rolą Operatora, magazyn warstwy safety) nie może być argumentem ani katalogiem bieżącym programu, który czyta treść plików albo przeszukuje katalog w głąb (`find`, `grep -r`, `tar`, `cp -r`, `ln -s`); dozwolone pozostają `cd`, `ls`, `stat`, `test`, `mkdir`. Dowiązanie utworzone w tym samym poleceniu jest rozwijane do celu.
+- Polecenie, które wymienia katalog sesji i nazwę obszaru chronionego w jego wnętrzu, jest odrzucane także wtedy, gdy ścieżka powstaje z części w kodzie wbudowanym (`os.path.join(…, 'prompt'+'-query')`).
+- Pliki nadpisywane albo usuwane inną drogą niż przekierowanie (`cp`, `mv`, `install`, `ln -sf`, `sort -o`, `patch`, `git apply plik`, `rsync` na plik) wyznacza `planOverwrites` warstwy safety: ich stan sprzed polecenia trafia do migawki (`migawka op-N`, cofnięcie przez `Undo`); ponad próg `OVERWRITE_THRESHOLD` polecenie wymaga `intended: ["overwrite-many"]`.
+- Porzucenie zmian gita obejmuje `git checkout <rewizja> <ścieżka>`, `git checkout <plik>`, `git checkout-index -f|-a`, `git read-tree -u|--reset`, `git apply -R` i `git apply` z łatą ze strumienia. Po potwierdzeniu `intended: ["git-discard"]` migawka obejmuje zmienione i nieśledzone pliki drzewa roboczego (`git status --porcelain`), więc `Undo` przywraca niezatwierdzoną pracę.
+
 ## Ustawienia Operatora (`DANACO_TOOLS_TERMINAL_<NAZWA>`)
 
 | Zmienna | Znaczenie | Domyślnie |

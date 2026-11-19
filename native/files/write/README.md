@@ -97,6 +97,7 @@ Zmienne `DANACO_TOOLS_FILES_WRITE_<NAZWA>`; agent nie ma parametru, który je zn
 | `MAX_BYTES` | największy plik dopuszczony do zmiany | 8388608 |
 | `MAX_EDITS` | największa liczba pozycji `edits` | 200 |
 | `MASS_MAX_FILES` | największa liczba plików planu | 500 |
+| `MASS_ELEMENTS` | liczba elementów, powyżej której `replace_all` jednym krokiem bez celu wymaga potwierdzenia elementów w `intended` albo planu | 3 |
 | `DIFF_LINES` | liczba wierszy różnicy w wyniku | 6 |
 
 ## 7. Usługi wstrzykiwane (`context.service`)

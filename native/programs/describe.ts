@@ -118,7 +118,7 @@ const describeTool = defineTool<DescribeInput>({
   name: "ProgramsDescribe",
   title: "Karta programu i skill",
   description:
-    "Zwraca kartę programu katalogu Danaco i jego skill. Wynik zaczyna się kartą skróconą (nazwa, kategoria, wersja, ścieżka, etag, wywołanie przykładowe, pułapki) i spisem sekcji skilla; " +
+    "Zwraca kartę programu katalogu i jego skill. Wynik zaczyna się kartą skróconą (nazwa, kategoria, wersja, ścieżka, etag, wywołanie przykładowe, pułapki) i spisem sekcji skilla; " +
     "dalsza część karty i pełny SKILL.md mieszczą się w limicie znaków albo w pliku wyniku. `names` zwraca karty kilku programów naraz, `section` jedną sekcję skilla albo karty, " +
     "`query` fragmenty pasujące do zadania, a `unchanged_since` z etagiem potwierdza brak zmian bez treści. Odczyt karty jest zapisywany w sesji i jest warunkiem pierwszego użycia programu " +
     "(poza kartami opcjonalnymi). Nazwa wrappera jest rozwijana do programu docelowego; nazwa samego skilla, także skilla maszyny, zwraca ten skill. Szukanie programu wykonuje SearchPrograms.",

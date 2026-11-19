@@ -3,6 +3,9 @@
 // Version: 1.1.0
 
 import type { CommandDialect } from "./cmdline.ts";
+import { ToolError } from "./contract.ts";
+import type { ToolContext } from "./contract.ts";
+import { foldCode } from "./embedded.ts";
 import { denyWaiting, inspectWaiting } from "./waitrules.ts";
 import type { WaitingOptions } from "./waitrules.ts";
 
@@ -33,4 +36,40 @@ function rejectWaitingCommand(command: string, dialect: CommandDialect = "bash",
   denyWaiting(command, dialect, options);
 }
 
-export { findWaitingCommand, plainCommand, rejectWaitingCommand };
+const OPERATOR_PROGRAM = /prompt[-_]?(?:query|assist|[qa][\w-]*[*?\]}]|[*?[{])/i;
+const CONSOLE_FILE = /\bcli(?:\.ts)?\b|\bcl[*?[][\w*?[\]{}.]*|\bc[*?[{][\w*?[\]{}]*\.ts\b|(?:^|[\s/])[*?[][\w*?[\]{}]*\.ts\b/;
+
+/**
+ * Odmawia uruchomienia poleceń konsolowych Operatora (`prompt-query/cli.ts`, `prompt-assist/cli.ts`): kolejką
+ * i asystentem promptów steruje wyłącznie Operator. Ocena obejmuje nazwę złożoną z części, wzorzec nazw w miejscu
+ * nazwy katalogu albo pliku oraz wejście w katalog programu przed uruchomieniem pliku.
+ */
+function rejectOperatorConsole(command: string): void {
+  const plain = foldCode(plainCommand(command));
+  if (!OPERATOR_PROGRAM.test(plain) || !CONSOLE_FILE.test(plain)) return;
+  throw new ToolError("operator_required", "Polecenie konsolowe Operatora (prompt-query, prompt-assist) jest odrzucane.", "Kolejką i asystentem promptów steruje wyłącznie Operator; agent odczytuje liczbę pozycji narzędziem PromptQuery.");
+}
+
+/** Strażnica programu terminal udostępniana innym programom interfejsem `terminal`. */
+interface TerminalReview {
+  review(command: string, cwd?: string): string | null;
+}
+
+/**
+ * Kontrola polecenia uruchamianego przez program inny niż terminal (zadanie terminowe, test, dowód): konsola
+ * Operatora zawsze, a polecenia interaktywne i ścieżki chronione strażnicą programu terminal, gdy integrator ją podłączył.
+ */
+function reviewByTerminal(context: ToolContext, command: string, cwd?: string): void {
+  rejectOperatorConsole(command);
+  let terminal: TerminalReview;
+  try {
+    terminal = context.service<TerminalReview>("terminal");
+  } catch (failure) {
+    if (failure instanceof ToolError && failure.code === "service_missing") return;
+    throw failure;
+  }
+  const reason = terminal.review(command, cwd);
+  if (reason !== null && reason !== "") throw new ToolError("command_rejected", reason);
+}
+
+export { findWaitingCommand, plainCommand, rejectWaitingCommand, rejectOperatorConsole, reviewByTerminal };

@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, sep } from "node:path";
 import { ToolError } from "../../core/index.ts";
 import type { ToolContext } from "../../core/index.ts";
-import { candidateFiles, contextRunner, findReferences, formatReferences } from "../../safety/index.ts";
+import { OUTSIDE_ELEMENTS, analyzeImpact, candidateFiles, contextRunner, findReferences, formatReferences } from "../../safety/index.ts";
 import type { LoadedFile } from "./common.ts";
 import { locateCell, parseNotebook, dumpNotebook, setSource, sourceText } from "./notebook-model.ts";
 import { runStep, runSteps } from "./steps.ts";
@@ -48,10 +48,25 @@ function stepper(path: string, text: string, spec: ChangeSpec, options: StepOpti
   return spec.target?.cell === undefined ? runStep(path, text, spec, options) : cellStep(path, text, spec, options);
 }
 
+/**
+ * Cel domyślny zmiany jednym krokiem bez elementu wskazanego przez agenta: element, który po zmianie znika w całości,
+ * nie jest celem, więc jego usunięcie wstrzymuje zapis alarmem tak samo jak usunięcie przez `target`. Zmiana, która
+ * w miejsce znikających elementów dodaje co najmniej tyle samo nowych (zmiana nazwy, zastąpienie), nie jest usunięciem.
+ */
+function keptTargets(file: LoadedFile, step: StepOutcome): string[] {
+  const report = analyzeImpact({ path: file.path, before: file.text, after: step.text });
+  const removed = new Set(report.touched.filter((item) => item.effect === "removed").map((item) => item.path));
+  if (removed.size === 0 || removed.size <= report.added.length) return step.targets;
+  if (step.targets.length === 0) return report.primary !== null && removed.has(report.primary) ? [OUTSIDE_ELEMENTS] : step.targets;
+  const kept = step.targets.filter((target) => !removed.has(target));
+  return kept.length > 0 ? kept : [OUTSIDE_ELEMENTS];
+}
+
 /** Wylicza nową treść pliku z serii zmian; plik nie jest zapisywany. */
 function computeChange(file: LoadedFile, specs: readonly ChangeSpec[], options: StepOptions): FileComputation {
   const step = runSteps(file.path, file.text, specs, options, stepper);
-  return { file, after: step.text, step, target: step.targets.length > 0 ? step.targets : null };
+  const targets = options.allowRemoval || specs.some((spec) => spec.target !== undefined) ? step.targets : keptTargets(file, step);
+  return { file, after: step.text, step, target: targets.length > 0 ? targets : null };
 }
 
 /** Katalog projektu pliku: najbliższy przodek ze znacznikiem repozytorium albo projektu; bez znacznika katalog pliku. */

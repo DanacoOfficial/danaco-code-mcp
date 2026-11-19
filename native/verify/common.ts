@@ -4,7 +4,7 @@
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
-import { ToolError, rejectWaitingCommand } from "../core/index.ts";
+import { ToolError, rejectWaitingCommand, reviewByTerminal } from "../core/index.ts";
 import type { EnvSource, JsonSchemaProperty, SideEffects, SpawnOutcome, ToolContext } from "../core/index.ts";
 import { commandAlarm, inspectCommand } from "../safety/index.ts";
 
@@ -162,8 +162,9 @@ async function requirePermission(context: ToolContext, sideEffects: SideEffects,
 }
 
 /** Odrzuca wiersz poleceń, który czeka na proces albo zmienia lub usuwa pliki poza narzędziami edycji. */
-function checkCommandLine(command: string): void {
-  rejectWaitingCommand(command);
+function checkCommandLine(context: ToolContext, command: string, cwd?: string): void {
+  rejectWaitingCommand(command, "bash", { env: context.env });
+  reviewByTerminal(context, command, cwd);
   const inspection = inspectCommand(command, "bash");
   if (inspection.hits.length > 0) throw new ToolError("destructive_command", commandAlarm(inspection), "Polecenie dowodowe i testowe nie może zmieniać ani usuwać plików.");
 }

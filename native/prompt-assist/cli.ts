@@ -5,7 +5,7 @@
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { Executor, ToolRegistry, errorText } from "../core/index.ts";
+import { Executor, ToolRegistry, errorText, launchedByTool } from "../core/index.ts";
 import type { DeliveryChannel, DeliveryEvent, EnvSource, ResultEvent } from "../core/index.ts";
 import { OperatorGate } from "./access.ts";
 import type { MainContextProvider, MainSessionContext } from "./context.ts";
@@ -212,7 +212,7 @@ async function main(argv: readonly string[], io: CliIo): Promise<number> {
 function processIo(): CliIo {
   return {
     env: process.env,
-    interactive: process.stdin.isTTY === true || process.stdout.isTTY === true || process.stderr.isTTY === true,
+    interactive: (process.stdin.isTTY === true || process.stdout.isTTY === true || process.stderr.isTTY === true) && !launchedByTool(),
     out: (text) => void process.stdout.write(text + "\n"),
     err: (text) => void process.stderr.write(text + "\n"),
     write: (text) => void process.stdout.write(text),

@@ -102,7 +102,7 @@ describe("trwały proces sesji PowerShell", () => {
       const second = await pwsh("\"$trwala\"; $PID");
       expect(body(second)[0]).toBe("zostaje");
       expect(body(second)[1]).not.toBe(body(first)[0]);
-      const late = await pwsh("$trwala = 'po limicie'; $s = [Diagnostics.Stopwatch]::StartNew(); while ($s.ElapsedMilliseconds -lt 20000) { }", { timeout: 400 });
+      const late = await pwsh("$trwala = 'po limicie'; $h = [Security.Cryptography.SHA256]::Create(); $b = [byte[]]::new(4194304); foreach ($i in 1..20000) { $b[0] = $i % 250; $null = $h.ComputeHash($b) }", { timeout: 400 });
       expect(late.text).toMatch(/^TIMEOUT /);
       const third = await pwsh("\"$trwala\"; $PID");
       expect(body(third)[0]).toBe("zostaje");
@@ -138,7 +138,7 @@ describe("trwały proces sesji PowerShell", () => {
     async () => {
       bench = createBench({ env: { DANACO_TOOLS_TERMINAL_SESSION_PATIENCE_MS: "150" } });
       await pwsh("$stan = 'początek'");
-      const slow = bench.harness.executor.submit("PowerShell", { command: "$stan = 'wolne'; $s = [Diagnostics.Stopwatch]::StartNew(); while ($s.ElapsedMilliseconds -lt 1500) { }; 'wolne gotowe'" });
+      const slow = bench.harness.executor.submit("PowerShell", { command: "$stan = 'wolne'; $h = [Security.Cryptography.SHA256]::Create(); $b = [byte[]]::new(4194304); foreach ($i in 1..150) { $b[0] = $i % 250; $null = $h.ComputeHash($b) }; 'wolne gotowe'" });
       const quick = await pwsh("\"$stan\"; $stan = 'szybkie'");
       expect(quick.text).toMatch(new RegExp("^OK \\S+ 1L wyprzedzono " + slow.id + "\\npoczątek$"));
       const finished = await bench.harness.channel.result(slow.id ?? "");
@@ -192,7 +192,7 @@ describe("trwały proces sesji PowerShell", () => {
     async () => {
       bench = createBench();
       const first = await pwsh("$PID");
-      const receipt = bench.harness.executor.submit("PowerShell", { command: "'start'; $s = [Diagnostics.Stopwatch]::StartNew(); while ($s.ElapsedMilliseconds -lt 30000) { }" });
+      const receipt = bench.harness.executor.submit("PowerShell", { command: "'start'; $h = [Security.Cryptography.SHA256]::Create(); $b = [byte[]]::new(4194304); foreach ($i in 1..30000) { $b[0] = $i % 250; $null = $h.ComputeHash($b) }" });
       const output = join(bench.harness.sessionDir, "native", "work", receipt.id + ".0.stdout");
       while (!existsSync(output) || readFileSync(output, "utf8") !== "start\n") await new Promise((resolve) => setTimeout(resolve, 20));
       bench.harness.executor.stop(receipt.id ?? "", "test");

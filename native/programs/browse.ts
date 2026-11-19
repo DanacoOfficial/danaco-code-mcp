@@ -48,7 +48,7 @@ const catalogTool = defineTool<CatalogInput>({
   name: "ProgramsCatalog",
   title: "Katalog programów",
   description:
-    "Przegląda katalog programów Danaco: bez `category` zwraca wykaz kategorii (`kategoria (liczba programów) — opis`), z `category` jej podkategorie z licznikami albo programy kategorii bez podziału, " +
+    "Przegląda katalog programów: bez `category` zwraca wykaz kategorii (`kategoria (liczba programów) — opis`), z `category` jej podkategorie z licznikami albo programy kategorii bez podziału, " +
     "a z `subcategory` programy podkategorii. Znacznik `[karta]` oznacza program, którego kartę trzeba odczytać przed użyciem. " +
     "Właściwe przed wyborem programu w nieznanej dziedzinie i przed uznaniem, że programu brak; wyszukiwanie według zadania wykonuje SearchPrograms.",
   sideEffects: "read",

@@ -54,7 +54,7 @@ test("zwykłe ścieżki, adresy i szablony plików środowiska przechodzą stra�
 
 test("katalog sesji terminala wskazujący katalog chroniony zatrzymuje kolejne polecenia do restartu", async () => {
   bench = createBench();
-  const moved = await bench.bash("n=.ss; mkdir \"${n}h\"; cd \"${n}h\"");
+  const moved = await bench.bash("n=$(printf .ss); mkdir \"${n}h\"; cd \"${n}h\"");
   expect(moved.text).toMatch(/^OK \S+ cwd=.*\/\.ssh$/);
   expect((await bench.bash("pwd")).text).toMatch(/^ERR protected_path: /);
   const restarted = await bench.bash("pwd", { restart: true });

@@ -471,8 +471,16 @@ function validateInput(schema: JsonSchemaObject, input: unknown): SchemaIssue[] 
   return issues;
 }
 
+/** Najdłuższa nazwa pola z wejścia powtarzana w komunikacie walidacji. */
+const ISSUE_PATH_LIMIT = 80;
+/** Najwięcej naruszeń wymienianych w jednym komunikacie; pozostałe podaje licznik. */
+const ISSUES_LISTED = 12;
+
 function issuesText(issues: SchemaIssue[]): string {
-  return issues.map((issue) => (issue.path === "" ? "" : issue.path + ": ") + issue.message).join("; ");
+  const path = (value: string): string => (value.length <= ISSUE_PATH_LIMIT ? value : value.slice(0, ISSUE_PATH_LIMIT - 1) + "…");
+  const listed = issues.slice(0, ISSUES_LISTED).map((issue) => (issue.path === "" ? "" : path(issue.path) + ": ") + issue.message);
+  if (issues.length > ISSUES_LISTED) listed.push("oraz " + (issues.length - ISSUES_LISTED) + " kolejnych naruszeń");
+  return listed.join("; ");
 }
 
 interface CommandSpec {

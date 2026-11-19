@@ -27,8 +27,8 @@ function exactlyOne(input: Record<string, unknown>, first: string, second: strin
 }
 
 /** Strażnica polecenia: odrzuca oczekiwanie, a zmianę i usuwanie plików wstrzymuje do jawnego wskazania wzorców w `intended`. */
-function commandAlarmText(command: string, intended: readonly string[]): string {
-  const { pending, alarm } = checkCommand(command, intended);
+function commandAlarmText(context: ToolContext, command: string, intended: readonly string[]): string {
+  const { pending, alarm } = checkCommand(context, command, intended);
   if (pending.length === 0) return "";
   return alarm + "\nZadanie NIE zostało utworzone: polecenie wykonywane cyklicznie zmienia albo usuwa pliki. Kontynuacja wymaga intended=" + JSON.stringify(pending) + ".";
 }
@@ -111,7 +111,7 @@ async function createTask(input: Record<string, unknown>, context: ToolContext):
   const now = context.clock.now();
   const command = text(input, "command");
   const intended = Array.isArray(input["intended"]) ? (input["intended"] as string[]) : [];
-  const alarm = command === null ? "" : commandAlarmText(command, intended);
+  const alarm = command === null ? "" : commandAlarmText(context, command, intended);
   if (alarm !== "") return { text: alarm, isError: true, data: { created: false, alarm: true } };
   const draft = buildDefinition(input, context, scheduler, now);
   requireCapacity(scheduler);

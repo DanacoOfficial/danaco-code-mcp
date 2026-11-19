@@ -85,7 +85,7 @@ test("kod wyjścia i sygnał polecenia trafiają do rekordu zadania i nagłówka
 test("timer_interval_s ustawia okres zdarzeń stanu jednego polecenia w granicach Operatora", async () => {
   const clock = new ManualClock(Date.now());
   bench = createBench({ clock });
-  const id = start("Bash", { command: "i=0; while [ $i -lt 100000000 ]; do i=$((i+1)); done", timer_interval_s: 15 });
+  const id = start("Bash", { command: "head -c 40000000000 /dev/zero | sha256sum", timer_interval_s: 15 });
   while ((bench.harness.executor.work(id)?.pids.length ?? 0) === 0) await new Promise((resolve) => setTimeout(resolve, 5));
   clock.advance(60_000);
   expect(bench.harness.channel.of("timer").filter((event) => event.id === id)).toHaveLength(1);

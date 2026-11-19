@@ -131,9 +131,18 @@ function moveEntry(from: string, to: string, rename: (from: string, to: string) 
   }
 }
 
-/** Zapis atomowy: plik tymczasowy w katalogu docelowym i zmiana nazwy. */
+/**
+ * Zapis atomowy: plik tymczasowy w katalogu docelowym i zmiana nazwy. Plik o kilku dowiązaniach twardych jest
+ * zapisywany w miejscu, bo zmiana nazwy zostawiłaby pozostałe nazwy pliku ze starą treścią.
+ */
 function writeAtomic(path: string, data: Uint8Array, mode: number | null): void {
   mkdirSync(dirname(path), { recursive: true });
+  const present = entryStat(path);
+  if (present !== null && present.isFile() && present.nlink > 1) {
+    writeFileSync(path, data);
+    if (mode !== null) chmodSync(path, mode);
+    return;
+  }
   const temporary = join(dirname(path), "." + basename(path) + ".danaco-" + String(process.pid) + ".tmp");
   try {
     writeFileSync(temporary, data, { mode: mode ?? 0o644 });
@@ -164,10 +173,22 @@ function revertChange(change: FileChange): void {
   else if (change.snapshot !== null) writeAtomic(change.path, readFileSync(change.snapshot), change.mode);
 }
 
+/**
+ * Migawka treści sprzed zmiany po kontroli spójności: treść inna niż zapisana w rekordzie operacji (`beforeHash`)
+ * odrzuca przywrócenie, zamiast po cichu zapisać w pliku treść zmienioną poza warstwą bezpieczeństwa.
+ */
+function intactSnapshot(change: FileChange): string | null {
+  const source = change.snapshot;
+  if (source === null || change.beforeHash === null) return source;
+  const stat = entryStat(source);
+  if (stat !== null && stat.isFile() && sha256(readFileSync(source)) === change.beforeHash) return source;
+  throw new ToolError("snapshot_damaged", "Migawka pliku " + change.path + " jest uszkodzona albo została zmieniona poza warstwą bezpieczeństwa; przywrócenie odrzucone.", "Plik pozostał bez zmian; treść sprzed zmiany odtwórz z repozytorium albo z kopii.");
+}
+
 /** Czy bieżący stan pliku odpowiada stanowi pozostawionemu przez zmianę. */
 function stateMatches(change: FileChange): boolean {
   const stat = entryStat(change.path);
-  if (change.action === "delete") return stat === null;
+  if (change.action === "delete") return stat === null || (stat.isSymbolicLink() && !change.directory);
   if (stat === null) return false;
   if (change.directory || stat.isDirectory()) return change.directory && stat.isDirectory();
   return sha256(readFileSync(change.path)) === change.afterHash;
@@ -506,8 +527,8 @@ class ChangeStore {
     const exists = entryStat(change.path) !== null;
     const base = { path: change.path, mode: change.mode };
     if (change.action === "create") return { ...base, restore: exists ? "remove" : "none", source: null };
-    if (change.action === "modify") return { ...base, restore: "write", source: change.snapshot };
-    if (change.trash === null) return { ...base, restore: "write", source: change.snapshot };
+    if (change.action === "modify") return { ...base, restore: "write", source: intactSnapshot(change) };
+    if (change.trash === null) return { ...base, restore: "write", source: intactSnapshot(change) };
     if (!exists) return { ...base, restore: "revive", source: change.trash };
     if (change.directory) throw new ToolError("conflict", "Katalog " + change.path + " istnieje; przywrócenie katalogu z kosza wymaga wolnej ścieżki.", "Usuń bieżący katalog narzędziem Delete (trafi do kosza sesji), a następnie powtórz Undo.");
     return { ...base, restore: "write", source: change.trash };
@@ -600,5 +621,5 @@ class ChangeStore {
   }
 }
 
-export { ChangeStore, Transaction, Observation, entryStat, stateMatches, operationNumber, moveEntry, onRestored };
+export { AREA as SAFETY_AREA, ChangeStore, Transaction, Observation, entryStat, stateMatches, operationNumber, moveEntry, onRestored };
 export type { SafetyHost, FileAction, FileChange, OperationRecord, OperationMeta, ListFilter, UndoSelector, UndoStep, UndoConflict, UndoPlan, UndoOutcome, RestoreListener };

@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { createHash } from "node:crypto";
-import { ToolError, cleanOutput, errorText, formatDuration, rejectWaitingCommand } from "../core/index.ts";
+import { ToolError, cleanOutput, errorText, formatDuration, rejectWaitingCommand, reviewByTerminal } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
 import { commandAlarm, inspectCommand } from "../safety/index.ts";
 import { runWord } from "./render.ts";
@@ -31,9 +31,13 @@ interface Run {
   startedAt: number;
 }
 
-/** Strażnica polecenia: polecenie czekające odrzuca wyjątkiem; zwraca wzorce zmiany plików spoza `intended` i tekst alarmu. */
-function checkCommand(command: string, intended: readonly string[]): { pending: string[]; alarm: string } {
-  rejectWaitingCommand(command);
+/**
+ * Strażnica polecenia: polecenie czekające, konsolę Operatora i ścieżkę chronioną odrzuca wyjątkiem; zwraca wzorce
+ * zmiany plików spoza `intended` i tekst alarmu.
+ */
+function checkCommand(context: ToolContext, command: string, intended: readonly string[], cwd?: string): { pending: string[]; alarm: string } {
+  rejectWaitingCommand(command, "bash", { env: context.env });
+  reviewByTerminal(context, command, cwd);
   const inspection = inspectCommand(command, "bash");
   const pending = [...new Set(inspection.hits.map((hit) => hit.id))].filter((id) => !intended.includes(id));
   return { pending, alarm: pending.length === 0 ? "" : commandAlarm(inspection) };
@@ -45,7 +49,7 @@ function checkCommand(command: string, intended: readonly string[]): { pending: 
  */
 async function refusal(run: Run, command: string): Promise<string | null> {
   try {
-    const check = checkCommand(command, run.definition.intended ?? []);
+    const check = checkCommand(run.context, command, run.definition.intended ?? [], run.definition.cwd ?? undefined);
     if (check.pending.length > 0) return "polecenie zmienia albo usuwa pliki poza wzorcami wskazanymi przy tworzeniu: " + check.pending.join(", ");
   } catch (failure) {
     return errorText(failure);

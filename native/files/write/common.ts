@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, sep } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 import { ToolError, hasOperatorRole } from "../../core/index.ts";
 import type { EnvSource, JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
 import { OUTSIDE_ELEMENTS, WHOLE_STRUCTURE, analyzeImpact, applyChanges, checkSyntax, decodeText, describeProblem, detectEol, lineChanges, newProblems, openSafety, sha256, splitLines } from "../../safety/index.ts";
@@ -24,6 +24,8 @@ interface WriteSettings {
   maxBytes: number;
   maxEdits: number;
   massMaxFiles: number;
+  /** Liczba elementów, powyżej której `replace_all` jednym krokiem bez celu wymaga potwierdzenia elementów. */
+  massElements: number;
   diffLines: number;
 }
 
@@ -103,6 +105,7 @@ function readWriteSettings(env: EnvSource): WriteSettings {
     maxBytes: positive(env, "MAX_BYTES", 8 * 1024 * 1024),
     maxEdits: positive(env, "MAX_EDITS", 200),
     massMaxFiles: positive(env, "MASS_MAX_FILES", 500),
+    massElements: positive(env, "MASS_ELEMENTS", 3),
     diffLines: positive(env, "DIFF_LINES", 6),
   };
 }
@@ -215,6 +218,32 @@ async function applyMarked(context: ToolContext, base: ChangeRequest, request: C
   return applyChanges(changes, { ...base, edits, verify: false });
 }
 
+const FILE_QUEUES = new Map<string, Promise<void>>();
+
+async function queued<T>(path: string, run: () => Promise<T>): Promise<T> {
+  const previous = FILE_QUEUES.get(path) ?? Promise.resolve();
+  const current = previous.then(run);
+  const settled = current.then(
+    () => undefined,
+    () => undefined,
+  );
+  FILE_QUEUES.set(path, settled);
+  try {
+    return await current;
+  } finally {
+    if (FILE_QUEUES.get(path) === settled) FILE_QUEUES.delete(path);
+  }
+}
+
+/**
+ * Wykonuje zmiany tych samych plików po kolei: równoległe wywołania zmieniające jeden plik liczą nową treść
+ * z treści zapisanej przez poprzednie wywołanie, więc żadna zmiana nie ginie. Pliki są zajmowane w stałej kolejności.
+ */
+function serialized<T>(context: ToolContext, rawPaths: readonly unknown[], run: () => Promise<T>): Promise<T> {
+  const paths = [...new Set(rawPaths.filter((path): path is string => typeof path === "string").map((path) => resolve(context.cwd, path)))].sort();
+  return paths.reduceRight<() => Promise<T>>((inner, path) => () => queued(path, inner), run)();
+}
+
 /** Zapis przez warstwę bezpieczeństwa: alarm przed zapisem, transakcja, kontrola po zapisie z wycofaniem, aktualizacja rejestru odczytów. */
 async function commit(context: ToolContext, request: CommitRequest): Promise<CommitResult> {
   const lsp = optionalService<DiagnosticsProvider>(context, "lsp");
@@ -229,6 +258,7 @@ async function commit(context: ToolContext, request: CommitRequest): Promise<Com
     ...(request.extra === undefined ? {} : { extra: request.extra }),
     ...(request.targetLabel === undefined ? {} : { targetLabel: request.targetLabel }),
     ...(lsp === null ? {} : { diagnose: (path: string) => lsp.diagnostics(path) }),
+    expected: request.before,
   };
   const marked = request.edits.some((edit) => edit.content !== null && edit.content.startsWith(BYTE_ORDER_MARK));
   const outcome = marked ? await applyMarked(context, base, request) : await applyChanges(openSafety(context).changes, base);
@@ -291,5 +321,5 @@ function stringList(value: unknown): string[] | undefined {
 }
 
 export { BYTE_ORDER_MARK, DIFF, DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY };
-export { changedRange, checkFresh, commit, commonRoot, diffSample, loadFile, okLine, optionalService, outcomeResult, readWriteSettings, requireParent, requireWrite, stringList, validateMode, contentFor };
+export { changedRange, checkFresh, commit, commonRoot, diffSample, loadFile, okLine, optionalService, outcomeResult, readWriteSettings, requireParent, requireWrite, serialized, stringList, validateMode, contentFor };
 export type { CommitRequest, CommitResult, DiagnosticsProvider, DiffMode, LoadedFile, ReadLedger, ValidateMode, Verbosity, WriteSettings };

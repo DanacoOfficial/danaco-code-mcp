@@ -151,7 +151,7 @@ async function executeRun(context: ToolContext, request: RunRequest): Promise<Ru
   const policy = readPolicy(context.env);
   const notes: string[] = [];
   const framework = chooseFramework(request, notes);
-  if (request.command !== null) checkCommandLine(request.command);
+  if (request.command !== null) checkCommandLine(context, request.command, request.dir);
   const id = recordId("run", context);
   const reports = reportsDirectory(context);
   const plan = buildPlan({

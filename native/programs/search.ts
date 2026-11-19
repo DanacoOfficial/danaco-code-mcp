@@ -56,7 +56,7 @@ const searchTool = defineTool<SearchInput>({
   name: "SearchPrograms",
   title: "Wyszukiwanie programów katalogu",
   description:
-    "Wyszukuje programy i skille katalogu Danaco według zadania, tematu albo nazwy; obejmuje wyłącznie programy z przydziału profilu. " +
+    "Wyszukuje programy i skille katalogu według zadania, tematu albo nazwy; obejmuje wyłącznie programy z przydziału profilu. " +
     "Wynik: wiersz `nazwa [kategoria] — przeznaczenie` od najlepiej dopasowanej pozycji; znacznik `[karta]` oznacza program, którego kartę trzeba odczytać przed użyciem (ProgramsDescribe), " +
     "a dopisek „nie do tego; zamiast: …” program nieprzeznaczony do opisanego zadania. `queries` łączy kilka zapytań w jednym wywołaniu. " +
     "Gdy nazwa programu jest znana, właściwe jest ProgramsDescribe; przegląd kategorii daje ProgramsCatalog.",

@@ -6,7 +6,7 @@ import { ToolError, defineCommandTool } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
 import { openSafety, unifiedDiff } from "../../safety/index.ts";
 import type { UndoSelector } from "../../safety/index.ts";
-import { DIFF, DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY, changedRange, checkFresh, commit, diffSample, loadFile, okLine, outcomeResult, readWriteSettings, requireWrite, stringList, validateMode, contentFor } from "./common.ts";
+import { DIFF, DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY, changedRange, checkFresh, commit, diffSample, loadFile, okLine, outcomeResult, readWriteSettings, requireWrite, serialized, stringList, validateMode, contentFor } from "./common.ts";
 import type { CommitResult, LoadedFile, WriteSettings } from "./common.ts";
 import { changedNames, computeChange, leftoverReferences, stepNotes } from "./compute.ts";
 import type { FileComputation } from "./compute.ts";
@@ -98,10 +98,14 @@ async function runEdit(input: Record<string, unknown>, context: ToolContext): Pr
   const settings = readWriteSettings(context.env);
   if (typeof input["undo"] === "string") return undoOperation(input["undo"], context, settings);
   if (typeof input["file_path"] !== "string") throw new ToolError("invalid_argument", "Pole file_path jest wymagane.");
+  return serialized(context, [input["file_path"]], () => editFile(input, context, settings));
+}
+
+async function editFile(input: Record<string, unknown>, context: ToolContext, settings: WriteSettings): Promise<ToolResult> {
   const file = loadFile(context, input["file_path"], settings);
   const specs = editSpecs(input, settings);
   checkFresh(context, file, input["expect_sha256"], settings);
-  const change = file.exists ? computeChange(file, specs, { allowRemoval: false }) : creation(file, specs);
+  const change = file.exists ? computeChange(file, specs, { allowRemoval: false, massElements: settings.massElements }) : creation(file, specs);
   if (change.step.replaced === 0 || (file.exists && change.after === file.text)) return { text: "OK " + file.path + " bez zmian" + (change.step.replaced === 0 ? ": brak dopasowania (on_missing=skip)" : ""), data: { status: "unchanged" } };
   const preview = input["dry_run"] === true;
   if (!preview) await requireWrite(context, [file.path], settings);

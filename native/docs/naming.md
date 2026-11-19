@@ -13,7 +13,7 @@ bun core/scripts/check.ts names --list   # wykaz program<TAB>narzędzie
 | Nr | Reguła | Przykład poprawny | Przykład błędny |
 |---|---|---|---|
 | 1 | Zapis PascalCase, jeden człon, wyrażenie `^[A-Z][A-Za-z0-9]*$`, najwyżej 64 znaki | `SearchContent` | `search_content`, `Search-Content` |
-| 2 | Bez słów `Danaco`, `Shell`, `Job` w nazwie | `Work` | `Jobs`, `DanacoRead`, `ShellRun` |
+| 2 | Bez słów `Danaco`, `Shell`, `Job` w nazwie narzędzia, w nazwie parametru i w opisach (narzędzia, polecenia, parametru); w opisie dopuszczona jest nazwa zmiennej `DANACO_*` i ścieżka pliku | `Work` | `Jobs`, `DanacoRead`, `ShellRun` |
 | 3 | Pierwszy człon to rodzina ze słownika (sekcja 2) albo cała nazwa jest na liście nazw bez rodziny (sekcja 3) | `GitStatus`, `Read` | `RepoStatus`, `Grep` |
 | 4 | Akronim zapisany jak zwykłe słowo | `Vm`, `Lsp` | `VM`, `LSP` |
 | 5 | Rodzina `Search` ma czasownik z przodu, pozostałe rodziny są rzeczownikowe | `SearchWeb`, `TaskCreate` | `WebSearch`, `CreateTask` |
@@ -41,7 +41,7 @@ Słownik jest zamknięty; rozszerza go wyłącznie decyzja Operatora.
 
 ## 3. Nazwy bez rodziny
 
-Lista zamknięta, 16 nazw: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bash`, `PowerShell`, `Work`, `Monitor`, `Fetch`, `Report`, `Status`, `Lsp` oraz nowe `Delete`, `Undo`, `PromptQuery`. Nazwę `PromptQuery` nadał Operator; obowiązuje dosłownie.
+Lista zamknięta, 17 nazw (stała `BARE` w `core/naming.ts`): `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bash`, `PowerShell`, `Work`, `Monitor`, `Fetch`, `Report`, `Status`, `Lsp` oraz nowe `Delete`, `Undo`, `PromptQuery`, `PromptAssist`. Nazwy `PromptQuery` i `PromptAssist` nadał Operator; obowiązują dosłownie.
 
 | Nazwa | Program | Katalog definicji |
 |---|---|---|
@@ -59,7 +59,7 @@ Lista zamknięta, 16 nazw: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bas
 
 ## 4. Programy
 
-Lista zamknięta, 15 programów. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
+Lista zamknięta, 16 pozycji tabeli: 15 programów z narzędziami w rejestrze oraz rdzeń `core`. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
 
 | Program | Katalog | Odpowiednik MCP | Podkatalogi z narzędziami |
 |---|---|---|---|

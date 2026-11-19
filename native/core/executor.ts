@@ -107,8 +107,14 @@ function inputDigest(input: unknown): string {
   return createHash("sha256").update(JSON.stringify(input) ?? "", "utf8").digest("hex").slice(0, 16);
 }
 
-function rejection(tool: string, error: ToolError): Receipt {
-  return { accepted: false, id: null, tool, command: null, state: "rejected", text: errorText(error), error: { code: error.code, message: error.message, hint: error.hint } };
+/** Najdłuższa nazwa narzędzia powtarzana w potwierdzeniu odrzucenia. */
+const NAME_LIMIT = 80;
+/** Obszar sesji z wynikami wywołań z rolą Operatora; agent nie odczytuje go narzędziami. */
+const OPERATOR_RESULTS_DIRECTORY = "operator-results";
+const REJECTIONS_FILE = RESULTS_DIRECTORY + "/rejected";
+
+function clip(text: string, limit: number): string {
+  return text.length <= limit ? text : text.slice(0, Math.max(0, limit - 1)) + "…";
 }
 
 function killGroups(pids: number[]): void {
@@ -160,6 +166,7 @@ class Executor {
   readonly #pending: DeliveryEvent[] = [];
   readonly #idle: Array<() => void> = [];
   #channel: DeliveryChannel | null;
+  #rejections = 0;
 
   constructor(options: ExecutorOptions) {
     this.#options = options;
@@ -169,6 +176,7 @@ class Executor {
     this.origin = (options.origin ?? options.env["DANACO_TOOLS_CORE_ORIGIN"] ?? "").trim();
     this.session = new SessionStore(options.env);
     this.session.area(RESULTS_DIRECTORY);
+    this.session.area(OPERATOR_RESULTS_DIRECTORY);
     this.#audit = new AuditLog(this.session, this.#clock, this.settings);
     this.#metrics = new MetricsLog(this.session);
     this.#works = new WorkRegistry(this.session, this.#clock);
@@ -206,8 +214,27 @@ class Executor {
       const error = failure instanceof ToolError ? failure : new ToolError("internal", failure instanceof Error ? failure.message : String(failure));
       this.#metrics.rejected();
       this.#audit.append({ event: "reject", tool: name, code: error.code, input: inputDigest(input) });
-      return rejection(name, error);
+      return this.#rejection(name, error);
     }
+  }
+
+  /** Potwierdzenie odrzucenia w granicach limitu znaków; pełna treść ponad limit trafia do katalogu sesji. */
+  #rejection(name: string, error: ToolError): Receipt {
+    const limit = this.settings.resultLimit;
+    const full = errorText(error);
+    const tool = clip(String(name), NAME_LIMIT);
+    let text = full;
+    if (full.length > limit) {
+      this.#rejections += 1;
+      let path = "";
+      try {
+        path = this.session.write(REJECTIONS_FILE + "-" + this.#rejections + ".txt", full);
+      } catch {
+        path = "";
+      }
+      text = shapeResult(full, limit, path, "head").text;
+    }
+    return { accepted: false, id: null, tool, command: null, state: "rejected", text, error: { code: error.code, message: clip(error.message, limit), hint: clip(error.hint, limit) } };
   }
 
   /** Zatrzymuje zadanie: oczekujące od razu, działające sygnałem anulowania z wymuszeniem po karencji. */
@@ -327,7 +354,7 @@ class Executor {
   /** Sprawdza wywołanie bez jego przyjęcia: narzędzie, schemat, rola; zwraca cechy wywołania. */
   #checkCall(name: string, input: unknown, options: SubmitOptions): { tool: ToolDefinition; command: string | null; traits: Traits } {
     const tool = this.#options.registry.get(name);
-    if (tool === undefined) throw new ToolError("unknown_tool", "Narzędzie " + name + " nie jest zarejestrowane.");
+    if (tool === undefined) throw new ToolError("unknown_tool", "Narzędzie " + clip(String(name), NAME_LIMIT) + " nie jest zarejestrowane.");
     const call = validateCall(tool, input, this.settings.resultLimit);
     if (options.delivery !== undefined) requireMode(options.delivery);
     const traits = this.#traits(tool, call.command);
@@ -455,7 +482,7 @@ class Executor {
     const { record, tool } = entry;
     const masking = this.#masking(tool);
     const full = masking ? maskResult(result.text, this.settings)[0] : result.text;
-    const relative = RESULTS_DIRECTORY + "/" + record.id + ".txt";
+    const relative = this.#resultsOf(record) + "/" + record.id + ".txt";
     let resultPath = "";
     let saved = "";
     try {
@@ -521,9 +548,20 @@ class Executor {
     entry.record.note = visible.slice(0, NOTE_LIMIT);
   }
 
+  /**
+   * Kontrola uprawnień integratora. Bez niej zwykłe skutki uboczne przechodzą, a cel zastrzeżony dla Operatora
+   * (`operator:…`) jest odrzucany: wywołanie bez roli Operatora nie może samo przyznać sobie sterowania Operatora.
+   */
   #permission(request: PermissionRequest): Promise<PermissionDecision> {
     const ask = this.#options.permission;
-    return ask === undefined ? Promise.resolve<PermissionDecision>({ behavior: "allow" }) : ask(request);
+    if (ask !== undefined) return ask(request);
+    const reserved = typeof request.target === "string" && request.target.startsWith("operator:");
+    return Promise.resolve<PermissionDecision>(reserved ? { behavior: "deny", reason: "polecenie Operatora wymaga roli Operatora albo kontroli uprawnień" } : { behavior: "allow" });
+  }
+
+  /** Obszar wyników zadania: wywołanie z rolą Operatora zapisuje wynik poza obszarem czytanym przez agenta. */
+  #resultsOf(record: StoredWork): string {
+    return record.role === "operator" ? OPERATOR_RESULTS_DIRECTORY : RESULTS_DIRECTORY;
   }
 
   #spawn(entry: Entry, request: SpawnRequest): Promise<SpawnOutcome> {
@@ -573,7 +611,7 @@ class Executor {
     const full = masking ? maskResult(notice.text, this.settings)[0] : notice.text;
     entry.notices += 1;
     let noticePath = "";
-    if (full.length > entry.limit) noticePath = this.session.write(RESULTS_DIRECTORY + "/" + record.id + ".notice-" + entry.notices + ".txt", full);
+    if (full.length > entry.limit) noticePath = this.session.write(this.#resultsOf(record) + "/" + record.id + ".notice-" + entry.notices + ".txt", full);
     const shaped = shapeResult(full, entry.limit, noticePath);
     const event: NoticeEvent = { type: "notice", id: record.id, tool: tool.name, command: record.command, at: this.#clock.now(), text: shaped.text, topic: notice.topic ?? "", chars: shaped.chars, omitted: shaped.omitted, noticePath };
     if (notice.data !== undefined) event.data = masking ? maskValue(notice.data, [], this.settings) : notice.data;
@@ -647,5 +685,5 @@ class Executor {
   }
 }
 
-export { Executor };
+export { Executor, OPERATOR_RESULTS_DIRECTORY };
 export type { ExecutorOptions, SubmitOptions, OperatorLimits };
