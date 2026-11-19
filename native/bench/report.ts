@@ -10,6 +10,17 @@ const REPORT_NAME = "benchmark";
 const EMPTY = "—";
 const TARGET_SPEEDUP = 2;
 const NO_REMARK = "przyczyna nieopisana w pliku scenariuszy";
+/** Poniżej tej mediany czasu obu stron iloraz jest oznaczany jako orientacyjny (rozrzut porównywalny z różnicą). */
+const NOISE_MS = 1;
+const NOISE_MARK = " ~";
+const FIXTURE_MARK = "{tmp}";
+
+interface ReportOptions {
+  /** Katalog danych próbnych pomiaru; w plikach raportu zastępowany symbolem `{tmp}`. */
+  fixtureDir?: string;
+  /** Zachowuje w pliku JSON pojedyncze pomiary; domyślnie zostają mediany, minima i maksima. */
+  samples?: boolean;
+}
 
 function cell(value: number | null | undefined, digits = 2): string {
   return value === null || value === undefined ? EMPTY : value.toFixed(digits);
@@ -23,8 +34,14 @@ function sideCells(side: SideOutcome): string[] {
   return [cell(side.returnMs?.median), cell(side.deliveryMs?.median), cell(side.chars, 0)];
 }
 
+function speedupCell(value: number | null, mcpMs: number | null | undefined, nativeMs: number | null | undefined): string {
+  const noisy = value !== null && typeof mcpMs === "number" && typeof nativeMs === "number" && mcpMs < NOISE_MS && nativeMs < NOISE_MS;
+  return cell(value) + (noisy ? NOISE_MARK : "");
+}
+
 function scenarioRow(outcome: ScenarioOutcome): string {
-  const cells = [outcome.id, ...sideCells(outcome.mcp), ...sideCells(outcome.native), cell(outcome.deliverySpeedup), cell(outcome.charsRatio)];
+  const speedup = speedupCell(outcome.deliverySpeedup, outcome.mcp.deliveryMs?.median, outcome.native.deliveryMs?.median);
+  const cells = [outcome.id, ...sideCells(outcome.mcp), ...sideCells(outcome.native), speedup, cell(outcome.charsRatio)];
   return "| " + cells.join(" | ") + " |";
 }
 
@@ -37,14 +54,14 @@ function detailRows(outcome: ScenarioOutcome): string[] {
   const sides: Array<[string, SideOutcome]> = [["MCP", outcome.mcp], ["natywne", outcome.native]];
   return sides.map(([label, side]) => {
     const state = side.available ? "zmierzono " + String(side.samples.length) + "×" : "pominięto";
-    const cells = [outcome.id, label, side.tool === "" ? EMPTY : side.tool, state, String(side.errors), String(side.extraCalls), cell(side.fullChars, 0), escapeCell(side.reason === "" ? EMPTY : side.reason)];
+    const cells = [outcome.id, label, side.tool === "" ? EMPTY : side.tool, state, String(side.errors), String(side.extraCalls), cell(side.clientCalls, 0), cell(side.fullChars, 0), escapeCell(side.reason === "" ? EMPTY : side.reason)];
     return "| " + cells.join(" | ") + " |";
   });
 }
 
 function toolRow(tool: ToolOutcome): string {
   const name = tool.mcpTool === tool.tool ? tool.tool : tool.tool + " (MCP " + tool.mcpTool + ")";
-  const cells = [name, String(tool.scenarios.length), cell(tool.mcpReturnMs), cell(tool.mcpDeliveryMs), cell(tool.mcpChars, 0), cell(tool.nativeReturnMs), cell(tool.nativeDeliveryMs), cell(tool.nativeChars, 0), cell(tool.deliverySpeedup), cell(tool.charsRatio), String(tool.errors)];
+  const cells = [name, String(tool.scenarios.length), cell(tool.mcpReturnMs), cell(tool.mcpDeliveryMs), cell(tool.mcpChars, 0), cell(tool.nativeReturnMs), cell(tool.nativeDeliveryMs), cell(tool.nativeChars, 0), speedupCell(tool.deliverySpeedup, tool.mcpDeliveryMs, tool.nativeDeliveryMs), cell(tool.charsRatio), String(tool.errors)];
   return "| " + cells.join(" | ") + " |";
 }
 
@@ -112,7 +129,7 @@ function toMarkdown(report: BenchReport): string {
     ...unmeasuredSection(report),
     "## Porównanie według scenariusza (mediany)",
     "",
-    "Czasy w milisekundach, rozmiary w znakach trafiających do kontekstu. Przyspieszenie to iloraz czasu doręczenia MCP do natywnego, oszczędność znaków to iloraz znaków MCP do natywnych; wartość powyżej 1 oznacza przewagę narzędzia natywnego.",
+    "Czasy w milisekundach, rozmiary w znakach trafiających do kontekstu. Przyspieszenie to iloraz czasu doręczenia MCP do natywnego, oszczędność znaków to iloraz znaków MCP do natywnych; wartość powyżej 1 oznacza przewagę narzędzia natywnego. Znak `~` przy przyspieszeniu oznacza iloraz orientacyjny: obie strony poniżej " + String(NOISE_MS) + " ms.",
     "",
     "| Scenariusz | MCP zwrot | MCP doręczenie | MCP znaki | Natywne zwrot | Natywne doręczenie | Natywne znaki | Przyspieszenie | Oszczędność znaków |",
     "|---|---|---|---|---|---|---|---|---|",
@@ -120,22 +137,32 @@ function toMarkdown(report: BenchReport): string {
     "",
     "## Szczegóły",
     "",
-    "| Scenariusz | Strona | Narzędzie | Pomiar | Błędy | Wywołania dodatkowe | Pełny wynik (zn.) | Uwagi |",
-    "|---|---|---|---|---|---|---|---|",
+    "Wywołania klienta maszyn to mediana uruchomień zamiennika klienta na pomiar; z rzeczywistym klientem każde trwa od ok. 0,1 s (stan puli) do minut (start, przesył).",
+    "",
+    "| Scenariusz | Strona | Narzędzie | Pomiar | Błędy | Wywołania dodatkowe | Wywołania klienta maszyn | Pełny wynik (zn.) | Uwagi |",
+    "|---|---|---|---|---|---|---|---|---|",
     ...report.scenarios.flatMap(detailRows),
     "",
   ];
   return lines.join("\n");
 }
 
+/** Postać raportu do zapisu: bez ścieżek katalogu tymczasowego i domyślnie bez pojedynczych pomiarów. */
+function portableReport(report: BenchReport, options: ReportOptions = {}): BenchReport {
+  const text = JSON.stringify(report, (key, value: unknown) => (key === "samples" && options.samples !== true ? [] : value));
+  const fixture = options.fixtureDir ?? "";
+  return JSON.parse(fixture === "" ? text : text.replaceAll(JSON.stringify(fixture).slice(1, -1), FIXTURE_MARK)) as BenchReport;
+}
+
 /** Zapisuje raport jako `benchmark.json` i `benchmark.md` w katalogu wyjściowym; zwraca ścieżki obu plików. */
-function writeReport(report: BenchReport, directory: string): { json: string; markdown: string } {
+function writeReport(report: BenchReport, directory: string, options: ReportOptions = {}): { json: string; markdown: string } {
   mkdirSync(directory, { recursive: true });
   const json = join(directory, REPORT_NAME + ".json");
   const markdown = join(directory, REPORT_NAME + ".md");
-  writeFileSync(json, JSON.stringify(report, null, 2) + "\n");
-  writeFileSync(markdown, toMarkdown(report));
+  writeFileSync(json, JSON.stringify(portableReport(report, options), null, 2) + "\n");
+  writeFileSync(markdown, toMarkdown(portableReport(report, { ...options, samples: true })));
   return { json, markdown };
 }
 
-export { toMarkdown, writeReport, REPORT_NAME };
+export { toMarkdown, writeReport, portableReport, REPORT_NAME, NOISE_MARK, FIXTURE_MARK };
+export type { ReportOptions };
