@@ -204,6 +204,7 @@ describe("EvidenceVerify i done_when", () => {
     expect(explicit.text).toMatch(/^done_when: NIESPEŁNIONE 0\/1/);
     expect(explicit.text).toContain("brak aktualnego dowodu");
     await bench.close();
+    project?.remove();
     const alone = setup({ "a.txt": "x\n" });
     const event = await alone.bench.call("EvidenceVerify", { taskId: "7" });
     expect(event.text).toContain("uwaga: usługa tasks niepodłączona: kryteria podaj parametrem done_when");
