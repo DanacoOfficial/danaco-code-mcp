@@ -71,6 +71,7 @@ Stan sesji jest migawką w `$DANACO_SESSION/native/terminal/sessions/<dialekt>-<
 - Sesja PowerShell bez własnego katalogu zaczyna w katalogu sesji bash o tej samej nazwie. Zmienne PowerShell są zapisywane przez `Export-Clixml`, więc obiekty żywe (uchwyty, połączenia) wracają jako dane.
 - Proces uruchomiony przez `&` należy do zadania; zadanie kończy się, gdy proces zamknie wyjście albo przekieruje je do pliku.
 - Ostatni wiersz pliku stderr zadania zawiera dane sesji poprzedzone znakiem U+001E; narzędzie usuwa go z wyniku.
+- `sessionsService(executor.session)` z `index.ts` zwraca obiekt interfejsu `terminal` (`sessions()` z polami `name`, `pid`, `cwd`, `busy`, `work_id`), który integrator podaje w `services` wykonawcy dla polecenia `sessions` narzędzia `Work`.
 - `listSessions(context.session)` z `index.ts` zwraca wykaz sesji (`dialect`, `name`, `cwd`, `turn`, `savedAt`) dla polecenia `sessions` narzędzia `Work`.
 
 ## Strażnica
