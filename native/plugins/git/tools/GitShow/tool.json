@@ -1,7 +1,7 @@
 {
   "name": "GitShow",
   "plugin": "git",
-  "short": "",
+  "short": "Pokazuje jedną albo kilka rewizji: autora, datę, komunikat i zwięzłą różnicę, albo treść wskazanego pliku w stanie z danej rewizji. Użyj po GitLog, aby przeczytać konkretną rewizję lub dawną wersję pliku bez przełączania gałęzi; różnicę między dowolnymi dwiema rewizjami i zmiany niezapisane pokazuje GitDiff.",
   "program": {
     "key": "git",
     "directory": "git"
@@ -9,5 +9,10 @@
   "side_effects": "read",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "GitLog",
+    "GitDiff",
+    "Read",
+    "GitCheckpoint"
+  ]
 }

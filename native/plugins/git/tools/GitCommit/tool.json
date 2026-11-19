@@ -1,7 +1,7 @@
 {
   "name": "GitCommit",
   "plugin": "git",
-  "short": "",
+  "short": "Tworzy rewizję z jawnie wskazanych plików albo, w dwóch krokach, ze wszystkich zmian, z komunikatem Conventional Commits, podpisem i stopką autorstwa; przed zapisem sam sprawdza zmiany i wstrzymuje rewizję alarmem przy sekrecie, pliku poza zakresem zapisu albo znaczniku konfliktu. Użyj po zakończeniu spójnej zmiany na gałęzi roboczej; niczego nie wysyła do repozytorium zdalnego i nie przepisuje historii.",
   "program": {
     "key": "git",
     "directory": "git"
@@ -9,5 +9,12 @@
   "side_effects": "write",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "GitStatus",
+    "GitDiff",
+    "GitReview",
+    "GitStage",
+    "GitBranch",
+    "GitLog"
+  ]
 }

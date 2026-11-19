@@ -1,7 +1,7 @@
 {
   "name": "GitBranch",
   "plugin": "git",
-  "short": "",
+  "short": "Zarządza gałęziami lokalnymi i drzewami roboczymi: wykaz, tworzenie, przełączanie, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań oraz dodawanie drzewa roboczego. Użyj, aby rozpocząć pracę na gałęzi roboczej, gdy bieżąca jest chroniona, albo uporządkować gałęzie. Nie scala gałęzi i niczego nie wysyła do repozytorium zdalnego.",
   "program": {
     "key": "git",
     "directory": "git"
@@ -64,5 +64,11 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "GitStatus",
+    "GitCommit",
+    "GitCheckpoint",
+    "GitStage",
+    "GitLog"
+  ]
 }
