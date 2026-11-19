@@ -186,3 +186,33 @@ test("błędy wejścia: brak tury, brak punktu, brak parametrów, nieznana prób
   expect((await harness.operator(TOOL, { action: "adopt" })).text).toStartWith("ERR invalid_argument");
   expect((await harness.operator(TOOL, { action: "compare", attempt: "9.9" })).text).toStartWith("ERR not_found");
 });
+
+test("po przyjęciu próby obejmującej kilka tur można cofnąć ostatnią turę i turę wewnątrz przyjętego zakresu", async () => {
+  harness = createRewindHarness();
+  await twoTurns();
+  await harness.turn("trzecie polecenie", () => harness.put(0, "d.txt", "d\n"));
+  const afterThird = harness.snapshot();
+  const changed = await harness.operator(TOOL, { action: "change", turn: 2, message: "drugie inaczej" });
+  await harness.operator(TOOL, { action: "change", plan_id: planOf(changed.text), confirm_external: true });
+  await harness.turn(null, () => harness.put(0, "e.txt", "e\n"));
+  const retried = await harness.operator(TOOL, { action: "retry", hint: "jeszcze raz" });
+  await harness.operator(TOOL, { action: "retry", plan_id: planOf(retried.text), confirm_external: true });
+  await harness.turn(null, () => harness.put(0, "g.txt", "g\n"));
+  const adoption = await harness.operator(TOOL, { action: "adopt", attempt: "2.1" });
+  const adopted = await harness.operator(TOOL, { action: "adopt", plan_id: planOf(adoption.text), confirm_external: true });
+  expect(adopted.isError).toBe(false);
+  expect(harness.snapshot()).toEqual(afterThird);
+  expect(harness.conversation.log.map((turn) => turn.number)).toEqual([1, 2, 3]);
+
+  const listed = (await harness.operator(TOOL, { action: "list" })).text;
+  expect(listed).not.toContain("bez punktu");
+  expect(listed).toMatch(/tura 2 cp-2 /);
+  const inside = await harness.operator(TOOL, { action: "change", turn: 3, message: "trzecie inaczej" });
+  expect(inside.text).not.toContain("point_missing");
+  expect(inside.text).toMatch(/^plan-\d+ cofnięcie tury 3 do cp-2: zmienione 0, utworzone 0, usunięte 1 /m);
+  const last = await harness.operator(TOOL, { action: "retry", hint: "ostatnia tura" });
+  expect(last.text).toMatch(/^plan-\d+ cofnięcie tury 3 do cp-2: /m);
+  const applied = await harness.operator(TOOL, { action: "retry", plan_id: planOf(last.text), confirm_external: true });
+  expect(applied.text.split("\n")[0]).toStartWith("cofnięto tury 3 do cp-2: zmienione 0, utworzone 0, usunięte 1 | zgodność pełna");
+  expect(Object.keys(harness.snapshot()).some((name) => name.endsWith("d.txt"))).toBe(false);
+});

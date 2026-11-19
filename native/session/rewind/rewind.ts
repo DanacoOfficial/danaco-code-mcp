@@ -11,7 +11,7 @@ import { compareSides, comparisonText, currentSide, pointSide } from "../checkpo
 import { CheckpointStore } from "../checkpoint/store.ts";
 import type { Point } from "../checkpoint/store.ts";
 import { addAttempt, conversationOf, findAttempt, readLedger } from "./conversation.ts";
-import type { Attempt, ConversationControl } from "./conversation.ts";
+import type { Attempt, ConversationControl, RetiredPoint } from "./conversation.ts";
 
 type Input = Record<string, unknown>;
 type RewindKind = "retry" | "change";
@@ -44,6 +44,7 @@ interface RewindPayload {
 }
 
 const TOOL = "SessionRewind";
+const RETIRED_SUFFIX = " (cofnięta)";
 const HINT_PREFIX = "Wskazówka Operatora do ponownego wykonania: ";
 
 const PLAN_ID: JsonSchemaProperty = { type: "string", pattern: "^plan-[0-9]+$", description: "Identyfikator planu z podglądu; wykonuje zaplanowane cofnięcie. Domyślnie brak (podgląd)." };
@@ -69,7 +70,7 @@ function lastTurn(store: CheckpointStore, conversation: ConversationControl | nu
 function basePoint(store: CheckpointStore, turn: number): Point {
   if (turn === 1) return store.base();
   const point = store.points().reverse().find((item) => item.kind === "auto" && item.turn === turn - 1);
-  if (point === undefined) throw new ToolError("point_missing", "Brak punktu automatycznego sprzed tury " + String(turn) + ".", "Cofanie tur wymaga trybu turn (SessionCheckpoint action=settings) i punktu nieusuniętego ponad limit.");
+  if (point === undefined) throw new ToolError("point_missing", "Brak punktu automatycznego sprzed tury " + String(turn) + ".", "Cofanie tur wymaga trybu turn (SessionCheckpoint action=settings) i punktu nieusuniętego ponad limit; turę bez punktu cofa się razem z wcześniejszą turą, która ma punkt (wykaz: action=list).");
   return point;
 }
 
@@ -147,9 +148,23 @@ function keepAttempt(context: ToolContext, store: CheckpointStore, result: Resto
 }
 
 /** Punkty automatyczne cofniętych tur przestają wyznaczać tury; zostają jako punkty bezpieczeństwa. */
-function retire(store: CheckpointStore, turn: number): void {
+function retire(store: CheckpointStore, turn: number): RetiredPoint[] {
+  const retired: RetiredPoint[] = [];
   for (const point of store.points()) {
-    if (point.kind === "auto" && point.turn >= turn) store.save({ ...point, kind: "safety", label: point.label + " (cofnięta)" });
+    if (point.kind !== "auto" || point.turn < turn) continue;
+    store.save({ ...point, kind: "safety", label: point.label + RETIRED_SUFFIX });
+    retired.push({ turn: point.turn, point: point.id });
+  }
+  return retired;
+}
+
+/** Przyjęcie próby przywraca punkty automatyczne jej tur pośrednich: bez nich nie da się cofnąć tury wewnątrz przyjętego zakresu. */
+function revive(store: CheckpointStore, attempt: Attempt): void {
+  const present = new Map(store.points().map((point) => [point.id, point]));
+  for (const item of attempt.retired ?? []) {
+    const point = present.get(item.point);
+    if (point === undefined || point.kind !== "safety" || item.turn >= attempt.through) continue;
+    store.save({ ...point, kind: "auto", label: point.label.endsWith(RETIRED_SUFFIX) ? point.label.slice(0, -RETIRED_SUFFIX.length) : point.label });
   }
 }
 
@@ -164,9 +179,9 @@ async function applyRewind(input: Input, context: ToolContext, kind: RewindKind)
   const base = store.get(payload.point);
   const stopped = await halt(context, conversation, payload.turn);
   const result = executeRestore(context, store, base, [], { kind: "attempt", label: "próba tury " + String(payload.turn), turn: payload.last });
-  retire(store, payload.turn);
+  const retired = retire(store, payload.turn);
   const cut = conversation === null ? null : await conversation.truncate(payload.turn);
-  const attempt = keepAttempt(context, store, result, { turn: payload.turn, through: payload.last, reason: kind, message: payload.original, hint: payload.hint, branch: cut?.branch ?? null });
+  const attempt = keepAttempt(context, store, result, { turn: payload.turn, through: payload.last, reason: kind, message: payload.original, hint: payload.hint, branch: cut?.branch ?? null, retired });
   await conversation?.inject(payload.message);
   context.audit({ event: "rewind_" + kind, turn: payload.turn, last: payload.last, point: base.id, attempt: attempt.id });
   const talk = cut === null ? ["rozmowa: brak podłączenia sterowania rozmową — pliki cofnięte, wiadomość do ponownego wysłania:", payload.message] : ["rozmowa: usunięte tury: " + String(cut.removed) + "; wiadomość przekazana do wykonania"];
@@ -251,10 +266,11 @@ async function applyAdopt(input: Input, context: ToolContext): Promise<ToolResul
   const attempt = findAttempt(readLedger(context), payload.attempt);
   const stopped = await halt(context, conversation, attempt.turn);
   const result = executeRestore(context, store, store.get(attempt.point), [], { kind: "attempt", label: "próba tury " + String(attempt.turn), turn: payload.last });
-  retire(store, attempt.turn);
+  const retired = retire(store, attempt.turn);
+  revive(store, attempt);
   capturePoint(context, store, { kind: "auto", label: "tura " + String(attempt.through) + " (próba " + attempt.id + ")", turn: attempt.through });
   const talk = attempt.branch !== null && conversation?.restore !== undefined ? await conversation.restore(attempt.branch) : null;
-  const kept = keepAttempt(context, store, result, { turn: attempt.turn, through: payload.last, reason: "adopt", message: attempt.message, hint: "", branch: talk?.branch ?? null }, attempt.id);
+  const kept = keepAttempt(context, store, result, { turn: attempt.turn, through: payload.last, reason: "adopt", message: attempt.message, hint: "", branch: talk?.branch ?? null, retired }, attempt.id);
   context.audit({ event: "rewind_adopt", attempt: attempt.id, kept: kept.id });
   const lines = ["próba " + attempt.id + " przyjęta (" + attempt.point + "): " + restoredText(result), "stan dotychczasowy zachowany jako próba " + kept.id + " w " + kept.point, "rozmowa: " + (talk?.restored === true ? "część rozmowy próby przywrócona" : "bez zmian"), ...(stopped.length > 0 ? ["zatrzymane zadania: " + stopped.join(", ")] : [])];
   return { text: lines.join("\n"), isError: result.remaining > 0, data: { attempt: attempt.id, kept: kept.id, operations: result.outcome.operations, stopped } };

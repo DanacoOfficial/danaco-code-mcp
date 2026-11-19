@@ -64,7 +64,7 @@ zatrzymane zadania: work-12
 
 `retry` cofa wyłącznie zmiany ostatniej tury: stanem docelowym jest punkt `auto` tury poprzedniej, więc zmiany tur wcześniejszych zostają.
 
-`adopt` przywraca pliki do punktu próby (dwa kroki jak wyżej), zapisuje stan dotychczasowy jako kolejną próbę, tworzy punkt `auto` ostatniej tury próby i, gdy próba ma zachowaną część rozmowy, a interfejs ma metodę `restore`, przywraca tę część rozmowy. `compare` podaje zestawienie i pliki (`M +3 −1 /ścieżka`) oraz opis prób: rodzaj cofnięcia, zakres tur, wskazówkę.
+`adopt` przywraca pliki do punktu próby (dwa kroki jak wyżej), zapisuje stan dotychczasowy jako kolejną próbę, tworzy punkt `auto` ostatniej tury próby, przywraca punkty `auto` tur pośrednich próby wycofane przy jej zachowaniu (pole `retired` próby), dzięki czemu po przyjęciu próby obejmującej kilka tur można cofnąć ostatnią turę i każdą turę wewnątrz zakresu, a także, gdy próba ma zachowaną część rozmowy, a interfejs ma metodę `restore`, przywraca tę część rozmowy. `compare` podaje zestawienie i pliki (`M +3 −1 /ścieżka`) oraz opis prób: rodzaj cofnięcia, zakres tur, wskazówkę.
 
 ## 4. Interfejs sterowania rozmową
 
@@ -122,7 +122,7 @@ Wartość parametru jest czytana jako JSON, a gdy nie jest poprawnym JSON, jako 
 
 ## 6. Dane w katalogu sesji
 
-`$DANACO_SESSION/native/session/rewind/ledger.json`: `attempts` (`id`, `turn`, `number`, `through` — ostatnia tura objęta próbą, `point`, `at`, `reason` — `retry`, `change`, `adopt`, `message`, `hint`, `branch`) oraz `adopted` (numer tury → próba przyjęta). Dziennik audytu rdzenia dostaje wpisy `rewind_retry`, `rewind_change`, `rewind_adopt`.
+`$DANACO_SESSION/native/session/rewind/ledger.json`: `attempts` (`id`, `turn`, `number`, `through` — ostatnia tura objęta próbą, `point`, `at`, `reason` — `retry`, `change`, `adopt`, `message`, `hint`, `branch`, `retired` — wycofane punkty automatyczne tur próby: `turn`, `point`) oraz `adopted` (numer tury → próba przyjęta). Dziennik audytu rdzenia dostaje wpisy `rewind_retry`, `rewind_change`, `rewind_adopt`.
 
 ## 7. Testy
 
