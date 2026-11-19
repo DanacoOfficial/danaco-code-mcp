@@ -1,7 +1,10 @@
 // (c) 2026 Danaco Official. All rights reserved.
 // Danaco Code
 // Version: 1.1.0
-import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { basename } from "node:path";
+import { ToolError } from "../core/index.ts";
+import type { ServiceProcesses } from "../core/index.ts";
 
 /** Komunikat JSON-RPC protokołu serwera języka. */
 interface RpcMessage {
@@ -18,11 +21,19 @@ interface Transport {
   pid: number;
   write(data: Uint8Array): void;
   onData(listener: (chunk: Uint8Array) => void): void;
-  onExit(listener: () => void): void;
+  /** Odbiorca końca kanału; `detail` to ostatni wiersz wyjścia błędów serwera, gdy jest znany. */
+  onExit(listener: (detail?: string) => void): void;
   kill(): void;
 }
 
-type Launcher = (argv: readonly string[], cwd: string, env: Record<string, string>) => Transport;
+/** Dostęp do procesów usługowych rdzenia przekazywany przy uruchomieniu serwera. */
+interface LaunchHost {
+  processes: ServiceProcesses;
+  /** Zatrzymanie procesu po tylu ms bez wejścia i wyjścia. */
+  idleMs: number;
+}
+
+type Launcher = (argv: readonly string[], cwd: string, env: Record<string, string>, host: LaunchHost) => Transport;
 
 const HEADER_END = new Uint8Array([13, 10, 13, 10]);
 const MESSAGE_BYTES_MAX = 64 * 1024 * 1024;
@@ -84,27 +95,51 @@ class MessageDecoder {
   }
 }
 
-/** Uruchamia serwer języka jako proces potomny ze standardowym wejściem i wyjściem w roli kanału. */
-const processLauncher: Launcher = (argv, cwd, env) => {
-  const child = spawn(argv[0] ?? "", argv.slice(1), { cwd, env, stdio: ["pipe", "pipe", "ignore"] });
-  child.stdin.on("error", () => undefined);
+const SERVICE_NAMES_MAX = 64;
+
+/** Nazwa procesu usługowego serwera: program i skrót korzenia projektu; zajęta nazwa dostaje kolejny numer. */
+function serviceName(processes: ServiceProcesses, program: string, root: string): string {
+  const base = "lsp-" + basename(program).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 40) + "-" + createHash("sha1").update(root).digest("hex").slice(0, 8);
+  for (let attempt = 1; attempt <= SERVICE_NAMES_MAX; attempt += 1) {
+    const name = attempt === 1 ? base : base + "-" + String(attempt);
+    if (processes.get(name) === undefined) return name;
+  }
+  throw new ToolError("lsp_unavailable", "Zbyt wiele procesów serwera języka " + basename(program) + " dla korzenia " + root + ".");
+}
+
+/** Uruchamia serwer języka jako proces usługowy rdzenia; standardowe wejście i wyjście są kanałem, wyjście błędów trafia do pliku sesji. */
+const processLauncher: Launcher = (argv, cwd, _env, host) => {
+  const running = host.processes.start({ name: serviceName(host.processes, argv[0] ?? "", cwd), argv: [...argv], cwd, capture: "stderr", idleMs: host.idleMs });
+  const dataListeners: Array<(chunk: Uint8Array) => void> = [];
+  const exitListeners: Array<(detail?: string) => void> = [];
+  let lastError = "";
+  running.subscribe({
+    data: (stream, chunk) => {
+      if (stream === "stdout") for (const listener of dataListeners) listener(chunk);
+    },
+    line: (stream, line) => {
+      if (stream === "stderr" && line.trim() !== "") lastError = line.trim();
+    },
+    exit: () => {
+      for (const listener of exitListeners) listener(lastError === "" ? undefined : lastError);
+    },
+  });
   return {
-    pid: child.pid ?? 0,
+    pid: running.pid,
     write: (data) => {
-      if (child.stdin.writable) child.stdin.write(data);
+      running.write(data);
     },
     onData: (listener) => {
-      child.stdout.on("data", (chunk: Uint8Array) => listener(chunk));
+      dataListeners.push(listener);
     },
     onExit: (listener) => {
-      child.once("exit", listener);
-      child.once("error", listener);
+      exitListeners.push(listener);
     },
     kill: () => {
-      child.kill("SIGTERM");
+      running.stop("zamknięcie serwera języka");
     },
   };
 };
 
-export { encodeMessage, MessageDecoder, processLauncher };
-export type { RpcMessage, Transport, Launcher };
+export { encodeMessage, MessageDecoder, processLauncher, serviceName };
+export type { RpcMessage, Transport, Launcher, LaunchHost };

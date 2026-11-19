@@ -109,7 +109,7 @@ function searchReport(hits: readonly Hit[], total: number, queries: readonly str
     for (const hit of own) body.push(hitLine(hit, base, input.with_signature === true));
   }
   return {
-    summary: "symbole: " + String(hits.length) + (total > hits.length ? " z " + String(total) : "") + " (" + analysis + (notes === "" ? "" : "; " + notes) + ") w " + base,
+    summary: "symbole: " + String(hits.length) + (total > hits.length ? " z " + String(total) : "") + " (" + analysis + (notes === "" ? "" : "; " + notes) + ")" + bench.inPlace(base),
     body,
     brief: hits.map((hit) => hit.name + " " + displayPath(hit.path, base) + ":" + String(hit.line)),
     data: { analysis, root: base, count: hits.length, total, items: hits },

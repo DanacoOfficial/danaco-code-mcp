@@ -54,13 +54,13 @@ function callItem(bench: Workbench, direction: "incoming" | "outgoing", call: Ra
 async function serverCalls(bench: Workbench, target: Target, direction: Direction): Promise<{ calls: CallItem[]; server: string } | null> {
   return bench.withServer(target.language, target.root, async (client) => {
     bench.open(client, target.path);
-    const prepared = (await client.request("textDocument/prepareCallHierarchy", lspPosition(target), bench.remainingMs())) as RawCallItem[] | null;
+    const prepared = (await bench.ask(client, "textDocument/prepareCallHierarchy", lspPosition(target))) as RawCallItem[] | null;
     const item = prepared?.[0];
     const calls: CallItem[] = [];
     if (item === undefined) return { calls, server: client.name };
     for (const side of ["incoming", "outgoing"] as const) {
       if (direction !== "both" && direction !== side) continue;
-      const raw = (await client.request("callHierarchy/" + side + "Calls", { item }, bench.remainingMs())) as RawCall[] | null;
+      const raw = (await bench.ask(client, "callHierarchy/" + side + "Calls", { item })) as RawCall[] | null;
       for (const call of raw ?? []) {
         const found = callItem(bench, side, call);
         if (found !== null) calls.push(found);
@@ -148,9 +148,9 @@ async function codeActions(bench: Workbench, target: Target, endLine: number, li
   const last = Math.max(first, endLine - 1);
   const served = await bench.withServer(target.language, target.root, async (client) => {
     bench.open(client, target.path);
-    const known = ((await client.diagnostics(target.path, Math.min(bench.remainingMs(), 2000))) ?? []).filter((item) => overlaps(item, first, last));
+    const known = ((await client.diagnostics(target.path, Math.min(bench.remainingMs(), 2000), bench.context.signal)) ?? []).filter((item) => overlaps(item, first, last));
     const range = { start: { line: first, character: 0 }, end: { line: last, character: bench.lineText(target.path, last + 1).length } };
-    const raw = (await client.request("textDocument/codeAction", { textDocument: { uri: fileUri(target.path) }, range, context: { diagnostics: known } }, bench.remainingMs())) as RawAction[] | null;
+    const raw = (await bench.ask(client, "textDocument/codeAction", { textDocument: { uri: fileUri(target.path) }, range, context: { diagnostics: known } })) as RawAction[] | null;
     return { actions: raw ?? [], server: client.name };
   });
   if (served === null) throw new ToolError("unavailable", "Operacja code_actions wymaga serwera języka " + target.language + ".", bench.notes.join("; "));

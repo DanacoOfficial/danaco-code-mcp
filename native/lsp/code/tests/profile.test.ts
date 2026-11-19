@@ -97,7 +97,7 @@ test("pamięć podręczna sesji: ponowne użycie, unieważnienie zmianą manifes
   }
 });
 
-test("repozytorium git: rewizja, ogniska zmian, zmiany niezatwierdzone, pliki ignorowane pominięte", async () => {
+test("repozytorium git: rewizja, ogniska zmian bez plików blokad, bieżące zmiany niezatwierdzone, pliki ignorowane pominięte", async () => {
   const bench = createBench();
   project(bench);
   bench.file(".gitignore", "node_modules/\n.env\nignored/\n");
@@ -107,6 +107,7 @@ test("repozytorium git: rewizja, ogniska zmian, zmiany niezatwierdzone, pliki ig
   git(bench.root, "commit", "-q", "-m", "pierwsza");
   for (const round of [1, 2]) {
     bench.file("src/util.ts", "export const c = " + String(round + 1) + ";\n");
+    bench.file("bun.lock", "runda " + String(round) + "\n");
     git(bench.root, "commit", "-q", "-am", "zmiana " + String(round));
   }
   bench.file("src/cli.ts", "export const b = 2;\n");
@@ -121,6 +122,11 @@ test("repozytorium git: rewizja, ogniska zmian, zmiany niezatwierdzone, pliki ig
   expect(event.text).not.toContain("Polecenia");
   const nested = await bench.call("CodeProfile", { root: "src", sections: ["hotspots"] });
   expect(nested.text).toContain("  util.ts 3");
+  expect(event.text).not.toContain("bun.lock");
+  bench.file("src/later.ts", "export const l = 1;\n");
+  const cached = await bench.call("CodeProfile", { sections: ["hotspots"] });
+  expect(cached.text).toContain("[z pamięci podręcznej sesji, wiek ");
+  expect(cached.text).toContain("niezatwierdzone: 3 (src/cli.ts, src/later.ts, src/new.ts)");
 });
 
 test("interfejs programu files zastępuje własny wykaz plików, limit Operatora ucina wykaz", async () => {

@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 import type { ToolDefinition } from "../core/index.ts";
-import { LSP_SERVICE, createLspApi } from "./api.ts";
+import { LSP_SERVICE, createLspApi, languageService } from "./api.ts";
 import type { LspApi } from "./api.ts";
 import { createLspTool } from "./lsp-tool.ts";
 import { createSearchTool } from "./search-tool.ts";
@@ -28,6 +28,6 @@ const tools: readonly ToolDefinition[] = program.tools;
 
 const api: LspApi = program.api;
 
-export { tools, api, createLsp, LSP_SERVICE };
+export { tools, api, createLsp, languageService, LSP_SERVICE };
 export type { LspProgram, LspOptions };
 export type * from "./api.ts";

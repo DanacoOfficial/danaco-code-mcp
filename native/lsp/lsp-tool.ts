@@ -180,7 +180,7 @@ function createLspTool(runtime: LspRuntime): ToolDefinition {
         properties: { ...POSITION, end_line: { type: "integer", minimum: 1, description: "Ostatni wiersz zakresu. Domyślnie wiersz z line." } },
         run: onTarget((bench, target, limit, input) => codeActions(bench, target, optionalNumber(input, "end_line") ?? target.line, limit)),
       },
-      servers: { description: "stan puli serwerów języka i serwery dostępne na hoście", run: async (input, context) => finish(serversReport(start(input, context).bench), input) },
+      servers: { description: "stan puli serwerów języka i serwery dostępne na hoście", control: true, sideEffects: "read", run: async (input, context) => finish(serversReport(start(input, context).bench), input) },
     },
   });
 }
