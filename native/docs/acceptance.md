@@ -4,7 +4,7 @@ Dokument podaje stan katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/nat
 
 ## 1. Rejestr narzędzi
 
-Rejestr zbiorczy `native/index.ts` zawiera 130 narzędzi w 16 programach (odczyt eksportu `programs`). Stan obejmuje scalenie programów zbudowanych poza przebiegiem poprawek (sekcja 9).
+Rejestr zbiorczy `native/index.ts` zawiera 130 narzędzi w 16 programach (odczyt eksportu `programs`). Stan obejmuje scalenie programów zbudowanych poza przebiegiem poprawek (sekcja 10).
 
 | Program | Narzędzia | Wykaz |
 |---|---|---|
@@ -36,42 +36,43 @@ Ze 130 narzędzi 98 ma odpowiednik w serwerze MCP; 32 są nowe (`Undo`, `Delete`
 
 ## 3. Testy i pokrycie
 
-Polecenie `bun test --coverage --coverage-reporter=lcov`: 1897 testów zaliczonych, 0 niezaliczonych, 134 plików testów, 13146 sprawdzeń, czas 109,81 s. Liczba katalogów `danaco-native-*` w `$TMPDIR` przed testami i po testach jest równa (testy nie zostawiają katalogów).
+Polecenie `bun test --coverage --coverage-reporter=lcov` po scaleniu programów dodatkowych: 2245 testów zaliczonych, 0 niezaliczonych, 0 pominiętych, 164 plików testów, 16923 sprawdzeń, czas 119,20 s. Testy modułów rzeczywistych programu `media` działają na katalogu zasobów przygotowanym poleceniem `bun media/assets/prepare.ts`; bez zasobów są pomijane z komunikatem. Wykaz katalogów `$TMPDIR` przed testami i po testach jest równy (testy nie zostawiają katalogów).
 
 Pokrycie liczone z raportu `lcov` dla plików kodu poza testami, pogrupowane według katalogu programu. Katalog `tests` zawiera testy zbiorcze rejestru i połączeń między programami oraz testy odtwarzające rund weryfikacji; `bench` jest narzędziem pomiarowym, nie programem rejestru.
 
 | Katalog | Pliki testów | Testy zaliczone | Testy niezaliczone | Pokrycie wierszy | Pokrycie funkcji |
 |---|---|---|---|---|---|
-| `core` | 11 | 202 | 0 | 99,21% (4162 z 4195) | 96,14% (872 z 907) |
-| `safety` | 11 | 143 | 0 | 99,86% (2854 z 2858) | 98,62% (571 z 579) |
-| `files` | 16 | 273 | 0 | 98,78% (4277 z 4330) | 98,67% (819 z 830) |
-| `terminal` | 12 | 286 | 0 | 99,21% (3245 z 3271) | 98,34% (593 z 603) |
-| `web` | 6 | 66 | 0 | 97,90% (2561 z 2616) | 94,35% (434 z 460) |
-| `tasks` | 3 | 52 | 0 | 99,81% (2089 z 2093) | 98,80% (494 z 500) |
-| `session` | 6 | 86 | 0 | 99,53% (2314 z 2325) | 99,28% (553 z 557) |
-| `agents` | 10 | 136 | 0 | 99,35% (3352 z 3374) | 98,13% (683 z 696) |
-| `programs` | 8 | 65 | 0 | 99,28% (1386 z 1396) | 98,61% (284 z 288) |
-| `vm` | 6 | 49 | 0 | 99,64% (1963 z 1970) | 99,46% (371 z 373) |
-| `cron` | 3 | 47 | 0 | 99,33% (883 z 889) | 99,38% (161 z 162) |
-| `lsp` | 7 | 81 | 0 | 99,49% (2732 z 2746) | 98,47% (710 z 721) |
-| `git` | 5 | 57 | 0 | 99,22% (2163 z 2180) | 99,43% (525 z 528) |
-| `verify` | 9 | 94 | 0 | 99,15% (2789 z 2813) | 98,84% (513 z 519) |
-| `prompt-query` | 5 | 43 | 0 | 99,06% (736 z 743) | 98,55% (204 z 207) |
-| `prompt-assist` | 6 | 65 | 0 | 99,32% (1306 z 1315) | 97,62% (246 z 252) |
+| `core` | 11 | 204 | 0 | 99,28% (4022 z 4051) | 96,17% (829 z 862) |
+| `safety` | 11 | 143 | 0 | 99,89% (2821 z 2824) | 98,60% (562 z 570) |
+| `files` | 16 | 273 | 0 | 98,73% (4119 z 4172) | 98,76% (797 z 807) |
+| `terminal` | 12 | 286 | 0 | 99,15% (3153 z 3180) | 98,28% (571 z 581) |
+| `web` | 6 | 66 | 0 | 97,80% (2442 z 2497) | 94,06% (412 z 438) |
+| `tasks` | 3 | 52 | 0 | 99,80% (2022 z 2026) | 98,95% (469 z 474) |
+| `session` | 15 | 152 | 0 | 99,07% (4452 z 4494) | 98,52% (998 z 1013) |
+| `agents` | 14 | 176 | 0 | 99,38% (4192 z 4218) | 98,44% (823 z 836) |
+| `programs` | 8 | 65 | 0 | 99,22% (1275 z 1285) | 98,58% (277 z 281) |
+| `vm` | 6 | 49 | 0 | 99,63% (1873 z 1880) | 99,72% (357 z 358) |
+| `cron` | 3 | 47 | 0 | 99,28% (832 z 838) | 99,29% (140 z 141) |
+| `lsp` | 7 | 81 | 0 | 99,46% (2572 z 2586) | 98,56% (684 z 694) |
+| `git` | 5 | 57 | 0 | 99,20% (2109 z 2126) | 99,42% (514 z 517) |
+| `verify` | 9 | 94 | 0 | 99,13% (2732 z 2756) | 98,82% (502 z 508) |
+| `prompt-query` | 5 | 43 | 0 | 98,99% (685 z 692) | 98,40% (184 z 187) |
+| `sub-assist` | 17 | 238 | 0 | 99,69% (3843 z 3855) | 98,01% (888 z 906) |
+| `media` | 5 | 58 | 0 | 99,29% (2112 z 2127) | 97,00% (421 z 434) |
 | `bench` | 3 | 29 | 0 | 99,70% (993 z 996) | 96,12% (223 z 232) |
-| `tests` | 7 | 123 | 0 | — | — |
-| `index.ts`, `services.ts` | — | — | — | 92,94% (395 z 425) | 80,95% (102 z 126) |
-| razem | 134 | 1897 | 0 | 99,17% (40200 z 40535) | 97,87% (8358 z 8540) |
+| `tests` | 8 | 132 | 0 | — | — |
+| `index.ts`, `services.ts` | — | — | — | 94,58% (523 z 553) | 84,76% (139 z 164) |
+| razem | 164 | 2245 | 0 | 99,19% (46777 z 47161) | 97,87% (9792 z 10005) |
 
-Złożoność cyklomatyczna: funkcja `functionComplexities` programu `verify` na 328 plikach kodu poza testami daje 7707 funkcji, w tym 0 ponad próg 15.
+Złożoność cyklomatyczna: funkcja `functionComplexities` programu `verify` na 433 plikach kodu poza testami daje 9392 funkcje, w tym 0 ponad próg 15.
 
 ## 4. Kontrola nazw, nagłówków i licencji
 
 | Polecenie | Wynik |
 |---|---|
-| `bun core/scripts/check.ts all` | kod 0: `OK (names, headers, licenses): 121 narzędzi w 15 programach` |
+| `bun core/scripts/check.ts all` | kod 0: `OK (names, headers, licenses): 130 narzędzi w 16 programach` |
 
-Katalogi z narzędziami mają pliki `PROGRAM.md` (23) i `LICENSE` (23); osobno istnieje `native/LICENSE`. Żaden plik `.ts`, `.md` ani `.json` w `native/` nie zawiera dopisku hooka zapisu środowiska.
+Katalogi z narzędziami mają pliki `PROGRAM.md` (29) i `LICENSE` (29); osobno istnieje `native/LICENSE`. Żaden plik `.ts`, `.md` ani `.json` w `native/` nie zawiera dopisku hooka zapisu środowiska.
 
 ## 5. Pomiar względem serwera MCP
 
@@ -274,9 +275,27 @@ Wykaz w sekcji 8.
 | Zadania w tle i subskrypcje | zdarzenia `status`, `timer`, `notice`; narzędzia `Work` i `Monitor` |
 | Kotwica dziennika audytu | skrót z `SessionAudit` przechowany poza katalogiem sesji i podawany parametrem `anchor_hash` |
 
-## 10. Porządki przebiegu końcowego
+## 10. Scalenie programów zbudowanych poza przebiegiem poprawek
+
+Gałęzie `danacotools-extra-session-files`, `danacotools-extra-session-restore`, `danacotools-extra-agent-debug`, `danacotools-extra-media` i `danacotools-subassist` są scalone w `danacotools-integration` (rewizje scalające `6216f24`, `6d8523a`, `4c805c4`, `a086af2`, `49d027c`).
+
+| Zakres | Wynik | Sprawdzenie |
+|---|---|---|
+| Program `sub-assist` (`SubpromAssist`, `SubcorAssist`, `SubverAssist`) w miejsce `prompt-assist` | katalog `native/prompt-assist` usunięty; kontrola nazw odrzuca program `prompt-assist` i nazwę `PromptAssist` | `native/core/tests/naming.test.ts`, `native/tests/registry.test.ts` |
+| Rola Operatora asystentów | rola rdzenia zamiast usługi `sub_assist_operator` | `native/sub-assist/tests`, `native/tests/prompt.test.ts` |
+| Harmonogram oceny okresowej | sygnały okresowe rdzenia (`executor.setSignal`, `executor.onSignal`); wpis usuwany przy `native.shutdown()` | `native/core/tests/lifecycle.test.ts`, `native/tests/extra.test.ts` |
+| Stan asystentów i rejestr ustaleń | obszar `$DANACO_SESSION/native/sub-assist` na liście ścieżek chronionych; odmowa uruchomienia `sub-assist/cli.ts` i `prompt-query/cli.ts` w strażnicy terminala | `native/tests/extra.test.ts`, `native/tests/prompt.test.ts` |
+| Program `media` (`MediaRead`, `MediaVoice`) | cztery zależności wykonawcze dopuszczone wymaganiem A5; katalog zasobów modeli przygotowany skryptem programu (kontrola `--check`: kod 0) | `native/media/tests` (58 testów, 0 pominiętych) |
+| `SessionAttach`, `SessionWorkspace` | przestrzeń robocza w strażnicy rdzenia, w programie `git` (przez strażnicę) i w terminalu; wyszukiwanie i punkt wspólny na interfejsach rejestru; wskazanie `MediaRead` w opisie załącznika | `native/tests/extra.test.ts` |
+| `SessionCheckpoint`, `SessionRewind` | korzenie do zapisu z interfejsu `workspace`, opcja `turnSignal`, magazyn punktów i rejestr prób na liście ścieżek chronionych | `native/tests/extra.test.ts` |
+| `AgentDebug` | narzędzie programu `agents`; usługa modelu z `options.services` | `native/tests/extra.test.ts` |
+
+Sprawy tych programów ze stanem po scaleniu: `native/docs/open-issues.md`, sekcja „merge-extra”. Tabele sekcji 5–8 opisują stan sprzed scalenia i nie obejmują narzędzi dołączonych (pomiar względem serwera MCP dotyczy 98 narzędzi mających odpowiednik MCP).
+
+## 11. Porządki przebiegu końcowego
 
 | Czynność | Wynik |
 |---|---|
 | Worktree gałęzi scalonych | usunięto `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/promptquery` (gałąź `danacotools-promptquery` scalona, drzewo bez zmian); pozostałe worktree należą do gałęzi niescalonych (decyzja nr 16) |
+| Worktree gałęzi programów dodatkowych | po scaleniu usunięto `subassist`, `extra-media`, `extra-session-files`, `extra-session-restore`, `extra-agent-debug` z `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees` (drzewa bez zmian); gałęzie `danacotools-subassist` i `danacotools-extra-*` pozostają |
 | Katalogi `danaco-native-*` w `$TMPDIR` | usunięto 134 katalogi starsze niż początek przebiegu, nieużywane przez żaden działający proces konta |

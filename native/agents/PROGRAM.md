@@ -7,7 +7,7 @@
 | **Licencja** | `native/agents/LICENSE` |
 | **Rola** | agenci w tle: osobne procesy Danaco Code CLI prowadzone turami w zadaniach `work-N` |
 | **Obszar sesji** | `$DANACO_SESSION/native/agents/` (wpisy, wyniki, kroki, wiadomości, worktree agentów) |
-| **Podkatalogi programu** | `native/agents/orchestration` (`AgentWorkflow`, `AgentWait`), `native/agents/review` (`AgentHandback`, `AgentReview`, `AgentMerge`) — manifesty szczegółowe i pliki licencji w tych katalogach |
+| **Podkatalogi programu** | `native/agents/orchestration` (`AgentWorkflow`, `AgentWait`), `native/agents/review` (`AgentHandback`, `AgentReview`, `AgentMerge`), `native/agents/debug` (`AgentDebug`) — manifesty szczegółowe i pliki licencji w tych katalogach |
 | **Opis interfejsu** | `native/agents/README.md` |
 
 ## Narzędzia
@@ -24,8 +24,9 @@
 | `AgentHandback` | brak odpowiednika (nowe); zastępuje skracany tekst `AgentResult` | `submit`, `expect`, `read`, `schema`, `list` | `review/LICENSE` | zbudowane |
 | `AgentReview` | brak odpowiednika (nowe); uzupełnia `AgentStart` typu `weryfikator` | `start`, `combine`, `show`, `list` | `review/LICENSE` | zbudowane |
 | `AgentMerge` | brak odpowiednika (nowe); uzupełnia `AgentStart` z `worktree` | `preview`, `apply`, `diff` | `review/LICENSE` | zbudowane |
+| `AgentDebug` | brak odpowiednika (nowe; nazwa nadana przez Operatora) | `start`, `status`, `coverage`, `findings`, `stop`, `list` | `debug/LICENSE` | zbudowane |
 
-Tabela obejmuje cały program. Polecenia i parametry narzędzi podkatalogów opisują manifesty szczegółowe `orchestration/PROGRAM.md` i `review/PROGRAM.md`.
+Tabela obejmuje cały program. Polecenia i parametry narzędzi podkatalogów opisują manifesty szczegółowe `orchestration/PROGRAM.md`, `review/PROGRAM.md` i `debug/PROGRAM.md`.
 
 ## Interfejsy między programami
 

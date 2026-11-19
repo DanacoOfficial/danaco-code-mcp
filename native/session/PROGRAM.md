@@ -7,7 +7,7 @@
 | **Licencja** | `native/session/LICENSE` |
 | **Rola** | pulpit sesji (`Status`) i raport z wykonanych prac (`Report`) |
 | **Obszar sesji** | `$DANACO_SESSION/native/session/` (`status.json`, `report/items.jsonl`, `report/meta.json`, `report/report.<md|html|json>`) |
-| **Podkatalogi programu** | `native/session/operator` (`SessionCost`, `SessionAudit`, `SessionPolicy`) — manifest szczegółowy i plik licencji w tym katalogu |
+| **Podkatalogi programu** | `native/session/operator` (`SessionCost`, `SessionAudit`, `SessionPolicy`), `native/session/attach` (`SessionAttach`), `native/session/workspace` (`SessionWorkspace`), `native/session/checkpoint` (`SessionCheckpoint`), `native/session/rewind` (`SessionRewind`) — manifest szczegółowy i plik licencji w każdym z tych katalogów |
 
 ## Narzędzia
 
@@ -18,8 +18,12 @@
 | `SessionCost` | brak (nowe; rozszerza koszt z `AgentList` na całą sesję) | `summary`, `breakdown`, `budget`, `timeline`, `export` | `operator/LICENSE` | zbudowane |
 | `SessionAudit` | brak (nowe; rozszerza `stats` i `activity` narzędzia `Report`) | `verify`, `extract`, `denials`, `anomalies`, `stats`, `anchor`, `export` | `operator/LICENSE` | zbudowane |
 | `SessionPolicy` | brak (nowe) | `check`, `batch`, `paths`, `rules` | `operator/LICENSE` | zbudowane |
+| `SessionAttach` | brak (nowe) | `add`, `list`, `show`, `remove`, `export` | `attach/LICENSE` | zbudowane |
+| `SessionWorkspace` | brak (nowe) | `add`, `remove`, `list`, `status`, `set`, `resolve`, `search`, `diff`, `checkpoint` | `workspace/LICENSE` | zbudowane |
+| `SessionCheckpoint` | brak (nowe) | `create`, `list`, `show`, `diff`, `restore`, `pin`, `label`, `remove`, `settings` | `checkpoint/LICENSE` | zbudowane |
+| `SessionRewind` | brak (nowe) | `retry`, `change`, `list`, `compare`, `adopt`, `preview` | `rewind/LICENSE` | zbudowane |
 
-Tabela obejmuje cały program. Polecenia i parametry narzędzi `SessionCost`, `SessionAudit` i `SessionPolicy` opisuje manifest szczegółowy `operator/PROGRAM.md`.
+Tabela obejmuje cały program. Polecenia i parametry narzędzi `SessionCost`, `SessionAudit` i `SessionPolicy` opisuje manifest szczegółowy `operator/PROGRAM.md`; narzędzia `SessionAttach`, `SessionWorkspace`, `SessionCheckpoint` i `SessionRewind` opisują manifesty `attach/PROGRAM.md`, `workspace/PROGRAM.md`, `checkpoint/PROGRAM.md` i `rewind/PROGRAM.md`.
 
 ## Interfejsy między programami
 
