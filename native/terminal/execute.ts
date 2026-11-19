@@ -356,6 +356,7 @@ function baseDirectory(dialect: Dialect, request: TerminalRequest, context: Tool
 interface TerminalWorkspace {
   resolve(address: string, base?: string): { path: string };
   check(op: "write", address: string, base?: string): string;
+  roots?(): { alias: string; path: string; mode: string }[];
   environment(): Record<string, string>;
 }
 
@@ -435,7 +436,7 @@ async function executeCommand(dialect: Dialect, input: Input, context: ToolConte
   if (dialect === "powershell") requirePowershell(settings.powershellProgram, context);
   const launch = prepareLaunch(dialect, request, settings, context);
   const cwd = guardedCwd(launch, context);
-  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, ...(request.stdin === undefined ? {} : { stdin: request.stdin }), intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context), sessionDir: context.session.dir, paths: context.guard, workspace: launch.workspace, ...(dialect === "bash" ? { carried: readCarried(launch.stateDir) } : {}) });
+  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, ...(request.stdin === undefined ? {} : { stdin: request.stdin }), intended: request.intended, cwd, env: { ...context.env, ...launch.workspaceEnv, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context), sessionDir: context.session.dir, paths: context.guard, workspace: launch.workspace, ...(dialect === "bash" ? { carried: readCarried(launch.stateDir) } : {}) });
   if (verdict.alarm !== null) return { text: verdict.alarm, isError: true, data: { state: "BLOCKED", alarm: true } };
   const decision = await context.permission({ tool: context.call.tool, sideEffects: "exec", input, target: request.command });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na uruchomienie polecenia" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));

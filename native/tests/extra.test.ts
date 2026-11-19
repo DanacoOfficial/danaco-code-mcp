@@ -3,8 +3,9 @@
 // Version: 1.1.0
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { createRepository, readBase, scripted } from "../agents/debug/tests/helpers.ts";
 import type { Clock, Receipt, ResultEvent } from "../core/index.ts";
 import { ManualClock, MemoryChannel, temporarySession } from "../core/testing.ts";
@@ -87,6 +88,53 @@ describe("przestrzeń robocza w strażnicy rdzenia i programach", () => {
     const copied = await bench.agent("Bash", { command: "cp a.txt " + join(roots.lib, "b.txt"), cwd: "main:" });
     expect(copied.text).toStartWith("ERR workspace_read_only");
     expect(await Bun.file(join(roots.lib, "b.txt")).text()).toBe("beta\n");
+  });
+
+  test("terminal odrzuca każde polecenie zapisu w korzeniu tylko do odczytu, a polecenia odczytu wykonuje", async () => {
+    const bench = open();
+    const roots = await workspace(bench);
+    const git = (...args: string[]): string => execFileSync("git", ["-C", roots.lib, "-c", "user.name=t", "-c", "user.email=t@e.invalid", ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    git("init", "-q", "-b", "main");
+    git("add", "-A");
+    git("commit", "-q", "-m", "base");
+    const before = readdirSync(roots.lib).sort();
+    const inLib = (name: string): string => join(roots.lib, name);
+    const denied: Record<string, unknown>[] = [
+      { command: "touch " + inLib("r2.txt") },
+      { command: "cd " + roots.lib + " && touch r4.txt" },
+      { command: "mkdir " + inLib("r9") },
+      { command: "git -C " + roots.lib + " commit -q --allow-empty -m x" },
+      { command: "touch r15.txt", cwd: "lib:" },
+      { command: "ln -s /etc/hostname " + inLib("lnk") },
+      { command: "chmod 777 " + inLib("b.txt") },
+      { command: "git -C " + roots.lib + " checkout -q -b nowa" },
+      { command: "echo " + inLib("xa.txt") + " | xargs touch" },
+      { command: "echo x > $DANACO_WORKSPACE_LIB/r8.txt", intended: ["$DANACO_WORKSPACE_LIB/r8.txt"] },
+      { command: "mv " + inLib("b.txt") + " przeniesiony.txt", cwd: "main:" },
+      { command: "python3 -c \"open('" + inLib("py.txt") + "','w')\"" },
+      { command: "touch " + relative(roots.main, inLib("rel.txt")), cwd: "main:" },
+    ];
+    for (const input of denied) {
+      const result = await bench.agent("Bash", input);
+      expect(String(input["command"]) + " → " + result.text).toStartWith(String(input["command"]) + " → ERR workspace_read_only");
+    }
+    expect(readdirSync(roots.lib).sort()).toEqual(before);
+    expect(statSync(inLib("b.txt")).mode & 0o777).not.toBe(0o777);
+    expect(git("rev-list", "--count", "HEAD").trim()).toBe("1");
+    expect(git("branch", "--show-current").trim()).toBe("main");
+    const allowed: Record<string, unknown>[] = [
+      { command: "cat " + inLib("b.txt") },
+      { command: "ls && git status --short && git log --oneline", cwd: "lib:" },
+      { command: "echo " + inLib("b.txt") + " | xargs grep -l beta", cwd: "main:" },
+      { command: "cp " + inLib("b.txt") + " kopia.txt", cwd: "main:" },
+      { command: "touch nowy-w-main.txt", cwd: "main:" },
+    ];
+    for (const input of allowed) {
+      const result = await bench.agent("Bash", input);
+      expect(String(input["command"]) + " → " + String(result.isError) + " " + result.text).toStartWith(String(input["command"]) + " → false OK");
+    }
+    expect(await Bun.file(join(roots.main, "kopia.txt")).text()).toBe("beta\n");
+    expect(readdirSync(roots.lib).sort()).toEqual(before);
   });
 
   test("wyszukiwanie i punkt wspólny korzeni działają na interfejsach rejestru zbiorczego", async () => {
