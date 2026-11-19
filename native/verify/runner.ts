@@ -171,12 +171,12 @@ async function executeRun(context: ToolContext, request: RunRequest): Promise<Ru
   context.emit("uruchamianie: " + plan.argv.slice(0, 3).join(" "));
   const timeoutS = Math.min(request.timeoutS ?? policy.testTimeoutS, policy.testTimeoutS);
   const [outcome, fingerprint] = await Promise.all([
-    context.spawn({ argv: plan.argv, cwd: request.dir, timeoutMs: timeoutS * 1000, env: { CI: "1", NO_COLOR: "1" }, onLine: progressReporter(context) }),
+    context.spawn({ argv: plan.argv, cwd: request.dir, timeoutMs: timeoutS * 1000, env: { CI: "1", NO_COLOR: "1", ...plan.env }, onLine: progressReporter(context) }),
     codeFingerprint(context, request.dir),
   ]);
   const output = plainOutput(outcome, "stdout") + "\n" + plainOutput(outcome, "stderr");
   const report = plan.report !== null && existsSync(plan.report) ? readFileSync(plan.report, "utf8") : null;
-  const cases = parseCases(framework, request.dir, output, report).map((item) => ({ ...item, message: item.message.slice(0, MESSAGE_MAX) }));
+  const cases = selectedCases(parseCases(framework, request.dir, output, report), request.only).map((item) => ({ ...item, message: item.message.slice(0, MESSAGE_MAX) }));
   const counts = countCases(cases);
   if (outcome.timedOut) notes.push("przekroczono limit czasu " + String(timeoutS) + " s");
   const record: RunRecord = {
@@ -208,6 +208,18 @@ async function executeRun(context: ToolContext, request: RunRequest): Promise<Ru
   saveRecord(context, RUNS, id, record);
   context.audit({ event: "test_run", run: id, framework, status: record.status, failed: counts.failed, fingerprint: fingerprint.id });
   return record;
+}
+
+/** Przy ponowieniu frameworki zgłaszają przypadki spoza wyboru jako pominięte; takie wpisy są odrzucane. */
+function selectedCases(cases: TestCase[], only: readonly TestCase[]): TestCase[] {
+  if (only.length === 0) return cases;
+  const wanted = new Set(only.map((item) => item.id));
+  return cases.filter((item) => item.status !== "skip" || wanted.has(item.id));
+}
+
+/** Czas przypadku w nawiasie; czasy poniżej 10 ms są pomijane jako nieistotne. */
+function duration(item: TestCase): string {
+  return item.ms >= 10 ? " (" + seconds(item.ms) + ")" : "";
 }
 
 function outputTail(output: string): string {
@@ -247,7 +259,7 @@ function renderRun(record: RunRecord, options: RenderOptions): string {
   if (record.fixed.length > 0) lines.push("naprawione (" + String(record.fixed.length) + "): " + labelsOf(record, record.fixed, 5));
   const failed = record.cases.filter((item) => item.status === "fail");
   for (const item of failed.slice(0, options.failures)) {
-    lines.push("FAIL " + caseLabel(item) + (item.ms > 0 ? " (" + seconds(item.ms) + ")" : ""));
+    lines.push("FAIL " + caseLabel(item) + duration(item));
     if (item.message !== "") lines.push(headLines(item.message, options.messageLines));
   }
   if (failed.length > options.failures) lines.push("+" + String(failed.length - options.failures) + " dalszych awarii: TestRun action=show run_id=" + record.id);
@@ -278,5 +290,5 @@ function runData(record: RunRecord): Record<string, unknown> {
   };
 }
 
-export { RUNS, executeRun, renderRun, runData, headline, caseLabel, countCases, compareWithHistory, projectHistory };
+export { RUNS, executeRun, renderRun, runData, headline, caseLabel, duration, selectedCases, countCases, compareWithHistory, projectHistory };
 export type { RunRecord, RunRequest, RunCounts, RunStatus, RenderOptions };

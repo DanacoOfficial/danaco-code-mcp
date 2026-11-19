@@ -130,15 +130,20 @@ function splitJsonStream(text: string): unknown[] {
   return objects;
 }
 
-/** Ustalenia `govulncheck`, w których podatna funkcja jest osiągalna z kodu projektu. */
+/** Ustalenia `govulncheck`, w których podatna funkcja jest osiągalna z kodu projektu; tytuł pochodzi z wpisu OSV. */
 function parseGovulncheck(text: string): Vulnerability[] {
   const found = new Map<string, Vulnerability>();
+  const summaries = new Map<string, string>();
   for (const raw of splitJsonStream(text)) {
-    const finding = asRecord(asRecord(raw)["finding"]);
+    const entry = asRecord(raw);
+    const advisory = asRecord(entry["osv"]);
+    if (typeof advisory["id"] === "string" && typeof advisory["summary"] === "string") summaries.set(advisory["id"], advisory["summary"]);
+    const finding = asRecord(entry["finding"]);
     const frame = asRecord(asList(finding["trace"])[0]);
     const id = String(finding["osv"] ?? "");
     if (id === "" || frame["function"] === undefined) continue;
-    found.set(id, { package: String(frame["module"] ?? ""), id, severity: "unknown", title: "wywołanie " + String(frame["function"]) });
+    const summary = summaries.get(id);
+    found.set(id, { package: String(frame["module"] ?? ""), id, severity: "unknown", title: (summary === undefined ? "" : summary + ": ") + "wywołanie " + String(frame["function"]) });
   }
   return [...found.values()];
 }

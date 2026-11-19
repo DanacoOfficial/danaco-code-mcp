@@ -4,7 +4,8 @@
 
 import { createHash } from "node:crypto";
 import { extname } from "node:path";
-import { languageOf, maskNonCode, outline, scanRegions } from "../safety/index.ts";
+import { languageOf, maskNonCode, scanRegions } from "../safety/index.ts";
+import { complexityOf, functionComplexities } from "./complexity.ts";
 
 const CHECK_KINDS = ["lint", "types", "format", "complexity", "duplication"] as const;
 const SEVERITY_ORDER = ["error", "warning", "info"] as const;
@@ -47,32 +48,17 @@ function maskedCode(file: string, text: string): string {
   return maskNonCode(text, scanRegions(text, language));
 }
 
-const BRACE_DECISIONS = /\b(?:if|for|while|case|catch)\b|&&|\|\||\?\?(?!=)|(?<![?])\?(?![?.:,)\]=>])/g;
-const PYTHON_DECISIONS = /\b(?:if|elif|for|while|except|and|or|case)\b/g;
-
-/** Złożoność cyklomatyczna fragmentu kodu bez komentarzy i napisów: 1 plus liczba punktów decyzji. */
-function complexityOf(code: string, python: boolean): number {
-  return 1 + (code.match(python ? PYTHON_DECISIONS : BRACE_DECISIONS)?.length ?? 0);
-}
-
-/** Funkcje i metody pliku o złożoności ponad próg; granice wyznacza analiza struktury. */
+/** Funkcje i metody pliku o złożoności ponad próg; każda funkcja jest liczona osobno. */
 function complexityFindings(source: SourceFile, maximum: number): { findings: Finding[]; highest: number; functions: number } {
-  const python = PYTHON_EXTENSIONS.has(extname(source.file).toLowerCase());
-  const code = maskedCode(source.file, source.text);
   const findings: Finding[] = [];
+  const measured = functionComplexities(source.file, source.text);
   let highest = 0;
-  let functions = 0;
-  for (const element of outline(source.file, source.text)) {
-    const body = code.slice(element.start, element.end);
-    const callable = element.kind === "function" || element.kind === "method" || (element.kind === "property" && /=>|\bfunction\b/.test(body));
-    if (!callable) continue;
-    functions += 1;
-    const value = complexityOf(body, python);
-    highest = Math.max(highest, value);
-    if (value > maximum)
-      findings.push({ severity: "error", check: "complexity", tool: "danaco", file: source.file, line: element.line, column: 1, rule: "complexity", message: element.path + ": złożoność cyklomatyczna " + String(value) + " > " + String(maximum) });
+  for (const item of measured) {
+    highest = Math.max(highest, item.complexity);
+    if (item.complexity > maximum)
+      findings.push({ severity: "error", check: "complexity", tool: "danaco", file: source.file, line: item.line, column: 1, rule: "complexity", message: item.name + ": złożoność cyklomatyczna " + String(item.complexity) + " > " + String(maximum) });
   }
-  return { findings, highest, functions };
+  return { findings, highest, functions: measured.length };
 }
 
 interface CodeLine {

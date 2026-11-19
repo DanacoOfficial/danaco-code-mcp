@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 import { ToolError, defineCommandTool } from "../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../core/index.ts";
-import { PATH_PROPERTY, listRecords, optionalNumber, optionalString, percent, projectDir, readPolicy, recordId, requireRecord, saveRecord, strings } from "./common.ts";
+import { PATH_PROPERTY, POOL, listRecords, optionalNumber, optionalString, percent, projectDir, readPolicy, recordId, requireRecord, saveRecord, strings, targetList } from "./common.ts";
 import type { VerifyPolicy } from "./common.ts";
 import { criticalFiles, fileDrops, filePercent, parseCoverage, totalsOf } from "./coverage.ts";
 import type { CoverageTotals, FileCoverage } from "./coverage.ts";
@@ -90,13 +90,16 @@ function readCoverageFile(context: ToolContext, dir: string, raw: string): FileC
   return parseCoverage(readFileSync(path, "utf8"), dir);
 }
 
-function checkTests(state: GateState, run: RunRecord | null): void {
+/** Przebieg wykonany przez samą bramkę (`own`) jest przyjmowany także wtedy, gdy testy zmieniły pliki projektu. */
+function checkTests(state: GateState, run: RunRecord | null, own: boolean): void {
   if (!state.checks.has("tests")) return;
   const record = state.record;
-  if (run === null || run.fingerprint.id !== record.fingerprint) {
+  const current = run !== null && run.fingerprint.id === record.fingerprint;
+  if (run === null || (!own && !current)) {
     record.incomplete.push("tests (brak przebiegu testów dla bieżącego kodu: TestRun)");
     return;
   }
+  if (!current) record.notes.push("testy zmieniły pliki projektu w trakcie przebiegu (odcisk " + run.fingerprint.id + " → " + record.fingerprint + ")");
   record.runId = run.id;
   record.summary.push("testy " + String(run.counts.passed) + " ok, " + String(run.counts.failed) + " fail");
   if (run.status !== "pass") record.exceedances.push("testy: " + (run.counts.failed > 0 ? String(run.counts.failed) + " nieudanych" : "przebieg zakończony błędem") + " (" + run.id + ")");
@@ -218,17 +221,19 @@ interface CoverageSource {
   files: FileCoverage[] | null;
   reason: string;
   run: RunRecord | null;
+  /** Prawda, gdy przebieg testów wykonała ta bramka. */
+  own: boolean;
 }
 
 async function coverageSource(context: ToolContext, dir: string, input: Record<string, unknown>, needed: boolean): Promise<CoverageSource> {
   const file = optionalString(input["coverage_file"]);
-  if (file !== undefined) return { files: readCoverageFile(context, dir, file), reason: "raport pokrycia jest pusty", run: projectHistory(context, dir)[0] ?? null };
-  if (!needed) return { files: null, reason: "pominięte", run: projectHistory(context, dir)[0] ?? null };
+  if (file !== undefined) return { files: readCoverageFile(context, dir, file), reason: "raport pokrycia jest pusty", run: projectHistory(context, dir)[0] ?? null, own: false };
+  if (!needed) return { files: null, reason: "pominięte", run: projectHistory(context, dir)[0] ?? null, own: false };
   const framework = (optionalString(input["framework"]) ?? "auto") as FrameworkId | "auto";
   const run = await executeRun(context, {
     dir,
     framework: framework === "auto" ? null : framework,
-    targets: strings(input["targets"]),
+    targets: targetList(input["targets"]),
     filter: null,
     bail: false,
     only: [],
@@ -238,8 +243,8 @@ async function coverageSource(context: ToolContext, dir: string, input: Record<s
     rerunOf: null,
     input,
   });
-  if (run.coverageFile === null) return { files: null, reason: "framework " + run.framework + " nie zapisał raportu pokrycia: podaj coverage_file", run };
-  return { files: parseCoverage(readFileSync(run.coverageFile, "utf8"), dir), reason: "raport pokrycia jest pusty", run };
+  if (run.coverageFile === null) return { files: null, reason: "framework " + run.framework + " nie zapisał raportu pokrycia: podaj coverage_file", run, own: true };
+  return { files: parseCoverage(readFileSync(run.coverageFile, "utf8"), dir), reason: "raport pokrycia jest pusty", run, own: true };
 }
 
 async function check(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -268,7 +273,7 @@ async function check(input: Record<string, unknown>, context: ToolContext): Prom
   context.emit("bramka: testy z pokryciem i audyt zależności");
   const [source, audits] = await Promise.all([coverageSource(context, dir, input, needsCoverage), state.checks.has("vulnerabilities") ? auditDependencies(context, dir) : Promise.resolve(null)]);
   record.fingerprint = (await codeFingerprint(context, dir)).id;
-  checkTests(state, source.run);
+  checkTests(state, source.run, source.own);
   checkCoverage(state, source.files, source.reason);
   checkRegression(state, baselineOf(context, dir, input));
   checkVulnerabilities(state, audits);
@@ -277,7 +282,7 @@ async function check(input: Record<string, unknown>, context: ToolContext): Prom
   saveRecord(context, GATES, record.id, record);
   context.audit({ event: "test_gate", gate: record.id, verdict: record.verdict, exceedances: record.exceedances.length, fingerprint: record.fingerprint });
   const isError = record.verdict === "FAIL" || (record.verdict === "INCOMPLETE" && policy.gateStrict);
-  return { text: renderGate(record, optionalNumber(input["weakest"]) ?? 5), isError, data: gateData(record) };
+  return { text: renderGate(record, optionalNumber(input["weakest"]) ?? 5), isError, data: gateData(record), exitCode: null };
 }
 
 async function showPolicy(_input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -305,6 +310,7 @@ const testGate = defineCommandTool({
   description:
     "Porównuje pokrycie testami i kontrole jakości z progami polityki Operatora (pokrycie ogólne 80%, ścieżki krytyczne 90%, regresja pokrycia ponad 2 punkty, podatności zależności, wynik testów i analizy kodu) i doręcza werdykt PASS, FAIL albo INCOMPLETE z wykazem przekroczeń. Progi można w wywołaniu wyłącznie zaostrzyć.",
   sideEffects: "exec",
+  pool: POOL,
   defaultCommand: "check",
   shared: { weakest: WEAKEST_PROPERTY },
   commands: {
@@ -324,10 +330,11 @@ const testGate = defineCommandTool({
       },
       run: check,
     },
-    policy: { description: "pokazuje obowiązujące progi polityki Operatora", sideEffects: "read", run: showPolicy },
+    policy: { description: "pokazuje obowiązujące progi polityki Operatora", sideEffects: "read", control: true, run: showPolicy },
     show: {
       description: "pokazuje zapisany werdykt z pełnym wykazem podatności",
       sideEffects: "read",
+      control: true,
       properties: { gate_id: { type: "string", pattern: "^gate-[0-9]+$", description: "Identyfikator bramki. Domyślnie ostatnia bramka sesji." } },
       run: show,
     },
