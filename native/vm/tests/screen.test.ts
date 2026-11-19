@@ -76,15 +76,22 @@ test("wejście VNC: jedno polecenie z tokenami, potwierdzenie bez echa, zrzut po
     { action: "move", x: 10, y: 20 },
     { action: "click" },
     { action: "click", button: 3 },
+    { action: "click", x: 30, y: 40 },
     { action: "type", text: "ala ma kota" },
     { action: "paste", text: "wklejka" },
     { action: "key", key: "Return" },
-    { action: "key_combo", keys: ["ctrl", "s"] },
+    { action: "key_combo", keys: ["Ctrl", "s"] },
     { action: "pause", seconds: 0.5 },
   ];
   const result = await harness.call("VmWindowsInput", { actions, screenshot_after: true });
-  expect(result.text).toMatch(/^8\/8 akcji\nzrzut: \S+ 100x50 [0-9a-f]{12}$/);
-  expect(harness.client.of("vnc")[0]?.operation).toEqual(["vnc", "move", "10", "20", "click", "1", "click", "3", "type", "ala ma kota", "paste", "wklejka", "key", "Return", "key", "ctrl+s", "pause", "0.5"]);
+  expect(result.text).toMatch(/^9\/9 akcji\nzrzut: \S+ 100x50 [0-9a-f]{12}$/);
+  expect(harness.client.of("vnc")[0]?.operation).toEqual(["vnc", "move", "10", "20", "click", "1", "click", "3", "move", "30", "40", "click", "1", "type", "ala ma kota", "paste", "wklejka", "key", "return", "key", "ctrl-s", "pause", "0.5"]);
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "click" }] })).text).toBe("ERR invalid_argument: Akcja click wymaga pól x i y albo wcześniejszej akcji move w tej samej serii.");
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "paste", text: "a" }, { action: "paste", text: "b" }] })).text).toStartWith("ERR invalid_argument: Seria akcji może zawierać jedną akcję paste.");
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "type", text: "x".repeat(501) }] })).text).toStartWith("ERR invalid_argument: Akcja type przyjmuje do 500 znaków");
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "type", text: "a\nb" }] })).text).toContain("wyślij akcją paste");
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "pause", seconds: 0 }] })).text).toStartWith("ERR invalid_argument: Akcja pause wymaga pola seconds większego od 0.");
+  expect(harness.client.of("vnc")).toHaveLength(1);
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "move", x: 100, y: 5 }] })).text).toBe("ERR invalid_argument: Akcja move: x=100 poza ekranem 100x50.");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "pause", seconds: 30 }] })).text).toStartWith("ERR waiting_command: Akcja pause może trwać najwyżej 1 s.");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "drag", x: 1, y: 1, x2: 2, y2: 2 }] })).state).toBe("rejected");
@@ -93,7 +100,7 @@ test("wejście VNC: jedno polecenie z tokenami, potwierdzenie bez echa, zrzut po
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "key_combo" }] })).text).toStartWith("ERR invalid_argument: Akcja key_combo");
   expect((await harness.call("VmWindowsInput", { actions: [] })).state).toBe("rejected");
   harness.client.on("vnc", { code: 1, stderr: "danaco-vm: brak sesji" });
-  expect((await harness.call("VmDesignStudioInput", { actions: [{ action: "click" }], profile: "web" })).text).toBe("0/1 akcji potwierdzonych\nEXIT 1 1.2 s\ndanaco-vm: brak sesji");
+  expect((await harness.call("VmDesignStudioInput", { actions: [{ action: "click", x: 1, y: 1 }], profile: "web" })).text).toBe("0/1 akcji potwierdzonych\nEXIT 1 1.2 s\ndanaco-vm: brak sesji");
 });
 
 test("wejście dotykowe: akcje kolejno, przerwanie na pierwszym błędzie", async () => {

@@ -2,15 +2,17 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { formatDuration, ToolError } from "../core/index.ts";
+import { cleanOutput, formatDuration, ToolError } from "../core/index.ts";
 import type { ToolResult } from "../core/index.ts";
 import { openSafety } from "../safety/index.ts";
 import { clientValue, flagOf, invalid, listOf, numberOf, runClient, studioProfile, textOf } from "./call.ts";
 import type { Call } from "./call.ts";
 import { describePools, syncCatalog } from "./catalog.ts";
 import { mergedOutput } from "./client.ts";
+import type { ClientResult } from "./client.ts";
 import { runCommand } from "./exec.ts";
-import { ANDROID_PROFILES, CLIENT_FLAGS, CLIENT_OPERATIONS, POOL_SKILLS, toolName } from "./names.ts";
+import { idleLeftMs, idleStop } from "./idle.ts";
+import { ANDROID_PROFILES, CLIENT_FLAGS, CLIENT_OPERATIONS, POOL_SKILLS, STUDIO_PROFILES, toolName } from "./names.ts";
 import { clientOutcome, failure, isRecord, parseJson, shortHash, sizeText } from "./output.ts";
 import type { Json } from "./output.ts";
 import { findMachine, forgetMachine, loadState, machineKey, newMachine, updateState } from "./state.ts";
@@ -32,36 +34,45 @@ function requireSkill(call: Call): void {
   throw new ToolError("skill_required", "Skill maszyny " + POOL_SKILLS[call.pool] + " nie został odczytany w tej sesji.", "Najpierw wywołaj " + toolName(call.pool, "info") + ".");
 }
 
-function ownSession(sessions: Json | undefined, vmSession: string): Record<string, Json> | undefined {
+/** Sesje konta widoczne w stanie puli: własna (zgodna sesja, a w studiu także profil) i pozostałe nazwane. */
+function ownSessions(call: Call, sessions: Json | undefined): { own: Record<string, Json> | undefined; others: string[] } {
   const items = Array.isArray(sessions) ? sessions.filter(isRecord) : [];
-  return items.find((item) => item["zadanie"] === vmSession) ?? items.find((item) => item["zadanie"] !== undefined);
+  const matching = items.filter((item) => item["zadanie"] === call.vmSession);
+  const profile = STUDIO_PROFILES[textOf(call.input, "profile")];
+  const own = matching.find((item) => profile !== undefined && item["profil"] === profile) ?? matching[0];
+  const others = items.filter((item) => typeof item["zadanie"] === "string" && item["zadanie"] !== call.vmSession).map((item) => String(item["zadanie"]));
+  return { own, others: [...new Set(others)] };
 }
 
 function ttlText(call: Call): string {
   const machine = findMachine(call.context, call.pool, call.vmSession);
   if (machine === undefined || machine.ttlMin === null) return "";
-  const left = machine.ttlMin * 60_000 - (call.context.clock.now() - machine.usedAt);
-  return ", samoczynne zatrzymanie za " + formatDuration(Math.max(left, 0));
+  return ", samoczynne zatrzymanie za " + formatDuration(Math.max(idleLeftMs(call, machine), 0));
 }
 
-function sessionLine(call: Call, own: Record<string, Json> | undefined): string {
-  if (own === undefined) return "sesja " + call.vmSession + ": brak";
+/** Minuta: próg, od którego wiersz sesji podaje bezczynność zgłoszoną przez pulę. */
+const IDLE_SHOWN_S = 60;
+
+function sessionLine(call: Call, own: Record<string, Json> | undefined, others: readonly string[]): string {
+  if (own === undefined) return "sesja " + call.vmSession + ": brak" + (others.length === 0 ? "" : " (inne sesje konta: " + others.join(", ") + ")");
   const ready = own["gotowa"] === false ? "startuje" : "gotowa";
-  return "sesja " + String(own["zadanie"] ?? call.vmSession) + ": " + ready + ", gniazdo " + String(own["gniazdo"] ?? "?") + ", trwa " + formatDuration(Number(own["trwa_s"] ?? 0) * 1000) + ttlText(call);
+  const idle = Number(own["bezczynna_s"] ?? 0);
+  const idleText = idle >= IDLE_SHOWN_S ? ", bezczynna " + formatDuration(idle * 1000) : "";
+  return "sesja " + call.vmSession + ": " + ready + ", gniazdo " + String(own["gniazdo"] ?? "?") + ", trwa " + formatDuration(Number(own["trwa_s"] ?? 0) * 1000) + idleText + ttlText(call);
 }
 
 /** Stan puli w trzech wierszach i znacznik stanu bez pól zmiennych w czasie. */
 function statusView(call: Call, state: Record<string, Json>): { text: string; etag: string } {
   const sessions = Array.isArray(state["sesje"]) ? state["sesje"] : [];
   const queue = Array.isArray(state["kolejka"]) ? state["kolejka"].filter(isRecord) : [];
-  const own = ownSession(sessions, call.vmSession);
+  const { own, others } = ownSessions(call, sessions);
   const slots = Number(state["gniazda"] ?? 0);
   const position = queue.findIndex((item) => item["zadanie"] === call.vmSession);
   const etag = shortHash(JSON.stringify([slots, sessions.length, queue.length, position, own?.["gotowa"] ?? null, own?.["gniazdo"] ?? null]), 8);
   const lines = [
     "gniazda: wolne " + Math.max(slots - sessions.length, 0) + "/" + slots + (state["wolne_gb"] === undefined || state["wolne_gb"] === null ? "" : ", wolne miejsce " + String(state["wolne_gb"]) + " GB") + " [etag " + etag + "]",
     "kolejka: " + queue.length + (position >= 0 ? " (pozycja własna " + (position + 1) + ")" : ""),
-    sessionLine(call, own),
+    sessionLine(call, own, others),
   ];
   return { text: lines.join("\n"), etag };
 }
@@ -100,6 +111,42 @@ function checkStartLimits(call: Call): number | null {
   return ttl;
 }
 
+interface StartReport {
+  lines: string[];
+  resumed: boolean;
+  slot: Json | null;
+}
+
+/** Wiersze wyniku startu: z odpowiedzi JSON klienta gniazdo i katalog pracy, a z tekstu koniec dziennika. */
+function startReport(result: ClientResult): StartReport {
+  const tail = (text: string): string[] => text.split("\n").filter((line) => line.trim() !== "").slice(-START_LOG_LINES);
+  const json = parseJson(result.stdout);
+  if (!isRecord(json)) return { lines: tail(mergedOutput(result)), resumed: false, slot: null };
+  const session = isRecord(json["sesja"]) ? json["sesja"] : {};
+  const slot = json["gniazdo"] ?? session["gniazdo"] ?? null;
+  const resumed = json["juz_trwala"] === true;
+  const parts = [
+    slot === null ? "" : "gniazdo " + String(slot),
+    typeof json["katalog_pracy"] === "string" ? "katalog pracy " + json["katalog_pracy"] : "",
+    resumed ? "sesja już działała — bez ponownego startu z wzorca" : "",
+  ].filter((part) => part !== "");
+  return { lines: [...(parts.length === 0 ? [] : [parts.join(", ")]), ...tail(cleanOutput(result.stderr))], resumed, slot };
+}
+
+/** Zapisuje sesję w stanie; sesja wznowiona zachowuje znaczniki przesyłów i czas startu. */
+function recordStart(call: Call, ttl: number | null, resumed: boolean): void {
+  const now = call.context.clock.now();
+  updateState(call.context, (state) => {
+    const key = machineKey(call.pool, call.vmSession);
+    const machine = (resumed ? state.machines[key] : undefined) ?? newMachine(call.pool, call.vmSession, now);
+    machine.ttlMin = ttl;
+    machine.getOnStop = listOf(call.input, "get_on_stop");
+    machine.getTarget = textOf(call.input, "target_dir");
+    machine.profile = textOf(call.input, "profile");
+    state.machines[key] = machine;
+  });
+}
+
 /** Start sesji z czystego wzorca; etapy kolejki i rozruchu trafiają do notatki zadania, gotowość do wyniku. */
 async function toolStart(call: Call): Promise<ToolResult> {
   const ttl = checkStartLimits(call);
@@ -108,18 +155,10 @@ async function toolStart(call: Call): Promise<ToolResult> {
   call.context.emit("start sesji " + call.pool + "/" + call.vmSession + ": oczekiwanie na gniazdo");
   const result = await runClient(call, operation, START_QUEUE_S + START_TIMEOUT_S);
   if (result.code !== 0) return failure(result);
-  const now = call.context.clock.now();
-  updateState(call.context, (state) => {
-    const machine = newMachine(call.pool, call.vmSession, now);
-    machine.ttlMin = ttl;
-    machine.getOnStop = listOf(call.input, "get_on_stop");
-    machine.getTarget = textOf(call.input, "target_dir");
-    machine.profile = textOf(call.input, "profile");
-    state.machines[machineKey(call.pool, call.vmSession)] = machine;
-  });
-  const log = mergedOutput(result).split("\n").filter((line) => line.trim() !== "").slice(-START_LOG_LINES);
-  const lines = ["gotowa: " + call.pool + "/" + call.vmSession + " po " + formatDuration(result.durationMs) + (ttl === null ? "" : ", samoczynne zatrzymanie po " + ttl + " min bezczynności"), ...log];
-  const data: Record<string, unknown> = { pool: call.pool, vm_session: call.vmSession, state: "running" };
+  const report = startReport(result);
+  recordStart(call, ttl, report.resumed);
+  const lines = ["gotowa: " + call.pool + "/" + call.vmSession + " po " + formatDuration(result.durationMs) + (ttl === null ? "" : ", samoczynne zatrzymanie po " + ttl + " min bezczynności"), ...report.lines];
+  const data: Record<string, unknown> = { pool: call.pool, vm_session: call.vmSession, state: "running", ...(report.slot === null ? {} : { slot: report.slot }), ...(report.resumed ? { resumed: true } : {}) };
   const upload = textOf(call.input, "upload_dir");
   if (upload === "") return { text: lines.join("\n"), data };
   const sent = await uploadDirectory(call, upload);
@@ -212,36 +251,11 @@ async function applyStop(call: Call, planId: string): Promise<ToolResult> {
 }
 
 async function toolStop(call: Call): Promise<ToolResult> {
+  if (flagOf(call.input, "idle_stop")) return idleStop(call);
   const planId = textOf(call.input, "plan_id");
   if (planId !== "") return applyStop(call, planId);
   if (listOf(call.input, "get_paths").length > 0) throw invalid("Pole get_paths działa razem z plan_id.", "Najpierw wywołaj podgląd bez plan_id.");
   return planStop(call);
 }
 
-/** Zatrzymuje sesje maszyn, których bezczynność przekroczyła `ttl_min`; zwraca wiersze informacji do wyniku. */
-async function sweepIdle(call: Call): Promise<string[]> {
-  const now = call.context.clock.now();
-  const expired = Object.values(loadState(call.context).machines).filter(
-    (machine) => machine.ttlMin !== null && now - machine.usedAt > machine.ttlMin * 60_000 && machineKey(machine.pool, machine.vmSession) !== machineKey(call.pool, call.vmSession),
-  );
-  const notes: string[] = [];
-  for (const machine of expired) {
-    const other: Call = { ...call, pool: machine.pool as Call["pool"], vmSession: machine.vmSession, input: { profile: machine.profile } };
-    let fetched = "";
-    if (machine.getOnStop.length > 0) {
-      const outcome = await fetchPaths(other, machine.getOnStop, machine.getTarget, { replace: false, newerOnly: false });
-      if (outcome.isError === true) {
-        notes.push("sesja " + machine.pool + "/" + machine.vmSession + " po limicie bezczynności: pobranie nieudane, maszyna działa nadal");
-        continue;
-      }
-      fetched = "; " + (outcome.text.split("\n")[0] ?? "");
-    }
-    const result = await runClient(other, [CLIENT_OPERATIONS.stop, ...studioProfile(other)], call.settings.numbers.STOP_TIMEOUT_S);
-    if (result.code === 0) forgetMachine(call.context, machine.pool, machine.vmSession);
-    notes.push((result.code === 0 ? "samoczynnie zatrzymano " : "nie udało się zatrzymać ") + machine.pool + "/" + machine.vmSession + " (bezczynność ponad " + String(machine.ttlMin) + " min)" + fetched);
-    call.context.audit({ event: "vm_idle_stop", pool: machine.pool, vm_session: machine.vmSession, ok: result.code === 0 });
-  }
-  return notes;
-}
-
-export { requireSkill, statusView, listRemote, toolInfo, toolStatus, toolStart, toolStop, planStop, applyStop, sweepIdle };
+export { requireSkill, statusView, listRemote, toolInfo, toolStatus, toolStart, toolStop, planStop, applyStop };

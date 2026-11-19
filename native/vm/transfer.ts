@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { formatDuration } from "../core/index.ts";
 import type { ToolResult } from "../core/index.ts";
@@ -49,6 +49,7 @@ function stageUpload(call: Call, source: string, plan: UploadPlan): { directory:
 /** Wysyła katalog serwera do katalogu pracy maszyny; kolejne wysłania w tej sesji maszyny obejmują tylko pliki zmienione. */
 async function uploadDirectory(call: Call, sourceValue: string): Promise<ToolResult> {
   const source = serverPath(call.context, "read", sourceValue, "source_dir");
+  if (!statSync(source, { throwIfNoEntry: false })?.isDirectory()) throw invalid("Katalog do wysłania nie istnieje albo nie jest katalogiem: " + source + ".");
   const plan = planUpload(call, source);
   const skipped = plan.selected.length - plan.changed.length;
   if (plan.changed.length === 0) return { text: "bez zmian: 0 z " + plan.selected.length + " plików do wysłania", data: { files: 0, unchanged: skipped } };
