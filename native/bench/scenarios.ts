@@ -59,9 +59,9 @@ function parseCall(value: unknown, label: string): SideCall | undefined {
   return call;
 }
 
-function parseRemarks(value: unknown): Record<string, string> {
+function parseRemarks(value: unknown, field = "remarks"): Record<string, string> {
   if (value === undefined) return {};
-  if (!isRecord(value) || Object.values(value).some((item) => typeof item !== "string")) throw new ScenarioError("plik scenariuszy: remarks musi być zapisem narzędzie → tekst");
+  if (!isRecord(value) || Object.values(value).some((item) => typeof item !== "string")) throw new ScenarioError("plik scenariuszy: " + field + " musi być zapisem narzędzie → tekst");
   return value as Record<string, string>;
 }
 
@@ -117,6 +117,7 @@ function parseScenarioFile(text: string): ScenarioFile {
     },
     scenarios,
     remarks: parseRemarks(raw["remarks"]),
+    outputRemarks: parseRemarks(raw["output_remarks"], "output_remarks"),
     unmeasured: parseUnmeasured(raw["unmeasured"]),
     notes: parseNotes(raw["notes"]),
   };

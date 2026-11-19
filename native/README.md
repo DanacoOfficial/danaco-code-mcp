@@ -13,7 +13,7 @@ Katalog zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym prz
 | `native/<program>/` | Programy: `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`, `prompt-query`, `prompt-assist`. Każdy katalog z narzędziami ma `index.ts` (eksport `tools`), `PROGRAM.md`, `LICENSE` i `tests/`. |
 | `native/tests/` | Testy zbiorcze: rejestr, przejście każdego narzędzia przez wykonawcę, połączenia między programami, połączenia programów `prompt-query` i `prompt-assist` (`prompt.test.ts`). |
 | `native/bench/` | Pomiar porównawczy z serwerem MCP (`native/bench/README.md`). |
-| `native/docs/` | Wymagania (`requirements.md`), mapa zgodności z MCP (`parity.md`), nazwy (`naming.md`), ustalenia przeglądu ze stanem i miejscem w kodzie (`review.md`). |
+| `native/docs/` | Wymagania (`requirements.md`), mapa zgodności z MCP (`parity.md`), nazwy (`naming.md`), ustalenia przeglądu ze stanem i miejscem w kodzie (`review.md`), zgłoszenia agentów budowy ze stanem każdej pozycji (`open-issues.md`), pomiar względem MCP (`benchmark.md`, `benchmark.json`), odbiór z wynikami kontroli, sprawami otwartymi i decyzjami Operatora (`acceptance.md`). |
 | `native/LICENSE` | Licencja; treść identyczna z `/danaco-nexus/danaco-projects/danaco-code/LICENSE`. |
 
 Programy importują wyłącznie `native/core` i `native/safety`. Zależności między programami są wąskimi interfejsami pobieranymi przez `context.service`; łączy je wyłącznie `native/index.ts`.
@@ -217,31 +217,19 @@ Nowe narzędzia bez odpowiednika MCP (20): `TestRun`, `TestGate`, `EvidenceRecor
 
 ## Pomiar względem serwera MCP
 
-Pomiar `bun native/bench/run.ts` z 19.11.2026 na danaco-nexus (mediana czasu wywołania i liczba znaków wyniku w kontekście; scenariusze w `native/bench/scenarios.json`):
+Pomiar `bun native/bench/run.ts --out docs` z 19.11.2026 na danaco-nexus obejmuje 120 scenariuszy i 97 z 98 narzędzi mających odpowiednik MCP; bez pomiaru pozostaje `AgentStart`. Pełny raport: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/benchmark.md` i `benchmark.json`. Liczby poniżej to mediana z trzech kolejnych przebiegów (każdy: 1 wywołanie rozgrzewające i 7 pomiarów scenariusza).
 
-| Scenariusz | MCP | Natywne |
-|---|---|---|
-| `read-head` | 2,36 ms, 2531 zn. | 0,43 ms, 1158 zn. |
-| `read-full` | 5,34 ms, 10115 zn. | 0,50 ms, 1161 zn. |
-| `search-content-files` | 5,76 ms, 4329 zn. | 5,46 ms, 959 zn. |
-| `search-content-lines` | 5,54 ms, 2801 zn. | 4,51 ms, 1159 zn. |
-| `search-file-glob` | 8,87 ms, 5432 zn. | 1,12 ms, 1159 zn. |
-| `stat-path` | 0,85 ms, 372 zn. | 0,29 ms, 135 zn. |
-| `bash-echo` | 5,37 ms, 55 zn. | 1,91 ms, 23 zn. |
-| `bash-output` | 8,98 ms, 4405 zn. | 2,94 ms, 1005 zn. |
-| `bash-background` | 260,73 ms, 3001 zn. | 195,23 ms, 22 zn. |
-| `work-list` | 1,44 ms, 815 zn. | 0,45 ms, 776 zn. |
-| `git-status` | 3,91 ms, 126 zn. | 2,91 ms, 118 zn. |
-| `git-diff` | 6,37 ms, 201 zn. | 2,50 ms, 71 zn. |
-| `git-log` | 3,73 ms, 126 zn. | 2,48 ms, 78 zn. |
-| `status-default` | 5,67 ms, 2195 zn. | 0,73 ms, 377 zn. |
-| `task-list` | 0,77 ms, 165 zn. | 0,19 ms, 13 zn. |
-| `report-render` | 1,82 ms, 267 zn. | 0,52 ms, 381 zn. |
-| `cron-list` | 0,66 ms, 73 zn. | 0,17 ms, 17 zn. |
-| `powershell-echo` | 145,50 ms, 55 zn. | 198,34 ms, 24 zn. |
+| Wielkość | Wynik |
+|---|---|
+| narzędzia z przyspieszeniem co najmniej 2× | 66 z 97 |
+| narzędzia poniżej 2× | 31 |
+| narzędzia wolniejsze od MCP | 1 (`Edit` pliku z serwerem języka: po zapisie czeka na diagnostykę) |
+| mediana przyspieszenia | 2,66× |
+| mediana oszczędności znaków | 2,29× |
+| narzędzia z wynikiem dłuższym niż MCP | 8 (`Vm*Stop`, `Vm*Upload`, `VmDesignStudioProfile`) |
+| mediana czasu do zwrotu sterowania | 0,143 ms |
 
-Narzędzia natywne są szybsze w 17 z 18 scenariuszy. `PowerShell` jest wolniejszy, bo każde wywołanie uruchamia nowy proces `pwsh` (rdzeń nie ma procesu żyjącego dłużej niż zadanie); `Report render` zwraca więcej znaków niż MCP. Narzędzia bez odpowiednika MCP oraz narzędzia programów `web`, `vm`, `programs`, `agents`, `lsp` i `verify` nie mają scenariuszy porównawczych.
-
+Wykaz narzędzi poniżej progu z przyczynami, wyniki kontroli i wykaz spraw otwartych zawiera `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/acceptance.md`.
 ## Testy i kontrole
 
 ```bash

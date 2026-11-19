@@ -194,3 +194,51 @@ Każde ustalenie odtwarza test w `native/tests/round3.test.ts`.
 | 29 | naprawione | `gitCommand`, `readCarried` i `toolExec` mają złożoność do 15. |
 | 31 | naprawione | `naming.md` podaje 121 narzędzi; tytuł `ProgramsOwn` nie zawiera słowa zakazanego. |
 
+## 10. Stan końcowy ustaleń (przebieg końcowy, 19.11.2026)
+
+Sekcja zastępuje stany podane w sekcjach 4–6. Stan ustalono z kodu gałęzi `danacotools-integration` i z jej historii. Sekcje 1–9 pozostają zapisem kolejnych etapów.
+
+### 10.1. Ustalenia naprawione w przeglądzie (R1–R16)
+
+Wszystkie ustalenia R1–R16 z sekcji 2 zamyka rewizja `670b01e`; testy wymienione w sekcji 2 przechodzą w pełnym `bun test` przebiegu końcowego.
+
+### 10.2. Ustalenia otwarte przeglądu (O1–O15)
+
+| Nr | Stan | Rewizja albo przyczyna |
+|---|---|---|
+| O1 | zamknięta | `646da71`, `a2ec18b`, `439751b`, `51b13bb`, `17d85aa`: rozbiór składni poleceń w `native/core/cmdline.ts`, `native/core/invocation.ts`, `native/core/waitrules.ts`, jedno źródło oceny dla wszystkich narzędzi przyjmujących wiersz poleceń. Granica oceny statycznej (treść skryptu wskazanego plikiem, zapis spoza znanych wzorców) wymaga środka wykonawczego po stronie Code CLI: sandboxu albo innego konta systemowego oraz limitu czasu Operatora. |
+| O2 | zamknięta | `439751b`, `51b13bb`, `17d85aa`: `planOverwrites` wpięte w strażnicę terminala, alarm przed nadpisaniem z potwierdzeniem w `intended`, migawka celów i cofnięcie przez `Undo`. |
+| O3 | zamknięta | `6a10877` (procesy usługowe rdzenia `context.processes`), `a454590` (serwery języka), `d769678` (trwały proces `pwsh`). W kodzie poza testami `node:child_process` występuje wyłącznie w rdzeniu (`native/core/process.ts`, `native/core/service.ts`), w strażnicy jako wzorzec tekstu i w narzędziu pomiarowym. |
+| O4 | zamknięta | Pomiar funkcją `functionComplexities` programu `verify` w przebiegu końcowym: 7707 funkcji w 328 plikach kodu poza testami, 0 funkcji ponad próg 15. Funkcje z wykazu rozbiły rewizje `6a10877`, `25b3864`, `e909f5f`, `9875655`, `a454590`, `c4a5a0a`, `d769678`, `93a44cd`, `1f5c347`, `188f3ac`, `17d85aa`. |
+| O5 | zamknięta | `e909f5f`: `Edit plan` i `apply` wymagają odczytu albo zgodnej sumy każdego zmienianego pliku. |
+| O6 | zamknięta | `d3d1459` oraz pomiar końcowy: 120 scenariuszy, 97 z 98 narzędzi mających odpowiednik MCP zmierzonych po obu stronach; bez pomiaru pozostaje `AgentStart` (wymaga rzeczywistej tury modelu przez Code CLI). `Report` zwraca mniej znaków niż MCP. |
+| O7 | zamknięta | `6a10877`, `25b3864`, `c4a5a0a`: znaczniki `control` i `pool` na poziomie polecenia, pula `agent`. |
+| O8 | zamknięta | `6a10877`: tryb doręczenia, kod wyjścia i sygnał w rekordzie zadania, oznaczenie zadań utraconych obcego zlecającego. |
+| O9 | zamknięta | `1f5c347`: zadanie odroczone rdzenia `idle_stop`. |
+| O10 | otwarta — wymaga Code CLI | Przebieg z rzeczywistym Code CLI i z rzeczywistymi maszynami nie był wykonany; adaptery programu `agents` i klient maszyn są sprawdzone na mockach. Ścieżkę semantyczną `CodeRename` z rzeczywistymi serwerami języka zamknęła rewizja `a454590`. |
+| O11 | otwarta — inna | `tasks.update` ma jedną postać (`a2ec18b`), centrala zmian stanu agentów usunięta (`25b3864`, `a2ec18b`). Pozostaje `agents.describe` rozróżniane typem argumentu w `native/services.ts` oraz deklaracja `AgentsPort` w dwóch plikach (`native/agents/orchestration/ports.ts`, `native/tasks/dispatch/ports.ts`); usunięcie wymaga wspólnego modułu typów dla programów, które nie importują się wzajemnie. |
+| O12 | zamknięta | `6a10877`: znaczniki `[ZAMASKOWANO: rodzaj]`, także w notatce postępu. |
+| O13 | otwarta — inna | `646da71` obsłużyła przypadki wymienione w ustaleniu; granice elementów nadal wyznacza heurystyka bez parsera języka (zakres w `native/safety/README.md`). |
+| O14 | otwarta — decyzja Operatora | Wykaz decyzji w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/acceptance.md`, sekcja 8. Ponowną zgodę uruchomień terminowych włącza `DANACO_TOOLS_CRON_CONSENT_EACH_RUN=1` (`1258e0e`); do decyzji pozostaje wartość domyślna. |
+| O15 | otwarta — decyzja Operatora | 43 z 66 rewizji scalających gałęzi `danacotools-integration` nie ma wiersza `Signed-off-by` (25 nie ma wiersza `Co-Authored-By`); uzupełnienie wymaga przepisania historii. Rewizje scalające etapu poprawek mają oba wiersze. |
+
+### 10.3. Rundy weryfikacji niezależnej
+
+| Runda | Rewizja | Test odtwarzający | Pozostaje otwarte |
+|---|---|---|---|
+| 1 | `439751b` | `native/core/tests/waiting-closure.test.ts`, `native/tests/closure.test.ts` | granica oceny statycznej poleceń (wymaga Code CLI: sandbox albo inne konto systemowe, limit czasu Operatora) |
+| 2 | `51b13bb` | `native/tests/round2.test.ts` | ta sama granica; próg długości maskowanej wartości w wyniku jest ustawieniem Operatora |
+| 3 | `17d85aa` | `native/tests/round3.test.ts` | ustalenie 6: proces odłączony bez znacznika zadania (wymaga Code CLI: grupa kontrolna albo proces nadrzędny przejmujący osierocone procesy); ustalenie 26: rozmiar definicji narzędzi względem MCP (decyzja Operatora: ładowanie definicji na żądanie w Code CLI albo ograniczenie parametrów) |
+
+Ustalenie 27 rundy 3 (pomiar) jest zamknięte pomiarem końcowym z `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/benchmark.md`. Jedynym narzędziem wolniejszym od MCP jest `Edit` pliku z serwerem języka: po zapisie narzędzie czeka na diagnostykę serwera języka, która uczestniczy w samoczynnym wycofaniu (1,86 s w pomiarze wobec 2,1 ms w MCP; sterowanie wraca po 0,25 ms). Sposób doręczania tej diagnostyki jest decyzją Operatora. Niepowodzenie testu trwałej sesji PowerShell z ustaleń 10 i 19 rundy 3 nie wystąpiło w pełnym `bun test` przebiegu końcowego.
+
+### 10.4. Polecenia przebiegu końcowego
+
+Polecenia wykonane w `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/integration/native` po wczytaniu `/etc/profile.d/51-danaco-cache.sh`:
+
+| Polecenie | Wynik |
+|---|---|
+| `tsc --noEmit -p tsconfig.json` (TypeScript 7.0.2) | kod 0 |
+| `bun core/scripts/check.ts all` | `OK (names, headers, licenses): 121 narzędzi w 15 programach` |
+| `bun test --coverage` (Bun 1.4.2) | 1897 zaliczonych, 0 niezaliczonych, 134 pliki; pokrycie wierszy 99,17%, funkcji 97,87% |
+| `bun bench/run.ts --out docs` (trzy przebiegi) | 97 narzędzi zmierzonych, mediana przyspieszenia 2,66×, mediana oszczędności znaków 2,29× |

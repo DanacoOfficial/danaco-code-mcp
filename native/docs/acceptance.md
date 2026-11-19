@@ -1,0 +1,271 @@
+# Odbiór narzędzi natywnych Danaco Code CLI
+
+Dokument podaje stan katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/` na gałęzi `danacotools-integration` po przebiegu końcowym z 19.11.2026. Wszystkie liczby pochodzą z poleceń wykonanych w tym przebiegu w katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/integration/native` po wczytaniu `/etc/profile.d/51-danaco-cache.sh` (Bun 1.4.2, TypeScript 7.0.2). Rewizja wyjściowa przebiegu: `17d85aa`.
+
+## 1. Rejestr narzędzi
+
+Rejestr zbiorczy `native/index.ts` zawiera 121 narzędzi w 15 programach (odczyt eksportu `programs`).
+
+| Program | Narzędzia | Wykaz |
+|---|---|---|
+| `safety` | 1 | `Undo` |
+| `files` | 8 | `Read`, `SearchFile`, `SearchContent`, `Stat`, `Write`, `Edit`, `NotebookEdit`, `Delete` |
+| `terminal` | 4 | `Bash`, `PowerShell`, `Work`, `Monitor` |
+| `web` | 2 | `Fetch`, `SearchWeb` |
+| `tasks` | 5 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate`, `TaskDispatch` |
+| `session` | 5 | `Report`, `Status`, `SessionCost`, `SessionAudit`, `SessionPolicy` |
+| `agents` | 10 | `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList`, `AgentWorkflow`, `AgentWait`, `AgentHandback`, `AgentReview`, `AgentMerge` |
+| `programs` | 20 | `SearchPrograms`, `ProgramsCatalog`, `ProgramsDescribe`, `ProgramsRun`, `Programs3d`, `ProgramsAi`, `ProgramsAudio`, `ProgramsCode`, `ProgramsOwn`, `ProgramsData`, `ProgramsDevops`, `ProgramsDiagnostics`, `ProgramsDocuments`, `ProgramsGraphics`, `ProgramsImages`, `ProgramsMobile`, `ProgramsSecurity`, `ProgramsTests`, `ProgramsVideo`, `ProgramsWeb` |
+| `vm` | 43 | `VmCatalog`, `VmLinuxInfo`, `VmLinuxStatus`, `VmLinuxStart`, `VmLinuxStop`, `VmLinuxExec`, `VmLinuxUpload`, `VmLinuxGet`, `VmWindowsInfo`, `VmWindowsStatus`, `VmWindowsStart`, `VmWindowsStop`, `VmWindowsExec`, `VmWindowsUpload`, `VmWindowsGet`, `VmWindowsScreenshot`, `VmWindowsInput`, `VmAndroidInfo`, `VmAndroidStatus`, `VmAndroidStart`, `VmAndroidStop`, `VmAndroidExec`, `VmAndroidUpload`, `VmAndroidGet`, `VmAndroidScreenshot`, `VmAndroidInput`, `VmAndroidInstall`, `VmAndroidRun`, `VmAndroidUi`, `VmAndroidLogcat`, `VmDesignStudioInfo`, `VmDesignStudioStatus`, `VmDesignStudioStart`, `VmDesignStudioStop`, `VmDesignStudioExec`, `VmDesignStudioUpload`, `VmDesignStudioGet`, `VmDesignStudioScreenshot`, `VmDesignStudioInput`, `VmDesignStudioSheet`, `VmDesignStudioRender`, `VmDesignStudioPreview`, `VmDesignStudioProfile` |
+| `cron` | 3 | `CronCreate`, `CronList`, `CronDelete` |
+| `lsp` | 4 | `Lsp`, `SearchCode`, `CodeRename`, `CodeProfile` |
+| `git` | 9 | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitCheckpoint`, `GitStage`, `GitReview` |
+| `verify` | 5 | `TestRun`, `TestGate`, `EvidenceRecord`, `EvidenceVerify`, `CodeAnalyze` |
+| `prompt-query` | 1 | `PromptQuery` |
+| `prompt-assist` | 1 | `PromptAssist` |
+| razem: 15 | 121 | |
+
+Z 121 narzędzi 98 ma odpowiednik w serwerze MCP; 23 są nowe (`Undo`, `Delete`, `TaskDispatch`, `SessionCost`, `SessionAudit`, `SessionPolicy`, `AgentWorkflow`, `AgentWait`, `AgentHandback`, `AgentReview`, `AgentMerge`, `CodeRename`, `CodeProfile`, `GitCheckpoint`, `GitStage`, `GitReview`, `TestRun`, `TestGate`, `EvidenceRecord`, `EvidenceVerify`, `CodeAnalyze`, `PromptQuery`, `PromptAssist`).
+
+## 2. Kontrola typów
+
+| Polecenie | Wynik |
+|---|---|
+| `tsc --noEmit -p tsconfig.json` | kod 0, bez komunikatów |
+
+## 3. Testy i pokrycie
+
+Polecenie `bun test --coverage --coverage-reporter=lcov`: 1897 testów zaliczonych, 0 niezaliczonych, 134 plików testów, 13146 sprawdzeń, czas 109,81 s. Liczba katalogów `danaco-native-*` w `$TMPDIR` przed testami i po testach jest równa (testy nie zostawiają katalogów).
+
+Pokrycie liczone z raportu `lcov` dla plików kodu poza testami, pogrupowane według katalogu programu. Katalog `tests` zawiera testy zbiorcze rejestru i połączeń między programami oraz testy odtwarzające rund weryfikacji; `bench` jest narzędziem pomiarowym, nie programem rejestru.
+
+| Katalog | Pliki testów | Testy zaliczone | Testy niezaliczone | Pokrycie wierszy | Pokrycie funkcji |
+|---|---|---|---|---|---|
+| `core` | 11 | 202 | 0 | 99,21% (4162 z 4195) | 96,14% (872 z 907) |
+| `safety` | 11 | 143 | 0 | 99,86% (2854 z 2858) | 98,62% (571 z 579) |
+| `files` | 16 | 273 | 0 | 98,78% (4277 z 4330) | 98,67% (819 z 830) |
+| `terminal` | 12 | 286 | 0 | 99,21% (3245 z 3271) | 98,34% (593 z 603) |
+| `web` | 6 | 66 | 0 | 97,90% (2561 z 2616) | 94,35% (434 z 460) |
+| `tasks` | 3 | 52 | 0 | 99,81% (2089 z 2093) | 98,80% (494 z 500) |
+| `session` | 6 | 86 | 0 | 99,53% (2314 z 2325) | 99,28% (553 z 557) |
+| `agents` | 10 | 136 | 0 | 99,35% (3352 z 3374) | 98,13% (683 z 696) |
+| `programs` | 8 | 65 | 0 | 99,28% (1386 z 1396) | 98,61% (284 z 288) |
+| `vm` | 6 | 49 | 0 | 99,64% (1963 z 1970) | 99,46% (371 z 373) |
+| `cron` | 3 | 47 | 0 | 99,33% (883 z 889) | 99,38% (161 z 162) |
+| `lsp` | 7 | 81 | 0 | 99,49% (2732 z 2746) | 98,47% (710 z 721) |
+| `git` | 5 | 57 | 0 | 99,22% (2163 z 2180) | 99,43% (525 z 528) |
+| `verify` | 9 | 94 | 0 | 99,15% (2789 z 2813) | 98,84% (513 z 519) |
+| `prompt-query` | 5 | 43 | 0 | 99,06% (736 z 743) | 98,55% (204 z 207) |
+| `prompt-assist` | 6 | 65 | 0 | 99,32% (1306 z 1315) | 97,62% (246 z 252) |
+| `bench` | 3 | 29 | 0 | 99,70% (993 z 996) | 96,12% (223 z 232) |
+| `tests` | 7 | 123 | 0 | — | — |
+| `index.ts`, `services.ts` | — | — | — | 92,94% (395 z 425) | 80,95% (102 z 126) |
+| razem | 134 | 1897 | 0 | 99,17% (40200 z 40535) | 97,87% (8358 z 8540) |
+
+Złożoność cyklomatyczna: funkcja `functionComplexities` programu `verify` na 328 plikach kodu poza testami daje 7707 funkcji, w tym 0 ponad próg 15.
+
+## 4. Kontrola nazw, nagłówków i licencji
+
+| Polecenie | Wynik |
+|---|---|
+| `bun core/scripts/check.ts all` | kod 0: `OK (names, headers, licenses): 121 narzędzi w 15 programach` |
+
+Katalogi z narzędziami mają pliki `PROGRAM.md` (23) i `LICENSE` (23); osobno istnieje `native/LICENSE`. Żaden plik `.ts`, `.md` ani `.json` w `native/` nie zawiera dopisku hooka zapisu środowiska.
+
+## 5. Pomiar względem serwera MCP
+
+Narzędzie `native/bench/run.ts` uruchomiono trzy razy z rzędu; każdy przebieg wykonuje dla każdego ze 120 scenariuszy 1 wywołanie rozgrzewające i 7 pomiarów (3 dla `PowerShell` i zadania w tle) i podaje medianę. Raport `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/benchmark.md` oraz `benchmark.json` zawiera przebieg trzeci. Tabele poniżej podają medianę z trzech przebiegów, dlatego liczby narzędzi przy progu 2× różnią się od raportu o narzędzia, których iloraz leży przy samym progu.
+
+| Wielkość | Przebieg 1 | Przebieg 2 | Przebieg 3 (raport) | Mediana z trzech |
+|---|---|---|---|---|
+| narzędzia zmierzone po obu stronach | 97 | 97 | 97 | 97 |
+| przyspieszenie co najmniej 2× | 67 | 65 | 68 | 66 |
+| poniżej 2× | 30 | 32 | 29 | 31 |
+| wolniejsze od MCP | 1 | 1 | 1 | 1 |
+| mediana przyspieszenia | 2,63× | 2,63× | 2,65× | 2,66× |
+| mediana oszczędności znaków | 2,29× | 2,29× | 2,29× | 2,29× |
+| wynik dłuższy niż w MCP | 8 | 8 | 8 | 8 |
+
+Mediana czasu do zwrotu sterowania po stronie natywnej: 0,143 ms. Bez pomiaru pozostaje 1 z 98 narzędzi mających odpowiednik MCP: `AgentStart` (strona MCP uruchamia agenta wyłącznie rzeczywistą turą modelu przez Code CLI).
+
+### 5.1. Narzędzie wolniejsze od MCP
+
+| Narzędzie | MCP doręczenie (ms) | Natywne doręczenie (ms) | Przyspieszenie | Przyczyna |
+|---|---|---|---|---|
+| `Edit` | 2,13 | 1858,62 | 0,001 | Scenariusze zmieniają plik `.ts`. Po zapisie narzędzie czeka na diagnostykę serwera języka (interfejs `lsp`, `DIAGNOSTICS_QUIET_MS` = 1500 ms w `native/lsp/client.ts`), bo nowy błąd diagnostyki powoduje samoczynne wycofanie zapisu (wymaganie 5). Sterowanie wraca po 0,23 ms; opóźniony jest wynik. Plik bez serwera języka (`.txt`, `.md`) jest zapisywany w 1–2 ms. Sposób doręczania diagnostyki (w wyniku zapisu albo osobnym zdarzeniem) jest decyzją Operatora nr 11. |
+
+### 5.2. Narzędzia poniżej orientacyjnego dwukrotnego przyspieszenia
+
+Mediana z trzech przebiegów; czasy w milisekundach. Przyczyny każdego narzędzia podaje raport (pole `remarks` pliku scenariuszy).
+
+| Narzędzie | MCP doręczenie | Natywne doręczenie | Przyspieszenie | Oszczędność znaków |
+|---|---|---|---|---|
+| `VmWindowsStop` | 2,90 | 2,76 | 1,04 | 0,33 |
+| `VmDesignStudioProfile` | 2,69 | 2,48 | 1,06 | 0,89 |
+| `VmLinuxStop` | 2,88 | 2,70 | 1,07 | 0,33 |
+| `VmDesignStudioStop` | 2,83 | 2,62 | 1,08 | 0,31 |
+| `AgentStop` | 0,42 | 0,25 | 1,56 | 1,58 |
+| `AgentSend` | 0,42 | 0,25 | 1,64 | 1,58 |
+| `CronDelete` | 0,96 | 0,57 | 1,66 | 1,38 |
+| `VmDesignStudioGet` | 3,75 | 2,23 | 1,69 | 1,05 |
+| `VmAndroidGet` | 3,76 | 2,22 | 1,70 | 1,05 |
+| `VmAndroidRun` | 2,63 | 1,52 | 1,72 | 1,84 |
+| `VmLinuxGet` | 3,72 | 2,09 | 1,74 | 1,06 |
+| `VmAndroidInput` | 3,54 | 2,01 | 1,77 | 9,00 |
+| `VmWindowsGet` | 3,87 | 2,14 | 1,79 | 1,06 |
+| `AgentResult` | 0,42 | 0,24 | 1,79 | 1,58 |
+| `VmAndroidLogcat` | 3,68 | 2,06 | 1,80 | 1,69 |
+| `VmDesignStudioUpload` | 2,74 | 1,51 | 1,82 | 0,94 |
+| `VmWindowsUpload` | 2,82 | 1,55 | 1,82 | 0,95 |
+| `VmAndroidStop` | 2,81 | 1,51 | 1,83 | 0,38 |
+| `VmAndroidUpload` | 2,75 | 1,49 | 1,85 | 0,94 |
+| `VmAndroidUi` | 3,75 | 2,05 | 1,86 | 2,94 |
+| `Bash` | 40,06 | 28,73 | 1,89 | 9,01 |
+| `VmDesignStudioSheet` | 3,85 | 2,02 | 1,89 | 1,91 |
+| `SearchContent` | 5,64 | 2,98 | 1,90 | 3,30 |
+| `VmDesignStudioRender` | 3,65 | 1,94 | 1,90 | 2,63 |
+| `VmWindowsScreenshot` | 4,06 | 2,11 | 1,91 | 12,13 |
+| `VmAndroidScreenshot` | 3,98 | 2,12 | 1,93 | 12,13 |
+| `VmDesignStudioPreview` | 3,83 | 1,98 | 1,93 | 1,84 |
+| `AgentList` | 0,49 | 0,23 | 1,95 | 7,03 |
+| `VmDesignStudioScreenshot` | 4,04 | 2,08 | 1,95 | 11,79 |
+| `NotebookEdit` | 1,49 | 0,78 | 1,97 | 1,18 |
+
+Grupy przyczyn:
+
+| Grupa | Narzędzia | Przyczyna |
+|---|---|---|
+| zatrzymanie maszyny | `VmWindowsStop`, `VmLinuxStop`, `VmDesignStudioStop`, `VmAndroidStop` | dwa kroki (plan z wykazem niepobranych plików i wykonanie z kontrolą aktualności wykazu) dają dodatkowe wywołania klienta maszyn; MCP zatrzymuje jednym wywołaniem bez kontroli |
+| pozostałe narzędzia maszyn | `Vm*Get`, `Vm*Upload`, `Vm*Screenshot`, `VmAndroidRun`, `VmAndroidInput`, `VmAndroidLogcat`, `VmAndroidUi`, `VmDesignStudioProfile`, `VmDesignStudioSheet`, `VmDesignStudioRender`, `VmDesignStudioPreview` | pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika (1–2 ms) jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia; z rzeczywistym klientem czas wyznacza maszyna. `Get` i `Upload` liczą dodatkowo skróty plików |
+| ścieżka odmowy poniżej 0,6 ms | `AgentStop`, `AgentSend`, `AgentResult`, `AgentList` | obie strony odpowiadają poniżej 0,6 ms, iloraz jest na poziomie rozrzutu pomiaru; pełna ścieżka wymaga pracującego agenta Code CLI |
+| czas procesu zewnętrznego | `Bash`, `SearchContent` | scenariusz zadania w tle trwa ok. 80 ms po obu stronach (czas polecenia); czas `SearchContent` wyznacza proces `rg`, jednakowy po obu stronach |
+| kroki bezpieczeństwa | `CronDelete`, `NotebookEdit` | kosz sesji i wpis dziennika operacji (`Undo`); kontrola składni Pythona zamienianej komórki, której MCP nie wykonuje |
+
+### 5.3. Narzędzia z wynikiem dłuższym niż MCP
+
+| Narzędzie | MCP znaki | Natywne znaki | Oszczędność znaków | Przyczyna |
+|---|---|---|---|---|
+| `VmDesignStudioStop` | 89 | 288 | 0,31 | zatrzymanie w dwóch krokach: plan z identyfikatorem i wykazem niepobranych plików oraz potwierdzenie wykonania |
+| `VmLinuxStop` | 89 | 268 | 0,33 | jak wyżej |
+| `VmWindowsStop` | 89 | 274 | 0,33 | jak wyżej |
+| `VmAndroidStop` | 89 | 235 | 0,38 | jak wyżej (plan bez wykazu plików) |
+| `VmDesignStudioProfile` | 76 | 85 | 0,89 | wynik dopisuje stan gotowości profilu |
+| `VmAndroidUpload` | 163 | 173 | 0,94 | wynik podaje liczbę i rozmiar wysłanych plików oraz ścieżkę wykazu w katalogu sesji |
+| `VmDesignStudioUpload` | 163 | 173 | 0,94 | jak wyżej |
+| `VmWindowsUpload` | 163 | 171 | 0,95 | jak wyżej |
+
+## 6. Stan spraw z przebiegu budowy i przeglądu
+
+| Źródło | Pozycje | Zamknięte | Otwarte |
+|---|---|---|---|
+| `native/docs/open-issues.md` (zgłoszenia agentów budowy) | 263 | 204 | 59 |
+| `native/docs/review.md`, ustalenia R1–R16 | 16 | 16 | 0 |
+| `native/docs/review.md`, ustalenia O1–O15 | 15 | 10 | 5 (O10, O11, O13, O14, O15) |
+| rundy 1–3 weryfikacji niezależnej (`review.md`, sekcje 7–9) | tabele ustaleń trzech rund | wszystkie poza dwoma | runda 3: ustalenie 6 (częściowo), ustalenie 26 |
+
+Pozycje otwarte w `open-issues.md` powtarzają te same sprawy w kilku sekcjach; sekcja 7 podaje je bez powtórzeń.
+
+## 7. Sprawy otwarte według przyczyny
+
+### 7.1. Wymaga Code CLI
+
+| Nr | Sprawa |
+|---|---|
+| C1 | Przebieg z rzeczywistym Code CLI: flagi wiersza poleceń agenta, adaptery programu `agents`, `AgentReview` i `AgentMerge` z rzeczywistymi agentami, pełna ścieżka `AgentResult`, `AgentSend`, `AgentStop` oraz pomiar `AgentStart`. Testy używają mocka `native/agents/tests/fixtures/fake-cli.ts` (O10). |
+| C2 | `AgentHandback`: wspólny `DANACO_SESSION` procesu agenta i sesji zlecającej wymaga potwierdzenia. |
+| C3 | `AgentSend` bez `interrupt`: doręczenie wiadomości między krokami tury; Code CLI ustawia wiersz wejścia strumieniowego w kolejce za bieżącą turą. |
+| C4 | Ograniczenie zapisu agenta: zmienne `DANACO_WRITE_SCOPE` i `DANACO_SUBAGENT_NUMBER` są przekazywane, egzekwuje je Code CLI. |
+| C5 | Kolejka tur agenta przy kilku procesach Code CLI w jednej sesji (`AgentSend` zwraca `busy`). |
+| C6 | Interfejsy podawane w opcjach `createNative`: `usage`, `hooks`, `permissionPreview`, `vm_client`, `prompt_assist_model`, `prompt_assist_main_context`, `prompt_assist_window`. Bez nich `SessionCost` podaje szacunek, `SessionPolicy` ocenę częściową, a narzędzia `Vm*` używają polecenia `danaco-vm`. |
+| C7 | Adapter `ToolResult.text` na widok oraz `emit(notatka)` na `emit(view)`. |
+| C8 | Bramka uprawnień: odmowa prośbom z `outside_scope=true`, od której zależy `DANACO_TOOLS_FILES_WRITE_SCOPE`. |
+| C9 | Proces odłączony od zadania bez znacznika zadania (runda 3, ustalenie 6): grupa kontrolna albo proces nadrzędny przejmujący osierocone procesy. |
+| C10 | Granica oceny statycznej poleceń terminala: sandbox albo inne konto systemowe dla poleceń oraz limit czasu Operatora. |
+| C11 | Odnośniki do zasobów, prompty skilli i podgląd obrazu wyniku `ProgramsRun` (pojęcia protokołu MCP bez odpowiednika w rdzeniu). |
+
+### 7.2. Wymaga klienta okienkowego
+
+| Nr | Sprawa |
+|---|---|
+| K1 | Panel zadań: odbiór zdarzenia zmiany z pola `data` wyników narzędzi `Task*`. |
+| K2 | Panel maszyn: odbiór pola `data` (`pool`, `vm_session`, `state`) wyników `Start`, `Stop`, `Status`. |
+| K3 | Podgląd pobrań: odbiór `view` i `data.preview` wyników `Fetch` i `SearchWeb`. |
+
+### 7.3. Decyzja Operatora
+
+Wykaz w sekcji 8.
+
+### 7.4. Inna
+
+| Nr | Sprawa | Przyczyna |
+|---|---|---|
+| I1 | `agents.describe` o dwóch postaciach w `native/services.ts`; `AgentsPort` zadeklarowany w `native/agents/orchestration/ports.ts` i `native/tasks/dispatch/ports.ts` (O11) | programy nie importują się wzajemnie; usunięcie wymaga wspólnego modułu typów |
+| I2 | Granice elementów kodu wyznacza heurystyka bez parsera języka (O13) | brak parsera języków w zależnościach; zakres opisany w `native/safety/README.md` |
+| I3 | Pozycja błędu składni TOML i YAML jest przybliżana | parsery `Bun.TOML` i `Bun.YAML` nie podają pozycji |
+| I4 | `Undo`: przywrócenie katalogu z kosza wymaga wolnej ścieżki | zachowanie celowe, chroni bieżącą treść |
+| I5 | `SessionPolicy`: skutki poleceń nieustalone statycznie są zgłaszane jako nieocenione | granica oceny statycznej |
+| I6 | `programs`: tryb zdalny bez próby na rzeczywistym połączeniu; opis skilla w indeksie odświeża się po zmianie czasu modyfikacji katalogu `skills` | wymaga drugiego serwera; ograniczenie indeksu |
+| I7 | `CodeRename`: przy wielu elementach alarmu wartość `intended` przekracza limit znaków wyniku | limit wyniku jest wymaganiem nadrzędnym; pełna treść w pliku wyniku |
+| I8 | `SearchWeb fetch_top` bez pasującego akapitu pozostawia fragment wyszukiwarki | ograniczenie rankingu |
+| I9 | `Read`: plik z selektorem wczytywany w całości (do `READ_SELECT_MAX_BYTES`), obraz ponad limit bez skalowania; `SearchFile` z `patterns` stosuje limit na każdy wzorzec osobno | odczyt strumieniowy wymaga przebudowy `LoadedFile`; brak gwarantowanego programu skalującego |
+| I10 | `vm`: kształty odpowiedzi klienta `danaco-vm`, odczyt danych pakietu APK, plan `Stop` puli Android bez wykazu plików, odświeżanie kopii zdalnej przez `rsync` | wymaga uruchomionych maszyn (gniazda wspólne dla sesji serwera) i rzeczywistego połączenia zdalnego; testy używają zamiennika klienta |
+| I11 | Narzędzia poniżej progu 2× z sekcji 5.2 | czas wyznaczają procesy zewnętrzne, zamiennik klienta maszyn albo kroki bezpieczeństwa z wymagania 5 |
+
+## 8. Decyzje Operatora
+
+| Nr | Decyzja | Stan w kodzie |
+|---|---|---|
+| 1 | Nazwy zastępujące człony zakazane: `work_id`, `session_name`, `vm_session`, `keep_work`, polecenie `sessions`, sekcja `work` | nazwy użyte w kodzie i w `native/docs/naming.md` |
+| 2 | Nazwa parametru przypisania w `TaskCreate`, `TaskList`, `TaskUpdate` | zachowana nazwa MCP, zabroniona w słowniku sesji; pole rekordu nosi nazwę `assignee` |
+| 3 | Złączenie 42 narzędzi `Vm<Pula><Operacja>` i 16 narzędzi `Programs<Kategoria>` w polecenia jednego narzędzia | narzędzia osobne, zgodnie z nazwami MCP |
+| 4 | `TestGate`: próg wagi podatności zależności | `high` (`DANACO_TOOLS_VERIFY_VULNERABILITY_LEVEL`); waga nieznana liczona jako przekroczenie |
+| 5 | `TestGate`: sposób liczenia pokrycia ścieżek krytycznych | łącznie dla plików pasujących do wzorców, nie osobno dla pliku |
+| 6 | `TestGate`: punkt odniesienia regresji pokrycia | najwyższe pokrycie wcześniejszych bramek sesji albo `baseline_file` |
+| 7 | `CronCreate`: ponowna zgoda przed każdym uruchomieniem terminowym | domyślnie bez ponownej zgody; włącza ją `DANACO_TOOLS_CRON_CONSENT_EACH_RUN=1` |
+| 8 | `Write`: wsad `files` bez podglądu | zapis jednokrokowy w transakcji |
+| 9 | Odstępstwa od MCP w narzędziach zapisu: `NotebookEdit replace` nie czyści wyjść, `whitespace` domyślnie `normalize`, `validate` domyślnie `reject`, `view` domyślnie `outline` | opisane w `native/files/write/PROGRAM.md` |
+| 10 | `git rm --cached` w `Bash` | dozwolone bez alarmu |
+| 11 | `Edit`, `Write`, `NotebookEdit`: diagnostyka serwera języka po zapisie w wyniku zapisu (ok. 1,9 s dla pliku `.ts`, z samoczynnym wycofaniem) albo osobnym zdarzeniem po wyniku | diagnostyka w wyniku zapisu |
+| 12 | Rozmiar definicji narzędzi względem MCP: ładowanie definicji na żądanie w Code CLI albo ograniczenie parametrów (runda 3, ustalenie 26) | definicje pełne; opisy pól pozycji list wsadowych nie są powtarzane |
+| 13 | Przepisanie historii gałęzi dla 43 rewizji scalających bez wiersza `Signed-off-by` (O15) | historii nie przepisywano |
+| 14 | `GitCommit`: blokada rewizji przy znalezisku sekretu bez możliwości potwierdzenia | domyślnie potwierdzenie przez `intended`; blokadę włącza `DANACO_TOOLS_GIT_REVIEW_STRICT=1` |
+| 15 | Próg długości maskowanej wartości w wyniku (runda 2, ustalenie 15) | ustawienie Operatora |
+| 16 | Scalenie gałęzi dodatkowych, których gałąź `danacotools-integration` nie zawiera: `danacotools-extra-agent-debug`, `danacotools-extra-media`, `danacotools-extra-session-files`, `danacotools-extra-session-restore`, `danacotools-subassist` | gałęzie i ich worktree pozostawione bez zmian |
+
+## 9. Połączenia do wykonania w etapie wbudowania
+
+### 9.1. Code CLI
+
+| Połączenie | Miejsce po stronie narzędzi |
+|---|---|
+| Utworzenie sesji narzędzi: `createNative({ env, cwd, channel, permission, permissionPreview, secrets, origin, services })`; `env` zawiera `DANACO_SESSION` | `native/index.ts` |
+| Wywołania modelu przez `native.submit(narzędzie, wejście)`; potwierdzenie `work-N` wraca od razu | `native/index.ts`, `native/core/executor.ts` |
+| Kanał doręczeń (`channel` albo `native.attach`): zdarzenia `result`, `timer`, `status`, `notice`, `operator` trafiają do kontekstu agenta | `native/core/delivery.ts` |
+| Czynności Operatora przez `native.operator(narzędzie, wejście)`; `native.isOperatorWork(id)` kieruje zdarzenia zadań Operatora poza kontekst agenta | `native/index.ts` |
+| `native.promptRelease.turnEnded({ turn_id })` po raporcie końcowym tury | `native/prompt-query` |
+| `native.shutdown(powód)` przy zamknięciu sesji | `native/index.ts` |
+| Bramka uprawnień `permission` (zgody, odmowa `outside_scope`, zgoda uruchomień terminowych) i podgląd `permissionPreview` | `native/core/contract.ts`, `native/session/operator` |
+| Interfejsy `usage`, `hooks`, `vm_client`, `prompt_assist_model`, `prompt_assist_main_context`, `prompt_assist_window` w opcji `services` | `native/README.md`, sekcja „Interfejsy między programami” |
+| Adapter `ToolResult.text` na widok i `emit(notatka)` na `emit(view)` | `native/core/contract.ts` |
+| Program agenta w tle: flagi wiersza poleceń, zmienne `DANACO_WRITE_SCOPE`, `DANACO_SUBAGENT_NUMBER`, wspólny `DANACO_SESSION`, wejście strumieniowe | `native/agents` |
+| Środek wykonawczy dla poleceń terminala: sandbox albo inne konto systemowe, limit czasu, przejmowanie procesów osieroconych | `native/terminal`, `native/core/process.ts` |
+| Ładowanie definicji narzędzi (po decyzji Operatora nr 12) | `native/core/registry.ts` |
+
+### 9.2. Klient okienkowy
+
+| Połączenie | Źródło danych |
+|---|---|
+| Panel zadań | pole `data` wyników narzędzi `Task*`; tablica `$DANACO_SESSION/native/tasks/tasks.md` |
+| Panel maszyn | pole `data` wyników `Vm*Start`, `Vm*Stop`, `Vm*Status` |
+| Podgląd pobrań i wyników | `view` i `data.preview` zdarzenia `result` |
+| Okno boczne asystenta promptów | interfejs `prompt_assist_window`, zdarzenia zadań z rolą Operatora, narzędzie `PromptAssist` przez `native.operator` |
+| Kolejka promptów Operatora | narzędzie `PromptQuery` przez `native.operator`, zdarzenie `operator` |
+| Zadania w tle i subskrypcje | zdarzenia `status`, `timer`, `notice`; narzędzia `Work` i `Monitor` |
+| Kotwica dziennika audytu | skrót z `SessionAudit` przechowany poza katalogiem sesji i podawany parametrem `anchor_hash` |
+
+## 10. Porządki przebiegu końcowego
+
+| Czynność | Wynik |
+|---|---|
+| Worktree gałęzi scalonych | usunięto `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/promptquery` (gałąź `danacotools-promptquery` scalona, drzewo bez zmian); pozostałe worktree należą do gałęzi niescalonych (decyzja nr 16) |
+| Katalogi `danaco-native-*` w `$TMPDIR` | usunięto 134 katalogi starsze niż początek przebiegu, nieużywane przez żaden działający proces konta |

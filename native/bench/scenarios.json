@@ -2931,6 +2931,16 @@
     "VmDesignStudioStop": "Pomiar z zamiennikiem klienta maszyn: uruchomienie zamiennika trwa ok. 1–2 ms i jest jednakowe po obu stronach, więc iloraz opisuje narzut narzędzia, nie pracę maszyny. Z rzeczywistym klientem czas wyznacza maszyna (stan puli ok. 0,1 s, start i przesył do minut) i jest jednakowy przy tej samej liczbie wywołań klienta. Narzędzie natywne zatrzymuje w dwóch krokach (wymaganie 5): plan z wykazem niepobranych plików i wykonanie z kontrolą aktualności wykazu, co daje dodatkowe wywołania klienta maszyn; MCP zatrzymuje jednym wywołaniem bez kontroli.",
     "SearchWeb": "Zapytanie do lokalnego serwera pomiaru w układzie strony dostawcy wyszukiwania: czas wyznaczają zapytanie HTTP i rozbiór strony wyników."
   },
+  "output_remarks": {
+    "VmAndroidStop": "Zatrzymanie w dwóch krokach (wymaganie 5): do kontekstu trafia plan z identyfikatorem i wykazem niepobranych plików oraz potwierdzenie wykonania; MCP zwraca jeden wiersz bez planu.",
+    "VmDesignStudioStop": "Zatrzymanie w dwóch krokach (wymaganie 5): do kontekstu trafia plan z identyfikatorem i wykazem niepobranych plików oraz potwierdzenie wykonania; MCP zwraca jeden wiersz bez planu.",
+    "VmLinuxStop": "Zatrzymanie w dwóch krokach (wymaganie 5): do kontekstu trafia plan z identyfikatorem i wykazem niepobranych plików oraz potwierdzenie wykonania; MCP zwraca jeden wiersz bez planu.",
+    "VmWindowsStop": "Zatrzymanie w dwóch krokach (wymaganie 5): do kontekstu trafia plan z identyfikatorem i wykazem niepobranych plików oraz potwierdzenie wykonania; MCP zwraca jeden wiersz bez planu.",
+    "VmAndroidUpload": "Wynik podaje liczbę i rozmiar wysłanych plików oraz ścieżkę wykazu w katalogu sesji; MCP zwraca sam wiersz potwierdzenia.",
+    "VmDesignStudioUpload": "Wynik podaje liczbę i rozmiar wysłanych plików oraz ścieżkę wykazu w katalogu sesji; MCP zwraca sam wiersz potwierdzenia.",
+    "VmWindowsUpload": "Wynik podaje liczbę i rozmiar wysłanych plików oraz ścieżkę wykazu w katalogu sesji; MCP zwraca sam wiersz potwierdzenia.",
+    "VmDesignStudioProfile": "Wynik dopisuje stan gotowości profilu odczytany ze stanu puli; MCP zwraca sam wiersz zmiany profilu."
+  },
   "unmeasured": [
     {
       "tools": [
