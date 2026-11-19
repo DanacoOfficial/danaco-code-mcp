@@ -41,6 +41,8 @@ interface RenderOptions {
   queryLimit: number;
   charset: string;
   table: number;
+  /** Liczba pierwszych akapitów zwracanych, gdy `query` nie trafia w żaden akapit; brak albo 0 daje wynik „0”. */
+  queryFallback?: number;
 }
 
 /** Limity renderowania zebrane z ustawień podsystemu. */
@@ -91,42 +93,56 @@ function tryDecode(body: Uint8Array, name: string): [string, string] | undefined
   }
 }
 
+/** Kodowanie wskazane znacznikiem BOM albo pusty napis. */
+function markedCharset(body: Uint8Array): string {
+  if (body[0] === 0xef && body[1] === 0xbb && body[2] === 0xbf) return "utf-8";
+  if ((body[0] === 0xff && body[1] === 0xfe) || (body[0] === 0xfe && body[1] === 0xff)) return "utf-16";
+  return "";
+}
+
+/** Kodowania do wypróbowania w kolejności: pole `charset`, BOM, nagłówek Content-Type, znacznik w treści. */
+function charsetCandidates(body: Uint8Array, contentType: string, forced: string, sniffBytes: number): string[] {
+  const header = /charset\s*=\s*["']?([A-Za-z0-9_.:-]+)/i.exec(contentType);
+  const found = META_CHARSET.exec(Buffer.from(body.subarray(0, sniffBytes)).toString("latin1"));
+  return [forced, markedCharset(body), header?.[1] ?? "", found?.[1] ?? found?.[2] ?? ""].filter((name) => name);
+}
+
 /**
  * Zwraca (tekst, nazwa kodowania). Kolejność: pole `charset`, BOM, nagłówek Content-Type,
- * znacznik w
- * treści, UTF-8, cp1250; ostatecznie UTF-8 z zamiennikami.
+ * znacznik w treści, UTF-8, cp1250; ostatecznie UTF-8 z zamiennikami.
  */
 function decodeBody(body: Uint8Array, contentType: string, forced: string, sniffBytes: number): [string, string] {
-  const candidates: string[] = [];
-  if (forced) candidates.push(forced);
-  if (body[0] === 0xef && body[1] === 0xbb && body[2] === 0xbf) candidates.push("utf-8");
-  else if ((body[0] === 0xff && body[1] === 0xfe) || (body[0] === 0xfe && body[1] === 0xff)) candidates.push("utf-16");
-  const header = /charset\s*=\s*["']?([A-Za-z0-9_.:-]+)/i.exec(contentType);
-  if (header) candidates.push(header[1]!);
-  const head = Buffer.from(body.subarray(0, sniffBytes)).toString("latin1");
-  const found = META_CHARSET.exec(head);
-  if (found) candidates.push(found[1] ?? found[2] ?? "");
-  for (const name of candidates) {
+  for (const name of charsetCandidates(body, contentType, forced, sniffBytes)) {
     const result = tryDecode(body, name);
     if (result) return result;
   }
   return tryDecode(body, "utf-8") ?? tryDecode(body, "windows-1250") ?? [new TextDecoder("utf-8").decode(body), "utf-8"];
 }
 
+const JSON_TYPES = new Set(["application/json", "text/json", "application/ld+json"]);
+const TEXT_TYPES = new Set(["application/javascript", "application/x-javascript", "application/yaml", "application/x-yaml", "application/toml", "application/x-ndjson"]);
+
+/** Rodzaj treści według typu z nagłówka Content-Type (małymi literami, bez parametrów). */
+function kindOfType(ctype: string): string {
+  if (ctype === "text/html" || ctype === "application/xhtml+xml") return "html";
+  if (JSON_TYPES.has(ctype) || ctype.endsWith("+json")) return "json";
+  if (ctype === "application/xml" || ctype === "text/xml" || (ctype.endsWith("+xml") && ctype !== "image/svg+xml")) return "xml";
+  if (ctype.startsWith("text/") || TEXT_TYPES.has(ctype)) return "text";
+  return "binary";
+}
+
+/** Rodzaj treści bez typu w nagłówku: bajt zerowy to binary, początek dokumentu HTML to html, inaczej text. */
+function sniffKind(body: Uint8Array, sniffBytes: number): string {
+  const head = body.subarray(0, sniffBytes);
+  if (head.includes(0)) return "binary";
+  const start = Buffer.from(head).toString("latin1").trimStart().toLowerCase();
+  return start.startsWith("<!doctype html") || start.startsWith("<html") ? "html" : "text";
+}
+
 /** Rodzaj treści: html, json, xml, text albo binary (bez typu: po zawartości). */
 function classify(contentType: string, body: Uint8Array, sniffBytes: number): string {
   const ctype = (contentType.split(";")[0] ?? "").trim().toLowerCase();
-  if (ctype === "text/html" || ctype === "application/xhtml+xml") return "html";
-  if (ctype === "application/json" || ctype.endsWith("+json") || ctype === "text/json" || ctype === "application/ld+json") return "json";
-  if (ctype === "application/xml" || ctype === "text/xml" || (ctype.endsWith("+xml") && ctype !== "image/svg+xml")) return "xml";
-  if (ctype.startsWith("text/") || ["application/javascript", "application/x-javascript", "application/yaml", "application/x-yaml", "application/toml", "application/x-ndjson"].includes(ctype)) return "text";
-  if (!ctype) {
-    const head = body.subarray(0, sniffBytes);
-    if (head.includes(0)) return "binary";
-    const start = Buffer.from(head).toString("latin1").trimStart().toLowerCase();
-    return start.startsWith("<!doctype html") || start.startsWith("<html") ? "html" : "text";
-  }
-  return "binary";
+  return ctype ? kindOfType(ctype) : sniffKind(body, sniffBytes);
 }
 
 /**
@@ -282,22 +298,47 @@ function outline(blocks: Block[], title: string, size: number, limits: RenderLim
   return lines.join("\n");
 }
 
+/** Czy wywołanie wybiera część treści polem section, find albo query. */
+function selects(options: RenderOptions): boolean {
+  return Boolean(options.section || options.find || options.query);
+}
+
+/** Pierwsze akapity dokumentu (bez nagłówków) w liczbie `count`. */
+function leadingBlocks(source: Block[], count: number): Block[] {
+  return count > 0 ? source.filter((block) => !block.level && block.text.trim()).slice(0, count) : [];
+}
+
 /**
- * Wybór treści z bloków: sekcja, wzorzec `find`, ranking `query`, a bez wyboru zarys, gdy treść
- * przekracza próg. Odnośniki akapitów wybranych zapytaniem stają się przypisami numerowanymi.
+ * Bloki wybrane polami section, find i query oraz liczba trafień; `undefined`, gdy find albo query
+ * nic nie znalazły. Zapytanie bez trafień przy `queryFallback` daje początek dokumentu.
  */
-function selectContent(source: Block[], options: RenderOptions, markdown: boolean, extra: Partial<Rendered>, limits: RenderLimits): Rendered {
+function chooseBlocks(source: Block[], options: RenderOptions, limits: RenderLimits): [Block[], number] | undefined {
   let blocks = source;
   let matches = 0;
   if (options.section) blocks = pickSection(blocks, options.section, limits.select);
   if (options.find) [blocks, matches] = pickMatches(blocks, options.find, Math.max(0, options.findContext), limits.select);
   if (options.query && (!options.find || matches > 0)) [blocks, matches] = rankBlocks(blocks, options.query, options.queryLimit);
-  if ((options.find || options.query) && !matches) return rendered("0", extra);
+  if (!(options.find || options.query) || matches > 0) return [blocks, matches];
+  const fallback = options.find ? [] : leadingBlocks(source, options.queryFallback ?? 0);
+  return fallback.length > 0 ? [fallback, 0] : undefined;
+}
+
+/** Czy treść o podanej długości wraca jako zarys: próg 0 zawsze, inaczej ponad próg i z nagłówkami. */
+function outlineWanted(blocks: Block[], length: number, above: number | undefined): boolean {
+  return above !== undefined && length > above && (above === 0 || blocks.some((block) => block.level > 0));
+}
+
+/**
+ * Wybór treści z bloków: sekcja, wzorzec `find`, ranking `query`, a bez wyboru zarys, gdy treść
+ * przekracza próg. Odnośniki akapitów wybranych zapytaniem stają się przypisami numerowanymi.
+ */
+function selectContent(source: Block[], options: RenderOptions, markdown: boolean, extra: Partial<Rendered>, limits: RenderLimits): Rendered {
+  const chosen = chooseBlocks(source, options, limits);
+  if (!chosen) return rendered("0", extra);
+  const [blocks, matches] = chosen;
   let out = joinBlocks(blocks, markdown);
   if (options.query && markdown && options.links === "inline") out = footnoteLinks(out);
-  const selected = Boolean(options.section || options.find || options.query);
-  const above = options.outlineAbove;
-  if (!selected && above !== undefined && out.length > above && (above === 0 || blocks.some((block) => block.level > 0)))
+  if (!selects(options) && outlineWanted(blocks, out.length, options.outlineAbove))
     return rendered(outline(blocks, extra.title ?? "", out.length, limits), { ...extra, outlined: true, full: out });
   return rendered(out.trim() ? out : "0", { ...extra, matches });
 }
@@ -330,6 +371,11 @@ function renderHtml(resp: WebResponse, options: RenderOptions, text: string, cha
   return htmlContent(doc, base, options, title, charset, limits);
 }
 
+function plainLinks(text: string, extra: Partial<Rendered>): Rendered {
+  const urls = [...new Set(text.match(/https?:\/\/[^\s<>"')\]]+/g) ?? [])];
+  return rendered(urls.length > 0 ? urls.join("\n") : "0", { ...extra, matches: urls.length });
+}
+
 /**
  * Odpowiedź tekstowa albo XML: meta, lista adresów, `find` na akapitach; headings/tables/section
  * są błędem.
@@ -337,18 +383,37 @@ function renderHtml(resp: WebResponse, options: RenderOptions, text: string, cha
 function renderPlain(resp: WebResponse, options: RenderOptions, text: string, kind: string, charset: string, limits: RenderLimits): Rendered {
   const fmt = options.resultFormat;
   if (fmt === "meta") return rendered(metaText(basicMeta(resp, charset)), { kind, charset });
-  if (fmt === "links") {
-    const urls = [...new Set(text.match(/https?:\/\/[^\s<>"')\]]+/g) ?? [])];
-    return rendered(urls.length > 0 ? urls.join("\n") : "0", { kind, charset, matches: urls.length });
-  }
-  if (fmt === "headings") throw new WebError("invalid_argument", "Pole result_format=headings wymaga odpowiedzi HTML.");
-  if (fmt === "tables") throw new WebError("invalid_argument", "Pole result_format=tables wymaga odpowiedzi HTML.");
+  if (fmt === "links") return plainLinks(text, { kind, charset });
+  if (fmt === "headings" || fmt === "tables") throw new WebError("invalid_argument", "Pole result_format=" + fmt + " wymaga odpowiedzi HTML.");
   const body = text.replace(/\r\n/g, "\n").replace(/^\n+|\n+$/g, "");
+  const whole = rendered(body.trim() ? body : "0", { kind, charset });
   const structured = MARKDOWN_SOURCE.test((resp.headers["content-type"] ?? "") + " " + resp.url.split("?")[0]);
   if (options.section && !structured) throw new WebError("invalid_argument", "Pole section działa dla odpowiedzi HTML i markdown.");
-  if (fmt === "raw") return rendered(body.trim() ? body : "0", { kind, charset });
+  if (fmt === "raw") return whole;
   const result = selectContent(structured ? markdownBlocks(body) : paragraphBlocks(body), options, true, { kind, charset }, limits);
-  return result.outlined || options.section || options.find || options.query ? result : rendered(body.trim() ? body : "0", { kind, charset });
+  return result.outlined || selects(options) ? result : whole;
+}
+
+/** Odpowiedź binarna: tylko metadane; pozostałe postaci są błędem binary. */
+function renderBinary(resp: WebResponse, fmt: ResultFormat, ctype: string): Rendered {
+  if (fmt === "meta") return rendered(metaText(basicMeta(resp)), { kind: "binary" });
+  throw new WebError("binary", "Typ treści " + ((ctype.split(";")[0] ?? "").trim() || "nieznany") + " nie jest tekstem.", 'Odpowiedź jest dostępna dla result_format="headers" albo "meta"; plik pobiera polecenie Bash.');
+}
+
+/** Pola wyboru treści niezgodne z postacią wyniku albo rodzajem treści są błędem. */
+function checkSelectors(options: RenderOptions, kind: string): void {
+  const fmt = options.resultFormat;
+  if (selects(options) && fmt !== "markdown" && fmt !== "text" && fmt !== "tables") throw new WebError("invalid_argument", "Pola section, find i query działają dla result_format markdown, text albo tables.");
+  if (options.jsonPath && kind !== "json") throw new WebError("invalid_argument", "Pole json_path działa tylko dla odpowiedzi JSON.");
+}
+
+/** Dane JSON w opakowaniu albo `undefined`, gdy treść nie jest poprawnym JSON. */
+function parseJson(text: string): { data: unknown } | undefined {
+  try {
+    return { data: JSON.parse(text) as unknown };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -361,25 +426,14 @@ function renderResponse(resp: WebResponse, options: RenderOptions, limits: Rende
   if (!(RESULT_FORMATS as readonly string[]).includes(fmt)) throw new WebError("invalid_argument", "Pole result_format przyjmuje: " + RESULT_FORMATS.join(", ") + ".");
   if (fmt === "headers") return rendered(formatHeaders(resp), { kind: "headers" });
   const ctype = resp.headers["content-type"] ?? "";
-  let kind = classify(ctype, resp.body, limits.classifySniffBytes);
-  if (kind === "binary") {
-    if (fmt === "meta") return rendered(metaText(basicMeta(resp)), { kind });
-    throw new WebError("binary", "Typ treści " + ((ctype.split(";")[0] ?? "").trim() || "nieznany") + " nie jest tekstem.", 'Odpowiedź jest dostępna dla result_format="headers" albo "meta"; plik pobiera polecenie Bash.');
-  }
+  const kind = classify(ctype, resp.body, limits.classifySniffBytes);
+  if (kind === "binary") return renderBinary(resp, fmt, ctype);
   const [text, charset] = decodeBody(resp.body, ctype, options.charset, limits.charsetSniffBytes);
-  if ((options.section || options.find || options.query) && fmt !== "markdown" && fmt !== "text" && fmt !== "tables") throw new WebError("invalid_argument", "Pola section, find i query działają dla result_format markdown, text albo tables.");
-  if (options.jsonPath && kind !== "json") throw new WebError("invalid_argument", "Pole json_path działa tylko dla odpowiedzi JSON.");
-  if (kind === "json") {
-    try {
-      const data: unknown = JSON.parse(text);
-      return renderJson(resp, options, text, data, charset, limits);
-    } catch (failure) {
-      if (failure instanceof WebError) throw failure;
-      kind = "text";
-    }
-  }
+  checkSelectors(options, kind);
   if (kind === "html") return renderHtml(resp, options, text, charset, limits);
-  return renderPlain(resp, options, text, kind, charset, limits);
+  const parsed = kind === "json" ? parseJson(text) : undefined;
+  if (parsed) return renderJson(resp, options, text, parsed.data, charset, limits);
+  return renderPlain(resp, options, text, kind === "json" ? "text" : kind, charset, limits);
 }
 
 export { RESULT_FORMATS, decodeBody, classify, formatHeaders, renderResponse, rendered };

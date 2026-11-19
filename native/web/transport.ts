@@ -4,7 +4,7 @@
 
 import http from "node:http";
 import https from "node:https";
-import type { IncomingMessage } from "node:http";
+import type { ClientRequest, IncomingMessage } from "node:http";
 import zlib from "node:zlib";
 import type { Clock } from "../core/index.ts";
 import type { FetchConfig } from "./config.ts";
@@ -47,7 +47,12 @@ interface RequestPlan {
   onRetry: ((attempt: number, attempts: number, reason: string) => void) | undefined;
   ca: string | undefined;
   signal: AbortSignal | undefined;
+  /** Funkcja wysyłająca jedno żądanie; bez niej `singleRequest` (podmieniana w testach polityki sieci). */
+  send?: Sender;
 }
+
+/** Wysyła jedno żądanie do adresów IP zatwierdzonych przez politykę sieci. */
+type Sender = (target: Target, ips: string[], headers: Record<string, string>, plan: RequestPlan) => Promise<WebResponse>;
 
 /** Milisekundy do końca łącznego limitu; po jego upływie błąd network bez powtórzenia. */
 function remaining(plan: RequestPlan): number {
@@ -180,6 +185,116 @@ function readBody(res: IncomingMessage, encoding: string, plan: RequestPlan, abo
 }
 
 /**
+ * Funkcja `lookup` połączenia: zwraca wyłącznie adresy zatwierdzone przez politykę sieci, więc
+ * połączenie nie rozwiązuje nazwy ponownie (ochrona przed zmianą adresu po kontroli).
+ */
+function pinnedLookup(ips: string[]): (host: string, options: unknown, callback: unknown) => void {
+  return (_host, _options, callback) => {
+    const records = ips.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
+    (callback as (error: null, addresses: Array<{ address: string; family: number }>) => void)(null, records);
+  };
+}
+
+/** Rozstrzygnięcie jednego żądania: wykonywane raz, z zegarem limitu czasu i sygnałem zatrzymania. */
+interface Exchange {
+  settle(action: () => void): void;
+  abort(): void;
+  failure(error: unknown, phase: "connect" | "body"): WebError;
+}
+
+function openExchange(req: ClientRequest, plan: RequestPlan, left: number): Exchange {
+  let settled = false;
+  let aborted = false;
+  let stopped = false;
+  const abort = (): void => {
+    aborted = true;
+    req.destroy();
+  };
+  const cancel = plan.clock.setTimeout(abort, left, { unref: true });
+  const onStop = (): void => {
+    stopped = true;
+    req.destroy();
+  };
+  plan.signal?.addEventListener("abort", onStop, { once: true });
+  return {
+    abort,
+    settle(action) {
+      if (settled) return;
+      settled = true;
+      cancel();
+      plan.signal?.removeEventListener("abort", onStop);
+      action();
+    },
+    failure(error, phase) {
+      if (stopped) return stoppedError();
+      if (aborted) return new WebError("network", "Przekroczono czas pobierania.", "", true);
+      return error instanceof WebError ? error : networkError(error, plan, phase);
+    },
+  };
+}
+
+function headerPairs(res: IncomingMessage): Array<[string, string]> {
+  const rawList = res.rawHeaders;
+  const raw: Array<[string, string]> = [];
+  for (let index = 0; index + 1 < rawList.length; index += 2) raw.push([rawList[index]!, rawList[index + 1]!]);
+  return raw;
+}
+
+/** Czy odpowiedź ma treść do odczytu: nie dla HEAD, 204, 304 i przekierowania, za którym żądanie podąża. */
+function expectsBody(plan: RequestPlan, status: number, headers: Record<string, string>): boolean {
+  if (plan.method === "HEAD" || status === 204 || status === 304) return false;
+  return !(REDIRECT_STATUSES.includes(status) && "location" in headers && plan.follow);
+}
+
+/** Dane jednego żądania potrzebne przy odbiorze odpowiedzi. */
+interface Reception {
+  target: Target;
+  plan: RequestPlan;
+  started: number;
+  exchange: Exchange;
+  resolve: (response: WebResponse) => void;
+  reject: (error: WebError) => void;
+}
+
+/** Odbiera odpowiedź: nagłówki, a gdy odpowiedź ma treść, także treść w granicach limitu bajtów. */
+function receive(res: IncomingMessage, reception: Reception): void {
+  const { target, plan, exchange, resolve, reject } = reception;
+  const raw = headerPairs(res);
+  const merged = mergeHeaders(raw);
+  const status = res.statusCode ?? 0;
+  const build = (body: Uint8Array, truncated: boolean): WebResponse => ({
+    status,
+    reason: res.statusMessage ?? "",
+    url: target.url,
+    headers: merged,
+    rawHeaders: raw,
+    body,
+    truncated,
+    redirects: [],
+    cache: "miss",
+    elapsedMs: Math.round(plan.clock.monotonicNow() - reception.started),
+    version: res.httpVersion || "1.1",
+  });
+  if (!expectsBody(plan, status, merged)) {
+    res.resume();
+    exchange.settle(() => resolve(build(new Uint8Array(0), false)));
+    return;
+  }
+  let reading: Promise<[Uint8Array, boolean]>;
+  try {
+    reading = readBody(res, merged["content-encoding"] ?? "", plan, exchange.abort);
+  } catch (failure) {
+    res.resume();
+    exchange.settle(() => reject(failure instanceof WebError ? failure : networkError(failure, plan, "body")));
+    return;
+  }
+  reading.then(
+    ([body, truncated]) => exchange.settle(() => resolve(build(body, truncated))),
+    (error: WebError) => exchange.settle(() => reject(exchange.failure(error, "body"))),
+  );
+}
+
+/**
  * Wysyła jedno żądanie do zatwierdzonych adresów IP w granicach pozostałego limitu czasu; czyta
  * nagłówki i (poza HEAD, 204, 304 i podążanym przekierowaniem) treść. Zegar wymusza zamknięcie
  * zawieszonego połączenia po upływie limitu.
@@ -187,13 +302,9 @@ function readBody(res: IncomingMessage, encoding: string, plan: RequestPlan, abo
 function singleRequest(target: Target, ips: string[], headers: Record<string, string>, plan: RequestPlan): Promise<WebResponse> {
   const left = remaining(plan);
   const started = plan.clock.monotonicNow();
-  const transport = target.scheme === "https" ? https : http;
-  const timeout = (): WebError => new WebError("network", "Przekroczono czas pobierania.", "", true);
   if (plan.signal?.aborted) return Promise.reject(stoppedError());
+  const transport = target.scheme === "https" ? https : http;
   return new Promise((resolve, reject) => {
-    let settled = false;
-    let aborted = false;
-    let stopped = false;
     const req = transport.request({
       host: target.host,
       port: target.port,
@@ -201,73 +312,16 @@ function singleRequest(target: Target, ips: string[], headers: Record<string, st
       method: plan.method,
       headers,
       ...(plan.ca !== undefined ? { ca: plan.ca } : {}),
-      lookup: (_host, _options, callback) => {
-        const records = ips.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
-        (callback as (error: null, addresses: Array<{ address: string; family: number }>) => void)(null, records);
-      },
+      lookup: pinnedLookup(ips) as never,
+      // Bez puli połączeń: połączenie z puli omija `lookup` i bywa już zamknięte przez serwer.
+      agent: false,
     });
-    const abort = (): void => {
-      aborted = true;
-      req.destroy();
-    };
-    const cancel = plan.clock.setTimeout(abort, left, { unref: true });
-    const onStop = (): void => {
-      stopped = true;
-      req.destroy();
-    };
-    plan.signal?.addEventListener("abort", onStop, { once: true });
-    const settle = (action: () => void): void => {
-      if (settled) return;
-      settled = true;
-      cancel();
-      plan.signal?.removeEventListener("abort", onStop);
-      action();
-    };
-    const failure = (error: unknown, phase: "connect" | "body"): WebError => (stopped ? stoppedError() : aborted ? timeout() : error instanceof WebError ? error : networkError(error, plan, phase));
-    req.on("error", (error) => settle(() => reject(failure(error, "connect"))));
-    req.on("response", (res) => {
-      const rawList = res.rawHeaders;
-      const raw: Array<[string, string]> = [];
-      for (let index = 0; index + 1 < rawList.length; index += 2) raw.push([rawList[index]!, rawList[index + 1]!]);
-      const merged = mergeHeaders(raw);
-      const status = res.statusCode ?? 0;
-      const redirecting = REDIRECT_STATUSES.includes(status) && "location" in merged;
-      const hasBody = plan.method !== "HEAD" && status !== 204 && status !== 304 && !(redirecting && plan.follow);
-      const build = (body: Uint8Array, truncated: boolean): WebResponse => ({
-        status,
-        reason: res.statusMessage ?? "",
-        url: target.url,
-        headers: merged,
-        rawHeaders: raw,
-        body,
-        truncated,
-        redirects: [],
-        cache: "miss",
-        elapsedMs: Math.round(plan.clock.monotonicNow() - started),
-        version: res.httpVersion || "1.1",
-      });
-      if (!hasBody) {
-        res.resume();
-        settle(() => resolve(build(new Uint8Array(0), false)));
-        return;
-      }
-      let reading: Promise<[Uint8Array, boolean]>;
-      try {
-        reading = readBody(res, merged["content-encoding"] ?? "", plan, abort);
-      } catch (failure) {
-        res.resume();
-        settle(() => reject(failure instanceof WebError ? failure : networkError(failure, plan, "body")));
-        return;
-      }
-      reading.then(
-        ([body, truncated]) => settle(() => resolve(build(body, truncated))),
-        (error: WebError) => settle(() => reject(failure(error, "body"))),
-      );
-    });
+    const exchange = openExchange(req, plan, left);
+    req.on("error", (error) => exchange.settle(() => reject(exchange.failure(error, "connect"))));
+    req.on("response", (res) => receive(res, { target, plan, started, exchange, resolve, reject }));
     req.end();
   });
 }
 
-
 export { DEFAULT_ACCEPT, REDIRECT_STATUSES, RETRY_STATUSES, CACHE_MODES, remaining, notify, mergeHeaders, chainHeaders, singleRequest, networkError };
-export type { RequestPlan, CacheMode, WebResponse };
+export type { RequestPlan, CacheMode, WebResponse, Sender };

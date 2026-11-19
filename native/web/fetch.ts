@@ -12,7 +12,8 @@ import { CACHE_MODES } from "./http.ts";
 import type { WebResponse } from "./http.ts";
 import { RESULT_FORMATS } from "./render.ts";
 import type { RenderOptions, Rendered, ResultFormat } from "./render.ts";
-import { AREA, cacheDirectory, cutText, etagOf, requireNetwork, resultLimit, shortAddress, withScheme } from "./runtime.ts";
+import { AREA, SHARED_PROPERTIES, cacheDirectory, cutText, etagOf, requireNetwork, resultLimit, resultShape, shaped, shortAddress, webView, withScheme } from "./runtime.ts";
+import type { Shape } from "./runtime.ts";
 import { fetchOne } from "./single.ts";
 import type { FetchRequest, Run } from "./single.ts";
 import type { Resolver } from "./url.ts";
@@ -77,6 +78,7 @@ function fetchProperties(settings: WebSettings): Record<string, JsonSchemaProper
     charset: stringField("Wymuszone kodowanie znaków treści (iso-8859-2). Domyślnie wykrywane."),
     headers: { type: "object", additionalProperties: true, description: "Dodatkowe nagłówki żądania {nazwa: wartość} z listy dozwolonej. Domyślnie brak." },
     unchanged_since: stringField("Etag poprzedniego wyniku; zgodny daje wynik bez treści. Domyślnie brak."),
+    ...SHARED_PROPERTIES,
   };
 }
 
@@ -172,22 +174,38 @@ function responseData(resp: WebResponse, output: Rendered): Record<string, unkno
   return data;
 }
 
+/** Wiersz danych odpowiedzi: status, typ treści, kodowanie, rozmiar, stan pamięci podręcznej, czas i adres końcowy. */
+function responseLine(resp: WebResponse, charset: string): string {
+  const parts = ["HTTP " + resp.status, (resp.headers["content-type"] ?? "").split(";")[0]?.trim() ?? "", charset, resp.body.length + " B", "cache " + resp.cache, resp.elapsedMs + " ms"];
+  if (resp.redirects.length > 0) parts.push("→ " + resp.url);
+  return parts.filter((part) => part).join(" · ");
+}
+
+/** Podgląd Operatora dla pobrania: adres, status, typ treści i rozmiar. */
+function responseView(resp: WebResponse): Record<string, unknown> {
+  const kind = (resp.headers["content-type"] ?? "").split(";")[0]?.trim() || "brak typu";
+  return webView(FETCH, resp.url, "HTTP " + resp.status + " · " + kind + " · " + resp.body.length + " B", { status: resp.status, bytes: resp.body.length });
+}
+
 /** Wynik jednego adresu: etag, ostrzeżenie o uciętym pobraniu, treść od `offset` albo zarys ze ścieżką pełnej treści. */
-function singleResult(args: Args, resp: WebResponse, output: Rendered, run: Run, offset: number): ToolResult {
+function singleResult(args: Args, resp: WebResponse, output: Rendered, run: Run, offset: number, shape: Shape): ToolResult {
   const content = output.outlined ? output.full : output.text;
   const etag = etagOf(content, run.settings.ETAG_LENGTH);
   const data: Record<string, unknown> = { ...responseData(resp, output), size: content.length, offset, etag };
-  if (textArgument(args, "unchanged_since") === etag) return { data: { ...data, unchanged: true }, text: "= " + etag };
+  const view = responseView(resp);
+  if (textArgument(args, "unchanged_since") === etag) return shaped(shape, "= " + etag, { ...data, unchanged: true }, { view });
   if (offset > 0 && offset >= output.text.length) throw new ToolError("invalid_argument", "Pole offset wykracza poza wynik (" + output.text.length + " zn.).");
-  const lines = ["@ etag=" + etag];
+  const quiet = shape.verbosity === "quiet";
+  const lines = quiet ? [] : ["@ etag=" + etag];
+  if (shape.verbosity === "verbose") lines.push(responseLine(resp, output.charset));
   if (resp.truncated) lines.push("uwaga: pobrano tylko pierwsze " + resp.body.length + " B treści (limit Operatora)");
   lines.push(output.text.slice(offset));
   if (output.outlined) {
     const path = storePage(run.context, "", output.full);
     data["full_path"] = path;
-    lines.push("pełna treść: " + path + " · dalej: section, query albo find");
+    lines.push("pełna treść: " + path + (quiet ? "" : " · dalej: section, query albo find"));
   }
-  return { data, text: lines.join("\n") };
+  return shaped(shape, lines.join("\n"), data, { view });
 }
 
 /** Uruchamia zadania równolegle z ograniczoną liczbą pracowników, zachowując kolejność wyników. */
@@ -210,6 +228,8 @@ interface PageOutcome {
   status: number;
   body: string;
   error: string;
+  /** Dane odpowiedzi dopisywane do nagłówka adresu przy verbosity=verbose. */
+  detail: string;
 }
 
 /** Treść jednego adresu przycięta do udziału znaków; nadwyżka i treść zarysu trafiają do pliku sesji. */
@@ -223,23 +243,28 @@ function sharedBody(output: Rendered, share: number, context: ToolContext, suffi
 }
 
 /** Pobranie wielu adresów: równolegle, z podziałem limitu znaków i błędami zgłaszanymi przy adresie. */
-async function batchResult(urls: string[], request: FetchRequest, run: Run, share: number): Promise<ToolResult> {
+async function batchResult(args: Args, urls: string[], request: FetchRequest, run: Run, share: number, shape: Shape): Promise<ToolResult> {
   let finished = 0;
   const outcomes = await parallel(urls, run.settings.FETCH_BATCH_WORKERS, async (address, index): Promise<PageOutcome> => {
     try {
       const [resp, output] = await fetchOne(address, request, run, false);
-      return { url: address, status: resp.status, body: sharedBody(output, share, run.context, "-" + (index + 1)), error: "" };
+      return { url: address, status: resp.status, body: sharedBody(output, share, run.context, "-" + (index + 1)), error: "", detail: responseLine(resp, output.charset) };
     } catch (failure) {
-      if (failure instanceof ToolError) return { url: address, status: 0, body: errorText(failure), error: failure.code };
+      if (failure instanceof ToolError) return { url: address, status: 0, body: errorText(failure), error: failure.code, detail: "" };
       throw failure;
     } finally {
       run.context.emit("pobrano " + ++finished + "/" + urls.length + " adresów");
     }
   });
-  const body = outcomes.map((outcome) => "=== " + shortAddress(outcome.url) + "\n" + outcome.body).join("\n\n");
-  const etag = etagOf(body, run.settings.ETAG_LENGTH);
+  const verbose = shape.verbosity === "verbose";
+  const body = outcomes.map((outcome) => "=== " + shortAddress(outcome.url) + (verbose && outcome.detail ? " · " + outcome.detail : "") + "\n" + outcome.body).join("\n\n");
+  const etag = etagOf(outcomes.map((outcome) => outcome.url + "\n" + outcome.body).join("\n\n"), run.settings.ETAG_LENGTH);
   const results = outcomes.map((outcome) => ({ url: outcome.url, http_status: outcome.status, ...(outcome.error ? { error: outcome.error } : {}) }));
-  return { data: { results, count: results.length, etag }, text: "@ etag=" + etag + "\n" + body, isError: outcomes.every((outcome) => outcome.error !== "") };
+  const failed = outcomes.filter((outcome) => outcome.error !== "").length;
+  const view = webView(FETCH, urls.join(" "), "pobrano " + (outcomes.length - failed) + " z " + outcomes.length + " adresów", { state: failed === outcomes.length ? "error" : "ok" });
+  const data = { results, count: results.length, etag };
+  if (textArgument(args, "unchanged_since") === etag) return shaped(shape, "= " + etag, { ...data, unchanged: true }, { view });
+  return shaped(shape, (shape.verbosity === "quiet" ? "" : "@ etag=" + etag + "\n") + body, data, { view, isError: failed === outcomes.length });
 }
 
 async function fetchHandler(args: Args, context: ToolContext, deps: WebDeps): Promise<ToolResult> {
@@ -251,11 +276,12 @@ async function fetchHandler(args: Args, context: ToolContext, deps: WebDeps): Pr
   const limit = resultLimit(args, context);
   const share = urls.length === 1 ? Math.max(0, limit - ETAG_LINE_CHARS) : Math.max(settings.FETCH_SHARE_MIN_CHARS, Math.floor(limit / urls.length) - SHARE_OVERHEAD_CHARS);
   const request = fetchRequest(args, cfg, method, renderOptions(args, fmt, settings, outlineThreshold(args, fmt, share, offset)));
+  const shape = resultShape(args);
   const run: Run = { settings, cfg, context, resolver: deps.resolver };
   await requireNetwork(context, FETCH, args, urls.join(" "));
-  if (urls.length > 1) return batchResult(urls, request, run, share);
+  if (urls.length > 1) return batchResult(args, urls, request, run, share, shape);
   const [resp, output] = await fetchOne(urls[0]!, request, run, true);
-  return singleResult(args, resp, output, run, offset);
+  return singleResult(args, resp, output, run, offset, shape);
 }
 
 /** Definicja narzędzia `Fetch`; wartości domyślne w opisach pochodzą z ustawień środowiska zależności. */
