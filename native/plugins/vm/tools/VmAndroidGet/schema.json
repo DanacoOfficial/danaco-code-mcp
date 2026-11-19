@@ -19,7 +19,7 @@
         },
         "minItems": 1,
         "maxItems": 100,
-        "description": "Ścieżki względne wobec katalogu pracy maszyny; gwiazdka dozwolona. Domyślnie brak (wymagane)."
+        "description": "Ścieżki plików urządzenia (na przykład /sdcard/Download/raport.txt); gwiazdka dozwolona. Domyślnie brak (wymagane)."
       },
       "target_dir": {
         "type": "string",

@@ -196,7 +196,7 @@ dispatch-1: zatrzymywanie; wynik doręczy zadanie work-1
 ## Pułapki i typowe błędy
 
 - `odroczone: #3 brak write_scope` — zadanie nie ma zakresu zapisu; ustaw `write_scope` przez `TaskUpdate`, podaj `default_scope` albo wybierz `type` tylko do odczytu.
-- `ERR invalid_argument: tasks[0]: oczekiwano string, otrzymano number` — numery w `tasks` podaje się jako napisy: `["4", "6"]`.
+- Numery w `tasks` można podać jako liczby albo napisy, także z prefiksem `#`: `[4, 6]`, `["4", "6"]`, `["#4"]`; inna postać daje `ERR invalid_argument`.
 - `ERR invalid_argument: Parametr waves powyżej 1 wymaga on_done=complete.`
 - `ERR invalid_argument: Parametr plan_id wyklucza parametry wyboru: tags.` — plan wykonuje się bez zmian.
 - `ERR stale_plan` — plan już wykonany albo zbiór gotowych zadań, zakres lub budżet uległy zmianie; polecenie `plan` tworzy nowy.

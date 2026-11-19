@@ -88,7 +88,7 @@ ERR plan_stale: Plan plan-2 jest nieaktualny: pliki maszyny zmieniły się po po
 
 - `ERR invalid_argument: Pole get_paths działa razem z plan_id.` — najpierw podgląd bez `plan_id`.
 - `ERR plan_stale: Plan plan-N jest nieaktualny: pliki maszyny zmieniły się po podglądzie.` — wykonaj podgląd ponownie.
-- `ERR plan_used: Plan plan-N został już wykonany.` — plan jest jednorazowy; zużywa go także wykonanie przerwane błędem pobrania, więc po nim potrzebny jest nowy podgląd.
+- `ERR plan_used: Plan plan-N został już wykonany.` — plan jest jednorazowy. Błąd pobrania `get_paths` albo brak `target_dir` (`ERR invalid_argument: Pole get_paths wymaga pola target_dir.`) nie zużywa planu: popraw wywołanie i powtórz je z tym samym `plan_id`.
 - `ERR plan_mismatch: Plan plan-N dotyczy sesji design-studio/<sesja>.` — `vm_session` różni się od sesji z podglądu.
 - `ERR plan_not_found: Brak planu plan-N.` — identyfikator spoza tej sesji Code CLI.
 - `ERR invalid_argument: Pole target_dir nie może być puste.` — `get_paths` bez `target_dir`.

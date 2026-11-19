@@ -129,6 +129,7 @@ async function readLog(git: Git, root: string, input: Input, count: number, skip
   const specs = symbol !== "" ? [] : follow ? paths : await visibleSpecs(git, root, input, revisions, git.specs(paths));
   args.push("--end-of-options", ...revisions, "--", ...specs);
   const done = await git.exec(root, args);
+  if (done.code !== 0 && range !== "" && UNKNOWN_REVISION.test(done.stderr)) throw new ToolError("invalid_argument", "Pole range nie wskazuje rewizji: " + range + ".", "Rewizje podaje GitLog bez pola range.");
   if (done.code !== 0 && !done.stderr.includes(EMPTY_HISTORY)) throw new ToolError("git_failed", done.stderr.trim().slice(0, 400));
   return done.code === 0 ? parseLog(done.stdout) : [];
 }
@@ -224,6 +225,7 @@ async function showFile(git: Git, root: string, rev: string, input: Input): Prom
   if (lines[lines.length - 1] === "") lines.pop();
   const offset = Math.max(integer(input, "offset", 1), 1);
   const limit = integer(input, "limit", FILE_LINES_DEFAULT);
+  if (offset > Math.max(lines.length, 1)) throw new ToolError("invalid_argument", "Pole offset=" + String(offset) + " wykracza poza plik " + path + " (wierszy: " + String(lines.length) + ").");
   const shown = lines.slice(offset - 1, offset - 1 + limit);
   const last = offset + shown.length - 1;
   const header = path + "@" + commit.slice(0, 7) + " wiersze " + String(offset) + "–" + String(last) + " z " + String(lines.length);

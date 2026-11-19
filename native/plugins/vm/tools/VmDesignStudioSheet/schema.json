@@ -45,7 +45,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 4096,
-        "description": "Porównanie z poprzednim obrazem: last albo ścieżka pliku PNG; wynik podaje procent zmienionych pikseli i prostokąt zmian. Domyślnie brak."
+        "description": "Obraz odniesienia porównania: last (ostatni pełny zrzut ekranu tej sesji maszyny, wykonany bez region i scale) albo ścieżka pliku PNG; wynik podaje procent zmienionych pikseli i prostokąt zmian. Domyślnie brak."
       },
       "region": {
         "type": "object",

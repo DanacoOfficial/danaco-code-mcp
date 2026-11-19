@@ -1,5 +1,32 @@
 {
   "title": "Analiza i przekształcenia kodu",
   "description": "Analiza i przekształcenia kodu całego projektu: analiza statyczna z werdyktem i formatowaniem, profil projektu oraz zmiana nazwy symbolu wraz z odwołaniami. CodeProfile opisuje nieznany projekt, CodeAnalyze ocenia jakość kodu, CodeRename zmienia nazwę w wielu plikach naraz.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "rozpoznanie nieznanego repozytorium: języki, moduły, polecenia budowania i testów",
+      "tool": "CodeProfile"
+    },
+    {
+      "task": "ocena jakości projektu linterem, kontrolą typów, formatowaniem, złożonością i duplikacją",
+      "tool": "CodeAnalyze"
+    },
+    {
+      "task": "zmiana nazwy symbolu wraz ze wszystkimi odwołaniami w projekcie",
+      "tool": "CodeRename"
+    },
+    {
+      "task": "błędy jednego pliku po edycji, definicja i odwołania symbolu",
+      "tool": "Lsp"
+    },
+    {
+      "task": "uruchomienie testów po zmianie",
+      "tool": "TestRun"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "CodeRename i formatowanie w CodeAnalyze pokazują podgląd zmian przed zapisem, a wykonany zapis cofa Undo."
+  ]
 }

@@ -108,7 +108,7 @@ Elementy poza celem: 1
   - plik src/b.ts: poza zakresem
 Żaden plik nie został zmieniony. Jeżeli te zmiany są zamierzone, powtórz wywołanie z intended=["src/b.ts"]
 !!!
-Scalenie worktree worktree: plików 1 (dodane 1, zmienione 0, usunięte 0); +1 −0; niezatwierdzone w worktree 1
+Scalenie worktree agent-1/worktree: plików 1 (dodane 1, zmienione 0, usunięte 0); +1 −0; niezatwierdzone w worktree 1
 ```
 
 Ten sam podgląd po potwierdzeniu pliku, bez próbki różnic:
@@ -118,7 +118,7 @@ Ten sam podgląd po potwierdzeniu pliku, bez próbki różnic:
 ```
 
 ```text
-plan-1 PODGLĄD scalenia worktree worktree → /srv/projekt: plików 1 (dodane 1, zmienione 0, usunięte 0); +1 −0; niezatwierdzone w worktree 1
+plan-1 PODGLĄD scalenia worktree agent-1/worktree → /srv/projekt: plików 1 (dodane 1, zmienione 0, usunięte 0); +1 −0; niezatwierdzone w worktree 1
 Wykonanie: AgentMerge action=apply plan_id=plan-1 (plan traci ważność po zmianie plików); pełna różnica: action=diff plan_id=plan-1
   A src/b.ts +1 −0 [poza zakresem zapisu]
 ```

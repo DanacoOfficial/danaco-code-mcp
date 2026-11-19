@@ -39,16 +39,13 @@ function parseArguments(argv: string[]): Arguments | null {
 }
 
 /**
- * Kontrola pluginów: rozjazd z kodem jest naruszeniem zawsze, braki treści dopiero w trybie ścisłym;
- * poza nim są wypisywane (sama kontrola `plugins`) albo policzone (kontrola zbiorcza).
+ * Kontrola pluginów działa zawsze w trybie ścisłym: naruszeniem jest rozjazd z kodem oraz każdy brak treści
+ * (opis krótki, skill, pola opisowe pluginu). Flaga `--strict` jest przyjmowana dla zgodności i niczego nie zmienia.
  */
-function pluginLines(options: Arguments, located: readonly LocatedTool[]): { structure: string[]; failing: string[]; notes: string[] } {
-  if (!options.kinds.includes("plugins")) return { structure: [], failing: [], notes: [] };
+function pluginLines(options: Arguments, located: readonly LocatedTool[]): { structure: string[]; failing: string[] } {
+  if (!options.kinds.includes("plugins")) return { structure: [], failing: [] };
   const report = checkPlugins(options.root, located);
-  const gaps = report.content.map((problem) => "plugins (treść): " + problem);
-  if (options.strict || gaps.length === 0) return { structure: report.structure, failing: gaps, notes: [] };
-  const summary = "plugins: braki treści: " + gaps.length + " (wykaz: bun core/scripts/check.ts plugins; tryb ścisły: --strict)";
-  return { structure: report.structure, failing: [], notes: options.kinds.length === 1 ? gaps : [summary] };
+  return { structure: report.structure, failing: report.content.map((problem) => "plugins (treść): " + problem) };
 }
 
 /** Kod wyjścia 0 oznacza brak naruszeń, 1 naruszenia (wypisane na stderr), 2 błędne użycie. */
@@ -70,10 +67,9 @@ async function main(argv: string[]): Promise<number> {
   const sources = { names: report.names, headers: report.headers, licenses: report.licenses, plugins: plugins.structure };
   const problems = [...options.kinds.flatMap((kind) => sources[kind].map((problem) => kind + ": " + problem)), ...plugins.failing];
   if (problems.length > 0) {
-    console.error([...problems, ...plugins.notes].join("\n"));
+    console.error(problems.join("\n"));
     return 1;
   }
-  if (plugins.notes.length > 0) console.error(plugins.notes.join("\n"));
   const programs = new Set(located.map((item) => item.program)).size;
   console.error("OK (" + options.kinds.join(", ") + "): " + located.length + " narzędzi w " + programs + " programach");
   return 0;

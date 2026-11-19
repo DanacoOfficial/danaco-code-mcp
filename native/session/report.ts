@@ -262,7 +262,7 @@ const report = defineCommandTool({
           type: "array",
           items: { type: "string", enum: ACTIVITY_STATUSES },
           maxItems: ACTIVITY_STATUSES.length,
-          description: "Dla activity: stany zdarzeń do pokazania (ok, error, denied, rejected, running, stopped, lost; limit oznacza wynik ucięty, exited kod wyjścia różny od zera). Domyślnie wszystkie.",
+          description: "Dla activity: stany zdarzeń do pokazania (ok, error, denied, rejected, running, stopped, lost; limit oznacza wynik ucięty, exited kod wyjścia różny od zera, unchanged wynik bez zmian od poprzedniego odczytu). Domyślnie wszystkie.",
         },
         tools: { type: "array", items: { type: "string", minLength: 1, maxLength: 64 }, maxItems: 30, description: "Dla activity: nazwy narzędzi (np. Read, Bash); najwyżej 30. Domyślnie wszystkie." },
         limit: { type: "integer", minimum: 1, maximum: 5000, description: "Dla activity: liczba ostatnich zdarzeń; górną granicę ustawia Operator (500). Domyślnie 50." },

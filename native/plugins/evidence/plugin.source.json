@@ -1,5 +1,28 @@
 {
   "title": "Dowody wykonania",
   "description": "Dowody wykonania pracy: zapis twierdzenia z poleceniem kontrolnym wykonanym przez narzędzie oraz ocena aktualności dowodów i kryteriów ukończenia zadania względem bieżącego kodu. EvidenceRecord zapisuje i odwołuje dowody, EvidenceVerify sprawdza je po zmianach kodu.",
-  "version": "1.1.0"
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "zapis twierdzenia o wykonanej pracy z poleceniem kontrolnym albo zapisanym przebiegiem",
+      "tool": "EvidenceRecord"
+    },
+    {
+      "task": "sprawdzenie, czy zapisane dowody odpowiadają bieżącemu kodowi i czy kryteria zadania są spełnione",
+      "tool": "EvidenceVerify"
+    },
+    {
+      "task": "sam przebieg testów bez zapisu dowodu",
+      "tool": "TestRun"
+    },
+    {
+      "task": "werdykt progów jakości projektu",
+      "tool": "TestGate"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "Dowód wiąże twierdzenie z odciskiem stanu kodu; po każdej zmianie kodu aktualność sprawdza EvidenceVerify."
+  ]
 }
