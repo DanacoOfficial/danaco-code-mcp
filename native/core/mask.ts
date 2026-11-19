@@ -7,7 +7,9 @@ import type { CoreSettings } from "./settings.ts";
 /** Progi długości wartości maskowanej; w testach wystarcza `DEFAULTS` z ustawień. */
 type MaskSettings = Pick<CoreSettings, "maskMinValue" | "maskMinResultValue">;
 
+/** Znacznik dawny zachowany dla zgodności; nowe teksty buduje `maskMarker`. */
 const MASK = "[MASKED]";
+const MARKER_WORD = "ZAMASKOWANO";
 
 type MaskKind =
   | "private key"
@@ -18,6 +20,24 @@ type MaskKind =
   | "password in command"
   | "key header"
   | "credential value";
+
+/** Polskie nazwy rodzajów sekretu używane w znacznikach. */
+const MASK_LABELS: Readonly<Record<MaskKind, string>> = {
+  "private key": "klucz prywatny",
+  "authorization header": "nagłówek autoryzacji",
+  "Bearer token": "token Bearer",
+  "provider token": "token dostawcy",
+  "credentials in URL": "poświadczenia w adresie URL",
+  "password in command": "hasło w poleceniu",
+  "key header": "nagłówek z kluczem",
+  "credential value": "wartość poświadczenia",
+};
+
+/** Znacznik maskowania: `[ZAMASKOWANO: rodzaj]`; rodzaj spoza listy jest użyty dosłownie, a bez rodzaju znacznik go nie zawiera. */
+function maskMarker(kind?: string): string {
+  if (kind === undefined || kind === "") return "[" + MARKER_WORD + "]";
+  return "[" + MARKER_WORD + ": " + ((MASK_LABELS as Record<string, string>)[kind] ?? kind) + "]";
+}
 
 const BLOCK = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$(?![\s\S]))/g;
 const AUTH_HEADER = /^(\s*(?:proxy-)?authorization\s*:\s*)(?:(?:bearer|basic|token|digest)\s+)?\S+.*$/gim;
@@ -64,7 +84,7 @@ function apply(kind: MaskKind, pattern: RegExp, build: Builder, source: string, 
   let last = 0;
   pattern.lastIndex = 0;
   for (let match = pattern.exec(source); match !== null; match = pattern.exec(source)) {
-    const replacement = build(match, marker(kind));
+    const replacement = match[0].includes("[" + MARKER_WORD) ? match[0] : build(match, marker(kind));
     if (replacement !== match[0] && found !== null) found.push(kind);
     output += source.slice(last, match.index) + replacement;
     last = match.index + match[0].length;
@@ -92,13 +112,13 @@ function thresholdsFrom(settings: MaskSettings): Thresholds {
 
 function mask(text: string, settings: MaskSettings): string {
   if (!text) return text;
-  return masked(text, () => MASK, false, null, thresholdsFrom(settings));
+  return masked(text, maskMarker, false, null, thresholdsFrom(settings));
 }
 
 function maskResult(text: string, settings: MaskSettings): [string, MaskKind[]] {
   if (!text) return [text, []];
   const found: MaskKind[] = [];
-  return [masked(text, (kind) => "[MASKED: " + kind + "]", true, found, thresholdsFrom(settings)), found];
+  return [masked(text, maskMarker, true, found, thresholdsFrom(settings)), found];
 }
 
 function maskValue(value: unknown, found: MaskKind[], settings: MaskSettings): unknown {
@@ -113,5 +133,5 @@ function maskValue(value: unknown, found: MaskKind[], settings: MaskSettings): u
   return value;
 }
 
-export { MASK, mask, maskResult, maskValue };
+export { MASK, MASK_LABELS, maskMarker, mask, maskResult, maskValue };
 export type { MaskKind, MaskSettings };

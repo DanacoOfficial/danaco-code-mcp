@@ -12,6 +12,8 @@ Dokument opisuje interfejs rdzenia dla autorów programów w `/danaco-nexus/dana
 | Timer długich zadań | Po 60 s od przyjęcia (próg konfigurowalny) rdzeń sam wysyła zdarzenie `timer`, potem okresowo `status`, na końcu `result`. |
 | Tani wynik | W kontekście najwyżej 1000 znaków (parametr `max_chars` w wywołaniu). Pełny wynik zawsze w `$DANACO_SESSION/native/results/work-N.txt`. |
 | Katalog sesji | Rdzeń i programy zapisują wyłącznie w `$DANACO_SESSION/native/`. Wyjście poza katalog, także dowiązaniem, kończy się błędem `outside_session`. |
+| Wyciszenie bez oczekiwania | Zdarzenie doręczenia można wyciszyć (sekcja 4.1); nie powstaje przez to żadna droga czekania, a wynik zawsze jest w pliku sesji. |
+| Rola Operatora | Rolę nadaje wyłącznie kod Code CLI w `submit`; wejście narzędzia jej nie niesie (sekcja 4.3). |
 
 ## 2. Definicja narzędzia
 
@@ -44,11 +46,13 @@ Pola dodatkowe definicji:
 | `limitParameter` | Druga nazwa parametru limitu znaków zgodna z MCP (np. `max_output_chars`); ma pierwszeństwo przed `max_chars`. Narzędzie deklaruje ją we własnym schemacie. | brak |
 | `keep` | Która część wyniku zostaje po ucięciu: `head`, `tail`, `both`. | `head` |
 | `masking` | `false` wyłącza maskowanie sekretów w wyniku tego narzędzia. | `true` |
-| `control` | `true` oznacza narzędzie sterujące (wykaz, zatrzymanie): pomija kolejkę i limit równoległości, nadal działa w tle. | `false` |
+| `control` | `true` oznacza narzędzie sterujące (wykaz, zatrzymanie): pomija kolejkę i limit równoległości, nadal działa w tle. Znacznik można podać także na poleceniu (sekcja 2.1). | `false` |
+| `pool` | Nazwa puli równoległości zadań długich (małe litery, cyfry, podkreślnik, np. `agent`). Zadania puli nie zajmują limitu wspólnego `WORK_PARALLEL`; mają własny limit (sekcja 4.2). Znacznik można podać także na poleceniu. | brak (limit wspólny) |
+| `operator` | `true`: wywołanie wymaga roli Operatora (sekcja 4.3); bez roli jest odrzucane w potwierdzeniu błędem `operator_required`. Znacznik można podać także na poleceniu. | `false` |
 
 Schemat wejścia obsługuje: `type` (także tablica typów), `enum`, `minimum`, `maximum`, `minLength`, `maxLength`, `pattern`, `minItems`, `maxItems`, `items`, `properties`, `required`, `additionalProperties`. Walidacja zwraca wszystkie naruszenia naraz, po polsku. Każdy parametr musi mieć `description` w języku polskim zakończony wartością domyślną.
 
-Wynik narzędzia (`ToolResult`): `text` (obowiązkowy, czysty, bez nagłówków i powtórzeń), `data` (dane strukturalne dla Code CLI, nie trafiają do kontekstu), `isError`, `view`, `keep`. Błąd zgłasza się wyjątkiem `new ToolError(kod, komunikat, podpowiedź)`; agent otrzymuje `ERR kod: komunikat podpowiedź`.
+Wynik narzędzia (`ToolResult`): `text` (obowiązkowy, czysty, bez nagłówków i powtórzeń), `data` (dane strukturalne dla Code CLI, nie trafiają do kontekstu), `isError`, `view`, `keep`, `silent` (`true` pomija zdarzenie `result` tego wywołania; sekcja 4.1), `exitCode` i `signal` (kod wyjścia i sygnał do rekordu zadania; bez nich rdzeń wpisuje wartości ostatniego procesu uruchomionego przez `context.spawn`). Błąd zgłasza się wyjątkiem `new ToolError(kod, komunikat, podpowiedź)`; agent otrzymuje `ERR kod: komunikat podpowiedź`.
 
 ### 2.1 Polecenia wewnątrz narzędzia
 
@@ -79,6 +83,17 @@ export const work = defineCommandTool({
 
 Rdzeń składa schemat zbiorczy (parametr wyboru z wykazem poleceń, parametry wspólne, parametry poleceń) i waliduje wywołanie względem schematu wybranego polecenia: parametr innego polecenia daje `nieznane pole`. Parametr o tej samej nazwie w dwóch poleceniach musi mieć identyczny schemat. Nazwy poleceń: małe litery, cyfry, podkreślnik. Wybrane polecenie jest w `context.call.command`.
 
+Polecenie przyjmuje własne znaczniki `control`, `pool` i `operator`; znacznik polecenia ma pierwszeństwo przed znacznikiem narzędzia. Dzięki temu polecenia `status`, `list` i `stop` nie stoją w kolejce za długim `run` tego samego narzędzia:
+
+```ts
+commands: {
+  run: { description: "prowadzi przepływ", pool: "agent", run: runFlow },
+  status: { description: "stan przepływu", control: true, sideEffects: "read", run: flowStatus },
+  stop: { description: "zatrzymuje przepływ", control: true, run: stopFlow },
+  purge: { description: "usuwa historię", operator: true, run: purgeFlow },
+}
+```
+
 ### 2.2 Eksport z `index.ts`
 
 Każdy przydzielony katalog (katalog programu i każdy podkatalog z narzędziami) ma `index.ts` z eksportem nazwanym `tools`:
@@ -97,10 +112,15 @@ Kontrole rdzenia odnajdują narzędzia po tym eksporcie. Gdy `index.ts` programu
 | `env`, `cwd`, `clock` | Środowisko, katalog roboczy, zegar (`now`, `monotonicNow`, `setTimeout` zwracający funkcję anulującą). Narzędzie nie używa `Date.now` ani globalnego `setTimeout`. |
 | `signal` | `AbortSignal` zatrzymania zadania. Narzędzie kończy pracę po sygnale i zwraca wynik częściowy. |
 | `settings` | Ustawienia rdzenia (sekcja 9). |
-| `call` | `{ id: "work-N", tool, command }`. |
+| `call` | `{ id: "work-N", tool, command, role }`; `role` to `"operator"` albo `null` (sekcja 4.3). |
 | `session` | `dir`, `id`, `area(program)` (katalog `$DANACO_SESSION/native/<program>`, tworzony przy użyciu), `path(...człony)` (ścieżka sprawdzona), `write(ścieżkaWzględna, tekst)` (zapis atomowy, zwraca ścieżkę bezwzględną). |
 | `guard` | Strażnica ścieżek (sekcja 7). |
 | `work` | Wgląd w rejestr zadań: `list()`, `get(id)`, `stop(id, powód)`. Bez oczekiwania. |
+| `processes` | Procesy usługowe żyjące dłużej niż zadanie (sekcja 5.1). |
+| `deferred` | Zadania odroczone i okresowe poza wywołaniem narzędzia (sekcja 5.2). |
+| `delivery(tryb)` | Doręczanie zdarzeń tego wywołania: `all`, `error`, `none` (sekcja 4.1). |
+| `timer({ thresholdMs, intervalMs })` | Próg i okres timera tego jednego zadania w ms; odliczanie progu biegnie od przyjęcia zadania. Odpowiednik `timer_interval_s` z MCP. |
+| `notify({ text, topic, data })` | Zdarzenie `notice` powiązane z wywołaniem (sekcja 4). Działa także po zakończeniu wywołania, gdy narzędzie zachowało kontekst (subskrypcja, bariera). |
 | `emit(notatka)` | Notatka postępu (do 200 znaków); ostatnia trafia do zdarzeń `status` i do `WorkRecord.note`. |
 | `permission(prośba)` | Bramka uprawnień Code CLI; zgodę zgłasza samo narzędzie przed skutkiem ubocznym. |
 | `audit(zdarzenie)` | Wpis do dziennika audytu z nazwą narzędzia i identyfikatorem zadania. |
@@ -123,19 +143,75 @@ Zdarzenia kanału doręczeń (`DeliveryChannel.deliver(event)`); pole `text` jes
 
 | `type` | Kiedy | Pola poza `id`, `tool`, `command`, `at`, `text` |
 |---|---|---|
-| `result` | zakończenie zadania | `state` (`done`, `error`, `stopped`, `lost`), `isError`, `chars`, `omitted`, `resultPath`, `durationMs`, `data` |
+| `result` | zakończenie zadania | `state` (`done`, `error`, `stopped`, `lost`), `isError`, `chars`, `omitted`, `resultPath`, `durationMs`, `data`; `exitCode` i `signal`, gdy zadanie prowadziło proces albo podało je w wyniku; `foreign: true` dla zadania utraconego, którego nie zlecił odbiorca |
 | `timer` | przekroczenie progu długiego zadania | `elapsedMs`, `intervalMs` |
 | `status` | co okres po rejestracji timera | `state`, `elapsedMs`, `note` |
+| `notice` | `context.notify(…)` narzędzia: zdarzenie subskrypcji, rozstrzygnięcie bariery | `topic`, `chars`, `omitted`, `noticePath`, `data` |
+| `operator` | `executor.operatorMessage(…)` wywołane przez Code CLI: wiadomość Operatora dla agenta | `chars`, `messagePath`, `data` |
 
-Wynik ucięty ma postać: zachowana część, a po niej wiersz `[pominięto N zn.; pełny wynik: /ścieżka/bezwzględna/work-N.txt]`. Kanał podłącza Code CLI przez `new Executor({ channel })` albo `executor.attach(channel)`; zdarzenia sprzed podłączenia czekają w pamięci. `eventHeading(event)` daje jednowierszowy nagłówek dla kanału tekstowego.
+Zdarzenie `notice` ma `id`, `tool` i `command` wywołania, które je wysłało. Treść jest maskowana i ucinana do limitu znaków wywołania; treść ucięta trafia w całości do `$DANACO_SESSION/native/results/work-N.notice-K.txt` (`noticePath`). Jedno wywołanie ma nadal dokładnie jedno zdarzenie `result`; zdarzenia pośrednie i późniejsze są typu `notice`.
 
-Pozostałe metody wykonawcy: `stop(id, powód)` (zadanie oczekujące kończy się od razu, działające dostaje sygnał anulowania, a po `2 × WORK_STOP_GRACE_MS + 250 ms` jest rozliczane przymusowo), `works()`, `work(id)`, `metrics()`, `tools()` (definicje do pola `tools` żądania API z dodanym `max_chars`), `configure(limity)` i `prioritize(id, priorytet)` (sterowanie Operatora), `shutdown()` (zamknięcie przez Code CLI).
+Zdarzenie `operator` nie jest wynikiem narzędzia: `id` nadaje wywołujący (np. `prompt-N`), treść nie jest maskowana ani ucinana. Narzędzie nie ma drogi do wysłania tego zdarzenia; wysyła je wyłącznie kod Code CLI:
 
-Stan zadania (`WorkRecord`): `id`, `tool`, `command`, `state` (`queued`, `running`, `done`, `error`, `stopped`, `lost`), `priority`, `host` (PID procesu prowadzącego), `acceptedAt`, `startedAt`, `endedAt`, `pids`, `timer`, `note`, `resultPath`, `chars`, `inputHash`. Stan jest trwały w `$DANACO_SESSION/native/work/work-N.json`; numeracja trwa po ponownym uruchomieniu, a zadania niezakończone procesu, który już nie istnieje, są zgłaszane zdarzeniem `result` ze stanem `lost`.
+```ts
+executor.operatorMessage({ id: "prompt-3", text: "treść wiadomości", tool: "PromptQuery", command: "release", messagePath: "/ścieżka/pliku", data: { remaining: 2 } });
+// zdarzenie: { type: "operator", id, tool (domyślnie "Operator"), command (domyślnie null), at, text, chars, messagePath (domyślnie ""), data }
+```
+
+Wynik ucięty ma postać: zachowana część, a po niej wiersz `[pominięto N zn.; pełny wynik: /ścieżka/bezwzględna/work-N.txt]`. Kanał podłącza Code CLI przez `new Executor({ channel })` albo `executor.attach(channel)`; zdarzenia sprzed podłączenia czekają w pamięci. `eventHeading(event)` daje jednowierszowy nagłówek dla kanału tekstowego: `work-N Narzędzie polecenie [stan, kod K, czas]` dla `result` (człon `kod K` tylko przy znanym kodzie wyjścia), `work-N Narzędzie polecenie [temat]` dla `notice`, `Operator <id>` dla `operator`.
+
+Pozostałe metody wykonawcy: `stop(id, powód)` (zadanie oczekujące kończy się od razu, działające dostaje sygnał anulowania, a po `2 × WORK_STOP_GRACE_MS + 250 ms` jest rozliczane przymusowo), `works()`, `work(id)`, `forget(id)` (usuwa z pamięci rekord zadania zakończonego, gdy narzędzie porządkujące usunęło jego plik stanu; `works()` przestaje go zwracać), `metrics()`, `tools()` (definicje do pola `tools` żądania API z dodanym `max_chars`), `configure(limity)` i `prioritize(id, priorytet)` (sterowanie Operatora), `services()` i `stopService(nazwa, powód)` (procesy usługowe, sekcja 5.1), `deferred()` i `cancelDeferred(nazwa)` (zadania odroczone, sekcja 5.2), `operatorMessage(wiadomość)`, `shutdown()` (zamknięcie przez Code CLI: zatrzymuje odliczania zadań odroczonych, zadania i procesy usługowe; obietnica spełnia się po ich rozliczeniu). Pole `origin` podaje znacznik zlecającego.
+
+Stan zadania (`WorkRecord`): `id`, `tool`, `command`, `state` (`queued`, `running`, `done`, `error`, `stopped`, `lost`), `priority`, `host` (PID procesu prowadzącego), `acceptedAt`, `startedAt`, `endedAt`, `pids`, `timer`, `note`, `resultPath`, `chars`, `inputHash`, `exitCode` i `signal` (ostatni proces zadania albo wartości z wyniku narzędzia; `null`, gdy nie dotyczy), `origin` (znacznik zlecającego), `role` (`"operator"` albo `null`), `pool` (pusty napis to limit wspólny), `control`, `delivery` (`all`, `error`, `none`), `delivered` (czy zdarzenie `result` trafiło do kanału; `null` przed zakończeniem). Osiem ostatnich pól rdzeń wypełnia zawsze; w typie są opcjonalne, aby kod budujący rekord w testach pozostał poprawny. Stan jest trwały w `$DANACO_SESSION/native/work/work-N.json`; numeracja trwa po ponownym uruchomieniu.
+
+Zadania niezakończone procesu, który już nie istnieje, dostają stan `lost`. Zdarzenie `result` bez oznaczenia dostaje wyłącznie zlecający: wykonawca o tym samym niepustym znaczniku `origin` (`new Executor({ origin })` albo zmienna `DANACO_TOOLS_CORE_ORIGIN`; Code CLI podaje stały identyfikator swojej rozmowy). Zadanie innego zlecającego albo bez znacznika jest doręczane z `foreign: true` i tekstem `… zadanie obce, nie zlecił go odbiorca tego zdarzenia: zlecający X.`; przy `DANACO_TOOLS_CORE_WORK_LOST_FOREIGN=skip` nie jest doręczane wcale (stan `lost` i wpis dziennika powstają zawsze).
+
+### 4.1 Wyciszenie zdarzenia doręczenia
+
+Odpowiedniki `notify` i `deliver=none` z MCP. Wyciszenie nie tworzy żadnej drogi oczekiwania: wywołanie nadal wraca natychmiast, plik wyniku `results/work-N.txt` i rekord zadania powstają zawsze, a stan odczytuje się narzędziem `Work`.
+
+| Droga | Kto decyduje | Skutek |
+|---|---|---|
+| `context.delivery("all" \| "error" \| "none")` | narzędzie w trakcie pracy, zwykle z własnego parametru (`notify`, `deliver`) | `error`: zdarzenie `result` tylko dla stanu innego niż `done`; `none`: brak zdarzeń `result`, `timer` i `status` tego wywołania |
+| `return { text, silent: true }` | narzędzie przy zwrocie wyniku (np. `deliver=change` bez zmiany) | brak zdarzenia `result` tego jednego wyniku |
+| `executor.submit(nazwa, wejście, { delivery })` | kod Code CLI | tryb początkowy wywołania |
+| `context.deferred.set({ …, delivery })` | narzędzie ustawiające zadanie odroczone | tryb wywołań uruchamianych z zegara |
+
+Tryb `error` nie wycisza zdarzeń `timer` i `status`. Rekord ma `delivery` (tryb) i `delivered` (`false` dla wyniku wyciszonego); pomiar ma wtedy `delivered: 0`, a wpis `finish` dziennika pole `silent: true`. Zdarzenie `notice` nie podlega wyciszeniu.
+
+### 4.2 Polecenia sterujące i pule równoległości
+
+Wywołanie sterujące (znacznik `control` narzędzia albo polecenia) startuje od razu, poza kolejką i limitami. Pozostałe wywołania należą do puli: pusta nazwa to limit wspólny `WORK_PARALLEL` (8), nazwana pula ma limit `WORK_POOL_LIMIT_<PULA>` albo domyślny `WORK_POOL_LIMIT` (16). Zadania puli nazwanej nie zajmują limitu wspólnego, więc długie tury agentów nie blokują pozostałych narzędzi. Limit na narzędzie `WORK_PARALLEL_<NARZĘDZIE>` obowiązuje w każdej puli.
+
+Pulę wywołania rozstrzyga pierwsza trafiona pozycja:
+
+1. zmienna Operatora `DANACO_TOOLS_CORE_WORK_POOL_TOOL_<NARZĘDZIE>_<POLECENIE>=pula`, potem `…_<NARZĘDZIE>=pula`;
+2. opcja integratora `new Executor({ pools: { "AgentStart": "agent", "AgentWorkflow.run": "agent" } })`;
+3. znacznik `pool` polecenia;
+4. znacznik `pool` narzędzia.
+
+Integrator może też wskazać wywołania sterujące bez zmiany kodu programu: `new Executor({ control: ["AgentWorkflow.status", "AgentWorkflow.list", "AgentWorkflow.stop", "TaskDispatch.status"] })` (sama nazwa narzędzia obejmuje wszystkie polecenia). Rekord zadania ma pola `pool` i `control`.
+
+### 4.3 Rola Operatora
+
+Rola jest pojęciem rdzenia. Domyślnie wywołanie nie ma roli (`context.call.role === null`). Rolę nadaje wyłącznie kod Code CLI trzecim argumentem `submit`, gdy wywołanie pochodzi od Operatora (polecenie z klawiatury, panel Operatora), nigdy model:
+
+```ts
+executor.submit("PromptQuery", { action: "add", content: "…" }, { role: "operator" });
+```
+
+Wejście narzędzia nie niesie roli: pole `role` w wejściu jest zwykłym nieznanym polem schematu. Interfejsy przekazywane narzędziom (`context.deferred`, usługi `executor` podłączane przez integratora) wywołują `submit` bez roli; adapter integratora nie może przekazywać trzeciego argumentu z danych narzędzia.
+
+Narzędzie wymaga roli na dwa sposoby:
+
+- deklaracją `operator: true` na narzędziu albo poleceniu: wywołanie bez roli jest odrzucane w potwierdzeniu (`ERR operator_required: Polecenie add wymaga roli Operatora.`) i nie tworzy zadania;
+- w trakcie pracy: `hasOperatorRole(context)` (wartość logiczna) albo `requireOperator(context, podpowiedź?)`, które zgłasza ten sam błąd `operator_required`.
+
+Rola trafia do rekordu zadania (`role`) i do wpisu `accept` dziennika. Bramka programu `prompt-query` (`native/prompt-query/access.ts`: usługa `prompt_query_operator`, `OperatorGate.submit`) przełącza się na rolę rdzenia bez zmiany zachowania: `hasOperatorRole(context)` programu zastępuje funkcja rdzenia o tej samej nazwie i znaczeniu, `OperatorGate.submit(submit, wejście)` zastępuje `executor.submit("PromptQuery", wejście, { role: "operator" })`, kod błędu i brzmienie komunikatu są identyczne, a zdarzenie wydania pozycji kolejki wysyła `executor.operatorMessage` zamiast zdarzenia `result` z `data.kind`.
 
 ## 5. Procesy potomne
 
-Proces uruchamia się wyłącznie przez `context.spawn`:
+Proces zadania uruchamia się wyłącznie przez `context.spawn`, proces żyjący dłużej niż zadanie wyłącznie przez `context.processes` (sekcja 5.1):
 
 ```ts
 const outcome = await context.spawn({
@@ -147,13 +223,74 @@ const outcome = await context.spawn({
   captureChars: 100_000,      // ile znaków początku każdego strumienia trzymać w pamięci
   signal: own.signal,         // opcjonalnie; zatrzymuje sam proces (stopped: true), zadanie trwa dalej
   onLine: (stream, line) => context.emit(line),
+  onStart: (handle) => { keep = handle; }, // opcjonalnie; uchwyt { pid, write(tekst), end() } wejścia procesu
 });
 // outcome: pid, exitCode, signal, timedOut, stopped, stdout, stderr, stdoutPath, stderrPath, stdoutChars, stderrChars, durationMs
 ```
 
 `await` wewnątrz `run` jest poprawne, bo `run` działa w tle. Proces startuje w osobnej grupie; zatrzymanie zadania kończy całą grupę. Pełne wyjście trafia do `$DANACO_SESSION/native/work/work-N.<k>.stdout` i `.stderr`. Zmienne o nazwach zawierających `TOKEN`, `SECRET`, `PASSWORD`, `PASSWD`, `CREDENTIAL`, `API_KEY`, `APIKEY`, `PRIVATE_KEY`, `AUTH` nie są przekazywane procesowi, o ile nie podano ich w `env` żądania. `cleanOutput(tekst)` usuwa sekwencje terminala, powroty karetki, spacje końcowe i zwija powtórzone wiersze (`wiersz (×N)`).
 
+Wejście strumieniowe: z `onStart` wejście procesu pozostaje otwarte do `handle.end()` albo końca procesu; `stdin` (jeśli podane) jest zapisywane jako pierwsze. `handle.write(tekst)` zwraca `false`, gdy wejście jest zamknięte. Uchwyt można przekazać innemu zadaniu (np. wiadomość do pracującego agenta między krokami tury). Kod wyjścia i sygnał ostatniego procesu zadania rdzeń wpisuje do rekordu zadania i zdarzenia `result`.
+
 Narzędzie przyjmujące wiersz poleceń wywołuje przed uruchomieniem `rejectWaitingCommand(polecenie)`: `sleep`, `wait`, `watch`, `tail -f`, `read -t`, `Start-Sleep`, `Wait-Process`, `inotifywait` oraz pętle odpytujące z tymi poleceniami dają `ERR waiting_command`.
+
+### 5.1 Procesy usługowe
+
+Proces usługowy żyje dłużej niż zadanie, które go uruchomiło: serwer języka, trwała sesja `pwsh` albo `bash`. Jest jedyną dozwoloną drogą do takiego procesu (zamiast `node:child_process` w programie). Żadna metoda nie czeka na proces.
+
+```ts
+const running = context.processes.get("lsp-typescript") ?? context.processes.start({
+  name: "lsp-typescript",                  // unikalna w sesji: litery, cyfry, kropka, podkreślnik, łącznik; do 64 znaków
+  argv: ["typescript-language-server", "--stdio"],
+  cwd: "/ścieżka",                          // domyślnie context.cwd
+  env: { LC_ALL: "C" },                    // jak w context.spawn: bez zmiennych z poświadczeniami
+  capture: "stderr",                       // "stderr" (domyślnie) | "all" | "none": strumienie zapisywane do plików sesji
+  idleMs: 600_000,                         // opcjonalnie: zatrzymanie po tylu ms bez wejścia i wyjścia
+});
+const leave = running.subscribe({
+  data: (stream, chunk) => parser.push(chunk),   // surowe bajty (Uint8Array), np. ramki Content-Length
+  line: (stream, line) => lines.push(line),      // pełne wiersze tekstu
+  exit: (record) => pool.delete(record.name),    // koniec procesu, rekord końcowy
+});
+running.write("tekst albo Uint8Array");  // false, gdy proces już nie działa
+running.closeInput();
+running.info();                          // ServiceProcessRecord
+running.stop("powód");                   // TERM grupy, po WORK_STOP_GRACE_MS KILL; wraca natychmiast
+leave();                                 // wyrejestrowanie odbiorcy
+```
+
+| Metoda `context.processes` | Działanie |
+|---|---|
+| `start(żądanie)` | Uruchamia proces w osobnej grupie i wraca natychmiast z uchwytem. Błędy: `service_exists` (nazwa działającego procesu), `service_limit` (limit `SERVICE_MAX`), `spawn_failed`, `invalid_argument`. |
+| `get(nazwa)` | Uchwyt działającego procesu tego procesu Code CLI albo `undefined`. Uchwyt działa w każdym późniejszym zadaniu. |
+| `list()` | Rekordy wszystkich procesów usługowych sesji, także zakończonych. |
+| `stop(nazwa, powód?)` | `true`, gdy wysłano zatrzymanie; działa także dla procesu innego żywego procesu Code CLI tej sesji. |
+
+Rekord (`ServiceProcessRecord`): `name`, `program`, `pid`, `host`, `state` (`running`, `exited`, `stopped`, `failed`, `lost`), `startedAt`, `endedAt`, `exitCode`, `signal`, `tool` i `work` (kto uruchomił), `stdoutPath`, `stderrPath` (pusty napis, gdy strumień nie jest zapisywany), `reason`, `stamp`. Stan jest trwały w `$DANACO_SESSION/native/services/<nazwa>.json`, wyjście w `services/<nazwa>.stdout` i `.stderr`.
+
+Sprzątanie: `executor.shutdown()` zatrzymuje wszystkie procesy usługowe i czeka na ich koniec; przy nagłym końcu procesu Code CLI grupy dostają KILL. Proces pozostały po gospodarzu, który już nie istnieje, następny wykonawca tej sesji kończy sygnałem TERM (tylko gdy znacznik startu z systemu potwierdza, że to ten sam proces) i oznacza jako `lost`. Operator ma `executor.services()` i `executor.stopService(nazwa, powód)`; limit działających procesów ustawia `SERVICE_MAX`. Dziennik: `service_start`, `service_stop`, `service_exit`, `service_lost`.
+
+### 5.2 Zadania odroczone i okresowe
+
+Zadanie odroczone uruchamia wywołanie narzędzia w tle po czasie albo co okres, na zegarze rdzenia, niezależnie od tego, czy trwa jakiekolwiek wywołanie narzędzia. Przykład: zatrzymanie maszyny po `ttl_min`.
+
+```ts
+context.deferred.set({
+  name: "vm-ttl-" + machine,              // unikalna w sesji; ponowne ustawienie tej samej nazwy zastępuje poprzednie
+  delayMs: ttlMin * 60_000,               // liczba całkowita ≥ 0
+  everyMs: 300_000,                       // opcjonalnie: okres powtórzeń, najmniej DEFERRED_MIN_INTERVAL_MS
+  runs: 12,                               // opcjonalnie: najwyższa liczba uruchomień zadania okresowego
+  tool: "VmStop",                         // narzędzie rejestru; wejście jest sprawdzane od razu względem schematu
+  input: { machine },
+  delivery: "error",                      // opcjonalnie: doręczanie uruchomionych wywołań (sekcja 4.1)
+});
+context.deferred.cancel("vm-ttl-" + machine);   // true, gdy zadanie istniało
+context.deferred.get(nazwa); context.deferred.list();
+```
+
+Uruchomienie jest zwykłym wywołaniem: dostaje `work-N`, wynik przychodzi zdarzeniem `result` (albo zostaje wyciszony), a uprawnienia sprawdza samo narzędzie docelowe. Wywołanie z zegara nigdy nie ma roli Operatora; narzędzie wymagające roli jest odrzucane już przy `set`. `delayMs: 0` daje wywołanie następcze po bieżącym obiegu zegara (zastępuje usługę `executor` w programach, które potrzebują jedynie wywołać inne narzędzie).
+
+Rekord (`DeferredRecord`): `name`, `tool`, `input`, `dueAt` (czas zegara w ms), `everyMs`, `runsLeft`, `delivery`, `host`, `setBy` i `work` (kto ustawił), `fired`, `lastWork`, `lastError` (tekst odrzucenia ostatniego uruchomienia, np. pełna kolejka). Stan jest trwały w `$DANACO_SESSION/native/deferred/<nazwa>.json` (wejście zapisane jawnie, plik `0600`); zadanie jednorazowe znika po uruchomieniu. `executor.shutdown()` zatrzymuje odliczania, rekordy zostają; po wznowieniu sesji następny wykonawca przejmuje zadania gospodarza, który już nie istnieje, i uruchamia zaległe w najbliższym obiegu zegara. Błędy `set`: `invalid_argument`, `unknown_tool`, `operator_required`, `deferred_limit` (limit `DEFERRED_MAX`). Operator ma `executor.deferred()` i `executor.cancelDeferred(nazwa)`. Dziennik: `deferred_set`, `deferred_fire`, `deferred_cancel`.
 
 ## 6. Limit znaków i pliki wyniku
 
@@ -166,8 +303,11 @@ Układ katalogu sesji:
 ```
 $DANACO_SESSION/native/
 ├─ results/work-N.txt          pełny wynik wywołania
+├─ results/work-N.notice-K.txt pełna treść K-tego zdarzenia notice, gdy została ucięta
 ├─ work/work-N.json            stan zadania
 ├─ work/work-N.<k>.stdout      wyjście k-tego procesu zadania (.stderr analogicznie)
+├─ services/<nazwa>.json       stan procesu usługowego (.stdout i .stderr obok)
+├─ deferred/<nazwa>.json       zadanie odroczone albo okresowe
 ├─ audit.jsonl                 dziennik audytu z łańcuchem skrótów
 ├─ metrics.jsonl               pomiary wywołań
 └─ <program>/…                 obszar programu z context.session.area("<program>")
@@ -175,9 +315,9 @@ $DANACO_SESSION/native/
 
 ## 7. Strażnica, maskowanie, dziennik, pomiary
 
-- `context.guard.check(op, ścieżka, cwd?)` zwraca ścieżkę rozwiązaną albo zgłasza `ERR protected_path`; decyzja trafia do dziennika jako skrót ścieżki. `isProtected(ścieżka)`, `partition(ścieżki)` (dozwolone i liczba ukrytych), `exclusionGlobs(korzeń)` (wzorce dla `rg --glob`). Chronione: wpisy `DANACO_TOOLS_FILES_PATHS_PROTECTED` (dwukropki), człony `.ssh`, `.gnupg`, `.sekrety`, `.aws`, pliki `.env`, `.env.*` (poza szablonami), `*.env`, `.netrc`, `.pgpass`, klucze `id_*`, drzewa `/root`, `/etc/danaco/secrets`, pliki `/etc/shadow*`, `/etc/gshadow*`; sprawdzana jest także ścieżka po rozwiązaniu dowiązań. Każde narzędzie czytające albo zmieniające plik wywołuje `check` przed operacją. Operacje `write` i `delete` na ścieżce z członem `.git` są odrzucane niezależnie od listy ścieżek chronionych (wnętrze repozytorium zmieniają wyłącznie polecenia git); odczyt pozostaje dozwolony. Maskowanie sekretów obejmuje tekst wyniku, pole `data` i notatkę postępu z `context.emit`.
-- Maskowanie: rdzeń maskuje sekrety w wyniku (`[MASKED: rodzaj]`) przed zapisem pliku i doręczeniem. Do własnych tekstów służą `maskResult(tekst, context.settings)` i `mask(tekst, context.settings)`.
-- Dziennik audytu `audit.jsonl`: wyłącznie dopisywany; każdy wiersz ma `seq`, `ts`, `session`, `prev`, `hash` (SHA-256 z poprzedniego skrótu i treści). Rdzeń zapisuje `accept`, `finish`, `reject`, `stop`, `timer`, `lost`, `path`, `configure`; narzędzie dopisuje własne przez `context.audit({ event: "…" })`. `verifyAudit(tekst)` zwraca `{ ok, records, brokenAt }`.
+- `context.guard.check(op, ścieżka, cwd?)` zwraca ścieżkę rozwiązaną albo zgłasza `ERR protected_path`; decyzja trafia do dziennika jako skrót ścieżki. `isProtected(ścieżka)`, `partition(ścieżki)` (dozwolone i liczba ukrytych), `exclusionGlobs(korzeń)` (wzorce dla `rg --glob`), `rules()` (opis reguł do pokazania Operatorowi: `roots` z listy Operatora, `segments`, `names`, `trees`, `prefixes`, `repositorySegments`, `external` — czy decyduje zewnętrzne źródło sekretów; program nie powiela listy we własnym tekście). Chronione: wpisy `DANACO_TOOLS_FILES_PATHS_PROTECTED` (dwukropki), człony `.ssh`, `.gnupg`, `.sekrety`, `.aws`, pliki `.env`, `.env.*` (poza szablonami), `*.env`, `.netrc`, `.pgpass`, klucze `id_*`, drzewa `/root`, `/etc/danaco/secrets`, pliki `/etc/shadow*`, `/etc/gshadow*`; sprawdzana jest także ścieżka po rozwiązaniu dowiązań. Każde narzędzie czytające albo zmieniające plik wywołuje `check` przed operacją. Operacje `write` i `delete` na ścieżce z członem `.git` są odrzucane niezależnie od listy ścieżek chronionych (wnętrze repozytorium zmieniają wyłącznie polecenia git); odczyt pozostaje dozwolony. Maskowanie sekretów obejmuje tekst wyniku, pole `data` i notatkę postępu z `context.emit`.
+- Maskowanie: rdzeń maskuje sekrety w wyniku, w polu `data`, w zdarzeniu `notice`, w notatce postępu i w dzienniku znacznikiem po polsku z rodzajem sekretu: `[ZAMASKOWANO: klucz prywatny]`, `[ZAMASKOWANO: nagłówek autoryzacji]`, `[ZAMASKOWANO: token Bearer]`, `[ZAMASKOWANO: token dostawcy]`, `[ZAMASKOWANO: poświadczenia w adresie URL]`, `[ZAMASKOWANO: hasło w poleceniu]`, `[ZAMASKOWANO: nagłówek z kluczem]`, `[ZAMASKOWANO: wartość poświadczenia]`. Do własnych tekstów służą `maskResult(tekst, context.settings)` (zwraca tekst i rodzaje; identyfikatory rodzajów `MaskKind` pozostają angielskie, nazwy polskie są w `MASK_LABELS`) i `mask(tekst, context.settings)` (niższe progi długości, ten sam znacznik z rodzajem). Własny znacznik buduje `maskMarker(rodzaj?)`: `maskMarker()` daje `[ZAMASKOWANO]`, `maskMarker("ciasteczko")` daje `[ZAMASKOWANO: ciasteczko]`. Tekst już zamaskowany nie jest maskowany ponownie. Stała `MASK` (`[MASKED]`) pozostaje wyłącznie dla zgodności wstecz; nowy kod jej nie używa.
+- Dziennik audytu `audit.jsonl`: wyłącznie dopisywany; każdy wiersz ma `seq`, `ts`, `session`, `prev`, `hash` (SHA-256 z poprzedniego skrótu i treści). Rdzeń zapisuje `accept`, `finish`, `reject`, `stop`, `timer`, `lost`, `path`, `configure`, `notice`, `operator_message`, `delivery_failed` oraz zdarzenia procesów usługowych i zadań odroczonych (sekcje 5.1 i 5.2); narzędzie dopisuje własne przez `context.audit({ event: "…" })`. `verifyAudit(tekst)` zwraca `{ ok, records, brokenAt }`. Reguła skrótu jest dostępna programom: `auditDigest(poprzedniSkrót, JSON.stringify(wierszBezPolaHash))`, pierwszy wiersz używa `AUDIT_GENESIS`.
 - Pomiary `metrics.jsonl`: na wywołanie `id`, `tool`, `command`, `state`, `at`, `queuedMs`, `runMs`, `totalMs`, `chars`, `delivered`, `omitted`. `executor.metrics()` zwraca sumy z podziałem na narzędzia, `parseMetrics(tekst)` czyta plik (dane dla SessionCost i benchmarku).
 
 ## 8. Testy z kanałem w pamięci
@@ -198,7 +338,7 @@ test("Stat zwraca ścieżkę", async () => {
 });
 ```
 
-`createHarness(narzędzia, opcje)` tworzy rejestr (z kontrolą nazw), wykonawcę, `MemoryChannel` i tymczasowy katalog sesji w `$TMPDIR`; zwraca `executor`, `channel`, `registry`, `sessionDir`, `env`, `cleanup()`. `MemoryChannel`: `events`, `of(typ)`, `result(id)`, `next(warunek)`. `ManualClock` (`advance(ms)`, `pending`) przekazany w `opcje.clock` pozwala sprawdzić timer bez czekania: `clock.advance(60_000)`. Wzorzec użycia całego interfejsu: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/core/tests/sample-tool.ts` i `executor.test.ts` obok niego. Testy programu leżą w `tests/*.test.ts` jego katalogu; uruchomienie: `cd native && bun test <program>`; kontrola typów: `cd native && bun run typecheck`.
+`createHarness(narzędzia, opcje)` tworzy rejestr (z kontrolą nazw), wykonawcę, `MemoryChannel` i tymczasowy katalog sesji w `$TMPDIR`; zwraca `executor`, `channel`, `registry`, `sessionDir`, `env`, `cleanup()`. `MemoryChannel`: `events`, `of(typ)`, `result(id)`, `next(warunek)`. `ManualClock` (`advance(ms)`, `pending`) przekazany w `opcje.clock` pozwala sprawdzić timer i zadania odroczone bez czekania: `clock.advance(60_000)`. Opcje wykonawcy spoza listy (`origin`, `pools`, `control`, `secrets`, `permission`) podaje się w `opcje.overrides`; rolę i doręczanie w trzecim argumencie `harness.executor.submit(nazwa, wejście, { role: "operator", delivery: "none" })`. Wynik wyciszony nie daje zdarzenia, więc test odczytuje go z `harness.executor.work(id)` i z pliku `resultPath`. Wzorzec użycia całego interfejsu: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/core/tests/sample-tool.ts` i `executor.test.ts` obok niego. Testy programu leżą w `tests/*.test.ts` jego katalogu; uruchomienie: `cd native && bun test <program>`; kontrola typów: `cd native && bun run typecheck`.
 
 ## 9. Ustawienia Operatora
 
@@ -218,6 +358,14 @@ Zmienne `DANACO_TOOLS_CORE_<NAZWA>`; agent nie ma parametru, który je zmienia (
 | `MASK_RESULTS` | `maskResults` | włączone |
 | `MASK_MIN_VALUE`, `MASK_MIN_RESULT_VALUE` | `maskMinValue`, `maskMinResultValue` | 8, 16 |
 | `PATH_HASH_LEN` | `pathHashLength` | 12 |
+| `WORK_POOL_LIMIT` | `poolLimit` | 16 (limit puli bez własnego wpisu) |
+| `WORK_POOL_LIMIT_<PULA>` | `pools` | `WORK_POOL_LIMIT` |
+| `WORK_POOL_TOOL_<NARZĘDZIE>`, `WORK_POOL_TOOL_<NARZĘDZIE>_<POLECENIE>` | `toolPools` | brak (wartość to nazwa puli) |
+| `WORK_LOST_FOREIGN` | `lostForeign` | `mark` (`skip` nie doręcza zadań utraconych obcego zlecającego) |
+| `ORIGIN` | pole `origin` wykonawcy | pusty (ustępuje opcji `origin`) |
+| `SERVICE_MAX` | `serviceMax` | 16 |
+| `DEFERRED_MAX` | `deferredMax` | 64 |
+| `DEFERRED_MIN_INTERVAL_MS` | `deferredMinIntervalMs` | 1000 |
 
 `<NARZĘDZIE>` to nazwa wielkimi literami (`DANACO_TOOLS_CORE_WORK_PARALLEL_BASH=2`). Ustawienia własne programu czyta program z `context.env` pod przedrostkiem `DANACO_TOOLS_<PROGRAM>_`.
 
@@ -226,8 +374,8 @@ Zmienne `DANACO_TOOLS_CORE_<NAZWA>`; agent nie ma parametru, który je zmienia (
 Reguły nazw (kontrola przy rejestracji i w skrypcie):
 
 - nazwa narzędzia `^[A-Z][A-Za-z0-9]*$`, najwyżej 64 znaki, bez słów `Danaco`, `Shell`, `Job`;
-- pierwszy człon z rodzin: `Search`, `Task`, `Agent`, `Vm`, `Programs`, `Cron`, `Git`, `Test`, `Evidence`, `Code`, `Session`; albo nazwa z listy: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bash`, `PowerShell`, `Work`, `Monitor`, `Fetch`, `Report`, `Status`, `Lsp`, `Delete`, `Undo`;
-- program z listy: `core`, `safety`, `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`;
+- pierwszy człon z rodzin: `Search`, `Task`, `Agent`, `Vm`, `Programs`, `Cron`, `Git`, `Test`, `Evidence`, `Code`, `Session`; albo nazwa z listy: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bash`, `PowerShell`, `Work`, `Monitor`, `Fetch`, `Report`, `Status`, `Lsp`, `Delete`, `Undo`, `PromptQuery`, `PromptAssist` (dwie ostatnie nadał Operator; obowiązują dosłownie);
+- program z listy `PROGRAMS`: `core`, `safety`, `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`; albo z listy `ANNOUNCED_PROGRAMS` programów nadanych przez Operatora i budowanych na osobnych gałęziach: `prompt-query`, `prompt-assist`. Kontrola nazw i rejestr dopuszczają obie listy; gałąź programu dopisuje swój program do `PROGRAMS` przy scaleniu, a wiersz `PROGRAMS` i pozycje `PromptQuery`, `PromptAssist` listy nazw mają w `native/core/naming.ts` postać zgodną z gałęziami `danacotools-promptquery` i `danacotools-promptassist`;
 - parametry w snake_case (wyjątki: `taskId`, `blockedBy`, `activeForm`, `addBlockedBy`, `removeBlockedBy`, `addBlocks`, `removeBlocks`, `-A`, `-B`, `-C`, `-i`, `-n`), bez członów `job`, `jobs`, `shell`; każdy z opisem;
 - opisy narzędzi, parametrów i poleceń bez słów `Shell` i `Job` (słowo `PowerShell` jest dozwolone);
 - nazwa unikalna we wszystkich programach.
@@ -275,3 +423,20 @@ bun core/scripts/check.ts all --root /inny/katalog/native --json
 ```
 
 Te same kontrole jako funkcje do testów: `checkNames`, `toolProblems`, `checkHeaders(katalog)`, `headerProblem(ścieżka, treść)`, `discoverTools(katalogNative)`, `checkLicenses(katalogNative, narzędzia)`, `checkAll(katalogNative)`.
+
+## 11. Zastosowanie nowości w programach
+
+Wykaz zmian, które zamykają braki zgłoszone wobec rdzenia; każda korzysta wyłącznie z interfejsu opisanego wyżej.
+
+| Program | Zmiana |
+|---|---|
+| `lsp` (`protocol.ts`) | Serwer języka przez `context.processes.start({ name: "lsp-<język>", argv, capture: "stderr", idleMs })`; ramki protokołu z odbiorcy `data`; pula serwerów odtwarzana z `context.processes.get(nazwa)`. Wywołanie `api.shutdown()` przez integratora przestaje być potrzebne. |
+| `terminal` (`PowerShell`, `Bash`) | Trwała sesja przez proces usługowy `pwsh -NoLogo -NoProfile -Command -` o nazwie sesji; polecenie zapisywane metodą `write`, koniec polecenia rozpoznawany po wierszu znacznika w odbiorcy `line`. Parametr `notify` przez `context.delivery`. Wiersz stanu z kodem wyjścia z `WorkRecord.exitCode`. |
+| `vm` | `ttl_min` przez `context.deferred.set({ name: "vm-ttl-<maszyna>", delayMs, tool: <narzędzie zatrzymania>, input, delivery: "error" })`, anulowanie przy ręcznym zatrzymaniu. |
+| `cron` | `deliver=none` i `deliver=error` przez `context.delivery`, `deliver=change` bez zmiany przez `silent: true`; uruchomienia terminowe przez `context.deferred` z `everyMs` zamiast długiego wywołania. |
+| `agents` | `AgentStart`, `AgentSend` i polecenia `run` w puli `agent` (znacznik `pool` albo opcja `pools` integratora); polecenia `status`, `list`, `stop` z `control: true`; wiadomość między krokami tury uchwytem `onStart`; rozstrzygnięcie bariery `AgentWait` przez `context.notify({ topic: "barrier" })`. |
+| `terminal/work` (`Monitor`, `Work`) | Zdarzenia subskrypcji przez `context.notify({ topic: "subscription" })`; okres timera jednego zadania przez `context.timer`; po `purge` wywołanie `executor.forget(id)`. |
+| `session` | Opis listy chronionej z `context.guard.rules()`, skrót łańcucha z `auditDigest`. |
+| `web` | Znacznik ciasteczka przez `maskMarker("ciasteczko")` zamiast stałej `MASK`. |
+| `prompt-query`, `prompt-assist` | Rola z `context.call.role` (`hasOperatorRole`, `requireOperator` rdzenia), wiadomość Operatora przez `executor.operatorMessage`. |
+| integrator (`native/index.ts`) | `new Executor({ origin, pools, control })`; nadanie roli wyłącznie w kodzie obsługi poleceń Operatora. |
