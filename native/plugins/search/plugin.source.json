@@ -1,5 +1,5 @@
 {
   "title": "Wyszukiwanie",
-  "description": "Wyszukiwanie plików po nazwie, treści wyrażeniem regularnym, symboli kodu, programów katalogu oraz informacji w sieci.",
+  "description": "Wyszukiwanie dobierane według przedmiotu pytania: SearchFile znajduje pliki po nazwie, SearchContent tekst w treści plików, SearchCode definicje symboli kodu, SearchPrograms programy katalogu, a SearchWeb informacje w sieci. Narzędzia niczego nie zmieniają w plikach; SearchWeb wykonuje żądanie sieciowe.",
   "version": "1.1.0"
 }

@@ -1,6 +1,6 @@
 # Plugin safety — Cofanie zmian
 
-Cofanie operacji zmieniających pliki wykonanych w sesji, także usunięć i operacji wieloplikowych.
+Cofanie operacji zmieniających pliki wykonanych w sesji narzędziami zapisu, edycji i usuwania oraz poleceniami terminala: ostatniej, wskazanej albo wszystkich zmian jednego pliku, z wykazem operacji i różnicą treści. Cofnięcie wielu plików i cofnięcie utworzenia pliku ma podgląd przed wykonaniem, a każde cofnięcie samo daje się cofnąć.
 
 | | |
 |---|---|
@@ -14,7 +14,7 @@ Cofanie operacji zmieniających pliki wykonanych w sesji, także usunięć i ope
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `Undo` | `safety` | `last`, `operation`, `file`, `list`, `show` | — |
+| `Undo` | `safety` | `last`, `operation`, `file`, `list`, `show` | Cofa operacje zmieniające pliki wykonane w sesji: ostatnią, wskazaną albo wszystkie zmiany jednego pliku od podanego momentu; podaje też wykaz operacji i różnicę treści każdej z nich. Użyj po błędnym zapisie, edycji albo usunięciu wykonanym narzędziami sesji; pozycje kosza przywraca także Delete, a stan całej tury albo rewizji repozytorium przywracają SessionRewind i GitCheckpoint. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

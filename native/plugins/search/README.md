@@ -1,6 +1,6 @@
 # Plugin search — Wyszukiwanie
 
-Wyszukiwanie plików po nazwie, treści wyrażeniem regularnym, symboli kodu, programów katalogu oraz informacji w sieci.
+Wyszukiwanie dobierane według przedmiotu pytania: SearchFile znajduje pliki po nazwie, SearchContent tekst w treści plików, SearchCode definicje symboli kodu, SearchPrograms programy katalogu, a SearchWeb informacje w sieci. Narzędzia niczego nie zmieniają w plikach; SearchWeb wykonuje żądanie sieciowe.
 
 | | |
 |---|---|
@@ -14,11 +14,11 @@ Wyszukiwanie plików po nazwie, treści wyrażeniem regularnym, symboli kodu, pr
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `SearchCode` | `lsp` | — | — |
-| `SearchContent` | `files` | — | — |
-| `SearchFile` | `files` | — | — |
-| `SearchPrograms` | `programs` | — | — |
-| `SearchWeb` | `web` | — | — |
+| `SearchCode` | `lsp` | — | Wyszukuje definicje symboli kodu po nazwie albo jej fragmencie: funkcje, klasy, metody, typy, zmienne i stałe, i zwraca rodzaj, nazwę oraz plik z numerem wiersza, na żądanie z sygnaturą i liczbą odwołań. Użyj, gdy pytanie brzmi „gdzie jest zdefiniowane”; każde wystąpienie tekstu znajduje SearchContent, pliki po nazwie SearchFile, a odwołania i typy z serwera języka podaje Lsp. |
+| `SearchContent` | `files` | — | Przeszukuje treść plików wyrażeniem regularnym albo tekstem dosłownym i zwraca pliki z trafieniami, wiersze z kontekstem albo liczniki; potrafi ograniczyć trafienia do kodu, komentarzy albo napisów i podać obejmującą funkcję. Użyj, gdy szukasz miejsc wystąpienia tekstu w wielu plikach; pliki po nazwie znajduje SearchFile, definicję symbolu SearchCode, a treść znanego pliku czyta Read. |
+| `SearchFile` | `files` | — | Wyszukuje pliki i katalogi po nazwie: wzorcem glob albo zapytaniem rozmytym, z filtrem czasu i typu, i zwraca listę ścieżek, drzewo, liczniki albo rozmiary katalogów. Użyj, gdy nie znasz ścieżki pliku albo chcesz poznać układ katalogu; treść plików przeszukuje SearchContent, definicje funkcji i klas znajduje SearchCode, a metadane znanych ścieżek podaje Stat. |
+| `SearchPrograms` | `programs` | — | Wyszukuje programy i skille katalogu programów według słów kluczowych zadania po polsku albo angielsku i zwraca nazwy z kategorią oraz jednowierszowym przeznaczeniem. Użyj, gdy zadanie wymaga programu spoza narzędzi sesji, a jego nazwa nie jest znana; pełny wykaz kategorii zwraca ProgramsCatalog, kartę programu ProgramsDescribe, a uruchomienie wykonuje ProgramsRun. |
+| `SearchWeb` | `web` | — | Wyszukuje informacje w sieci i zwraca listę wyników: tytuł, adres i fragment, na żądanie z treścią pierwszych stron. Użyj, gdy potrzebne są aktualne informacje spoza repozytorium, a adres strony nie jest znany; stronę o znanym adresie pobiera Fetch, pliki projektu przeszukują SearchFile i SearchContent, a programy katalogu SearchPrograms. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

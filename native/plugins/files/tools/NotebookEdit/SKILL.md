@@ -1,6 +1,6 @@
 ---
 name: notebook-edit
-description: "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+description: "Odczyt i zmiana notatnika Jupyter `.ipynb` na poziomie komórek: zarys komórek, pełne źródła i wyjścia, zamiana źródła, zamiana tekstu w wielu komórkach, wstawienie, usunięcie, przeniesienie, kopia, czyszczenie wyjść, uzupełnienie identyfikatorów, eksport do skryptu albo Markdown, seria operacji w jednym zapisie. Używaj, gdy pada „zmień komórkę”, „dodaj komórkę do notatnika”, „usuń komórkę”, „wyczyść wyjścia”, „pokaż komórki notatnika”, „wyeksportuj notatnik do skryptu”."
 license: "Plik LICENSE pluginu files"
 metadata:
   tool: NotebookEdit
@@ -8,199 +8,220 @@ metadata:
   version: "1.1.0"
 ---
 
-# NotebookEdit
+# NotebookEdit — komórki notatnika Jupyter
 
 ## Do czego służy
 
-SZKIELET: dwa–cztery zdania: co narzędzie robi, na czym działa i co zwraca.
+`NotebookEdit` czyta i zmienia plik `.ipynb` komórka po komórce. Odczyt zwraca zarys (`1 code id=load 2L out:1 | data = [1, 2, 3]`) albo pełne źródła wskazanych komórek z wyjściami. Zmiana zapisuje wyłącznie komórki objęte operacją: pozostałe wracają do pliku znak w znak, więc różnica w repozytorium obejmuje tylko to, co zmieniono. Wynik zmiany to `OK /ścieżka +dodane -usunięte sha=<12 znaków> op=op-N komórek=N` z wierszem na operację.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
-SZKIELET: tabela „Zadanie | Narzędzie” z wierszami dla tego narzędzia i dla narzędzi, z którymi bywa mylone.
+| Zadanie | Narzędzie |
+|---|---|
+| wykaz komórek z typem, identyfikatorem i liczbą wyjść | `NotebookEdit` z `action: "read"` |
+| nowa treść jednej komórki | `NotebookEdit` z `action: "replace"` |
+| zamiana nazwy we wszystkich komórkach | `NotebookEdit` z `action: "replace"` i `find` |
+| wstawienie, usunięcie, przeniesienie, kopia komórki | `NotebookEdit` (`insert`, `delete`, `move`, `copy`) |
+| usunięcie wyjść przed rewizją | `NotebookEdit` z `action: "clear_outputs"` |
+| tekst notatnika jako ciąg komórek, bez identyfikatorów | `Read` |
+| zmiana pliku `.py`, `.md`, `.json` i każdego innego niż `.ipynb` | `Edit` albo `Write` |
+| cofnięcie zmiany notatnika | `Undo` |
 
 ## Polecenia i parametry
 
-SZKIELET: sprawdź tabele z kodu, dopisz znaczenie wartości i zależności między parametrami.
+Polecenie wybiera wymagany parametr `action`; polecenia domyślnego nie ma. Komórkę wskazuje `cell_id` (identyfikator z odczytu) albo `index` (numer od 0); `cell_id` jest odporny na przesunięcia po wstawieniu i usunięciu.
 
-Polecenie wybiera parametr `action` (wymagany).
+| Polecenie | Parametry wymagane | Parametry dodatkowe | Tryb |
+|---|---|---|---|
+| `read` | `file_path` | `cell_id`, `index`, `find`, `scope`, `index_range`, `cell_ids`, `view`, `outputs`, `source_max_chars`, `unchanged_since`, `format` | odczyt |
+| `replace` | `file_path`, `source` | `cell_id` albo `index`; `cell_type`, `reset_outputs`; `find`, `whole_identifier` | zapis od razu; zamiana z `find` w wielu komórkach zwraca `plan_id` |
+| `insert` | `file_path` | `cell_id` (nowa komórka po niej) albo `index` (pozycja), `cell_type`, `source` | zapis od razu |
+| `delete` | `file_path` | `cell_id`, `index`, `cell_ids`, `index_range` | zawsze zwraca `plan_id` |
+| `move` | `file_path`, `new_index` | `cell_id` albo `index` | zapis od razu |
+| `copy` | `file_path` | `cell_id` albo `index`, `new_index` (domyślnie po oryginale) | zapis od razu; kopia dostaje nowy identyfikator |
+| `clear_outputs` | `file_path` | `cell_id` albo `index` | jedna komórka od razu; bez wskazania wszystkie komórki i `plan_id` |
+| `normalize` | `file_path` | — | nadaje brakujące identyfikatory i pola nbformat 4 |
+| `export` | `file_path` | `export_format` | zapis pliku w `$DANACO_SESSION/native/files/export/`; notatnik bez zmian |
+| `ops` | `file_path`, `ops` | — | lista operacji w jednym zapisie; zawsze zwraca `plan_id` |
+| `apply` | `plan_id` | — | wykonuje plan z podglądu |
 
-### `read`
-
-odczyt: zarys komórek albo pełne źródło wskazanych
+Polecenia zapisu (`replace`, `insert`, `move`, `copy`, `clear_outputs`, `normalize`) przyjmują także `expect_sha256`, `intended`, `validate` i `dry_run`; `ops` przyjmuje `expect_sha256`, `intended` i `validate`, a `delete` `expect_sha256` i `intended`. Każde polecenie przyjmuje `verbosity` i `max_chars`.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `cell_id` | string | nie | Identyfikator komórki (litery, cyfry, _ i -; do 64 znaków). Domyślnie brak. |
-| `index` | integer | nie | Numer komórki od 0; dla insert pozycja nowej komórki. Domyślnie brak. |
-| `find` | string | nie | Tekst wyszukiwany w komórkach: przy read filtr komórek, przy replace tekst zamieniany w źródłach na source. Domyślnie brak. |
-| `index_range` | array<integer> | nie | Zakres numerów komórek [od, do]. Domyślnie wszystkie komórki. |
-| `cell_ids` | array<string> | nie | Identyfikatory komórek. Domyślnie wszystkie komórki. |
-| `view` | `full`, `outline` | nie | Widok odczytu: full albo outline (zarys). Domyślnie outline; full, gdy wskazano komórki albo find. |
-| `outputs` | `none`, `summary`, `text`, `full` | nie | Wyjścia w odczycie pełnym: none, summary, text albo full. Domyślnie summary. |
-| `scope` | `source`, `outputs` | nie | Miejsce wyszukiwania find: source albo outputs. Domyślnie source. |
-| `source_max_chars` | integer | nie | Najwyższa liczba znaków źródła komórki w odczycie; 0 oznacza brak limitu. Domyślnie 2000. |
-| `unchanged_since` | string | nie | Etag poprzedniego odczytu; zgodny daje odpowiedź bez treści. Domyślnie brak. |
-| `format` | `text`, `json` | nie | Postać wyniku: text albo json. Domyślnie text. |
+| `action` | string | tak | Jedno z poleceń tabeli powyżej. |
+| `file_path` | string | tak, poza `apply` | Ścieżka pliku `.ipynb`. |
+| `cell_id` | string | nie | Identyfikator komórki: litery, cyfry, `_` i `-`, do 64 znaków. |
+| `index` | integer | nie | Numer komórki od 0; w `insert` pozycja nowej komórki. |
+| `new_index` | integer | w `move` | Docelowa pozycja komórki dla `move` i `copy`. |
+| `cell_type` | `code`, `markdown`, `raw` | nie | Typ komórki. Domyślnie `code` w `insert`. |
+| `source` | string | w `replace` | Nowa treść komórki; w zamianie z `find` tekst zastępczy. |
+| `find` | string | nie | W `read` filtr komórek zawierających tekst; w `replace` tekst zamieniany w źródłach na `source`. |
+| `scope` | `source`, `outputs` | nie | Miejsce wyszukiwania `find` w odczycie. Domyślnie `source`. |
+| `whole_identifier` | boolean | nie | Zamiana z `find` obejmuje wyłącznie cały identyfikator. Domyślnie `true`. |
+| `reset_outputs` | boolean | nie | Czyści wyjścia i licznik wykonania zmienianej komórki kodu. Domyślnie `false`: wyjścia zostają. |
+| `index_range` | array<integer> | nie | Zakres numerów komórek `[od, do]`. Domyślnie wszystkie komórki. |
+| `cell_ids` | array<string> | nie | Identyfikatory komórek, najwyżej 500. Domyślnie wszystkie komórki. |
+| `view` | `full`, `outline` | nie | Widok odczytu. Domyślnie `outline`; `full`, gdy wskazano komórki albo `find`. |
+| `outputs` | `none`, `summary`, `text`, `full` | nie | Wyjścia w odczycie pełnym: `summary` daje `out: stream stdout 1L`, `text` treść tekstową. Domyślnie `summary`. |
+| `source_max_chars` | integer | nie | Limit znaków źródła komórki w odczycie; 0 bez limitu. Domyślnie 2000. |
+| `unchanged_since` | string | nie | Etag poprzedniego odczytu; zgodny daje odpowiedź bez treści. |
+| `format` | `text`, `json` | nie | Postać wyniku odczytu. Domyślnie `text`. |
+| `export_format` | `py`, `md` | nie | Format eksportu. Domyślnie `py`. |
+| `ops` | array<object> | w `ops` | Operacje wykonywane kolejno, najwyżej 200; pozycja ma `action` (`replace`, `insert`, `delete`, `move`, `copy`, `clear_outputs`) i pola komórki o znaczeniu parametrów narzędzia. |
+| `plan_id` | string | w `apply` | Identyfikator `plan-N` z podglądu. |
+| `expect_sha256` | string | nie | Oczekiwany skrót pliku, 8–64 znaki szesnastkowe; niezgodny odrzuca zmianę. |
+| `intended` | array<string> | nie | Elementy z alarmu potwierdzone jako zamierzone, np. `cells[2]`. |
+| `validate` | `off`, `warn`, `reject` | nie | Kontrola składni; `reject` odrzuca błąd składni Pythona przed zapisem. Domyślnie `reject`. |
+| `dry_run` | boolean | nie | Różnica bez zapisu. Domyślnie `false`. |
+| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku. Domyślnie `normal`. |
 
-### `replace`
+## Zabezpieczenia zmiany
 
-zmiana źródła komórki albo zamiana tekstu find w źródłach
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `cell_id` | string | nie | Identyfikator komórki (litery, cyfry, _ i -; do 64 znaków). Domyślnie brak. |
-| `index` | integer | nie | Numer komórki od 0; dla insert pozycja nowej komórki. Domyślnie brak. |
-| `cell_type` | `code`, `markdown`, `raw` | nie | Typ komórki: code, markdown albo raw. Domyślnie code przy insert. |
-| `source` | string | tak | Nowa treść komórki; w zamianie z find tekst zastępczy. Domyślnie brak. |
-| `find` | string | nie | Tekst wyszukiwany w komórkach: przy read filtr komórek, przy replace tekst zamieniany w źródłach na source. Domyślnie brak. |
-| `reset_outputs` | boolean | nie | Czyści wyjścia i licznik wykonania zmienianej komórki kodu; bez tego pola wyjścia zostają. Domyślnie false. |
-| `whole_identifier` | boolean | nie | Zamiana z find obejmuje wyłącznie cały identyfikator. Domyślnie true. |
-| `expect_sha256` | string | nie | Oczekiwany sha256 pliku (8–64 znaki szesnastkowe); niezgodny odrzuca zmianę. Domyślnie brak. |
-| `intended` | array<string> | nie | Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak. |
-| `validate` | `off`, `warn`, `reject` | nie | Kontrola składni po zapisie (JSON, YAML, TOML, XML, kod): off, warn albo reject (nowy błąd wycofuje zapis). Domyślnie reject. |
-| `dry_run` | boolean | nie | Zwraca różnicę bez zapisu. Domyślnie false. |
-
-### `insert`
-
-nowa komórka po cell_id albo na pozycji index
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `cell_id` | string | nie | Identyfikator komórki (litery, cyfry, _ i -; do 64 znaków). Domyślnie brak. |
-| `index` | integer | nie | Numer komórki od 0; dla insert pozycja nowej komórki. Domyślnie brak. |
-| `cell_type` | `code`, `markdown`, `raw` | nie | Typ komórki: code, markdown albo raw. Domyślnie code przy insert. |
-| `source` | string | nie | Nowa treść komórki; w zamianie z find tekst zastępczy. Domyślnie brak. |
-| `expect_sha256` | string | nie | Oczekiwany sha256 pliku (8–64 znaki szesnastkowe); niezgodny odrzuca zmianę. Domyślnie brak. |
-| `intended` | array<string> | nie | Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak. |
-| `validate` | `off`, `warn`, `reject` | nie | Kontrola składni po zapisie (JSON, YAML, TOML, XML, kod): off, warn albo reject (nowy błąd wycofuje zapis). Domyślnie reject. |
-| `dry_run` | boolean | nie | Zwraca różnicę bez zapisu. Domyślnie false. |
-
-### `delete`
-
-usunięcie komórek, zwraca plan_id
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `cell_id` | string | nie | Identyfikator komórki (litery, cyfry, _ i -; do 64 znaków). Domyślnie brak. |
-| `index` | integer | nie | Numer komórki od 0; dla insert pozycja nowej komórki. Domyślnie brak. |
-| `cell_ids` | array<string> | nie | Identyfikatory komórek. Domyślnie wszystkie komórki. |
-| `index_range` | array<integer> | nie | Zakres numerów komórek [od, do]. Domyślnie wszystkie komórki. |
-| `expect_sha256` | string | nie | Oczekiwany sha256 pliku (8–64 znaki szesnastkowe); niezgodny odrzuca zmianę. Domyślnie brak. |
-| `intended` | array<string> | nie | Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak. |
-
-### `move`
-
-przeniesienie komórki na new_index
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `cell_id` | string | nie | Identyfikator komórki (litery, cyfry, _ i -; do 64 znaków). Domyślnie brak. |
-| `index` | integer | nie | Numer komórki od 0; dla insert pozycja nowej komórki. Domyślnie brak. |
-| `new_index` | integer | tak | Docelowa pozycja komórki dla move i copy. Domyślnie brak (copy wstawia po oryginale). |
-| `expect_sha256` | string | nie | Oczekiwany sha256 pliku (8–64 znaki szesnastkowe); niezgodny odrzuca zmianę. Domyślnie brak. |
-| `intended` | array<string> | nie | Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak. |
-| `validate` | `off`, `warn`, `reject` | nie | Kontrola składni po zapisie (JSON, YAML, TOML, XML, kod): off, warn albo reject (nowy błąd wycofuje zapis). Domyślnie reject. |
-| `dry_run` | boolean | nie | Zwraca różnicę bez zapisu. Domyślnie false. |
-
-### `copy`
-
-kopia komórki po oryginale albo na new_index
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `cell_id` | string | nie | Identyfikator komórki (litery, cyfry, _ i -; do 64 znaków). Domyślnie brak. |
-| `index` | integer | nie | Numer komórki od 0; dla insert pozycja nowej komórki. Domyślnie brak. |
-| `new_index` | integer | nie | Docelowa pozycja komórki dla move i copy. Domyślnie brak (copy wstawia po oryginale). |
-| `expect_sha256` | string | nie | Oczekiwany sha256 pliku (8–64 znaki szesnastkowe); niezgodny odrzuca zmianę. Domyślnie brak. |
-| `intended` | array<string> | nie | Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak. |
-| `validate` | `off`, `warn`, `reject` | nie | Kontrola składni po zapisie (JSON, YAML, TOML, XML, kod): off, warn albo reject (nowy błąd wycofuje zapis). Domyślnie reject. |
-| `dry_run` | boolean | nie | Zwraca różnicę bez zapisu. Domyślnie false. |
-
-### `clear_outputs`
-
-czyszczenie wyjść komórki; bez wskazania komórki wszystkich, wtedy zwraca plan_id
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `cell_id` | string | nie | Identyfikator komórki (litery, cyfry, _ i -; do 64 znaków). Domyślnie brak. |
-| `index` | integer | nie | Numer komórki od 0; dla insert pozycja nowej komórki. Domyślnie brak. |
-| `expect_sha256` | string | nie | Oczekiwany sha256 pliku (8–64 znaki szesnastkowe); niezgodny odrzuca zmianę. Domyślnie brak. |
-| `intended` | array<string> | nie | Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak. |
-| `validate` | `off`, `warn`, `reject` | nie | Kontrola składni po zapisie (JSON, YAML, TOML, XML, kod): off, warn albo reject (nowy błąd wycofuje zapis). Domyślnie reject. |
-| `dry_run` | boolean | nie | Zwraca różnicę bez zapisu. Domyślnie false. |
-
-### `normalize`
-
-nadanie brakujących identyfikatorów i pól nbformat 4
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `expect_sha256` | string | nie | Oczekiwany sha256 pliku (8–64 znaki szesnastkowe); niezgodny odrzuca zmianę. Domyślnie brak. |
-| `intended` | array<string> | nie | Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak. |
-| `validate` | `off`, `warn`, `reject` | nie | Kontrola składni po zapisie (JSON, YAML, TOML, XML, kod): off, warn albo reject (nowy błąd wycofuje zapis). Domyślnie reject. |
-| `dry_run` | boolean | nie | Zwraca różnicę bez zapisu. Domyślnie false. |
-
-### `export`
-
-eksport do skryptu py albo md w katalogu sesji
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `export_format` | `py`, `md` | nie | Format eksportu: py albo md. Domyślnie py. |
-
-### `ops`
-
-lista operacji w jednym zapisie, zwraca plan_id
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | tak | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `ops` | array<object> | tak | Operacje wykonywane kolejno w jednym zapisie, gdy action=ops. Domyślnie brak (wymagany). |
-| `expect_sha256` | string | nie | Oczekiwany sha256 pliku (8–64 znaki szesnastkowe); niezgodny odrzuca zmianę. Domyślnie brak. |
-| `intended` | array<string> | nie | Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak. |
-| `validate` | `off`, `warn`, `reject` | nie | Kontrola składni po zapisie (JSON, YAML, TOML, XML, kod): off, warn albo reject (nowy błąd wycofuje zapis). Domyślnie reject. |
-
-### `apply`
-
-wykonanie planu z podglądu
-
-| Parametr | Typ | Wymagany | Opis i wartość domyślna |
-|---|---|---|---|
-| `file_path` | string | nie | Ścieżka pliku .ipynb. Domyślnie brak (wymagany poza apply). |
-| `verbosity` | `quiet`, `normal`, `verbose` | nie | Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal. |
-| `plan_id` | string | tak | Identyfikator planu z podglądu (plan-N). Domyślnie brak (wymagany). |
+1. **Adresowanie strukturalne.** Zmiana dotyczy komórek wskazanych identyfikatorem albo numerem; narzędzie nie przyjmuje fragmentów JSON. Komórki nietknięte zachowują wcięcia, kolejność kluczy i zapis liczb.
+2. **Dwa kroki.** `delete`, `ops`, `clear_outputs` bez wskazania komórki oraz `replace` z `find` w wielu komórkach zwracają podgląd `plan-N: komórek N; nic nie zapisano` z wierszem na operację. Zapis wykonuje `action: "apply"` z `plan_id`. Plan jest jednorazowy, ważny 900 s i traci ważność po zmianie pliku (`ERR plan_stale`).
+3. **Alarm ingerencji.** Rozbieżność `cell_id` i `index` (identyfikator wskazuje inną komórkę niż numer) wstrzymuje zapis blokiem `!!! ALARM`; po potwierdzeniu `intended=["cells[N]"]` zmieniana jest komórka o podanym `cell_id`. Alarm powstaje też, gdy zapis zmienia pole komórki spoza celu operacji.
+4. **Kontrola przed zapisem.** Błąd składni Pythona w zmienionej albo nowej komórce kodu odrzuca zmianę: `ODRZUCONO przed zapisem: błąd składni Pythona w komórce kodu, plik bez zmian.` Wiersze magii `%`, `!`, `?` i komórki `%%` są pomijane.
+5. **Kontrola kompletności.** Podgląd i wynik usunięcia oraz zamiany źródła wymieniają nazwy zdefiniowane w usuwanej treści, których używają pozostałe komórki: `POZOSTAŁE UŻYCIA nazw usuniętych definicji: data — komórki 3`.
+6. **Samoczynne wycofanie i cofanie.** Zapis jest operacją `op-N` z migawką; nowy błąd składni pliku po zapisie przywraca treść (`WYCOFANO op-N`). Każdą operację cofa `Undo`.
 
 ## Przykłady
 
-SZKIELET: co najmniej dwa przykłady: blok json z wejściem wywołania i blok text z wynikiem.
+Zarys notatnika:
+
+```json
+{ "action": "read", "file_path": "nb.ipynb" }
+```
+
+```text
+komórek 3 etag=79b790ad6dcc
+0 markdown id=intro 2L | # Analiza
+1 code id=load 2L out:1 | data = [1, 2, 3]
+2 code id=calc 2L | total = sum(data)
+```
+
+Pełne źródło jednej komórki z wyjściem tekstowym:
+
+```json
+{ "action": "read", "file_path": "nb.ipynb", "cell_id": "load", "outputs": "text" }
+```
+
+```text
+komórek 3 pokazano 1 etag=79b790ad6dcc
+1 code id=load 2L out:1
+data = [1, 2, 3]
+print(len(data))
+  out: 3
+```
+
+Nowa treść komórki:
+
+```json
+{ "action": "replace", "file_path": "nb.ipynb", "cell_id": "calc", "source": "total = sum(data)\nprint(total)" }
+```
+
+```text
+OK /srv/app/nb.ipynb +11 -1 sha=902f9c7db663 op=op-1 komórek=1
+  replace 2 code id=calc 2L | total = sum(data)
+```
+
+Błąd składni w komórce kodu — odrzucenie przed zapisem:
+
+```json
+{ "action": "replace", "file_path": "nb.ipynb", "cell_id": "calc", "source": "total = sum(data\n" }
+```
+
+```text
+ODRZUCONO przed zapisem: błąd składni Pythona w komórce kodu, plik bez zmian.
+  komórka 2 wiersz 1: '(' was never closed
+```
+
+Rozbieżność identyfikatora i numeru komórki:
+
+```json
+{ "action": "replace", "file_path": "nb.ipynb", "cell_id": "calc", "index": 1, "source": "x = 1" }
+```
+
+```text
+!!! ALARM: ZMIANA WYKRACZA POZA WSKAZANY CEL — ZAPIS WSTRZYMANY !!!
+Cel: komórka cell_id=calc ma numer 2, a index=1 wskazuje inną komórkę; zmiana obejmie komórkę o podanym cell_id
+Elementy poza celem: 1
+/srv/app/nb.ipynb
+  - item cells[2]: zmieniony
+Żaden plik nie został zmieniony. Jeżeli te zmiany są zamierzone, powtórz wywołanie z intended=["cells[2]"]
+!!!
+```
+
+Usunięcie komórki w dwóch krokach:
+
+```json
+{ "action": "delete", "file_path": "b.ipynb", "cell_id": "load" }
+```
+
+```text
+plan-3: komórek 1, usuwane wiersze źródła 2; nic nie zapisano — wykonanie: action=apply plan_id=plan-3
+POZOSTAŁE UŻYCIA nazw usuniętych definicji: data — komórki 0
+  delete 0 code id=load 2L | data = [1, 2, 3]
+```
+
+```json
+{ "action": "apply", "plan_id": "plan-3" }
+```
+
+```text
+OK /srv/app/b.ipynb +0 -11 sha=6fb4536cb757 op=op-2 komórek=1
+POZOSTAŁE UŻYCIA nazw usuniętych definicji: data — komórki 0
+  delete 0 code id=load 2L | data = [1, 2, 3]
+```
+
+Zamiana nazwy we wszystkich komórkach — podgląd:
+
+```json
+{ "action": "replace", "file_path": "nb.ipynb", "find": "data", "source": "values" }
+```
+
+```text
+plan-1: komórek 2; nic nie zapisano — wykonanie: action=apply plan_id=plan-1
+  substitute 1 code id=load 2L out:1 | data = [1, 2, 3] ×2
+  substitute 2 code id=calc 2L | total = sum(data) ×1
+```
+
+Seria operacji w jednym zapisie — podgląd:
+
+```json
+{ "action": "ops", "file_path": "nb.ipynb", "ops": [ { "action": "insert", "index": 0, "cell_type": "markdown", "source": "Wstęp" }, { "action": "replace", "cell_id": "calc", "source": "total = 0" } ] }
+```
+
+```text
+plan-4: komórek 2; nic nie zapisano — wykonanie: action=apply plan_id=plan-4
+  insert 0 markdown id=68bcc52b 1L | Wstęp
+  replace 5 code id=calc 2L | total = sum(data)
+```
 
 ## Zasady działania
 
-SZKIELET: praca w tle, doręczenie wyniku zdarzeniem, limit 1000 znaków i plik pełnego wyniku; dla narzędzia zmieniającego treść: podgląd, alarm, cofanie.
+- Wywołanie działa w tle: potwierdzenie `work-N` wraca natychmiast, wynik przychodzi zdarzeniem `result`. Do kontekstu trafia najwyżej 1000 znaków (`max_chars`); pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`.
+- Najpierw `action: "read"`: zarys podaje numery i identyfikatory komórek. Odczyt tym narzędziem albo narzędziem `Read` spełnia wymóg odczytu przed zmianą; zastępuje go zgodny `expect_sha256`.
+- Dwa kroki: `delete`, `ops`, `clear_outputs` wszystkich komórek i `replace` z `find` w wielu komórkach zwracają `plan-N` i niczego nie zapisują; zapis wykonuje `action: "apply"` z `plan_id`.
+- Alarm przed zapisem: blok `!!! ALARM` oznacza plik nietknięty; zapis następuje po powtórzeniu wywołania z `intended` z ostatniego wiersza alarmu, o ile wymienione komórki mają zostać zmienione.
+- Błąd składni Pythona w komórce kodu daje `ODRZUCONO przed zapisem`; popraw `source`.
+- Zmiana źródła nie usuwa wyjść komórki; czyści je `reset_outputs: true` albo `clear_outputs`.
+- Każdą operację `op-N` cofa `Undo`.
 
 ## Pułapki i typowe błędy
 
-SZKIELET: typowe błędy z kodami (np. `invalid_argument`) i sposób naprawy.
+- `ERR invalid_argument: action: wymagane` — narzędzie nie ma polecenia domyślnego; wywołanie jest odrzucane już przy przyjęciu.
+- `ERR invalid_argument: Wskaż komórkę przez cell_id albo index.`; `Narzędzie obsługuje wyłącznie pliki .ipynb.`
+- `ERR cell_not_found: Brak komórki o identyfikatorze nieznana. Odczytaj notebook (action=read), aby poznać identyfikatory.`
+- `ERR plan_stale: Plan plan-1 jest nieaktualny, pliki zmieniły się po podglądzie` — każda zmiana notatnika unieważnia wcześniejsze plany; wykonaj podgląd ponownie.
+- `ERR not_read`, `ERR stale`, `ERR invalid_notebook`, `ERR not_found` — brak odczytu, plik zmieniony po odczycie, plik niezgodny z formatem notatnika, brak pliku.
+- Numery komórek przesuwają się po `insert`, `delete`, `move` i `copy`; w kolejnych wywołaniach wskazuj komórki przez `cell_id`.
+- `clear_outputs` komórki zapisanej w pliku w jednym wierszu JSON zgłasza alarm z pozycją `cells[N].source`: komórka jest zapisywana na nowo w układzie standardowym. Źródło nie zmienia treści; potwierdź pozycje w `intended`.
+- Wynik `OK … bez zmian` oznacza, że operacja niczego nie zmieniła (np. `clear_outputs` komórki bez wyjść).
 
 ## Narzędzia powiązane
 
-SZKIELET: lista narzędzi z pola related pliku tool.json z jednym zdaniem o każdym.
+- `Read` — zwraca notatnik jako tekst komórek (`[2] code`) albo jedną komórkę parametrem `cell`; nie podaje identyfikatorów.
+- `Edit` — zmienia pliki inne niż `.ipynb`; cel `{cell}` zmienia źródło komórki tekstowo.
+- `Write` — zapisuje całą treść pliku; do notatnika nie nadaje się, bo nadpisuje wszystkie komórki.
+- `Undo` — cofa operację `op-N` notatnika.

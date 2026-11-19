@@ -1,7 +1,7 @@
 {
   "name": "SearchContent",
   "plugin": "search",
-  "short": "",
+  "short": "Przeszukuje treść plików wyrażeniem regularnym albo tekstem dosłownym i zwraca pliki z trafieniami, wiersze z kontekstem albo liczniki; potrafi ograniczyć trafienia do kodu, komentarzy albo napisów i podać obejmującą funkcję. Użyj, gdy szukasz miejsc wystąpienia tekstu w wielu plikach; pliki po nazwie znajduje SearchFile, definicję symbolu SearchCode, a treść znanego pliku czyta Read.",
   "program": {
     "key": "files",
     "directory": "files"
@@ -9,5 +9,11 @@
   "side_effects": "read",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "SearchFile",
+    "SearchCode",
+    "Read",
+    "Edit",
+    "Lsp"
+  ]
 }
