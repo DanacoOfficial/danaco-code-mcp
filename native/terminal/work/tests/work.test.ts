@@ -52,7 +52,7 @@ test("wykaz zwija stare zakończone zadania do licznika, filtruje i stronicuje",
   clock.advance(11 * 60_000);
   await bench.call("TestProbe", { action: "echo", text: "b" });
   const folded = await bench.call("Work", {});
-  expect(folded.text).toBe("work-3 DONE TestProbe:echo 0s\n+2 zakończonych ponad 10 min (FAIL 1, DONE 1)");
+  expect(folded.text).toBe("work-3 DONE TestProbe:echo 0s\n+2 starszych zakończonych (FAIL 1, DONE 1); wykaz: state=finished");
   const finished = await bench.call("Work", { state: "finished", limit: 2 });
   expect(finished.text.split("\n")).toEqual(["work-3 DONE TestProbe:echo 0s", "work-2 FAIL TestProbe:echo 0s", "cursor=2"]);
   const rest = await bench.call("Work", { state: "finished", limit: 2, cursor: "2" });
@@ -60,6 +60,32 @@ test("wykaz zwija stare zakończone zadania do licznika, filtruje i stronicuje",
   expect((await bench.call("Work", { state: "running" })).text).toBe("brak zadań");
   expect((await bench.call("Work", { tool: "Bash", state: "finished" })).text).toBe("brak zadań");
   expect((await bench.call("Work", { state: "queued" })).text).toBe("brak zadań");
+});
+
+test("wykaz domyślny pokazuje najwyżej pięć ostatnio zakończonych zadań, resztę zwija do licznika", async () => {
+  bench = createBench();
+  for (let index = 0; index < 8; index += 1) await bench.call("TestProbe", { action: "echo", text: "wynik " + index });
+  const lines = (await bench.call("Work", {})).text.split("\n");
+  expect(lines.slice(0, 5).map((line) => line.split(" ")[0])).toEqual(["work-8", "work-7", "work-6", "work-5", "work-4"]);
+  expect(lines[5]).toBe("+3 starszych zakończonych (DONE 3); wykaz: state=finished");
+  expect(lines).toHaveLength(6);
+  expect((await bench.call("Work", { state: "finished" })).text.split("\n")).toHaveLength(8);
+  await bench.close();
+  bench = createBench({ env: { DANACO_TOOLS_TERMINAL_WORK_LIST_FINISHED_MAX: "1" } });
+  for (let index = 0; index < 3; index += 1) await bench.call("TestProbe", { action: "echo", text: "wynik" });
+  expect((await bench.call("Work", {})).text.split("\n")).toEqual(["work-3 DONE TestProbe:echo 0s", "+2 starszych zakończonych (DONE 2); wykaz: state=finished"]);
+});
+
+test("wiersz stanu podaje niezerowy kod wyjścia i sygnał z rekordu zadania", async () => {
+  bench = createBench();
+  const failed = await bench.call("TestProbe", { action: "spawn", argv: ["sh", "-c", "exit 7"] });
+  const ok = await bench.call("TestProbe", { action: "spawn", argv: ["true"] });
+  const killed = await bench.call("TestProbe", { action: "spawn", argv: ["sh", "-c", "kill -KILL $$"] });
+  expect((await bench.call("Work", { action: "status", work_id: failed.id, verbosity: "quiet" })).text).toMatch(new RegExp("^" + failed.id + " FAIL kod=7 TestProbe:spawn "));
+  expect((await bench.call("Work", { action: "status", work_id: ok.id, verbosity: "quiet" })).text).toMatch(new RegExp("^" + ok.id + " DONE TestProbe:spawn "));
+  expect((await bench.call("Work", { action: "status", work_id: killed.id, verbosity: "quiet" })).text).toMatch(new RegExp("^" + killed.id + " FAIL sig=KILL TestProbe:spawn "));
+  const data = (await bench.call("Work", { action: "status", work_id: failed.id, format: "json" })).text;
+  expect(JSON.parse(data)).toMatchObject({ exit_code: 7, signal: null });
 });
 
 test("format json i wybór pól działają na danych strukturalnych", async () => {

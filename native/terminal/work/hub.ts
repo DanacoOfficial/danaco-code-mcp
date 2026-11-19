@@ -4,8 +4,8 @@
 
 import { appendFileSync } from "node:fs";
 import { ToolError, cleanOutput, isFinished } from "../../core/index.ts";
-import type { Clock, DeliveryEvent, WorkRecord } from "../../core/index.ts";
-import { readRange } from "./output.ts";
+import type { Clock, DeliveryEvent, NoticeRequest, WorkRecord } from "../../core/index.ts";
+import { readRange, withoutSessionMeta } from "./output.ts";
 import { ageMs, fileSize, isControl, scanWorkFiles, shortDuration, stateCode } from "./records.ts";
 import type { OutputFile, StreamName, WorkFiles } from "./records.ts";
 import type { WorkSettings } from "./settings.ts";
@@ -31,6 +31,8 @@ interface SubscriptionRequest {
   maxLines: number;
   minIntervalMs: number;
   silenceMs: number;
+  /** Zdarzenie `notice` wywołania, które zarejestrowało subskrypcję; bez niego centrala używa kanału gospodarza. */
+  notify?: (notice: NoticeRequest) => void;
 }
 
 interface SubscriptionView {
@@ -204,7 +206,7 @@ class MonitorHub {
     subscription.lastOutputAt = this.#host.clock.now();
     subscription.silenceReported = false;
     const prefix = (request.workId === null ? record.id : "") + (file.stream === "stderr" ? "!" : "");
-    for (const line of cleanOutput(text, { repeats: false }).split("\n")) {
+    for (const line of cleanOutput(withoutSessionMeta(text), { repeats: false }).split("\n")) {
       if (line === "" || subscription.closing !== "") continue;
       const stops = request.patternStop?.test(line) === true;
       if (!stops && request.pattern !== null && !request.pattern.test(line)) continue;
@@ -257,7 +259,16 @@ class MonitorHub {
     subscription.events += 1;
     if (closing) this.#subscriptions.delete(subscription.request.id);
     const state = closing ? ("done" as const) : ("running" as const);
-    this.#host.deliver({ type: "status", id: subscription.request.id, tool: "Monitor", command: "subscribe", at: now, text, state, elapsedMs: now - subscription.createdAt, note: subscription.closing });
+    const { notify, id } = subscription.request;
+    if (notify === undefined) {
+      this.#host.deliver({ type: "status", id, tool: "Monitor", command: "subscribe", at: now, text, state, elapsedMs: now - subscription.createdAt, note: subscription.closing });
+      return;
+    }
+    try {
+      notify({ text, topic: "subscription", data: { subscription: id, state, elapsed_ms: now - subscription.createdAt, lines: subscription.lines, note: subscription.closing } });
+    } catch {
+      this.#subscriptions.delete(id);
+    }
   }
 
   /** Tekst zdarzenia: ostatnie wiersze w granicy liczby i znaków, nadmiar zwinięty do licznika. */

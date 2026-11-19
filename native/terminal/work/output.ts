@@ -153,10 +153,18 @@ function selectByMode(mode: OutputMode, out: string, err: string): string {
   return [out, err].filter((part) => part !== "").join("\n");
 }
 
+const SESSION_META_LINE = /(^|\n)\u001edanaco [^\n]*/g;
+const SESSION_META_TAIL = /\u001edanaco [^\n]*/g;
+
+/** Usuwa wiersz danych sesji terminala dopisywany przez kod prowadzący na końcu stderr zadania. */
+function withoutSessionMeta(text: string): string {
+  return text.includes("\u001edanaco ") ? text.replace(SESSION_META_LINE, "").replace(SESSION_META_TAIL, "") : text;
+}
+
 /** Składa tekst wyjścia według trybu, filtru i zwijania powtórzeń; ucięcie do limitu wykonuje rdzeń. */
 function shapeOutput(stdout: string, stderr: string, options: ShapeOptions): ShapedOutput {
-  const out = cleanOutput(stdout, { repeats: false });
-  const err = cleanOutput(stderr, { repeats: false });
+  const out = cleanOutput(withoutSessionMeta(stdout), { repeats: false });
+  const err = cleanOutput(withoutSessionMeta(stderr), { repeats: false });
   const errors = errorLines(out).length + errorLines(err).length;
   const keep = KEEP_BY_MODE[options.mode] ?? "both";
   if (options.mode === "none") return { text: "", keep, errors };
@@ -179,5 +187,5 @@ function progressPercent(text: string, pattern: RegExp | null): number | null {
   return value;
 }
 
-export { OUTPUT_MODES, compilePattern, parseCursor, formatCursor, readRange, readStream, tailText, errorLines, filterLines, shapeOutput, progressPercent };
+export { OUTPUT_MODES, compilePattern, parseCursor, formatCursor, readRange, readStream, tailText, errorLines, filterLines, shapeOutput, progressPercent, withoutSessionMeta };
 export type { OutputMode, StreamCursor, StreamRead, ShapeOptions, ShapedOutput };

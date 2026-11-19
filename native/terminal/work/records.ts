@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { ToolError, WORK_DIRECTORY, isFinished } from "../../core/index.ts";
 import type { ToolContext, WorkRecord } from "../../core/index.ts";
@@ -54,8 +54,24 @@ function scanWorkFiles(directory: string): WorkFiles {
   return files;
 }
 
-function workFiles(context: ToolContext): WorkFiles {
-  return scanWorkFiles(context.session.path(WORK_DIRECTORY));
+/** Pliki jednego zadania bez odczytu całego katalogu: numery procesów są kolejne, więc wystarcza sprawdzenie nazw. */
+function scanOneWork(directory: string, id: string): WorkFiles {
+  const files: WorkFiles = { directory, states: new Set(), outputs: new Map() };
+  if (existsSync(join(directory, id + ".json"))) files.states.add(id);
+  const outputs: OutputFile[] = [];
+  for (let sequence = 0; ; sequence += 1) {
+    const found = (["stdout", "stderr"] as const).map((stream) => ({ path: join(directory, id + "." + sequence + "." + stream), stream, sequence })).filter((file) => existsSync(file.path));
+    outputs.push(...found);
+    if (found.length === 0 && sequence > 0) break;
+  }
+  if (outputs.length > 0) files.outputs.set(id, outputs);
+  return files;
+}
+
+/** Pliki katalogu zadań; ze wskazanym zadaniem tylko jego pliki. */
+function workFiles(context: ToolContext, id?: unknown): WorkFiles {
+  const directory = context.session.path(WORK_DIRECTORY);
+  return typeof id === "string" ? scanOneWork(directory, id) : scanWorkFiles(directory);
 }
 
 function fileSize(path: string): number {
@@ -99,9 +115,26 @@ function shortDuration(ms: number): string {
   return Math.floor(seconds / 3600) + "h" + Math.floor((seconds % 3600) / 60) + "m";
 }
 
-/** Zadania rejestru rdzenia z pominięciem tych, których plik stanu przeniesiono do kosza sesji. */
+/** Rekord zakończonego zadania z pliku stanu; `undefined`, gdy pliku nie da się odczytać albo zadanie nie jest zakończone. */
+function storedRecord(files: WorkFiles, id: string): WorkRecord | undefined {
+  try {
+    const record = JSON.parse(readFileSync(join(files.directory, id + ".json"), "utf8")) as WorkRecord;
+    return record.id === id && isFinished(record) ? record : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Zadania rejestru rdzenia z pominięciem tych, których plik stanu przeniesiono do kosza sesji. Zadanie usunięte
+ * z pamięci rdzenia po `purge`, którego pliki przywróciło Undo, wraca do wykazu z pliku stanu.
+ */
 function visibleWorks(context: ToolContext, files: WorkFiles): WorkRecord[] {
-  return context.work.list().filter((record) => files.states.has(record.id));
+  const known = context.work.list().filter((record) => files.states.has(record.id));
+  if (known.length === files.states.size) return known;
+  const ids = new Set(known.map((record) => record.id));
+  const restored = [...files.states].filter((id) => !ids.has(id)).flatMap((id) => storedRecord(files, id) ?? []);
+  return restored.length === 0 ? known : [...known, ...restored].sort((left, right) => workNumber(left.id) - workNumber(right.id));
 }
 
 function isControl(record: WorkRecord): boolean {
@@ -111,7 +144,7 @@ function isControl(record: WorkRecord): boolean {
 /** Zadanie wskazane albo ostatnie zadanie niebędące wywołaniem narzędzia sterującego. */
 function selectWork(context: ToolContext, files: WorkFiles, id: unknown): WorkRecord {
   if (typeof id === "string") {
-    const record = files.states.has(id) ? context.work.get(id) : undefined;
+    const record = files.states.has(id) ? (context.work.get(id) ?? storedRecord(files, id)) : undefined;
     if (record === undefined) throw new ToolError("not_found", "Brak zadania " + id + ".", "Wykaz: action=list.");
     return record;
   }
@@ -120,5 +153,5 @@ function selectWork(context: ToolContext, files: WorkFiles, id: unknown): WorkRe
   return latest;
 }
 
-export { CONTROL_TOOLS, WORK_ID, workNumber, scanWorkFiles, workFiles, fileSize, lastOutputAt, stateCode, ageMs, shortDuration, visibleWorks, isControl, selectWork };
+export { CONTROL_TOOLS, WORK_ID, workNumber, scanWorkFiles, scanOneWork, workFiles, fileSize, lastOutputAt, stateCode, ageMs, shortDuration, visibleWorks, isControl, selectWork };
 export type { StreamName, StateCode, OutputFile, WorkFiles };
