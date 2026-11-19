@@ -42,6 +42,7 @@ interface ScenarioFile {
   defaults: { repeat: number; warmup: number };
   scenarios: Scenario[];
   remarks: Record<string, string>;
+  outputRemarks: Record<string, string>;
   unmeasured: Unmeasured[];
   notes: string[];
 }
@@ -124,6 +125,7 @@ interface BenchReport {
   scenarios: ScenarioOutcome[];
   tools: ToolOutcome[];
   remarks: Record<string, string>;
+  outputRemarks?: Record<string, string>;
   unmeasured: Unmeasured[];
   notes: string[];
 }

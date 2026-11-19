@@ -69,8 +69,20 @@ function toolRow(tool: ToolOutcome): string {
 function belowTarget(report: BenchReport): string[] {
   const slow = report.tools.filter((tool) => tool.deliverySpeedup !== null && tool.deliverySpeedup < TARGET_SPEEDUP);
   const rows = slow.map((tool) => "| " + [tool.tool, cell(tool.deliverySpeedup), cell(tool.charsRatio), escapeCell(report.remarks[tool.tool] ?? NO_REMARK)].join(" | ") + " |");
+  const slower = slow.filter((tool) => (tool.deliverySpeedup ?? 1) < 1).map((tool) => tool.tool);
   const head = "Poniżej progu " + String(TARGET_SPEEDUP) + "×: " + String(slow.length) + " z " + String(report.tools.length) + " zmierzonych narzędzi. Próg jest wyznacznikiem orientacyjnym, nie warunkiem odbioru.";
-  return ["## Narzędzia poniżej dwukrotnego przyspieszenia", "", head, "", "| Narzędzie | Przyspieszenie | Oszczędność znaków | Przyczyna |", "|---|---|---|---|", ...rows, ""];
+  const below = "Wolniejsze od MCP (iloraz poniżej 1): " + (slower.length === 0 ? "brak" : slower.join(", ")) + ".";
+  return ["## Narzędzia poniżej dwukrotnego przyspieszenia", "", head, "", below, "", "| Narzędzie | Przyspieszenie | Oszczędność znaków | Przyczyna |", "|---|---|---|---|", ...rows, ""];
+}
+
+/** Sekcja narzędzi, których wynik w kontekście jest dłuższy niż w MCP, z przyczyną z pola `output_remarks` pliku scenariuszy. */
+function longerOutput(report: BenchReport): string[] {
+  const longer = report.tools.filter((tool) => tool.charsRatio !== null && tool.charsRatio < 1);
+  if (longer.length === 0) return [];
+  const remarks = report.outputRemarks ?? {};
+  const rows = longer.map((tool) => "| " + [tool.tool, cell(tool.mcpChars, 0), cell(tool.nativeChars, 0), cell(tool.charsRatio), escapeCell(remarks[tool.tool] ?? NO_REMARK)].join(" | ") + " |");
+  const head = "Wynik dłuższy niż w MCP: " + String(longer.length) + " z " + String(report.tools.length) + " zmierzonych narzędzi.";
+  return ["## Narzędzia z wynikiem dłuższym niż MCP", "", head, "", "| Narzędzie | MCP znaki | Natywne znaki | Oszczędność znaków | Przyczyna |", "|---|---|---|---|---|", ...rows, ""];
 }
 
 function middle(values: number[]): number | null {
@@ -126,6 +138,7 @@ function toMarkdown(report: BenchReport): string {
     ...report.tools.map(toolRow),
     "",
     ...belowTarget(report),
+    ...longerOutput(report),
     ...unmeasuredSection(report),
     "## Porównanie według scenariusza (mediany)",
     "",

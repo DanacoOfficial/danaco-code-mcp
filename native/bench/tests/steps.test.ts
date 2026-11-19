@@ -110,6 +110,22 @@ test("zestawienie według narzędzia: średnie median, średnia geometryczna ilo
   expect(markdown).toContain("| Read | 1.50 | 3.00 | odczyt pliku dominuje |");
   expect(markdown).toContain("| 2 | VmLinuxStart, VmLinuxStop | wymaga maszyny |");
   expect(toMarkdown({ ...report, remarks: {}, unmeasured: [] })).toContain("przyczyna nieopisana");
+  expect(markdown).toContain("Wolniejsze od MCP (iloraz poniżej 1): brak.");
+  expect(markdown).not.toContain("## Narzędzia z wynikiem dłuższym niż MCP");
+});
+
+test("raport wymienia narzędzia wolniejsze od MCP i z wynikiem dłuższym niż MCP z przyczyną", () => {
+  const tools = summarizeTools([outcome("a", side("Edit", 2, 100), side("Edit", 8, 250)), outcome("b", side("Read", 6, 300), side("Read", 2, 100))]);
+  const status = { available: true, reason: "", startupMs: 1, tools: 1, source: "s" };
+  const report: BenchReport = { generatedAt: "t", root: "/r", scenarioFile: "/s", runtime: "Bun", mcp: status, native: status, scenarios: [], tools, remarks: {}, outputRemarks: { Edit: "wynik z planem" }, unmeasured: [], notes: [] };
+  const markdown = toMarkdown(report);
+  expect(markdown).toContain("Wolniejsze od MCP (iloraz poniżej 1): Edit.");
+  expect(markdown).toContain("Wynik dłuższy niż w MCP: 1 z 2 zmierzonych narzędzi.");
+  expect(markdown).toContain("| Edit | 100 | 250 | 0.40 | wynik z planem |");
+  expect(toMarkdown({ ...report, outputRemarks: {} })).toContain("| Edit | 100 | 250 | 0.40 | przyczyna nieopisana w pliku scenariuszy |");
+  const parsed = parseScenarioFile(JSON.stringify({ version: 1, scenarios: [{ id: "a", native: { tool: "Edit" } }], output_remarks: { Edit: "powód" } }));
+  expect(parsed.outputRemarks).toEqual({ Edit: "powód" });
+  expect(() => parseScenarioFile(JSON.stringify({ version: 1, scenarios: [{ id: "a", native: { tool: "Edit" } }], output_remarks: { Edit: 1 } }))).toThrow("output_remarks");
 });
 
 test("strona natywna: rejestr zbiorczy przez createNative, wynik z identyfikatorem i krok bez oczekiwania", async () => {
@@ -162,4 +178,5 @@ test("scenariusze repozytorium: każde narzędzie z odpowiednikiem MCP jest mier
   expect(measured.size + unmeasured.length).toBe(MCP_EQUIVALENTS);
   for (const entry of file.unmeasured) expect(entry.reason.length).toBeGreaterThan(20);
   for (const tool of Object.keys(file.remarks)) expect(measured.has(tool)).toBe(true);
+  for (const tool of Object.keys(file.outputRemarks)) expect(measured.has(tool)).toBe(true);
 });

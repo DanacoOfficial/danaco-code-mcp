@@ -105,6 +105,7 @@ async function runBench(options: BenchOptions): Promise<BenchRun> {
     scenarios: [],
     tools: [],
     remarks: file.remarks,
+    outputRemarks: file.outputRemarks,
     unmeasured: file.unmeasured,
     notes: file.notes,
   };
