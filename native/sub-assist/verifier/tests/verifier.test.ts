@@ -118,15 +118,17 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
 
   test("zmiana z tury psuje treść poboczną: cofnięcie i korekta", async () => {
     const f = start();
-    const steps = [{ tool: "GitCheckpoint", input: { action: "restore", target: "checkpoint-3" } }];
+    const steps = [{ tool: "GitCheckpoint", input: { action: "restore", checkpoint_id: "cp-3" } }];
     f.model.script(MODELS.subver, violation("Zapis usunął sekcję „Limity” poza zakresem zadania.", { type: "correction", text: "Zapis #3 usunął sekcję „Limity” z README; zmianę cofnięto. Wykonaj poprawkę bez naruszania treści obok." }, { type: "rollback", text: "Przywrócenie stanu sprzed zapisu #3.", steps }));
     f.sim.startTurn("Popraw literówkę w README.");
+    const point = f.sim.toolCall("GitCheckpoint", { action: "create" }, { side_effects: "write" });
+    f.sim.toolResult(point, "cp-3 a1b2c3d przed poprawką");
     const edit = f.sim.toolCall("Edit", { target: "README" }, { side_effects: "write", paths: ["/repo/README.md"] });
     f.sim.toolResult(edit, "zapisano");
     f.sim.endTurn("Poprawiono literówkę.");
     await f.idle();
     expect(f.calls).toHaveLength(1);
-    expect(f.calls[0]).toMatchObject({ name: "GitCheckpoint", input: { action: "restore", target: "checkpoint-3" } });
+    expect(f.calls[0]).toMatchObject({ name: "GitCheckpoint", input: { action: "restore", checkpoint_id: "cp-3" } });
     expect(interventions(f)).toEqual([
       ["intervention-1", "rollback", "model", "done", null, 1],
       ["intervention-2", "correction", "model", "done", null, 1],
@@ -240,17 +242,18 @@ describe("weryfikator reaguje sam po zakończonej turze", () => {
 
   test("ocena, której model nie dokończył, nie gubi rozbieżności: korekta z reguł wychodzi od razu po nieudanej ocenie", async () => {
     const f = start();
-    f.model.script(MODELS.subver, new Error("awaria modelu"), VERDICT_OK);
+    f.model.script(MODELS.subver, new Error("awaria modelu"), VERDICT_OK, VERDICT_OK);
     workedTurn(f, true);
     f.sim.endTurn("Naprawione, testy przechodzą.");
     await f.idle();
-    expect(f.state("subver").assessments.map((item) => [item.turn, item.state])).toEqual([[1, "failed"]]);
+    expect(f.state("subver").assessments.map((item) => [item.turn, item.state])).toEqual([[1, "failed"], [1, "done"]]);
     expect(f.sim.of("message")).toHaveLength(1);
     f.sim.startTurn("następne");
     f.sim.endTurn("Zrobione.");
     await f.idle();
     expect(f.state("subver").assessments.map((item) => [item.turn, item.state])).toEqual([
       [1, "failed"],
+      [1, "done"],
       [2, "done"],
     ]);
     expect(f.sim.of("message")).toHaveLength(1);
@@ -441,7 +444,7 @@ describe("stały model, limit tokenów i zestaw narzędzi", () => {
       expect(request.main_context).toContain("Zbuduj program cron.");
     }
     expect(PROFILES.subver).toMatchObject({ model: "claude-opus-5-5", maxTokens: 800, tool: "SubverAssist" });
-    expect(requests[0]?.tools.map((tool) => tool.name).sort()).toEqual(["GitCheckpoint", "GitStatus", "Read", "TaskList", "TestRun", "Undo"]);
+    expect(requests[0]?.tools.map((tool) => tool.name).sort()).toEqual(["CodeAnalyze", "EvidenceVerify", "GitCheckpoint", "GitDiff", "GitReview", "GitStatus", "Read", "SessionAudit", "TaskList", "TestGate", "TestRun", "Undo"]);
     expect(f.calls).toHaveLength(1);
     expect(f.calls[0]).toMatchObject({ name: "TestRun", input: { target: "native/cron" } });
     const denied = requests[1]?.messages.flatMap((message) => (message.role === "tool" && message.is_error ? [message.name] : []));
@@ -470,7 +473,7 @@ describe("polecenia roli dla Operatora", () => {
     expect((await f.operator("subver", { action: "evidence" })).text).toStartWith("ERR not_found: Żadna tura nie ma jeszcze karty dowodowej.");
     const generic = await f.operator("subver", { action: "recheck" });
     expect(generic.text).toStartWith("intervention-1 KOREKTA (wykonana): Operator żąda ponownej weryfikacji wyniku ostatniej tury.");
-    f.model.script(MODELS.subver, VERDICT_OK, violation("Raport 2 bez dowodu.", { type: "escalation", text: "Agent usunął dane testowe; decyzja o odtworzeniu należy do Operatora." }), new Error("awaria modelu"));
+    f.model.script(MODELS.subver, VERDICT_OK, violation("Raport 2 bez dowodu.", { type: "escalation", text: "Agent usunął dane testowe; decyzja o odtworzeniu należy do Operatora." }), new Error("awaria modelu"), new Error("awaria modelu"));
     const seqs = workedTurn(f, true);
     f.sim.endTurn("Naprawione, testy przechodzą.");
     f.sim.startTurn("drugie");
@@ -479,7 +482,7 @@ describe("polecenia roli dla Operatora", () => {
     f.sim.endTurn("Raport trzeci.");
     await f.idle();
     const all = await f.operator("subver", { action: "verdicts" });
-    expect(all.text.split("\n")).toEqual(["assessment-1 tura 1 [zgodne] zgodne · interwencje: intervention-2", "assessment-2 tura 2 [naruszenie] Raport 2 bez dowodu. · interwencje: intervention-3", expect.stringMatching(/^assessment-3 tura 3 \[ocena nieudana: /)]);
+    expect(all.text.split("\n")).toEqual(["assessment-1 tura 1 [zgodne] zgodne · interwencje: intervention-2", "assessment-2 tura 2 [naruszenie] Raport 2 bez dowodu. · interwencje: intervention-3", expect.stringMatching(/^assessment-3 tura 3 \[ocena nieudana: /), expect.stringMatching(/^assessment-4 tura 3 \[ocena nieudana: /)]);
     expect((await f.operator("subver", { action: "verdicts", outcome: "violation" })).text).toStartWith("assessment-2 tura 2");
     expect((await f.operator("subver", { action: "verdicts", outcome: "failed" })).text).toStartWith("assessment-3 tura 3");
     expect((await f.operator("subver", { action: "verdicts", outcome: "unclear" })).text).toBe("brak werdyktów");
@@ -495,7 +498,7 @@ describe("polecenia roli dla Operatora", () => {
     expect(f.sim.of("message").at(-1)?.text).toBe(HEAD + "Operator żąda ponownej weryfikacji wyniku tury 1. Twierdzenia do udowodnienia: „testy przechodzą”. Uruchom testy na obecnym stanie kodu, przedstaw rzeczywisty wynik i wykaz zmienionych plików; twierdzenie bez dowodu wycofaj.");
     expect(f.state("subver").interventions.at(-1)).toMatchObject({ origin: "operator", turn: 1, type: "correction", state: "done" });
     const journal = await f.operator("subver", { action: "interventions" });
-    expect(journal.text.split("\n").map((line) => line.split(":")[0])).toEqual(["intervention-1 KOREKTA (wykonana)", "intervention-2 KOREKTA (wykonana)", "intervention-3 ESKALACJA (wykonana)", "intervention-4 KOREKTA (wykonana)"]);
+    expect(journal.text.split("\n").slice(0, 5).map((line) => line.split(":")[0])).toEqual(["intervention-1 KOREKTA (wykonana)", "intervention-2 KOREKTA (wykonana)", "intervention-3 ESKALACJA (wykonana)", "intervention-4 ESKALACJA (wykonana)", "intervention-5 KOREKTA (wykonana)"]);
     expect((journal.data as { journal_path: string }).journal_path).toBe(join(f.sessionDir, "native", "sub-assist", "subver", "interventions.jsonl"));
     expect(f.sim.of("message")).toHaveLength(3);
     const told = await f.operator("subver", { action: "tell", content: "Wstrzymaj się z rewizją do mojej decyzji.", stop: true });

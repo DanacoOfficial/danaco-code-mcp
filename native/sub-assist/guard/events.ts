@@ -21,6 +21,8 @@ interface MainEvent {
   side_effects?: "read" | "write" | "exec" | "network";
   is_error?: boolean;
   paths?: string[];
+  /** Katalog roboczy wywołania; podstawa rozwiązywania ścieżek względnych. */
+  cwd?: string;
 }
 
 type MainListener = (event: MainEvent) => void;
@@ -69,8 +71,13 @@ function inert(text: string): string {
   return text.replace(/</g, "‹").replace(/>/g, "›");
 }
 
+const CUT_MARK = /…\[\+\d+ zn\.\]$/;
+
+/** Skraca tekst zdarzenia; zdarzenie już skrócone pozostaje bez zmiany. */
 function trimmed(event: MainEvent, textLimit: number): MainEvent {
-  return event.text === undefined || event.text.length <= textLimit ? event : { ...event, text: cut(event.text, textLimit) };
+  if (event.text === undefined || event.text.length <= textLimit) return event;
+  if (event.text.length <= textLimit + 24 && CUT_MARK.test(event.text)) return event;
+  return { ...event, text: cut(event.text, textLimit) };
 }
 
 /** Kolejka zdarzeń z łączeniem: po przekroczeniu limitu najstarsze zdarzenia odczytu przechodzą do streszczenia. */

@@ -80,13 +80,35 @@ describe("sterownik asystenta nadzorującego", () => {
     expect(d.audited).toEqual([]);
   });
 
-  test("odrzucone zlecenie, błąd oceny i limit czasu oceny są zgłaszane, a sterownik pracuje dalej", async () => {
+  test("ocena nieudana: jedno ponowienie po odstępie na zegarze rdzenia, potem eskalacja z zakresem nieocenionych zdarzeń", async () => {
     const rejected = direct("subcor", { accept: false });
+    const errors = (): Array<Record<string, unknown>> => rejected.audited.filter((row) => row["event"] === "sub_assist_guard_error");
     rejected.sim.startTurn("zadanie");
+    await tick();
+    expect(rejected.launched).toHaveLength(1);
+    expect(errors().map((row) => row["kind"])).toEqual(["assess_retry"]);
+    rejected.clock.advance(29_999);
+    await tick();
+    expect(rejected.launched).toHaveLength(1);
+    rejected.clock.advance(1);
     await rejected.guardian.settled();
-    expect(rejected.audited).toEqual([{ event: "sub_assist_guard_error", assistant: "subcor", kind: "assess_failed", message: "ERR queue_full: kolejka zadań jest pełna [nieocenione: zdarzenia #1–#2, zmieniających 2]" }]);
-    expect(rejected.window.map((event) => [event.window, event.type, event.data["code"]])).toEqual([["subcor", "error", "assess_failed"]]);
+    await tick();
+    expect(rejected.launched).toEqual([{ action: "assess", ticket: "ticket-1" }, { action: "assess", ticket: "ticket-2" }]);
+    expect(errors().map((row) => [row["kind"], row["message"]])).toEqual([
+      ["assess_retry", "ERR queue_full: kolejka zadań jest pełna [nieocenione: zdarzenia #1–#2, zmieniających 2]"],
+      ["assess_failed", "ERR queue_full: kolejka zadań jest pełna [nieocenione: zdarzenia #1–#2, zmieniających 2]"],
+    ]);
+    const escalated = rejected.guardian.store.read().interventions;
+    expect(escalated.map((item) => [item.type, item.origin, item.state])).toEqual([["escalation", "rule", "done"]]);
+    expect(escalated[0]?.text).toContain("nie powiodła się także po ponowieniu");
+    expect(escalated[0]?.text).toContain("[nieocenione: zdarzenia #1–#2, zmieniających 2]");
+    expect(rejected.sim.controls).toEqual([]);
+    expect(rejected.clock.pending).toBe(0);
+  });
+
+  test("limit czasu oceny i błąd ponowienia są zgłaszane, a sterownik ocenia kolejne tury", async () => {
     const d = direct("subver");
+    const messages = (): unknown[] => d.audited.filter((row) => row["event"] === "sub_assist_guard_error").map((row) => row["kind"] + ": " + row["message"]);
     d.sim.startTurn("zadanie");
     d.sim.endTurn("Raport 1.");
     d.sim.startTurn("zadanie 2");
@@ -98,20 +120,27 @@ describe("sterownik asystenta nadzorującego", () => {
     expect(d.clock.pending).toBe(1);
     d.clock.advance(29_999);
     await tick();
-    expect(d.launched).toHaveLength(1);
+    expect(messages()).toEqual([]);
     d.clock.advance(1);
     await tick();
-    expect(d.audited.map((row) => row["message"])).toEqual(["przekroczono czas oceny ticket-1 [nieocenione: tura 1, zdarzenia #1–#3, zmieniających 3]"]);
+    expect(messages()).toEqual(["assess_retry: przekroczono czas oceny ticket-1 [nieocenione: tura 1, zdarzenia #1–#3, zmieniających 3]"]);
+    expect(d.launched).toHaveLength(1);
+    d.clock.advance(30_000);
+    await tick();
     expect(d.launched).toHaveLength(2);
     expect(d.guardian.port.claim("ticket-1")).toBeNull();
-    expect(d.guardian.port.claim("ticket-2")).toMatchObject({ turn: 2, report: "Raport 2." });
+    expect(d.guardian.port.claim("ticket-2")).toMatchObject({ turn: 1, report: "Raport 1." });
     d.guardian.port.settle("ticket-2", "awaria narzędzia");
     await tick();
-    expect(d.audited.map((row) => row["message"])).toEqual(["przekroczono czas oceny ticket-1 [nieocenione: tura 1, zdarzenia #1–#3, zmieniających 3]", "awaria narzędzia [nieocenione: tura 2, zdarzenia #4–#6, zmieniających 3]"]);
-    expect(d.guardian.port.claim("ticket-3")).toMatchObject({ turn: 3 });
-    d.guardian.port.settle("ticket-3", new ToolError("internal", "błąd wewnętrzny"));
+    expect(messages().at(-1)).toBe("assess_failed: awaria narzędzia [nieocenione: tura 1, zdarzenia #1–#3, zmieniających 3]");
+    expect(d.guardian.store.read().interventions.map((item) => [item.type, item.turn])).toEqual([["escalation", 1]]);
+    expect(d.guardian.port.claim("ticket-3")).toMatchObject({ turn: 2, report: "Raport 2." });
+    d.guardian.port.settle("ticket-3");
+    await tick();
+    expect(d.guardian.port.claim("ticket-4")).toMatchObject({ turn: 3 });
+    d.guardian.port.settle("ticket-4");
     await d.guardian.settled();
-    expect(d.audited).toHaveLength(3);
+    expect(messages()).toHaveLength(2);
     expect(d.clock.pending).toBe(0);
   });
 
@@ -249,6 +278,12 @@ describe("polecenie konsolowe trzech okien", () => {
     expect(await main(window("subcor", "mode", "on_demand", "consent"), t.io)).toBe(0);
     expect(t.out.at(-1)).toBe("tryb: na żądanie; interwencje: za zgodą Operatora");
     expect(t.out).toContain("{subcor} [tryb] on_demand, consent");
+    expect(await main(window("subcor", "trigger", "parallel", "20"), t.io)).toBe(0);
+    expect(t.out.at(-1)).toBe("oceny: równolegle z turą");
+    expect(t.out).toContain("{subcor} [oceny] parallel");
+    expect(await main(window("subver", "trigger", "periodic", "15"), t.io)).toBe(1);
+    expect(t.err.at(-1)).toStartWith("ERR schedule_missing: Harmonogram nie jest podłączony");
+    expect(await main(window("subcor", "trigger", "co-godzinę"), t.io)).toBe(2);
     expect(await main(window("subver", "status"), t.io)).toBe(0);
     expect(t.out.at(-1)).toContain("tryb: czuwanie; interwencje: samodzielnie");
     expect(await main(window("subcor", "ledger_add", "Zmiany", "wyłącznie", "w", "sub-assist.", "--kind", "scope", "--rule", '{"type":"write_scope","allow":["/repo/native/sub-assist"]}'), t.io)).toBe(0);

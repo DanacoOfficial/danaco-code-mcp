@@ -31,7 +31,7 @@ const SUBCOR_OFF = { DANACO_TOOLS_SUB_ASSIST_SUBCOR_MODE: "on_demand" };
 const SCOPE_RULE = { type: "write_scope", allow: ["/repo/native/sub-assist"] };
 
 async function until(condition: () => boolean): Promise<void> {
-  for (let round = 0; round < 2000 && !condition(); round += 1) await tick();
+  for (const end = Date.now() + 3000; Date.now() < end && !condition(); ) await tick();
   expect(condition()).toBe(true);
 }
 
@@ -234,11 +234,11 @@ describe("cofnięcie dwukrokowe i czynności po werdykcie", () => {
   test("podgląd z planem jest wykonywany drugim wywołaniem, a podgląd z konfliktem daje interwencję nieudaną", async () => {
     const f = start({ env: SUBVER_OFF });
     const steps = [
-      { tool: "Undo", input: { target: "podglad" } },
-      { tool: "GitCheckpoint", input: { action: "restore", target: "podglad" } },
+      { tool: "Undo", input: { target: "podglad", operation_id: "op-2" } },
+      { tool: "GitCheckpoint", input: { action: "restore", target: "podglad", checkpoint_id: "cp-2" } },
     ];
     f.model.script(MODELS.subcor, verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", text: "Cofnij.", steps }] }));
-    f.sim.startTurn("zadanie");
+    f.sim.startTurn("zadanie: op-2, cp-2");
     await f.idle();
     expect(f.calls.map((call) => [call.name, call.input["target"] ?? null, call.input["plan_id"] ?? null, call.input["action"] ?? null])).toEqual([
       ["Undo", "podglad", null, null],
@@ -247,9 +247,9 @@ describe("cofnięcie dwukrokowe i czynności po werdykcie", () => {
       ["GitCheckpoint", null, "plan-7", "restore"],
     ]);
     expect(f.state("subcor").interventions[0]).toMatchObject({ type: "rollback", state: "done" });
-    const blocked = verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", text: "Cofnij.", steps: [{ tool: "Undo", input: { target: "konflikt" } }] }] });
+    const blocked = verdict({ status: "violation", summary: "s", interventions: [{ type: "rollback", text: "Cofnij.", steps: [{ tool: "Undo", input: { target: "konflikt", operation_id: "op-2" } }] }] });
     f.model.script(MODELS.subcor, blocked, ...oks(3));
-    f.sim.agentText("dalej");
+    f.sim.agentText("dalej: op-2");
     await f.idle();
     const failed = f.state("subcor").interventions.at(-1);
     expect(failed).toMatchObject({ type: "rollback", state: "failed" });

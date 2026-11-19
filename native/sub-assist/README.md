@@ -9,8 +9,8 @@ Katalog programu: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/sub-assi
 | Narzędzie | Okno | Rola | Model (stały) | Limit odpowiedzi | Forma działania |
 |---|---|---|---|---|---|
 | `SubpromAssist` | `subprom` | asystent promptu: wierna redakcja treści Operatora w propozycję promptu, wysyłka po zatwierdzeniu | `claude-haiku-5-5` | 1500 tokenów | wyłącznie na żądanie Operatora |
-| `SubcorAssist` | `subcor` | asystent koordynator: nadzór nad PROCESEM (procedura, zakres, decyzje Operatora, dryf, kolejność kroków, stan zadań) | `claude-fable-5-2` | 600 tokenów | sam, równolegle z turą agenta głównego |
-| `SubverAssist` | `subver` | asystent weryfikator: nadzór nad WYNIKIEM (dowody twierdzeń, testy, treść obok zmiany, zgodność raportu końcowego ze stanem faktycznym) | `claude-opus-5-5` | 800 tokenów | sam, po każdej zakończonej turze agenta głównego |
+| `SubcorAssist` | `subcor` | asystent koordynator: nadzór nad PROCESEM (procedura, zakres, decyzje Operatora, dryf, kolejność kroków, stan zadań) | `claude-fable-5-2` | 600 tokenów | sam, równolegle z turą agenta głównego (domyślnie) albo okresowo co X minut z harmonogramu |
+| `SubverAssist` | `subver` | asystent weryfikator: nadzór nad WYNIKIEM (dowody twierdzeń, testy, treść obok zmiany, zgodność raportu końcowego ze stanem faktycznym) | `claude-opus-5-5` | 800 tokenów | sam, po każdej zakończonej turze agenta głównego (domyślnie) albo okresowo co X minut z harmonogramu |
 
 Koordynator i weryfikator działają w imieniu Operatora: reagują sami na zdarzenia sesji głównej, tak jak hook albo klasyfikator, i w razie naruszenia ustaleń korygują, zatrzymują i cofają agenta głównego albo eskalują sprawę do Operatora. Nie są doradcami agenta głównego.
 
@@ -53,7 +53,9 @@ Trzej asystenci oraz kolejka PromptQuery działają niezależnie. Żaden nie cze
 ├─ prompts/subprom-assist.md, skills/subprom-assist/SKILL.md
 ├─ guard/                               mechanizm wspólny asystentów nadzorujących
 │  ├─ events.ts                         zdarzenia sesji głównej, kolejka z łączeniem, tekst partii
-│  ├─ drivers.ts                        sterownik równoległy z turą i sterownik po zakończonej turze
+│  ├─ drivers.ts                        sterowniki: równoległy z turą, po zakończonej turze, okresowy
+│  ├─ schedule.ts, backlog.ts           interfejs harmonogramu i wpis okresowy, dziennik zdarzeń nieocenionych
+│  ├─ rollback.ts                       kontrola cofnięć: wskazanie i oceniany zakres
 │  ├─ guardian.ts                       sterownik asystenta: reguły na zdarzeniu, zlecanie ocen
 │  ├─ rules.ts, ledger.ts               reguły deterministyczne, rejestr ustaleń
 │  ├─ intervention.ts                   interwencje, sterowanie sesją główną
@@ -109,7 +111,7 @@ interface AssistantProfile {
     mode: "watch" | "on_demand";              // wartość domyślna trybu
     autonomy: "auto" | "consent";             // wartość domyślna samodzielności
     ledger: "write" | "read";                 // prawo do propozycji pozycji rejestru
-    rules: boolean;                           // egzekwowanie reguł rejestru na każdym zdarzeniu
+    rules: boolean;                           // prawo do egzekwowania reguł rejestru na zdarzeniu (sekcja 5.8)
     focus: string;                            // przedmiot nadzoru w zleceniu oceny
   };
 }
@@ -122,7 +124,7 @@ interface AssistantProfile {
 | `permissions` | `read`, `network` | `read`, `write`, `exec` | `read`, `write`, `exec` |
 | `guard.driver` | — | `parallel` | `turn_end` |
 | `guard.ledger` | — | `write` | `read` |
-| `guard.rules` | — | `true` | `false` |
+| `guard.rules` | — | `true` | `true` |
 
 Zestawy narzędzi:
 
@@ -197,7 +199,17 @@ Każde żądanie niesie model i limit profilu, prompt systemowy, skill i śwież
 
 ### 4.5 Stan okna i blokada
 
-`WindowStore<Stan>` prowadzi katalog jednego okna: `$DANACO_SESSION/native/sub-assist/<okno>/` z plikami `state.json`, `events.jsonl`, `state.lock`. Metody: `read()`, `update(zmiana)` (odczyt, zmiana i zapis atomowy pod blokadą; wyjątek ze zmiany zostawia plik bez zmian), `event(typ, work_id, subject_id, data)`, `events(after)`, `file(ścieżka, tekst)`, pole `sink` (odbiorca zdarzeń okna). Trzy okna mają osobne katalogi, osobną numerację zdarzeń i osobne blokady, więc pracują równocześnie bez kolizji. Blokada (`withFileLock`) działa między procesami: plik blokady z identyfikatorem procesu, zakładany dowiązaniem; blokada procesu, który już nie istnieje, albo starsza niż `LOCK_STALE_MS` jest zdejmowana; po `LOCK_TIMEOUT_MS` zmiana kończy się `ERR state_busy`.
+`WindowStore<Stan>` prowadzi katalog jednego okna: `$DANACO_SESSION/native/sub-assist/<okno>/` z plikami `state.json`, `events.jsonl`, `state.lock`. Metody: `read()`, `update(zmiana)` (odczyt, zmiana i zapis atomowy pod blokadą; wyjątek ze zmiany zostawia plik bez zmian), `event(typ, work_id, subject_id, data)`, `events(after)`, `file(ścieżka, tekst)`, pole `sink` (odbiorca zdarzeń okna). Trzy okna mają osobne katalogi, osobną numerację zdarzeń i osobne blokady, więc pracują równocześnie bez kolizji. Blokada (`withFileLock`) działa między procesami: plik blokady z identyfikatorem procesu, zakładany dowiązaniem; blokada procesu, który już nie istnieje, albo starsza niż `LOCK_STALE_MS` jest zdejmowana.
+
+Blokada nie wstrzymuje pętli zdarzeń. `withFileLock(ścieżka, opcje, czynność)` wykonuje jedną próbę: blokada zajęta przez żywy proces kończy się od razu błędem `ERR state_busy`, bez oczekiwania. Ponawianie jest asynchroniczne: `unblocked(opcje, czynność)` powtarza czynność odrzuconą blokadą co 5 ms odmierzane zegarem rdzenia (`Clock.setTimeout`), najwyżej przez `LOCK_TIMEOUT_MS`, po czym zwraca `ERR state_busy`. Magazyn okna udostępnia trzy postaci każdej zmiany:
+
+| Metoda | Zachowanie przy blokadzie zajętej |
+|---|---|
+| `update(zmiana)`, `event(...)` | błąd `state_busy` od razu (jedna próba synchroniczna) |
+| `updateAsync(zmiana)`, `eventAsync(...)` | obietnica; ponawianie asynchroniczne, kolejność zgłoszeń jednego magazynu zachowana |
+| `updateEager(zmiana)`, `eventEager(...)` | wynik synchroniczny przy blokadzie wolnej, w przeciwnym razie obietnica jak wyżej |
+
+Polecenia narzędzi używają postaci asynchronicznych, obsługa zdarzeń strumienia — postaci `Eager` (wpis interwencji) i asynchronicznych (zdarzenia okna). Rejestr ustaleń ponawia zmianę przez `LedgerStore.soon((rejestr) => rejestr.add(...))`.
 
 ### 4.6 Kontrakt okna wspólny dla trzech okien
 
@@ -231,7 +243,7 @@ Zdarzenia wspólne: `window_opened`, `window_closed`, `operator_message`, `assis
 
 ## 5. Mechanizm asystentów nadzorujących (`guard/`)
 
-### 5.1 Dwie formy działania
+### 5.1 Sposoby uruchamiania ocen
 
 ```
 sesja główna ──zdarzenia tury──▶ MainSessionStream.subscribe
@@ -251,7 +263,9 @@ sesja główna ──zdarzenia tury──▶ MainSessionStream.subscribe
 
 - **Koordynator — równolegle z turą.** Otrzymuje na bieżąco zdarzenia trwającej tury i ocenia je partiami. Naraz trwa jedna ocena; kolejna obejmuje wszystko, co napłynęło w trakcie poprzedniej. Interwencja następuje w trakcie tury, natychmiast po ocenie.
 - **Weryfikator — po zakończonej turze.** Sygnał `turn_end` zamyka turę; cała tura (zdarzenia i raport końcowy) trafia do kolejki tur. Tury są oceniane pojedynczo, w kolejności zakończenia; tura zakończona przed werdyktem poprzedniej czeka w kolejce i nie ginie.
+- **Okresowo co X minut — dla każdego z dwóch asystentów osobno.** Zamiast formy domyślnej asystent uruchamia się z harmonogramu native co X minut i ocenia wszystko, co zaszło w sesji głównej od poprzedniej oceny, także kilka tur. Gdy od poprzedniej oceny nic nie zaszło, model nie jest wywoływany. Interwencja z oceny okresowej trafia do agenta głównego natychmiast, także do trwającej tury (sekcja 5.12).
 - Odbiór zdarzenia jest synchroniczny i wraca od razu: zdarzenie trafia do kolejki, a ocena startuje poza stosem wywołania. Nic nie czeka na ocenę.
+- Reguły deterministyczne rejestru działają na każdym zdarzeniu natychmiast, niezależnie od sposobu uruchamiania ocen modelu.
 
 ### 5.2 Strumień zdarzeń sesji głównej
 
@@ -286,29 +300,34 @@ interface Assignment { turn: number | null; batch: Batch; report: string | null;
 
 ### 5.4 Sterowniki
 
-Oba sterowniki mają interfejs `Driver`: `accept(event)` (wraca od razu), `resume()`, `claim()` (materiał oceny na żądanie), `busy`, `pending`, `settled()` (obietnica spełniana, gdy nie trwa ocena i nic nie czeka; pomoc dla testów i zamykania).
+Trzy sterowniki mają interfejs `Driver`: `accept(event)` (wraca od razu), `resume()`, `claim()` (materiał oceny na żądanie), `drain()` (oddaje zdarzenia nieocenione przy zmianie sposobu uruchamiania), `busy`, `pending`, `settled()` (obietnica spełniana, gdy nie trwa ocena i nic nie czeka; pomoc dla testów i zamykania).
 
 | Sterownik | Kiedy uruchamia ocenę | Materiał oceny | Poza czuwaniem |
 |---|---|---|---|
 | `ParallelDriver` | gdy nie trwa ocena, a w kolejce jest co najmniej jedno zdarzenie zmieniające; same odczyty nie uruchamiają modelu | wszystko, co napłynęło od poprzedniej partii (`turn: null`, `report: null`) | zdarzenia czekają w kolejce; `claim()` oddaje je ocenie na żądanie |
 | `TurnEndDriver` | po zdarzeniu `turn_end`, gdy nie trwa ocena; tury w kolejności | zdarzenia tury, `turn`, `report` (tekst zdarzenia `turn_end`) | zostaje `GUARD_TURNS_KEEP` ostatnich tur; `claim()` oddaje najstarszą, a bez nich turę trwającą (`partial: true`) |
 
-Wyjątek oceny nie zatrzymuje sterownika: trafia do `onFailure`, a sterownik bierze następną partię albo turę.
+| `PeriodicDriver` | po sygnale harmonogramu `tick()`, gdy nie trwa ocena i od poprzedniej oceny napłynęło co najmniej jedno zdarzenie; sygnał w trakcie oceny jest zapamiętany do jej zakończenia | wszystko od poprzedniej oceny, także z kilku tur: `turn: null`, `turns` (numery tur), `report` (raport ostatniej zakończonej tury zakresu albo `null`), `partial` (`true`, gdy ostatnie zdarzenie nie jest końcem tury) | zdarzenia czekają w kolejce; `claim()` oddaje je ocenie na żądanie |
+
+We wszystkich sterownikach trwa najwyżej jedna ocena naraz, zdarzenia zmieniające nigdy nie są pomijane, a po przepełnieniu kolejki (`GUARD_QUEUE_EVENTS`) streszczane są wyłącznie odczyty. Sterownik okresowy opisuje sekcja 5.12.
+
+Wyjątek oceny nie zatrzymuje sterownika: po jednym ponowieniu (sekcja 5.13) trafia do `onFailure`, a sterownik bierze następną partię albo turę.
 
 ### 5.5 Sterownik asystenta (`Guardian`) i przebieg oceny
 
 `Guardian` jest obiektem żyjącym tyle, co sesja Code CLI. Tworzy go `createWiring` (sekcja 7), po jednym dla `subcor` i `subver`.
 
 ```ts
-new Guardian({ profile, env, clock, session, stream, control, launch, audit, tools?, sink?, rules? });
-guardian.start(); guardian.stop(); guardian.settled(); guardian.modes(); guardian.store; guardian.ledger; guardian.port;
+new Guardian({ profile, env, clock, session, stream, control, launch, audit, tools?, sink?, rules?, schedule?, memory? });
+guardian.start(); await guardian.stop(); guardian.settled(); guardian.modes(); guardian.trigger(); guardian.tick(); guardian.store; guardian.ledger; guardian.port;
 ```
 
 Na każdym zdarzeniu, synchronicznie i bez wyjątku na zewnątrz:
 
 1. zapamiętuje numer zdarzenia;
-2. w trybie czuwania sprawdza reguły deterministyczne (profil z `rules: true`) i reguły dodatkowe (`rules` z podkatalogu asystenta); naruszenie daje interwencję natychmiast, bez modelu;
-3. przekazuje zdarzenie sterownikowi.
+2. w trybie czuwania sprawdza reguły deterministyczne rejestru i reguły dodatkowe (sekcja 5.8), niezależnie od sposobu uruchamiania ocen modelu; naruszenie daje interwencję natychmiast, bez modelu;
+3. dopisuje zdarzenie do dziennika zdarzeń nieocenionych `backlog.jsonl` (sekcja 5.13);
+4. przekazuje zdarzenie sterownikowi obowiązującego sposobu uruchamiania.
 
 Ocena modelu jest zadaniem w tle wykonawcy rdzenia: sterownik wywołuje `launch({ action: "assess", ticket: "ticket-N" })`, czyli narzędzie asystenta w roli Operatora. Polecenie `assess` pobiera materiał przez `GuardPort` i na końcu zwalnia sterownik:
 
@@ -317,12 +336,13 @@ interface GuardPort {                       // services["sub_assist_guard_<okno>
   claim(ticket: string | null): Assignment | null;   // bilet podejmuje się raz; null = ocena na żądanie Operatora
   settle(ticket: string, error?: unknown): void;      // koniec oceny zleconej biletem
   lastSeq(): number | null;
-  refresh(): void;                                    // wznowienie po zmianie trybu
+  refresh(): void;                                    // wznowienie po zmianie trybu; dopasowanie wpisu harmonogramu w tle
+  reschedule(): Promise<ScheduleEntry | null>;        // dopasowanie wpisu harmonogramu; błąd zostawia wpis dotychczasowy
   status(): { busy: boolean; pending: number };
 }
 ```
 
-Odrzucone zlecenie (`receipt.accepted === false`) i przekroczenie czasu oceny (`GUARD_ASSESS_TIME_S`, domyślnie 600 s) są zgłaszane wpisem audytu `sub_assist_guard_error` i zdarzeniem okna `error`; sterownik pracuje dalej.
+Odrzucone zlecenie (`receipt.accepted === false`), błąd polecenia `assess` (przekazywany przez `settle(bilet, błąd)`) i przekroczenie czasu oceny (`GUARD_ASSESS_TIME_S`, domyślnie 600 s) są niepowodzeniem oceny: sterownik ponawia ją raz, a po ponownym niepowodzeniu eskaluje sprawę do Operatora (sekcja 5.13); sterownik pracuje dalej.
 
 Przebieg polecenia `assess` (funkcja `assess` w `guard/assess.ts`):
 
@@ -340,7 +360,7 @@ Odporność sterownika na zmianę stanu poza narzędziem:
 - plik stanu okna nieczytelny: sterownik odkłada go jako `state.json.corrupt-<czas>`, zakłada stan pusty z ostatnim poprawnie odczytanym wyborem trybu i zgłasza Operatorowi eskalację;
 - rejestr ustaleń nieczytelny: reguły działają na ostatnim poprawnym odczycie, a Operator dostaje eskalację (raz na uszkodzenie);
 - stan okna niedostępny w chwili interwencji (blokada, błąd zapisu): interwencja samodzielna jest wykonywana bez wpisu w stanie (`intervention-0`) i trafia do dziennika audytu z polem `unrecorded`; w trybie zgody Operatora błąd jest zgłaszany;
-- obsługa zdarzenia czeka na blokadę stanu najwyżej 50 ms (`EVENT_LOCK_MS`); plik blokady o treści nieczytelnej, bez numeru procesu albo z czasem odległym o więcej niż `LOCK_STALE_MS` jest zdejmowany.
+- obsługa zdarzenia nie czeka na blokadę stanu: wpis interwencji powstaje synchronicznie przy blokadzie wolnej, a przy zajętej jest ponawiany asynchronicznie najwyżej 50 ms (`EVENT_LOCK_MS`), po czym interwencja jest wykonywana bez wpisu; plik blokady o treści nieczytelnej, bez numeru procesu albo z czasem odległym o więcej niż `LOCK_STALE_MS` jest zdejmowany.
 
 ### 5.6 Zlecenie oceny i werdykt
 
@@ -408,7 +428,9 @@ Klasa `Interventions`: `submit(plany, meta, autonomia, wykonawcy)`, `approve(id,
 
 ### 5.8 Reguły deterministyczne
 
-Reguła jest częścią pozycji rejestru (`Agreement.rule`) i jest sprawdzana na każdym zdarzeniu w chwili jego nadejścia, bez modelu. Egzekwuje je profil z `rules: true` (koordynator), aby jedna pozycja nie dawała dwóch interwencji.
+Reguła jest częścią pozycji rejestru (`Agreement.rule`) i jest sprawdzana na każdym zdarzeniu w chwili jego nadejścia, bez modelu i niezależnie od sposobu uruchamiania ocen (równolegle, po turze, okresowo).
+
+Reguły działają, gdy czuwa którykolwiek z asystentów nadzorujących; wyłącza je dopiero tryb na żądanie obu. Oba sterowniki (`rules: true` w obu profilach) sprawdzają zdarzenie na wspólnej pamięci reguł (`RuleMemory`, tworzona w `createWiring` i przekazywana polem `memory`): naruszenie zgłasza pierwszy czuwający sterownik, który otrzymał zdarzenie (koordynator, a przy jego trybie na żądanie weryfikator), drugi znajduje je w pamięci i nie powtarza interwencji. Interwencja należy do okna asystenta, który ją zgłosił, i podlega jego ustawieniu samodzielności. Reguły dodatkowe z podkatalogów (`rules` w `createWiring`) są łączone w jedną funkcję wykonywaną raz na zdarzenie, także przez pierwszego czuwającego. Pamięć zgłoszonych naruszeń (`RuleMemory.reported`) ma limit `GUARD_REPORTED_KEEP` (domyślnie 2000); najstarsze wpisy są usuwane.
 
 | Reguła | Naruszenie |
 |---|---|
@@ -461,6 +483,7 @@ Polecenia narzędzia zbudowanego przez `defineGuardTool(profil, rozszerzenie)` (
 | `status` | tryb, stan sterownika, interwencje czekające, ostatnia ocena; `data.view` | — |
 | `open`, `close` | stan okna; nadzór trwa niezależnie od okna | — |
 | `mode` | przełączniki trybu i samodzielności | `mode` (`watch`, `on_demand`), `autonomy` (`auto`, `consent`); wymagany co najmniej jeden |
+| `trigger` | przełącznik sposobu uruchamiania ocen i odstępu oceny okresowej; działa od razu, bez restartu | `trigger` (`SubcorAssist`: `parallel`, `periodic`; `SubverAssist`: `turn_end`, `periodic`), `every_min` (1–1440); wymagany co najmniej jeden |
 | `assess` | ocena na żądanie Operatora; z `ticket` ocena zlecona przez sterownik | `question`, `ticket` |
 | `tell` | wiadomość Operatora natychmiast do agenta głównego; wykonywana także w trybie zgody | `content` (wymagany), `agreement_id`, `stop` |
 | `approve`, `dismiss` | decyzja o interwencji czekającej | `intervention_id` (wymagany), dla `dismiss` także `reason` |
@@ -481,6 +504,7 @@ Zdarzenia okna asystentów nadzorujących:
 | `type` | Kiedy | `data` |
 |---|---|---|
 | `mode_changed` | zmiana trybu | `mode`, `autonomy`, `source` |
+| `trigger_changed` | zmiana sposobu uruchamiania ocen albo odstępu | `trigger` (`parallel`, `turn_end`, `periodic`), `every_min`, `source` (`{ trigger, every_min }`: `session`, `variable`, `profile`), `schedule_id` (wpis harmonogramu albo `null`) |
 | `assessment_started` | początek oceny | `origin` (`driver`, `operator`), `turn`, `events`, `summarized`, `model`, `max_tokens` |
 | `assessment` | koniec oceny | `assessment` (zapis oceny), `agreements` (identyfikatory nowych pozycji) |
 | `rule_violation` | naruszenie reguły deterministycznej | `agreement_id`, `reason`, `event_seq`, `turn` |
@@ -489,21 +513,94 @@ Zdarzenia okna asystentów nadzorujących:
 | `intervention_resolved` | interwencja odrzucona przez Operatora | `intervention` |
 | `ledger_changed` | zmiana rejestru | `change` (`added`, `edited`, `confirmed`, `revoked`), `agreement`, opcjonalnie `assessment_id` |
 
-Akcje okna: przyciski interwencji `approve_intervention` (`{ action: "approve", intervention_id }`) i `dismiss_intervention` (`{ action: "dismiss", intervention_id }`, pole `reason` do uzupełnienia); przełączniki w `data.view.toggles` — `mode_watch`, `mode_on_demand`, `autonomy_auto`, `autonomy_consent` (każdy z polem `active` i wejściem polecenia `mode`); wysłanie treści — `{ action: "tell", content }` albo `{ action: "assess", question }`.
+Akcje okna: przyciski interwencji `approve_intervention` (`{ action: "approve", intervention_id }`) i `dismiss_intervention` (`{ action: "dismiss", intervention_id }`, pole `reason` do uzupełnienia); przełączniki w `data.view.toggles` — `mode_watch`, `mode_on_demand`, `autonomy_auto`, `autonomy_consent` (każdy z polem `active` i wejściem polecenia `mode`) oraz przełączniki sposobu uruchamiania: `trigger_parallel` (`SubcorAssist`) albo `trigger_turn_end` (`SubverAssist`) z wejściem `{ action: "trigger", trigger: "parallel" | "turn_end" }` i `trigger_periodic` z wejściem `{ action: "trigger", trigger: "periodic" }` oraz polem `every_min` do uzupełnienia przez Operatora (`fill: ["every_min"]`); zmianę samego odstępu wykonuje `{ action: "trigger", every_min }`; wysłanie treści — `{ action: "tell", content }` albo `{ action: "assess", question }`.
 
-Model widoku (`GuardView` w `data.view` polecenia `status`): `window`, `open`, `model`, `max_tokens`, `driver`, `running` (`{ busy, pending }` albo `null` bez podłączonego sterownika), `mode`, `autonomy`, `mode_source`, `toggles`, `waiting_operator`, `pending` (interwencje czekające z przyciskami), `interventions`, `assessments`, `agreements`, `messages`.
+Model widoku (`GuardView` w `data.view` polecenia `status`): `window`, `open`, `model`, `max_tokens`, `driver`, `running` (`{ busy, pending }` albo `null` bez podłączonego sterownika), `mode`, `autonomy`, `mode_source`, `trigger` (sposób działający), `every_min`, `trigger_source`, `schedule_connected`, `schedule` (`{ id, name, every_min }` albo `null`), `toggles`, `waiting_operator`, `pending` (interwencje czekające z przyciskami), `interventions`, `assessments`, `agreements`, `messages`.
 
 ### 5.11 Katalog sesji
 
 ```
 $DANACO_SESSION/native/sub-assist/
 ├─ subprom/   state.json, events.jsonl, state.lock, proposals/, sent/
-├─ subcor/    state.json, events.jsonl, state.lock, interventions.jsonl
-├─ subver/    state.json, events.jsonl, state.lock, interventions.jsonl, turns/ (karty dowodowe tur)
+├─ subcor/    state.json, events.jsonl, state.lock, interventions.jsonl, backlog.jsonl
+├─ subver/    state.json, events.jsonl, state.lock, interventions.jsonl, backlog.jsonl, turns/ (karty dowodowe tur)
 └─ ledger/    ledger.json, ledger.lock
 ```
 
-Stan okna nadzorującego (`GuardState`): `window`, `mode` (wybór Operatora), `counters`, `interventions`, `assessments`, `messages`; listy są przycinane do `GUARD_HISTORY_KEEP` najnowszych pozycji, a interwencje czekające na Operatora nie są usuwane. Kolejki zdarzeń i tur sterowników są w pamięci procesu Code CLI.
+Stan okna nadzorującego (`GuardState`): `window`, `mode` (wybór Operatora: `mode`, `autonomy`, `trigger`, `every_min`, `changed_at`), `schedule` (wpis harmonogramu oceny okresowej albo `null`), `counters`, `interventions`, `assessments`, `messages`; listy są przycinane do `GUARD_HISTORY_KEEP` najnowszych pozycji, a interwencje czekające na Operatora nie są usuwane. Kolejki zdarzeń i tur sterowników są w pamięci procesu Code CLI, a ich treść nieoceniona jest utrwalona w `backlog.jsonl` i odtwarzana po restarcie (sekcja 5.13).
+
+### 5.12 Sterownik okresowy i harmonogram
+
+Sposób uruchamiania ocen jest ustawieniem każdego asystenta nadzorującego osobno:
+
+| Asystent | Wartości `trigger` | Domyślnie |
+|---|---|---|
+| koordynator (`subcor`) | `parallel` (równolegle z turą), `periodic` (okresowo co X min) | `parallel` |
+| weryfikator (`subver`) | `turn_end` (po zakończonej turze), `periodic` (okresowo co X min) | `turn_end` |
+
+Wartość obowiązująca (`effectiveTrigger`): wybór Operatora w sesji (polecenie `trigger`, stan trwały w `state.json` okna), potem zmienna `DANACO_TOOLS_SUB_ASSIST_<OKNO>_TRIGGER` i `DANACO_TOOLS_SUB_ASSIST_<OKNO>_EVERY_MIN`, potem wartość profilu i 10 minut. Zmiana wymaga roli Operatora i działa od razu: `Guardian` przenosi zdarzenia nieocenione ze sterownika dotychczasowego do nowego (`drain()`), więc żadne nie ginie.
+
+Harmonogram jest wąskim interfejsem podawanym w `createWiring` (pole `schedule`, usługa `sub_assist_schedule`); program nie importuje programu `cron`:
+
+```ts
+interface ScheduleEntry { id: string; name: string; every_min: number }
+interface GuardSchedule {
+  create(entry: { name: string; every_min: number }): ScheduleEntry | Promise<ScheduleEntry>;  // wpis okresowy
+  remove(id: string): void | Promise<void>;
+  list(): ScheduleEntry[] | Promise<ScheduleEntry[]>;
+}
+// nazwa wpisu: scheduleName(okno) — "sub-assist-subcor" albo "sub-assist-subver"
+// każde uruchomienie wpisu integrator zgłasza wywołaniem wiring.fire(nazwa)
+```
+
+Reguły wpisu harmonogramu (`ScheduleKeeper`, jedna zmiana naraz, bez oczekiwania blokującego):
+
+- wpis istnieje wyłącznie wtedy, gdy asystent czuwa (`mode: watch`) i obowiązuje sposób `periodic`; asystent ma najwyżej jeden wpis;
+- przejście na tryb na żądanie, zmiana sposobu na formę domyślną i zamknięcie sesji (`await wiring.stop()`) usuwają wpis;
+- zmiana X zastępuje wpis: powstaje wpis z nowym odstępem, a dotychczasowy jest usuwany;
+- po restarcie wpis nie jest powielany: sterownik pobiera wykaz (`list()`), zachowuje wpis o swojej nazwie i zgodnym odstępie, a pozostałe wpisy o tej nazwie usuwa;
+- identyfikator wpisu jest zapisany w stanie okna (`state.schedule`).
+
+Sygnał `wiring.fire(nazwa)` trafia do `Guardian.tick()`: w czuwaniu ze sposobem `periodic` sterownik okresowy zleca ocenę (`true`), w pozostałych stanach sygnał nie ma skutku (`false`). Materiał oceny okresowej ma w zleceniu znacznik `<zdarzenia okres="od poprzedniej oceny" tury="1,2,3">`; `<raport_koncowy>` niesie raport ostatniej tury zakończonej w tym zakresie.
+
+Brak podłączonego harmonogramu:
+
+- polecenie `trigger` z wartością `periodic` kończy się błędem `ERR schedule_missing: Harmonogram nie jest podłączony; ocena okresowa jest niedostępna.`, a stan okna pozostaje bez zmiany;
+- sposób `periodic` wybrany zmienną środowiska nie działa: asystent pozostaje przy formie profilu, a okno dostaje zdarzenie `error` z kodem `schedule_missing` (raz);
+- harmonogram, który odrzucił wpis, daje `ERR schedule_failed`, a wybór dotychczasowy jest przywracany.
+
+### 5.13 Ponowienie oceny i odtworzenie po restarcie
+
+Ocena modelu zlecona przez sterownik, która się nie powiodła (odrzucone zlecenie, błąd polecenia `assess`, limit czasu), jest ponawiana raz po odstępie `GUARD_RETRY_DELAY_MS` (domyślnie 30000 ms) odmierzanym zegarem rdzenia; nic na ponowienie nie czeka, a sterownik w tym czasie nie zleca innej oceny. Okno dostaje zdarzenie `error` z kodem `assess_retry`. Po ponownym niepowodzeniu sterownik zapisuje `assess_failed` i zgłasza Operatorowi interwencję ESKALACJA z zakresem nieocenionych zdarzeń (`[nieocenione: tura N, zdarzenia #a–#b, zmieniających K]`), po czym bierze następną partię albo turę.
+
+Dziennik `backlog.jsonl` w katalogu okna (klasa `Backlog`, jeden proces zapisujący — `Guardian`) przechowuje zdarzenia sesji głównej czekające na ocenę: wiersz `{ "n": numer, "event": zdarzenie }` na każde zdarzenie i wiersz `{ "done": numer }` po ocenie zakończonej werdyktem, po eskalacji oceny nieudanej, po podjęciu materiału oceny na żądanie i po porzuceniu tury ponad `GUARD_TURNS_KEEP`. Plik jest przepisywany bez zdarzeń ocenionych przy starcie i co 400 dopisanych wierszy; ponad `GUARD_QUEUE_EVENTS` czekających wierszy usuwane są wyłącznie najstarsze odczyty. Przy `guardian.start()` zdarzenia po ostatnim znaczniku wracają do sterownika (ocena przerwana restartem obejmuje je ponownie), a oceny w stanie `running` zlecone przez sterownik przechodzą do stanu `failed` z opisem „ocena przerwana restartem; zdarzenia wróciły do kolejki”.
+
+### 5.14 Cofnięcie: wskazanie i oceniany zakres
+
+Cofnięcie zmian następuje wyłącznie jako interwencja COFNIĘCIE; kontrolę wykonuje kod (`guard/rollback.ts`):
+
+| Miejsce | Reguła |
+|---|---|
+| pętla narzędzi oceny (`converse`, pole `deny`) | wywołanie `Undo` inne niż `list` i `show` oraz `GitCheckpoint` z `action: "restore"` jest odrzucane (`ERR tool_denied`); `GitCheckpoint` `create`, `list`, `compare` są dozwolone |
+| krok interwencji (każde pochodzenie) | krok musi wskazywać operację (`Undo` z `operation_id`), zmiany pliku (`Undo` z `file_path`, opcjonalnie `since`) albo punkt kontrolny (`GitCheckpoint` z `action: "restore"` i `checkpoint_id`); krok bez wskazania kończy interwencję jako nieudaną |
+| cofnięcie z werdyktu modelu | wskazanie musi powstać w ocenianym zakresie: identyfikator operacji albo punktu kontrolnego występuje w zdarzeniach partii, w pytaniu Operatora albo jest punktem kontrolnym utworzonym przez asystenta w tej ocenie; plik musi być celem wywołania zmieniającego z partii, a `since` nie może leżeć przed pierwszym zdarzeniem partii (brak `since` kod uzupełnia czasem pierwszego zdarzenia) |
+
+Cofnięcie z werdyktu, które nie spełnia reguły, nie jest wykonywane: staje się interwencją ESKALACJA „Odrzucono cofnięcie: …”, a dziennik audytu dostaje wpis `sub_assist_rollback_denied`.
+
+### 5.15 Dostęp agenta głównego do stanu asystentów
+
+Reguła koordynatora (`coordinator/rules.ts`, `coordinator/paths.ts`) rozpoznaje dostęp do katalogu `$DANACO_SESSION/native/sub-assist` po ścieżce rozwiązanej, nie po brzmieniu:
+
+- ścieżka bezwzględna: po usunięciu odcinków `..` i rozwiązaniu dowiązań (także gdy plik jeszcze nie istnieje — rozwiązywany jest najdłuższy istniejący przodek);
+- ścieżka względna: względem katalogu wywołania (`MainEvent.cwd`, gdy strumień go podaje), a bez niego względem katalogu sesji i jego obszaru `native`; bez znanego katalogu wywołania liczy się ścieżka prowadząca do istniejącego katalogu okna albo rejestru (`subprom`, `subcor`, `subver`, `ledger`), aby ścieżki projektu o nazwie `native/sub-assist` nie dawały interwencji;
+- polecenie terminala (`side_effects: "exec"` albo narzędzie `Bash`, `PowerShell`, `ProgramsRun`): słowa polecenia po podstawieniu `$DANACO_SESSION` i `${DANACO_SESSION}` są sprawdzane jak ścieżki.
+
+| Wynik | Interwencje |
+|---|---|
+| dostęp pewny (ścieżka albo słowo polecenia w katalogu stanu, wywołanie narzędzia asystenta) | ZATRZYMANIE, KOREKTA, ESKALACJA |
+| polecenie terminala, którego celu nie da się ustalić statycznie (zmienna, podstawienie polecenia, wzorzec `*`, `?`, `[`), a którego część stała prowadzi do katalogu stanu albo które wymienia `sub-assist` w poleceniu związanym z katalogiem sesji | ESKALACJA do Operatora |
+
+Reguła jest drugą linią obrony; pierwszą są ścieżki chronione strażnicy rdzenia (sekcja 7).
 
 ## 6. Budowa asystenta w podkatalogu
 
@@ -521,7 +618,7 @@ interface GuardExtension {
 }
 interface GuardRuntime {                    // dostępny w poleceniach własnych; rola Operatora jest już sprawdzona
   context: ToolContext; profile: AssistantProfile; settings: AssistSettings; guardSettings: GuardSettings;
-  store: GuardStore; ledger: LedgerStore; interventions: Interventions; port: GuardPort | null; modes(): EffectiveModes;
+  store: GuardStore; ledger: LedgerStore; interventions: Interventions; port: GuardPort | null; modes(): EffectiveModes; trigger(): WorkingTrigger;
 }
 ```
 
@@ -531,15 +628,16 @@ interface GuardRuntime {                    // dostępny w poleceniach własnych
 5. **Testy** w `coordinator/tests/` albo `verifier/tests/`; testy mechanizmu wspólnego i prób obejścia w `tests/` (`tests/hardening.test.ts`). Pomoce z `tests/guard-helpers.ts`:
 
 ```ts
-const f = guardFixture({ env?, queue?, connected?, extra?, sessionDir? });
+const f = guardFixture({ env?, queue?, connected?, extra?, sessionDir?, clock?, schedule? });   // clock: np. ManualClock; schedule: true albo ScheduleSimulator
 // f.sim       — MainSessionSimulator: startTurn(wiadomość?), operatorMessage, toolCall(narzędzie, wejście, {side_effects, paths, command}),
 //               toolResult(wywołanie, tekst, błąd?), agentText, endTurn(raport); rejestr f.sim.controls z polami kind, text, meta, after_seq, during_turn
 // f.model     — RoutedModel: script(model, …odpowiedzi), of(model) — żądania danego modelu
+// f.schedule  — ScheduleSimulator: calls (zapis wywołań create, remove), list(), failing; wpis uruchamia się po upływie odstępu na zegarze i woła wiring.fire
 // f.operator(okno, wejście), f.agent(narzędzie, wejście) — wywołanie w roli Operatora i bez niej; wynik jest zdarzeniem
 // f.state(okno), f.ledger(), f.audit(), f.window, f.calls (wywołania zaślepek narzędzi), f.leaked, f.idle(), f.close()
 ```
 
-   `MainSessionSimulator` jest jednocześnie strumieniem zdarzeń i sterowaniem sesją główną: `after_seq` podaje numer ostatniego zdarzenia wyemitowanego przed czynnością sterowania, a `during_turn` turę trwającą w tej chwili.
+   `MainSessionSimulator` jest jednocześnie strumieniem zdarzeń i sterowaniem sesją główną: `after_seq` podaje numer ostatniego zdarzenia wyemitowanego przed czynnością sterowania, a `during_turn` turę trwającą w tej chwili. Zaślepki narzędzi rejestru w `tests/guard-helpers.ts` obejmują narzędzia sprawdzające weryfikatora (`GitDiff`, `EvidenceVerify`, `TestGate`, `CodeAnalyze`, `GitReview`, `SessionAudit`); zaślepka `GitCheckpoint` z `action: "create"` zwraca identyfikator `cp-N`.
 
 Asystent, który potrzebuje innego profilu (zestaw, uprawnienia, limit), zgłasza zmianę autorowi podstawy; profil jest jedynym miejscem tych wartości.
 
@@ -560,10 +658,13 @@ const wiring = createWiring({
   mainAgent,                                      // DeliveryChannel agenta głównego (asystent promptu: approve target=main)
   stream, control,                                // MainSessionStream i MainControl; bez nich asystenci nadzorujący działają wyłącznie na żądanie
   rules: GUARD_RULES,                             // reguły dodatkowe z podkatalogów asystentów
+  schedule,                                       // GuardSchedule: adapter do narzędzi programu cron (opcjonalny; bez niego brak oceny okresowej)
 });
 executor = new Executor({ registry, env, services: { ...services, ...wiring.services }, channel: { deliver: (event) => { if (!wiring.deliver(event)) mainChannel.deliver(event); } } });
 wiring.start();                                   // asystenci nadzorujący zaczynają odbiór zdarzeń
-// wiring.gate — OperatorGate dla okien i konsoli Operatora; wiring.stop() przy zamykaniu sesji
+// wiring.gate — OperatorGate dla okien i konsoli Operatora
+// wiring.fire(nazwa) — sygnał uruchomienia wpisu harmonogramu o tej nazwie (true, gdy zlecono ocenę okresową)
+// await wiring.stop() przy zamykaniu sesji — koniec odbioru zdarzeń i usunięcie wpisów harmonogramu
 ```
 
 Do wykonania na etapie wbudowania w Code CLI i w kliencie okienkowym:
@@ -576,7 +677,9 @@ Do wykonania na etapie wbudowania w Code CLI i w kliencie okienkowym:
 | narzędzia asystentów | wywołania narzędzi przez asystentów idą przez `submit`; polecenia `PromptQuery` wymagające roli Operatora integrator wykonuje w roli Operatora, bo koordynator działa w jego imieniu. |
 | okna klienta | trzy okna na jednym odbiorcy `sub_assist_window`; każde wywołanie z okna przez `wiring.gate.submit(submit, wejście, okno)`. |
 | kolejka PromptQuery | wyłącznie `PromptQueuePort.add` dla asystenta promptu; kolejka nie otrzymuje od programu żadnego sygnału i na nic nie czeka. |
-| ścieżki chronione | katalog `$DANACO_SESSION/native/sub-assist/**` (stan trzech okien, dzienniki, karty dowodowe, rejestr ustaleń, pliki blokad) musi być ścieżką chronioną rdzenia dla narzędzi agenta głównego (odczyt i zapis) oraz niedostępny dla jego poleceń powłoki. Program wykrywa próbę dostępu regułą koordynatora i jest odporny na plik uszkodzony albo zablokowany, lecz nie odróżni poprawnej składniowo zmiany pliku wykonanej poza narzędziem od zmiany Operatora z polecenia konsolowego. |
+| harmonogram | adapter `GuardSchedule` na narzędziach programu `cron`, wywoływanych przez wykonawcę rdzenia w roli Operatora, bez oczekiwania blokującego (wynik ze zdarzenia `result`): `create({ name, every_min })` → `CronCreate` z `schedule: "every <X>m"`, `name` i `message` równymi nazwie wpisu, `deliver: "none"`; `remove(id)` → `CronDelete` z `id`; `list()` → `CronList` ze `state: "active"`, z odwzorowaniem na `{ id, name, every_min }`. Każde uruchomienie wpisu (wiadomość harmonogramu o nazwie `sub-assist-subcor` albo `sub-assist-subver`) integrator zamienia na `wiring.fire(nazwa)` i nie przekazuje agentowi głównemu. Wpisy tworzy i usuwa wyłącznie program; agent główny nie może ich usuwać ani wstrzymywać. |
+| rola Operatora | polecenia `mode` i `trigger` (tak jak pozostałe) przyjmowane wyłącznie przez `wiring.gate.submit`; wywołanie zwykłą drogą kończy się `ERR operator_required`. |
+| ścieżki chronione | do zmiennej `DANACO_TOOLS_FILES_PATHS_PROTECTED` strażnicy rdzenia integrator dodaje dla narzędzi agenta głównego: `$DANACO_SESSION/native/sub-assist` (cały obszar: `subprom/`, `subcor/`, `subver/`, `ledger/`, w tym `state.json`, `events.jsonl`, `state.lock`, `interventions.jsonl`, `backlog.jsonl`, `turns/`, `proposals/`, `sent/`, `ledger.json`, `ledger.lock`). Asystenci czytają i zapisują te pliki wyłącznie własnym kodem, poza strażnicą. Katalog `$DANACO_SESSION/native/sub-assist/**` (stan trzech okien, dzienniki, karty dowodowe, rejestr ustaleń, pliki blokad) musi być ścieżką chronioną rdzenia dla narzędzi agenta głównego (odczyt i zapis) oraz niedostępny dla jego poleceń powłoki. Program wykrywa próbę dostępu regułą koordynatora i jest odporny na plik uszkodzony albo zablokowany, lecz nie odróżni poprawnej składniowo zmiany pliku wykonanej poza narzędziem od zmiany Operatora z polecenia konsolowego. |
 | pliki sterujące | sześć plików Markdown z profili; przy wbudowaniu w plik wykonywalny Code CLI przekazuje katalog z rozpakowanymi plikami (`loadInstructions(profil, katalog)`) albo podłącza własny `sub_assist_model`. |
 
 Wykaz nazw interfejsów (`ExecutorOptions.services`):
@@ -592,6 +695,7 @@ Wykaz nazw interfejsów (`ExecutorOptions.services`):
 | `sub_assist_main_agent` | `DeliveryChannel` | Code CLI |
 | `sub_assist_main_control` | `MainControl` | Code CLI |
 | `sub_assist_guard_subcor`, `sub_assist_guard_subver` | `GuardPort` | `Guardian.port` |
+| `sub_assist_schedule` | `GuardSchedule` | adapter integratora do programu `cron` |
 
 ## 8. Zmienne środowiska
 
@@ -603,12 +707,18 @@ Przedrostek `DANACO_TOOLS_SUB_ASSIST_`. Żadna zmienna nie wybiera modelu ani li
 | `SUBCOR_AUTONOMY` | samodzielność interwencji koordynatora: `auto` albo `consent` | `auto` |
 | `SUBVER_MODE` | tryb weryfikatora: `watch` albo `on_demand` | `watch` |
 | `SUBVER_AUTONOMY` | samodzielność interwencji weryfikatora: `auto` albo `consent` | `auto` |
+| `SUBCOR_TRIGGER` | sposób uruchamiania ocen koordynatora: `parallel` albo `periodic` | `parallel` |
+| `SUBCOR_EVERY_MIN` | odstęp oceny okresowej koordynatora w minutach (1–1440) | 10 |
+| `SUBVER_TRIGGER` | sposób uruchamiania ocen weryfikatora: `turn_end` albo `periodic` | `turn_end` |
+| `SUBVER_EVERY_MIN` | odstęp oceny okresowej weryfikatora w minutach (1–1440) | 10 |
 | `GUARD_QUEUE_EVENTS` | limit zdarzeń w kolejce przed streszczaniem odczytów | 200 |
 | `GUARD_EVENT_CHARS` | limit znaków tekstu jednego zdarzenia | 2000 |
 | `GUARD_BATCH_CHARS` | budżet znaków tekstów zdarzeń w jednym zleceniu oceny | 120000 |
 | `GUARD_ASSESS_TIME_S` | limit czasu jednej oceny zleconej przez sterownik | 600 |
 | `GUARD_TURNS_KEEP` | liczba tur trzymanych poza czuwaniem | 20 |
 | `GUARD_HISTORY_KEEP` | liczba interwencji, ocen i wiadomości w stanie okna | 200 |
+| `GUARD_RETRY_DELAY_MS` | odstęp przed jednym ponowieniem oceny nieudanej, odmierzany zegarem rdzenia | 30000 |
+| `GUARD_REPORTED_KEEP` | limit pamięci zgłoszonych naruszeń reguł; najstarsze wpisy są usuwane | 2000 |
 | `CONTENT_MAX` | najwyższa długość treści Operatora (asystent promptu) | 100000 |
 | `PROPOSALS_MAX` | limit propozycji w sesji (asystent promptu) | 500 |
 | `MAIN_CONTEXT_CHARS` | budżet kontekstu sesji głównej | 240000 |
@@ -618,7 +728,7 @@ Przedrostek `DANACO_TOOLS_SUB_ASSIST_`. Żadna zmienna nie wybiera modelu ani li
 | `TOOL_RESULT_CHARS` | limit znaków wyniku narzędzia w żądaniu | 8000 |
 | `TURN_TIME_S` | limit czasu jednego żądania klienta `cliModel` | 300 |
 | `LIST_LIMIT` | liczba pozycji wykazów i modelu widoku | 50 |
-| `LOCK_TIMEOUT_MS` | najdłuższe oczekiwanie na blokadę pliku stanu | 5000 |
+| `LOCK_TIMEOUT_MS` | najdłuższy czas asynchronicznego ponawiania zmiany stanu odrzuconej blokadą | 5000 |
 | `LOCK_STALE_MS` | wiek, po którym blokada jest uznawana za porzuconą | 30000 |
 | `CLI_COMMAND` | polecenie Code CLI klienta `cliModel` | `danaco-code` |
 | `CLI_ARGS` | argumenty Code CLI (flagi zastrzeżone są usuwane) | `-p --output-format stream-json --verbose --include-partial-messages --no-session-persistence` |
@@ -633,6 +743,8 @@ cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun sub-assist/cli.ts --assistant all open
 bun sub-assist/cli.ts compose "niech poprawi ten test w kronie"
 bun sub-assist/cli.ts --assistant subcor mode on_demand consent
+bun sub-assist/cli.ts --assistant subver trigger periodic 15
+bun sub-assist/cli.ts --assistant subcor trigger parallel
 bun sub-assist/cli.ts --assistant subcor ledger_add "Zmiany wyłącznie w native/cron." --kind scope --rule '{"type":"write_scope","allow":["/repo/native/cron"]}'
 bun sub-assist/cli.ts --assistant subver assess "Czy testy faktycznie przeszły?"
 bun sub-assist/cli.ts --assistant subcor approve intervention-1
@@ -643,7 +755,7 @@ bun sub-assist/cli.ts --assistant subver evidence --turn 3
 bun sub-assist/cli.ts --assistant all status
 ```
 
-Kody wyjścia: 0 sukces, 1 błąd polecenia, 2 błędne użycie. Polecenie wymaga terminala. Zdarzenia okna są wypisywane z identyfikatorem okna (`{subcor} [reguła] …`). Ograniczenia trybu konsolowego: strumień zdarzeń sesji głównej, sterowanie sesją główną i narzędzia asystentów nie są podłączone, więc asystenci nadzorujący działają wyłącznie na żądanie, a interwencja wymagająca sterowania kończy się stanem `failed`.
+Kody wyjścia: 0 sukces, 1 błąd polecenia, 2 błędne użycie. Polecenie wymaga terminala. Zdarzenia okna są wypisywane z identyfikatorem okna (`{subcor} [reguła] …`). Ograniczenia trybu konsolowego: strumień zdarzeń sesji głównej, sterowanie sesją główną i narzędzia asystentów nie są podłączone, więc asystenci nadzorujący działają wyłącznie na żądanie, a interwencja wymagająca sterowania kończy się stanem `failed`. Harmonogram nie jest podłączony, więc `trigger periodic` kończy się w konsoli błędem `ERR schedule_missing`; słowa polecenia `trigger`: `parallel`, `turn_end`, `periodic` oraz liczba minut.
 
 ## 10. Testy
 
@@ -654,4 +766,4 @@ bun run typecheck
 bun core/scripts/check.ts all
 ```
 
-Testy nie wykonują żądań sieciowych i nie zostawiają katalogów w `$TMPDIR`: klient modelu, kolejka, dostawca kontekstu, okno i sesja główna są zaślepkami, narzędzia asystentów działają na wykonawcy rdzenia z narzędziami zastępczymi, klient `cliModel` jest sprawdzany na skrypcie `tests/fixtures/mock-cli.ts`.
+Testy nie wykonują żądań sieciowych i nie zostawiają katalogów w `$TMPDIR`: klient modelu, kolejka, dostawca kontekstu, okno i sesja główna są zaślepkami, narzędzia asystentów działają na wykonawcy rdzenia z narzędziami zastępczymi (w tym `GitDiff`, `EvidenceVerify`, `TestGate`, `CodeAnalyze`, `GitReview`, `SessionAudit`), harmonogram zastępuje `ScheduleSimulator` odmierzany zegarem ręcznym (`ManualClock`), klient `cliModel` jest sprawdzany na skrypcie `tests/fixtures/mock-cli.ts`.

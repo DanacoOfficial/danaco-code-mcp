@@ -38,6 +38,7 @@ const USAGE = [
   "",
   "Koordynator i weryfikator (subcor, subver):",
   "  mode WARTOŚĆ...           przełączniki: watch | on_demand (tryb), auto | consent (samodzielność interwencji)",
+  "  trigger WARTOŚĆ...        sposób uruchamiania ocen: parallel (subcor) | turn_end (subver) | periodic, liczba minut (odstęp oceny okresowej)",
   "  assess [PYTANIE]          ocena na żądanie Operatora, opcjonalnie z pytaniem",
   "  tell TREŚĆ                wiadomość Operatora natychmiast do agenta głównego; --stop zatrzymuje turę",
   "  approve | dismiss ID      decyzja o interwencji oczekującej (--reason POWÓD)",
@@ -58,7 +59,7 @@ const USAGE = [
 
 const COMMON: readonly string[] = ["status", "open", "close", "events"];
 const PROMPT_COMMANDS: readonly string[] = [...COMMON, "compose", "revise", "edit", "approve", "reject", "answer", "list", "show"];
-const GUARD_COMMANDS: readonly string[] = [...COMMON, "mode", "assess", "tell", "approve", "dismiss", "interventions", "ledger", "ledger_add", "ledger_edit", "ledger_confirm", "ledger_revoke"];
+const GUARD_COMMANDS: readonly string[] = [...COMMON, "mode", "trigger", "assess", "tell", "approve", "dismiss", "interventions", "ledger", "ledger_add", "ledger_edit", "ledger_confirm", "ledger_revoke"];
 /** Polecenia z argumentem tekstowym i nazwa parametru narzędzia, do którego trafia. */
 const PROMPT_TEXT: Record<string, string> = { compose: "content", revise: "remarks", edit: "content", approve: "target", reject: "reason", answer: "answer", list: "scope" };
 /** Polecenia własne asystentów nadzorujących, poza poleceniami wspólnymi. */
@@ -84,6 +85,7 @@ const FLAG_OPTIONS: Record<string, string> = { "--handoff": "handoff", "--stop":
 const NUMERIC: readonly string[] = ["position", "version", "after", "turn"];
 const LOCAL_OPTIONS: readonly string[] = ["assistant", "session", "context", "queue_command"];
 const MODE_WORDS: Record<string, [string, string]> = { watch: ["mode", "watch"], on_demand: ["mode", "on_demand"], auto: ["autonomy", "auto"], consent: ["autonomy", "consent"] };
+const TRIGGER_WORDS: readonly string[] = ["parallel", "turn_end", "periodic"];
 const CLI_LIMIT = 200_000;
 
 /** Wejście i wyjście polecenia; w testach podstawiane w pamięci. */
@@ -123,28 +125,39 @@ function assistantsOf(parsed: Parsed): AssistantId[] {
   return [found];
 }
 
+/** Słowo wiersza poleceń niebędące opcją z wartością: flaga, pomoc, polecenie albo argument. */
+function takeWord(parsed: Parsed, word: string): void {
+  const flag = FLAG_OPTIONS[word];
+  if (word === "--help" || word === "-h") parsed.help = true;
+  else if (flag !== undefined) parsed.flags.push(flag);
+  else if (word.startsWith("--")) throw new UsageError("Nieznana opcja " + word + ".");
+  else if (parsed.command === "") parsed.command = word;
+  else parsed.args.push(word);
+}
+
+function checkCommand(parsed: Parsed): void {
+  const first = parsed.assistants[0] ?? "subprom";
+  const commands = first === "subprom" ? PROMPT_COMMANDS : [...GUARD_COMMANDS, ...(ROLE_COMMANDS[first] ?? [])];
+  if (!commands.includes(parsed.command)) throw new UsageError(parsed.command === "" ? "Brak polecenia." : "Nieznane polecenie " + parsed.command + ".");
+}
+
 function parse(argv: readonly string[]): Parsed {
   const parsed: Parsed = { command: "", args: [], options: {}, flags: [], help: false, assistants: ["subprom"] };
   for (let index = 0; index < argv.length; index += 1) {
     const word = argv[index] ?? "";
     const option = VALUE_OPTIONS[word];
-    const flag = FLAG_OPTIONS[word];
-    if (word === "--help" || word === "-h") parsed.help = true;
-    else if (flag !== undefined) parsed.flags.push(flag);
-    else if (option !== undefined) {
-      const value = argv[index + 1];
-      if (value === undefined) throw new UsageError("Opcja " + word + " wymaga wartości.");
-      parsed.options[option] = value;
-      index += 1;
-    } else if (word.startsWith("--")) throw new UsageError("Nieznana opcja " + word + ".");
-    else if (parsed.command === "") parsed.command = word;
-    else parsed.args.push(word);
+    if (option === undefined) {
+      takeWord(parsed, word);
+      continue;
+    }
+    const value = argv[index + 1];
+    if (value === undefined) throw new UsageError("Opcja " + word + " wymaga wartości.");
+    parsed.options[option] = value;
+    index += 1;
   }
   if (parsed.help) return parsed;
   parsed.assistants = assistantsOf(parsed);
-  const first = parsed.assistants[0] ?? "subprom";
-  const commands = first === "subprom" ? PROMPT_COMMANDS : [...GUARD_COMMANDS, ...(ROLE_COMMANDS[first] ?? [])];
-  if (!commands.includes(parsed.command)) throw new UsageError(parsed.command === "" ? "Brak polecenia." : "Nieznane polecenie " + parsed.command + ".");
+  checkCommand(parsed);
   return parsed;
 }
 
@@ -168,12 +181,23 @@ function modeInput(parsed: Parsed, input: Record<string, unknown>): Record<strin
   return input;
 }
 
+/** Polecenie trigger: słowo sposobu uruchamiania oraz liczba minut odstępu oceny okresowej. */
+function triggerInput(parsed: Parsed, input: Record<string, unknown>): Record<string, unknown> {
+  for (const word of parsed.args) {
+    if (/^\d+$/.test(word)) input["every_min"] = Number(word);
+    else if (TRIGGER_WORDS.includes(word)) input["trigger"] = word;
+    else throw new UsageError("Polecenie trigger przyjmuje wartości: " + TRIGGER_WORDS.join(", ") + " oraz liczbę minut.");
+  }
+  return input;
+}
+
 /** Wejście narzędzia z argumentów wiersza poleceń. */
 async function toolInput(parsed: Parsed, io: CliIo, assistant: AssistantId): Promise<Record<string, unknown>> {
   const input: Record<string, unknown> = { action: parsed.command, max_chars: CLI_LIMIT };
   for (const [name, value] of Object.entries(parsed.options)) if (!LOCAL_OPTIONS.includes(name)) input[name] = optionValue(name, value);
   for (const flag of parsed.flags) input[flag] = true;
   if (assistant !== "subprom" && parsed.command === "mode") return modeInput(parsed, input);
+  if (assistant !== "subprom" && parsed.command === "trigger") return triggerInput(parsed, input);
   const parameter = (assistant === "subprom" ? PROMPT_TEXT : GUARD_TEXT)[parsed.command];
   const joined = parsed.args.join(" ");
   if (parameter === undefined && joined !== "") throw new UsageError("Polecenie " + parsed.command + " nie przyjmuje argumentu.");
@@ -214,6 +238,7 @@ const EVENT_LINES: Partial<Record<WindowEvent["type"], (data: Record<string, unk
   question: (data) => "[pytanie " + String(data["question_id"]) + "] " + String(data["text"]),
   error: (data) => "[błąd] " + String(data["message"]),
   mode_changed: (data) => "[tryb] " + String(data["mode"]) + ", " + String(data["autonomy"]),
+  trigger_changed: (data) => "[oceny] " + String(data["trigger"]) + (data["trigger"] === "periodic" ? " co " + String(data["every_min"]) + " min" : ""),
   rule_violation: (data) => "[reguła] " + String(data["agreement_id"]) + ": " + String(data["reason"]),
   ledger_changed: (data) => "[rejestr] " + String(data["change"]),
 };

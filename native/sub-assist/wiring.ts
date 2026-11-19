@@ -8,6 +8,9 @@ import type { MainEvent, MainSessionStream } from "./guard/events.ts";
 import { Guardian, sessionAudit } from "./guard/guardian.ts";
 import type { ExtraRules } from "./guard/guardian.ts";
 import type { MainControl } from "./guard/intervention.ts";
+import { emptyMemory } from "./guard/rules.ts";
+import { scheduleName } from "./guard/schedule.ts";
+import type { GuardSchedule } from "./guard/schedule.ts";
 import type { PromptQueuePort } from "./prompt/dispatch.ts";
 import { OperatorGate } from "./shared/access.ts";
 import type { Submit } from "./shared/access.ts";
@@ -38,6 +41,8 @@ interface WiringOptions {
   mainAgent?: DeliveryChannel;
   stream?: MainSessionStream;
   control?: MainControl;
+  /** Harmonogram native; bez niego brak oceny okresowej. */
+  schedule?: GuardSchedule;
   audit?(event: Record<string, unknown>): void;
   rules?: Partial<Record<GuardId, ExtraRules>>;
 }
@@ -53,13 +58,32 @@ interface Wiring {
   deliver(event: DeliveryEvent): boolean;
   /** Rozpoczyna samodzielną pracę asystentów nadzorujących na strumieniu zdarzeń sesji głównej. */
   start(): void;
-  stop(): void;
+  /** Kończy odbiór zdarzeń i usuwa wpisy harmonogramu. */
+  stop(): Promise<void>;
+  /** Sygnał uruchomienia wpisu harmonogramu; `true`, gdy zlecono ocenę. */
+  fire(name: string): boolean;
 }
 
 const GUARD_IDS: readonly GuardId[] = ["subcor", "subver"];
 
 function defined(entries: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== undefined));
+}
+
+const SEEN_KEEP = 64;
+
+/** Łączy reguły dodatkowe asystentów w jedną funkcję wykonywaną raz na zdarzenie: przez pierwszego czuwającego. */
+function sharedRules(rules: WiringOptions["rules"]): ExtraRules | undefined {
+  const all = GUARD_IDS.map((id) => rules?.[id]).filter((item): item is ExtraRules => item !== undefined);
+  if (all.length === 0) return undefined;
+  const seen: string[] = [];
+  return (event, agreements, scope) => {
+    const key = event.seq + ":" + event.kind + ":" + (event.call_id ?? "") + ":" + event.at;
+    if (seen.includes(key)) return [];
+    seen.push(key);
+    if (seen.length > SEEN_KEEP) seen.shift();
+    return all.flatMap((rule) => rule(event, agreements, scope));
+  };
 }
 
 /** Sterowniki asystentów nadzorujących; bez strumienia zdarzeń albo sterowania sesją główną nie powstają. */
@@ -69,8 +93,9 @@ function guardiansOf(options: WiringOptions, gate: OperatorGate, checks: Record<
   if (stream === undefined || control === undefined) return guardians;
   const clock = options.clock ?? systemClock;
   const audit = options.audit ?? sessionAudit(options.env, clock);
+  const rules = sharedRules(options.rules);
+  const memory = emptyMemory();
   for (const id of GUARD_IDS) {
-    const rules = options.rules?.[id];
     guardians[id] = new Guardian({
       profile: profileOf(id),
       env: options.env,
@@ -81,6 +106,8 @@ function guardiansOf(options: WiringOptions, gate: OperatorGate, checks: Record<
       audit,
       tools: checks[id].service,
       sink: options.window ?? null,
+      schedule: options.schedule ?? null,
+      memory,
       launch: (input) => gate.submit(options.submit, input, id),
       ...(rules === undefined ? {} : { rules }),
     });
@@ -102,6 +129,7 @@ function createWiring(options: WiringOptions): Wiring {
     [SERVICES.queue]: options.queue,
     [SERVICES.mainAgent]: options.mainAgent,
     [SERVICES.mainControl]: options.control,
+    [SERVICES.schedule]: options.schedule,
   });
   for (const id of ASSISTANT_IDS) services[toolsService(id)] = checks[id].service;
   const guardians = guardiansOf(options, gate, checks);
@@ -116,7 +144,8 @@ function createWiring(options: WiringOptions): Wiring {
     excluded: { subprom: checks.subprom.excluded, subcor: checks.subcor.excluded, subver: checks.subver.excluded },
     deliver: (event) => ASSISTANT_IDS.some((id) => checks[id].deliver(event)) || gate.owns(event.id),
     start: () => GUARD_IDS.forEach((id) => guardians[id]?.start()),
-    stop: () => GUARD_IDS.forEach((id) => guardians[id]?.stop()),
+    stop: () => Promise.all(GUARD_IDS.map((id) => guardians[id]?.stop())).then(() => undefined),
+    fire: (name) => GUARD_IDS.some((id) => scheduleName(id) === name && guardians[id]?.tick() === true),
   };
 }
 

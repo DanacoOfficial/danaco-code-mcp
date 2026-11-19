@@ -5,8 +5,8 @@
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { ToolError } from "../../core/index.ts";
 import type { Clock, SessionAccess } from "../../core/index.ts";
-import { withFileLock } from "../shared/lock.ts";
-import type { LockOptions } from "../shared/lock.ts";
+import { unblocked, withFileLock } from "../shared/lock.ts";
+import type { LockOptions, RetryOptions } from "../shared/lock.ts";
 import type { InterventionType } from "../shared/profile.ts";
 import { AREA } from "../shared/settings.ts";
 import type { RollbackStep } from "./store.ts";
@@ -151,7 +151,7 @@ class LedgerStore implements LedgerReader {
   readonly path: string;
   readonly #session: SessionAccess;
   readonly #clock: Clock;
-  readonly #lock: LockOptions;
+  readonly #lock: RetryOptions;
   readonly #lockPath: string;
   #cache: { stamp: string; state: LedgerState } | null = null;
 
@@ -161,7 +161,12 @@ class LedgerStore implements LedgerReader {
     mkdirSync(session.path(AREA, LEDGER_DIRECTORY), { recursive: true, mode: 0o700 });
     this.path = session.path(AREA, LEDGER_DIRECTORY, LEDGER_FILE);
     this.#lockPath = session.path(AREA, LEDGER_DIRECTORY, "ledger.lock");
-    this.#lock = { ...lock, now: () => clock.now() };
+    this.#lock = { ...lock, now: () => clock.now(), clock };
+  }
+
+  /** Zmiana rejestru z ponawianiem asynchronicznym, gdy blokadę trzyma inny proces. */
+  soon<T>(change: (ledger: LedgerStore) => T): Promise<T> {
+    return unblocked(this.#lock, () => change(this));
   }
 
   read(): LedgerState {

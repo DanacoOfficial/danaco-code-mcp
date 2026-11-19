@@ -11,6 +11,8 @@ interface Assignment {
   batch: Batch;
   report: string | null;
   partial: boolean;
+  /** Ocena okresowa: numery tur objętych materiałem od poprzedniej oceny. */
+  turns?: number[];
 }
 
 interface DriverOptions {
@@ -29,6 +31,7 @@ interface Driver {
   resume(): void;
   /** Materiał dla oceny na żądanie Operatora albo `null`, gdy nic nie czeka. */
   claim(): Assignment | null;
+  drain(): MainEvent[];
   readonly busy: boolean;
   readonly pending: number;
   settled(): Promise<void>;
@@ -138,19 +141,30 @@ class ParallelDriver implements Driver {
     return { turn: null, batch: this.#queue.take(), report: null, partial: false };
   }
 
+  drain(): MainEvent[] {
+    this.#changing = 0;
+    return this.#queue.take().events;
+  }
+
   settled(): Promise<void> {
     return this.#pump.settled();
   }
 }
 
+/** Opcje sterownika po turze: limit tur czekających poza czuwaniem i zgłoszenie tury porzuconej. */
+interface TurnOptions extends DriverOptions {
+  turnsKeep: number;
+  onDrop?(dropped: Assignment): void;
+}
+
 /** Sterownik po zakończonej turze: ocenia całe tury w kolejności ich zakończenia. */
 class TurnEndDriver implements Driver {
-  readonly #options: DriverOptions & { turnsKeep: number };
+  readonly #options: TurnOptions;
   readonly #pump: SerialPump;
   #current: EventQueue;
   #turns: Assignment[] = [];
 
-  constructor(options: DriverOptions & { turnsKeep: number }) {
+  constructor(options: TurnOptions) {
     this.#options = options;
     this.#current = new EventQueue(options.queueLimit);
     this.#pump = new SerialPump(options, () => this.#turns.shift() ?? null);
@@ -168,7 +182,7 @@ class TurnEndDriver implements Driver {
     this.#current.push(trimmed(event, this.#options.textLimit));
     if (event.kind !== "turn_end") return;
     this.#turns.push({ turn: event.turn, batch: this.#current.take(), report: event.text ?? "", partial: false });
-    if (!this.#options.active()) this.#turns = this.#turns.slice(-this.#options.turnsKeep);
+    if (!this.#options.active()) for (const dropped of this.#turns.splice(0, Math.max(0, this.#turns.length - this.#options.turnsKeep))) this.#options.onDrop?.(dropped);
     this.#pump.schedule();
   }
 
@@ -183,10 +197,80 @@ class TurnEndDriver implements Driver {
     return { turn: null, batch: this.#current.take(), report: null, partial: true };
   }
 
+  drain(): MainEvent[] {
+    const events = [...this.#turns.flatMap((item) => item.batch.events), ...this.#current.take().events];
+    this.#turns = [];
+    return events;
+  }
+
   settled(): Promise<void> {
     return this.#pump.settled();
   }
 }
 
-export { ParallelDriver, TurnEndDriver };
+/** Materiał oceny okresowej: wszystko od poprzedniej oceny, także z kilku tur. */
+function periodicAssignment(batch: Batch): Assignment {
+  const turns = [...new Set(batch.events.map((event) => event.turn))].sort((left, right) => left - right);
+  const last = batch.events.at(-1);
+  const ended = batch.events.findLast((event) => event.kind === "turn_end");
+  return { turn: null, batch, report: ended?.text ?? null, partial: last?.kind !== "turn_end", turns };
+}
+
+/** Sterownik okresowy: sygnał harmonogramu zleca ocenę wszystkiego, co zaszło od poprzedniej oceny. */
+class PeriodicDriver implements Driver {
+  readonly #options: DriverOptions;
+  readonly #queue: EventQueue;
+  readonly #pump: SerialPump;
+  #due = false;
+
+  constructor(options: DriverOptions) {
+    this.#options = options;
+    this.#queue = new EventQueue(options.queueLimit);
+    this.#pump = new SerialPump(options, () => this.#take());
+  }
+
+  get busy(): boolean {
+    return this.#pump.busy;
+  }
+
+  get pending(): number {
+    return this.#queue.size;
+  }
+
+  accept(event: MainEvent): void {
+    this.#queue.push(trimmed(event, this.#options.textLimit));
+  }
+
+  /** Sygnał harmonogramu; w trakcie oceny zostaje zapamiętany do jej zakończenia. */
+  tick(): void {
+    this.#due = true;
+    this.#pump.schedule();
+  }
+
+  resume(): void {
+    this.#pump.schedule();
+  }
+
+  #take(): Assignment | null {
+    if (!this.#due) return null;
+    this.#due = false;
+    return this.claim();
+  }
+
+  claim(): Assignment | null {
+    if (this.#queue.size === 0 && this.#queue.summarized === 0) return null;
+    return periodicAssignment(this.#queue.take());
+  }
+
+  drain(): MainEvent[] {
+    this.#due = false;
+    return this.#queue.take().events;
+  }
+
+  settled(): Promise<void> {
+    return this.#pump.settled();
+  }
+}
+
+export { ParallelDriver, TurnEndDriver, PeriodicDriver, periodicAssignment };
 export type { Assignment, DriverOptions, Driver };

@@ -53,8 +53,10 @@ function conflictPlans(assessment: Assessment, agreements: readonly Agreement[],
 
 /** Po werdykcie: zatrzymanie przy powtórzeniu naruszenia; pozycja sprzeczna z rejestrem czeka na Operatora. */
 async function afterVerdict(verdict: Verdict, assessment: Assessment, runtime: GuardRuntime): Promise<Intervention[]> {
-  const flag = (id: string): void => void runtime.ledger.flag("coordinator", id);
+  const flagged: Array<Promise<unknown>> = [];
+  const flag = (id: string): void => void flagged.push(runtime.ledger.soon((book) => book.flag("coordinator", id)));
   const plans = [...repeatPlans(verdict, assessment, runtime.store.read().interventions), ...conflictPlans(assessment, runtime.ledger.read().agreements, flag)];
+  await Promise.all(flagged);
   if (plans.length === 0) return [];
   const meta = { origin: "rule" as const, turn: assessment.turn, event_seq: assessment.last_seq, assessment_id: assessment.id, work_id: runtime.context.call.id };
   return runtime.interventions.submit(plans, meta, runtime.modes().autonomy, actuatorsOf(runtime));

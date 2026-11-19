@@ -30,9 +30,9 @@ interface Runtime {
 
 const PROFILE = profileOf("subprom");
 
-function stateEvent(runtime: Runtime, state: AssistState, proposal: Proposal): void {
+async function stateEvent(runtime: Runtime, state: AssistState, proposal: Proposal): Promise<void> {
   const actions = actionsOf(proposal, openQuestions(state, proposal.id));
-  runtime.store.event("proposal_state", runtime.context.call.id, proposal.id, { state: proposal.state, error: proposal.error, actions });
+  await runtime.store.eventAsync("proposal_state", runtime.context.call.id, proposal.id, { state: proposal.state, error: proposal.error, actions });
 }
 
 function runtimeOf(context: ToolContext): Runtime {
@@ -41,7 +41,7 @@ function runtimeOf(context: ToolContext): Runtime {
   const runtime: Runtime = { context, profile: PROFILE, store, settings: readAssistSettings(context.env) };
   const lost = store.recover();
   const state = lost.length === 0 ? null : store.read();
-  for (const id of lost) if (state !== null) stateEvent(runtime, state, findProposal(state, id));
+  for (const id of lost) if (state !== null) void stateEvent(runtime, state, findProposal(state, id)).catch(() => undefined);
   return runtime;
 }
 
@@ -68,11 +68,11 @@ function addQuestions(runtime: Runtime, state: AssistState, proposal: Proposal, 
 }
 
 /** Zapisuje odpowiedź asystenta: pytania mają pierwszeństwo przed propozycją. */
-function applyReply(runtime: Runtime, proposalId: string, text: string): AssistState {
+async function applyReply(runtime: Runtime, proposalId: string, text: string): Promise<AssistState> {
   const { store, context } = runtime;
   const parsed = parseReply(text);
   let asked: Question[] = [];
-  const state = store.update((current) => {
+  const state = await store.updateAsync((current) => {
     const proposal = findProposal(current, proposalId);
     current.messages.push({ role: "assistant", kind: "reply", proposal_id: proposalId, text, at: store.now() });
     if (parsed.questions.length > 0) asked = addQuestions(runtime, current, proposal, parsed);
@@ -82,30 +82,30 @@ function applyReply(runtime: Runtime, proposalId: string, text: string): AssistS
     proposal.updated_at = store.now();
     return current;
   });
-  if (parsed.remarks !== "") store.event("assistant_message", context.call.id, proposalId, { text: parsed.remarks });
+  if (parsed.remarks !== "") await store.eventAsync("assistant_message", context.call.id, proposalId, { text: parsed.remarks });
   const proposal = findProposal(state, proposalId);
   if (proposal.state === "drafting") throw new ModelFailure("format", "", runtime.profile);
-  for (const question of asked) store.event("question", context.call.id, proposalId, { question_id: question.id, text: question.text, options: question.options });
+  for (const question of asked) await store.eventAsync("question", context.call.id, proposalId, { question_id: question.id, text: question.text, options: question.options });
   const version = proposal.versions[proposal.versions.length - 1];
   if (asked.length === 0 && parsed.prompt !== null && version !== undefined)
-    store.event("proposal", context.call.id, proposalId, { version: version.number, author: version.author, content: version.content, confirmations: version.confirmations, path: version.path });
-  stateEvent(runtime, state, proposal);
+    await store.eventAsync("proposal", context.call.id, proposalId, { version: version.number, author: version.author, content: version.content, confirmations: version.confirmations, path: version.path });
+  await stateEvent(runtime, state, proposal);
   return state;
 }
 
 /** Zapisuje niepowodzenie tury; treść Operatora i dotychczasowe wersje pozostają w stanie. */
-function failTurn(runtime: Runtime, proposalId: string, error: unknown): ToolError {
+async function failTurn(runtime: Runtime, proposalId: string, error: unknown): Promise<ToolError> {
   const { store, context } = runtime;
   const failure = asFailure(error, context.signal.aborted, runtime.profile);
-  const state = store.update((current) => {
+  const state = await store.updateAsync((current) => {
     const proposal = findProposal(current, proposalId);
     proposal.state = "failed";
     proposal.error = failure.message;
     proposal.updated_at = store.now();
     return current;
   });
-  store.event("error", context.call.id, proposalId, { code: failure.kind, message: failure.message });
-  stateEvent(runtime, state, findProposal(state, proposalId));
+  await store.eventAsync("error", context.call.id, proposalId, { code: failure.kind, message: failure.message });
+  await stateEvent(runtime, state, findProposal(state, proposalId));
   context.audit({ event: "sub_assist_failed", assistant: runtime.profile.id, proposal: proposalId, kind: failure.kind });
   return new ToolError("assistant_" + failure.kind, failure.message, "Treść Operatora jest zachowana w " + proposalId + "; redakcję ponawia polecenie revise.");
 }
@@ -114,14 +114,14 @@ function failTurn(runtime: Runtime, proposalId: string, error: unknown): ToolErr
 async function runTurn(runtime: Runtime, proposalId: string, kind: TurnKind): Promise<AssistState> {
   const { store, context, settings, profile } = runtime;
   store.beginTurn(proposalId);
-  store.update((state) => void (findProposal(state, proposalId).host = process.pid));
-  store.event("assistant_started", context.call.id, proposalId, { turn: kind, model: profile.model, max_tokens: profile.maxTokens });
+  await store.updateAsync((state) => void (findProposal(state, proposalId).host = process.pid));
+  await store.eventAsync("assistant_started", context.call.id, proposalId, { turn: kind, model: profile.model, max_tokens: profile.maxTokens });
   context.emit("asystent redaguje " + proposalId);
   try {
     const messages = sideHistory(store.read(), proposalId, settings.sideChars);
-    return applyReply(runtime, proposalId, await converse(runtime, { subjectId: proposalId, messages, complete: hasBlocks }));
+    return await applyReply(runtime, proposalId, await converse(runtime, { subjectId: proposalId, messages, complete: hasBlocks }));
   } catch (error) {
-    throw failTurn(runtime, proposalId, error);
+    throw await failTurn(runtime, proposalId, error);
   } finally {
     store.endTurn(proposalId);
   }

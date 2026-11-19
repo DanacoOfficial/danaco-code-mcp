@@ -80,7 +80,7 @@ async function approveAndSend(runtime: Runtime, proposalId: string, target: Targ
     const placed = target === "queue" ? await toQueue(runtime, version.content, position) : null;
     if (placed === null) toMain(runtime, proposalId, version, path);
     const sent: Dispatch = { target, version: version.number, at: store.now(), queue_id: placed?.id ?? null, queue_number: placed?.number ?? null, path };
-    const state = store.update((current) => {
+    const state = await store.updateAsync((current) => {
       const proposal = findProposal(current, proposalId);
       proposal.state = "sent";
       proposal.dispatch = sent;
@@ -89,7 +89,7 @@ async function approveAndSend(runtime: Runtime, proposalId: string, target: Targ
       return current;
     });
     context.audit({ event: "sub_assist_dispatch", assistant: "subprom", proposal: proposalId, target, version: version.number, chars: version.content.length });
-    store.event("dispatch", context.call.id, proposalId, { target, version: version.number, queue_id: sent.queue_id, queue_number: sent.queue_number, path });
+    await store.eventAsync("dispatch", context.call.id, proposalId, { target, version: version.number, queue_id: sent.queue_id, queue_number: sent.queue_number, path });
     stateEvent(runtime, state, findProposal(state, proposalId));
     return state;
   } finally {

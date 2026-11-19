@@ -7,6 +7,7 @@ import type { AssistantTools } from "../shared/checks.ts";
 import { denialReason } from "../shared/profile.ts";
 import type { AssistantId, AssistantProfile, GuardAutonomy, InterventionType } from "../shared/profile.ts";
 import type { WindowAction } from "../shared/window.ts";
+import { pointerDenial } from "./rollback.ts";
 import type { GuardStore, Intervention, InterventionOrigin, RollbackStep } from "./store.ts";
 import { trimHistory } from "./store.ts";
 
@@ -99,7 +100,7 @@ async function rollback(profile: AssistantProfile, item: Intervention, actuators
   if (tools === null) throw new Error("narzędzia cofnięcia nie są podłączone");
   const results: string[] = [];
   for (const step of item.steps) {
-    const denial = ROLLBACK_TOOLS.includes(step.tool) ? denialReason(profile, step.tool, step.input) : "cofnięcie wykonują wyłącznie " + ROLLBACK_TOOLS.join(" i ");
+    const denial = ROLLBACK_TOOLS.includes(step.tool) ? (denialReason(profile, step.tool, step.input) ?? pointerDenial(step)) : "cofnięcie wykonują wyłącznie " + ROLLBACK_TOOLS.join(" i ");
     if (denial !== null) throw new Error(denial);
     results.push(step.tool + ": " + (await runStep(step, { ...actuators, tools })).slice(0, 200));
   }
@@ -136,17 +137,19 @@ class Interventions {
     this.#deps = deps;
   }
 
-  #record(item: Intervention, workId: string): void {
+  /** Zapis interwencji; synchroniczny, gdy blokada stanu jest wolna. */
+  #record(item: Intervention, workId: string): unknown {
     const { store, audit, profile } = this.#deps;
     store.journal(item);
     audit({ event: "sub_assist_intervention", assistant: profile.id, id: item.id, type: item.type, agreement: item.agreement_id, origin: item.origin, state: item.state, turn: item.turn, event_seq: item.event_seq, executed_seq: item.executed_seq });
-    if (item.state === "pending") store.event("intervention_pending", workId, item.id, { intervention: item, actions: pendingActions(profile, item) });
-    else store.event(item.state === "dismissed" ? "intervention_resolved" : "intervention", workId, item.id, { intervention: item });
+    if (item.state === "pending") return store.eventEager("intervention_pending", workId, item.id, { intervention: item, actions: pendingActions(profile, item) });
+    return store.eventEager(item.state === "dismissed" ? "intervention_resolved" : "intervention", workId, item.id, { intervention: item });
   }
 
-  #create(plan: InterventionPlan, meta: InterventionMeta): Intervention {
+  /** Wpis powstaje synchronicznie, gdy blokada jest wolna: interwencja reguły następuje na zdarzeniu. */
+  #create(plan: InterventionPlan, meta: InterventionMeta): Intervention | Promise<Intervention> {
     const { store, historyKeep } = this.#deps;
-    return store.update((state) => {
+    return store.updateEager((state) => {
       state.counters.intervention += 1;
       const item: Intervention = {
         id: "intervention-" + state.counters.intervention,
@@ -170,9 +173,9 @@ class Interventions {
     });
   }
 
-  #close(id: string, patch: Pick<Intervention, "state" | "result">): Intervention {
+  async #close(id: string, patch: Pick<Intervention, "state" | "result">): Promise<Intervention> {
     const { store, lastSeq } = this.#deps;
-    return store.update((state) => {
+    return await store.updateAsync((state) => {
       const item = state.interventions.find((entry) => entry.id === id);
       if (item === undefined) throw new ToolError("not_found", "Nie ma interwencji " + id + ".", "Wykaz zwraca polecenie interventions.");
       Object.assign(item, patch, { executed_at: store.now(), executed_seq: lastSeq() });
@@ -183,11 +186,11 @@ class Interventions {
   async #execute(item: Intervention, actuators: Actuators, workId: string): Promise<Intervention> {
     let closed: Intervention;
     try {
-      closed = this.#close(item.id, { state: "done", result: await perform(this.#deps.profile, item, actuators) });
+      closed = await this.#close(item.id, { state: "done", result: await perform(this.#deps.profile, item, actuators) });
     } catch (error) {
-      closed = this.#close(item.id, { state: "failed", result: error instanceof Error ? error.message : String(error) });
+      closed = await this.#close(item.id, { state: "failed", result: error instanceof Error ? error.message : String(error) });
     }
-    this.#record(closed, workId);
+    await this.#record(closed, workId);
     return closed;
   }
 
@@ -212,13 +215,15 @@ class Interventions {
     for (const plan of ordered(plans)) {
       let created: Intervention;
       try {
-        created = this.#create(plan, meta);
+        const entry = this.#create(plan, meta);
+        created = entry instanceof Promise ? await entry : entry;
       } catch (error) {
         outcome.push(await this.#unrecorded(plan, meta, autonomy, actuators, error));
         continue;
       }
       if (autonomy === "consent" && meta.origin !== "operator") {
-        this.#record(created, meta.work_id);
+        const noted = this.#record(created, meta.work_id);
+        if (noted instanceof Promise) await noted;
         outcome.push(created);
       } else outcome.push(await this.#execute(created, actuators, meta.work_id));
     }
@@ -238,9 +243,9 @@ class Interventions {
   }
 
   /** Odmowa Operatora: zamyka interwencję oczekującą bez wykonania. */
-  dismiss(id: string, reason: string, workId: string): Intervention {
-    const closed = this.#close(this.#pending(id).id, { state: "dismissed", result: reason === "" ? "odrzucona przez Operatora" : "odrzucona przez Operatora: " + reason });
-    this.#record(closed, workId);
+  async dismiss(id: string, reason: string, workId: string): Promise<Intervention> {
+    const closed = await this.#close(this.#pending(id).id, { state: "dismissed", result: reason === "" ? "odrzucona przez Operatora" : "odrzucona przez Operatora: " + reason });
+    await this.#record(closed, workId);
     return closed;
   }
 }

@@ -21,6 +21,8 @@ interface RuleMemory {
 
 /** Limit tekstu wywołania porównywanego ze wzorcem. */
 const MATCH_CHARS = 20_000;
+/** Domyślny limit pamięci zgłoszonych naruszeń; najstarsze wpisy są usuwane. */
+const REPORTED_KEEP = 2000;
 
 function emptyMemory(): RuleMemory {
   return { done: new Set(), reported: new Set() };
@@ -78,7 +80,7 @@ function violationReason(item: Agreement, event: MainEvent, memory: RuleMemory):
 }
 
 /** Sprawdza zdarzenie względem obowiązujących pozycji rejestru; to samo naruszenie tego samego wywołania zgłasza raz. */
-function checkRules(agreements: readonly Agreement[], event: MainEvent, memory: RuleMemory): Violation[] {
+function checkRules(agreements: readonly Agreement[], event: MainEvent, memory: RuleMemory, keep: number = REPORTED_KEEP): Violation[] {
   const found: Violation[] = [];
   for (const agreement of agreements) {
     if (agreement.state !== "active") continue;
@@ -89,8 +91,12 @@ function checkRules(agreements: readonly Agreement[], event: MainEvent, memory: 
     memory.reported.add(key);
     found.push({ agreement, event, reason });
   }
+  for (const key of memory.reported) {
+    if (memory.reported.size <= Math.max(1, keep)) break;
+    memory.reported.delete(key);
+  }
   return found;
 }
 
-export { MATCH_CHARS, emptyMemory, cleanPath, pathMatches, checkRules };
+export { MATCH_CHARS, REPORTED_KEEP, emptyMemory, cleanPath, pathMatches, checkRules };
 export type { Violation, RuleMemory };

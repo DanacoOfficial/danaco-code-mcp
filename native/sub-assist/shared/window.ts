@@ -5,8 +5,8 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { ToolError } from "../../core/index.ts";
 import type { Clock, SessionAccess, ToolContext } from "../../core/index.ts";
-import { withFileLock } from "./lock.ts";
-import type { LockOptions } from "./lock.ts";
+import { isBusy, unblocked, withFileLock } from "./lock.ts";
+import type { LockOptions, RetryOptions } from "./lock.ts";
 import type { AssistantId } from "./profile.ts";
 import { AREA, SERVICES, readAssistSettings } from "./settings.ts";
 
@@ -24,7 +24,7 @@ interface BaseState {
 
 type CommonEvent = "window_opened" | "window_closed" | "operator_message" | "assistant_started" | "assistant_chunk" | "assistant_message" | "tool_call" | "tool_result" | "error";
 type PromptEvent = "proposal" | "proposal_state" | "question" | "question_answered" | "dispatch";
-type GuardEvent = "mode_changed" | "assessment_started" | "assessment" | "rule_violation" | "intervention_pending" | "intervention" | "intervention_resolved" | "ledger_changed";
+type GuardEvent = "mode_changed" | "trigger_changed" | "assessment_started" | "assessment" | "rule_violation" | "intervention_pending" | "intervention" | "intervention_resolved" | "ledger_changed";
 type EventType = CommonEvent | PromptEvent | GuardEvent;
 
 /** Zdarzenie kontraktu okna bocznego; `seq` rośnie o jeden w obrębie okna i sesji. */
@@ -91,7 +91,9 @@ class WindowStore<State extends BaseState> {
   readonly eventsPath: string;
   readonly lockPath: string;
   readonly #options: StoreOptions<State>;
-  readonly #lock: LockOptions;
+  readonly #lock: RetryOptions;
+  #tail: Promise<unknown> = Promise.resolve();
+  #queued = 0;
   sink: WindowSink | null = null;
 
   constructor(options: StoreOptions<State>) {
@@ -101,7 +103,7 @@ class WindowStore<State extends BaseState> {
     this.statePath = options.session.path(AREA, options.window, STATE_FILE);
     this.eventsPath = options.session.path(AREA, options.window, EVENTS_FILE);
     this.lockPath = options.session.path(AREA, options.window, LOCK_FILE);
-    this.#lock = { ...options.lock, now: () => options.clock.now() };
+    this.#lock = { ...options.lock, now: () => options.clock.now(), clock: options.clock };
   }
 
   #relative(name: string): string {
@@ -122,6 +124,49 @@ class WindowStore<State extends BaseState> {
     } catch {
       throw new ToolError("state_corrupt", "Plik stanu asystenta jest uszkodzony: " + this.statePath + ".", "Przenieś plik w inne miejsce, aby rozpocząć od stanu pustego.");
     }
+  }
+
+  /** Czynność z ponawianiem po blokadzie; kolejność zgłoszeń tego magazynu jest zachowana. */
+  #soon<T>(action: () => T): Promise<T> {
+    if (this.#queued === 0) {
+      try {
+        return Promise.resolve(action());
+      } catch (error) {
+        if (!isBusy(error)) return Promise.reject(error);
+      }
+    }
+    this.#queued += 1;
+    const run = this.#tail.then(() => unblocked(this.#lock, action)).finally(() => (this.#queued -= 1));
+    this.#tail = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Zmiana od razu, gdy blokada jest wolna; w przeciwnym razie z ponawianiem asynchronicznym. */
+  updateEager<T>(change: (state: State) => T): T | Promise<T> {
+    try {
+      return this.update(change);
+    } catch (error) {
+      if (!isBusy(error)) throw error;
+      return this.updateAsync(change);
+    }
+  }
+
+  /** Zmiana stanu z ponawianiem asynchronicznym, gdy blokadę trzyma inny proces. */
+  updateAsync<T>(change: (state: State) => T): Promise<T> {
+    return this.#soon(() => this.update(change));
+  }
+
+  eventEager(type: EventType, workId: string, subjectId: string | null, data: Record<string, unknown> = {}): WindowEvent | Promise<WindowEvent> {
+    try {
+      return this.event(type, workId, subjectId, data);
+    } catch (error) {
+      if (!isBusy(error)) throw error;
+      return this.eventAsync(type, workId, subjectId, data);
+    }
+  }
+
+  eventAsync(type: EventType, workId: string, subjectId: string | null, data: Record<string, unknown> = {}): Promise<WindowEvent> {
+    return this.#soon(() => this.event(type, workId, subjectId, data));
   }
 
   /** Zmiana stanu pod blokadą między procesami; wyjątek ze zmiany pozostawia plik bez zmian. */
@@ -187,13 +232,13 @@ function windowSink(context: ToolContext): WindowSink | null {
 }
 
 /** Otwiera albo zamyka okno; zdarzenie powstaje wyłącznie przy zmianie stanu. */
-function setWindowOpen<State extends BaseState>(store: WindowStore<State>, open: boolean, workId: string): boolean {
-  const changed = store.update((state) => {
+async function setWindowOpen<State extends BaseState>(store: WindowStore<State>, open: boolean, workId: string): Promise<boolean> {
+  const changed = await store.updateAsync((state) => {
     if (state.window.open === open) return false;
     state.window = open ? { open: true, opened_at: store.now(), closed_at: state.window.closed_at } : { open: false, opened_at: state.window.opened_at, closed_at: store.now() };
     return true;
   });
-  if (changed) store.event(open ? "window_opened" : "window_closed", workId, null);
+  if (changed) await store.eventAsync(open ? "window_opened" : "window_closed", workId, null);
   return changed;
 }
 

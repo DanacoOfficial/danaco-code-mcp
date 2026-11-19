@@ -19,6 +19,7 @@ const SERVICES = {
   queue: "sub_assist_queue",
   mainAgent: "sub_assist_main_agent",
   mainControl: "sub_assist_main_control",
+  schedule: "sub_assist_schedule",
 } as const;
 
 /** Nazwa interfejsu narzędzi asystenta; każdy asystent ma własny zestaw. */
