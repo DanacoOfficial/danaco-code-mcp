@@ -115,7 +115,7 @@ interface Native {
   isOperatorWork(id: string): boolean;
   /** Wydawanie pozycji kolejki PromptQuery po zakończonej turze; wiadomość nadchodzi zdarzeniem `operator`. */
   promptRelease: PromptRelease;
-  /** Wywołania okien bocznych asystentów w roli Operatora: `assistants.submit(native.operator, wejście, okno)`; zdarzenia tych zadań nie trafiają do agenta głównego. */
+  /** Wywołania okien bocznych asystentów w roli Operatora: `assistants.submit(native.operator, wejście, okno)`; zdarzenia tych zadań należą do okna (`assistants.owns(id)`, `isOperatorWork(id)`), nie do kontekstu agenta. */
   assistants: OperatorGate;
   attach(channel: DeliveryChannel): void;
   /** Zatrzymuje subskrypcje, bariery agentów, serwery języka i wszystkie zadania w tle. */
@@ -188,8 +188,11 @@ function provided<T>(options: NativeOptions, name: string): T | undefined {
   return options.services?.[name] as T | undefined;
 }
 
-/** Połączenia trzech asystentów bocznych: narzędzia sprawdzające z rejestru, kolejka, kanał agenta głównego i harmonogram. */
-function assistantWiring(options: NativeOptions, executor: Executor, registry: ToolRegistry, parts: { env: EnvSource; clock: Clock; queue: PromptQueue; mainAgent: DeliveryChannel }) {
+/**
+ * Połączenia trzech asystentów bocznych: narzędzia sprawdzające z rejestru, kolejka, kanał agenta głównego i harmonogram.
+ * `internal` zbiera zadania zgłoszone przez samych asystentów (narzędzia sprawdzające, oceny własne): ich zdarzenia nie opuszczają rejestru.
+ */
+function assistantWiring(options: NativeOptions, executor: Executor, registry: ToolRegistry, parts: { env: EnvSource; clock: Clock; queue: PromptQueue; mainAgent: DeliveryChannel; internal: Set<string> }) {
   const stream = provided<MainSessionStream>(options, ASSIST_SERVICES.mainStream);
   const control = provided<MainControl>(options, ASSIST_SERVICES.mainControl);
   const model = provided<AssistantModel>(options, ASSIST_SERVICES.model);
@@ -199,7 +202,11 @@ function assistantWiring(options: NativeOptions, executor: Executor, registry: T
     env: parts.env,
     session: executor.session,
     clock: parts.clock,
-    submit: (tool, input, role) => executor.submit(tool, input, role ?? (tool === QUEUE_TOOL ? { role: "operator" } : {})),
+    submit: (tool, input, role) => {
+      const receipt = executor.submit(tool, input, role ?? (tool === QUEUE_TOOL ? { role: "operator" } : {}));
+      if (receipt.id !== null) parts.internal.add(receipt.id);
+      return receipt;
+    },
     definitions: registry.list(),
     queue: queuePort(parts.queue),
     mainAgent: parts.mainAgent,
@@ -235,8 +242,14 @@ function createNative(options: NativeOptions): Native {
   const work = createWorkHost({ executor, channel: relay, env, clock });
   const submit = (tool: string, input: unknown): Receipt => work.submit(tool, input);
   const messages = operatorChannel(executor, relay);
-  const assistants = assistantWiring(options, executor, registry, { env, clock, queue: new PromptQueue({ env, clock }), mainAgent: messages });
-  relay.intercept((event) => assistants.deliver(event));
+  const internal = new Set<string>();
+  const assistants = assistantWiring(options, executor, registry, { env, clock, queue: new PromptQueue({ env, clock }), mainAgent: messages, internal });
+  relay.intercept((event) => {
+    assistants.deliver(event);
+    if (!internal.has(event.id)) return false;
+    if (event.type === "result") internal.delete(event.id);
+    return true;
+  });
   const stopSignals = executor.onSignal((name) => void assistants.fire(name));
   Object.assign(wired, {
     executor: { submit },

@@ -4,7 +4,7 @@ Dokument podaje stan katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/nat
 
 ## 1. Rejestr narzędzi
 
-Rejestr zbiorczy `native/index.ts` zawiera 121 narzędzi w 15 programach (odczyt eksportu `programs`).
+Rejestr zbiorczy `native/index.ts` zawiera 130 narzędzi w 16 programach (odczyt eksportu `programs`). Stan obejmuje scalenie programów zbudowanych poza przebiegiem poprawek (sekcja 9).
 
 | Program | Narzędzia | Wykaz |
 |---|---|---|
@@ -13,8 +13,8 @@ Rejestr zbiorczy `native/index.ts` zawiera 121 narzędzi w 15 programach (odczyt
 | `terminal` | 4 | `Bash`, `PowerShell`, `Work`, `Monitor` |
 | `web` | 2 | `Fetch`, `SearchWeb` |
 | `tasks` | 5 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate`, `TaskDispatch` |
-| `session` | 5 | `Report`, `Status`, `SessionCost`, `SessionAudit`, `SessionPolicy` |
-| `agents` | 10 | `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList`, `AgentWorkflow`, `AgentWait`, `AgentHandback`, `AgentReview`, `AgentMerge` |
+| `session` | 9 | `Report`, `Status`, `SessionCost`, `SessionAudit`, `SessionPolicy`, `SessionAttach`, `SessionWorkspace`, `SessionCheckpoint`, `SessionRewind` |
+| `agents` | 11 | `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList`, `AgentWorkflow`, `AgentWait`, `AgentHandback`, `AgentReview`, `AgentMerge`, `AgentDebug` |
 | `programs` | 20 | `SearchPrograms`, `ProgramsCatalog`, `ProgramsDescribe`, `ProgramsRun`, `Programs3d`, `ProgramsAi`, `ProgramsAudio`, `ProgramsCode`, `ProgramsOwn`, `ProgramsData`, `ProgramsDevops`, `ProgramsDiagnostics`, `ProgramsDocuments`, `ProgramsGraphics`, `ProgramsImages`, `ProgramsMobile`, `ProgramsSecurity`, `ProgramsTests`, `ProgramsVideo`, `ProgramsWeb` |
 | `vm` | 43 | `VmCatalog`, `VmLinuxInfo`, `VmLinuxStatus`, `VmLinuxStart`, `VmLinuxStop`, `VmLinuxExec`, `VmLinuxUpload`, `VmLinuxGet`, `VmWindowsInfo`, `VmWindowsStatus`, `VmWindowsStart`, `VmWindowsStop`, `VmWindowsExec`, `VmWindowsUpload`, `VmWindowsGet`, `VmWindowsScreenshot`, `VmWindowsInput`, `VmAndroidInfo`, `VmAndroidStatus`, `VmAndroidStart`, `VmAndroidStop`, `VmAndroidExec`, `VmAndroidUpload`, `VmAndroidGet`, `VmAndroidScreenshot`, `VmAndroidInput`, `VmAndroidInstall`, `VmAndroidRun`, `VmAndroidUi`, `VmAndroidLogcat`, `VmDesignStudioInfo`, `VmDesignStudioStatus`, `VmDesignStudioStart`, `VmDesignStudioStop`, `VmDesignStudioExec`, `VmDesignStudioUpload`, `VmDesignStudioGet`, `VmDesignStudioScreenshot`, `VmDesignStudioInput`, `VmDesignStudioSheet`, `VmDesignStudioRender`, `VmDesignStudioPreview`, `VmDesignStudioProfile` |
 | `cron` | 3 | `CronCreate`, `CronList`, `CronDelete` |
@@ -22,10 +22,11 @@ Rejestr zbiorczy `native/index.ts` zawiera 121 narzędzi w 15 programach (odczyt
 | `git` | 9 | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitCheckpoint`, `GitStage`, `GitReview` |
 | `verify` | 5 | `TestRun`, `TestGate`, `EvidenceRecord`, `EvidenceVerify`, `CodeAnalyze` |
 | `prompt-query` | 1 | `PromptQuery` |
-| `prompt-assist` | 1 | `PromptAssist` |
-| razem: 15 | 121 | |
+| `sub-assist` | 3 | `SubpromAssist`, `SubcorAssist`, `SubverAssist` |
+| `media` | 2 | `MediaRead`, `MediaVoice` |
+| razem: 16 | 130 | |
 
-Z 121 narzędzi 98 ma odpowiednik w serwerze MCP; 23 są nowe (`Undo`, `Delete`, `TaskDispatch`, `SessionCost`, `SessionAudit`, `SessionPolicy`, `AgentWorkflow`, `AgentWait`, `AgentHandback`, `AgentReview`, `AgentMerge`, `CodeRename`, `CodeProfile`, `GitCheckpoint`, `GitStage`, `GitReview`, `TestRun`, `TestGate`, `EvidenceRecord`, `EvidenceVerify`, `CodeAnalyze`, `PromptQuery`, `PromptAssist`).
+Ze 130 narzędzi 98 ma odpowiednik w serwerze MCP; 32 są nowe (`Undo`, `Delete`, `TaskDispatch`, `SessionCost`, `SessionAudit`, `SessionPolicy`, `AgentWorkflow`, `AgentWait`, `AgentHandback`, `AgentReview`, `AgentMerge`, `CodeRename`, `CodeProfile`, `GitCheckpoint`, `GitStage`, `GitReview`, `TestRun`, `TestGate`, `EvidenceRecord`, `EvidenceVerify`, `CodeAnalyze`, `PromptQuery`, `SubpromAssist`, `SubcorAssist`, `SubverAssist`, `SessionAttach`, `SessionWorkspace`, `SessionCheckpoint`, `SessionRewind`, `AgentDebug`, `MediaRead`, `MediaVoice`). Program `prompt-assist` z narzędziem `PromptAssist` został usunięty: zastąpił go program `sub-assist`.
 
 ## 2. Kontrola typów
 
@@ -176,7 +177,7 @@ Pozycje otwarte w `open-issues.md` powtarzają te same sprawy w kilku sekcjach; 
 | C3 | `AgentSend` bez `interrupt`: doręczenie wiadomości między krokami tury; Code CLI ustawia wiersz wejścia strumieniowego w kolejce za bieżącą turą. |
 | C4 | Ograniczenie zapisu agenta: zmienne `DANACO_WRITE_SCOPE` i `DANACO_SUBAGENT_NUMBER` są przekazywane, egzekwuje je Code CLI. |
 | C5 | Kolejka tur agenta przy kilku procesach Code CLI w jednej sesji (`AgentSend` zwraca `busy`). |
-| C6 | Interfejsy podawane w opcjach `createNative`: `usage`, `hooks`, `permissionPreview`, `vm_client`, `prompt_assist_model`, `prompt_assist_main_context`, `prompt_assist_window`. Bez nich `SessionCost` podaje szacunek, `SessionPolicy` ocenę częściową, a narzędzia `Vm*` używają polecenia `danaco-vm`. |
+| C6 | Interfejsy podawane w opcjach `createNative`: `usage`, `hooks`, `permissionPreview`, `vm_client`, `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window`. Bez nich `SessionCost` podaje szacunek, `SessionPolicy` ocenę częściową, a narzędzia `Vm*` używają polecenia `danaco-vm`. |
 | C7 | Adapter `ToolResult.text` na widok oraz `emit(notatka)` na `emit(view)`. |
 | C8 | Bramka uprawnień: odmowa prośbom z `outside_scope=true`, od której zależy `DANACO_TOOLS_FILES_WRITE_SCOPE`. |
 | C9 | Proces odłączony od zadania bez znacznika zadania (runda 3, ustalenie 6): grupa kontrolna albo proces nadrzędny przejmujący osierocone procesy. |
@@ -245,7 +246,14 @@ Wykaz w sekcji 8.
 | `native.promptRelease.turnEnded({ turn_id })` po raporcie końcowym tury | `native/prompt-query` |
 | `native.shutdown(powód)` przy zamknięciu sesji | `native/index.ts` |
 | Bramka uprawnień `permission` (zgody, odmowa `outside_scope`, zgoda uruchomień terminowych) i podgląd `permissionPreview` | `native/core/contract.ts`, `native/session/operator` |
-| Interfejsy `usage`, `hooks`, `vm_client`, `prompt_assist_model`, `prompt_assist_main_context`, `prompt_assist_window` w opcji `services` | `native/README.md`, sekcja „Interfejsy między programami” |
+| Interfejsy `usage`, `hooks`, `vm_client`, `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window` w opcji `services` | `native/README.md`, sekcja „Interfejsy między programami” |
+| Strumień zdarzeń sesji głównej `sub_assist_main_stream` (`MainSessionStream`) i sterowanie `sub_assist_main_control` (`MainControl`) w opcji `services`; bez nich asystenci nadzorujący działają na żądanie | `native/sub-assist/README.md`, sekcja 7 |
+| Okna boczne asystentów: `native.assistants.submit(native.operator, wejście, okno)`; zdarzenia zadań, dla których `native.assistants.owns(id)` albo `native.isOperatorWork(id)` jest prawdą, trafiają do okna | `native/index.ts`, `native/sub-assist` |
+| Sygnał końca tury `turnSignal` (`onTurnEnd`) w opcjach `createNative`: stan początkowy i punkt `SessionCheckpoint` po każdej turze | `native/session/checkpoint` |
+| Sterowanie rozmową `conversation` (`turns`, `stop`, `truncate`, `inject`, `restore`) dla `SessionRewind` | `native/session/rewind/README.md`, sekcja 4 |
+| Model agenta debugowania `agent_debug_model` (`step`) dla `AgentDebug` | `native/agents/debug/README.md` |
+| Model sesji dla opisu obrazu `media_model`, pętla rozmowy głosowej `media_voice_agent` | `native/media/README.md`, sekcja 8 |
+| Źródło strumieni załączników `attach_source` | `native/session/attach/README.md` |
 | Adapter `ToolResult.text` na widok i `emit(notatka)` na `emit(view)` | `native/core/contract.ts` |
 | Program agenta w tle: flagi wiersza poleceń, zmienne `DANACO_WRITE_SCOPE`, `DANACO_SUBAGENT_NUMBER`, wspólny `DANACO_SESSION`, wejście strumieniowe | `native/agents` |
 | Środek wykonawczy dla poleceń terminala: sandbox albo inne konto systemowe, limit czasu, przejmowanie procesów osieroconych | `native/terminal`, `native/core/process.ts` |
@@ -258,7 +266,10 @@ Wykaz w sekcji 8.
 | Panel zadań | pole `data` wyników narzędzi `Task*`; tablica `$DANACO_SESSION/native/tasks/tasks.md` |
 | Panel maszyn | pole `data` wyników `Vm*Start`, `Vm*Stop`, `Vm*Status` |
 | Podgląd pobrań i wyników | `view` i `data.preview` zdarzenia `result` |
-| Okno boczne asystenta promptów | interfejs `prompt_assist_window`, zdarzenia zadań z rolą Operatora, narzędzie `PromptAssist` przez `native.operator` |
+| Okna boczne asystentów (`subprom`, `subcor`, `subver`) | interfejs `sub_assist_window` (pole `window` zdarzenia), zdarzenia zadań z rolą Operatora, narzędzia `SubpromAssist`, `SubcorAssist`, `SubverAssist` przez `native.assistants` |
+| Załączniki rozmowy | interfejs `attach_window`, narzędzie `SessionAttach` przez `native.operator` |
+| Głos: mikrofon i głośnik | interfejs `media_voice_client`, narzędzie `MediaVoice` przez `native.operator` |
+| Panel przestrzeni roboczej, punktów kontrolnych i ponownego wykonania tury | pole `data` wyników `SessionWorkspace`, `SessionCheckpoint`, `SessionRewind` |
 | Kolejka promptów Operatora | narzędzie `PromptQuery` przez `native.operator`, zdarzenie `operator` |
 | Zadania w tle i subskrypcje | zdarzenia `status`, `timer`, `notice`; narzędzia `Work` i `Monitor` |
 | Kotwica dziennika audytu | skrót z `SessionAudit` przechowany poza katalogiem sesji i podawany parametrem `anchor_hash` |

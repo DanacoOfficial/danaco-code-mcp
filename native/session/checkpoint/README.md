@@ -125,9 +125,9 @@ const disconnect = connectTurnSignal(turnSignal, executor);
 |---|---|
 | `connectTurnSignal(signal, executor)` | wywołane raz na starcie sesji, przed pierwszą turą: zleca `create` z `automatic=true`, `turn=0` (stan początkowy), a po każdym sygnale końca tury `create` z `automatic=true`, `turn=N`; każde zlecenie ma rolę Operatora i doręczanie `error` (zdarzenie trafia do agenta tylko przy błędzie); zwraca funkcję odłączającą |
 | `TurnSignal` | `onTurnEnd(listener: (turn: { number: number }) => void): () => void`; Code CLI wywołuje odbiorcę po zakończeniu każdej tury agenta głównego z numerem tury |
-| usługa `workspace` | `WorkspaceRoots`: `roots(): { path: string; writable: boolean }[]`; używane są korzenie z `writable: true`. Adapter narzędzia `SessionWorkspace` podaje tu repozytoria sesji w trybie zapisu |
+| usługa `workspace` | `WorkspaceRoots`: `roots(): { path: string; writable: boolean }[]`; używane są korzenie z `writable: true`. Rejestr zbiorczy podaje tu korzenie narzędzia `SessionWorkspace` w trybie zapisu; przestrzeń bez korzeni (pusty wykaz) działa jak brak usługi: obowiązuje zmienna `ROOTS`, a bez niej katalog roboczy |
 | bramka uprawnień | `restore` z `plan_id` zgłasza `context.permission` z `sideEffects: "write"` i celem równym wykazowi korzeni |
-| `native/services.ts` | wpis `workspace` w usługach wykonawcy; `native/index.ts` dołącza `tools` do programu `session` |
+| `native/services.ts`, `native/index.ts` | wykonane: wpis `workspace` w usługach wykonawcy, `tools` w programie `session`, opcja `turnSignal` funkcji `createNative` wywołująca `connectTurnSignal`, magazyn `session/checkpoint` i rejestr `session/rewind` na liście ścieżek chronionych; punkt `cp-N` tworzy także `SessionWorkspace checkpoint` dla korzenia bez repozytorium |
 
 Do czasu podłączenia sygnału w Code CLI punkty tworzy polecenie konsolowe Operatora `bun native/session/rewind/cli.ts checkpoint create automatic=true turn=N` (opis w `native/session/rewind/README.md`).
 

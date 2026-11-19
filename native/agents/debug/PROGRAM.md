@@ -14,7 +14,7 @@
 
 | Narzędzie | Nazwa MCP | Polecenia | Licencja | Status |
 |---|---|---|---|---|
-| `AgentDebug` | brak odpowiednika (nowe; nazwa nadana przez Operatora) | `start`, `status`, `coverage`, `findings`, `stop`, `list` | `LICENSE` | zbudowane; usługa modelu i rejestr zbiorczy do podłączenia przez integratora |
+| `AgentDebug` | brak odpowiednika (nowe; nazwa nadana przez Operatora) | `start`, `status`, `coverage`, `findings`, `stop`, `list` | `LICENSE` | zbudowane; w rejestrze zbiorczym (program `agents`); usługę modelu `agent_debug_model` podaje Code CLI |
 
 Parametr wyboru polecenia: `action` (wymagany).
 

@@ -129,7 +129,7 @@ Zdarzenie dla agenta to zdarzenie `result` wywołania `add`; jego treść zaczyn
 | `attach_window` | `AttachWindow { publish(event): void }` | `add` | zdarzenia okna nie są wysyłane |
 | `media` | `MediaAdvisor { hint(file): string \| null }` | `add` | opis bez wskazania narzędzia odczytu mediów |
 
-Interfejs `workspace` spełnia obiekt zwracany przez `createWorkspaceAccess` z `/danaco-nexus/danaco-projects/danaco-code-mcp/native/session/workspace/index.ts`.
+W rejestrze zbiorczym interfejsy `workspace` i `media` są podłączone (`native/services.ts`): `media` dopisuje do opisu obrazu, nagrania, wideo i PDF wiersz `odczyt treści: MediaRead action=<polecenie> file_path=<ścieżka>`; `attach_source` i `attach_window` podaje Code CLI w `options.services`. Interfejs `workspace` spełnia obiekt zwracany przez `createWorkspaceAccess` z `/danaco-nexus/danaco-projects/danaco-code-mcp/native/session/workspace/index.ts`.
 
 ## 8. Polecenie konsolowe
 

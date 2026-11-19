@@ -137,7 +137,7 @@ Gdy Code CLI prowadzi agenta debugowania własną pętlą, podłącza `TurnEndLo
 
 ### Rejestr zbiorczy
 
-`native/index.ts` dołącza `tools` z `native/agents/debug/index.ts` do programu `agents`. Polecenie `start` ma znacznik puli `agent`, polecenia `status`, `coverage`, `findings`, `stop`, `list` znacznik `control`. Wywołanie Operatora (panel, polecenie z klawiatury) Code CLI zleca jako `executor.submit("AgentDebug", wejście, { role: "operator" })`.
+`native/index.ts` dołącza `tools` z `native/agents/debug/index.ts` do programu `agents` (wykonane; test `native/tests/extra.test.ts`). Usługę `agent_debug_model` Code CLI podaje w `options.services` funkcji `createNative`. Strażnica rdzenia w kontekście narzędzia zna przestrzeń roboczą sesji, więc edycja agenta w korzeniu tylko do odczytu jest odrzucana (`ERR workspace_read_only`), a edycje cofa `Undo` warstwy `native/safety`. Polecenie `start` ma znacznik puli `agent`, polecenia `status`, `coverage`, `findings`, `stop`, `list` znacznik `control`. Wywołanie Operatora (panel, polecenie z klawiatury) Code CLI zleca jako `native.operator("AgentDebug", wejście)`.
 
 ## Zmienne Operatora (`DANACO_TOOLS_AGENTS_DEBUG_<NAZWA>`)
 

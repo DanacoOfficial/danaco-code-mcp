@@ -62,7 +62,7 @@ Lista zamknięta, 19 nazw: `Read`, `Write`, `Edit`, `Stat`, `NotebookEdit`, `Bas
 
 ## 4. Programy
 
-Lista zamknięta, 16 programów. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
+Lista zamknięta, 17 pozycji tabeli: 16 programów z narzędziami w rejestrze oraz rdzeń `core`. Program importuje wyłącznie `native/core` i `native/safety`; zależność od innego programu jest wąskim interfejsem pobieranym przez `context.service`.
 
 | Program | Katalog | Odpowiednik MCP | Podkatalogi z narzędziami |
 |---|---|---|---|
@@ -72,8 +72,8 @@ Lista zamknięta, 16 programów. Program importuje wyłącznie `native/core` i `
 | `terminal` | `native/terminal` | `shell` (zmiana nazwy programu) | `work` |
 | `web` | `native/web` | `web` | — |
 | `tasks` | `native/tasks` | `tasks` | `dispatch` |
-| `session` | `native/session` | `session` | `operator` |
-| `agents` | `native/agents` | `agents` | `orchestration`, `review` |
+| `session` | `native/session` | `session` | `operator`, `attach`, `workspace`, `checkpoint`, `rewind` |
+| `agents` | `native/agents` | `agents` | `orchestration`, `review`, `debug` |
 | `programs` | `native/programs` | `programs` | — |
 | `vm` | `native/vm` | `vm` | — |
 | `cron` | `native/cron` | `cron` | — |
@@ -82,6 +82,7 @@ Lista zamknięta, 16 programów. Program importuje wyłącznie `native/core` i `
 | `verify` | `native/verify` | — (nowy, Danaco Verify) | — |
 | `prompt-query` | `native/prompt-query` | — (nowy, Danaco PromptQuery) | — |
 | `sub-assist` | `native/sub-assist` | — (nowy, Danaco SubAssist) | `coordinator`, `verifier` |
+| `media` | `native/media` | — (nowy, Danaco Media) | — |
 
 Program MCP `shell` nosi w `native/` nazwę `terminal` (Danaco Terminal). Nazwa `shell` nie występuje w nazwach katalogów, plików, typów, parametrów ani opisów.
 
@@ -167,7 +168,7 @@ Nazwa ma postać `Vm<Pula><Operacja>`; pule: `Windows`, `Android`, `Linux`, `Des
 | 19 | `SessionAudit` | Session | `session` | `native/session/operator` | integralność dziennika audytu, wyciąg, odmowy i anomalie |
 | 20 | `SessionPolicy` | Session | `session` | `native/session/operator` | przewidywana decyzja bramki uprawnień i zakresu zapisu bez wykonania wywołania |
 
-Poza wykazem dwudziestu narzędzi powstaje `Undo` (program `safety`, katalog `native/safety`): cofnięcie operacji zmieniających treść. Rejestr `native/` liczy więc 98 narzędzi o nazwach z MCP (w tym `Work`), 20 nowych, `Undo` oraz narzędzia Operatora `PromptQuery` i `PromptAssist` — razem 121.
+Poza wykazem dwudziestu narzędzi powstaje `Undo` (program `safety`, katalog `native/safety`): cofnięcie operacji zmieniających treść. Rejestr `native/` liczy więc 98 narzędzi o nazwach z MCP (w tym `Work`), 20 nowych, `Undo`, narzędzie Operatora `PromptQuery`, trzy narzędzia asystentów bocznych (`SubpromAssist`, `SubcorAssist`, `SubverAssist`) oraz siedem narzędzi dołączonych po przebiegu poprawek (`SessionAttach`, `SessionWorkspace`, `SessionCheckpoint`, `SessionRewind`, `AgentDebug`, `MediaRead`, `MediaVoice`) — razem 130.
 
 ## 7. Polecenia wewnątrz narzędzia
 

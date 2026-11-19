@@ -101,17 +101,17 @@ Wyniki wyszukiwania wskazujące ścieżkę chronioną są pomijane.
 
 ## 8. Podłączenie w rdzeniu i programach
 
-Zmiany wykonuje integrator; ten katalog ich nie zawiera.
+Zmiany są wykonane w rejestrze zbiorczym i w rdzeniu; ten katalog ich nie zawiera. Test: `native/tests/extra.test.ts`.
 
 | Miejsce | Zmiana |
 |---|---|
-| `native/index.ts` | import `tools` do tablicy `session`; usługa `workspace: contextual((context) => createWorkspaceAccess(context))`; obszar `session/workspace` w `OPERATOR_AREAS`, aby agent nie zmienił stanu narzędziami plików i terminalem |
-| `native/services.ts` | adapter `workspace_search` na wyszukiwanie programu `files`; adapter `workspace_checkpoint` na narzędzie punktów rollback |
-| `native/core/guard.ts` | opcja `workspace?: { check(op, path, cwd?): string }` w `GuardOptions`; `Guard.check` po własnej ocenie wywołuje `workspace.check` dla operacji `write` i `delete` oraz zwraca jego ścieżkę, więc adres `alias:ścieżka` i odmowa zapisu działają we wszystkich narzędziach plików |
-| `native/core/executor.ts` | przekazanie `workspace` do `new Guard({ … })` z opcji wykonawcy `workspace?: (context) => WorkspaceAccess` |
+| `native/index.ts` | `tools` w tablicy `session`; opcja wykonawcy `workspace: (host) => createWorkspaceAccess(host)`; obszar `session/workspace` na liście ścieżek chronionych, więc agent nie zmienia stanu narzędziami plików ani terminalem |
+| `native/services.ts` | usługa `workspace` (`createWorkspaceAccess` z polem `writable` korzenia dla `SessionCheckpoint`); adapter `workspace_search` na wykazie plików programu `files` (wzorzec nazw glob albo fragment nazwy; treść wyrażeniem regularnym do 500 znaków na plikach do 1 MiB, pierwsze 2000 znaków wiersza); adapter `workspace_checkpoint`: repozytorium przez punkt kontrolny programu `git`, katalog bez repozytorium przez punkt `SessionCheckpoint` (`cp-N`) |
+| `native/core/guard.ts` | opcja `workspace?: WorkspaceGate` (`check(op, adres, cwd?)`) w `GuardOptions`; `Guard.check` zamienia adres `alias:ścieżka` na ścieżkę korzenia, wykonuje własną ocenę, a dla operacji `write` i `delete` wywołuje `workspace.check`; adres `alias:ścieżka` i odmowa zapisu działają więc we wszystkich narzędziach plików |
+| `native/core/executor.ts` | opcja wykonawcy `workspace?: (host: { session, env, cwd }) => WorkspaceGate` przekazywana do `new Guard({ … })` |
 | `native/files` | bez zmian w kodzie narzędzi: `context.guard.check` zwraca ścieżkę rozwiązaną z adresu |
-| `native/git` | parametr repozytorium przyjmuje alias: `workspace.resolve(alias + ":").path`; polecenia zmieniające repozytorium wywołują `workspace.check("write", korzeń)` |
-| `native/terminal` | środowisko polecenia uzupełnione o `workspace.environment()`; katalog roboczy z adresu przez `workspace.resolve`; strażnica nadpisań (`planOverwrites`) sprawdza cele przez `workspace.check("write", cel)` |
+| `native/git` | bez zmian w kodzie programu: repozytorium i ścieżki przechodzą przez `context.guard.check`, więc parametr repozytorium przyjmuje alias (`alias:`), a polecenia zmieniające repozytorium są sprawdzane operacją `write` w przestrzeni roboczej |
+| `native/terminal` | interfejs `workspace` pobierany przez `context.service`: środowisko polecenia uzupełnione o `workspace.environment()`; parametr `cwd` z adresu `alias:ścieżka` przez `workspace.resolve`; cele strażnicy nadpisań (`planOverwrites`) sprawdzane przez `workspace.check("write", cel)` |
 
 ## 9. Polecenie konsolowe
 

@@ -125,6 +125,19 @@ Sesja bash pozostaje na migawce stanu: polecenie `echo` trwa około 2 ms wobec 5
 - Pliki nadpisywane albo usuwane inną drogą niż przekierowanie (`cp`, `mv`, `install`, `ln -sf`, `sort -o`, `patch`, `git apply plik`, `rsync` na plik) wyznacza `planOverwrites` warstwy safety: ich stan sprzed polecenia trafia do migawki (`migawka op-N`, cofnięcie przez `Undo`); ponad próg `OVERWRITE_THRESHOLD` polecenie wymaga `intended: ["overwrite-many"]`.
 - Porzucenie zmian gita obejmuje `git checkout <rewizja> <ścieżka>`, `git checkout <plik>`, `git checkout-index -f|-a`, `git read-tree -u|--reset`, `git apply -R` i `git apply` z łatą ze strumienia. Po potwierdzeniu `intended: ["git-discard"]` migawka obejmuje zmienione i nieśledzone pliki drzewa roboczego (`git status --porcelain`), więc `Undo` przywraca niezatwierdzoną pracę.
 
+### Przestrzeń robocza sesji
+
+Interfejs `workspace` (`context.service`, dostarcza rejestr zbiorczy z narzędzia `SessionWorkspace`) jest opcjonalny; bez niego terminal działa bez zmian.
+
+| Element | Działanie |
+|---|---|
+| środowisko polecenia | zmienne `DANACO_WORKSPACE_<ALIAS>` (korzeń każdego aliasu) i `DANACO_WORKSPACE_PRIMARY` (korzeń główny) z `workspace.environment()` |
+| parametr `cwd` | adres `alias:ścieżka` rozwiązuje `workspace.resolve`; adres wychodzący poza korzeń daje `ERR workspace_outside` |
+| strażnica nadpisań | każdy cel wyznaczony przez `planOverwrites` przechodzi `workspace.check("write", cel)`: korzeń tylko do odczytu daje `ERR workspace_read_only`, ścieżka poza zakresem zapisu `ERR workspace_scope`, poza korzeniami `ERR workspace_outside` |
+| pliki istniejące nadpisywane poleceniem | `context.guard.check("write", plik)`: strażnica rdzenia stosuje te same reguły przestrzeni roboczej |
+
+Strażnica ocenia cele wyznaczalne statycznie; proces polecenia nie jest zamknięty w korzeniach przestrzeni roboczej.
+
 ## Ustawienia Operatora (`DANACO_TOOLS_TERMINAL_<NAZWA>`)
 
 | Zmienna | Znaczenie | Domyślnie |
