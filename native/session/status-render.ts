@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { activityLine } from "./activity.ts";
-import { clip, counterText, shortDuration } from "./common.ts";
+import { clip, counterText, sessionRef, shortDuration } from "./common.ts";
 import type { Verbosity } from "./common.ts";
 import { workLabel } from "./status-build.ts";
 import type { AgentsSection, BudgetSection, ChangesSection, StatusSnapshot, WorkItem, WorkSection } from "./status-build.ts";
@@ -54,7 +54,7 @@ function budgetLine(budget: BudgetSection): string {
   return "budget: " + budget.spent + " / " + limit;
 }
 
-type SectionRenderer = (snapshot: StatusSnapshot, verbose: boolean) => string[];
+type SectionRenderer = (snapshot: StatusSnapshot, verbose: boolean, sessionDir: string) => string[];
 
 /** Wiersze sekcji w kolejności pulpitu: licznik, a przy `verbose` także pozycje; sekcja pusta nie daje wierszy. */
 const RENDERERS: SectionRenderer[] = [
@@ -78,9 +78,10 @@ const RENDERERS: SectionRenderer[] = [
     return [changesLine(snapshot.changes), ...items];
   },
   (snapshot) => (snapshot.budget === undefined ? [] : [budgetLine(snapshot.budget)]),
-  (snapshot) => {
+  (snapshot, verbose, sessionDir) => {
     if (snapshot.results === undefined) return [];
-    return ["results: " + snapshot.results.dir + " (" + snapshot.results.files + ")" + (snapshot.results.report === null ? "" : "; raport " + snapshot.results.report)];
+    const root = verbose ? "" : sessionDir;
+    return ["results: " + sessionRef(root, snapshot.results.dir) + " (" + snapshot.results.files + ")" + (snapshot.results.report === null ? "" : "; raport " + sessionRef(root, snapshot.results.report))];
   },
   (snapshot) => (snapshot.warnings ?? []).map((warning) => "warning: " + warning),
 ];
@@ -94,11 +95,11 @@ function renderQuiet(snapshot: StatusSnapshot): string {
   return parts.join(" ");
 }
 
-/** Tekst pulpitu: wiersz rozstrzygający, pozycje wymagające uwagi, potem po wierszu liczników na sekcję. */
-function renderStatus(snapshot: StatusSnapshot, verbosity: Verbosity): string {
+/** Tekst pulpitu: wiersz rozstrzygający, pozycje wymagające uwagi, potem po wierszu liczników na sekcję; ścieżki sesji w zapisie zwięzłym poza `verbose`. */
+function renderStatus(snapshot: StatusSnapshot, verbosity: Verbosity, sessionDir: string): string {
   if (verbosity === "quiet") return renderQuiet(snapshot);
   const verbose = verbosity === "verbose";
-  return [headLine(snapshot), ...attentionLines(snapshot), ...RENDERERS.flatMap((render) => render(snapshot, verbose))].join("\n");
+  return [headLine(snapshot), ...attentionLines(snapshot), ...RENDERERS.flatMap((render) => render(snapshot, verbose, sessionDir))].join("\n");
 }
 
 export { renderStatus, renderQuiet };

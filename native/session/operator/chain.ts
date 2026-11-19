@@ -2,10 +2,11 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { createHash } from "node:crypto";
+import { AUDIT_GENESIS, auditDigest } from "../../core/index.ts";
 import { isRecord, numberOf, textOf } from "./common.ts";
 
-const GENESIS = "0".repeat(64);
+/** Skrót początkowy łańcucha; reguła skrótu pochodzi z rdzenia (`auditDigest`), bez własnej kopii. */
+const GENESIS = AUDIT_GENESIS;
 /** Dopuszczalne cofnięcie czasu między kolejnymi wpisami (zapis z kilku procesów). */
 const CLOCK_TOLERANCE_MS = 2000;
 
@@ -93,10 +94,6 @@ const BREAK_LABEL: Record<BreakReason, string> = {
   content: "treść wpisu zmieniona po zapisie",
 };
 
-function digest(previous: string, body: string): string {
-  return createHash("sha256").update(previous + "\n" + body, "utf8").digest("hex");
-}
-
 function entryOf(line: number, record: Record<string, unknown>): AuditEntry {
   const ts = textOf(record["ts"]);
   const at = Date.parse(ts);
@@ -131,7 +128,7 @@ function inspectChain(text: string): ChainReport {
     const entry = entryOf(index + 1, record);
     const { hash: _hash, ...body } = record;
     if (body["prev"] !== previous) breaks.push({ line: entry.line, seq: entry.seq, reason: "previous" });
-    else if (entry.hash !== digest(previous, JSON.stringify(body))) breaks.push({ line: entry.line, seq: entry.seq, reason: "content" });
+    else if (entry.hash !== auditDigest(previous, JSON.stringify(body))) breaks.push({ line: entry.line, seq: entry.seq, reason: "content" });
     entries.push(entry);
     if (entry.hash !== "") previous = entry.hash;
   }

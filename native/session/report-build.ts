@@ -18,6 +18,9 @@ const SECTION_LABELS: Record<SectionKey, string> = { done: "wykonane", problem: 
 /** Kolejność sekcji w streszczeniu: najpierw to, co wymaga reakcji. */
 const RECENT_ORDER: readonly SectionKey[] = ["problem", "next", "decision", "done", "evidence", "changes"];
 
+/** Największa długość pozycji w streszczeniu `render`. */
+const RECENT_CHARS = 110;
+
 /** Narzędzia programu pomijane w zestawieniu wywołań, aby raport nie zmieniał się od własnych odczytów. */
 const OWN_TOOLS = new Set(["Status", "Report"]);
 
@@ -76,8 +79,11 @@ function callLines(events: readonly ActivityEvent[]): string[] {
   return calls.length === 0 ? [] : ["Wywołania narzędzi: " + calls.join(", ")];
 }
 
+/** Zdarzenia nieudane; błąd zadania, które ma już odmowę strażnicy, nie jest liczony drugi raz. */
 function failureLines(events: readonly ActivityEvent[]): string[] {
-  const failed = events.filter((event) => event.status !== "ok" && event.status !== "running");
+  const key = (event: ActivityEvent): string => event.session + "/" + (event.work ?? "");
+  const denied = new Set(events.filter((event) => event.status === "denied" && event.work !== null).map(key));
+  const failed = events.filter((event) => event.status !== "ok" && event.status !== "running" && !(event.status === "error" && denied.has(key(event))));
   return tally(failed.map((event) => eventLabel(event) + " " + event.status + (event.detail === "" ? "" : " (" + event.detail + ")")));
 }
 
@@ -169,21 +175,23 @@ function recentLines(report: Report, shown: number): string[] {
       const line = report.sections[key].at(-depth);
       if (line === undefined || picked.length >= shown) continue;
       found = true;
-      picked.push("[" + SECTION_LABELS[key] + "] " + clip(line, 140));
+      picked.push("[" + SECTION_LABELS[key] + "] " + clip(line, RECENT_CHARS));
     }
     if (!found) break;
   }
   return picked;
 }
 
+/** Liczniki niepustych sekcji; raport bez pozycji daje `pusty`. */
 function countsLine(report: Report): string {
-  return SECTION_KEYS.map((key) => SECTION_LABELS[key] + " " + report.counts[key]).join(", ");
+  const filled = SECTION_KEYS.filter((key) => report.counts[key] > 0);
+  return filled.length === 0 ? "pusty" : filled.map((key) => SECTION_LABELS[key] + " " + report.counts[key]).join(", ");
 }
 
-/** Streszczenie raportu dla agenta: liczniki sekcji z etagiem, ścieżka pliku i ostatnie pozycje. */
-function summaryText(report: Report, shown: number): string {
+/** Streszczenie raportu dla agenta: liczniki niepustych sekcji z etagiem, plik raportu (`file`) i ostatnie pozycje. */
+function summaryText(report: Report, shown: number, file: string | undefined = report.report_file): string {
   const lines = ["raport: " + countsLine(report) + " | etag=" + report.etag];
-  if (report.report_file !== undefined) lines.push("plik: " + report.report_file);
+  if (file !== undefined) lines.push("plik: " + file);
   return [...lines, ...recentLines(report, shown)].join("\n");
 }
 

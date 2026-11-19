@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Program Session — narzędzia Operatora
 
 | | |
@@ -38,7 +37,7 @@ Polecenie domyślne: `verify`. Parametry wspólne: `since`, `until`, `tool`, `wo
 
 | Polecenie | Skutek | Parametry własne |
 |---|---|---|
-| `verify` | kontrola łańcucha skrótów i kotwicy; wynik zaczyna się od `OK` albo `ALARM` | — |
+| `verify` | kontrola łańcucha skrótów i kotwicy; wynik zaczyna się od `OK` albo `ALARM` | `anchor_hash` (skrót przechowany poza sesją) |
 | `extract` | wyciąg wpisów | `event`, `seq_from`, `seq_to`, `order`, `limit` |
 | `denials` | odmowy pogrupowane według narzędzia, rodzaju i kodu | `limit` |
 | `anomalies` | anomalie od najpoważniejszych | `severity`, `limit` |
@@ -55,7 +54,7 @@ Polecenie domyślne: `check`. Parametry wspólne: `write_scope`, `cwd`, `format`
 | `check` | werdykt `allow`, `ask` albo `deny` dla jednego planowanego wywołania z przyczyną każdej warstwy | `tool` (wymagany), `input`, `verbose` |
 | `batch` | werdykt dla wielu wywołań, jeden wiersz na wywołanie | `calls` (wymagany) |
 | `paths` | ocena samych ścieżek dla odczytu albo zapisu | `paths` (wymagany), `op` |
-| `rules` | obowiązujące reguły, zakres zapisu, podłączone usługi podglądu | — |
+| `rules` | obowiązujące reguły (lista chroniona z `context.guard.rules()`), zakres zapisu, podłączone usługi podglądu | — |
 
 ## Zastosowanie wymagań wspólnych
 
@@ -63,7 +62,7 @@ Polecenie domyślne: `check`. Parametry wspólne: `write_scope`, `cwd`, `format`
 |---|---|
 | zawsze w tle, bez oczekiwania | narzędzia działają wyłącznie przez `Executor.submit`; żaden parametr nie czeka na zadanie |
 | samoczynne doręczenie | wynik trafia zdarzeniem `result` rdzenia |
-| tani wynik | polecenia przeglądowe (`summary`, `budget`, `verify`, `check`, `rules`) mieszczą się w 1000 znaków; listy ograniczają parametry `top` i `limit`, a nadmiar ucina rdzeń ze wskazaniem pliku; pełne dane w polu `data`; polecenia `export` zapisują pliki wyłącznie w `$DANACO_SESSION/native/session/` |
+| tani wynik | polecenia przeglądowe (`summary`, `budget`, `verify`, `check`, `rules`) mieszczą się w 1000 znaków; listy ograniczają parametry `top` (domyślnie 8) i `limit` (domyślnie 20, `extract` 12), więc wynik domyślny każdego polecenia mieści się w limicie; ścieżki plików sesji w zapisie `$DANACO_SESSION/…`; pełne dane w polu `data`; polecenia `export` zapisują pliki wyłącznie w `$DANACO_SESSION/native/session/` |
 | bezpieczeństwo | narzędzia niczego nie wykonują i nie zmieniają poza własnymi plikami w katalogu sesji; `SessionPolicy` nie pyta Operatora o zgodę i nie zapisuje decyzji strażnicy; limity i cennik ustawia wyłącznie Operator zmiennymi środowiska |
 | nagłówek i licencja | każdy plik kodu zaczyna się nagłówkiem Danaco Code; narzędzia obejmuje plik `LICENSE` tego katalogu |
 
@@ -76,4 +75,8 @@ Polecenie domyślne: `check`. Parametry wspólne: `write_scope`, `cwd`, `format`
 | `hooks` | `HookPreview` | `SessionPolicy` | warstwa oznaczona jako nieoceniona |
 | `permissions` | `PermissionPreview` | `SessionPolicy` | warstwa oznaczona jako nieoceniona |
 
-Funkcja `sessionBudget(context)` z `index.ts` zwraca stan budżetu sesji dla sekcji budżetu narzędzia `Status`.
+Funkcja `sessionBudget(context)` z `index.ts` zwraca stan budżetu sesji dla sekcji budżetu narzędzia `Status`; łączy ją interfejs `cost` w `native/services.ts`. Usługi `tools` i `permissions` podłącza `native/index.ts`; `usage` i `hooks` dostarcza Code CLI.
+
+## Zależność od rdzenia
+
+Skrót łańcucha audytu liczy funkcja rdzenia `auditDigest` od `AUDIT_GENESIS`, a opis listy chronionej pochodzi z `context.guard.rules()`; program nie powtarza reguł rdzenia.

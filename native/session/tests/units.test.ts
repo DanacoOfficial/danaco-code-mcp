@@ -7,9 +7,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { checkHeaders, checkLicenses, toolProblems } from "../../core/index.ts";
-import { activityLine, beforeCursor, countActivity, readActivity, scopeDirectories, scopeStart } from "../activity.ts";
+import { activityLine, attachExits, beforeCursor, countActivity, matchesStatus, readActivity, scopeDirectories, scopeStart, withoutCall } from "../activity.ts";
 import type { ActivityEvent } from "../activity.ts";
-import { clip, clockTime, counterText, etagOf, fileStamp, parseSince, selectFields, shapeOutput, shortDuration } from "../common.ts";
+import { clip, clockTime, compactCount, counterText, etagOf, sessionRef, fileStamp, parseSince, selectFields, shapeOutput, shortDuration } from "../common.ts";
 import { tools } from "../index.ts";
 import { capLines } from "../report-build.ts";
 import { countTasks } from "../services.ts";
@@ -95,7 +95,7 @@ test("dziennik aktywności: przyjęcie bez zakończenia, odmowa, odrzucenie i ut
   const events = readActivity(directory);
   expect(events.map((event) => event.status)).toEqual(["denied", "lost", "rejected", "error", "running"]);
   expect(events[0]?.command).toBe("render");
-  expect(countActivity(events)).toEqual({ events: 5, ok: 0, errors: 1, denied: 1, rejected: 1, stopped: 0, lost: 1, running: 1, cut: 0 });
+  expect(countActivity(events)).toEqual({ events: 5, ok: 0, errors: 1, denied: 1, rejected: 1, stopped: 0, lost: 1, running: 1, cut: 0, exited: 0 });
   expect(activityLine(events[0] as ActivityEvent)).toBe("10:00:02 Report.render denied work-1 write protected");
   expect(activityLine(events[2] as ActivityEvent)).toBe("10:00:05 Bash rejected invalid_argument");
   expect(activityLine(events[4] as ActivityEvent)).toBe("10:00:06 Bash running work-2");
@@ -131,4 +131,25 @@ test("liczniki zadań: zamknięte, zablokowane statusem i zależnością, gotowe
   expect(counters).toEqual({ open: 4, in_progress: 0, blocked: 2, ready: 1, done: 1, overdue: 0 });
   expect(capLines(["a", "b", "c"], 2)).toEqual(["a", "b", "… +1"]);
   expect(capLines(["a"], 0)).toEqual(["a"]);
+});
+
+test("zapis zwięzły: ścieżka względem katalogu sesji i liczby w tysiącach", () => {
+  expect(sessionRef("/sesje/a", "/sesje/a/native/results")).toBe("$DANACO_SESSION/native/results");
+  expect(sessionRef("/sesje/a/", "/sesje/a")).toBe("$DANACO_SESSION");
+  expect(sessionRef("/sesje/a", "/sesje/ab/plik")).toBe("/sesje/ab/plik");
+  expect(sessionRef("", "/sesje/a")).toBe("/sesje/a");
+  expect([0, 9999, 10_000, 227_144, 3_400_000].map(compactCount)).toEqual(["0", "9999", "10.0k", "227.1k", "3.4M"]);
+});
+
+test("kod wyjścia trafia tylko do zakończonych zdarzeń własnej sesji, a własne przyjęcie jest pomijane", () => {
+  const event = (work: string, status: ActivityEvent["status"], session = "s"): ActivityEvent => ({ ts: "2026-11-19T10:00:00Z", seq: 1, session, tool: "Bash", command: null, status, work, ms: 1, chars: 1, omitted: 0, detail: "" });
+  const events = [event("work-1", "ok"), event("work-2", "error"), event("work-3", "error"), event("work-1", "ok", "inna"), event("work-4", "running"), event("work-1", "denied")];
+  const works = new Map([["work-1", { exitCode: 2 }], ["work-2", { exitCode: null }], ["work-4", { exitCode: 1 }]]);
+  attachExits(events, "s", (id) => works.get(id));
+  expect(events.map((item) => item.exit)).toEqual([2, null, undefined, undefined, undefined, undefined]);
+  expect(events.map((item) => matchesStatus(item, "exited"))).toEqual([true, false, true, false, false, false]);
+  expect(countActivity(events).exited).toBe(1);
+  expect(activityLine(events[0] as ActivityEvent)).toBe("10:00:00 Bash ok 1ms 1zn work-1 exit=2");
+  expect(withoutCall(events, "s", "work-4")).toHaveLength(5);
+  expect(withoutCall(events, "inna", "work-4")).toHaveLength(6);
 });

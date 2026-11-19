@@ -12,15 +12,20 @@ import { createOperatorHarness, readLines } from "./support.ts";
 import type { OperatorHarness } from "./support.ts";
 
 let harness: OperatorHarness | null = null;
+/** Wszystkie sesje otwarte w teście; każda jest zamykana i usuwana po teście. */
+const opened: OperatorHarness[] = [];
 
 function open(env: Record<string, string> = {}, services?: Record<string, unknown>): OperatorHarness {
   harness = createOperatorHarness(services === undefined ? { env } : { env, services });
+  opened.push(harness);
   return harness;
 }
 
 afterEach(async () => {
-  await harness?.executor.shutdown();
-  harness?.cleanup();
+  for (const item of opened.splice(0)) {
+    await item.executor.shutdown();
+    item.cleanup();
+  }
   harness = null;
 });
 
@@ -208,4 +213,23 @@ test("wywołanie bez nazwy narzędzia jest odrzucane przed przyjęciem", () => {
   expect(receipt.text).toContain("tool: wymagane");
   const wrong = session.executor.submit("SessionPolicy", { action: "batch", calls: [{ input: {} }] });
   expect(wrong.accepted).toBe(false);
+});
+
+test("rules opisuje listę chronioną regułami strażnicy rdzenia", async () => {
+  const session = open({ DANACO_TOOLS_FILES_PATHS_PROTECTED: "/srv/tajne:/srv/klucze" });
+  const event = await session.call("SessionPolicy", { action: "rules" });
+  const line = event.text.split("\n")[1] ?? "";
+  expect(line).toStartWith("strażnica ścieżek: katalogi Operatora /srv/tajne, /srv/klucze; człony ");
+  expect(line).toContain("wnętrze repozytorium (zapis) .git");
+  const guard = (event.data as { guard: { roots: string[]; segments: string[]; external: boolean } }).guard;
+  expect(guard.roots).toEqual(["/srv/tajne", "/srv/klucze"]);
+  expect(guard.segments).toContain(".ssh");
+  expect(guard.external).toBe(false);
+  expect(event.text.length).toBeLessThanOrEqual(1000);
+});
+
+test("rules bez katalogów Operatora pomija ich grupę w wierszu strażnicy", async () => {
+  const plain = await open().call("SessionPolicy", { action: "rules" });
+  expect(plain.text.split("\n")[1]).toStartWith("strażnica ścieżek: człony ");
+  expect((plain.data as { guard: { roots: string[] } }).guard.roots).toEqual([]);
 });
