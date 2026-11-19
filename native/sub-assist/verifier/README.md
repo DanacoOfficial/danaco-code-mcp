@@ -123,6 +123,14 @@ interface EvidenceCard {
 
 Materiał karty między zleceniem a werdyktem jest w pamięci procesu (najwyżej 20 tur), tak jak kolejka tur sterownika.
 
+### 3.5 Ocena okresowa
+
+Operator może przełączyć weryfikatora z oceny po każdej zakończonej turze (`trigger: turn_end`, domyślnie) na ocenę okresową (`trigger: periodic`, co `every_min` minut z harmonogramu native): polecenie `trigger`, zmienne `DANACO_TOOLS_SUB_ASSIST_SUBVER_TRIGGER` i `DANACO_TOOLS_SUB_ASSIST_SUBVER_EVERY_MIN`. Koniec tury nie uruchamia wtedy oceny; sygnał harmonogramu zleca jedną ocenę wszystkiego, co zaszło od poprzedniej oceny, także kilku tur (`<zdarzenia okres="od poprzedniej oceny" tury="…">`). Raport każdej tury zakresu jest tekstem jej zdarzenia `turn_end`; `<raport_koncowy>`, fakty i karta dowodowa dotyczą ostatniej tury zakresu i obejmują zdarzenia całego zakresu. Bez zdarzeń od poprzedniej oceny model nie jest wywoływany.
+
+Weryfikator egzekwuje reguły deterministyczne rejestru na każdym zdarzeniu, gdy koordynator jest w trybie na żądanie (sekcja 5.8 opisu programu). Rozbieżności ustalone bez modelu są zgłaszane raz: ponowienie oceny nieudanej ich nie powtarza.
+
+Narzędzia sprawdzające weryfikatora (`GitDiff`, `EvidenceVerify`, `TestGate`, `CodeAnalyze`, `GitReview`, `SessionAudit`, `TestRun`) wykonuje pętla narzędzi; cofnięcie (`Undo`, `GitCheckpoint` z `restore`) następuje wyłącznie jako interwencja COFNIĘCIE ze wskazaniem z ocenianego zakresu.
+
 ## 4. Polecenia narzędzia dla Operatora
 
 Parametr wyboru `action` (domyślnie `status`). Każde polecenie wymaga roli Operatora; wywołanie agenta głównego kończy się `ERR operator_required` i wpisem `sub_assist_denied` w dzienniku audytu. Wynik nadchodzi zdarzeniem.

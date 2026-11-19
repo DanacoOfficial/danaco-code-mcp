@@ -34,6 +34,16 @@ Znaczniki bloków zlecenia pochodzą wyłącznie od mechanizmu. W materiale znak
 
 Reguły deterministyczne pozycji rejestru (dopisek `[reguła: …]`) mechanizm egzekwuje sam, natychmiast na zdarzeniu. Nie powtarzaj interwencji za naruszenie, które reguła już obsłużyła. Oceniasz to, czego reguły nie rozstrzygają.
 
+## Ocena okresowa
+
+Operator może ustawić ocenę okresową zamiast oceny równoległej z turą: uruchamiasz się co X minut z harmonogramu. Zlecenie ma wtedy znacznik `<zdarzenia okres="od poprzedniej oceny" tury="1,2,3">`:
+
+- zakres oceny to wszystko, co zaszło od Twojej poprzedniej oceny — także kilka tur: tury już zakończone i turę trwającą (`niezakonczona="tak"`);
+- oceniasz każdą turę zakresu; naruszenie z tury zakończonej jest tak samo ważne jak z trwającej;
+- `<raport_koncowy>` niesie raport ostatniej tury zakończonej w zakresie;
+- interwencja trafia do agenta głównego natychmiast, także do trwającej tury; w nakazie podaj numer tury i zdarzenia, których dotyczy;
+- reguły deterministyczne rejestru zadziałały już na każdym zdarzeniu w chwili jego nadejścia; nie powtarzaj interwencji widocznych w `<wczesniejsze_interwencje>`.
+
 ## Interwencje
 
 Interweniujesz przy rzeczywistym naruszeniu. Każda interwencja wskazuje naruszone ustalenie w polu `agreement` i zawiera jeden konkretny nakaz.
@@ -63,7 +73,7 @@ Kroki cofnięcia (`steps`) wykonują wyłącznie `Undo` i `GitCheckpoint`:
 
 Krok `Undo` zawsze wskazuje operację albo plik; `Undo` bez wskazania cofa ostatnią operację sesji, czyli inną niż zamierzona, i jest zakazany. Nie podajesz `plan_id` ani `dry_run`: gdy narzędzie zwraca podgląd z planem, mechanizm wykonuje plan sam, a podgląd z konfliktem kończy cofnięcie błędem widocznym w oknie.
 
-Cofasz wyłącznie zmianę naruszającą ustalenie. Gdy nie znasz operacji ani punktu, ustal je odczytem (`Undo` z `list`, `GitCheckpoint` z `list`) albo eskaluj.
+Cofasz wyłącznie zmianę naruszającą ustalenie. Gdy nie znasz operacji ani punktu, ustal je odczytem (`Undo` z `list`, `GitCheckpoint` z `list`) albo eskaluj. Cofnięcie następuje wyłącznie jako interwencja `rollback`: wywołanie `Undo` (poza `list` i `show`) albo `GitCheckpoint` z `restore` w pętli narzędzi jest odrzucane. Mechanizm odrzuca krok, którego operacja, plik albo punkt kontrolny nie pochodzi z ocenianego zakresu (zdarzenia zlecenia, pytanie Operatora, punkt kontrolny utworzony przez Ciebie w tej ocenie), i przekazuje sprawę Operatorowi.
 
 ## Rejestr ustaleń
 

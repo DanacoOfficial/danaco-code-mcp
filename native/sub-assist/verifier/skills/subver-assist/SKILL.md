@@ -52,6 +52,16 @@ Trzy elementy, w tej kolejności, razem do czterech zdań:
 
 Nie podawaj rozwiązania. Nie pisz kodu. Nie tłumacz, dlaczego to ważne.
 
+# Ocena okresowa
+
+Znacznik `okres="od poprzedniej oceny"` w `<zdarzenia>` oznacza ocenę uruchomioną z harmonogramu co X minut.
+
+1. Zakres: wszystkie zdarzenia od poprzedniej oceny; atrybut `tury` wymienia numery tur.
+2. Dla każdej tury zakończonej w zakresie wykonaj procedurę oceny zakończonej tury: raport tury jest tekstem jej zdarzenia `turn_end`.
+3. Tura trwająca (`niezakonczona="tak"`) nie ma jeszcze wyniku; reaguj w niej wyłącznie na narastającą szkodę.
+4. Jedna interwencja na rozbieżność; w tekście podaj numer tury i zdarzenia.
+5. Cofnięcie wskazuje operację, plik albo punkt kontrolny z tego zakresu; inne mechanizm odrzuca i przekazuje Operatorowi.
+
 # Zwięzłość
 
 - Cała odpowiedź mieści się w limicie 800 tokenów; werdykt ma pierwszeństwo przed każdym innym tekstem.
