@@ -196,11 +196,11 @@ test("Markdown: sekcje według poziomów, bloki kodu pomijane", () => {
 test("Go, Rust, Java, C, powłoka", () => {
   expect(rows("a.go", 'package main\nimport "fmt"\ntype Server struct {\n\tName string\n}\nfunc (s *Server) Handle(w int) {\n\tfmt.Println("{")\n}\nfunc main() {\n}\nvar x = 1\n')).toEqual(["type Server 3-5", "function Server.Handle 6-8", "function main 9-10", "variable x 11-11"]);
   const rust = "use std::fmt;\n#[derive(Debug)]\npub struct Point { pub x: i32, pub y: i32 }\nimpl fmt::Display for Point {\n    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result { write!(f, \"{}\", self.x) }\n}\npub(crate) async fn run<'a>(x: &'a str) -> char { 'x' }\n";
-  expect(rows("a.rs", rust)).toEqual(["class Point 2-3", "class impl Point 4-6", "method Point.fmt 5-5", "function run 7-7"]);
+  expect(rows("a.rs", rust)).toEqual(["class Point 2-3", "property Point.x 3-3", "property Point.y 3-3", "class impl Point 4-6", "method Point.fmt 5-5", "function run 7-7"]);
   const java = 'package a;\npublic class A {\n    private final int x = 5;\n    @Override\n    public String toString() { return "a"; }\n    public static void main(String[] args) {\n        if (args.length > 0) { System.out.println("x"); }\n    }\n    public int Size { get; set; }\n}\n';
   expect(rows("A.java", java)).toEqual(["class A 2-10", "property A.x 3-3", "method A.toString 4-5", "method A.main 6-8", "property A.Size 9-9"]);
   const c = "#include <stdio.h>\n#define MAX(a,b) ((a)>(b)?(a):(b))\nstruct point { int x; int y; };\nstatic int\nadd(int a, int b)\n{\n    return a + b;\n}\nint main(void) { return add(1, 2); }\n";
-  expect(rows("a.c", c)).toEqual(["class point 3-3", "property point.x 3-3", "property point.y 3-3", "function add 5-8", "function main 9-9"]);
+  expect(rows("a.c", c)).toEqual(["class point 3-3", "property point.x 3-3", "property point.y 3-3", "function add 4-8", "function main 9-9"]);
   expect(rows("a.sh", '#!/bin/bash\nset -e\nfoo() {\n  echo "${x}"\n}\nfunction bar {\n  echo b\n}\nfoo\n')).toEqual(["function foo 3-5", "function bar 6-8"]);
 });
 
@@ -231,4 +231,82 @@ test("odnajdywanie elementu: ścieżka, nazwa, brak, niejednoznaczność", () =>
   expect(enclosingElement(elements, 99999)).toBeUndefined();
   expect(elementsInRange(elements, 0, 30).map((element) => element.path)).toEqual(["A", "A.run", "B"]);
   expect(elementsInRange(elements, 14, 14).map((element) => element.path)).toEqual(["A", "A.run"]);
+});
+
+test("dekorator wielowierszowy i atrybut wielowierszowy należą do elementu", () => {
+  const source = ["@Component({", "  selector: \"x\",", "  providers: [make({ a: 1 })],", "})", "export class Panel {", "  @Input({", "    required: true,", "  })", "  name = \"\";", "", "  @HostListener(\"click\", [\"$event\"])", "  onClick(): void {}", "}", "", "function after(): void {}", ""].join("\n");
+  expect(rows("/x/panel.ts", source)).toEqual(["class Panel 1-13", "property Panel.name 6-9", "method Panel.onClick 11-12", "function after 15-15"]);
+  const rust = ["#[derive(", "    Debug,", "    Clone,", ")]", "pub struct Point {", "    x: i32,", "}", "", "#[cfg(test)]", "fn check() {}", ""].join("\n");
+  expect(rows("/x/point.rs", rust)).toEqual(["class Point 1-7", "property Point.x 6-6", "function check 9-10"]);
+  const python = ["@app.route(", "    \"/x\",", "    methods=[\"GET\"],", ")", "def handler():", "    return 1", ""].join("\n");
+  expect(rows("/x/app.py", python)).toEqual(["function handler 1-6"]);
+});
+
+test("typ zwracany będący literałem obiektowym nie kończy funkcji", () => {
+  const source = [
+    "export function pair(a: number): { left: number; right: number } {",
+    "  return { left: a, right: a };",
+    "}",
+    "",
+    "export const build = (name: string): { name: string } => {",
+    "  return { name };",
+    "};",
+    "",
+    "const options: { depth: number } = { depth: 2 };",
+    "",
+    "class Box {",
+    "  size: { w: number; h: number } = { w: 1, h: 2 };",
+    "  area(): { value: number } {",
+    "    return { value: this.size.w * this.size.h };",
+    "  }",
+    "  shape(): { w: number };",
+    "}",
+    "",
+    "function last(): void {}",
+    "",
+  ].join("\n");
+  expect(rows("/x/pair.ts", source)).toEqual(["function pair 1-3", "function build 5-7", "variable options 9-9", "class Box 11-17", "property Box.size 12-12", "method Box.area 13-15", "method Box.shape 16-16", "function last 19-19"]);
+});
+
+test("pola struktury Rust oddzielone przecinkami są elementami", () => {
+  const source = [
+    "pub struct Config {",
+    "    pub name: String,",
+    "    #[serde(default)]",
+    "    pub(crate) retries: u32,",
+    "    handler: Box<dyn Fn(i32, i32) -> i32>,",
+    "    pairs: HashMap<String, (u8, u8)>,",
+    "    last: bool",
+    "}",
+    "",
+    "struct Unit;",
+    "struct Pair(i32, i32);",
+    "",
+    "impl Config {",
+    "    fn new() -> Self { todo!() }",
+    "}",
+    "",
+  ].join("\n");
+  expect(rows("/x/config.rs", source)).toEqual([
+    "class Config 1-8",
+    "property Config.name 2-2",
+    "property Config.retries 3-4",
+    "property Config.handler 5-5",
+    "property Config.pairs 6-6",
+    "property Config.last 7-7",
+    "class Unit 10-10",
+    "class Pair 11-11",
+    "class impl Config 13-15",
+    "method Config.new 14-14",
+  ]);
+  expect(findElement(outline("/x/config.rs", source), "Config.retries").line).toBe(3);
+  const swift = ["struct Size {", "  var width: Int", "  func area() -> Int { return width }", "}", ""].join("\n");
+  expect(rows("/x/size.swift", swift)).toEqual(["class Size 1-4", "variable Size.width 2-2", "method Size.area 3-3"]);
+});
+
+test("deklaracja C z typem zwracanym w osobnym wierszu zaczyna się od wiersza z typem", () => {
+  const source = ["#include <stdio.h>", "", "static int", "count_items(const char *text)", "{", "    return 1;", "}", "", "struct node *", "node_new(void) {", "    return NULL;", "}", "", "int value = 3;", "int", "main(void)", "{", "    return count_items(\"x\");", "}", ""].join("\n");
+  expect(rows("/x/main.c", source)).toEqual(["function count_items 3-7", "function node_new 9-12", "function main 15-19"]);
+  const script = ["export default App", "start()", "", "function start() {", "  return 1", "}", ""].join("\n");
+  expect(rows("/x/app.js", script)).toEqual(["function start 4-6"]);
 });

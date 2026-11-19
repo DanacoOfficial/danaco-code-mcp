@@ -120,10 +120,10 @@ function operationNumber(id: string): number {
 }
 
 /** Przenosi wpis; między systemami plików kopiuje i usuwa źródło. */
-function moveEntry(from: string, to: string): void {
+function moveEntry(from: string, to: string, rename: (from: string, to: string) => void = renameSync): void {
   mkdirSync(dirname(to), { recursive: true });
   try {
-    renameSync(from, to);
+    rename(from, to);
   } catch (failure) {
     if ((failure as NodeJS.ErrnoException).code !== "EXDEV") throw failure;
     cpSync(from, to, { recursive: true, preserveTimestamps: true });
@@ -389,6 +389,17 @@ class Observation {
   }
 }
 
+/** Odbiorca powiadomienia o przywróceniu plików przez cofnięcie: ścieżki i identyfikator operacji cofającej. */
+type RestoreListener = (paths: readonly string[], operation: string | null) => void;
+
+const restoreListeners = new Set<RestoreListener>();
+
+/** Rejestruje odbiorcę wywoływanego po każdym cofnięciu; zwraca funkcję wyrejestrowującą. */
+function onRestored(listener: RestoreListener): () => void {
+  restoreListeners.add(listener);
+  return () => void restoreListeners.delete(listener);
+}
+
 /** Magazyn operacji zmieniających pliki: migawki, dziennik, kosz sesji i cofanie. */
 class ChangeStore {
   readonly root: string;
@@ -498,7 +509,7 @@ class ChangeStore {
     if (change.action === "modify") return { ...base, restore: "write", source: change.snapshot };
     if (change.trash === null) return { ...base, restore: "write", source: change.snapshot };
     if (!exists) return { ...base, restore: "revive", source: change.trash };
-    if (change.directory) throw new ToolError("conflict", "Katalog " + change.path + " istnieje; przywrócenie katalogu z kosza wymaga wolnej ścieżki.");
+    if (change.directory) throw new ToolError("conflict", "Katalog " + change.path + " istnieje; przywrócenie katalogu z kosza wymaga wolnej ścieżki.", "Usuń bieżący katalog narzędziem Delete (trafi do kosza sesji), a następnie powtórz Undo.");
     return { ...base, restore: "write", source: change.trash };
   }
 
@@ -584,9 +595,10 @@ class ChangeStore {
     }
     const operation = transaction.commit();
     this.#mark(plan, operation?.id ?? NOOP);
+    for (const listener of restoreListeners) listener(plan.steps.map((step) => step.path), operation?.id ?? null);
     return { plan, operation };
   }
 }
 
-export { ChangeStore, Transaction, Observation, entryStat, stateMatches, operationNumber };
-export type { SafetyHost, FileAction, FileChange, OperationRecord, OperationMeta, ListFilter, UndoSelector, UndoStep, UndoConflict, UndoPlan, UndoOutcome };
+export { ChangeStore, Transaction, Observation, entryStat, stateMatches, operationNumber, moveEntry, onRestored };
+export type { SafetyHost, FileAction, FileChange, OperationRecord, OperationMeta, ListFilter, UndoSelector, UndoStep, UndoConflict, UndoPlan, UndoOutcome, RestoreListener };
