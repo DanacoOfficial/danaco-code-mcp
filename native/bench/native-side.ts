@@ -45,14 +45,14 @@ function isToolList(value: unknown): value is ToolDefinition[] {
   return Array.isArray(value) && value.length > 0 && value.every(isTool);
 }
 
-/** Kanał doręczeń pomiaru: zapisuje chwilę nadejścia zdarzenia `result` i pierwszego zdarzenia `status` każdego zadania. */
+/** Kanał doręczeń pomiaru: zapisuje chwilę nadejścia zdarzenia `result` i pierwszego zdarzenia `status` albo `notice` każdego zadania. */
 class TimedChannel implements DeliveryChannel {
   readonly #arrived = new Map<string, Arrival<DeliveryEvent>>();
   readonly #waiting = new Map<string, (arrival: Arrival<DeliveryEvent>) => void>();
 
   deliver(event: DeliveryEvent): void {
-    if (event.type !== "result" && event.type !== "status") return;
-    const key = event.type + ":" + event.id;
+    if (event.type !== "result" && event.type !== "status" && event.type !== "notice") return;
+    const key = (event.type === "notice" ? "status" : event.type) + ":" + event.id;
     const arrival = { event, at: performance.now() };
     const waiter = this.#waiting.get(key);
     if (waiter === undefined) {
@@ -88,7 +88,7 @@ class TimedChannel implements DeliveryChannel {
     return arrival === null || arrival.event.type !== "result" ? null : { event: arrival.event, at: arrival.at };
   }
 
-  /** Zwraca pierwsze zdarzenie stanu zadania (trafienie subskrypcji, notatka postępu) albo null po upływie limitu. */
+  /** Zwraca pierwsze zdarzenie stanu albo powiadomienie zadania (trafienie subskrypcji `notice`, notatka postępu) albo null po upływie limitu. */
   status(id: string, timeoutMs: number): Promise<Arrival<DeliveryEvent> | null> {
     return this.#next("status", id, timeoutMs);
   }

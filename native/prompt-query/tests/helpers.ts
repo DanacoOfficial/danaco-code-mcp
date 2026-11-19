@@ -7,7 +7,7 @@ import type { Clock, EnvSource, ResultEvent } from "../../core/index.ts";
 import { MemoryChannel, createHarness, temporarySession } from "../../core/testing.ts";
 import type { TestHarness } from "../../core/testing.ts";
 import { main } from "../cli.ts";
-import { OPERATOR_SERVICE, OperatorGate, PromptQueue, createPromptRelease, tools } from "../index.ts";
+import { OperatorGate, PromptQueue, createPromptRelease, tools } from "../index.ts";
 import type { PromptRelease } from "../index.ts";
 
 interface Fixture {
@@ -28,7 +28,6 @@ function fixture(options: { env?: EnvSource; connected?: boolean; clock?: Clock 
   const harness = createHarness(tools, {
     program: "prompt-query",
     env: options.env ?? {},
-    services: options.connected === false ? {} : { [OPERATOR_SERVICE]: gate.service },
     ...(options.clock === undefined ? {} : { clock: options.clock }),
   });
   const result = async (receipt: ReturnType<TestHarness["executor"]["submit"]>): Promise<ResultEvent> => {
@@ -38,7 +37,7 @@ function fixture(options: { env?: EnvSource; connected?: boolean; clock?: Clock 
   return {
     harness,
     gate,
-    operator: (input = {}) => result(gate.submit((tool, value) => harness.executor.submit(tool, value), input)),
+    operator: (input = {}) => result(gate.submit((tool, value, role) => (options.connected === false ? harness.executor.submit(tool, value) : harness.executor.submit(tool, value, role)), input)),
     agent: (input = {}) => result(harness.executor.submit("PromptQuery", input)),
     queue: () => new PromptQueue({ env: harness.env }),
     release: () => createPromptRelease({ env: harness.env, channel: harness.channel }),

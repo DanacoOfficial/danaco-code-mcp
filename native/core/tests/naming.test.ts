@@ -21,8 +21,8 @@ test("nazwy nadane przez Operatora są na liście nazw bez rodziny", () => {
 });
 
 test("programy prompt-query i prompt-assist przechodzą kontrolę nazw i rejestrację", () => {
-  expect(ANNOUNCED_PROGRAMS).toEqual(["prompt-query", "prompt-assist"]);
-  for (const program of ANNOUNCED_PROGRAMS) expect(programProblems(program)).toEqual([]);
+  expect(ANNOUNCED_PROGRAMS).toEqual([]);
+  for (const program of ["prompt-query", "prompt-assist"]) expect(programProblems(program)).toEqual([]);
   expect(checkNames({ "prompt-query": [tool("PromptQuery")], "prompt-assist": [tool("PromptAssist")] })).toEqual([]);
   expect(programProblems("prompt-other")[0]).toContain("nazwa spoza listy programów");
   const registry = new ToolRegistry();

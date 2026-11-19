@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { ToolError } from "../core/index.ts";
+import { ToolError } from "./contract.ts";
 import type { CommandDialect, CommandLine, LoopBlock, Word } from "./cmdline.ts";
 import { analyzeCommand, hasOption, operands, optionValue } from "./invocation.ts";
 import type { AnalysisOptions, CommandAnalysis, Invocation } from "./invocation.ts";
@@ -30,7 +30,7 @@ interface RuleContext {
 type WaitRule = (invocation: Invocation, context: RuleContext) => string | null;
 
 const texts = (invocation: Invocation): string[] => invocation.args.map((word) => word.text);
-const always: WaitRule = (invocation) => invocation.program;
+const always: WaitRule = (invocation) => invocation.program.toLowerCase();
 const FOLLOW = /^(?:--follow(?:=.*)?|-[a-zA-Z0-9]*[fF][a-zA-Z0-9]*)$/;
 const followed = (invocation: Invocation): boolean => hasOption(invocation.args, FOLLOW);
 
@@ -174,8 +174,15 @@ const WAIT_RULES = new Map<string, WaitRule>(
   }),
 );
 
+const CMDLET_NAME = /^[A-Za-z]+-[A-Za-z]+$/;
+
+/** Nazwa polecenia PowerShell (`Czasownik-Rzeczownik`) jest rozpoznawana bez względu na wielkość liter także w dialekcie bash. */
+function ruleOf(program: string): WaitRule | undefined {
+  return WAIT_RULES.get(program) ?? (CMDLET_NAME.test(program) ? WAIT_RULES.get(program.toLowerCase()) : undefined);
+}
+
 function invocationFinding(invocation: Invocation, context: RuleContext): string | null {
-  return WAIT_RULES.get(invocation.program)?.(invocation, context) ?? codeRule(invocation, context) ?? deviceRule(invocation, context);
+  return ruleOf(invocation.program)?.(invocation, context) ?? codeRule(invocation, context) ?? deviceRule(invocation, context);
 }
 
 const ENDLESS_HEADER = /^while\s+(?:\S*\/)?(?:true|:|\(\(\s*1\s*\)\)|\[\[?\s+1\s+\]\]?|test\s+1)\s*$/;

@@ -35,6 +35,8 @@ const NEW_TOOLS = [
   "SessionPolicy",
 ];
 const POLISH_LETTERS = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
+const PROGRAM_COUNT = 15;
+const TOOL_COUNT = 121;
 const RESULT_LIMIT = 1000;
 const MARKER_ROOM = 400;
 const CALL_TIMEOUT_MS = 8000;
@@ -86,10 +88,15 @@ function settled(opened: Opened, id: string): Promise<ResultEvent> {
 describe("rejestr zbiorczy", () => {
   const registry = createRegistry();
 
-  test("zawiera wszystkie programy i komplet 20 nowych narzędzi", () => {
+  test("zawiera 15 programów, komplet 20 nowych narzędzi oraz PromptQuery i PromptAssist", () => {
     expect(Object.keys(programs).sort()).toEqual(PROGRAMS.filter((program) => program !== "core").sort());
+    expect(Object.keys(programs)).toHaveLength(PROGRAM_COUNT);
     for (const name of NEW_TOOLS) expect(registry.get(name)?.name).toBe(name);
     expect(NEW_TOOLS.length).toBe(20);
+    expect(programs["prompt-query"]?.map((tool) => tool.name)).toEqual(["PromptQuery"]);
+    expect(programs["prompt-assist"]?.map((tool) => tool.name)).toEqual(["PromptAssist"]);
+    expect(registry.byProgram()["prompt-query"]?.map((tool) => tool.name)).toEqual(["PromptQuery"]);
+    expect(tools.length).toBe(TOOL_COUNT);
     expect(registry.names().length).toBe(tools.length);
     expect(new Set(tools.map((tool) => tool.name)).size).toBe(tools.length);
   });

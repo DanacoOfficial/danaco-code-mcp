@@ -107,7 +107,7 @@ function registryLayer(call: PlannedCall, context: ToolContext): { profile: Tool
 
 function waitingLayer(call: PlannedCall): LayerResult | null {
   if (commandDialect(call.tool, call.input) === null) return null;
-  const name = findWaitingCommand(String(call.input["command"]));
+  const name = findWaitingCommand(String(call.input["command"]), commandDialect(call.tool, call.input) ?? "bash");
   if (name === null) return { layer: "waiting", verdict: "allow", detail: "brak polecenia czekającego" };
   return { layer: "waiting", verdict: "deny", detail: "polecenie " + name + " jest odrzucane; wynik zadania w tle jest doręczany samoczynnie" };
 }

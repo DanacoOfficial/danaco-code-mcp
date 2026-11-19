@@ -78,10 +78,10 @@ Biblioteka udostępnia programom przyjmującym wiersz poleceń (`terminal`, `cro
 | `verify.ts` | kontrola składni i porównanie diagnostyki |
 | `change.ts` | pełny przebieg zmiany: analiza, alarm, transakcja, kontrola, wycofanie |
 | `completeness.ts` | wykaz pozostawionych odwołań |
-| `cmdline.ts` | rozbiór składni wiersza poleceń bash i PowerShell: słowa, cytowanie, operatory, przekierowania, dokumenty wbudowane, pętle |
-| `invocation.ts` | ustalenie nazw programów: przypisania, słowa poprzedzające, interpretery, polecenia zagnieżdżone, kod wbudowany |
+| `../core/cmdline.ts` | (plik rdzenia, eksport bez zmian przez `safety/index.ts`) rozbiór składni wiersza poleceń bash i PowerShell: słowa, cytowanie, operatory, przekierowania, dokumenty wbudowane, pętle |
+| `../core/invocation.ts` | (plik rdzenia) ustalenie nazw programów: przypisania, słowa poprzedzające, interpretery, polecenia zagnieżdżone, kod wbudowany |
 | `commands.ts` | reguły poleceń o skutku edycji, nadpisania albo usuwania (`inspectCommand`) |
-| `waiting.ts` | reguły poleceń czekających i o nazwie programu nieustalonej statycznie (`inspectWaiting`, `denyWaiting`) |
+| `../core/waitrules.ts` | (plik rdzenia, wspólny dla wszystkich programów uruchamiających polecenia) reguły poleceń czekających i o nazwie programu nieustalonej statycznie (`inspectWaiting`, `denyWaiting`) |
 | `overwrite.ts` | pliki nadpisywane inną drogą (`cp`, `mv`, `patch` …): migawka, odmowa, podgląd w dwóch krokach (`planOverwrites`, `guardOverwrites`) |
 | `text.ts` | wiersze, końce wierszy, wcięcia, różnica unified, skróty |
 | `undo.ts` | narzędzie `Undo` |

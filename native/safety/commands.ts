@@ -2,10 +2,10 @@
 // Danaco Code
 // Version: 1.1.0
 
-import type { CommandDialect, CommandLine, CommandUnit, Word } from "./cmdline.ts";
+import type { CommandDialect, CommandLine, CommandUnit, Word } from "../core/index.ts";
 import { ALARM_MARK } from "./impact.ts";
-import { analyzeCommand, hasOption, operands, optionValue } from "./invocation.ts";
-import type { AnalysisOptions, CommandAnalysis, Invocation } from "./invocation.ts";
+import { analyzeCommand, hasOption, operands, optionValue } from "../core/index.ts";
+import type { AnalysisOptions, CommandAnalysis, Invocation } from "../core/index.ts";
 
 type CommandEffect = "edit" | "delete" | "overwrite" | "discard";
 

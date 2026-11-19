@@ -22,8 +22,9 @@ Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), 
 
 ## Narzędzia natywne (`native/`)
 
-Katalog `native/` zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym przez Bun: 119 narzędzi w 13 programach
-(`safety`, `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`) na wspólnym
+Katalog `native/` zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym przez Bun: 121 narzędzi w 15 programach
+(`safety`, `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`, `prompt-query`,
+`prompt-assist`) na wspólnym
 rdzeniu `native/core`. Są narzędziami bratnimi serwera MCP: kod MCP pozostaje bez zmian i jest specyfikacją zachowania, a narzędzia
 natywne nie są jeszcze wbudowane w Danaco Code CLI.
 
@@ -33,6 +34,11 @@ natywne nie są jeszcze wbudowane w Danaco Code CLI.
 - Zmiany nazw względem MCP: `Jobs` → `Work`, program `shell` → `terminal`; 20 nowych narzędzi (rodziny `Test`, `Evidence`, `Code`,
   `Session` oraz `Delete`, `GitCheckpoint`, `GitStage`, `GitReview`, `AgentWorkflow`, `AgentHandback`, `AgentWait`, `AgentReview`,
   `AgentMerge`, `TaskDispatch`) i `Undo`.
+- Narzędzia Operatora: `PromptQuery` (kolejka promptów wydawanych agentowi po zakończonej turze) i `PromptAssist` (asystent redakcji
+  promptów). Polecenia zmieniające wymagają roli Operatora rdzenia (`native.operator(...)`); stan obu programów w katalogu sesji
+  jest ścieżką chronioną, a ich polecenia konsolowe są odrzucane przez strażnicę terminala.
+- Polecenia czekające wykrywa jeden analizator składniowy rdzenia (`native/core/waitrules.ts`), wspólny dla `Bash`, `PowerShell`,
+  `CronCreate`, `ProgramsRun`, `TestRun`, `EvidenceRecord` i `Vm*Exec`.
 - Rejestr zbiorczy i połączenia między programami: `native/index.ts`; wykaz narzędzi, zasady i polecenia testów: `native/README.md`.
 - Testy: `cd native && bun install --frozen-lockfile && bun test && bun run typecheck && bun run check`.
 

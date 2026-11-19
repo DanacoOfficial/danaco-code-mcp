@@ -5,9 +5,9 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { ToolError } from "../core/index.ts";
-import type { CommandDialect, Word } from "./cmdline.ts";
-import { analyzeCommand, hasOption, operands, optionValue } from "./invocation.ts";
-import type { AnalysisOptions, CommandAnalysis, Invocation } from "./invocation.ts";
+import type { CommandDialect, Word } from "../core/index.ts";
+import { analyzeCommand, hasOption, operands, optionValue } from "../core/index.ts";
+import type { AnalysisOptions, CommandAnalysis, Invocation } from "../core/index.ts";
 import type { PlanStore } from "./plans.ts";
 import { entryStat } from "./store.ts";
 import type { ChangeStore, Observation } from "./store.ts";

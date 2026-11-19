@@ -1,5 +1,19 @@
 # Sprawy otwarte zgłoszone przez agentów przebiegu budowy
 
+## Stan po etapie poprawek i scaleniu końcowym (19.11.2026)
+
+Sekcje poniżej są zapisem z przebiegu budowy i nie zostały przepisane pozycja po pozycji. Etap poprawek (gałęzie `danacotools-fix-*`) rozstrzygnął sprawy swoich programów; rozstrzygnięcia i pozycje pozostawione są opisane w `PROGRAM.md` i `README.md` każdego programu, a stan ustaleń przeglądu O1–O15 w `review.md`, sekcja 6. Scalenie końcowe zamknęło sprawy sekcji „integration”:
+
+- analizator poleceń warstwy safety jest źródłem wykrywania poleceń czekających w rdzeniu i w strażnicy terminala;
+- `startCron` i `stopCron` usunięte (terminy prowadzi rdzeń); przywrócenie pliku stanu `cron` albo `tasks` przez `Undo` zgłasza ciche wywołanie `CronList` albo `TaskList`, które uzgadnia terminy i tablicę zadań;
+- interfejs `agents.subscribe` korzysta z magazynu agentów, centrala zmian stanu w procesie została usunięta; `tasks.update` ma jedną postać;
+- strażnica poleceń `ProgramsRun` ocenia także ścieżki chronione;
+- `ToolResult.view` jest przenoszone do zdarzenia `result`; strażnica ścieżek rozwija przedrostek `$DANACO_SESSION`;
+- prawa nowego pliku z `Write mode_octal` trafiają do transakcji (`FileEdit.mode`);
+- programy `prompt-query` i `prompt-assist` są w rejestrze zbiorczym, z rolą Operatora rdzenia, ochroną stanu i odmową poleceń konsolowych w strażnicy terminala.
+
+Pozostają otwarte: `guardOverwrites` nieużywane przez terminal (O2), `agents.describe` o dwóch postaciach i podwójna deklaracja `AgentsPort` (O11), odtworzenie `benchmark.md` i `benchmark.json`, przebieg z rzeczywistym Code CLI, klientem okienkowym i maszynami (O10) oraz decyzje Operatora (O14).
+
 ## core
 
 - Hook zapisu środowiska (narzędzia Write i Edit) dopisuje na początku każdego pliku wiersz '// Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official', czyli przed wymaganym nagłówkiem. W plikach rdzenia usunąłem ten wiersz przed rewizją, bo wymaganie Operatora mówi o nagłówku od pierwszego znaku. Każdy kolejny agent musi zrobić to samo przed rewizją; kontrola nagłówków (bun core/scripts/check.ts headers) wykrywa ten wiersz jako naruszenie.

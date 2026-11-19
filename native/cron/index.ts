@@ -10,5 +10,3 @@ import { cronList } from "./list.ts";
 const tools: readonly ToolDefinition[] = [cronCreate, cronList, cronDelete];
 
 export { tools, cronCreate, cronList, cronDelete };
-export { startCron, stopCron } from "./scheduler.ts";
-export type { CronHost, CronStartOptions } from "./scheduler.ts";

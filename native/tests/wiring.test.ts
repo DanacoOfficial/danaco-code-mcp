@@ -135,9 +135,26 @@ test("AgentWorkflow prowadzi agentów przez interfejs agents, a AgentWait dostaj
   expect(waiting.text).toContain("wait-1");
   const stopped = await bench.call("AgentStop", { work_id: hanging.id });
   expect(stopped.isError).toBe(false);
-  const settled = await bench.channel.next((event: DeliveryEvent) => event.type === "result" && event.tool === "AgentWait" && event.command === "status");
+  const settled = await bench.channel.next((event: DeliveryEvent) => event.type === "notice" && event.tool === "AgentWait" && event.topic === "barrier");
   expect(settled.text).toContain("wait-1");
 }, 30_000);
+
+test("Undo przywracające definicję zadania cyklicznego od razu uzgadnia terminy cichym odczytem", async () => {
+  const bench = open();
+  await bench.call("CronCreate", { schedule: "every 10m", message: "sprawdź kolejkę" });
+  const armed = (): boolean => bench.native.executor.deferred().some((item) => item.tool === "CronCreate");
+  const reads = (): number => bench.native.executor.works().filter((work) => work.tool === "CronList").length;
+  expect(armed()).toBe(true);
+  const removed = await bench.call("CronDelete", { id: "cron-1" });
+  expect(removed.text).toContain("przywraca Undo");
+  expect(armed()).toBe(false);
+  const before = reads();
+  expect((await bench.call("Undo", { action: "last" })).isError).toBe(false);
+  for (let attempt = 0; attempt < 100 && !armed(); attempt += 1) await Bun.sleep(10);
+  expect(reads()).toBe(before + 1);
+  expect(armed()).toBe(true);
+  expect(bench.channel.events.some((event) => event.type === "result" && event.tool === "CronList")).toBe(false);
+});
 
 test("zatrzymanie agenta uruchomionego przez AgentWorkflow nie kończy całego przebiegu", async () => {
   const bench = open();

@@ -151,7 +151,7 @@ test("Fetch zwraca nagłówki, metadane, odnośniki, nagłówki treści i treś�
   const created = harness();
   const head = await call(created, "Fetch", { url: server.base + "/cookie", method: "HEAD" });
   expect(head.text).toContain("HTTP/1.1 200 OK");
-  expect(head.text).toContain("set-cookie: session=[MASKED]");
+  expect(head.text).toContain("set-cookie: session=[ZAMASKOWANO: ciasteczko]");
   const meta = await call(created, "Fetch", { url: server.base + "/article", result_format: "meta" });
   expect(meta.text).toContain("title: Tytuł strony");
   expect(meta.text).toContain("canonical: " + server.base + "/kanon");

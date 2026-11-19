@@ -26,13 +26,13 @@ test("zapis maskujący nazwę programu nie omija wykrywania poleceń czekającyc
     ['sl""eep 5', "sleep"],
     ["busybox sleep 5", "sleep"],
     ["while sleep 1; do date; done", "sleep"],
-    ["tail --follow=name log.txt", "tail --follow=name"],
-    ["gh run watch 12", "gh run watch"],
+    ["tail --follow=name log.txt", "tail -f"],
+    ["gh run watch 12", "gh watch"],
     ["docker wait kontener", "docker wait"],
     ["kubectl rollout status deploy/x", "kubectl rollout status"],
-    ["kubectl get pods -w", "kubectl get pods -w"],
+    ["kubectl get pods -w", "kubectl --watch"],
     ["& 'Start-Sleep' 5", "start-sleep"],
-    ["Start-Process notepad -Wait", "start-process notepad -wait"],
+    ["Start-Process notepad -Wait", "start-process -wait"],
   ];
   for (const [command, name] of disguised) expect(findWaitingCommand(command)).toBe(name);
   for (const command of ["echo 'sleep 5'", 'git commit -m "wait for it"', "grep -rn sleep src", "cat /var/log/sleep.log", "printf '%s\\n' \"tail -f\"", "gh pr view 12"]) expect(findWaitingCommand(command)).toBeNull();

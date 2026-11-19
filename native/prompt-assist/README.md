@@ -198,7 +198,7 @@ Okno jest elementem klienta; narzędzie dostarcza stan, model widoku, zdarzenia 
 
 ### 5.1 Akcje okna → narzędzie
 
-Każda akcja okna jest wywołaniem `PromptAssist` w roli Operatora (przez `OperatorGate.submit`):
+Każda akcja okna jest wywołaniem `PromptAssist` w roli Operatora (przez `native.operator` rejestru zbiorczego albo `OperatorGate.submit`):
 
 | Akcja okna | Wejście narzędzia |
 |---|---|
@@ -257,7 +257,7 @@ interface WindowEvent {
 
 Kolejność w turze: `operator_message` → `assistant_started` → (`assistant_chunk`* → `tool_call` → `tool_result`)* → `assistant_chunk`* → `assistant_message`? → `question`* albo `proposal` → `proposal_state`. Tura nieudana kończy się `error` → `proposal_state` (`failed`).
 
-Wynik samego wywołania (zdarzenie `result` rdzenia dla `work-N`) należy do okna, nie do kontekstu agenta głównego: integrator rozpoznaje je metodą `OperatorGate.owns(id)`.
+Wynik samego wywołania (zdarzenie `result` rdzenia dla `work-N`) należy do okna, nie do kontekstu agenta głównego: integrator rozpoznaje je metodą `native.isOperatorWork(id)` (rola zapisana w rekordzie zadania) albo `OperatorGate.owns(id)`.
 
 ### 5.3 Model widoku
 
@@ -329,19 +329,18 @@ Ograniczenie zakresu działania asystenta wynika z promptu systemowego i skilla:
 ### 7.1 Rola Operatora
 
 ```ts
-const gate = new OperatorGate();
-services["prompt_assist_operator"] = gate.service;
 // wywołanie z okna albo z konsoli Operatora:
-const receipt = gate.submit((tool, input) => executor.submit(tool, input), { action: "compose", content });
+const receipt = executor.submit("PromptAssist", { action: "compose", content }, { role: "operator" });
+// w rejestrze zbiorczym: native.operator("PromptAssist", { action: "compose", content })
+// pomocniczo: new OperatorGate().submit((tool, input, role) => executor.submit(tool, input, role), wejście)
 ```
 
-Rolę ma wyłącznie wywołanie przyjęte przez `gate.submit`; nadanie jest jednorazowe i przypisane do identyfikatora zadania. Wywołanie `PromptAssist` zgłoszone przez model zwykłą drogą (`executor.submit`) roli nie ma. Code CLI wywołuje `gate.submit` wyłącznie na skutek czynności Operatora w oknie bocznym albo w konsoli.
+Rolę rozstrzyga rdzeń (`context.call.role === "operator"`); ma ją wyłącznie wywołanie zgłoszone z opcją `{ role: "operator" }`, a rola jest zapisana w rekordzie tego jednego zadania. Wywołanie `PromptAssist` zgłoszone przez model zwykłą drogą (`executor.submit`) roli nie ma. Code CLI zgłasza wywołanie z rolą wyłącznie na skutek czynności Operatora w oknie bocznym albo w konsoli.
 
 ### 7.2 Wykaz interfejsów (`ExecutorOptions.services`)
 
 | Nazwa | Typ | Wymagany | Dostawca |
 |---|---|---|---|
-| `prompt_assist_operator` | `OperatorAccess` (przez `OperatorGate.service`) | tak | Code CLI |
 | `prompt_assist_model` | `AssistantModel` | nie (domyślnie `cliModel`) | Code CLI |
 | `prompt_assist_main_context` | `MainContextProvider` | nie (bez niego kontekst pusty) | Code CLI |
 | `prompt_assist_tools` | `AssistantTools` (`createAssistantChecks(...).service`) | nie (bez niego brak sprawdzeń) | rejestr zbiorczy |

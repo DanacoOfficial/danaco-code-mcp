@@ -479,6 +479,7 @@ class Executor {
       durationMs,
     };
     if (result.data !== undefined) event.data = masking ? maskValue(result.data, [], this.settings) : result.data;
+    if (result.view !== undefined) event.view = result.view;
     if (record.exitCode !== null || record.signal !== null) Object.assign(event, { exitCode: record.exitCode, signal: record.signal });
     return event;
   }

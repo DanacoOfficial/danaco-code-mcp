@@ -46,12 +46,12 @@ export { findReferences, candidateFiles, formatReferences } from "./completeness
 export type { Reference, ReferenceCategory, ReferenceRequest, ReferenceReport } from "./completeness.ts";
 export { DESTRUCTIVE_COMMAND_PATTERNS, inspectCommand, commandAlarm } from "./commands.ts";
 export type { CommandDialect, CommandEffect, CommandPattern, CommandHit, CommandInspection } from "./commands.ts";
-export { parseCommandLine } from "./cmdline.ts";
-export type { CommandLine, CommandUnit, LoopBlock, Word, WordPart, Redirect, Assignment } from "./cmdline.ts";
-export { analyzeCommand } from "./invocation.ts";
-export type { Invocation, Unresolved, CommandAnalysis, AnalysisOptions } from "./invocation.ts";
-export { inspectWaiting, waitingOf, denyWaiting, MAX_SECONDS } from "./waiting.ts";
-export type { WaitingFinding, WaitingOptions } from "./waiting.ts";
+export { parseCommandLine } from "../core/index.ts";
+export type { CommandLine, CommandUnit, LoopBlock, Word, WordPart, Redirect, Assignment } from "../core/index.ts";
+export { analyzeCommand } from "../core/index.ts";
+export type { Invocation, Unresolved, CommandAnalysis, AnalysisOptions } from "../core/index.ts";
+export { inspectWaiting, waitingOf, denyWaiting, MAX_SECONDS } from "../core/index.ts";
+export type { WaitingFinding, WaitingOptions } from "../core/index.ts";
 export { UNRESOLVED_PROGRAM, inspectAnalysis } from "./commands.ts";
 export { planOverwrites, guardOverwrites, OVERWRITE_THRESHOLD } from "./overwrite.ts";
 export type { OverwriteAction, OverwriteTarget, OverwritePlan, PlanOptions, OverwriteRequest, OverwriteVerdict } from "./overwrite.ts";

@@ -22,7 +22,7 @@ afterEach(async () => {
 describe("wykonanie w tle i doręczenie", () => {
   test("potwierdzenie wraca przed wynikiem, a wynik zaczyna się wierszem stanu", async () => {
     const started = performance.now();
-    const receipt = bench.harness.executor.submit("Bash", { command: "timeout 0.3 yes >/dev/null; echo koniec" });
+    const receipt = bench.harness.executor.submit("Bash", { command: "timeout 0.3 seq 1 99999999999 >/dev/null; echo koniec" });
     expect(performance.now() - started).toBeLessThan(100);
     expect(receipt.accepted).toBe(true);
     expect(receipt.text).toMatch(/^work-\d+$/);
@@ -127,7 +127,7 @@ describe("sesja terminala", () => {
   });
 
   test("polecenia jednej sesji wykonują się po kolei", async () => {
-    const first = bench.harness.executor.submit("Bash", { command: "timeout 0.3 yes >/dev/null; KOLEJNOSC=pierwsze" });
+    const first = bench.harness.executor.submit("Bash", { command: "timeout 0.3 seq 1 99999999999 >/dev/null; KOLEJNOSC=pierwsze" });
     const second = bench.harness.executor.submit("Bash", { command: 'echo "$KOLEJNOSC"' });
     await bench.harness.channel.result(first.id);
     const event = await bench.harness.channel.result(second.id);
@@ -137,7 +137,7 @@ describe("sesja terminala", () => {
   test("długie polecenie nie wstrzymuje następnych i traci prawo zapisu stanu", async () => {
     await bench.close();
     bench = createBench({ env: { DANACO_TOOLS_TERMINAL_SESSION_PATIENCE_MS: "50" } });
-    const slow = bench.harness.executor.submit("Bash", { command: "timeout 0.6 yes >/dev/null; SPOZNIONA=1" });
+    const slow = bench.harness.executor.submit("Bash", { command: "timeout 0.6 seq 1 99999999999 >/dev/null; SPOZNIONA=1" });
     const fast = bench.harness.executor.submit("Bash", { command: "SZYBKA=1; echo szybkie" });
     const fastEvent = await bench.harness.channel.result(fast.id);
     expect(bench.harness.channel.of("result")).toHaveLength(1);
@@ -237,13 +237,13 @@ describe("treść wyniku", () => {
 
 describe("limity i zatrzymanie", () => {
   test("timeout zatrzymuje polecenie ze stanem TIMEOUT", async () => {
-    const event = await bench.bash("echo start; yes >/dev/null", { timeout: 200 });
+    const event = await bench.bash("echo start; seq 1 99999999999 >/dev/null", { timeout: 200 });
     expect(event.text).toMatch(/^TIMEOUT \S+ 1L\nstart$/);
     expect(event.isError).toBe(true);
   });
 
   test("zatrzymanie zadania kończy proces i zwraca wynik częściowy", async () => {
-    const receipt = bench.harness.executor.submit("Bash", { command: "echo czesc; yes >/dev/null" });
+    const receipt = bench.harness.executor.submit("Bash", { command: "echo czesc; seq 1 99999999999 >/dev/null" });
     await Bun.sleep(150);
     bench.harness.executor.stop(receipt.id ?? "", "test");
     const event = await bench.harness.channel.result(receipt.id);
@@ -272,7 +272,7 @@ describe("limity i zatrzymanie", () => {
     await bench.close();
     const clock = new ManualClock();
     bench = createBench({ clock });
-    const receipt = bench.harness.executor.submit("Bash", { command: "echo '45%'; timeout 0.6 yes >/dev/null", progress_regex: "(\\d+)%" });
+    const receipt = bench.harness.executor.submit("Bash", { command: "echo '45%'; timeout 0.6 seq 1 99999999999 >/dev/null", progress_regex: "(\\d+)%" });
     await Bun.sleep(250);
     clock.advance(60_000);
     expect(bench.harness.channel.of("timer")).toHaveLength(1);

@@ -7,8 +7,6 @@ import type { CoreSettings } from "./settings.ts";
 /** Progi długości wartości maskowanej; w testach wystarcza `DEFAULTS` z ustawień. */
 type MaskSettings = Pick<CoreSettings, "maskMinValue" | "maskMinResultValue">;
 
-/** Znacznik dawny zachowany dla zgodności; nowe teksty buduje `maskMarker`. */
-const MASK = "[MASKED]";
 const MARKER_WORD = "ZAMASKOWANO";
 
 type MaskKind =
@@ -133,5 +131,5 @@ function maskValue(value: unknown, found: MaskKind[], settings: MaskSettings): u
   return value;
 }
 
-export { MASK, MASK_LABELS, maskMarker, mask, maskResult, maskValue };
+export { MASK_LABELS, maskMarker, mask, maskResult, maskValue };
 export type { MaskKind, MaskSettings };

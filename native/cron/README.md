@@ -101,7 +101,7 @@ Operator widzi terminy w `executor.deferred()` i anuluje pojedynczy termin przez
 
 ## Połączenia dla integratora
 
-Program nie wymaga żadnego połączenia: nie pobiera interfejsów przez `context.service`, a terminy prowadzi rdzeń. Eksporty `startCron` i `stopCron` pozostają jako funkcje puste wyłącznie po to, by dotychczasowy kod integratora (`native/index.ts`) kompilował się bez zmian; wywołania te oraz interfejs `executor` podłączany dla programu można usunąć.
+Program nie wymaga żadnego połączenia: nie pobiera interfejsów przez `context.service`, a terminy prowadzi rdzeń.
 
 ## Ulepszenia względem MCP
 

@@ -1370,7 +1370,7 @@
     },
     {
       "id": "vm-catalog",
-      "title": "VmCatalog: wykaz pul maszyn (natywne dołącza zajętość pul)",
+      "title": "VmCatalog: wykaz pul maszyn",
       "mcp": {
         "tool": "VmCatalog",
         "arguments": {}
@@ -1407,7 +1407,9 @@
       },
       "native": {
         "tool": "VmCatalog",
-        "arguments": {}
+        "arguments": {
+          "occupancy": true
+        }
       }
     },
     {

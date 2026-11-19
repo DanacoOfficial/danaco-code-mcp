@@ -7,7 +7,7 @@
 | **Licencja** | `native/prompt-query/LICENSE` |
 | **Rola** | kolejka promptów Operatora: Operator zapisuje wiadomości, gdy model pracuje; po każdej turze zakończonej raportem końcowym model otrzymuje dokładnie jedną, pierwszą w bieżącej kolejności |
 | **Obszar sesji** | `$DANACO_SESSION/native/prompt-query/` (`queue.json`, `queue.lock`, `released/prompt-N.txt`) |
-| **Interfejs wymagany** | `prompt_query_operator` (`OperatorAccess`: `isOperator()`), pobierany przez `context.service`; bez niego każde polecenie poza `count` kończy się odmową |
+| **Rola wymagana** | rola Operatora rdzenia (`context.call.role`, nadawana przez `executor.submit(…, { role: "operator" })`); bez niej każde polecenie poza `count` kończy się odmową |
 | **Interfejs udostępniany** | `createPromptRelease(opcje).turnEnded(sygnał)` — mechanizm wydawania wywoływany przez Code CLI po zakończeniu tury |
 | **Polecenie konsolowe** | `bun native/prompt-query/cli.ts` |
 | **Opis** | `native/prompt-query/README.md` |

@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { MASK } from "../core/index.ts";
+import { maskMarker } from "../core/index.ts";
 import { parseHtml } from "./html.ts";
 import type { HtmlDocument, ParseLimits } from "./html.ts";
 import type { MainThresholds } from "./content.ts";
@@ -152,7 +152,7 @@ function classify(contentType: string, body: Uint8Array, sniffBytes: number): st
 function formatHeaders(resp: WebResponse): string {
   const lines = [("HTTP/" + resp.version + " " + resp.status + " " + resp.reason).trimEnd()];
   for (const [name, rawValue] of resp.rawHeaders) {
-    const value = name.toLowerCase() === "set-cookie" ? (rawValue.split("=", 1)[0] ?? "") + "=" + MASK : rawValue;
+    const value = name.toLowerCase() === "set-cookie" ? (rawValue.split("=", 1)[0] ?? "") + "=" + maskMarker("ciasteczko") : rawValue;
     lines.push(name.toLowerCase() + ": " + value);
   }
   return lines.join("\n");

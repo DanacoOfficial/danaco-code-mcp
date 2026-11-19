@@ -22,6 +22,8 @@ interface ResultEvent extends EventBase {
   resultPath: string;
   durationMs: number;
   data?: unknown;
+  /** Model podglądu dla Operatora przekazany przez narzędzie (`ToolResult.view`); rdzeń go nie interpretuje. */
+  view?: unknown;
   exitCode?: number | null;
   signal?: string | null;
   /** `true` oznacza zadanie utracone, którego nie zlecił odbiorca zdarzenia. */

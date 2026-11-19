@@ -199,24 +199,5 @@ function schedulerFor(context: ToolContext): Scheduler {
   return scheduler;
 }
 
-/** Pozostaje dla zgodności typów integratora. */
-interface CronHost {
-  submit(name: string, input: unknown): { accepted: boolean; id: string | null; text: string };
-}
-
-interface CronStartOptions {
-  sessionDir: string;
-  clock: Clock;
-  env: EnvSource;
-  host: CronHost;
-  work?: WorkControl;
-}
-
-/** Pozostaje dla zgodności z integratorem: zadania sesji przejmuje rdzeń. */
-function startCron(_options: CronStartOptions): void {}
-
-/** Pozostaje dla zgodności z integratorem: odliczania zatrzymuje `Executor.shutdown()`. */
-function stopCron(): void {}
-
-export { Scheduler, schedulerFor, startCron, stopCron, deliveryOf, RUN_TOOL, RUN_COMMAND, TICK_COMMAND };
-export type { CronHost, CronStartOptions, TickDecision, LoadedTask };
+export { Scheduler, schedulerFor, deliveryOf, RUN_TOOL, RUN_COMMAND, TICK_COMMAND };
+export type { TickDecision, LoadedTask };

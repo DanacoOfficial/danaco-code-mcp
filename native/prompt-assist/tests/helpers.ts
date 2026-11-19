@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Executor, ToolRegistry, defineTool } from "../../core/index.ts";
 import type { DeliveryEvent, EnvSource, Receipt, ResultEvent, ToolDefinition } from "../../core/index.ts";
 import { MemoryChannel, temporarySession } from "../../core/testing.ts";
-import { AREA, OPERATOR_SERVICE, OperatorGate, SERVICES, createAssistantChecks, tools } from "../index.ts";
+import { AREA, OperatorGate, SERVICES, createAssistantChecks, tools } from "../index.ts";
 import type { AssistState, AssistantChecks, AssistantModel, MainSessionContext, ModelReply, ModelRequest, PromptQueuePort, WindowEvent } from "../index.ts";
 
 type Step = string | Partial<ModelReply> | Error | ((request: ModelRequest) => Partial<ModelReply> | Promise<Partial<ModelReply>>);
@@ -148,7 +148,6 @@ function fixture(options: FixtureOptions = {}): Fixture {
   const window: WindowEvent[] = [];
   const checkSet = options.withTools === true ? checkTools(options.toolNames) : null;
   const services: Record<string, unknown> = { [SERVICES.window]: { push: (event: WindowEvent) => void window.push(event) }, [SERVICES.mainAgent]: main };
-  if (options.operator !== false) services[OPERATOR_SERVICE] = gate.service;
   if (options.model !== null) services[SERVICES.model] = options.model ?? model;
   if (options.queue !== null) services[SERVICES.queue] = options.queue ?? queue;
   if (options.mainContext !== null) services[SERVICES.mainContext] = { snapshot: () => options.mainContext ?? MAIN_CONTEXT };
@@ -162,7 +161,7 @@ function fixture(options: FixtureOptions = {}): Fixture {
     if (!receipt.accepted) throw new Error(receipt.text);
     return channel.result(receipt.id);
   };
-  const submit = (input: Record<string, unknown> = {}): Receipt => gate.submit((tool, value) => executor.submit(tool, value), input);
+  const submit = (input: Record<string, unknown> = {}): Receipt => gate.submit((tool, value, role) => (options.operator === false ? executor.submit(tool, value) : executor.submit(tool, value, role)), input);
   return {
     sessionDir,
     executor,

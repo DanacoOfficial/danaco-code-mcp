@@ -124,7 +124,7 @@ describe("sesja i ustawienia", () => {
     expect(sessions).toHaveLength(1);
     expect(sessions[0]).toMatchObject({ dialect: "bash", name: "budowa", cwd: bench.scratch, turn: event.id, busy: false });
     expect(sessions[0]?.savedAt).not.toBeNull();
-    const running = bench.harness.executor.submit("Bash", { command: "timeout 0.3 yes >/dev/null", session_name: "budowa" });
+    const running = bench.harness.executor.submit("Bash", { command: "timeout 0.3 seq 1 99999999999 >/dev/null", session_name: "budowa" });
     await Bun.sleep(100);
     expect(sessionsService(bench.harness.executor.session).sessions()).toEqual([{ name: "budowa", pid: null, cwd: bench.scratch, busy: true, work_id: running.id }]);
     await bench.harness.channel.result(running.id);
@@ -133,7 +133,7 @@ describe("sesja i ustawienia", () => {
 
   test("zatrzymanie zadania czekającego w kolejce sesji nie uruchamia polecenia", async () => {
     bench = createBench({ env: { DANACO_TOOLS_TERMINAL_SESSION_PATIENCE_MS: "60000" } });
-    const first = bench.harness.executor.submit("Bash", { command: "timeout 0.5 yes >/dev/null" });
+    const first = bench.harness.executor.submit("Bash", { command: "timeout 0.5 seq 1 99999999999 >/dev/null" });
     const second = bench.harness.executor.submit("Bash", { command: "echo nie-powinno > slad.txt" });
     await Bun.sleep(100);
     bench.harness.executor.stop(second.id ?? "", "test");

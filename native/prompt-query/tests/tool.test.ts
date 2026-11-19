@@ -50,7 +50,7 @@ test("definicja spełnia reguły nazw rdzenia", () => {
 
 test("wywołanie wraca natychmiast, a skutek i wynik pojawiają się w tle", async () => {
   const opened = open();
-  const receipt = opened.gate.submit((tool, input) => opened.harness.executor.submit(tool, input), { action: "add", content: "pierwsza" });
+  const receipt = opened.gate.submit((tool, input, role) => opened.harness.executor.submit(tool, input, role), { action: "add", content: "pierwsza" });
   expect(receipt.accepted).toBe(true);
   expect(receipt.id).toMatch(/^work-[0-9]+$/);
   expect(["running", "queued"]).toContain(receipt.state);
@@ -86,7 +86,7 @@ test("bez roli Operatora dostępna jest wyłącznie liczba oczekujących", async
   expect((await opened.agent()).text).toBe("oczekujące: 2, wydawanie wstrzymane");
 });
 
-test("brak podłączonego interfejsu roli oznacza odmowę; rola nie przechodzi na kolejne wywołanie", async () => {
+test("zgłoszenie bez przekazania roli rdzenia oznacza odmowę; rola nie przechodzi na kolejne wywołanie", async () => {
   const closed = open({ connected: false });
   const denied = await closed.operator({ action: "add", content: "a" });
   expect(denied.text).toStartWith("ERR operator_required: Polecenie add wymaga roli Operatora.");
@@ -95,7 +95,7 @@ test("brak podłączonego interfejsu roli oznacza odmowę; rola nie przechodzi n
   const opened = open();
   expect((await opened.operator({ action: "add", content: "a" })).isError).toBe(false);
   expect((await opened.agent({ action: "add", content: "b" })).isError).toBe(true);
-  const rejected = opened.gate.submit((tool, input) => opened.harness.executor.submit(tool, input), { action: "add", nieznane: 1 });
+  const rejected = opened.gate.submit((tool, input, role) => opened.harness.executor.submit(tool, input, role), { action: "add", nieznane: 1 });
   expect(rejected.accepted).toBe(false);
   expect(order(opened.queue())).toEqual(["prompt-1"]);
 });
