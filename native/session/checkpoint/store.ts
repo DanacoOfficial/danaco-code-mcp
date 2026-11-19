@@ -17,6 +17,16 @@ interface Baseline {
   root: string;
   at: number;
   files: Record<string, Entry>;
+  /** Puste katalogi korzenia; brak w stanie początkowym starszego zapisu. */
+  empty?: string[];
+}
+
+/** Stan korzeni poza punktem: wpisy wykluczone, chronione i ponad limit oraz bieżące puste katalogi. */
+interface Outside {
+  excluded: string[];
+  protected: number;
+  large: number;
+  empty: string[];
 }
 
 type PointKind = "base" | "auto" | "manual" | "safety" | "attempt";
@@ -48,6 +58,8 @@ interface Point {
   /** Pliki zmienione od poprzedniego punktu poza narzędziami sesji. */
   external: string[];
   skipped: Skipped;
+  /** Puste katalogi korzeni w chwili punktu; brak w punktach starszego zapisu (katalogi nie są wtedy odtwarzane). */
+  empty?: string[];
 }
 
 interface CaptureMeta {
@@ -166,6 +178,12 @@ class CheckpointStore {
     return this.#scan(roots, false).files;
   }
 
+  /** Bieżący stan korzeni poza punktem i bieżące puste katalogi. */
+  outside(roots: readonly string[]): Outside {
+    const scan = this.#scan(roots, false);
+    return { excluded: scan.excluded, protected: scan.skipped.protected, large: scan.skipped.large, empty: scan.empty };
+  }
+
   #baselinePath(root: string): string {
     return join(this.directory, "roots", createHash("sha256").update(root).digest("hex").slice(0, 16) + ".json");
   }
@@ -181,7 +199,8 @@ class CheckpointStore {
   ensureBaselines(roots: readonly string[]): string[] {
     const missing = roots.filter((root) => !existsSync(this.#baselinePath(root)));
     for (const root of missing) {
-      const baseline: Baseline = { root, at: this.#host.clock.now(), files: Object.fromEntries(this.#scan([root], true).files) };
+      const scan = this.#scan([root], true);
+      const baseline: Baseline = { root, at: this.#host.clock.now(), files: Object.fromEntries(scan.files), empty: scan.empty };
       writeFileSync(this.#baselinePath(root), JSON.stringify(baseline), { mode: 0o600 });
     }
     return missing;
@@ -193,7 +212,7 @@ class CheckpointStore {
     if (baselines.length === 0) throw new ToolError("not_found", "Brak stanu początkowego sesji.", "Stan początkowy zapisuje pierwsze polecenie create.");
     const at = Math.min(...baselines.map((baseline) => baseline.at));
     const skipped = { protected: 0, large: 0, overflow: false };
-    return { id: BASE_ID, number: 0, kind: "base", turn: 0, at, label: "stan początkowy", pinned: true, roots: baselines.map((baseline) => baseline.root), changes: {}, counts: { modified: 0, created: 0, deleted: 0 }, bytes: 0, added: 0, delta: 0, external: [], skipped };
+    return { id: BASE_ID, number: 0, kind: "base", turn: 0, at, label: "stan początkowy", pinned: true, roots: baselines.map((baseline) => baseline.root), changes: {}, counts: { modified: 0, created: 0, deleted: 0 }, bytes: 0, added: 0, delta: 0, external: [], skipped, ...(baselines.every((baseline) => baseline.empty !== undefined) ? { empty: baselines.flatMap((baseline) => baseline.empty ?? []) } : {}) };
   }
 
   #pointPath(id: string): string {
@@ -275,7 +294,7 @@ class CheckpointStore {
     const delta = changedPaths(previous?.changes ?? {}, changes);
     const external = meta.external?.(delta, previous?.at ?? this.base().at) ?? [];
     const kind = meta.kind;
-    const point = this.#write({ kind, turn: meta.turn, at: this.#host.clock.now(), label: meta.label, pinned: meta.pinned === true, roots: [...meta.roots], changes, counts, bytes, added: this.#added, delta: delta.length, external, skipped: scan.skipped });
+    const point = this.#write({ kind, turn: meta.turn, at: this.#host.clock.now(), label: meta.label, pinned: meta.pinned === true, roots: [...meta.roots], changes, counts, bytes, added: this.#added, delta: delta.length, external, skipped: scan.skipped, empty: scan.empty });
     this.#saveCache(scan.files);
     const { pruned, usage } = this.prune([point.id, ...(meta.protect ?? [])]);
     return { point, pruned, baselines, usage };
@@ -335,4 +354,4 @@ class CheckpointStore {
 }
 
 export { BASE_ID, CheckpointStore, changedPaths };
-export type { Baseline, PointKind, Counts, Point, CaptureMeta, CaptureOutcome };
+export type { Baseline, Outside, PointKind, Counts, Point, CaptureMeta, CaptureOutcome };

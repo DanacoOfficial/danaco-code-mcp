@@ -94,7 +94,7 @@ test("katalog usunięty narzędziem sesji nie jest zmianą zewnętrzną, wnętrz
   harness.put(0, ".git/config", "repo zmienione\n");
   harness.put(0, "node_modules/pkg/index.js", "y\n");
   const second = await harness.call(TOOL, { action: "create" });
-  expect(second.text.split("\n")).toHaveLength(1);
+  expect(second.text.split("\n").slice(1)).toEqual(["pominięte: chronione 0, ponad limit rozmiaru 0, wykluczone nazwy 1"]);
   expect(second.text).toContain("zmienione 0, utworzone 0, usunięte 2 | od poprzedniego 2");
   const preview = await harness.call(TOOL, { action: "restore", checkpoint_id: "cp-1" });
   expect(preview.text).not.toContain("ALARM");

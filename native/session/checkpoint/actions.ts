@@ -5,17 +5,21 @@
 import type { ToolContext } from "../../core/index.ts";
 import { ALARM_MARK, openSafety } from "../../safety/index.ts";
 import { LETTERS, countsText } from "./compare.ts";
-import { applyRestore, countSteps, externalPaths, restoreSteps } from "./restore.ts";
-import type { RestoreOutcome, RestorePlan } from "./restore.ts";
+import { applyDirectories, applyRestore, countSteps, externalPaths, planDirectories, restoreSteps } from "./restore.ts";
+import type { DirectoryPlan, RestoreOutcome, RestorePlan } from "./restore.ts";
 import { workspaceRoots } from "./settings.ts";
 import { CheckpointStore } from "./store.ts";
-import type { CaptureOutcome, Point, PointKind } from "./store.ts";
+import type { CaptureOutcome, Outside, Point, PointKind } from "./store.ts";
 
 /** Podgląd przywrócenia: kroki, pliki nieodtwarzalne i pliki zmienione poza narzędziami sesji. */
 interface RestorePreview {
   point: Point;
   plan: RestorePlan;
   external: string[];
+  /** Puste katalogi do utworzenia i do usunięcia. */
+  directories: DirectoryPlan;
+  /** Stan korzeni, którego punkt nie obejmuje i przywrócenie nie odtwarza. */
+  outside: Outside;
 }
 
 interface RestoreResult {
@@ -25,6 +29,23 @@ interface RestoreResult {
   /** Liczba plików niezgodnych z punktem po wykonaniu. */
   remaining: number;
   blocked: number;
+  directories: DirectoryPlan;
+  outside: Outside;
+}
+
+const OUTSIDE_SHOWN = 5;
+
+/** Wiersz o stanie poza punktem: nazwy wykluczone i ścieżki chronione nie są zapisywane ani odtwarzane. */
+function outsideText(outside: Outside): string {
+  if (outside.excluded.length + outside.protected === 0) return "";
+  const rest = outside.excluded.length > OUTSIDE_SHOWN ? ", …" : "";
+  const excluded = outside.excluded.length === 0 ? [] : ["wykluczone nazwy " + String(outside.excluded.length) + " (" + outside.excluded.slice(0, OUTSIDE_SHOWN).join(", ") + rest + ")"];
+  const guarded = outside.protected === 0 ? [] : ["chronione " + String(outside.protected)];
+  return "poza punktem (stan nieodtwarzany): " + [...excluded, ...guarded].join(", ");
+}
+
+function directoriesText(plan: DirectoryPlan): string {
+  return plan.create.length + plan.remove.length === 0 ? "" : ", puste katalogi: utworzone " + String(plan.create.length) + ", usunięte " + String(plan.remove.length);
 }
 
 const KIND_LABELS: Record<PointKind, string> = { base: "początkowy", auto: "auto", manual: "ręczny", safety: "bezpieczeństwa", attempt: "próba" };
@@ -61,7 +82,8 @@ function capturePoint(context: ToolContext, store: CheckpointStore, meta: { kind
 function previewRestore(context: ToolContext, store: CheckpointStore, point: Point, filter: readonly string[]): RestorePreview {
   const plan = restoreSteps(store, point, filter);
   const external = externalPaths(openSafety(context).changes, plan.steps.map((step) => step.path), point.at);
-  return { point, plan, external };
+  const outside = store.outside(point.roots);
+  return { point, plan, external, directories: planDirectories(store, point, filter, outside.empty), outside };
 }
 
 function alarmLine(preview: RestorePreview): string[] {
@@ -74,12 +96,14 @@ function previewLines(preview: RestorePreview): string[] {
   const blocked = preview.plan.blocked.map((item) => "? " + item.path + " — " + item.reason);
   const external = new Set(preview.external);
   const steps = preview.plan.steps.map((step) => (external.has(step.path) ? "! " : "") + LETTERS[step.kind] + " " + step.path);
-  return [...blocked, ...steps];
+  const directories = [...preview.directories.create.map((path) => "A " + path + "/ (pusty katalog)"), ...preview.directories.remove.map((path) => "D " + path + "/ (pusty katalog)")];
+  const outside = outsideText(preview.outside);
+  return [...(outside === "" ? [] : [outside]), ...blocked, ...steps, ...directories];
 }
 
 function previewSummary(preview: RestorePreview): string {
   const blocked = preview.plan.blocked.length;
-  return countsText(countSteps(preview.plan.steps)) + (blocked > 0 ? ", nieodtwarzalne " + String(blocked) : "");
+  return countsText(countSteps(preview.plan.steps)) + directoriesText(preview.directories) + (blocked > 0 ? ", nieodtwarzalne " + String(blocked) : "");
 }
 
 /**
@@ -89,15 +113,21 @@ function previewSummary(preview: RestorePreview): string {
 function executeRestore(context: ToolContext, store: CheckpointStore, point: Point, filter: readonly string[], guard: { kind: "safety" | "attempt"; label: string; turn?: number }): RestoreResult {
   const saved = capturePoint(context, store, { kind: guard.kind, label: guard.label, turn: guard.turn ?? currentTurn(store), protect: [point.id] }).point;
   const plan = restoreSteps(store, point, filter);
+  const directories = planDirectories(store, point, filter, store.outside(point.roots).empty);
   const outcome = applyRestore(context, store, plan.steps, point.roots, "przywrócenie " + point.id);
-  const remaining = restoreSteps(store, point, filter).steps.length;
+  if (filter.length === 0) applyDirectories(context, store, point, directories);
+  const outside = store.outside(point.roots);
+  const left = planDirectories(store, point, filter, outside.empty);
+  const remaining = restoreSteps(store, point, filter).steps.length + left.create.length + left.remove.length;
   context.audit({ event: "checkpoint_restore", point: point.id, guard: saved.id, files: plan.steps.length, remaining });
-  return { outcome, guard: saved, remaining, blocked: plan.blocked.length };
+  return { outcome, guard: saved, remaining, blocked: plan.blocked.length, directories, outside };
 }
 
 function restoredText(result: RestoreResult): string {
   const blocked = result.blocked > 0 ? ", nieodtwarzalne " + String(result.blocked) : "";
-  return countsText(result.outcome.counts) + blocked + " | " + (result.remaining === 0 ? "zgodność pełna" : "niezgodne " + String(result.remaining));
+  const outside = outsideText(result.outside);
+  const match = result.remaining > 0 ? "niezgodne " + String(result.remaining) : outside === "" ? "zgodność pełna" : "zgodność plików objętych punktem pełna";
+  return countsText(result.outcome.counts) + directoriesText(result.directories) + blocked + " | " + match + (outside === "" ? "" : " | " + outside);
 }
 
 export { KIND_LABELS, formatSize, formatTime, pointLine, currentTurn, capturePoint, previewRestore, alarmLine, previewLines, previewSummary, executeRestore, restoredText };

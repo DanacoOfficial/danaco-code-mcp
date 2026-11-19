@@ -23,11 +23,17 @@ interface Skipped {
   protected: number;
   large: number;
   overflow: boolean;
+  /** Liczba wpisów pominiętych przez wykaz wykluczeń; brak w punktach starszego zapisu. */
+  excluded?: number;
 }
 
 interface Scan {
   files: Map<string, Entry>;
   skipped: Skipped;
+  /** Katalogi i pliki pominięte przez wykaz wykluczeń: ich stanu punkt nie zapisuje ani nie odtwarza. */
+  excluded: string[];
+  /** Puste katalogi korzeni. */
+  empty: string[];
 }
 
 /** Wiersz pamięci skrótów: plik o tym samym rozmiarze i czasach nie jest czytany ponownie. */
@@ -122,19 +128,23 @@ function walk(directory: string, options: ScanOptions, scan: Scan): void {
   } catch {
     return;
   }
+  if (items.length === 0) scan.empty.push(directory);
   for (const item of items) {
     if (scan.skipped.overflow) return;
     const path = join(directory, item.name);
-    if (item.name === REPOSITORY_SEGMENT || options.exclude.has(item.name) || options.avoid.includes(path)) continue;
-    if (item.isDirectory()) walk(path, options, scan);
+    if (item.name === REPOSITORY_SEGMENT || options.avoid.includes(path)) continue;
+    if (options.exclude.has(item.name)) scan.excluded.push(path);
+    else if (item.isDirectory()) walk(path, options, scan);
     else visit(path, options, scan);
   }
 }
 
 /** Odczytuje stan plików korzeni; z odbiorcą `sink` zapisuje treść plików nieobecnych w magazynie. */
 function scanRoots(roots: readonly string[], options: ScanOptions): Scan {
-  const scan: Scan = { files: new Map(), skipped: { protected: 0, large: 0, overflow: false } };
+  const scan: Scan = { files: new Map(), skipped: { protected: 0, large: 0, overflow: false }, excluded: [], empty: [] };
   for (const root of roots) walk(root, options, scan);
+  scan.empty = scan.empty.filter((directory) => !roots.includes(directory));
+  scan.skipped.excluded = scan.excluded.length;
   return scan;
 }
 

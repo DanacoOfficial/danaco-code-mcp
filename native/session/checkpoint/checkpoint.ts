@@ -51,12 +51,17 @@ function stored(store: CheckpointStore, input: Input): Point {
   return point;
 }
 
+/** Liczniki stanu poza punktem: ścieżki chronione, pliki ponad limit i nazwy z wykazu wykluczeń. */
+function skippedText(point: Point): string {
+  return "pominięte: chronione " + String(point.skipped.protected) + ", ponad limit rozmiaru " + String(point.skipped.large) + ", wykluczone nazwy " + String(point.skipped.excluded ?? 0);
+}
+
 function captureLines(outcome: CaptureOutcome, store: CheckpointStore): string[] {
   const point = outcome.point;
   const lines = [pointLine(point) + ": " + countsText({ modify: point.counts.modified, create: point.counts.created, delete: point.counts.deleted, mode: 0 }) + " | od poprzedniego " + String(point.delta) + " | magazyn +" + formatSize(point.added)];
   if (outcome.baselines.length > 0) lines.push("stan początkowy zapisany: " + outcome.baselines.join(", "));
   if (point.external.length > 0) lines.push("zmienione poza narzędziami sesji " + String(point.external.length) + ": " + point.external.join(", "));
-  if (point.skipped.protected + point.skipped.large > 0) lines.push("pominięte: chronione " + String(point.skipped.protected) + ", ponad limit rozmiaru " + String(point.skipped.large));
+  if (point.skipped.protected + point.skipped.large + (point.skipped.excluded ?? 0) > 0) lines.push(skippedText(point));
   if (outcome.pruned.length > 0) lines.push("usunięto najstarsze punkty automatyczne: " + outcome.pruned.join(", "));
   if (outcome.usage > store.settings.maxBytes) lines.push("magazyn ponad limit: " + formatSize(outcome.usage) + " z " + formatSize(store.settings.maxBytes));
   return lines;
@@ -101,7 +106,7 @@ async function show(input: Input, context: ToolContext): Promise<ToolResult> {
   const point = chosen(store, input);
   const initial = store.state({ ...store.base(), roots: point.roots });
   const steps = planRestore(store.state(point), initial).steps;
-  const lines = [pointLine(point), "korzenie: " + point.roots.join(", "), "od poprzedniego punktu " + String(point.delta) + " | pominięte: chronione " + String(point.skipped.protected) + ", ponad limit rozmiaru " + String(point.skipped.large)];
+  const lines = [pointLine(point), "korzenie: " + point.roots.join(", "), "od poprzedniego punktu " + String(point.delta) + " | " + skippedText(point)];
   if (point.external.length > 0) lines.push("zmienione poza narzędziami sesji " + String(point.external.length) + ":", ...point.external.map((path) => "! " + path));
   return { text: [...lines, ...steps.map((step) => LETTERS[step.kind] + " " + step.path)].join("\n"), data: point };
 }
@@ -219,7 +224,7 @@ async function settings(input: Input, context: ToolContext): Promise<ToolResult>
 const sessionCheckpoint = defineCommandTool({
   name: TOOL,
   description:
-    "Punkty kontrolne sesji: stan wszystkich plików zmienionych w sesji we wszystkich korzeniach przestrzeni roboczej (także nieśledzonych, utworzonych i usuniętych), bez git. Punkt powstaje samoczynnie po każdej turze albo na żądanie z etykietą. Przywrócenie przebiega w dwóch krokach: podgląd z identyfikatorem planu, potem wykonanie; przed zmianą powstaje punkt bezpieczeństwa, więc przywrócenie da się cofnąć. Wynik jest doręczany samoczynnie.",
+    "Punkty kontrolne sesji: stan plików zmienionych w sesji we wszystkich korzeniach przestrzeni roboczej (także nieśledzonych, utworzonych i usuniętych) oraz pustych katalogów, bez git. Punkt nie obejmuje katalogów i plików o nazwach z wykazu wykluczeń (domyślnie node_modules, .venv, venv, __pycache__, .cache, dist, build, target, .next) ani ścieżek chronionych; wynik podaje ich liczbę jako stan nieodtwarzany. Punkt powstaje samoczynnie po każdej turze albo na żądanie z etykietą. Przywrócenie przebiega w dwóch krokach: podgląd z identyfikatorem planu, potem wykonanie; przed zmianą powstaje punkt bezpieczeństwa, więc przywrócenie da się cofnąć. Wynik jest doręczany samoczynnie.",
   sideEffects: "write",
   parameter: "action",
   defaultCommand: "list",
