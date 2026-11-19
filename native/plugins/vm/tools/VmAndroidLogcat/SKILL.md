@@ -1,6 +1,6 @@
 ---
 name: vm-android-logcat
-description: "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+description: "Dziennik urządzenia Android z filtrem poziomu, pakietu i znaczników oraz skróconymi śladami stosu. Używaj, gdy pada „dlaczego aplikacja się wywala”, „pokaż logcat”, „jakie błędy zgłasza aplikacja”, „pokaż logi Fluttera”, „co się stało po uruchomieniu”."
 license: "Plik LICENSE pluginu vm"
 metadata:
   tool: VmAndroidLogcat
@@ -8,41 +8,110 @@ metadata:
   version: "1.1.0"
 ---
 
-# VmAndroidLogcat
+# VmAndroidLogcat — dziennik urządzenia Android
 
 ## Do czego służy
 
-SZKIELET: dwa–cztery zdania: co narzędzie robi, na czym działa i co zwraca.
+`VmAndroidLogcat` pobiera dziennik urządzenia puli `android` i zwraca go w zwięzłej postaci: domyślnie wiersze poziomu ostrzeżeń i wyższego, z kolejnymi identycznymi wierszami zwiniętymi do jednego z licznikiem `(×N)` i śladami stosu skróconymi. Z `package` zostają ramki stosu tego pakietu, a pozostałe zastępuje wiersz `… N ramek pominiętych`; bez `package` zostaje pierwszych 5 ramek każdego śladu. Pusty dziennik daje wynik `brak wierszy dziennika`.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
-SZKIELET: tabela „Zadanie | Narzędzie” z wierszami dla tego narzędzia i dla narzędzi, z którymi bywa mylone.
+| Zadanie | Narzędzie |
+|---|---|
+| błędy i ostrzeżenia urządzenia albo aplikacji | `VmAndroidLogcat` |
+| dziennik jednej aplikacji ze skróconym śladem stosu | `VmAndroidLogcat` z `package` |
+| tylko wiersze od ostatniego uruchomienia aplikacji | `VmAndroidLogcat` z `since_start` |
+| start aplikacji z dziennikiem w jednym wywołaniu | `VmAndroidRun` z `logcat_lines` |
+| co widać na ekranie | `VmAndroidUi`, `VmAndroidScreenshot` |
+| inne źródła diagnostyki urządzenia | `VmAndroidExec` (`dumpsys`, `getprop`) |
 
 ## Polecenia i parametry
 
-SZKIELET: sprawdź tabele z kodu, dopisz znaczenie wartości i zależności między parametrami.
+Narzędzie nie ma poleceń.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
-| `vm_session` | string | nie | Identyfikator sesji maszyny (litery, cyfry, kropka, podkreślenie, @, łącznik); inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI. |
-| `package` | string | nie | Zawęża dziennik do pakietu. Domyślnie brak. |
-| `lines` | integer | nie | Liczba wierszy pobieranych z urządzenia. Domyślnie wartość klienta (500). |
-| `filter` | string | nie | Znaczniki dziennika, np. 'flutter:V *:S'; zastępuje level. Domyślnie brak. |
-| `level` | `V`, `D`, `I`, `W`, `E`, `F` | nie | Najniższy poziom wierszy. Domyślnie W. |
-| `since_start` | boolean | nie | Tylko wiersze od ostatniego VmAndroidRun. Domyślnie false. |
+| `vm_session` | string | nie | Identyfikator sesji maszyny: od 1 do 100 znaków z zakresu litery, cyfry, `.`, `_`, `@`, `-`; nie może zaczynać się od `-`. Inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI. |
+| `package` | string | nie | Zawęża dziennik do pakietu i wyznacza ramki stosu, które zostają w wyniku. Domyślnie brak: dziennik całego urządzenia. |
+| `lines` | integer | nie | Liczba wierszy pobieranych z urządzenia, od 1 do 100000. Domyślnie wartość klienta (500). |
+| `filter` | string | nie | Znaczniki dziennika w zapisie `znacznik:poziom`, na przykład `flutter:V *:S`, do 500 znaków; zastępuje `level`. Domyślnie brak. |
+| `level` | `V`, `D`, `I`, `W`, `E`, `F` | nie | Najniższy poziom wierszy: szczegółowy, diagnostyczny, informacyjny, ostrzeżenie, błąd, krytyczny. Pomijany, gdy podano `filter`. Domyślnie `W`. |
+| `since_start` | boolean | nie | Zostawia wiersze od ostatniego udanego `VmAndroidRun` (albo `VmAndroidInstall` z `run`) w tej sesji maszyny; wiersze bez znacznika czasu zostają. Domyślnie `false`. |
+| `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
 ## Przykłady
 
-SZKIELET: co najmniej dwa przykłady: blok json z wejściem wywołania i blok text z wynikiem.
+Błędy jednej aplikacji; ramki spoza pakietu zastąpione licznikiem (dziennik z testów programu):
+
+```json
+{"package": "pl.example.app", "level": "E", "lines": 200}
+```
+
+```text
+11-19 15:00:03.000 E AndroidRuntime: FATAL EXCEPTION: main
+11-19 15:00:03.000 E AndroidRuntime: java.lang.IllegalStateException: brak konfiguracji
+11-19 15:00:03.000 E AndroidRuntime: 	at pl.example.app.Main.onCreate(Main.kt:27)
+  … 2 ramek pominiętych
+```
+
+Znaczniki zamiast poziomu, tylko od ostatniego uruchomienia; bez `package` ślad stosu zostaje do 5 ramek:
+
+```json
+{"filter": "flutter:V *:S", "since_start": true}
+```
+
+```text
+11-19 15:00:03.000 E AndroidRuntime: FATAL EXCEPTION: main
+11-19 15:00:03.000 E AndroidRuntime: java.lang.IllegalStateException: brak konfiguracji
+11-19 15:00:03.000 E AndroidRuntime: 	at android.os.Handler.dispatch(Handler.java:1)
+11-19 15:00:03.000 E AndroidRuntime: 	at pl.example.app.Main.onCreate(Main.kt:27)
+11-19 15:00:03.000 E AndroidRuntime: 	at java.lang.Thread.run(Thread.java:2)
+```
+
+Powtórzone wiersze są zwijane z licznikiem:
+
+```json
+{"lines": 100}
+```
+
+```text
+11-19 15:00:04.000 W Choreographer: Skipped 30 frames (×3)
+11-19 15:00:05.000 E app: brak sieci
+```
+
+Brak wierszy na żądanym poziomie:
+
+```json
+{}
+```
+
+```text
+brak wierszy dziennika
+```
 
 ## Zasady działania
 
-SZKIELET: praca w tle, doręczenie wyniku zdarzeniem, limit 1000 znaków i plik pełnego wyniku; dla narzędzia zmieniającego treść: podgląd, alarm, cofanie.
+- Wywołanie działa w tle: potwierdzenie `work-N` wraca natychmiast, a wynik przychodzi zdarzeniem `result`. Narzędzie nie ma parametru oczekiwania.
+- Do kontekstu trafia najwyżej 1000 znaków wyniku (zmiana: `max_chars`), z dłuższego zachowywany jest koniec; pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`.
+- Wywołanie liczy się jako użycie maszyny: w sesji uruchomionej z `ttl_min` odliczanie bezczynności rusza po nim od nowa.
+- Narzędzie wyłącznie czyta dziennik: nie czyści go i nie zmienia stanu urządzenia.
+- `since_start` porównuje znaczniki czasu wierszy z czasem urządzenia zapisanym przy ostatnim uruchomieniu aplikacji, bez udziału zegara serwera.
+- Limit czasu odczytu to 300 s (`DANACO_TOOLS_VM_RUN_TIMEOUT_S`).
 
 ## Pułapki i typowe błędy
 
-SZKIELET: typowe błędy z kodami (np. `invalid_argument`) i sposób naprawy.
+- `brak wierszy dziennika` przy domyślnym poziomie `W` nie oznacza, że aplikacja nic nie zapisała: wiersze informacyjne i diagnostyczne wymagają `level: "I"` albo `"D"`.
+- `filter` zastępuje `level` w całości i przyjmuje wyłącznie znaczniki dziennika (`znacznik:poziom`); wyrażenie regularne ani fragment tekstu nie zadziała. Bez końcowego `*:S` zostają wiersze pozostałych znaczników.
+- `since_start` bez wcześniejszego `VmAndroidRun` w tej sesji maszyny niczego nie zawęża: wynik obejmuje cały pobrany dziennik.
+- `lines` ogranicza liczbę wierszy pobieranych z urządzenia przed filtrem `since_start` i skracaniem; przy gadatliwej aplikacji zwiększ `lines`, aby początek awarii nie wypadł.
+- Bez `package` ślad stosu jest obcinany do 5 pierwszych ramek, które zwykle należą do systemu; ramki aplikacji pokaże wywołanie z `package`.
+- `EXIT 1 …` z komunikatem klienta — brak sesji; sprawdź `VmAndroidStatus`.
+- `ERR invalid_argument: level: dozwolone: V, D, I, W, E, F` — poziom podaje jedna wielka litera.
+- `ERR pool_not_assigned: Pula android nie należy do przydziału maszyn tego profilu.` — pula poza przydziałem profilu.
 
 ## Narzędzia powiązane
 
-SZKIELET: lista narzędzi z pola related pliku tool.json z jednym zdaniem o każdym.
+- `VmAndroidRun` — uruchamia aplikację i wyznacza chwilę, od której liczy `since_start`.
+- `VmAndroidInstall` — instaluje aplikację; z `run` także wyznacza chwilę startu.
+- `VmAndroidUi` — podaje elementy ekranu; nie zastępuje dziennika.
+- `VmAndroidExec` — wykonuje inne polecenia diagnostyczne urządzenia.

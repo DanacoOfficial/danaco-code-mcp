@@ -1,7 +1,7 @@
 {
   "name": "VmDesignStudioGet",
   "plugin": "vm",
-  "short": "",
+  "short": "Pobiera pliki z katalogu pracy sandboxa projektowego do katalogu na serwerze i podaje każdy plik z rozmiarem i skrótem treści. Użyj przed zatrzymaniem sandboxa, aby zachować wyniki pracy; istniejący plik o innej treści wstrzymuje zapis alarmem do ponowienia z jawną zgodą na nadpisanie, które cofa Undo, a wynik renderu finalnego odbiera VmDesignStudioRender.",
   "program": {
     "key": "vm",
     "directory": "vm"
@@ -9,5 +9,12 @@
   "side_effects": "write",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "VmDesignStudioUpload",
+    "VmDesignStudioStop",
+    "Undo",
+    "VmDesignStudioExec",
+    "VmDesignStudioSheet",
+    "VmDesignStudioRender"
+  ]
 }

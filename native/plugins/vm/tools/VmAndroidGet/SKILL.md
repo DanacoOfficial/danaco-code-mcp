@@ -1,6 +1,6 @@
 ---
 name: vm-android-get
-description: "SZKIELET: co narzędzie robi oraz frazy wyzwalające w cudzysłowach „…”."
+description: "Pobranie plików z urządzenia Android do katalogu na serwerze, z alarmem przed nadpisaniem pliku o innej treści. Używaj, gdy pada „pobierz wyniki z emulatora”, „ściągnij pliki z maszyny”, „zapisz efekt pracy w projekcie”, „zabierz raport przed zatrzymaniem”."
 license: "Plik LICENSE pluginu vm"
 metadata:
   tool: VmAndroidGet
@@ -8,40 +8,110 @@ metadata:
   version: "1.1.0"
 ---
 
-# VmAndroidGet
+# VmAndroidGet — pobranie plików z maszyny
 
 ## Do czego służy
 
-SZKIELET: dwa–cztery zdania: co narzędzie robi, na czym działa i co zwraca.
+`VmAndroidGet` pobiera wskazane pliki i katalogi z maszyny puli `android` do katalogu serwera `target_dir`. Pliki trafiają najpierw do katalogu sesji i są porównywane z celem: nowe są zapisywane, identyczne pomijane, a istniejący plik o innej treści wstrzymuje cały zapis alarmem. Wynik to wiersz `pobrano N plików (rozmiar) do <katalog>` z dopiskami i po jednym wierszu `ścieżka rozmiar skrót` na zapisany plik.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
-SZKIELET: tabela „Zadanie | Narzędzie” z wierszami dla tego narzędzia i dla narzędzi, z którymi bywa mylone.
+| Zadanie | Narzędzie |
+|---|---|
+| pobranie wyników pracy z maszyny na serwer | `VmAndroidGet` |
+| pobranie tylko plików zmienionych od poprzedniego pobrania | `VmAndroidGet` z `newer_only` |
+| pobranie i zatrzymanie sesji jednym wywołaniem | `VmAndroidStop` z `plan_id`, `get_paths`, `target_dir` |
+| wysłanie plików do maszyny | `VmAndroidUpload` |
+| cofnięcie nadpisania pliku na serwerze | `Undo` |
+| zrzut ekranu urządzenia | `VmAndroidScreenshot` |
 
 ## Polecenia i parametry
 
-SZKIELET: sprawdź tabele z kodu, dopisz znaczenie wartości i zależności między parametrami.
+Narzędzie nie ma poleceń.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
-| `vm_session` | string | nie | Identyfikator sesji maszyny (litery, cyfry, kropka, podkreślenie, @, łącznik); inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI. |
-| `paths` | array<string> | tak | Ścieżki względne wobec katalogu pracy maszyny; gwiazdka dozwolona. Domyślnie brak (wymagane). |
-| `target_dir` | string | tak | Katalog docelowy na serwerze. Domyślnie brak (wymagany). |
-| `replace` | boolean | nie | Pozwala nadpisać pliki o innej treści; poprzednia treść trafia do migawki sesji. Domyślnie false. |
-| `newer_only` | boolean | nie | Pomija pliki niezmienione od poprzedniego pobrania w tej sesji maszyny. Domyślnie false. |
+| `vm_session` | string | nie | Identyfikator sesji maszyny: od 1 do 100 znaków z zakresu litery, cyfry, `.`, `_`, `@`, `-`; nie może zaczynać się od `-`. Inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI. |
+| `paths` | array<string> | tak | Ścieżki plików i katalogów w urządzeniu, od 1 do 100 pozycji, każda do 300 znaków, gwiazdka dozwolona. Według skilla maszyny klient pobiera z `/sdcard/`, `/storage/emulated/0/` i `/data/local/tmp/` i odtwarza ścieżkę urządzenia pod `target_dir`. |
+| `target_dir` | string | tak | Katalog docelowy na serwerze; ścieżka przechodzi kontrolę zapisu. Brakujące katalogi powstają. |
+| `replace` | boolean | nie | Pozwala nadpisać pliki o innej treści; poprzednia treść trafia do migawki sesji (`op-N`). Domyślnie `false`. |
+| `newer_only` | boolean | nie | Pomija pliki niezmienione od poprzedniego pobrania w tej sesji maszyny. Domyślnie `false`. |
+| `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
+
+Dopiski wiersza wyniku: `nadpisano K (op-N)`, `identyczne K`, `bez zmian od poprzedniego pobrania K`, `chronione pominięte K`, `pominięte przez maszynę: …`.
 
 ## Przykłady
 
-SZKIELET: co najmniej dwa przykłady: blok json z wejściem wywołania i blok text z wynikiem.
+Pobranie katalogu wyników (odpowiedź klienta z testów programu):
+
+```json
+{"paths": ["wynik"], "target_dir": "/srv/projekt/odbior"}
+```
+
+```text
+pobrano 2 plików (76 B) do /srv/projekt/odbior
+wynik/ekran.png 72 B 490d32a15a09
+wynik/raport.txt 4 B a405eba78bf2
+```
+
+Ten sam cel po zmianie pliku w urządzeniu: alarm i brak zapisu:
+
+```json
+{"paths": ["wynik"], "target_dir": "/srv/projekt/odbior"}
+```
+
+```text
+!!! ALARM: pobranie nadpisałoby 1 plików o innej treści w /srv/projekt/odbior; zapis wstrzymany, nic nie zmieniono.
+- wynik/raport.txt (9 B)
+Kontynuacja: to samo wywołanie z replace=true (poprzednia treść trafi do migawki sesji; cofnięcie narzędziem Undo).
+```
+
+Ponowienie z nadpisaniem:
+
+```json
+{"paths": ["wynik"], "target_dir": "/srv/projekt/odbior", "replace": true}
+```
+
+```text
+pobrano 1 plików (9 B) do /srv/projekt/odbior; nadpisano 1 (op-1), identyczne 1
+wynik/raport.txt 9 B 81fa2dbdc165
+```
+
+Tylko pliki zmienione od poprzedniego pobrania:
+
+```json
+{"paths": ["wynik"], "target_dir": "/srv/projekt/odbior", "newer_only": true}
+```
+
+```text
+pobrano 0 plików (0 B) do /srv/projekt/odbior; bez zmian od poprzedniego pobrania 2
+```
 
 ## Zasady działania
 
-SZKIELET: praca w tle, doręczenie wyniku zdarzeniem, limit 1000 znaków i plik pełnego wyniku; dla narzędzia zmieniającego treść: podgląd, alarm, cofanie.
+- Wywołanie działa w tle: potwierdzenie `work-N` wraca natychmiast, a wynik przychodzi zdarzeniem `result`. Narzędzie nie ma parametru oczekiwania.
+- Do kontekstu trafia najwyżej 1000 znaków wyniku (zmiana: `max_chars`); pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`.
+- Wywołanie liczy się jako użycie maszyny: w sesji uruchomionej z `ttl_min` odliczanie bezczynności rusza po nim od nowa.
+- Zapis na serwerze jest chroniony: istniejący plik o innej treści wstrzymuje cały zapis alarmem `!!! ALARM` z wykazem plików, a nic nie zostaje zmienione.
+- To samo wywołanie z `replace: true` nadpisuje pliki jedną transakcją z migawką `op-N`; poprzednią treść przywraca `Undo`. Pliki nowe są zapisywane bez migawki.
+- Pliki chronione w `target_dir` nie są zapisywane (`chronione pominięte K`).
+- Limit czasu pobrania to 1800 s (`DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S`); limit rozmiaru wyników podaje `VmAndroidInfo`.
 
 ## Pułapki i typowe błędy
 
-SZKIELET: typowe błędy z kodami (np. `invalid_argument`) i sposób naprawy.
+- `!!! ALARM: pobranie nadpisałoby N plików o innej treści …` — wynik jest błędem i żaden plik, także nowy, nie został zapisany; porównaj treść i ponów z `replace: true` albo podaj inny `target_dir`.
+- `EXIT 1 …` z komunikatem klienta — brak sesji albo brak wskazanego pliku w maszynie; nic nie zapisano.
+- `ERR internal: ENOENT: no such file or directory, scandir '…/incoming/work-N'` — klient zakończył pobranie bez błędu, ale nie dostarczył żadnego pliku (wzorzec bez trafień); sprawdź ścieżki przez `VmAndroidExec`.
+- `ERR protected_path: Ścieżka chroniona: dostęp odrzucony przez politykę.` — `target_dir` w obszarze chronionym.
+- `ERR invalid_argument: Pole paths: wartość nie może zaczynać się od „-”.` — ścieżka nie może wyglądać jak opcja.
+- Po `VmAndroidStop` pobranie jest niemożliwe: dane maszyny już nie istnieją.
+- `newer_only` porównuje z poprzednim pobraniem w tej sesji maszyny, nie z zawartością `target_dir`: plik usunięty z serwera po pobraniu nie wróci, dopóki nie zmieni się w maszynie.
+- Opis parametru `paths` w schemacie mówi o ścieżkach względnych wobec katalogu pracy; w puli `android` klient oczekuje ścieżek urządzenia (na przykład `/sdcard/Download/raport.txt`), a katalog `wejscie` służy do wysyłki.
 
 ## Narzędzia powiązane
 
-SZKIELET: lista narzędzi z pola related pliku tool.json z jednym zdaniem o każdym.
+- `VmAndroidUpload` — wysyła pliki w przeciwnym kierunku, z serwera do maszyny.
+- `VmAndroidStop` — pole `get_paths` pobiera pliki tuż przed zatrzymaniem sesji.
+- `Undo` — przywraca treść plików nadpisanych przez pobranie z `replace: true`.
+- `VmAndroidExec` — sprawdza w maszynie, jakie pliki istnieją, zanim zostaną pobrane.
+- `VmAndroidScreenshot` — zapisuje zrzut ekranu bez pobierania plików z urządzenia.

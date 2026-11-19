@@ -1,7 +1,7 @@
 {
   "name": "VmDesignStudioSheet",
   "plugin": "vm",
-  "short": "",
+  "short": "Zwraca bieżący arkusz podglądu pracy w sandboxie projektowym: identyfikator i ocenę maszynową, a na żądanie także plik PNG arkusza z porównaniem do wskazanego obrazu. Użyj po każdej zmianie w katalogu pracy i przed pobraniem wyników, aby ocenić efekt; surowy ekran z oknami zapisuje VmDesignStudioScreenshot.",
   "program": {
     "key": "vm",
     "directory": "vm"
@@ -9,5 +9,11 @@
   "side_effects": "write",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "VmDesignStudioScreenshot",
+    "VmDesignStudioGet",
+    "VmDesignStudioRender",
+    "VmDesignStudioPreview",
+    "Read"
+  ]
 }

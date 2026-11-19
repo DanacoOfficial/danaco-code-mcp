@@ -1,7 +1,7 @@
 {
   "name": "VmAndroidUi",
   "plugin": "vm",
-  "short": "",
+  "short": "Zwraca elementy interfejsu widoczne na ekranie urządzenia Android, klikalne i z tekstem, w postaci tekst, identyfikator zasobu i współrzędne środka; pełne drzewo zapisuje w pliku sesji. Użyj przed VmAndroidInput, aby dotknąć właściwego miejsca bez zgadywania współrzędnych ze zrzutu, oraz do sprawdzenia, czy oczekiwany napis jest na ekranie.",
   "program": {
     "key": "vm",
     "directory": "vm"
@@ -9,5 +9,10 @@
   "side_effects": "read",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "VmAndroidInput",
+    "VmAndroidScreenshot",
+    "VmAndroidLogcat",
+    "Read"
+  ]
 }

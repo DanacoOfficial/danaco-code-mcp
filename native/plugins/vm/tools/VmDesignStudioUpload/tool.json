@@ -1,7 +1,7 @@
 {
   "name": "VmDesignStudioUpload",
   "plugin": "vm",
-  "short": "",
+  "short": "Wysyła katalog z serwera do katalogu pracy sandboxa projektowego; kolejne wysłania obejmują tylko pliki o zmienionej treści, a pliki chronione są pomijane. Użyj, aby dostarczyć do sandboxa materiały i źródła w trakcie sesji; gotowe wyniki pobiera VmDesignStudioGet.",
   "program": {
     "key": "vm",
     "directory": "vm"
@@ -9,5 +9,10 @@
   "side_effects": "write",
   "operator": false,
   "commands": [],
-  "related": []
+  "related": [
+    "VmDesignStudioStart",
+    "VmDesignStudioGet",
+    "VmDesignStudioExec",
+    "VmDesignStudioSheet"
+  ]
 }
