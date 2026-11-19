@@ -83,7 +83,7 @@ Stan sesji jest migawką w `$DANACO_SESSION/native/terminal/sessions/<dialekt>-<
 | masowa edycja i usuwanie | `sed -i`, `perl -pi`, `find -delete`, `find -exec rm`, `xargs rm`, `rm`, `rsync --delete`, `Remove-Item`, potok `-replace` z `Set-Content` | `ERR destructive_command` ze wskazaniem `Edit` albo `Delete` |
 | nadpisanie i porzucenie zmian | `>` na istniejący plik, `tee`, `truncate`, `dd of=`, `Set-Content`, `Move-Item -Force`, `git reset --hard`, `git checkout --` | alarm `!!! ALARM`, polecenie nieuruchomione; kontynuacja z `intended` wymieniającym cele albo identyfikator wzorca |
 
-- Cele w katalogach roboczych (`$TMPDIR`, `/tmp`, `/var/tmp` albo `SCRATCH_PATHS`) nie podlegają strażnicy plików. Przekierowanie tworzące nowy plik i dopisanie (`>>`) są dozwolone.
+- Cele w katalogach roboczych (`$TMPDIR`, `/tmp`, `/var/tmp` albo `SCRATCH_PATHS`) nie podlegają strażnicy plików; zwolnienie nie obejmuje katalogu sesji (`$DANACO_SESSION`), katalogu bieżącego ani ich katalogów nadrzędnych, także gdy leżą w katalogu roboczym. Zapis i usuwanie we wnętrzu repozytorium git (`.git`) odrzuca strażnica ścieżek, a parametr `cwd` przechodzi kontrolę ścieżek chronionych. Nazwa programu jest rozpoznawana także z katalogiem (`/bin/rm`), w cudzysłowie i z ukośnikiem wstecznym. Przekierowanie tworzące nowy plik i dopisanie (`>>`) są dozwolone.
 - Cel, którego nie da się rozstrzygnąć (zmienna spoza środowiska, wzorzec nazw), jest traktowany jak plik istniejący.
 - Polecenie potwierdzone przez `intended` jest obserwowane (`changes.observe` z `native/safety`): stan plików sprzed polecenia trafia do migawki, a wiersz stanu podaje `migawka op-N`, którą cofa `Undo`.
 - Każdy rozstrzygnięty cel przechodzi przez strażnicę ścieżek rdzenia (`ERR protected_path`).

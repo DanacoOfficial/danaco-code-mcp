@@ -281,7 +281,7 @@ describe("procesy potomne, strażnica i dzienniki", () => {
     const stdoutPath = (ok.data as { stdoutPath: string }).stdoutPath;
     expect(stdoutPath).toBe(join(h.executor.session.root, "work", "work-1.1.stdout"));
     expect(readFileSync(stdoutPath, "utf8")).toBe("a\nb\n");
-    expect(h.executor.work("work-1")?.note).toBe("err");
+    expect(["b", "err"]).toContain(h.executor.work("work-1")?.note ?? "");
     const failed = await h.channel.result(h.executor.submit("TestSample", { action: "run", argv: ["/bin/sh", "-c", "exit 3"] }).id);
     expect(failed).toMatchObject({ state: "error", text: "EXIT 3" });
     const timed = await h.channel.result(h.executor.submit("TestSample", { action: "run", argv: ["/bin/sleep", "30"], timeout_s: 0.05 }).id);

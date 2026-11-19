@@ -32,7 +32,7 @@ function syncDue(settings: ProgramsSettings, now: number): boolean {
   const failure = FAILURES.get(settings.catalog);
   if (failure !== undefined && now - failure.at < settings.syncRetryMs) return false;
   try {
-    return now - statSync(join(settings.catalog, SYNC_MARK)).mtimeMs >= settings.syncIntervalMs;
+    return now - Math.floor(statSync(join(settings.catalog, SYNC_MARK)).mtimeMs) >= settings.syncIntervalMs;
   } catch {
     return true;
   }

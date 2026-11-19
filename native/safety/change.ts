@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync } from "node:fs";
 import { analyzeImpact, buildAlarm, scopeViolations, unconfirmedItems } from "./impact.ts";
 import type { AlarmGroup, ImpactReport } from "./impact.ts";
 import { entryStat } from "./store.ts";
@@ -70,6 +70,21 @@ function currentText(path: string): string | null {
   return stat !== null && stat.isFile() ? decodeText(readFileSync(path)) : null;
 }
 
+const BYTE_ORDER_MARK = "\ufeff";
+
+/** Zachowuje znacznik BOM istniejącego pliku, gdy nowa treść powstała z tekstu odczytanego bez znacznika. */
+function keepMark(path: string, content: string): string {
+  if (content.startsWith(BYTE_ORDER_MARK) || entryStat(path)?.isFile() !== true) return content;
+  const head = Buffer.alloc(3);
+  const descriptor = openSync(path, "r");
+  try {
+    if (readSync(descriptor, head, 0, 3, 0) < 3) return content;
+  } finally {
+    closeSync(descriptor);
+  }
+  return head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf ? BYTE_ORDER_MARK + content : content;
+}
+
 function prepare(request: ChangeRequest): Prepared[] {
   return request.edits.map((edit) => {
     const before = currentText(edit.path);
@@ -134,7 +149,7 @@ async function writeVerified(changes: ChangeStore, request: ChangeRequest, prepa
   const transaction = changes.begin(request.tool === undefined ? { summary: request.summary } : { summary: request.summary, tool: request.tool });
   for (const item of prepared) {
     if (item.edit.content === null) transaction.remove(item.edit.path);
-    else transaction.write(item.edit.path, item.edit.content);
+    else transaction.write(item.edit.path, keepMark(item.edit.path, item.edit.content));
   }
   const operation = transaction.commit();
   if (operation === null) return { ...base, status: "unchanged", text: "Bez zmian: treść plików jest już zgodna z żądaną." };

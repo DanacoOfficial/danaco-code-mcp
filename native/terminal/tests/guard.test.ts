@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DESTRUCTIVE_COMMAND_PATTERNS } from "../../safety/index.ts";
 import { programOf, rejectInteractive, rejectWaiting, resolveTarget, splitSegments } from "../guard.ts";
@@ -43,6 +43,23 @@ const BASH_WAITING = [
   "python3 -c 'import time; time.sleep(5)'",
   "node -e 'setInterval(() => {}, 1000)'",
   "bash -c 'sleep 3'",
+  "/bin/sleep 5",
+  "\\sleep 5",
+  '"sleep" 5',
+  "'sleep' 5",
+  'sl""eep 5',
+  "busybox sleep 5",
+  "while sleep 1; do date; done",
+  "for ((;;)); do date; done",
+  "tail --follow=name log.txt",
+  "python3 - <<EOF\nimport time\ntime.sleep(3)\nEOF",
+  "perl -e 'select(undef, undef, undef, 5)'",
+  "gh run watch 12",
+  "gh pr checks --watch",
+  "docker wait kontener",
+  "kubectl rollout status deploy/x",
+  "kubectl get pods -w",
+  "systemd-run --wait make",
 ];
 
 const POWERSHELL_WAITING = [
@@ -56,6 +73,10 @@ const POWERSHELL_WAITING = [
   "while ($true) { Get-Date }",
   "while (-not (Test-Path gotowe.flag)) { Write-Output czekam }",
   "do { $p = 1 } until (Get-Process -Name x -ErrorAction Ignore)",
+  "& 'Start-Sleep' 5",
+  "$proces.WaitForExit()",
+  "Start-Process notepad -Wait",
+  "[Console]::ReadKey()",
 ];
 
 const BASH_INTERACTIVE = [
@@ -107,6 +128,11 @@ const BASH_ALLOWED = [
   "while read -r wiersz; do echo \"$wiersz\"; done < log.txt",
   "for f in *.txt; do wc -l \"$f\"; done",
   "timeout 5 make test",
+  "gh pr view -w",
+  "cat sleep.txt",
+  "grep -n 'sleep' plik.txt",
+  "git log --follow plik.txt",
+  "git rm --cached plik.txt",
 ];
 
 /** Polecenie dla każdego wzorca bash warstwy bezpieczeństwa o skutku edycji albo usuwania. */
@@ -121,7 +147,22 @@ const BASH_REJECTED: Record<string, string> = {
   "rm-recursive": "rm -rf build",
   rm: "rm a.txt",
   "rsync-delete": "rsync -a --delete src/ dst/",
+  "git-remove": "git rm -r katalog",
+  "editor-script": "ex -sc '%s/a/b/g|x' a.txt",
 };
+
+/** Zapisy maskujące nazwę programu oraz kod wbudowany interpretera o skutku usunięcia. */
+const BASH_DISGUISED = [
+  "/bin/rm -rf build",
+  "\\rm a.txt",
+  '"rm" -rf build',
+  "r''m a.txt",
+  "busybox rm -rf build",
+  "/usr/bin/sed -i 's/a/b/' a.txt",
+  "python3 -c \"import shutil; shutil.rmtree('build')\"",
+  "node -e \"require('fs').rmSync('a.txt')\"",
+  "python3 - <<EOF\nimport os\nos.remove('a.txt')\nEOF",
+];
 
 /** Polecenie dla każdego wzorca nadpisania albo porzucenia zmian: alarm do potwierdzenia. */
 const BASH_ALARMED: Record<string, string> = {
@@ -201,6 +242,27 @@ describe("masowa edycja i usuwanie", () => {
     const event = await bench.bash(command);
     expect(event.text).toMatch(/^ERR destructive_command: Polecenie odrzucone: .*(Edit|Delete)/);
     expect(existsSync(join(bench.workspace, "a.txt"))).toBe(true);
+  });
+
+  test.each(BASH_DISGUISED)("Bash odrzuca zapis maskujący: %s", async (command) => {
+    const event = await bench.bash(command);
+    expect(event.text).toMatch(/^ERR destructive_command: /);
+    expect(existsSync(join(bench.workspace, "a.txt"))).toBe(true);
+  });
+
+  test("kod wbudowany zapisujący plik i nadpisanie z pominięciem noclobber wstrzymuje alarm", async () => {
+    for (const command of ["python3 -c \"open('a.txt', 'w').write('')\"", "echo x >| a.txt"]) {
+      const event = await bench.bash(command);
+      expect(event.text).toContain("Polecenie nie zostało uruchomione");
+    }
+    expect(readFileSync(join(bench.workspace, "a.txt"), "utf8")).not.toBe("");
+  });
+
+  test("PowerShell odrzuca usuwanie z potoku i przez Invoke-Expression", async () => {
+    for (const command of ["Get-ChildItem *.txt | Remove-Item", "iex 'Remove-Item a.txt'", "& 'Remove-Item' a.txt", "cmd /c del a.txt"]) {
+      const event = await bench.run("PowerShell", { command });
+      expect(event.text).toMatch(/^ERR destructive_command: /);
+    }
   });
 
   test.each(Object.entries(BASH_ALARMED))("Bash wstrzymuje %s alarmem", async (_id, command) => {

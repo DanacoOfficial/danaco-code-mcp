@@ -13,7 +13,7 @@ Katalog zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym prz
 | `native/<program>/` | Programy: `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`. Każdy katalog z narzędziami ma `index.ts` (eksport `tools`), `PROGRAM.md`, `LICENSE` i `tests/`. |
 | `native/tests/` | Testy zbiorcze: rejestr, przejście każdego narzędzia przez wykonawcę, połączenia między programami. |
 | `native/bench/` | Pomiar porównawczy z serwerem MCP (`native/bench/README.md`). |
-| `native/docs/` | Wymagania (`requirements.md`), mapa zgodności z MCP (`parity.md`), nazwy (`naming.md`). |
+| `native/docs/` | Wymagania (`requirements.md`), mapa zgodności z MCP (`parity.md`), nazwy (`naming.md`), ustalenia przeglądu ze stanem i miejscem w kodzie (`review.md`). |
 | `native/LICENSE` | Licencja; treść identyczna z `/danaco-nexus/danaco-projects/danaco-code/LICENSE`. |
 
 Programy importują wyłącznie `native/core` i `native/safety`. Zależności między programami są wąskimi interfejsami pobieranymi przez `context.service`; łączy je wyłącznie `native/index.ts`.

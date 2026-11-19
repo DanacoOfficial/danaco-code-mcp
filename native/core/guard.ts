@@ -38,6 +38,9 @@ const BUILTIN_NAMES = [".netrc", ".pgpass", "id_rsa", "id_ed25519", "id_ecdsa", 
 const ENV_TEMPLATE_SUFFIXES = [".example", ".sample", ".template", ".dist", ".tpl"];
 const BUILTIN_TREES = ["/root", "/etc/danaco/secrets"];
 const BUILTIN_PREFIXES = ["/etc/shadow", "/etc/gshadow"];
+/** Wnętrze repozytorium git: zapis i usuwanie wyłącznie poleceniami git, nigdy narzędziami plików. */
+const REPOSITORY_SEGMENTS = [".git"];
+const WRITING_OPERATIONS = ["write", "delete"];
 
 function expandUser(path: string, env: EnvSource): string {
   if (path === "~" || path.startsWith("~/")) return (env["HOME"] ?? "~") + path.slice(1);
@@ -135,7 +138,7 @@ class Guard implements PathGuard {
       this.#record({ op, decision: "deny", reason: "invalid" });
       throw failure;
     }
-    const denied = this.isProtected(path, directory);
+    const denied = this.isProtected(path, directory) || (WRITING_OPERATIONS.includes(op) && segmentHit(real, REPOSITORY_SEGMENTS));
     const hash = createHash("sha256").update(real, "utf8").digest("hex").slice(0, this.#options.settings.pathHashLength);
     this.#record({ op, decision: denied ? "deny" : "allow", path_hash: hash });
     if (denied) throw new PolicyDenied();

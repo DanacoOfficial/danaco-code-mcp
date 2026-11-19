@@ -124,7 +124,7 @@ async function syncCatalog(context: ToolContext, settings: VmSettings): Promise<
   const directory = catalogDir(settings, context.env);
   const stamp = join(directory, STAMP_FILE);
   try {
-    if (context.clock.now() - statSync(stamp).mtimeMs < settings.numbers.SYNC_INTERVAL_S * 1000) return;
+    if (context.clock.now() - Math.floor(statSync(stamp).mtimeMs) < settings.numbers.SYNC_INTERVAL_S * 1000) return;
   } catch {
     mkdirSync(directory, { recursive: true });
   }

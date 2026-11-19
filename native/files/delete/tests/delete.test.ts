@@ -184,7 +184,7 @@ test("ścieżki chronione i niedozwolone są odrzucane", async () => {
   expect((await bench.call({ paths: ["conf"], recursive: true })).text).toStartWith("ERR protected_path");
   expect((await bench.call({ paths: ["."], recursive: true })).text).toContain("katalog roboczy");
   expect((await bench.call({ paths: [dirname(bench.root)], recursive: true })).text).toStartWith("ERR refused_path");
-  expect((await bench.call({ paths: [".git"] })).text).toContain("dane repozytorium git");
+  expect((await bench.call({ paths: [".git"] })).text).toStartWith("ERR protected_path");
   expect((await bench.call({ paths: [bench.harness.sessionDir], recursive: true })).text).toContain("katalog sesji");
   expect((await bench.call({ paths: [join(bench.harness.sessionDir, "native")], recursive: true })).text).toContain("katalog sesji");
   expect((await bench.call({ paths: ["/"], recursive: true })).text).toStartWith("ERR refused_path");

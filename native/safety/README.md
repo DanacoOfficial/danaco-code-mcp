@@ -213,7 +213,7 @@ const alarm = commandAlarm(inspection);   // "" gdy brak trafień
 
 | Dialekt | Wzorce (`id`) |
 |---|---|
-| `bash` | `sed-in-place`, `perl-in-place`, `ruby-in-place`, `awk-in-place`, `find-delete`, `find-exec`, `xargs-remove`, `rm-recursive`, `rm` (także `unlink`, `shred`, `rmdir`), `truncate`, `dd-output`, `tee-overwrite`, `rsync-delete` |
+| `bash` | `sed-in-place`, `perl-in-place`, `ruby-in-place`, `awk-in-place`, `find-delete`, `find-exec`, `xargs-remove`, `rm-recursive`, `rm` (także `unlink`, `shred`, `rmdir`), `truncate`, `dd-output`, `tee-overwrite`, `rsync-delete`, `git-remove`, `editor-script` (`ex -sc`, `vim -es -c`), `inline-delete` i `inline-write` (kod wbudowany interpretera: `python -c`, `node -e`, dokument wbudowany) |
 | `powershell` | `remove-item`, `remove-item-recursive`, `set-content`, `replace-pipeline`, `foreach-write`, `io-file`, `move-force` |
 | oba | `redirect-overwrite` (`>`, `2>`, `&>` do pliku; `>>` i urządzenia są pomijane), `git-discard` (`checkout --`, `restore`, `reset --hard`, `clean -f`, `stash drop`) |
 

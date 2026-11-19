@@ -2,6 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { plainCommand } from "../core/index.ts";
 import { ALARM_MARK } from "./impact.ts";
 
 type CommandDialect = "bash" | "powershell";
@@ -47,13 +48,18 @@ interface Segment {
   quoted: string[];
 }
 
-const WRAPPERS = "sudo|command|exec|nohup|time|nice|env|then|do|else|builtin|if|while";
+const WRAPPERS = "sudo|command|exec|nohup|time|nice|env|then|do|else|builtin|if|while|busybox|toybox|cmd(?:\\.exe)?\\s+/c";
 /** Początek polecenia w członie: początek członu, nawias grupy albo słowo poprzedzające (sudo, env, then), z przypisaniami zmiennych. */
-const START = "(?:(?:^|[({`])\\s*(?:\\w+=\\S*\\s+)*|(?:^|\\s)(?:" + WRAPPERS + ")\\s+(?:-\\S+\\s+|\\w+=\\S*\\s+)*)";
+const START = "(?:(?:^|[({`])\\s*(?:\\w+=\\S*\\s+)*|(?:^|\\s)(?:" + WRAPPERS + ")\\s+(?:-\\S+\\s+|\\w+=\\S*\\s+)*)(?:[\\w.~-]*/)*";
 const COMMAND_WORD = /^(?:sed|perl|ruby|g?awk|rm|unlink|shred|rmdir|truncate|tee|Remove-Item|ri|del|erase|rd|Set-Content|Out-File|Clear-Content|clc|sc|Move-Item|Copy-Item|mv|cp|move|copy)$/i;
 const ARGS = "(?:[^|;&]*\\s)?";
 const NESTED_DEPTH_MAX = 3;
-const NESTING_COMMAND = /(?:^|[\s;|&({])(?:bash|sh|zsh|dash|eval|su|ssh|sudo|pwsh|powershell|cmd|xargs|watch|timeout|nohup)(?:\.exe)?\s/i;
+const NESTING_COMMAND = /(?:^|[\s;|&({\/])(?:bash|sh|zsh|dash|eval|su|ssh|sudo|pwsh|powershell|cmd|xargs|watch|timeout|nohup|iex|invoke-expression)(?:\.exe)?\s/i;
+/** Interpreter z kodem podanym w opcji albo w dokumencie wbudowanym. */
+const CODE_INTERPRETER = /(?:^|[\s;|&({\/])(?:python[0-9.]*|perl|ruby|node|bun|deno|php)\s/;
+const CODE_DELETE = /\b(?:shutil\.rmtree|os\.(?:remove|unlink|rmdir|removedirs)|rmSync|unlinkSync|rmdirSync|fs\.(?:rm|unlink|rmdir)|FileUtils\.rm\w*|File\.(?:delete|unlink))\b|\.unlink\s*\(|\bunlink\s*[(\s]/;
+const HEREDOC = /<<-?\s*["'\\]?\w/;
+const CODE_WRITE = /\bopen\s*\([^)]*,\s*["'][wax]|\b(?:writeFileSync|writeFile|truncateSync|write_text|write_bytes|File\.write)\b/;
 const DEVICE_TARGET = /^(?:\/dev\/(?:null|stdout|stderr|tty|fd\/\d+)|\$null|nul|[&(].*)$/i;
 const GLOB_CHARS = /[*?[\]{}]/;
 /** Wzorce szczegółowe, przy których ogólne trafienie `rm` w tym samym członie jest pomijane. */
@@ -76,10 +82,12 @@ const DESTRUCTIVE_COMMAND_PATTERNS: readonly CommandPattern[] = [
   bash("truncate", "overwrite", false, START + "truncate\\s", "obcięcie treści pliku (truncate)", "arguments"),
   bash("dd-output", "overwrite", false, START + "dd\\s" + ARGS + "of=(\\S+)", "nadpisanie pliku (dd of=)", "capture"),
   bash("tee-overwrite", "overwrite", false, START + "tee\\s+(?!" + ARGS + "(?:-a|--append)(?:\\s|$))", "nadpisanie pliku (tee bez -a)", "arguments"),
+  bash("git-remove", "delete", false, START + "git\\s+" + ARGS + "rm\\s(?!" + ARGS + "--cached(?:\\s|$))", "usuwanie plików z drzewa roboczego (git rm)"),
+  bash("editor-script", "edit", true, START + "(?:ex|vim?|nvim)\\s+" + ARGS + "-(?:[eE]s|sc|c|s)(?:\\s|$)", "edycja plików skryptem edytora (ex, vim -es)"),
   bash("rsync-delete", "delete", true, START + "rsync\\s" + ARGS + "--delete", "usuwanie plików w katalogu docelowym (rsync --delete)"),
   { id: "git-discard", dialect: "any", effect: "discard", mass: true, pattern: new RegExp(START + "git\\s+" + ARGS + "(?:checkout\\s+" + ARGS + "(?:--\\s|\\.(?:\\s|$))|restore\\s|reset\\s+" + ARGS + "--hard|clean\\s+" + ARGS + "-[a-zA-Z]*f|stash\\s+(?:drop|clear))"), description: "porzucenie zmian w drzewie roboczym (git)", targets: "none" },
   { id: "redirect-overwrite", dialect: "any", effect: "overwrite", mass: false, pattern: /(?:^|[^>&=\-0-9])(?:[012]?>\|?|&>)(?![>&])\s*([^\s;|&>]+)/, description: "przekierowanie nadpisujące plik (>)", targets: "capture" },
-  power("remove-item", "delete", false, START + "(?:Remove-Item|ri|rm|rmdir|del|erase|rd)\\s", "usuwanie plików (Remove-Item)", "arguments"),
+  power("remove-item", "delete", false, START + "(?:Remove-Item|ri|rm|rmdir|del|erase|rd)(?:\\s|$)", "usuwanie plików (Remove-Item)", "arguments"),
   power("remove-item-recursive", "delete", true, START + "(?:Remove-Item|ri|rm|rmdir|del|erase|rd)\\s" + ARGS + "-Rec", "usuwanie drzewa katalogów (Remove-Item -Recurse)", "arguments"),
   power("set-content", "overwrite", false, START + "(?:Set-Content|Out-File|Clear-Content|clc|sc)\\s", "nadpisanie treści pliku (Set-Content, Out-File)", "arguments"),
   power("replace-pipeline", "edit", true, "-replace\\b[^|]*\\|[^;]*(?:Set-Content|Out-File)", "edycja pliku potokiem -replace | Set-Content", "none", true),
@@ -102,7 +110,7 @@ function closeSegment(state: SplitState): void {
   state.quoted = [];
 }
 
-const BASH_TOKENS = /(\\[^])|'([^']*)'?|"((?:[^"\\]|\\[^])*)"?|([;|&\n])|[^]/g;
+const BASH_TOKENS = /(\\[^])|'([^']*)'?|"((?:[^"\\]|\\[^])*)"?|>\||([;|&\n])|[^]/g;
 const POWERSHELL_TOKENS = /(`[^])|'((?:[^']|'')*)'?|"((?:[^"`]|`[^])*)"?|([;|&\n])|[^]/g;
 
 /** Dzieli polecenie na człony w miejscach `;`, `|`, `&` i końca wiersza poza napisami. */
@@ -132,7 +140,7 @@ function argumentsOf(segment: Segment, pattern: RegExp): string[] {
   const from = pattern.exec(segment.bare)?.index ?? 0;
   const words: string[] = [];
   for (const match of segment.raw.slice(from).matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) words.push(match[1] ?? match[2] ?? match[3] ?? "");
-  return words.slice(words.findIndex((word) => COMMAND_WORD.test(word)) + 1);
+  return words.slice(words.findIndex((word) => COMMAND_WORD.test(word.replace(/^.*\//, ""))) + 1);
 }
 
 /** Cel z grupy 1 wzorca, odczytany z brzmienia oryginalnego (napis w cudzysłowie w całości). */
@@ -169,29 +177,43 @@ function targetsOf(pattern: CommandPattern, segment: Segment): string[] {
   return plain;
 }
 
+/** Trafienia wzorców sprawdzanych na pojedynczym członie polecenia. */
+function segmentHits(segment: Segment, patterns: readonly CommandPattern[], hits: CommandHit[]): void {
+  for (const pattern of patterns) {
+    if (!pattern.pattern.test(segment.bare)) continue;
+    const targets = targetsOf(pattern, segment);
+    if (pattern.targets === "capture" && targets.length === 0) continue;
+    const mass = pattern.mass || targets.length > 1 || targets.some((target) => GLOB_CHARS.test(target));
+    hits.push({ id: pattern.id, effect: pattern.effect, mass, description: pattern.description, fragment: segment.raw.trim(), targets });
+  }
+}
+
 function inspectSegments(command: string, dialect: CommandDialect, depth: number, hits: CommandHit[]): void {
   const segments = splitCommand(command, dialect);
   const patterns = DESTRUCTIVE_COMMAND_PATTERNS.filter((pattern) => pattern.dialect === "any" || pattern.dialect === dialect);
+  const perSegment = patterns.filter((item) => item.whole !== true);
   const whole: Segment = { raw: command.trim(), bare: segments.map((segment) => segment.bare).join(" | "), quoted: [] };
   for (const pattern of patterns.filter((item) => item.whole === true)) {
     if (pattern.pattern.test(whole.bare)) hits.push({ id: pattern.id, effect: pattern.effect, mass: pattern.mass, description: pattern.description, fragment: whole.raw, targets: [] });
   }
   for (const segment of segments) {
-    for (const pattern of patterns.filter((item) => item.whole !== true)) {
-      if (!pattern.pattern.test(segment.bare)) continue;
-      const targets = targetsOf(pattern, segment);
-      if (pattern.targets === "capture" && targets.length === 0) continue;
-      const mass = pattern.mass || targets.length > 1 || targets.some((target) => GLOB_CHARS.test(target));
-      hits.push({ id: pattern.id, effect: pattern.effect, mass, description: pattern.description, fragment: segment.raw.trim(), targets });
-    }
+    segmentHits(segment, perSegment, hits);
     if (depth < NESTED_DEPTH_MAX && NESTING_COMMAND.test(segment.bare)) for (const inner of segment.quoted) inspectSegments(inner, dialect, depth + 1, hits);
+    if (CODE_INTERPRETER.test(segment.bare)) inspectCode(segment.quoted.join("\n"), segment.raw.trim(), hits);
   }
+  if (depth === 0 && HEREDOC.test(whole.bare) && CODE_INTERPRETER.test(whole.bare)) inspectCode(command, whole.raw.split("\n")[0] ?? "", hits);
+}
+
+/** Kod wbudowany interpretera: usunięcie albo zapis pliku poza narzędziami edycji. */
+function inspectCode(code: string, fragment: string, hits: CommandHit[]): void {
+  if (CODE_DELETE.test(code)) hits.push({ id: "inline-delete", effect: "delete", mass: false, description: "usuwanie plików w kodzie wbudowanym", fragment, targets: [] });
+  if (CODE_WRITE.test(code)) hits.push({ id: "inline-write", effect: "overwrite", mass: false, description: "zapis pliku w kodzie wbudowanym", fragment, targets: [] });
 }
 
 /** Wykrywa w poleceniu wzorce o skutku edycji, nadpisania albo usunięcia plików, także w poleceniach zagnieżdżonych w napisach. */
 function inspectCommand(command: string, dialect: CommandDialect = "bash"): CommandInspection {
   const found: CommandHit[] = [];
-  inspectSegments(command, dialect, 0, found);
+  inspectSegments(plainCommand(command), dialect, 0, found);
   const specific = new Set(found.filter((hit) => SUPERSEDING.has(hit.id)).map((hit) => hit.fragment));
   const hits = found.filter((hit) => !((hit.id === "rm" || hit.id === "remove-item") && specific.has(hit.fragment)));
   return { hits, mass: hits.some((hit) => hit.mass), targets: [...new Set(hits.flatMap((hit) => hit.targets))] };

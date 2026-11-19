@@ -2,9 +2,9 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, resolve, sep } from "node:path";
-import { ToolError, rejectWaitingCommand } from "../core/index.ts";
+import { ToolError, plainCommand, rejectWaitingCommand } from "../core/index.ts";
 import type { EnvSource, PathGuard } from "../core/index.ts";
 import { commandAlarm, inspectCommand } from "../safety/index.ts";
 import type { CommandDialect, CommandEffect, CommandHit } from "../safety/index.ts";
@@ -122,19 +122,8 @@ function withoutQuoted(command: string): string {
   return command.replace(/'[^']*'/g, "''").replace(/"(?:[^"\\$`]|\\.)*"/g, '""');
 }
 
-const BASH_WAITING: ReadonlyArray<{ pattern: RegExp; name: string }> = [
-  { pattern: /(?:^|[;&|\n]|\bdo\s)\s*(?:while|until)\s+(?:true|:|\(\(\s*1\s*\)\)|\[\s*1\s*\])\s*(?:;|\n)\s*do\b/, name: "pętla bez końca" },
-  { pattern: /(?:^|[;&|\n])\s*until\s[^\n;]*;?\s*\n?\s*do\b/, name: "pętla until" },
-  { pattern: /(?:^|[;&|\n])\s*while\s[^\n;]*(?:pgrep|pidof|kill\s+-0|\bps\s|\[\s*!?\s*-[edfsS]\s|test\s+!?\s*-[edfsS]\s|curl|wget|\bnc\s|ping|is-active|docker\s+inspect)[^\n;]*;?\s*\n?\s*do\b/, name: "pętla odpytująca" },
-  { pattern: /\b(?:journalctl|dmesg)\b[^|;&\n]*\s(?:-[a-zA-Z]*[fw]\b|--follow)/, name: "śledzenie dziennika" },
-  { pattern: /\b(?:docker|podman|kubectl|docker-compose)\s[^|;&\n]*\blogs\b[^|;&\n]*\s(?:-[a-zA-Z]*f\b|--follow)/, name: "śledzenie dziennika" },
-  { pattern: /\bkubectl\s+wait\b|\bpm2\s+logs\b|\bless\s+\+F\b/, name: "polecenie oczekujące" },
-];
-
-const INLINE_CODE_WAITING = /\b(?:python[0-9.]*|perl|ruby|node|bun|php|deno)\b[^|;&\n]*\s-(?:c|e|r|-eval)\b[^]*(?:\bsleep\s*\(|\bsleep\s+\d|Thread\.sleep|setInterval\s*\(|Atomics\.wait)/;
-
 const POWERSHELL_WAITING: ReadonlyArray<{ pattern: RegExp; name: string }> = [
-  { pattern: /\bWait-[A-Za-z]+\b|\bReceive-[J]ob\b[^|;\n]*\s-Wait\b|\bGet-Content\b[^|;\n]*\s-Wait\b/i, name: "polecenie oczekujące" },
+  { pattern: /\bWait-[A-Za-z]+\b|\bReceive-[J]ob\b[^|;\n]*\s-Wait\b|\bGet-Content\b[^|;\n]*\s-Wait\b|\bStart-Process\b[^|;\n]*\s-Wait\b|\.WaitForExit\s*\(|\bReadKey\s*\(/i, name: "polecenie oczekujące" },
   { pattern: /\[(?:System\.)?Threading\.Thread\]::Sleep|\[(?:System\.)?Threading\.Tasks\.Task\]::Delay|\btimeout\s+\/t\b/i, name: "wstrzymanie wykonania" },
   { pattern: /\bwhile\s*\(\s*(?:\$true|1)\s*\)|\bfor\s*\(\s*;\s*;\s*\)/i, name: "pętla bez końca" },
   { pattern: /\b(?:while|until)\s*\([^)]*(?:Test-Path|Get-Process|Test-Connection|Test-NetConnection|Invoke-WebRequest|Get-[J]ob)\b/i, name: "pętla odpytująca" },
@@ -144,13 +133,13 @@ function waitingError(name: string): ToolError {
   return new ToolError("waiting_command", "Polecenie czekające (" + name + ") jest odrzucane.", "Wynik każdego zadania w tle jest doręczany samoczynnie; uruchom właściwe polecenie bez oczekiwania.");
 }
 
-/** Odrzuca polecenia czekające: wzorce rdzenia oraz pętle odpytujące, śledzenie dzienników i wstrzymania w kodzie wbudowanym. */
+/** Odrzuca polecenia czekające: wzorce rdzenia (także pętle odpytujące i kod wbudowany) oraz wzorce PowerShell. */
 function rejectWaiting(command: string, dialect: CommandDialect): void {
   rejectWaitingCommand(command);
-  const bare = withoutQuoted(command);
-  const found = (dialect === "bash" ? BASH_WAITING : POWERSHELL_WAITING).find((rule) => rule.pattern.test(bare));
+  if (dialect !== "powershell") return;
+  const bare = withoutQuoted(plainCommand(command));
+  const found = POWERSHELL_WAITING.find((rule) => rule.pattern.test(bare));
   if (found !== undefined) throw waitingError(found.name);
-  if (INLINE_CODE_WAITING.test(command)) throw waitingError("wstrzymanie w kodzie wbudowanym");
 }
 
 /** Odrzuca polecenia wymagające terminala albo odpowiedzi z klawiatury i podaje wariant nieinteraktywny. */
@@ -185,6 +174,8 @@ interface GuardRequest {
   policy: DestructivePolicy;
   /** Katalogi robocze, w których usuwanie i nadpisywanie nie podlega strażnicy. */
   scratch: readonly string[];
+  /** Katalog sesji: razem z katalogiem bieżącym nigdy nie jest zwolniony ze strażnicy, także wewnątrz katalogu roboczego. */
+  sessionDir: string;
   paths: PathGuard;
 }
 
@@ -211,8 +202,28 @@ function resolveTarget(target: string, cwd: string, env: EnvSource): string | nu
   return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
 }
 
-function inScratch(path: string, scratch: readonly string[]): boolean {
-  return scratch.some((root) => path === root || path.startsWith(root.endsWith(sep) ? root : root + sep));
+function isWithin(path: string, root: string): boolean {
+  return path === root || path.startsWith(root.endsWith(sep) ? root : root + sep);
+}
+
+function realOrSame(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
+type ScratchRule = Pick<GuardRequest, "scratch" | "cwd" | "sessionDir">;
+
+/** Cel zwolniony ze strażnicy: leży w katalogu roboczym, poza katalogiem sesji (migawki, kosz, wyniki), i nie jest katalogiem bieżącym ani jego katalogiem nadrzędnym. */
+function inScratch(path: string, rule: ScratchRule): boolean {
+  const forms = [...new Set([path, realOrSame(path)])];
+  if (!forms.some((form) => rule.scratch.some((root) => isWithin(form, root) || isWithin(form, realOrSame(root))))) return false;
+  const session = rule.sessionDir === "" ? [] : [...new Set([resolve(rule.sessionDir), realOrSame(rule.sessionDir)])];
+  if (forms.some((form) => session.some((root) => isWithin(form, root) || isWithin(root, form)))) return false;
+  const current = [...new Set([resolve(rule.cwd), realOrSame(rule.cwd)])];
+  return !forms.some((form) => current.some((directory) => isWithin(directory, form)));
 }
 
 interface Assessed {
@@ -221,7 +232,7 @@ interface Assessed {
 }
 
 /** Czy trafienie wymaga reakcji: pomija cele w katalogach roboczych i nadpisanie tworzące nowy plik. */
-function relevant(item: Assessed, scratch: readonly string[]): boolean {
+function relevant(item: Assessed, scratch: ScratchRule): boolean {
   if (item.hit.targets.length === 0) return true;
   if (item.resolved.every((path) => path !== null && inScratch(path, scratch))) return false;
   const creates = item.hit.effect === "overwrite" && !item.hit.mass && item.resolved.every((path) => path !== null && !existsSync(path));
@@ -245,8 +256,8 @@ function alarmText(hits: CommandHit[]): string {
 function assessDestructive(request: GuardRequest): GuardVerdict {
   const inspection = inspectCommand(request.command, request.dialect);
   const located = inspection.hits.map((hit) => ({ hit, resolved: hit.targets.map((target) => resolveTarget(target, request.cwd, request.env)) }));
-  for (const item of located) for (const path of item.resolved) if (path !== null && !inScratch(path, request.scratch)) request.paths.check("write", path);
-  const assessed = located.filter((item) => relevant(item, request.scratch));
+  for (const item of located) for (const path of item.resolved) if (path !== null && !inScratch(path, request)) request.paths.check("write", path);
+  const assessed = located.filter((item) => relevant(item, request));
   const rejected = request.policy === "reject" ? assessed.find((item) => item.hit.effect === "edit" || item.hit.effect === "delete") : undefined;
   if (rejected !== undefined) {
     throw new ToolError("destructive_command", "Polecenie odrzucone: " + rejected.hit.description + " — " + rejected.hit.fragment.slice(0, 120) + ".", TOOL_HINT[rejected.hit.effect]);

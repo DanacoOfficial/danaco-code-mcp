@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { ALARM_MARK, WHOLE_STRUCTURE, applyChanges, findElement, openSafety, outline, replaceTolerant } from "../index.ts";
 import type { Safety } from "../index.ts";
 import { createWorkspace, processRunner } from "./helpers.ts";
@@ -172,4 +172,16 @@ test("podgląd, brak zmian i usunięcie do kosza sesji", async () => {
   expect(existsSync(path)).toBe(false);
   safety.changes.undo({ kind: "last" });
   expect(space.read("a.ts")).toBe(CODE);
+});
+
+test("znacznik BOM istniejącego pliku zostaje zachowany po zmianie treści odczytanej bez znacznika", async () => {
+  const path = space.file("b.ts", "\ufeff" + CODE);
+  const outcome = await applyChanges(safety.changes, { summary: "alpha", edits: [{ path, content: CODE.replace("x + 1", "x + 2"), target: ["alpha"] }] });
+  expect(outcome.status).toBe("applied");
+  const bytes = readFileSync(path);
+  expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf]);
+  expect(bytes.subarray(3).toString("utf8")).toBe(CODE.replace("x + 1", "x + 2"));
+  const plain = space.file("c.ts", CODE);
+  await applyChanges(safety.changes, { summary: "alpha", edits: [{ path: plain, content: CODE.replace("x + 1", "x + 3"), target: ["alpha"] }] });
+  expect(readFileSync(plain)[0]).toBe("e".charCodeAt(0));
 });

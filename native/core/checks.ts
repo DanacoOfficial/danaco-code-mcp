@@ -16,7 +16,7 @@ const CODE_EXTENSIONS: readonly string[] = [".ts", ".tsx", ".mts", ".cts", ".js"
 /** Rozszerzenia kodu, w których nagłówek `//` nie jest komentarzem; takich plików `native/` nie zawiera. */
 const UNSUPPORTED_EXTENSIONS: readonly string[] = [".py", ".sh", ".bash", ".zsh", ".ps1", ".rb", ".pl", ".lua", ".go", ".rs"];
 
-const SKIPPED_DIRECTORIES: readonly string[] = ["node_modules", "fixtures", "coverage", ".git"];
+const SKIPPED_DIRECTORIES: readonly string[] = ["node_modules", "coverage", ".git"];
 const TOOLS_EXPORT = "tools";
 const LICENSE_FILE = "LICENSE";
 const MANIFEST_FILE = "PROGRAM.md";

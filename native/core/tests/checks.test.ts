@@ -62,7 +62,7 @@ describe("kontrola nagłówków", () => {
     expect(headerProblem("a.py", "print(1)")).toContain("nie może nosić wymaganego nagłówka");
   });
 
-  test("przegląd drzewa wykrywa braki i pomija katalogi zależności oraz danych testowych", () => {
+  test("przegląd drzewa wykrywa braki i pomija katalogi zależności, a danych testowych nie zwalnia", () => {
     const root = tree();
     expect(checkHeaders(root)).toEqual([]);
     put(root, "files/bad.ts", "export const x = 1;\n");
@@ -77,6 +77,7 @@ describe("kontrola nagłówków", () => {
       "files/bad.ts: plik nie zaczyna się wymaganym nagłówkiem",
       "files/bin/launch: plik nie zaczyna się wymaganym nagłówkiem",
       "files/script.sh: plik kodu w języku bez komentarza // nie może nosić wymaganego nagłówka",
+      "files/tests/fixtures/sample.py: plik kodu w języku bez komentarza // nie może nosić wymaganego nagłówka",
       "files/tests/late.test.ts: plik nie zaczyna się wymaganym nagłówkiem",
       "files/tsconfig.json: plik nie zaczyna się wymaganym nagłówkiem",
     ]);
