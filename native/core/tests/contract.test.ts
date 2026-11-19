@@ -187,7 +187,7 @@ describe("kontrola nazw", () => {
 
   test("kolizje między programami i nazwy programów", () => {
     const problems = checkNames({ files: [tool("Read")], terminal: [tool("Read"), tool("Bash")], shell: [tool("Work")] });
-    expect(problems).toEqual(["program shell: nazwa spoza listy programów (core, safety, files, terminal, web, tasks, session, agents, programs, vm, cron, lsp, git, verify, prompt-query, prompt-assist)", "Read: kolizja nazw w programach files, terminal"]);
+    expect(problems).toEqual(["program shell: nazwa spoza listy programów (core, safety, files, terminal, web, tasks, session, agents, programs, vm, cron, lsp, git, verify, prompt-query, prompt-assist, media)", "Read: kolizja nazw w programach files, terminal"]);
     expect(() => requireNames({ files: [tool("Glob")] })).toThrow("Naruszenia reguł nazw narzędzi:\n- Glob: pierwszy człon");
     expect(() => requireNames({ files: [tool("Read")] })).not.toThrow();
   });
