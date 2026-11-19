@@ -110,7 +110,7 @@ describe("TestRun z własnym poleceniem", () => {
 
   test("przekroczenie limitu czasu kończy proces i daje błąd", async () => {
     const { bench } = setup({ "README.md": "x\n" });
-    const event = await bench.call("TestRun", { command: "i=0; while [ $i -lt 2000000000 ]; do i=$((i+1)); done", timeout_s: 1 });
+    const event = await bench.call("TestRun", { command: "head -c 40000000000 /dev/zero | sha256sum", timeout_s: 1 });
     expect(event.text).toMatch(/^ERROR run-\d+ custom: liczniki nieznane w [0-9.]+s \| limit czasu/);
     expect(event.text).toContain("uwaga: przekroczono limit czasu 1 s");
   });

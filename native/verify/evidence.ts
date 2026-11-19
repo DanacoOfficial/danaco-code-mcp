@@ -96,7 +96,7 @@ function outputMatches(pattern: string | null, output: string): boolean {
 
 /** Wykonuje polecenie dowodowe i zapisuje dowód z kodem wyjścia, skrótem wyjścia i odciskiem kodu. */
 async function recordCommand(context: ToolContext, spec: CommandSpec): Promise<Evidence> {
-  checkCommandLine(spec.command);
+  checkCommandLine(context, spec.command);
   outputMatches(spec.expectOutput, "");
   await requirePermission(context, "exec", spec.input, spec.command);
   const limit = readPolicy(context.env).commandTimeoutS;

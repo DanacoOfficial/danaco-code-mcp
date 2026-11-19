@@ -173,13 +173,39 @@ function unconfirmedItems(file: string, items: readonly ImpactItem[], intended: 
   return items.filter((item) => !intended.includes(item.path) && !intended.includes(file + "::" + item.path));
 }
 
+/** Pozycja alarmu dla utraty treści w pliku bez elementów struktury. */
+const CONTENT_LOSS = "(utrata treści)";
+const LOSS_LINES_MIN = 2;
+const LOSS_SHARE_PERCENT = 50;
+const LOSS_LINES_ALWAYS = 100;
+
+function filledLines(text: string): number {
+  return text.split("\n").filter((line) => line.trim() !== "").length;
+}
+
+/**
+ * Plik bez elementów struktury (tekst, format spoza tabeli): zmiana, która usuwa znaczną część wierszy, wymaga
+ * potwierdzenia, bo nadpisanie pliku uciętą treścią nie różni się tu od zamierzonego skrócenia.
+ */
+function plainImpact(request: ImpactRequest, structured: boolean): ImpactReport {
+  const empty: ImpactReport = { structured, touched: [], outside: [], unconfirmed: [], added: [], primary: null, blocked: false };
+  const before = filledLines(request.before);
+  const lost = before - filledLines(request.after);
+  const large = lost >= LOSS_LINES_ALWAYS || (lost >= LOSS_LINES_MIN && lost * 100 >= before * LOSS_SHARE_PERCENT);
+  if (!large) return empty;
+  const item: ImpactItem = { ...pseudoItem(CONTENT_LOSS, "removed", request.before.length - request.after.length), kind: "treść: wierszy " + String(lost) + " z " + String(before) };
+  const outside = request.target?.includes(CONTENT_LOSS) === true ? [] : [item];
+  const unconfirmed = unconfirmedItems(request.path, outside, request.intended);
+  return { ...empty, touched: [item], outside, unconfirmed, blocked: unconfirmed.length > 0 };
+}
+
 /** Analiza wpływu zmiany treści pliku: elementy naruszone, elementy poza celem i elementy wymagające potwierdzenia. */
 function analyzeImpact(request: ImpactRequest): ImpactReport {
   const format = structureFormat(request.path);
-  const empty: ImpactReport = { structured: false, touched: [], outside: [], unconfirmed: [], added: [], primary: null, blocked: false };
-  if (format === null || request.before === request.after) return { ...empty, structured: format !== null };
+  if (request.before === request.after) return { structured: format !== null, touched: [], outside: [], unconfirmed: [], added: [], primary: null, blocked: false };
+  if (format === null) return plainImpact(request, false);
   const before = shapeOf(request.path, request.before, format);
-  if (before.elements.length === 0) return empty;
+  if (before.elements.length === 0) return plainImpact(request, false);
   const after = shapeOf(request.path, request.after, format);
   const lost = after.elements.length === 0;
   const touched = lost ? [pseudoItem(WHOLE_STRUCTURE, "removed", request.before.length)] : touchedItems(before, after);
@@ -222,5 +248,5 @@ function buildAlarm(input: AlarmInput): string {
   return lines.join("\n");
 }
 
-export { OUTSIDE_ELEMENTS, WHOLE_STRUCTURE, ALARM_MARK, analyzeImpact, unconfirmedItems, scopeViolations, buildAlarm, describeItem };
+export { OUTSIDE_ELEMENTS, WHOLE_STRUCTURE, CONTENT_LOSS, ALARM_MARK, analyzeImpact, unconfirmedItems, scopeViolations, buildAlarm, describeItem };
 export type { ImpactEffect, ImpactItem, ImpactRequest, ImpactReport, AlarmGroup, AlarmInput };

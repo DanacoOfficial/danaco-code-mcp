@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { existsSync } from "node:fs";
-import { ToolError, isFinished } from "../../core/index.ts";
+import { ToolError, hasOperatorRole, isFinished, operatorRequired } from "../../core/index.ts";
 import type { ToolContext, ToolResult, WorkRecord } from "../../core/index.ts";
 import { optionalHost, present, rowOf, settingsOf, workLine } from "./common.ts";
 import type { Input, WorkRow } from "./common.ts";
@@ -128,7 +128,9 @@ function resultText(record: WorkRecord, context: ToolContext, settings: WorkSett
     if (!isFinished(record)) throw new ToolError("not_finished", "Zadanie " + record.id + " jeszcze działa; wynik zostanie doręczony samoczynnie.");
     throw new ToolError("not_found", "Brak pliku wyniku zadania " + record.id + ".");
   }
-  const path = context.guard.check("read", record.resultPath);
+  const reserved = record.role === "operator";
+  if (reserved && !hasOperatorRole(context)) throw operatorRequired("Work", context.call.command);
+  const path = reserved ? record.resultPath : context.guard.check("read", record.resultPath);
   return readStream([{ path, stream: "stdout", sequence: 1 }], "stdout", 0, settings.readMaxBytes, true).text;
 }
 

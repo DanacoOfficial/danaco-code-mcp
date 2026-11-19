@@ -2,11 +2,12 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { existsSync, realpathSync } from "node:fs";
-import { isAbsolute, resolve, sep } from "node:path";
-import { ToolError, plainCommand, rejectWaitingCommand } from "../core/index.ts";
-import type { EnvSource, PathGuard } from "../core/index.ts";
-import { commandAlarm, inspectCommand } from "../safety/index.ts";
+import { spawnSync } from "node:child_process";
+import { existsSync, realpathSync, statSync } from "node:fs";
+import { basename, isAbsolute, join, resolve, sep } from "node:path";
+import { POWER_EXPRESSIONS, ToolError, foldCode, plainCommand, rejectOperatorConsole, rejectWaitingCommand } from "../core/index.ts";
+import type { EnvSource, GuardRules, PathGuard } from "../core/index.ts";
+import { OVERWRITE_THRESHOLD, commandAlarm, inspectCommand, planOverwrites } from "../safety/index.ts";
 import type { CommandDialect, CommandEffect, CommandHit } from "../safety/index.ts";
 import type { DestructivePolicy } from "./settings.ts";
 
@@ -145,7 +146,7 @@ type WaitingCheck = (command: string, dialect: CommandDialect, options: Analyzer
 function powershellWaiting(command: string, dialect: CommandDialect): void {
   if (dialect !== "powershell") return;
   const bare = withoutQuoted(plainCommand(command));
-  const found = POWERSHELL_WAITING.find((rule) => rule.pattern.test(bare));
+  const found = [...POWERSHELL_WAITING, ...POWER_EXPRESSIONS].find((rule) => rule.pattern.test(bare));
   if (found !== undefined) throw waitingError(found.name);
 }
 
@@ -264,12 +265,54 @@ interface Assessed {
   resolved: (string | null)[];
 }
 
+const DIRECTORY_CHANGE = /^(?:cd|pushd|chdir|set-location|sl|push-location)$/i;
+const DIRECTORIES_MAX = 64;
+
+/** Katalogi bieżące możliwe w trakcie polecenia; `unknown`, gdy celu zmiany katalogu nie da się ustalić statycznie. */
+interface Directories {
+  list: string[];
+  unknown: boolean;
+}
+
+/** Argument zmiany katalogu po opcjach; pusty napis oznacza katalog domowy. */
+function changeTarget(args: readonly string[]): string {
+  const plain = args.filter((arg) => !/^-(?:[LPe@]+|Path|LiteralPath|PassThru|StackName)$/i.test(arg));
+  return plain[0] ?? "";
+}
+
+/**
+ * Katalog wywołania i każdy katalog, do którego polecenie przechodzi (`cd`, `pushd`, `Set-Location`): ścieżka
+ * względna jest oceniana względem wszystkich, bo zmiana katalogu w poleceniu zmienia jej znaczenie.
+ */
+function workingDirectories(command: string, cwd: string, env: EnvSource): Directories {
+  const found: Directories = { list: [resolve(cwd)], unknown: false };
+  for (const segment of splitSegments(command)) {
+    const program = programOf(segment);
+    if (!DIRECTORY_CHANGE.test(program.name)) continue;
+    const target = changeTarget(program.args);
+    if (target === "-") continue;
+    const next = found.list.map((directory) => resolveTarget(target === "" ? "~" : target, directory, env));
+    if (next.some((directory) => directory === null)) found.unknown = true;
+    for (const directory of next) if (directory !== null && !found.list.includes(directory) && found.list.length < DIRECTORIES_MAX) found.list.push(directory);
+  }
+  return found;
+}
+
+/** Cel polecenia rozwiązany względem każdego możliwego katalogu bieżącego; `null`, gdy celu nie da się ustalić. */
+function resolveEvery(target: string, directories: Directories, env: EnvSource): (string | null)[] {
+  const resolved = [...new Set(directories.list.map((directory) => resolveTarget(target, directory, env)))];
+  const relative = !isAbsolute(target.replace(/^~(?=\/|$)/, "/").replace(/^\$(?:env:)?\{?[A-Za-z_][A-Za-z0-9_]*\}?/i, "/"));
+  return directories.unknown && relative && !resolved.includes(null) ? [...resolved, null] : resolved;
+}
+
 /** Czy trafienie wymaga reakcji: pomija cele w katalogach roboczych i nadpisanie tworzące nowy plik. */
 function relevant(item: Assessed, scratch: ScratchRule): boolean {
   if (item.hit.targets.length === 0) return true;
   if (item.resolved.every((path) => path !== null && inScratch(path, scratch))) return false;
-  const creates = item.hit.effect === "overwrite" && !item.hit.mass && item.resolved.every((path) => path !== null && !existsSync(path));
-  return !creates;
+  const absent = item.resolved.every((path) => path !== null && !existsSync(path));
+  const creates = item.hit.effect === "overwrite" && !item.hit.mass && absent;
+  const named = item.hit.effect === "discard" && absent;
+  return !creates && !named;
 }
 
 const confirmKeys = (hit: CommandHit): string[] => (hit.targets.length > 0 ? hit.targets : [hit.id]);
@@ -285,10 +328,71 @@ function alarmText(hits: CommandHit[]): string {
   ].join("\n");
 }
 
+function locate(hit: CommandHit, directories: Directories, env: EnvSource): Assessed {
+  return { hit, resolved: hit.targets.flatMap((target) => resolveEvery(target, directories, env)) };
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Identyfikator potwierdzenia dla polecenia nadpisującego więcej plików, niż obejmuje próg warstwy safety. */
+const OVERWRITE_MANY = "overwrite-many";
+
+/**
+ * Pliki, które polecenie nadpisze albo usunie inną drogą niż przekierowanie (`cp`, `mv`, `install`, `ln -sf`,
+ * `sort -o`, `patch`, `rsync`): ich stan sprzed polecenia trafia do migawki cofanej przez Undo. Liczba plików ponad
+ * próg warstwy safety wstrzymuje polecenie do potwierdzenia.
+ */
+function overwrittenFiles(request: GuardRequest, directories: Directories): { files: string[]; hits: CommandHit[] } {
+  const files = new Set<string>();
+  for (const cwd of directories.list) {
+    if (!isDirectory(cwd)) continue;
+    const plan = planOverwrites(request.command, request.dialect, { cwd, env: request.env, stdin: request.stdin ?? request.hasStdin });
+    for (const path of [...plan.existing, ...plan.directories.filter((entry) => !isDirectory(entry) && existsSync(entry))]) if (!inScratch(path, request)) files.add(path);
+  }
+  for (const path of files) request.paths.check("write", path);
+  const many = files.size > OVERWRITE_THRESHOLD;
+  const hit: CommandHit = { id: OVERWRITE_MANY, effect: "overwrite", mass: true, description: "nadpisanie albo usunięcie " + String(files.size) + " plików poleceniem", fragment: request.command.trim(), targets: [] };
+  return { files: [...files], hits: many ? [hit] : [] };
+}
+
+const DISCARD_FILES_MAX = 2000;
+
+/**
+ * Pliki, których niezatwierdzone zmiany porzuca polecenie git bez wskazanych celów: zmienione i nieśledzone pliki
+ * drzewa roboczego każdego możliwego katalogu bieżącego. Trafiają do migawki cofanej przez Undo.
+ */
+function discarded(hit: CommandHit, directories: Directories): string[] {
+  if (hit.effect !== "discard") return [];
+  const files: string[] = [];
+  for (const directory of [...directories.list, ...(hit.roots ?? []).flatMap((root) => directories.list.map((directory) => resolve(directory, root)))]) {
+    const root = gitOutput(directory, ["rev-parse", "--show-toplevel"]).trim();
+    if (root === "") continue;
+    for (const name of gitOutput(root, ["status", "--porcelain", "-z", "--untracked-files=all"]).split("\0")) {
+      const path = name.slice(3);
+      if (name.length > 3 && files.length < DISCARD_FILES_MAX) files.push(join(root, path));
+    }
+  }
+  return [...new Set(files)];
+}
+
+function gitOutput(cwd: string, args: readonly string[]): string {
+  if (!isDirectory(cwd)) return "";
+  const result = spawnSync("git", ["-C", cwd, ...args], { encoding: "utf8", timeout: 5000, maxBuffer: 8 * 1024 * 1024 });
+  return result.status === 0 && typeof result.stdout === "string" ? result.stdout : "";
+}
+
 /** Ocenia skutki polecenia dla plików: odrzuca masową edycję i usuwanie, wstrzymuje nadpisanie do potwierdzenia. */
 function assessDestructive(request: GuardRequest): GuardVerdict {
   const inspection = inspectEffects(request.command, request.dialect, { env: request.env, stdin: request.stdin ?? request.hasStdin });
-  const located = inspection.hits.map((hit) => ({ hit, resolved: hit.targets.map((target) => resolveTarget(target, request.cwd, request.env)) }));
+  const directories = workingDirectories(request.command, request.cwd, request.env);
+  const overwritten = overwrittenFiles(request, directories);
+  const located = [...inspection.hits, ...overwritten.hits].map((hit) => locate(hit, directories, request.env));
   for (const item of located) for (const path of item.resolved) if (path !== null && !inScratch(path, request)) request.paths.check("write", path);
   const assessed = located.filter((item) => relevant(item, request));
   const rejected = request.policy === "reject" ? assessed.find((item) => REJECTED_EFFECTS.has(item.hit.effect)) : undefined;
@@ -298,7 +402,7 @@ function assessDestructive(request: GuardRequest): GuardVerdict {
   const intended = new Set(request.intended);
   const pending = assessed.filter((item) => !confirmKeys(item.hit).every((key) => intended.has(key)));
   if (pending.length > 0) return { alarm: alarmText(pending.map((item) => item.hit)), observe: [], confirmed: [] };
-  const observe = [...new Set(assessed.flatMap((item) => item.resolved).filter((path): path is string => path !== null))];
+  const observe = [...new Set([...assessed.flatMap((item) => item.resolved), ...assessed.flatMap((item) => discarded(item.hit, directories)), ...overwritten.files].filter((path): path is string => path !== null))];
   return { alarm: null, observe, confirmed: assessed.map((item) => item.hit) };
 }
 
@@ -325,10 +429,167 @@ type PathRequest = Pick<GuardRequest, "command" | "cwd" | "env" | "paths">;
  * Przepuszcza przez strażnicę ścieżek chronionych każdą ścieżkę wymienioną w poleceniu: argument, cel
  * przekierowania, wartość opcji i ścieżkę w kodzie wbudowanym. Ścieżka chroniona kończy się `ERR protected_path`.
  */
-function checkCommandPaths(request: PathRequest): void {
-  for (const candidate of pathCandidates(request.command)) {
-    const resolved = looseTarget(candidate, request.cwd, request.env);
-    if (resolved !== null && request.paths.isProtected(resolved)) request.paths.check("read", resolved);
+function checkCommandPaths(given: PathRequest): void {
+  const request: PathRequest = { ...given, env: withAssigned(given.command, given.env) };
+  const directories = workingDirectories(request.command, request.cwd, request.env);
+  const scope: PathScope = { request, directories, links: createdLinks(request.command, directories, request.env), roots: rulesOf(request.paths).roots };
+  for (const candidate of pathCandidates(request.command)) checkCandidate(candidate, scope);
+  checkReserved(scope);
+  checkComposed(scope);
+}
+
+const STATIC_VALUE = /^[^$`*?()<>|&;]*$/;
+
+/** Środowisko uzupełnione o zmienne przypisane w poleceniu wartością znaną dosłownie (`x=prompt; cat …/$x-query/…`). */
+function withAssigned(command: string, env: EnvSource): EnvSource {
+  const known: Record<string, string | undefined> = { ...env };
+  for (const segment of splitSegments(command)) {
+    for (const word of segment.words) {
+      const match = /^([A-Za-z_][A-Za-z0-9_]*)=([^]*)$/.exec(word);
+      if (match === null) continue;
+      const value = (match[2] ?? "").replace(VARIABLE_TEXT, (whole, name: string) => known[name] ?? whole);
+      if (STATIC_VALUE.test(value)) known[match[1] ?? ""] = value;
+    }
+  }
+  return known;
+}
+
+const NO_RULES: GuardRules = { roots: [], segments: [], names: [], trees: [], prefixes: [], repositorySegments: [], external: false };
+
+/** Reguły strażnicy ścieżek; strażnica bez wykazu reguł jest oceniana wyłącznie przez `isProtected`. */
+function rulesOf(paths: PathGuard): GuardRules {
+  return typeof paths.rules === "function" ? paths.rules() : NO_RULES;
+}
+
+interface PathScope {
+  request: PathRequest;
+  directories: Directories;
+  /** Dowiązania tworzone w poleceniu: ścieżka dowiązania i jej cel. */
+  links: Array<[string, string]>;
+  /** Korzenie ścieżek chronionych z listy Operatora i obszarów stanu Operatora. */
+  roots: string[];
+}
+
+const NAME_PATTERN = /[*?[\]{}]/;
+
+/** Ścieżka oraz jej odpowiedniki przez dowiązania utworzone w tym samym poleceniu. */
+function throughLinks(path: string, links: ReadonlyArray<[string, string]>): string[] {
+  return [path, ...links.filter(([link]) => isWithin(path, link)).map(([link, target]) => target + path.slice(link.length))];
+}
+
+function checkCandidate(candidate: string, scope: PathScope): void {
+  const { request } = scope;
+  for (const directory of scope.directories.list) {
+    const resolved = looseTarget(candidate, directory, request.env);
+    if (resolved === null) continue;
+    for (const path of throughLinks(resolved, scope.links)) if (request.paths.isProtected(path)) request.paths.check("read", path);
+    if (NAME_PATTERN.test(candidate)) checkPattern(expandKnown(candidate, request.env), directory, scope);
+  }
+}
+
+function expandKnown(candidate: string, env: EnvSource): string {
+  return candidate.replace(/^~(?=\/|$)/, env["HOME"] ?? "/_").replace(VARIABLE_TEXT, (_match, name: string) => env[name] ?? "_");
+}
+
+function segmentMatches(pattern: string, name: string): boolean {
+  if (!NAME_PATTERN.test(pattern)) return pattern === name;
+  try {
+    return new Bun.Glob(pattern).match(name);
+  } catch {
+    return true;
+  }
+}
+
+/** Czy wzorzec nazw może wskazać korzeń chroniony albo ścieżkę w jego wnętrzu. */
+function patternReaches(pattern: string, root: string): boolean {
+  const wanted = pattern.split("/").filter((part) => part !== "");
+  const parts = root.split("/").filter((part) => part !== "");
+  for (let index = 0; index < wanted.length && index < parts.length; index += 1) {
+    if (wanted[index] === "**") return true;
+    if (!segmentMatches(wanted[index] ?? "", parts[index] ?? "")) return false;
+  }
+  return wanted.length >= parts.length;
+}
+
+/** Wzorzec nazw oceniany bez rozwijania na dysku: korzenie chronione oraz nazwy i człony chronione pasujące do członu wzorca. */
+function checkPattern(pattern: string, directory: string, scope: PathScope): void {
+  const { request } = scope;
+  const absolute = isAbsolute(pattern) ? resolve(pattern) : resolve(directory, pattern);
+  for (const root of scope.roots) if (patternReaches(absolute, root)) request.paths.check("read", root);
+  const rules = rulesOf(scope.request.paths);
+  const names = [...rules.segments, ...rules.names.filter((name) => !NAME_PATTERN.test(name))];
+  for (const part of pattern.split("/")) {
+    if (!NAME_PATTERN.test(part) || part.replace(/[*?[\]{},]/g, "").length < 2) continue;
+    const hit = names.find((name) => segmentMatches(part, name));
+    if (hit !== undefined) request.paths.check("read", join(directory, hit));
+  }
+}
+
+const LINK_PROGRAM = /^ln$/;
+
+/** Dowiązania symboliczne tworzone w poleceniu (`ln -s cel nazwa`) względem każdego możliwego katalogu bieżącego. */
+function createdLinks(command: string, directories: Directories, env: EnvSource): Array<[string, string]> {
+  const links: Array<[string, string]> = [];
+  for (const segment of splitSegments(command)) {
+    const program = programOf(segment);
+    if (!LINK_PROGRAM.test(program.name)) continue;
+    const plain = positional(program.args);
+    const target = plain[0];
+    if (target === undefined) continue;
+    const name = plain.length > 1 ? (plain[plain.length - 1] ?? "") : basename(target);
+    for (const directory of directories.list) {
+      const from = looseTarget(name, directory, env);
+      const to = looseTarget(target, directory, env);
+      if (from === null || to === null) continue;
+      links.push([from, to], [join(from, basename(to)), to]);
+    }
+  }
+  return links;
+}
+
+/** Programy, które nie czytają treści plików katalogu ani nie przeszukują go w głąb. */
+const SHALLOW_PROGRAM = /^(?:cd|pushd|popd|chdir|ls|dir|stat|test|\[|\[\[|mkdir|echo|printf|pwd|df|realpath|readlink|dirname|basename|export|touch|set-location|sl|push-location|get-childitem|gci|test-path|resolve-path|write-output|write-host)$/i;
+/** Programy, które bez wskazanej ścieżki pracują na katalogu bieżącym w głąb albo wykonują kod sięgający do niego. */
+const DEEP_PROGRAM = /^(?:find|fd|grep|egrep|fgrep|rg|ag|ack|tar|zip|7z|rsync|cp|scp|xargs|bash|sh|zsh|dash|python[0-9.]*|node|perl|ruby|php|bun|deno|awk|sed|git)$/;
+
+function sessionRoots(scope: PathScope): { session: string[]; inner: string[] } {
+  const raw = (scope.request.env["DANACO_SESSION"] ?? "").trim();
+  if (raw === "") return { session: [], inner: [] };
+  const session = [...new Set([resolve(raw), realOrSame(resolve(raw))])];
+  return { session, inner: scope.roots.filter((root) => session.some((directory) => root !== directory && isWithin(root, directory))) };
+}
+
+/**
+ * Katalog sesji i jego podkatalogi zawierające obszar chroniony (stan Operatora, magazyn migawek): program, który
+ * czyta treść plików albo przeszukuje katalog w głąb, nie dostaje ich jako argumentu ani katalogu bieżącego,
+ * bo ścieżki chronione trafiłyby do niego bez wymienienia w poleceniu (`find … | xargs cat`, `tar`, `grep -r`).
+ */
+function checkReserved(scope: PathScope): void {
+  const { session, inner } = sessionRoots(scope);
+  if (inner.length === 0) return;
+  const reserved = (path: string | null): string | undefined => (path === null || !session.some((directory) => isWithin(path, directory)) ? undefined : inner.find((root) => isWithin(root, path)));
+  for (const segment of splitSegments(scope.request.command)) {
+    const program = programOf(segment);
+    if (program.name === "" || (SHALLOW_PROGRAM.test(program.name) && !has(program.args, /^-[a-zA-Z]*R|^--recursive$|^-Recurse$/i))) continue;
+    const implicit = DEEP_PROGRAM.test(program.name) ? scope.directories.list : [];
+    const named = program.args.flatMap((arg) => scope.directories.list.flatMap((directory) => throughLinks(looseTarget(arg.replace(WORD_PREFIX, ""), directory, scope.request.env) ?? "", scope.links)));
+    const hit = [...named, ...implicit].map((path) => reserved(path === "" ? null : path)).find((root) => root !== undefined);
+    if (hit !== undefined) scope.request.paths.check("read", hit);
+  }
+}
+
+/**
+ * Ścieżka chroniona składana z części w kodzie wbudowanym (`os.path.join(…, 'prompt'+'-query')`): polecenie, które
+ * wymienia katalog sesji i nazwę obszaru chronionego w jego wnętrzu, jest odrzucane także bez pełnej ścieżki w treści.
+ */
+function checkComposed(scope: PathScope): void {
+  const { session, inner } = sessionRoots(scope);
+  if (inner.length === 0) return;
+  const folded = foldCode(scope.request.command.replace(VARIABLE_TEXT, (whole, name: string) => (name === "DANACO_SESSION" ? whole : (scope.request.env[name] ?? whole))));
+  if (!folded.includes("DANACO_SESSION") && !session.some((directory) => folded.includes(directory))) return;
+  for (const root of inner) {
+    const name = basename(root).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp("(?<![\\w-])" + name + "(?![\\w-])").test(folded)) scope.request.paths.check("read", root);
   }
 }
 
@@ -345,19 +606,6 @@ function looseTarget(candidate: string, cwd: string, env: EnvSource): string | n
     .replace(/[*?[\]{}].*$/, "");
   if (expanded === "") return null;
   return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
-}
-
-const OPERATOR_PROGRAM = /\bprompt-(?:query|assist)\b/;
-const CONSOLE_FILE = /\bcli(?:\.ts)?\b/;
-
-/**
- * Odmawia uruchomienia poleceń konsolowych Operatora (`prompt-query/cli.ts`, `prompt-assist/cli.ts`): kolejką
- * i asystentem promptów steruje wyłącznie Operator. Ocena obejmuje także wejście w katalog programu przed uruchomieniem pliku.
- */
-function rejectOperatorConsole(command: string): void {
-  const plain = plainCommand(command);
-  if (!OPERATOR_PROGRAM.test(plain) || !CONSOLE_FILE.test(plain)) return;
-  throw new ToolError("operator_required", "Polecenie konsolowe Operatora (prompt-query, prompt-assist) jest odrzucane.", "Kolejką i asystentem promptów steruje wyłącznie Operator; agent odczytuje liczbę pozycji narzędziem PromptQuery.");
 }
 
 /** Strażnica terminala: polecenia czekające, interaktywne, konsola Operatora, ścieżki chronione oraz zmiana i usuwanie plików. */

@@ -212,7 +212,7 @@ const runTool = defineTool<RunInput>({
   name: "ProgramsRun",
   title: "Uruchomienie programów katalogu",
   description:
-    "Wykonuje polecenie bash z programami katalogu Danaco na danaco-nexus; z innego serwera przesyła pliki wejściowe i pobiera wyniki. Pliki z `files` leżą w $INPUT_DIR, polecenie działa w $OUTPUT_DIR, " +
+    "Wykonuje polecenie bash z programami katalogu na serwerze programów; z innego serwera przesyła pliki wejściowe i pobiera wyniki. Pliki z `files` leżą w $INPUT_DIR, polecenie działa w $OUTPUT_DIR, " +
     "a zawartość $OUTPUT_DIR trafia do `results_dir`. Wynik (wiersz stanu z kodem wyjścia i czasem, pliki wynikowe z rozmiarami, początek i koniec wyjścia) jest doręczany samoczynnie po zakończeniu; " +
     "`notify` ogranicza zdarzenie wyniku, a postęp z `progress_regex` widać w zdarzeniach stanu. `expect_files` wymienia pliki, których brak oznacza błąd. Katalog wyników z zawartością wymaga `replace=true` " +
     "(poprzednia zawartość trafia do kosza sesji); pusty katalog domyślny jest usuwany. `max_mem_mb`, `max_cpu_s` i `nice` ograniczają zasoby polecenia. " +

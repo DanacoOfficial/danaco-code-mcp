@@ -4,6 +4,7 @@
 
 import { bareText, parseCommandLine } from "./cmdline.ts";
 import type { CommandDialect, CommandLine, CommandUnit, Word, WordPart } from "./cmdline.ts";
+import { codeLaunches } from "./embedded.ts";
 
 /** Wywołanie programu ustalone statycznie: po zdjęciu cytowania, słów poprzedzających i zagnieżdżeń. */
 interface Invocation {
@@ -64,7 +65,7 @@ const DYNAMIC_BLOCK = /\[scriptblock\]::Create|\.InvokeScript\s*\(/i;
 
 const POWER_ALIASES = new Map<string, string>(Object.entries({
   sleep: "start-sleep", rm: "remove-item", del: "remove-item", erase: "remove-item", rd: "remove-item", ri: "remove-item", rmdir: "remove-item",
-  sc: "set-content", clc: "clear-content", ac: "add-content", mv: "move-item", move: "move-item", mi: "move-item", cp: "copy-item", copy: "copy-item", cpi: "copy-item",
+  sal: "set-alias", nal: "new-alias", sc: "set-content", clc: "clear-content", ac: "add-content", mv: "move-item", move: "move-item", mi: "move-item", cp: "copy-item", copy: "copy-item", cpi: "copy-item",
   ren: "rename-item", rni: "rename-item", ni: "new-item", gc: "get-content", cat: "get-content", type: "get-content", iex: "invoke-expression", icm: "invoke-command",
   saps: "start-process", start: "start-process", "%": "foreach-object", foreach: "foreach-object", "?": "where-object", where: "where-object",
   iwr: "invoke-webrequest", curl: "invoke-webrequest", wget: "invoke-webrequest", irm: "invoke-restmethod", tee: "tee-object", echo: "write-output", write: "write-output",
@@ -155,7 +156,11 @@ function hasOption(args: readonly Word[], option: RegExp): boolean {
 }
 
 const STREAM_OPERAND = /^(?:-|\/dev\/stdin|\/dev\/fd\/\d+|\/proc\/self\/fd\/\d+)$/;
-const CODE_CALL = /\b(?:system|popen|exec|execSync|spawnSync|check_output|check_call|run|call|Popen|shell_exec|passthru|getoutput)\s*\(\s*(["'])((?:(?!\1)[^\\]|\\[^])*)\1/g;
+/** Języki, w których odwrócone apostrofy uruchamiają polecenie. */
+const BACKTICK_LANGUAGES = new Set(["perl", "ruby", "php"]);
+/** Zmienne środowiska, których wartość program wykonuje jako polecenie. */
+const COMMAND_VARIABLE = /^(?:GIT_(?:EDITOR|PAGER|SSH_COMMAND|SEQUENCE_EDITOR|EXTERNAL_DIFF|ASKPASS)|EDITOR|VISUAL|PAGER|MANPAGER|LESSOPEN|PROMPT_COMMAND|SSH_ASKPASS|SUDO_ASKPASS|RSYNC_RSH|FCEDIT)$/;
+const WRITING_REDIRECT = /^(?:>|>>|>\||&>|&>>|<>)$/;
 
 /** Rozwiązuje nazwy programów w poleceniu: przypisania, słowa poprzedzające, interpretery i polecenia zagnieżdżone. */
 class Resolver {
@@ -164,6 +169,8 @@ class Resolver {
   readonly lines: CommandLine[] = [];
   readonly options: AnalysisOptions;
   readonly #variables = new Map<string, string | null>();
+  /** Nazwy plików zapisywanych przez polecenie (przekierowanie, `tee`, `dd of=`). */
+  readonly #written = new Set<string>();
 
   constructor(options: AnalysisOptions) {
     this.options = options;
@@ -189,7 +196,18 @@ class Resolver {
     const base: Invocation = { program: "", args: [], unit, unitIndex, line, dialect: line.dialect, via, fed, stream, supplied: false, code: null, input: inherited.input, fragment: unit.raw.trim() };
     if (line.dialect === "powershell") return this.#power(base);
     if (unit.words.length === 0) this.#assign(unit);
+    for (const assignment of unit.assignments) if (COMMAND_VARIABLE.test(assignment.name)) this.inner(base, assignment.value.text, "bash");
     this.launch(base, unit.words);
+    for (const redirect of unit.redirects) if (WRITING_REDIRECT.test(redirect.operator) && redirect.target !== null) this.noteWritten(redirect.target.text);
+  }
+
+  noteWritten(path: string): void {
+    if (path !== "" && !path.startsWith("/dev/")) this.#written.add(baseName(path));
+  }
+
+  /** Czy plik o tej nazwie powstaje wcześniej w tym samym poleceniu; treści takiego skryptu nie da się ocenić. */
+  writtenEarlier(path: string | undefined): boolean {
+    return path !== undefined && this.#written.has(baseName(path));
   }
 
   #substitutions(word: Word, dialect: CommandDialect, via: string[], fragment: string): void {
@@ -234,6 +252,10 @@ class Resolver {
     const name = this.#programName(first);
     if (name === null || name.includes("{}")) {
       this.unresolved.push({ reason: name === null ? this.#reason(first) : "nazwa programu nieustalona statycznie (wzorzec nazw albo rozwinięcie {})", fragment: base.fragment });
+      return;
+    }
+    if (this.writtenEarlier(name)) {
+      this.unresolved.push({ reason: "treść polecenia nieustalona statycznie (skrypt zapisywany w tym samym poleceniu)", fragment: base.fragment });
       return;
     }
     const split = first.parts.some((part) => part.kind === "variable") ? name.trim().split(/\s+/) : [name];
@@ -352,6 +374,7 @@ const shellExpander: Expander = (invocation, resolver) => {
   const code = optionValue(invocation.args, /^-[a-zA-Z]*c$/);
   if (code !== undefined) return resolver.inner(invocation, code.text, "bash");
   const operand = operands(invocation.args, SHELL_VALUED)[0];
+  if (resolver.writtenEarlier(operand?.text)) return resolver.unknown(invocation, "treść polecenia nieustalona statycznie (skrypt zapisywany w tym samym poleceniu)");
   const body = operand === undefined ? documentBody(invocation, resolver) : null;
   if (body !== null) return resolver.inner(invocation, body, "bash");
   if (streamFed(invocation, operand)) resolver.unknown(invocation, "treść polecenia nieustalona statycznie (potok albo strumień do interpretera " + invocation.program + ")");
@@ -384,6 +407,7 @@ function inlineCode(invocation: Invocation, spec: CodeSpec, resolver: Resolver):
   if (direct !== null || (spec.scripted !== undefined && hasOption(invocation.args, spec.scripted))) return direct;
   const plain = operands(invocation.args, spec.valued).filter((word) => word.text !== "-");
   if (spec.positional === true) return plain[0]?.text ?? null;
+  if (resolver.writtenEarlier(plain[0]?.text)) return undefined;
   const body = plain.length === 0 ? documentBody(invocation, resolver) : null;
   if (body !== null) return body;
   return streamFed(invocation, plain[0]) ? undefined : null;
@@ -396,7 +420,9 @@ function codeExpander(spec: CodeSpec): Expander {
     if (code === undefined) return resolver.unknown(invocation, "treść polecenia nieustalona statycznie (potok albo strumień do interpretera " + invocation.program + ")");
     if (code === null) return;
     invocation.code = code;
-    for (const call of code.matchAll(CODE_CALL)) resolver.inner(invocation, (call[2] ?? "").replace(/\\([^])/g, "$1"), "bash");
+    const launches = codeLaunches(code, BACKTICK_LANGUAGES.has(invocation.program));
+    for (const command of launches.commands) resolver.inner(invocation, command, "bash");
+    if (launches.dynamic) resolver.unknown(invocation, "polecenie uruchamiane z kodu wbudowanego z wartości wyliczanej");
   };
 }
 
@@ -436,7 +462,7 @@ const expressionExpander: Expander = (invocation, resolver) => {
 
 const sourceExpander: Expander = (invocation, resolver) => {
   const operand = invocation.args[0];
-  if (operand !== undefined && (operand.parts.some((part) => part.kind === "process") || STREAM_OPERAND.test(operand.text))) {
+  if (operand !== undefined && (operand.parts.some((part) => part.kind === "process") || STREAM_OPERAND.test(operand.text) || resolver.writtenEarlier(operand.text))) {
     resolver.unknown(invocation, "treść polecenia nieustalona statycznie (wczytanie skryptu ze strumienia)");
   }
 };
@@ -508,10 +534,113 @@ const genericExpander: Expander = (invocation, resolver) => {
   }
 };
 
+/** Opcje programów, których wartość jest wykonywana jako polecenie; grupa 1 wzorca jest treścią polecenia. */
+const COMMAND_OPTIONS: Readonly<Record<string, readonly RegExp[]>> = {
+  gdb: [/^(?:shell\s+|!\s*)([^]+)$/, /^--?(?:ex|eval-command|iex|init-eval-command)=(?:shell\s+|!\s*)([^]+)$/],
+  sqlite3: [/^\s*\.(?:shell|system)\s+([^]+)$/],
+  tar: [/^--(?:checkpoint-action=exec|to-command|use-compress-program|rsh-command|info-script|new-volume-script)=([^]+)$/],
+  rsync: [/^--rsh=([^]+)$/],
+  ssh: [/^(?:-o)?ProxyCommand[= ]([^]+)$/i], scp: [/^(?:-o)?ProxyCommand[= ]([^]+)$/i],
+  git: [/^(?:alias\.[\w-]+|core\.(?:pager|editor|sshCommand|fsmonitor)|sequence\.editor|diff\.external)=!?([^]+)$/],
+  vim: [/^[+:]?:?!\s*([^]+)$/], nvim: [/^[+:]?:?!\s*([^]+)$/], vi: [/^[+:]?:?!\s*([^]+)$/], ex: [/^[+:]?:?!\s*([^]+)$/],
+  man: [/^--pager=([^]+)$/],
+};
+/** Opcje, po których następne słowo jest poleceniem. */
+const COMMAND_FLAGS: Readonly<Record<string, RegExp>> = { tar: /^(?:-I|-F)$/, rsync: /^-e$/, man: /^-P$/ };
+const SED_EXECUTE = /(?:^|[;{\n])\s*(?:(?:\d+|\$|\/(?:[^/\\\n]|\\.)*\/)(?:\s*,\s*(?:\d+|\$|\/(?:[^/\\\n]|\\.)*\/))?)?\s*!?\s*e\s+([^\n;}]+)/g;
+const SED_FLAG_EXECUTE = /(?:^|[;{\n\d$/\s])s([^\w\s])(?:(?!\1)[^\\\n]|\\.)*\1(?:(?!\1)[^\\\n]|\\.)*\1[gipmIM\d]*e/;
+
+/** Program z opcją wykonującą polecenie (`gdb -ex 'shell …'`, `tar --checkpoint-action=exec=…`): polecenie jest rozbierane. */
+const optionCommandExpander: Expander = (invocation, resolver) => {
+  const patterns = COMMAND_OPTIONS[invocation.program] ?? [];
+  const flag = COMMAND_FLAGS[invocation.program];
+  invocation.args.forEach((word, index) => {
+    for (const pattern of patterns) {
+      const command = pattern.exec(word.text)?.[1];
+      if (command !== undefined) resolver.inner(invocation, command, "bash");
+    }
+    const next = invocation.args[index + 1];
+    if (flag?.test(word.text) === true && next !== undefined) resolver.inner(invocation, next.text, "bash");
+  });
+  genericExpander(invocation, resolver);
+};
+
+/** `sed`: polecenie `e` i flaga `e` zamiany uruchamiają polecenie powłoki. */
+const sedExpander: Expander = (invocation, resolver) => {
+  for (const word of invocation.args) {
+    for (const match of word.text.matchAll(SED_EXECUTE)) resolver.inner(invocation, match[1] ?? "", "bash");
+    if (SED_FLAG_EXECUTE.test(word.text)) resolver.unknown(invocation, "treść polecenia nieustalona statycznie (sed wykonuje wynik zamiany jako polecenie)");
+  }
+};
+
+/** `hash -p ścieżka nazwa`: nazwa zastępcza programu jest oceniana w miejscu definicji. */
+const hashExpander: Expander = (invocation, resolver) => {
+  const path = optionValue(invocation.args, /^-p$/);
+  if (path !== undefined) resolver.nested(invocation, [path]);
+};
+
+/** `Set-Alias nazwa polecenie`: polecenie pod nazwą zastępczą jest oceniane w miejscu definicji. */
+const powerAliasExpander: Expander = (invocation, resolver) => {
+  const value = optionValue(invocation.args, /^-Va(?:l(?:ue?)?)?$/i) ?? operands(invocation.args, /^-(?:Name|Value|Option|Scope|Description)$/i)[1];
+  if (value === undefined) return;
+  if (value.parts.some((part) => part.kind !== "literal")) return resolver.unknown(invocation, "nazwa programu nieustalona statycznie (nazwa zastępcza z wartością dynamiczną)");
+  resolver.nested(invocation, [makeWord(value.text)]);
+};
+
+/** `tee plik`: plik zapisywany w poleceniu; uruchomienie go w tym samym poleceniu jest nieustalone. */
+const teeExpander: Expander = (invocation, resolver) => {
+  for (const word of operands(invocation.args)) resolver.noteWritten(word.text);
+};
+
+const MAKE_STREAM = /^(?:-f|--file|--makefile)$/;
+
+/** `make` z plikiem reguł na wejściu: wiersze przepisów i `$(shell …)` są rozbierane jak polecenia. */
+const makeExpander: Expander = (invocation, resolver) => {
+  for (const word of invocation.args) {
+    const evaluated = /^--eval=([^]+)$/.exec(word.text)?.[1];
+    if (evaluated !== undefined) makeBody(invocation, resolver, evaluated.replace(/\\n/g, "\n").replace(/\\t/g, "\t"));
+  }
+  const file = optionValue(invocation.args, MAKE_STREAM);
+  if (file === undefined || !(STREAM_OPERAND.test(file.text) || resolver.writtenEarlier(file.text))) return;
+  const body = STREAM_OPERAND.test(file.text) ? documentBody(invocation, resolver) : null;
+  if (body === null) return resolver.unknown(invocation, "treść polecenia nieustalona statycznie (reguły make ze strumienia)");
+  makeBody(invocation, resolver, body);
+};
+
+function makeBody(invocation: Invocation, resolver: Resolver, body: string): void {
+  for (const line of body.split("\n")) {
+    const recipe = /^\t\s*[@+-]*([^]+)$/.exec(line)?.[1] ?? /^[^\t#][^:=]*:[^=]*;\s*([^]+)$/.exec(line)?.[1];
+    if (recipe !== undefined) resolver.inner(invocation, recipe, "bash");
+    for (const call of line.matchAll(/\$[({]shell\s+([^)}]+)[)}]/g)) resolver.inner(invocation, call[1] ?? "", "bash");
+  }
+}
+
+const CONTAINER_FLAG = /^(?:--(?:rm|detach|interactive|tty|privileged|init|read-only|no-healthcheck|oom-kill-disable|publish-all|sig-proxy|quiet|help|no-deps|build|service-ports|use-aliases|stdin|replace)|-[dithPqT]+)$/;
+
+/** Kontener: polecenie po nazwie obrazu albo kontenera (`run`, `exec`) jest rozbierane; opcja spoza listy przełączników przyjmuje wartość. */
+const containerExpander: Expander = (invocation, resolver) => {
+  const args = invocation.args;
+  let index = args.findIndex((word) => /^(?:run|exec|debug)$/.test(word.text));
+  if (index === -1) return genericExpander(invocation, resolver);
+  const dash = args.findIndex((word, position) => position > index && word.text === "--");
+  if (dash !== -1) return resolver.nested(invocation, args.slice(dash + 1));
+  for (index += 1; index < args.length; index += 1) {
+    const text = args[index]?.text ?? "";
+    if (text === "--") break;
+    if (!text.startsWith("-")) break;
+    const entry = /^--entrypoint(?:=([^]+))?$/.exec(text);
+    if (entry !== null) resolver.nested(invocation, [makeWord(entry[1] ?? args[index + 1]?.text ?? "")]);
+    if (!text.includes("=") && !CONTAINER_FLAG.test(text)) index += 1;
+  }
+  const rest = args.slice(index + 1);
+  resolver.nested(invocation, rest[0]?.text === "--" ? rest.slice(1) : rest);
+};
+
 const SSH_VALUED = /^-[bcDEeFIiJLlmOopQRSWw]$/;
 const bare = wrapper();
 const scriptCode = codeExpander({ option: /^-[a-zA-Z0-9]*[eE]$/, valued: /^-[IMmCFx0]$/ });
 const nodeCode = codeExpander({ option: /^(?:-[a-zA-Z]*[ep]|--eval|--print)$/, valued: /^(?:-r|--require|--import|--loader|--preload)$/ });
+const tclCode = codeExpander({ option: /^-c$/ });
 const awkCode = codeExpander({ option: /^(?:-e|--source)$/, valued: /^(?:-[fvFi]|--file|--assign|--field-separator|--include)$/, positional: true, scripted: /^(?:-f|--file)$/ });
 
 const EXPANDERS = new Map<string, Expander>(Object.entries({
@@ -541,7 +670,21 @@ const EXPANDERS = new Map<string, Expander>(Object.entries({
   watch: joined({ valued: /^(?:-n|--interval)$/ }),
   ssh: joined({ valued: SSH_VALUED, positional: 1 }, "bash"),
   wsl: joined({ valued: /^(?:-d|-u|--distribution|--user|--cd)$/ }, "bash"),
-  su: suExpander, runuser: suExpander, script: suExpander,
+  su: suExpander, runuser: suExpander,
+  script: (invocation, resolver) => {
+    const code = optionValue(invocation.args, /^(?:-[a-zA-Z]*c|--command)$/);
+    if (code !== undefined) resolver.inner(invocation, code.text, "bash");
+  },
+  perf: wrapper({ positional: 1, valued: /^(?:-[eoCpturIGg]|--(?:event|output|cpu|pid|tid|repeat|interval-print|cgroup|call-graph|freq|count))$/ }),
+  gdb: optionCommandExpander, sqlite3: optionCommandExpander, tar: optionCommandExpander, rsync: optionCommandExpander, scp: optionCommandExpander, git: optionCommandExpander,
+  vim: optionCommandExpander, nvim: optionCommandExpander, vi: optionCommandExpander, ex: optionCommandExpander, man: optionCommandExpander,
+  sed: sedExpander, gsed: sedExpander,
+  hash: hashExpander,
+  tee: teeExpander,
+  make: makeExpander, gmake: makeExpander,
+  docker: containerExpander, podman: containerExpander, nerdctl: containerExpander, "docker-compose": containerExpander, kubectl: containerExpander, oc: containerExpander,
+  "set-alias": powerAliasExpander, "new-alias": powerAliasExpander,
+  tclsh: tclCode, wish: tclCode, expect: tclCode, julia: scriptCode, R: scriptCode, groovy: scriptCode, elixir: scriptCode, guile: tclCode, racket: scriptCode, octave: codeExpander({ option: /^--eval$/ }),
   flock: flockExpander,
   bash: shellExpander, sh: shellExpander, zsh: shellExpander, dash: shellExpander, ksh: shellExpander, ash: shellExpander, fish: shellExpander,
   eval: evalExpander,

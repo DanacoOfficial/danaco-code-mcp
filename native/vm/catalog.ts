@@ -318,7 +318,7 @@ const vmCatalog: ToolDefinition = defineTool<CatalogInput>({
   name: "VmCatalog",
   title: "Wykaz maszyn wirtualnych",
   description:
-    "Zwraca wykaz pul maszyn wirtualnych Danaco: jeden wiersz na pulę z systemem, liczbą gniazd i znacznikiem odczytu skilla; occupancy=true dodaje wolne gniazda i długość kolejki każdej puli. Z pool albo pools zwraca skrócony opis puli (zasoby, limity, role, katalog pracy); pełny opis i skill maszyny zapisuje w pliku sesji, a section zwraca jedną sekcję skilla. Odczyt skilla jest wymagany przed Start i Exec puli. NIE należy używać do operacji na maszynie; służą do tego narzędzia Vm<Pula><Operacja>.",
+    "Zwraca wykaz pul maszyn wirtualnych: jeden wiersz na pulę z systemem, liczbą gniazd i znacznikiem odczytu skilla; occupancy=true dodaje wolne gniazda i długość kolejki każdej puli. Z pool albo pools zwraca skrócony opis puli (zasoby, limity, role, katalog pracy); pełny opis i skill maszyny zapisuje w pliku sesji, a section zwraca jedną sekcję skilla. Odczyt skilla jest wymagany przed Start i Exec puli. NIE należy używać do operacji na maszynie; służą do tego narzędzia Vm<Pula><Operacja>.",
   sideEffects: "read",
   annotations: { readOnlyHint: true, idempotentHint: true },
   inputSchema: {

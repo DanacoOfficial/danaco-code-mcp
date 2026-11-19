@@ -315,6 +315,17 @@ Program `terminal` ma listę kontroli `WAITING_CHECKS` (`native/terminal/guard.t
 
 Rozbiór jest statyczny: nie wykonuje polecenia i nie czyta skryptów wskazanych plikiem (`bash skrypt.sh`, `python3 x.py`), więc oczekiwanie albo usuwanie zapisane w pliku skryptu nie jest wykrywane. Pełna ochrona przed zadaniem czekającym wymaga limitu czasu procesu egzekwowanego poza poleceniem (parametr `timeout_s`, limit Operatora) albo sandboxu.
 
+Zakres oceny statycznej po rundzie 1 weryfikacji:
+
+- Kod wbudowany interpretera (`core/embedded.ts`) jest oceniany po połączeniu sąsiednich napisów i zdjęciu cudzysłowów, więc nazwa złożona z części (`"sl"+"eep"`), zapis kodami znaków i nazwa zastępcza z importu są widoczne. Odrzucane są: każde wystąpienie funkcji wstrzymującej, `select` i `poll`, czekanie na zdarzenie, nasłuch gniazda, pętla z odczytem zegara, pętla o warunku stałym albo o bardzo dużej liczbie obrotów (`waiting_command`) oraz kod wykonywany z wartości wyliczanej, funkcja wybierana nazwą wyliczaną i polecenie uruchamiane z wartości wyliczanej (`unresolved_program`).
+- Polecenie przekazane innemu programowi jest rozbierane: `sed` (`e`), `gdb -ex 'shell …'`, `sqlite3 '.shell …'`, `script -c`, `perf`, `tar --checkpoint-action=exec=…`, `make` z regułami ze strumienia, `docker|podman|kubectl run|exec`, `git -c alias.…`, `vim -c '!…'`, `rsync -e`, zmienne `GIT_EDITOR`, `PAGER` i pokrewne, `hash -p`, `Set-Alias`. Skrypt zapisany i uruchomiony w tym samym poleceniu jest nieustalony. Polecenie wstrzymujące w argumentach dowolnego programu (`… sleep 4`) jest odrzucane.
+- Pętle powłoki: warunek zależny od zegara (`SECONDS`, `date`), warunek stały, treść bez polecenia wykonującego pracę. Polecenia o znanym limicie (`ping -c/-W`, `curl -m`, `nc -w`, `ssh -o ConnectTimeout`, `wget -T`) są sumowane w całym poleceniu z krotnością pętli `for`.
+- Odczyt potoku nazwanego utworzonego w tym samym poleceniu, `socat …LISTEN`, `openssl s_server`, `yes` z odbiorcą bez ograniczenia.
+
+Granica, której analiza statyczna nie usuwa: praca procesora nie różni się statycznie od oczekiwania (`head -c N /dev/zero | sha256sum`), adres nieodpowiadający bez opcji limitu czeka do limitu programu, a nazwy można wyliczyć sposobem spoza wzorców. Domknięcie wymaga środka wykonawczego poza poleceniem (limit czasu Operatora, sandbox).
+
+Ochrona obszarów stanu Operatora w terminalu jest oceną statyczną ścieżek i ma tę samą granicę; pełne odcięcie wymaga uruchamiania poleceń terminala w sandboksie albo na innym koncie systemowym.
+
 ## 11. Pomoce tekstowe
 
 `sha256`, `detectEol`, `toEol`, `lineStarts`, `lineAt`, `splitLines`, `keepLines`, `isBinary`, `decodeText`, `indentOf`, `indentUnit`, `lineChanges`, `diffStat`, `unifiedDiff(przed, po, etykieta, kontekst = 3)`.

@@ -181,9 +181,42 @@ function foreignDefinitions(prepared: readonly Prepared[], file: string, locatio
   }));
 }
 
+const DECLARING = /(?:^|[^\w$.])(?:const|let|var|function\*?|class|def|fn|func|type|interface|enum|struct|val|my|local|for\s*\(\s*(?:const|let|var))\s+(?:[\w$]+\s*,\s*)*$/;
+const IMPORTING_FAMILY = /\.(?:[cm]?[jt]sx?|py|pyi)$/i;
+/** Pozycja alarmu dla pliku, który używa nazwy, ale nie importuje zmienianego symbolu. */
+const NOT_IMPORTED = "(plik bez importu symbolu)";
+
+function escaped(name: string): string {
+  return name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Czy plik sprowadza nazwę z innego modułu: import nazwany, import całości z odwołaniem kwalifikowanym albo `require`. */
+function importsName(text: string, name: string): boolean {
+  const word = escaped(name);
+  const named = new RegExp("\\b(?:import|export)\\b[^;]*?\\b" + word + "\\b[^;]*?\\bfrom\\b|\\bfrom\\s+\\S+\\s+import\\b[^\\n]*(?:\\b" + word + "\\b|\\*)|\\brequire\\s*\\([^)]*\\)[^;\\n]*\\b" + word + "\\b|\\b" + word + "\\b[^;\\n]*=\\s*require\\s*\\(");
+  return named.test(text) || new RegExp("[\\w$)\\]]\\s*\\.\\s*" + word + "\\b").test(text);
+}
+
+/**
+ * Zamiana tekstowa nie rozróżnia zasięgów: lokalna deklaracja tej samej nazwy (zmienna, parametr pętli) oraz plik,
+ * który nazwy nie importuje, dotyczą innego symbolu i wymagają potwierdzenia.
+ */
+function unrelatedItems(entry: Prepared, file: string, location: SymbolLocation): ImpactItem[] {
+  const defined = new Set(outline(entry.path, entry.before).filter((element) => element.name === location.name && DEFINITION_KINDS.has(element.kind)).map((element) => element.line));
+  const starts = lineStarts(entry.before);
+  const lines = new Set<number>();
+  for (const hit of findOccurrences(entry.before, location.name, languageOf(entry.path), true)) {
+    if (hit.region !== "code" || defined.has(hit.line) || (entry.path === file && hit.line === location.line)) continue;
+    if (DECLARING.test(entry.before.slice(starts[hit.line - 1] ?? 0, hit.offset))) lines.add(hit.line);
+  }
+  const declared = [...lines].map((line) => item("L" + String(line), "lokalna deklaracja tej samej nazwy:", line, line, "changed"));
+  if (declared.length > 0 || defined.size > 0 || entry.path === file || !IMPORTING_FAMILY.test(entry.path) || importsName(entry.before, location.name)) return declared;
+  return [item(NOT_IMPORTED, "plik używa nazwy bez importu symbolu:", 0, 0, "reference")];
+}
+
 function extraGroups(prepared: readonly Prepared[], collected: Collected, file: string, location: SymbolLocation, newName: string): AlarmGroup[] {
   const groups: AlarmGroup[] = prepared.map((entry) => ({ file: entry.path, items: [...unexpectedItems(entry, location.name, newName), ...collisionItems(entry, newName)] }));
-  if (collected.analysis === "text") groups.push(...foreignDefinitions(prepared, file, location));
+  if (collected.analysis === "text") groups.push(...foreignDefinitions(prepared, file, location), ...prepared.map((entry) => ({ file: entry.path, items: unrelatedItems(entry, file, location) })));
   return groups.filter((group) => group.items.length > 0);
 }
 

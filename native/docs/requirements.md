@@ -124,7 +124,7 @@ Pełne reguły: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/namin
 | N3 | Narzędzie MCP `Jobs` nosi nazwę `Work`; identyfikatory zadań mają postać `work-N`; program `shell` nosi nazwę `terminal`. | `grep -rniE "\bjobs?\b|job[-_]|shell" native/<program>` wskazuje wyłącznie słowo `PowerShell` i odwołania do nazw MCP w `PROGRAM.md`. |
 | N4 | Operacje na jednym pojęciu są poleceniami narzędzia (parametr `action`), nie osobnymi narzędziami. | Przegląd `index.ts`: liczba narzędzi programu zgodna z `naming.md`. |
 | N5 | Parametry w snake_case (z wyjątkami zgodnymi z MCP), bez członów `job`, `jobs`, `shell`; każdy z opisem po polsku zakończonym wartością domyślną. | Kontrola nazw; przegląd schematu. |
-| N6 | Opisy narzędzi, parametrów i poleceń po polsku z pełnymi znakami diakrytycznymi, bez słów `Shell` i `Job`. | Kontrola nazw; przegląd. |
+| N6 | Opisy narzędzi, parametrów i poleceń po polsku z pełnymi znakami diakrytycznymi, bez słów `Danaco`, `Shell` i `Job` (dopuszczona nazwa zmiennej `DANACO_*` i ścieżka pliku). | Kontrola nazw; przegląd. |
 | N7 | Każdy katalog z narzędziami ma `PROGRAM.md` (program, narzędzia, polecenia, nazwa MCP → nazwa natywna, plik licencji). | Kontrola licencji i przegląd manifestu. |
 | N8 | Rejestr zawiera komplet 20 nowych narzędzi z `naming.md` oraz `Undo`. | `bun core/scripts/check.ts names --list`. |
 

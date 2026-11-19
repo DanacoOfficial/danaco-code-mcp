@@ -3,7 +3,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { ToolError, errorText } from "../core/index.ts";
+import { ToolError, errorText, launchedByTool } from "../core/index.ts";
 import type { Clock, EnvSource } from "../core/index.ts";
 import type { Scope } from "./model.ts";
 import { PromptQueue } from "./queue.ts";
@@ -185,7 +185,7 @@ async function main(argv: readonly string[], io: CliIo): Promise<number> {
 function processIo(): CliIo {
   return {
     env: process.env,
-    interactive: process.stdin.isTTY === true || process.stdout.isTTY === true || process.stderr.isTTY === true,
+    interactive: (process.stdin.isTTY === true || process.stdout.isTTY === true || process.stderr.isTTY === true) && !launchedByTool(),
     out: (text) => void process.stdout.write(text + "\n"),
     err: (text) => void process.stderr.write(text + "\n"),
     input: () => Bun.stdin.text(),

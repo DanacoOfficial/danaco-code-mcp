@@ -30,13 +30,13 @@ export { languageOf, scanRegions, regionAt, maskNonCode, findOccurrences, replac
 export type { RegionKind, Region, AwareOptions, AwareHit, AwareResult } from "./syntax.ts";
 export { JsonSyntaxError, structureFormat, outline, findElement, enclosingElement, elementsInRange, describeElement } from "./structure.ts";
 export type { Element, ElementKind, StructureFormat } from "./structure.ts";
-export { OUTSIDE_ELEMENTS, WHOLE_STRUCTURE, ALARM_MARK, analyzeImpact, unconfirmedItems, scopeViolations, buildAlarm, describeItem } from "./impact.ts";
+export { OUTSIDE_ELEMENTS, WHOLE_STRUCTURE, CONTENT_LOSS, ALARM_MARK, analyzeImpact, unconfirmedItems, scopeViolations, buildAlarm, describeItem } from "./impact.ts";
 export type { ImpactEffect, ImpactItem, ImpactRequest, ImpactReport, AlarmGroup, AlarmInput } from "./impact.ts";
 export { locate, adaptReplacement, replaceTolerant } from "./match.ts";
 export type { MatchMode, TextMatch, ReplaceOptions, ReplaceOutcome } from "./match.ts";
 export { contextRunner, checkSyntax, newProblems, describeProblem } from "./verify.ts";
 export type { SyntaxProblem, CommandRunner, RunOutcome } from "./verify.ts";
-export { ChangeStore, Transaction, Observation, stateMatches, moveEntry, onRestored } from "./store.ts";
+export { SAFETY_AREA, ChangeStore, Transaction, Observation, stateMatches, moveEntry, onRestored } from "./store.ts";
 export type { SafetyHost, FileAction, FileChange, OperationRecord, OperationMeta, ListFilter, UndoSelector, UndoStep, UndoConflict, UndoPlan, UndoOutcome, RestoreListener } from "./store.ts";
 export { PlanStore, fingerprint } from "./plans.ts";
 export type { Plan, PlanInput } from "./plans.ts";

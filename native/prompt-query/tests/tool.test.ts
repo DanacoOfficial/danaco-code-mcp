@@ -157,7 +157,7 @@ test("limit wyniku: domyślnie 1000 znaków, pełny wynik w katalogu sesji, zmia
   const kept = listed.text.slice(0, listed.text.indexOf("\n[pominięto"));
   expect(kept.length).toBeLessThanOrEqual(1000);
   expect(listed.omitted).toBeGreaterThan(0);
-  expect(listed.resultPath).toStartWith(join(opened.harness.sessionDir, "native", "results"));
+  expect(listed.resultPath).toStartWith(join(opened.harness.sessionDir, "native", "operator-results"));
   expect(listed.text).toContain("pełny wynik: " + listed.resultPath);
   const full = readFileSync(listed.resultPath, "utf8");
   expect(full.split("\n")).toHaveLength(41);

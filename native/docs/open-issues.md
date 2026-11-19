@@ -10,7 +10,7 @@ Sekcje poniżej są zapisem z przebiegu budowy i nie zostały przepisane pozycja
 - strażnica poleceń `ProgramsRun` ocenia także ścieżki chronione;
 - `ToolResult.view` jest przenoszone do zdarzenia `result`; strażnica ścieżek rozwija przedrostek `$DANACO_SESSION`;
 - prawa nowego pliku z `Write mode_octal` trafiają do transakcji (`FileEdit.mode`);
-- programy `prompt-query` i `prompt-assist` są w rejestrze zbiorczym, z rolą Operatora rdzenia, ochroną stanu i odmową poleceń konsolowych w strażnicy terminala.
+- programy `prompt-query` i `prompt-assist` są w rejestrze zbiorczym, z rolą Operatora rdzenia, ochroną stanu i odmową poleceń konsolowych w strażnicy terminala oraz w `CronCreate`, `TestRun` i `EvidenceRecord` (`reviewByTerminal` rdzenia).
 
 Pozostają otwarte: `guardOverwrites` nieużywane przez terminal (O2), `agents.describe` o dwóch postaciach i podwójna deklaracja `AgentsPort` (O11), odtworzenie `benchmark.md` i `benchmark.json`, przebieg z rzeczywistym Code CLI, klientem okienkowym i maszynami (O10) oraz decyzje Operatora (O14).
 

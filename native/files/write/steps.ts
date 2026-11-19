@@ -55,6 +55,11 @@ interface Region {
 interface StepOptions {
   /** Usunięcie całego elementu (cel bez old_string i pusty new_string) jest dozwolone wyłącznie w planie dwukrokowym. */
   allowRemoval: boolean;
+  /**
+   * Największa liczba elementów obejmowanych przez `replace_all` jednym krokiem bez wskazanego celu; ponad nią cel
+   * domyślny nie powstaje i pozostałe elementy wymagają potwierdzenia. Brak wartości wyłącza kontrolę (plan dwukrokowy).
+   */
+  massElements?: number;
 }
 
 type Stepper = (path: string, text: string, spec: ChangeSpec, options: StepOptions) => StepOutcome;
@@ -284,7 +289,7 @@ function emptyOutcome(text: string): StepOutcome {
   return { text, replaced: 0, targets: [], skippedRegions: 0, skippedPartial: 0, rename: null, removed: [], mode: "skip" };
 }
 
-function replaceStep(path: string, text: string, spec: ChangeSpec): StepOutcome {
+function replaceStep(path: string, text: string, spec: ChangeSpec, options: StepOptions): StepOutcome {
   const region = regionOf(path, text, spec);
   const found = candidates(text, spec, region);
   const filtered = filterAware(path, text, spec, found);
@@ -301,7 +306,8 @@ function replaceStep(path: string, text: string, spec: ChangeSpec): StepOutcome 
   }
   parts.push(text.slice(cursor));
   const rename = isIdentifierRename(spec) && IDENTIFIER.test(spec.new_string) ? { from: spec.old_string ?? "", to: spec.new_string } : null;
-  const targets = targetsOf(path, text, region, chosen.map((match) => [match.start, match.end] as const));
+  const located = targetsOf(path, text, region, chosen.map((match) => [match.start, match.end] as const));
+  const targets = options.massElements !== undefined && spec.replace_all && region.element === null && located.length > options.massElements ? [] : located;
   return { text: parts.join(""), replaced: chosen.length, targets, skippedRegions: filtered.regions, skippedPartial: filtered.partial, rename, removed: [], mode: spec.regex ? "regex" : (chosen[0] as TextMatch).mode };
 }
 
@@ -396,7 +402,7 @@ function elementStep(path: string, text: string, spec: ChangeSpec, options: Step
 function runStep(path: string, text: string, spec: ChangeSpec, options: StepOptions): StepOutcome {
   if (spec.line_range !== undefined) return rangeStep(path, text, spec);
   if (spec.insert_after !== undefined || spec.insert_before !== undefined) return anchorStep(path, text, spec);
-  if (spec.old_string !== undefined && spec.old_string !== "") return replaceStep(path, text, spec);
+  if (spec.old_string !== undefined && spec.old_string !== "") return replaceStep(path, text, spec, options);
   if (spec.at_line !== undefined) return lineStep(path, text, spec);
   if (spec.target !== undefined) return elementStep(path, text, spec, options);
   throw new ToolError("invalid_argument", "Podaj sposób zmiany: old_string, line_range, insert_after, insert_before, at_line albo target.");

@@ -130,7 +130,7 @@ test("tryb zdalny: kod wyjścia polecenia w rekordzie zadania i limity zasobów 
   const event = await remote.call("ProgramsRun", { command: "ulimit -t; exit 7", max_cpu_s: 33 });
   expect(event.text).toMatch(/^EXIT 7 · \d+,\d s · 0 plików\n33$/);
   expect(remote.executor.work(event.id)).toMatchObject({ exitCode: 7, signal: null });
-  const late = await remote.call("ProgramsRun", { command: "echo przed; i=0; while [ $i -lt 2000000000 ]; do i=$((i+1)); done", timeout_s: 10, max_cpu_s: 1 });
+  const late = await remote.call("ProgramsRun", { command: "echo przed; head -c 40000000000 /dev/zero | sha256sum", timeout_s: 10, max_cpu_s: 1 });
   expect(late.isError).toBe(true);
   expect(late.text).toContain("\nprzed");
 });
@@ -152,7 +152,7 @@ test("zatrzymanie zadania w trybie zdalnym kończy polecenie po stronie serwera 
   });
   try {
     writeFileSync(join(source.catalog, ".synced"), "");
-    const receipt = detached.executor.submit("ProgramsRun", { command: "echo $$ > pid.txt; echo start; i=0; while [ $i -lt 2000000000 ]; do i=$((i+1)); done", results_dir: join(source.root, "wyniki-zatrzymane") });
+    const receipt = detached.executor.submit("ProgramsRun", { command: "echo $$ > pid.txt; echo start; head -c 40000000000 /dev/zero | sha256sum", results_dir: join(source.root, "wyniki-zatrzymane") });
     while (detached.executor.work(receipt.id ?? "")?.note !== "start") await new Promise((resolve) => setImmediate(resolve));
     const account = readdirSync(exchange)[0] ?? "";
     const host = readdirSync(join(exchange, account))[0] ?? "";

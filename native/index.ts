@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import { tools as agentsTools } from "./agents/index.ts";
 import { disarmSession, tools as orchestrationTools } from "./agents/orchestration/index.ts";
 import { tools as reviewTools } from "./agents/review/index.ts";
-import { Executor, ToolRegistry, systemClock } from "./core/index.ts";
+import { Executor, OPERATOR_RESULTS_DIRECTORY, ToolRegistry, systemClock } from "./core/index.ts";
 import type { Clock, DeliveryChannel, DeliveryEvent, EnvSource, PermissionDecision, PermissionRequest, Receipt, SecretsGuard, ToolDefinition } from "./core/index.ts";
 import { tools as cronTools } from "./cron/index.ts";
 import { tools as deleteTools } from "./files/delete/index.ts";
@@ -19,7 +19,7 @@ import { tools as programsTools } from "./programs/index.ts";
 import { AREA as ASSIST_AREA, SERVICES as ASSIST_SERVICES, createAssistantChecks, tools as promptAssistTools } from "./prompt-assist/index.ts";
 import { AREA as QUEUE_AREA, PromptQueue, createPromptRelease, tools as promptQueryTools } from "./prompt-query/index.ts";
 import type { PromptRelease } from "./prompt-query/index.ts";
-import { onRestored, tools as safetyTools } from "./safety/index.ts";
+import { SAFETY_AREA, onRestored, tools as safetyTools } from "./safety/index.ts";
 import { RelayChannel, contextualServices, permissionsPreview, toolsCatalog } from "./services.ts";
 import { tools as sessionTools } from "./session/index.ts";
 import { tools as operatorTools } from "./session/operator/index.ts";
@@ -58,8 +58,11 @@ const tools: readonly ToolDefinition[] = Object.values(programs).flat();
 /** Interfejsy między programami niezależne od wykonawcy; `createNative` dokłada `executor`, `work`, `tools` i połączenia programów prompt. */
 const services: Readonly<Record<string, unknown>> = contextualServices();
 
-/** Obszary katalogu sesji ze stanem Operatora: agent nie czyta ich ani nie zapisuje narzędziami plików i terminalem. */
-const OPERATOR_AREAS: readonly string[] = [QUEUE_AREA, ASSIST_AREA];
+/**
+ * Obszary katalogu sesji ze stanem Operatora (kolejka, asystent, wyniki wywołań z rolą Operatora) oraz magazyn migawek,
+ * dziennik i kosz warstwy safety: agent nie czyta ich ani nie zapisuje narzędziami plików i terminalem.
+ */
+const OPERATOR_AREAS: readonly string[] = [QUEUE_AREA, ASSIST_AREA, OPERATOR_RESULTS_DIRECTORY, SAFETY_AREA];
 const PROTECTED_VARIABLE = "DANACO_TOOLS_FILES_PATHS_PROTECTED";
 /** Obszar stanu programu i narzędzie odczytu, które po przywróceniu pliku przez Undo odświeża terminy albo tablicę zadań. */
 const RESTORE_REFRESH: ReadonlyArray<[string, string]> = [

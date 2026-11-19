@@ -5,7 +5,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AuditLog, DEFAULTS, Guard, MetricsLog, PolicyDenied, SessionStore, WorkRegistry, canonical, childEnvironment, cleanOutput, eventHeading, findWaitingCommand, formatDuration, isUnder, isoStamp, mask, maskMarker, maskResult, maskValue, parseMetrics, readSettings, rejectWaitingCommand, resolveLimit, shapeResult, systemClock, toolSetting, verifyAudit } from "../index.ts";
+import { AuditLog, CALL_MARKER, DEFAULTS, Guard, MetricsLog, PolicyDenied, SessionStore, WorkRegistry, canonical, childEnvironment, cleanOutput, eventHeading, findWaitingCommand, formatDuration, isUnder, isoStamp, mask, maskMarker, maskResult, maskValue, parseMetrics, readSettings, rejectWaitingCommand, resolveLimit, shapeResult, systemClock, toolSetting, verifyAudit } from "../index.ts";
 import type { MaskKind } from "../index.ts";
 import { ManualClock, temporarySession } from "../testing.ts";
 import { sampleReader, sampleTool } from "./sample-tool.ts";
@@ -264,7 +264,7 @@ describe("maskowanie sekretów", () => {
 
   test("środowisko procesu potomnego nie zawiera poświadczeń", () => {
     const env = childEnvironment({ PATH: "/bin", GH_TOKEN: "x", DB_PASSWORD: "y", MY_API_KEY: "z", LANG: "pl", EMPTY: undefined }, { EXTRA: "1", SKIPPED: undefined });
-    expect(env).toEqual({ PATH: "/bin", LANG: "pl", EXTRA: "1" });
+    expect(env).toEqual({ PATH: "/bin", LANG: "pl", EXTRA: "1", [CALL_MARKER]: "1" });
   });
 });
 

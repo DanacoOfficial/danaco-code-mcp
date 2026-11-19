@@ -209,6 +209,10 @@ Narzędzie wymaga roli na dwa sposoby:
 
 Rola trafia do rekordu zadania (`role`) i do wpisu `accept` dziennika. Bramka programu `prompt-query` (`native/prompt-query/access.ts`: usługa `prompt_query_operator`, `OperatorGate.submit`) przełącza się na rolę rdzenia bez zmiany zachowania: `hasOperatorRole(context)` programu zastępuje funkcja rdzenia o tej samej nazwie i znaczeniu, `OperatorGate.submit(submit, wejście)` zastępuje `executor.submit("PromptQuery", wejście, { role: "operator" })`, kod błędu i brzmienie komunikatu są identyczne, a zdarzenie wydania pozycji kolejki wysyła `executor.operatorMessage` zamiast zdarzenia `result` z `data.kind`.
 
+Bez funkcji `permission` integratora rdzeń przepuszcza zwykłe skutki uboczne, a cel zastrzeżony dla Operatora (`target` zaczynający się od `operator:`) odrzuca: wywołanie bez roli Operatora nie przyznaje sobie sterowania Operatora. Wynik wywołania z rolą Operatora jest zapisywany w obszarze `operator-results` katalogu sesji (stała `OPERATOR_RESULTS_DIRECTORY`), który `createNative` dopisuje do ścieżek chronionych; `Work output` i `Work result` odmawiają go wywołaniu bez roli (`ERR operator_required`).
+
+Procesy potomne dostają znacznik środowiska `DANACO_TOOLS_CORE_CALL` (`CALL_MARKER`); `launchedByTool()` rozpoznaje go we własnym środowisku albo w środowisku startowym procesu nadrzędnego, a polecenia konsolowe Operatora (`prompt-query/cli.ts`, `prompt-assist/cli.ts`) odmawiają wtedy pracy także z pseudoterminalem. `rejectOperatorConsole` i `reviewByTerminal` rdzenia stosują `CronCreate`, `TestRun` i `EvidenceRecord`.
+
 ## 5. Procesy potomne
 
 Proces zadania uruchamia się wyłącznie przez `context.spawn`, proces żyjący dłużej niż zadanie wyłącznie przez `context.processes` (sekcja 5.1):
@@ -312,6 +316,8 @@ $DANACO_SESSION/native/
 ├─ metrics.jsonl               pomiary wywołań
 └─ <program>/…                 obszar programu z context.session.area("<program>")
 ```
+
+Potwierdzenie odrzucenia (`Receipt.text`) podlega temu samemu limitowi: treść ponad limit jest ucinana, a pełna trafia do `results/rejected-N.txt`; nazwa narzędzia w potwierdzeniu ma najwyżej 80 znaków, a komunikat walidacji wymienia najwyżej 12 naruszeń z nazwami pól do 80 znaków.
 
 ## 7. Strażnica, maskowanie, dziennik, pomiary
 

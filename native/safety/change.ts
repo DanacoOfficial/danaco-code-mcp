@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import { closeSync, openSync, readFileSync, readSync } from "node:fs";
+import { ToolError } from "../core/index.ts";
 import { analyzeImpact, buildAlarm, scopeViolations, unconfirmedItems } from "./impact.ts";
 import type { AlarmGroup, ImpactReport } from "./impact.ts";
 import { entryStat } from "./store.ts";
@@ -43,6 +44,8 @@ interface ChangeRequest {
   runner?: CommandRunner;
   /** Diagnostyka zewnętrzna pliku (na przykład serwer języka), porównywana przed zapisem i po nim. */
   diagnose?: (path: string) => Promise<SyntaxProblem[]>;
+  /** Treść, z której narzędzie wyliczyło zmianę (`null`: plik nie istniał); inna treść na dysku odrzuca zapis kodem `stale`. */
+  expected?: ReadonlyMap<string, string | null>;
 }
 
 interface FileProblem {
@@ -87,8 +90,20 @@ function keepMark(path: string, content: string): string {
   return head[0] === 0xef && head[1] === 0xbb && head[2] === 0xbf ? BYTE_ORDER_MARK + content : content;
 }
 
+const withoutMark = (text: string | null): string | null => (text !== null && text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text);
+
+/**
+ * Odrzuca zapis, gdy treść pliku na dysku różni się od treści, z której wyliczono zmianę: równoległa zmiana tego
+ * samego pliku nie może po cichu cofnąć zmiany zapisanej wcześniej.
+ */
+function requireCurrent(path: string, known: string | null): void {
+  if (withoutMark(currentText(path)) === withoutMark(known)) return;
+  throw new ToolError("stale", "Plik zmienił się w trakcie operacji: " + path + ".", "Zmiana nie została zapisana; odczytaj aktualną treść pliku i powtórz zmianę.");
+}
+
 function prepare(request: ChangeRequest): Prepared[] {
   return request.edits.map((edit) => {
+    if (request.expected?.has(edit.path) === true) requireCurrent(edit.path, request.expected.get(edit.path) ?? null);
     const before = currentText(edit.path);
     if (before === null || edit.content === null) return { edit, before, report: null };
     const impact = { path: edit.path, before, after: edit.content, target: edit.target ?? null };
@@ -148,6 +163,7 @@ type OutcomeBase = Pick<ChangeOutcome, "operation" | "alarm" | "impact" | "probl
 async function writeVerified(changes: ChangeStore, request: ChangeRequest, prepared: readonly Prepared[], base: OutcomeBase): Promise<ChangeOutcome> {
   const verify = request.verify !== false;
   const before = verify ? await collectProblems(request, prepared, false) : new Map<string, SyntaxProblem[]>();
+  for (const item of prepared) if (item.before !== null || entryStat(item.edit.path) === null) requireCurrent(item.edit.path, item.before);
   const transaction = changes.begin(request.tool === undefined ? { summary: request.summary } : { summary: request.summary, tool: request.tool });
   for (const item of prepared) {
     if (item.edit.content === null) transaction.remove(item.edit.path);

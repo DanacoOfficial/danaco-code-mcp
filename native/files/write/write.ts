@@ -7,7 +7,7 @@ import { ToolError, defineTool } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
 import { OUTSIDE_ELEMENTS, analyzeImpact, checkSyntax, decodeText, describeProblem, diffStat, newProblems, toEol, unifiedDiff } from "../../safety/index.ts";
 import type { FileEdit, OperationRecord } from "../../safety/index.ts";
-import { DIFF, EXPECT_SHA, INTENDED, VALIDATE, VERBOSITY, checkFresh, commit, loadFile, okLine, outcomeResult, readWriteSettings, requireParent, requireWrite, stringList, validateMode, contentFor } from "./common.ts";
+import { DIFF, EXPECT_SHA, INTENDED, VALIDATE, VERBOSITY, checkFresh, commit, loadFile, okLine, outcomeResult, readWriteSettings, requireParent, requireWrite, serialized, stringList, validateMode, contentFor } from "./common.ts";
 import type { LoadedFile, WriteSettings } from "./common.ts";
 import { parseSpec, runStep } from "./steps.ts";
 import { TARGET } from "./target.ts";
@@ -128,6 +128,10 @@ function appliedRows(input: Record<string, unknown>, prepared: readonly Prepared
 async function runWrite(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const settings = readWriteSettings(context.env);
   const items = writeItems(input);
+  return serialized(context, items.map((item) => item["file_path"]), () => writeFiles(input, context, settings, items));
+}
+
+async function writeFiles(input: Record<string, unknown>, context: ToolContext, settings: WriteSettings, items: Record<string, unknown>[]): Promise<ToolResult> {
   const prepared = items.map((item, index) => prepareWrite(item, context, settings, Array.isArray(input["files"]) ? "files[" + String(index) + "]: " : ""));
   const paths = prepared.map((item) => item.file.path);
   if (new Set(paths).size !== paths.length) throw new ToolError("invalid_argument", "Lista files wymienia ten sam plik więcej niż raz.");

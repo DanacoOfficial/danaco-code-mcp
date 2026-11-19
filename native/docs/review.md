@@ -39,12 +39,12 @@ Dokument zawiera ustalenia przeglądu katalogu `/danaco-nexus/danaco-projects/da
 
 | Wymaganie | Wynik |
 |---|---|
-| W1.1–W1.3, W2.1, W2.2, W2.4 | `Executor.submit` jest synchroniczne i zwraca potwierdzenie przed uruchomieniem `run` (`defer`); w schematach 119 narzędzi nie ma parametru oczekiwania ani trybu pierwszoplanowego. Parametry `timeout_s` ograniczają czas procesu w tle, `deadline_s` w `AgentWait` zamyka barierę zdarzeniem, `interval_s` i `min_interval_s` ustawiają częstość zdarzeń. |
+| W1.1–W1.3, W2.1, W2.2, W2.4 | `Executor.submit` jest synchroniczne i zwraca potwierdzenie przed uruchomieniem `run` (`defer`); w schematach 121 narzędzi nie ma parametru oczekiwania ani trybu pierwszoplanowego. Parametry `timeout_s` ograniczają czas procesu w tle, `deadline_s` w `AgentWait` zamyka barierę zdarzeniem, `interval_s` i `min_interval_s` ustawiają częstość zdarzeń. |
 | W3, W4 | Timer progu i okres stanu zakłada rdzeń przy przyjęciu każdego zadania (`core/executor.ts`, `#accept`, `#onThreshold`, `#onInterval`), więc działają dla każdego programu; zdarzenie `timer` sprawdzają testy programów `terminal`, `terminal/work`, `vm`, `agents/orchestration`, `tasks/dispatch`. |
 | W5.1–W5.5 | Limit 1000 znaków i zapis pełnego wyniku do `$DANACO_SESSION/native/results/work-N.txt` wykonuje rdzeń; `SessionStore` odrzuca ścieżkę bezwzględną, człon `..` i dowiązanie prowadzące poza katalog sesji. |
 | W7.5–W7.14 | Potwierdzone wywołaniami przez pełny rejestr: alarm przed zapisem z wykazem elementów, odmowa przy niepełnym `intended`, samoczynne wycofanie z plikiem i wierszem, plan jednorazowy i nieważny po zmianie pliku, cofnięcie operacji wieloplikowej. |
 | A8 | Opcje programu w parametrach (`--pre=`, `--output=`, `--upload-pack=`) nie dochodzą do `rg` ani `git`; `Fetch` odrzuca adresy pętli zwrotnej, metadanych chmury, zapis dziesiętny i IPv6 mapowany; `Read`, `Write`, `Stat`, `SearchFile` odrzucają ścieżki chronione. |
-| W8, W9, N1–N8 | `bun core/scripts/check.ts all`: 119 narzędzi w 13 programach bez naruszeń; `native/LICENSE` identyczny z `/danaco-nexus/danaco-projects/danaco-code/LICENSE`; każdy katalog z `index.ts` eksportującym narzędzia ma `LICENSE` i `PROGRAM.md`. |
+| W8, W9, N1–N8 | `bun core/scripts/check.ts all`: 121 narzędzi w 15 programach bez naruszeń; `native/LICENSE` identyczny z `/danaco-nexus/danaco-projects/danaco-code/LICENSE`; każdy katalog z `index.ts` eksportującym narzędzia ma `LICENSE` i `PROGRAM.md`. |
 
 ## 4. Ustalenia otwarte
 
@@ -73,7 +73,7 @@ Polecenia wykonane w `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/in
 | Polecenie | Wynik |
 |---|---|
 | `tsc --noEmit -p tsconfig.json` | kod 0 |
-| `bun core/scripts/check.ts all` | `OK (names, headers, licenses): 119 narzędzi w 13 programach` |
+| `bun core/scripts/check.ts all` | `OK (names, headers, licenses): 121 narzędzi w 15 programach` |
 | `bun test` | 1256 zaliczonych, 0 niezaliczonych, 91 plików |
 
 ## 6. Stan ustaleń otwartych po etapie poprawek i scaleniu końcowym (19.11.2026)
@@ -98,3 +98,30 @@ Stan dotyczy gałęzi `danacotools-integration` po scaleniu gałęzi `danacotool
 | O14 | do decyzji Operatora | Bez zmian. |
 | O15 | bez zmian | Rewizje scalające od etapu poprawek mają stopki; wcześniejszej historii nie przepisywano. |
 
+## 7. Stan po rundzie 1 weryfikacji niezależnej (19.11.2026)
+
+Ustalenia rundy 1 naprawiono na gałęzi `danacotools-integration`; każde ma test odtwarzający w `core/tests/waiting-closure.test.ts` (ustalenia 1–5) albo `tests/closure.test.ts` (ustalenia 6–22).
+
+| Nr | Stan | Zmiana |
+|---|---|---|
+| 1 | naprawione, z granicą | Kod wbudowany interpretera ocenia `core/embedded.ts`: połączenie napisów, zapis kodami znaków, nazwy zastępcze, funkcje wstrzymujące, `select`, pętla z zegarem, uruchamianie poleceń z listy napisów; wartość wyliczana daje `unresolved_program`. |
+| 2 | naprawione, z granicą | Rozbiór poleceń przekazanych opcją albo językiem programu (`sed e`, `gdb`, `sqlite3`, `script -qc`, `perf`, `tar`, `hash -p`, `tclsh`, `make`, kontener, `awk system`, skrypt zapisany w tym samym poleceniu) oraz reguła polecenia wstrzymującego w argumentach. |
+| 3 | naprawione, z granicą | Pętla zajęta (zegar, warunek stały, treść bez polecenia), suma limitów w łańcuchu poleceń, opcje limitu programów sieciowych. |
+| 4 | naprawione | Potok nazwany utworzony w poleceniu, `socat …LISTEN`, `openssl s_server`, `yes` z odbiorcą bez ograniczenia. |
+| 5 | naprawione, z granicą | PowerShell: nazwa zastępcza (`Set-Alias`), typ w zmiennej, metoda z wyrażenia, metody blokujące, pętla pusta, pętla z zegarem albo stanem procesu, nasłuch gniazda. |
+| 6 | naprawione | Bez funkcji `permission` cel `operator:…` jest odrzucany. |
+| 7 | naprawione | Potwierdzenie odrzucenia w limicie znaków z kopią w katalogu sesji; komunikat walidacji ograniczony. |
+| 8 | naprawione | Kolejka zmian na ścieżkę w `Edit` i `Write` oraz kontrola treści przed zapisem w `applyChanges` (`ERR stale`). |
+| 9, 11, 19 | naprawione, z granicą | Strażnica terminala śledzi `cd`, ocenia wzorce nazw, katalogi nadrzędne obszarów chronionych, dowiązania tworzone w poleceniu i ścieżkę składaną w kodzie wbudowanym. |
+| 10, 12 | naprawione | `planOverwrites` wpięte w strażnicę terminala (migawka celów `cp`, `mv`, `install`, `ln -sf`, `sort -o`, `patch`); reguły porzucenia zmian gita rozszerzone; potwierdzone porzucenie zakłada migawkę plików zmienionych i nieśledzonych. Zamyka O2. |
+| 13 | naprawione | Obszar `safety` katalogu sesji jest ścieżką chronioną; `Undo` porównuje migawkę z `beforeHash` (`ERR snapshot_damaged`). |
+| 14 | naprawione | Element znikający w całości nie jest celem domyślnym zmiany jednym krokiem; `replace_all` ponad `DANACO_TOOLS_FILES_WRITE_MASS_ELEMENTS` (domyślnie 3) elementów bez celu wymaga potwierdzenia. |
+| 15 | naprawione | Plik bez elementów struktury: utrata co najmniej 2 wierszy i połowy treści albo 100 wierszy wymaga potwierdzenia pozycji `(utrata treści)`. |
+| 16 | naprawione | `CodeRename` w analizie tekstowej alarmuje o lokalnej deklaracji tej samej nazwy i o pliku bez importu symbolu. |
+| 17 | naprawione | Plik o kilku dowiązaniach twardych jest zapisywany w miejscu. |
+| 18, 20 | naprawione, z granicą | `CronCreate`, `TestRun` i `EvidenceRecord` stosują `reviewByTerminal` (konsola Operatora, ścieżki chronione); polecenia konsolowe rozpoznają uruchomienie przez narzędzie (`launchedByTool`). |
+| 21 | naprawione | Wyniki wywołań z rolą Operatora w obszarze chronionym `operator-results`; `Work output` i `Work result` wymagają roli. |
+| 22 | naprawione | Kontrola nazw obejmuje słowo `Danaco` w opisach; siedem opisów poprawiono. |
+| 23 | naprawione | `naming.md` i niniejszy dokument zgodne z kodem (17 nazw bez rodziny, 121 narzędzi w 15 programach). |
+
+Granica wspólna ustaleń 1–3, 5, 9, 18–20: ocena jest statyczna. Praca procesora nie różni się statycznie od oczekiwania, a proces o tym samym koncie systemowym ma dostęp do plików katalogu sesji drogą, której treść polecenia nie ujawnia. Pełne domknięcie wymaga środka wykonawczego poza poleceniem: sandboxu albo innego konta systemowego dla poleceń terminala oraz limitu czasu Operatora.

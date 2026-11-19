@@ -4,7 +4,7 @@
 
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { closeSync, openSync, writeSync } from "node:fs";
+import { closeSync, openSync, readFileSync, writeSync } from "node:fs";
 import { StringDecoder } from "node:string_decoder";
 import type { Clock } from "./clock.ts";
 import { ToolError } from "./contract.ts";
@@ -29,9 +29,31 @@ interface ProcessHost {
   onExit?(exitCode: number | null, signal: string | null): void;
 }
 
+/** Znacznik środowiska procesów uruchamianych przez narzędzia w tle; po nim polecenia konsolowe Operatora rozpoznają wywołanie przez agenta. */
+const CALL_MARKER = "DANACO_TOOLS_CORE_CALL";
+const ANCESTORS_MAX = 64;
+
+/**
+ * Czy proces uruchomiło narzędzie w tle: znacznik we własnym środowisku albo w środowisku startowym któregoś
+ * procesu nadrzędnego. Usunięcie zmiennej w poleceniu nie zmienia środowiska startowego procesów nadrzędnych.
+ */
+function launchedByTool(env: EnvSource = process.env, parent: number = process.ppid): boolean {
+  if ((env[CALL_MARKER] ?? "") !== "") return true;
+  let current = parent;
+  for (let depth = 0; depth < ANCESTORS_MAX && current > 1; depth += 1) {
+    try {
+      if (readFileSync("/proc/" + String(current) + "/environ", "utf8").split("\0").some((entry) => entry.startsWith(CALL_MARKER + "="))) return true;
+      current = Number(/^\d+ \([^]*\) \S (\d+)/.exec(readFileSync("/proc/" + String(current) + "/stat", "utf8"))?.[1] ?? 0);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 /** Środowisko procesu potomnego bez zmiennych o nazwach wskazujących poświadczenia. */
 function childEnvironment(base: EnvSource, extra: EnvSource = {}): Record<string, string> {
-  const result: Record<string, string> = {};
+  const result: Record<string, string> = { [CALL_MARKER]: "1" };
   for (const [name, value] of Object.entries(base)) {
     if (value === undefined || BLOCKED_FRAGMENTS.some((fragment) => name.toUpperCase().includes(fragment))) continue;
     result[name] = value;
@@ -219,5 +241,5 @@ function runProcess(request: SpawnRequest, host: ProcessHost): Promise<SpawnOutc
   });
 }
 
-export { childEnvironment, killGroup, runProcess };
+export { CALL_MARKER, childEnvironment, killGroup, launchedByTool, runProcess };
 export type { ProcessHost };
