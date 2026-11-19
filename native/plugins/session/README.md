@@ -1,6 +1,6 @@
 # Plugin session — Sesja
 
-Stan i raport sesji, załączniki, punkty kontrolne, cofanie tur, koszt, dziennik, zasady i przestrzeń robocza.
+Stan, raport i nadzór nad sesją: pulpit i raport z pracy, koszt i budżet, kontrola dziennika, ocena planowanego wywołania, załączniki Operatora, przestrzeń robocza wielu repozytoriów, punkty kontrolne plików i ponowne wykonanie tury. Status i Report pokazują stan i podsumowanie; SessionCost, SessionAudit i SessionPolicy odpowiadają na pytania o koszt, odmowy i dopuszczalność wywołania; SessionAttach, SessionWorkspace, SessionCheckpoint i SessionRewind zmieniają stan sesji w dwóch krokach z możliwością cofnięcia, przy czym przyjmowanie załączników, skład przestrzeni roboczej i cofanie tur należą wyłącznie do Operatora.
 
 | | |
 |---|---|
@@ -14,15 +14,15 @@ Stan i raport sesji, załączniki, punkty kontrolne, cofanie tur, koszt, dzienni
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `Report` | `session` | `render`, `add`, `show`, `stats`, `config`, `activity`, `export` | — |
-| `SessionAttach` | `session` | `add`, `list`, `show`, `remove`, `export` | — |
-| `SessionAudit` | `session` | `verify`, `extract`, `denials`, `anomalies`, `stats`, `anchor`, `export` | — |
-| `SessionCheckpoint` | `session` | `create`, `list`, `show`, `diff`, `restore`, `pin`, `label`, `remove`, `settings` | — |
-| `SessionCost` | `session` | `summary`, `breakdown`, `budget`, `timeline`, `export` | — |
-| `SessionPolicy` | `session` | `check`, `batch`, `paths`, `rules` | — |
-| `SessionRewind` | `session` | `retry`, `change`, `list`, `compare`, `adopt`, `preview` | — |
-| `SessionWorkspace` | `session` | `add`, `remove`, `list`, `status`, `set`, `resolve`, `search`, `diff`, `checkpoint` | — |
-| `Status` | `session` | — | — |
+| `Report` | `session` | `render`, `add`, `show`, `stats`, `config`, `activity`, `export` | Składa raport sesji bez udziału modelu z dziennika aktywności, zadań, zmian plików, dowodów i wpisów ręcznych, zapisuje go do pliku w katalogu sesji i zwraca streszczenie; podaje też statystyki narzędzi i stronicowany dziennik zdarzeń. Użyj na koniec pracy albo do zapisania decyzji, problemu i następnego kroku; stan chwili bieżącej zwraca Status. |
+| `SessionAttach` | `session` | `add`, `list`, `show`, `remove`, `export` | Prowadzi załączniki sesji, czyli pliki dowolnego formatu przekazane przez Operatora w oknie rozmowy: zwraca wykaz i opis każdego pliku (typ rozpoznany z treści, rozmiar, zarys, znaczniki, ścieżka) oraz kopiuje załącznik do przestrzeni roboczej. Użyj, gdy Operator załączył plik; przyjmowanie i usuwanie należy do Operatora, a treść czyta Read albo MediaRead. |
+| `SessionAudit` | `session` | `verify`, `extract`, `denials`, `anomalies`, `stats`, `anchor`, `export` | Sprawdza dziennik audytu sesji: spójność łańcucha skrótów i zgodność z kotwicą końca dziennika, a ponadto zwraca wyciąg wpisów, odmowy pogrupowane według narzędzia i kodu, anomalie z wagą oraz liczniki zdarzeń. Użyj, aby ustalić, co zostało odrzucone albo czy dziennik jest nienaruszony; zwięzły dziennik wywołań zwraca Report, a ocenę planowanego wywołania SessionPolicy. |
+| `SessionCheckpoint` | `session` | `create`, `list`, `show`, `diff`, `restore`, `pin`, `label`, `remove`, `settings` | Zapisuje stan plików przestrzeni roboczej jako punkt kontrolny sesji, bez udziału git i razem z plikami nieśledzonymi, po każdej turze i na żądanie; porównuje punkty ze stanem bieżącym i przywraca całość albo wybrane pliki w dwóch krokach. Użyj przed ryzykowną zmianą wielu plików i do powrotu do wcześniejszego stanu; jedną operację cofa Undo, a punkt w repozytorium tworzy GitCheckpoint. |
+| `SessionCost` | `session` | `summary`, `breakdown`, `budget`, `timeline`, `export` | Zestawia koszt sesji w USD według modelu, agenta, narzędzia i polecenia: tokeny, oszczędność z pamięci podręcznej, szacunek kosztu wyników narzędzi, pozostały budżet, limity Operatora i prognozę ich wyczerpania. Użyj, aby sprawdzić wydatek i zapas budżetu albo znaleźć najdroższe pozycje; sam wiersz budżetu obok stanu zadań zwraca Status. |
+| `SessionPolicy` | `session` | `check`, `batch`, `paths`, `rules` | Ocenia planowane wywołanie narzędzia, plan wielu wywołań albo same ścieżki bez ich wykonania i zwraca werdykt allow, ask albo deny z warstwą, która go wydała: rejestr narzędzi, strażnica ścieżek, zakres zapisu, polecenia czekające i zmieniające pliki, hooki, uprawnienia. Użyj przed ryzykownym albo kosztownym wywołaniem; odmowy, które już zaszły, pokazuje SessionAudit. |
+| `SessionRewind` | `session` | `retry`, `change`, `list`, `compare`, `adopt`, `preview` | Cofa turę rozmowy i wykonuje ją ponownie: przywraca pliki do punktu kontrolnego sprzed tury, obcina rozmowę i przekazuje wiadomość ze wskazówką albo z nową treścią, a stan sprzed cofnięcia zachowuje jako próbę do porównania i przyjęcia. Narzędzie uruchamia wyłącznie Operator; agent nie cofa własnych tur, a same pliki przywraca narzędziem SessionCheckpoint albo Undo. |
+| `SessionWorkspace` | `session` | `add`, `remove`, `list`, `status`, `set`, `resolve`, `search`, `diff`, `checkpoint` | Prowadzi przestrzeń roboczą sesji złożoną z kilku repozytoriów albo katalogów: zwraca korzenie z aliasem, trybem i zakresem zapisu, stan i zmiany wszystkich repozytoriów naraz, ścieżkę adresu alias:ścieżka, trafienia wyszukiwania we wszystkich korzeniach i tworzy wspólny punkt kontrolny. Użyj przy pracy na więcej niż jednym repozytorium i gdy zapis został odrzucony; skład i tryby zmienia wyłącznie Operator. |
+| `Status` | `session` | — | Zwraca pulpit bieżącej sesji: pozycje wymagające uwagi, liczniki zadań, zadań w tle, timerów i agentów, ostatnie zdarzenia dziennika, zmiany plików możliwe do cofnięcia, budżet i katalog wyników. Użyj, aby sprawdzić, co trwa i co wymaga reakcji, albo czy stan zmienił się od poprzedniego odczytu; raport z wykonanej pracy składa Report, a wyjście jednego zadania w tle zwraca Work. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

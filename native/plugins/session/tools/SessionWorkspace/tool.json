@@ -1,7 +1,7 @@
 {
   "name": "SessionWorkspace",
   "plugin": "session",
-  "short": "",
+  "short": "Prowadzi przestrzeń roboczą sesji złożoną z kilku repozytoriów albo katalogów: zwraca korzenie z aliasem, trybem i zakresem zapisu, stan i zmiany wszystkich repozytoriów naraz, ścieżkę adresu alias:ścieżka, trafienia wyszukiwania we wszystkich korzeniach i tworzy wspólny punkt kontrolny. Użyj przy pracy na więcej niż jednym repozytorium i gdy zapis został odrzucony; skład i tryby zmienia wyłącznie Operator.",
   "program": {
     "key": "session",
     "directory": "session/workspace"
@@ -64,5 +64,14 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "GitStatus",
+    "GitDiff",
+    "SearchContent",
+    "SearchFile",
+    "SessionCheckpoint",
+    "GitCheckpoint",
+    "SessionPolicy",
+    "SessionAttach"
+  ]
 }
