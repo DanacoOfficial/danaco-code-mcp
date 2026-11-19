@@ -4,7 +4,7 @@
 
 import { ToolError, defineTool, errorText } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
-import { NUMBERS_PROPERTY, NUMBER_PROPERTY, WORK_ID_PROPERTY, requirePermission, resolveAgents, runtimeOf, turnResult } from "./common.ts";
+import { AGENT_POOL, NUMBERS_PROPERTY, NUMBER_PROPERTY, WORK_ID_PROPERTY, requirePermission, resolveAgents, runtimeOf, turnResult } from "./common.ts";
 import { taskPrompt } from "./report.ts";
 import type { AgentRecord } from "./store.ts";
 import { enqueueTurn, runTurn, stopCurrentTurn, turnRefusal } from "./turn.ts";
@@ -71,9 +71,9 @@ async function sendToAgent(runtime: AgentsRuntime, record: AgentRecord, text: st
 async function runSend(input: SendInput, context: ToolContext): Promise<ToolResult> {
   const runtime = runtimeOf(context);
   const text = input.text.trim();
+  const records = text === "" ? [] : resolveAgents(runtime, input);
   if (text === "" || text.length > runtime.settings.messageMaxChars)
     throw new ToolError("invalid_argument", "text: wymagane od 1 do " + String(runtime.settings.messageMaxChars) + " znaków.");
-  const records = resolveAgents(runtime, input);
   await requirePermission(context, "exec", input, records.map((record) => "#" + String(record.number)).join(", "));
   const first = records[0];
   if (records.length === 1 && first !== undefined) return sendToAgent(runtime, first, text, input.interrupt === true, runtime.settings.summaryChars);
@@ -103,6 +103,7 @@ const agentSend = defineTool<SendInput>({
   title: "Wiadomość do agenta w tle",
   description: SEND_DESCRIPTION,
   sideEffects: "exec",
+  pool: AGENT_POOL,
   inputSchema: {
     type: "object",
     properties: {

@@ -83,6 +83,15 @@ function parseState(text: string): StoreState | null {
   }
 }
 
+/** Znacznik startu procesu z `/proc`; pusty napis, gdy system go nie udostępnia. */
+function startMark(pid: number): string {
+  try {
+    return readFileSync("/proc/" + String(pid) + "/stat", "utf8").split(") ").at(-1)?.split(" ")[19] ?? "";
+  } catch {
+    return "";
+  }
+}
+
 function processExists(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -122,13 +131,17 @@ class TaskStore {
     return this.#clock.now();
   }
 
-  /** Stan bieżący; obiekt jest wspólny dla procesu i służy wyłącznie do odczytu. */
+  /**
+   * Stan bieżący; obiekt jest wspólny dla procesu i służy wyłącznie do odczytu. Zmiana pliku poza magazynem
+   * (cofnięcie przez `Undo`, inny proces sesji) odświeża tablicę przy tym odczycie.
+   */
   read(): StoreState {
     const signature = fileSignature(this.path);
     const cached = CACHE.get(this.path);
     if (cached !== undefined && cached.signature === signature) return cached.state;
     const state = signature === "brak" ? freshState() : this.#load();
     CACHE.set(this.path, { signature: fileSignature(this.path), state, body: stateBody(state) });
+    if (cached !== undefined && this.#onSaved !== null) this.#warnings.push(...this.#onSaved(state, this.#clock.now()));
     return state;
   }
 
@@ -143,10 +156,12 @@ class TaskStore {
 
   #lockAbandoned(): boolean {
     try {
-      const text = readFileSync(this.#lockPath, "utf8").trim();
-      if (text === "") return false;
-      const pid = Number(text);
-      return pid === process.pid || !processExists(pid);
+      const [holder = "", mark = ""] = readFileSync(this.#lockPath, "utf8").trim().split(" ");
+      if (holder === "") return false;
+      const pid = Number(holder);
+      if (pid === process.pid || !processExists(pid)) return true;
+      const current = startMark(pid);
+      return mark !== "" && current !== "" && mark !== current;
     } catch {
       return false;
     }
@@ -157,7 +172,7 @@ class TaskStore {
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       try {
         const descriptor = openSync(this.#lockPath, "wx", 0o600);
-        writeSync(descriptor, String(process.pid));
+        writeSync(descriptor, String(process.pid) + " " + startMark(process.pid));
         closeSync(descriptor);
         return () => unlinkSync(this.#lockPath);
       } catch (failure) {
@@ -216,5 +231,5 @@ function requireTasks(state: StoreState, ids: readonly string[]): TaskRecord[] {
   return ids.map((id) => state.tasks[id] as TaskRecord);
 }
 
-export { TaskStore, atomicWrite, requireTask, requireTasks, STORE_FILE };
+export { TaskStore, atomicWrite, startMark, requireTask, requireTasks, STORE_FILE };
 export type { StoreHost, StateWriter, SavedHook, Mutation };

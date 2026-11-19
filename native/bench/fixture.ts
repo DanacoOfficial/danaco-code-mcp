@@ -82,6 +82,14 @@ function writePython(dir: string): string {
   return path;
 }
 
+/** Dane scenariuszy maszyn: plik instalacyjny, katalog projektu sandboxa i katalogi wyników obu stron. */
+function writeMachineData(dir: string): void {
+  for (const side of SIDES) mkdirSync(join(dir, side), { recursive: true });
+  mkdirSync(join(dir, "project"));
+  writeFileSync(join(dir, "project", "scene.txt"), "projekt próbny pomiaru\n");
+  writeFileSync(join(dir, "app.apk"), "plik instalacyjny próbny pomiaru\n");
+}
+
 function createFixture(root: string, base = process.env["TMPDIR"] ?? tmpdir()): Fixture {
   const dir = mkdtempSync(join(base, "danaco-bench-"));
   const mcpSession = join(dir, "mcp-session");
@@ -91,6 +99,7 @@ function createFixture(root: string, base = process.env["TMPDIR"] ?? tmpdir()): 
   const text = writeText(join(dir, "data", "text"));
   writeTree(join(dir, "data", "tree"));
   writeEditable(join(dir, "data", "edit"));
+  writeMachineData(join(dir, "data", "vm"));
   for (const side of SIDES) writeRepository(join(dir, "data", "repo-" + side));
   const values = { root, fixture: join(dir, "data"), text, tree: join(dir, "data", "tree"), repo: writeRepository(join(dir, "data", "repo")), py: writePython(join(dir, "data", "python")), notebook: join(dir, "data", "edit", "mcp", "nb-" + String(EDIT_FILES - 1) + ".ipynb") };
   return { dir, mcpSession, nativeSession, values, cleanup: () => rmSync(dir, { recursive: true, force: true }) };

@@ -8,7 +8,7 @@ import { NATIVE_AREA, RESULTS_DIRECTORY, isFinished } from "../core/index.ts";
 import type { ToolContext, WorkRecord } from "../core/index.ts";
 import { openSafety } from "../safety/index.ts";
 import type { OperationRecord } from "../safety/index.ts";
-import { collectActivity, countActivity } from "./activity.ts";
+import { attachExits, collectActivity, countActivity } from "./activity.ts";
 import type { ActivityCounters, ActivityEvent } from "./activity.ts";
 import { clip, etagOf, fileStamp } from "./common.ts";
 import { countTasks, indexTasks, isBlocked, readService, unresolved } from "./services.ts";
@@ -266,6 +266,8 @@ async function fillRecords(context: ToolContext, snapshot: StatusSnapshot, sourc
   const warnings: string[] = [];
   if (wanted("activity")) {
     const events = collectActivity([join(context.session.dir, NATIVE_AREA)], 0).filter((event) => !OWN_TOOLS.has(event.tool));
+    const byId = new Map(sources.works.map((record) => [record.id, record]));
+    attachExits(events, context.session.id, (id) => byId.get(id));
     snapshot.activity = { ...countActivity(events), last_events: options.activityLines === 0 ? [] : events.slice(-options.activityLines) };
   }
   if (wanted("changes")) snapshot.changes = changesSection(readOperations(context), options.settings.ITEMS_SHOWN);

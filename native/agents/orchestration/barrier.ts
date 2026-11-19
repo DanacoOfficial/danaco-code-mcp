@@ -3,9 +3,9 @@
 // Version: 1.1.0
 
 import { formatDuration } from "../../core/index.ts";
-import type { Clock } from "../../core/index.ts";
+import type { Clock, NoticeRequest } from "../../core/index.ts";
 import { firstLine, isFinished, usd } from "./ports.ts";
-import type { AgentSnapshot, AgentsPort, ExecutorPort } from "./ports.ts";
+import type { AgentSnapshot, AgentsPort } from "./ports.ts";
 import type { RecordStore } from "./store.ts";
 
 type BarrierMode = "all" | "any" | "count";
@@ -28,7 +28,8 @@ interface BarrierRecord {
 
 interface BarrierDeps {
   agents: AgentsPort;
-  executor: ExecutorPort;
+  /** Zdarzenie `notice` wywołania, które uzbroiło barierę; działa także po zakończeniu tego wywołania. */
+  notify(notice: NoticeRequest): void;
   clock: Clock;
   store: RecordStore<BarrierRecord>;
   sessionDir: string;
@@ -43,19 +44,29 @@ interface Armed {
 
 const TOOL = "AgentWait";
 
-/** Bariery uzbrojone w tym procesie, osobno dla każdej usługi agentów; klucz łączy katalog sesji z identyfikatorem. */
-const armedByPort = new WeakMap<AgentsPort, Map<string, Armed>>();
+const TOPIC = "barrier";
 
-function armedMap(port: AgentsPort): Map<string, Armed> {
-  const present = armedByPort.get(port);
+/** Bariery uzbrojone w tym procesie, osobno dla każdej sesji; klucz zewnętrzny to katalog sesji, wewnętrzny identyfikator bariery. */
+const armedBySession = new Map<string, Map<string, Armed>>();
+
+function armedMap(sessionDir: string): Map<string, Armed> {
+  const present = armedBySession.get(sessionDir);
   if (present !== undefined) return present;
   const created = new Map<string, Armed>();
-  armedByPort.set(port, created);
+  armedBySession.set(sessionDir, created);
   return created;
 }
 
-function barrierKey(deps: BarrierDeps, id: string): string {
-  return deps.sessionDir + "\n" + id;
+/** Rozbraja bariery sesji prowadzone w tym procesie bez zmiany ich zapisu; następne polecenie uzbroi je ponownie. */
+function disarmSession(sessionDir: string): number {
+  const map = armedBySession.get(sessionDir);
+  if (map === undefined) return 0;
+  for (const armed of map.values()) {
+    armed.unsubscribe();
+    armed.cancelDeadline();
+  }
+  armedBySession.delete(sessionDir);
+  return map.size;
 }
 
 function required(record: BarrierRecord): number {
@@ -78,25 +89,24 @@ function evaluate(record: BarrierRecord, port: AgentsPort): BarrierState {
 }
 
 function disarm(deps: BarrierDeps, id: string): Armed | undefined {
-  const map = armedMap(deps.agents);
-  const armed = map.get(barrierKey(deps, id));
+  const map = armedMap(deps.sessionDir);
+  const armed = map.get(id);
   if (armed === undefined) return undefined;
   armed.unsubscribe();
   armed.cancelDeadline();
-  map.delete(barrierKey(deps, id));
+  map.delete(id);
   return armed;
 }
 
-/** Zamyka barierę i zleca rdzeniowi jedno wywołanie, którego wynik jest zdarzeniem dla agenta. */
+/** Zamyka barierę i wysyła jedno zdarzenie `notice` ze stanem agentów; bariera zamknięta wcześniej nie daje zdarzenia. */
 function fire(record: BarrierRecord, state: BarrierState, deps: BarrierDeps): void {
   disarm(deps, record.id);
-  if (record.state !== "waiting") return;
+  if (record.state !== "waiting" || deps.store.load(record.id)?.state !== "waiting") return;
   record.state = state;
   record.closed_at = deps.clock.now();
+  record.delivery = TOPIC;
   deps.store.save(record);
-  const receipt = deps.executor.submit(TOOL, { action: "status", barrier_id: record.id });
-  record.delivery = receipt.id ?? "";
-  deps.store.save(record);
+  deps.notify({ text: renderBarrier(record, deps.agents, deps.clock.now()), topic: TOPIC, data: { barrier_id: record.id, state, agents: record.agents } });
   deps.audit({ event: "barrier_closed", barrier: record.id, state, delivery: record.delivery });
 }
 
@@ -110,13 +120,13 @@ function arm(record: BarrierRecord, deps: BarrierDeps): void {
   });
   const remaining = record.deadline_at === null ? null : Math.max(0, record.deadline_at - deps.clock.now());
   const cancelDeadline = remaining === null ? (): void => undefined : deps.clock.setTimeout(() => fire(record, "expired", deps), remaining, { unref: true });
-  armedMap(deps.agents).set(barrierKey(deps, record.id), { record, unsubscribe, cancelDeadline });
+  armedMap(deps.sessionDir).set(record.id, { record, unsubscribe, cancelDeadline });
 }
 
 /** Uzbraja bariery zapisane w sesji, których ten proces jeszcze nie prowadzi (po ponownym uruchomieniu). */
 function restore(deps: BarrierDeps): number {
-  const map = armedMap(deps.agents);
-  const orphans = deps.store.list().filter((record) => record.state === "waiting" && !map.has(barrierKey(deps, record.id)));
+  const map = armedMap(deps.sessionDir);
+  const orphans = deps.store.list().filter((record) => record.state === "waiting" && !map.has(record.id));
   for (const record of orphans) {
     const state = record.deadline_at !== null && record.deadline_at <= deps.clock.now() ? "expired" : evaluate(record, deps.agents);
     if (state === "waiting") arm(record, deps);
@@ -164,5 +174,5 @@ function renderBarrier(record: BarrierRecord, port: AgentsPort, now: number): st
   return [headLine(record, port, now), ...record.agents.map((number) => agentLine(number, port.get(number)))].join("\n");
 }
 
-export { TOOL, evaluate, arm, fire, restore, cancel, activeCount, renderBarrier, headLine, required };
+export { TOOL, TOPIC, evaluate, arm, fire, restore, cancel, activeCount, disarmSession, renderBarrier, headLine, required };
 export type { BarrierMode, BarrierState, BarrierRecord, BarrierDeps };

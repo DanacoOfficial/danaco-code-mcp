@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Przekazywanie zadań: `TaskDispatch`
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/tasks/dispatch` zawiera narzędzie natywne programu `tasks`. Narzędzie przekazuje gotowe zadania sesji (status `pending`, zależności zamknięte) agentom w tle: każdemu zadaniu przydziela zakres zapisu i budżet, uruchamia agenta, ustawia przypisanie i status zadania, a po zakończeniu tur agentów rozlicza zadania. Działa wyłącznie w tle: `Executor.submit` zwraca potwierdzenie `work-N` od razu, wynik doręcza rdzeń zdarzeniem `result`. Narzędzie nie ma parametru oczekiwania.
@@ -9,8 +8,12 @@ Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/tasks/dispatch` za
 |---|---|---|
 | `plan` | podgląd bez skutków: zadania wybrane, zadania odroczone z powodem; zapisuje plan `dispatch-N` | parametry wyboru (sekcja 2) |
 | `run` | przekazuje zadania agentom; zadanie `work-N` trwa do końca tur agentów | parametry wyboru albo `plan_id` |
+| `resume` | wznawia przekazanie w stanie `interrupted`: rozlicza agentów zapisanych jako pracujący według ich bieżącego stanu i prowadzi dalsze fale; wymaga zgody jak `run` | `dispatch_id` (wymagany) |
 | `status` | stan przekazania (`dispatch_id`) albo wykaz przekazań sesji | `dispatch_id` |
+| `list` | wykaz przekazań sesji, po wierszu na przekazanie | — |
 | `stop` | zatrzymuje agentów przekazania; ich zadania wracają do `pending` bez przypisania | `dispatch_id` (wymagany) |
+
+Polecenia `status`, `list` i `stop` są sterujące (`control: true`): startują od razu, poza kolejką i limitami równoległości, także gdy trwa długie `run`. Polecenia `run` i `resume` należą do puli równoległości `agent` (limit `DANACO_TOOLS_CORE_WORK_POOL_LIMIT_AGENT`, domyślnie 16) i nie zajmują limitu wspólnego zadań (8).
 
 ## 2. Parametry
 
@@ -30,7 +33,7 @@ Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/tasks/dispatch` za
 | `on_done` | `review`, `complete` | skutek deklaracji `WYKONANE`: zadanie zostaje w toku do przeglądu albo zostaje zamknięte | `review` |
 | `waves` | integer 1–10 | liczba fal; wymaga `on_done=complete` powyżej 1 | 1 |
 | `plan_id` | `dispatch-N` | wykonuje dokładnie plan z polecenia `plan`; wyklucza parametry wyboru | brak |
-| `dispatch_id` | `dispatch-N` | identyfikator przekazania dla `status` i `stop` | brak |
+| `dispatch_id` | `dispatch-N` | identyfikator przekazania dla `status`, `stop` i `resume` | brak |
 | `max_chars` | integer ≥ 0 | limit znaków wyniku w kontekście (parametr wspólny rdzenia) | 1000 |
 
 ## 3. Wybór zadań
@@ -59,6 +62,9 @@ Agent dostaje zadanie samowystarczalne: temat, opis, kryterium ukończenia (`don
 | `WYNIK: NIEWYKONANE`, błąd, zatrzymanie albo utrata agenta | `blocked` | status `blocked` z notatką |
 | odmowa startu agenta | `failed` | bez zmian (zadanie pozostaje gotowe) |
 | zatrzymanie przekazania | `released` | status `pending`, przypisanie usunięte |
+| `WYNIK: WYKONANE`, `on_done=complete`, lista zadań odrzuca zamknięcie (zadanie ze sprawdzalnym `done_when` wymaga dowodu) | `review` z powodem `zamknięcie odrzucone: …` | notatka; status `in_progress`; zamknięcie przez `TaskUpdate` po zapisaniu dowodu |
+
+Błąd usługi `tasks` przy zmianie zadania (zadanie usunięte w trakcie, magazyn zajęty) nie przerywa przekazania: powód trafia do wiersza pozycji (`lista zadań: …` albo `przypisanie nieudane: …`), a pozostałe zadania są rozliczane.
 
 Fale: przy `waves` powyżej 1 po zakończeniu fali narzędzie wyznacza plan ponownie i przekazuje zadania odblokowane zamknięciem poprzednich, do wyczerpania zadań albo limitu fal.
 
@@ -72,7 +78,7 @@ dispatch-1 failed: 3 przekazane (2 completed, 1 blocked), 1 odroczone, 0.71 USD,
 odroczone: #14 kolizja zakresu z zadaniem #12
 ```
 
-Stan przekazania: `planned`, `running`, `done` (każda pozycja `completed` albo `review`), `failed`, `stopped`, a w `status` także `interrupted` (przekazanie zapisane jako działające, którego proces już nie prowadzi). Dane strukturalne (`data`): `dispatch_id`, `state`, `spent_usd`, `state_path`, `agents`. Stan trwały: `$DANACO_SESSION/native/tasks/dispatch/dispatch-N.json`.
+Stan przekazania: `planned`, `running`, `done` (każda pozycja `completed` albo `review`), `failed`, `stopped`, a w `status` i `list` także `interrupted` (przekazanie zapisane jako działające, którego nie prowadzi ten proces ani inny żywy proces sesji zapisany w polu `pid` stanu). Przekazanie `interrupted` wznawia `resume`, a zamyka `stop`. Równoległe wywołania `run` dostają różne identyfikatory, a ten sam `plan_id` wykonuje się raz (drugie wywołanie dostaje `ERR stale_plan`). Dane strukturalne (`data`): `dispatch_id`, `state`, `spent_usd`, `state_path`, `agents`. Stan trwały: `$DANACO_SESSION/native/tasks/dispatch/dispatch-N.json`.
 
 ## 6. Przykłady
 
@@ -105,7 +111,7 @@ Typy interfejsów: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/tasks/d
 
 | Usługa (`context.service`) | Typ | Zakres |
 |---|---|---|
-| `tasks` | `TasksPort` | `ready()` (zadania `pending` bez otwartych blokad, z polami `id`, `subject`, `description`, `status`, `priority`, `tags`, `owner`, `done_when`, `write_scope`, `budget_usd`), `get(numer)`, `update(numer, { status, owner, note })` |
+| `tasks` | `TasksPort` | `ready()` (zadania `pending` bez otwartych blokad, z polami `id`, `subject`, `description`, `status`, `priority`, `tags`, `owner`, `done_when`, `write_scope`, `budget_usd`), `get(numer)`, `update({ taskId, status, owner, note })` (kształt wspólny z interfejsem `tasks` programu `agents`) |
 | `agents` | `AgentsPort` | `start(żądanie)` (bez czekania na koniec tury; żądanie niesie pole `tasks` z numerem zadania), `get(numer)`, `list()` (z `write_scope` pracujących agentów), `stop(numer, powód)`, `subscribe(słuchacz)` |
 
 ## 9. Testy

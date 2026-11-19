@@ -62,11 +62,16 @@ interface TaskChange {
   note?: string;
 }
 
+/** Zmiana zadania w kształcie wspólnym z programem `agents`: numer zadania w polu `taskId`. */
+interface TaskUpdate extends TaskChange {
+  taskId: string;
+}
+
 /** Wąski interfejs listy zadań (usługa `tasks`); `ready` zwraca zadania oczekujące bez otwartych blokad. */
 interface TasksPort {
   ready(): TaskCard[];
   get(id: string): TaskCard | undefined;
-  update(id: string, change: TaskChange): void;
+  update(change: TaskUpdate): void;
 }
 
 const AGENTS_SERVICE = "agents";
@@ -129,4 +134,4 @@ function firstLine(text: string, limit: number): string {
 }
 
 export { AGENTS_SERVICE, TASKS_SERVICE, isFinished, agentFinished, scopesOverlap, usd, firstLine };
-export type { AgentState, AgentRequest, AgentSnapshot, AgentsPort, TaskPriority, TaskCard, TaskChange, TasksPort, FinishOptions };
+export type { AgentState, AgentRequest, AgentSnapshot, AgentsPort, TaskPriority, TaskCard, TaskChange, TaskUpdate, TasksPort, FinishOptions };

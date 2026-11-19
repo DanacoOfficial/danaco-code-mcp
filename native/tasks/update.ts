@@ -12,7 +12,7 @@ import type { DoneWhen, StoreState, TaskRecord } from "./model.ts";
 import { applyDelete, applyRestore, applyUpdate, deleteImpact, impactLine } from "./mutations.ts";
 import type { DeleteImpact, UpdateChange, UpdateOutcome, UpdatedItem } from "./mutations.ts";
 import { doneWhenText } from "./render.ts";
-import { finish, limitsOf, openStore, optionalService } from "./runtime.ts";
+import { finish, limitsOf, openStore, optionalService, withEvent } from "./runtime.ts";
 import type { EvidenceItem, VerifyService } from "./runtime.ts";
 import type { TaskStore } from "./store.ts";
 
@@ -134,16 +134,35 @@ function currentImpact(state: StoreState, planned: DeleteImpact, planId: string)
   return current;
 }
 
+/** Plan usunięcia zadań o podanym identyfikatorze; plan innego narzędzia albo rodzaju jest odrzucany przed użyciem danych. */
+function plannedImpact(safety: ReturnType<typeof openSafety>, planId: string): DeleteImpact {
+  const plan = safety.plans.peek<DeleteImpact>(planId);
+  if (plan.tool !== TOOL_UPDATE || plan.kind !== "delete") throw new ToolError("plan_mismatch", "Plan " + planId + " należy do narzędzia " + plan.tool + ".", "Plan usunięcia zadań tworzy TaskUpdate action=plan.");
+  return plan.payload;
+}
+
+function alarmResult(impact: DeleteImpact, unconfirmed: readonly string[]): ToolResult {
+  const outside = [...impact.dependents, ...impact.children];
+  return { text: ALARM + ": wstrzymano, " + impactLine(impact) + ". Niepotwierdzone: " + hashed(unconfirmed) + "; ponów z intended=[" + outside.join(",") + "].", isError: true, data: { blocked: true, unconfirmed } };
+}
+
+function deletedLines(impact: DeleteImpact, operation: string | null, unblocked: readonly string[]): string[] {
+  const mark = operation === null ? "" : " (" + operation + ")";
+  const lines = ["usunięto " + hashed(impact.ids) + mark + (unblocked.length > 0 ? "; odblokowane: " + hashed(unblocked) : "")];
+  if (impact.mentions.length > 0) lines.push("pozostały wzmianki o usuniętych numerach w: " + hashed(impact.mentions));
+  lines.push("cofnięcie: TaskUpdate action=restore ids=[" + impact.ids.join(",") + "]" + (operation === null ? "" : " albo Undo " + operation));
+  return lines;
+}
+
 /** Drugi krok usunięcia: kontrola planu, alarmu i zgody, potem przeniesienie do kosza jako operacja cofalna przez `Undo`. */
 async function applyPlan(input: Raw, context: ToolContext): Promise<ToolResult> {
   const planId = String(input["plan_id"]);
   const safety = openSafety(context);
   const store = openStore(context);
-  const impact = currentImpact(store.read(), safety.plans.peek<DeleteImpact>(planId).payload, planId);
+  const impact = currentImpact(store.read(), plannedImpact(safety, planId), planId);
   const confirmed = new Set(targetIds({ ids: input["intended"] ?? [] }));
   const unconfirmed = [...impact.dependents, ...impact.children].filter((id) => !confirmed.has(id));
-  if (unconfirmed.length > 0)
-    return { text: ALARM + ": wstrzymano, " + impactLine(impact) + ". Niepotwierdzone: " + hashed(unconfirmed) + "; ponów z intended=[" + [...impact.dependents, ...impact.children].join(",") + "].", isError: true, data: { blocked: true, unconfirmed } };
+  if (unconfirmed.length > 0) return alarmResult(impact, unconfirmed);
   const decision = await context.permission({ tool: TOOL_UPDATE, sideEffects: "write", input, target: "zadania " + hashed(impact.ids) });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na usunięcie zadań" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));
   safety.plans.redeem<DeleteImpact>(planId, TOOL_UPDATE);
@@ -157,11 +176,9 @@ async function applyPlan(input: Raw, context: ToolContext): Promise<ToolResult> 
     },
   );
   context.audit({ event: "task_delete", ids: impact.ids, plan: planId, operation });
-  const head = "usunięto " + hashed(impact.ids) + (operation === null ? "" : " (" + String(operation) + ")") + (outcome.value.length > 0 ? "; odblokowane: " + hashed(outcome.value) : "");
-  const lines = [head];
-  if (impact.mentions.length > 0) lines.push("pozostały wzmianki o usuniętych numerach w: " + hashed(impact.mentions));
-  lines.push("cofnięcie: TaskUpdate action=restore ids=[" + impact.ids.join(",") + "]" + (operation === null ? "" : " albo Undo " + String(operation)));
-  return finish(input["format"], input["verbosity"] === "quiet" ? [head] : lines, { deleted: impact.ids, unblocked: outcome.value, operation, mentions: impact.mentions, rev: outcome.state.rev }, outcome.warnings);
+  const lines = deletedLines(impact, operation, outcome.value);
+  const data = { deleted: impact.ids, unblocked: outcome.value, operation, mentions: impact.mentions, rev: outcome.state.rev };
+  return withEvent(finish(input["format"], input["verbosity"] === "quiet" ? lines.slice(0, 1) : lines, data, outcome.warnings), store, "delete", impact.ids, outcome.state.rev);
 }
 
 async function restore(input: Raw, context: ToolContext): Promise<ToolResult> {
@@ -170,7 +187,7 @@ async function restore(input: Raw, context: ToolContext): Promise<ToolResult> {
   const store = openStore(context);
   const outcome = store.mutate((state, now) => applyRestore(state, ids, limitsOf(store), now));
   context.audit({ event: "task_restore", ids });
-  return finish(input["format"], ["przywrócono " + hashed(outcome.value)], { restored: outcome.value, rev: outcome.state.rev }, outcome.warnings);
+  return withEvent(finish(input["format"], ["przywrócono " + hashed(outcome.value)], { restored: outcome.value, rev: outcome.state.rev }, outcome.warnings), store, "restore", outcome.value, outcome.state.rev);
 }
 
 async function update(input: Raw, context: ToolContext): Promise<ToolResult> {
@@ -184,7 +201,8 @@ async function update(input: Raw, context: ToolContext): Promise<ToolResult> {
   const outcome = store.mutate((state, now) => applyUpdate(state, changes, limitsOf(store), now));
   const lines = updateLines(outcome.value, store.settings.autoUnblock);
   const data = { updated: outcome.value.updated, unblocked: outcome.value.unblocked, rev: outcome.state.rev };
-  return finish(input["format"], input["verbosity"] === "quiet" ? lines.slice(0, 1) : lines, data, [...notes, ...outcome.warnings]);
+  const result = finish(input["format"], input["verbosity"] === "quiet" ? lines.slice(0, 1) : lines, data, [...notes, ...outcome.warnings]);
+  return outcome.changed ? withEvent(result, store, "update", outcome.value.updated.map((item) => item.id), outcome.state.rev) : result;
 }
 
 const TARGETS = {

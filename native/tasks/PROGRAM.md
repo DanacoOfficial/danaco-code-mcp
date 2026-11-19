@@ -17,7 +17,7 @@
 | `TaskGet` | `TaskGet` (`danaco_task_get`) | — | `LICENSE` | zbudowane |
 | `TaskList` | `TaskList` (`danaco_task_list`) | — | `LICENSE` | zbudowane |
 | `TaskUpdate` | `TaskUpdate` (`danaco_task_update`) | `update`, `plan`, `apply`, `restore` | `LICENSE` | zbudowane |
-| `TaskDispatch` | brak odpowiednika (nowe); łączy `TaskList` (filtr `ready`) z `AgentStart` | `plan`, `run`, `status`, `stop` | `dispatch/LICENSE` | zbudowane |
+| `TaskDispatch` | brak odpowiednika (nowe); łączy `TaskList` (filtr `ready`) z `AgentStart` | `plan`, `run`, `resume`, `status`, `list`, `stop` | `dispatch/LICENSE` | zbudowane |
 
 Tabela obejmuje cały program. Polecenia i parametry narzędzia `TaskDispatch` opisuje manifest szczegółowy `dispatch/PROGRAM.md`.
 
@@ -57,11 +57,39 @@ Nazwy czterech narzędzi i ich parametrów są zgodne z MCP. Różnice:
 | `status=deleted` usuwa od razu | `status=deleted` zwraca plan; usuwa `action=apply` | usunięcie dwukrokowe z koszem sesji |
 | kopia zadań w katalogu poza sesją (`NATIVE_SYNC`) | brak | zapis wyłącznie w katalogu sesji |
 | tablica w katalogu wyników i `$DANACO_SESSION/tasks.md` | `$DANACO_SESSION/native/tasks/tasks.md` | zapis wyłącznie w `$DANACO_SESSION/native/` |
+| zdarzenia podglądu `task` dla panelu Operatora (`preview.emit`) | obiekt `event` w polu `data` zdarzenia `result` (`kind`, `action`, `ids`, `rev`, `board_path`) | rdzeń doręcza dane strukturalne poza kontekstem agenta; osobny kanał podglądu nie istnieje |
+| `taskId` wymagany (`TaskGet`, `TaskUpdate`) | `taskId` albo `ids` (w `TaskUpdate` także `updates`) | wywołanie MCP z samym `taskId` działa bez zmian |
+| `done_when` wyłącznie jako tekst | tekst albo postać sprawdzalna | tekst działa jak w MCP |
+
+Każdy parametr MCP czterech narzędzi ma odpowiednik o tej samej nazwie poza `save_to`. Zachowania MCP przeniesione bez zmian: wsad atomowy z `ref`, odrzucenie cyklu, ukrywanie zadań zamkniętych ponad `LIST_DONE_DAYS` dni, pusty wynik `0`, strony przez `offset` albo `cursor`, widok `timeline` z sumą `estimate_min` i odmową łączenia z `group_by`, `ids` bez `subject`, `description` i `expect_rev`, `done_summary` w tablicy.
 
 ## Usługi
 
 | Usługa | Kierunek | Interfejs | Brak usługi |
 |---|---|---|---|
-| `tasks` | udostępniana (`createTasksService` z `api.ts`) | `get`, `list`, `ready`, `rev`, `update` (status, przypisanie, postęp, komentarz, podsumowanie) | — |
+| `tasks` | udostępniana (`createTasksService` z `api.ts`) | `get`, `list`, `ready`, `overdue`, `rev`, `update` (status, przypisanie, postęp, komentarz, podsumowanie); `update` ze statusem `completed` dla zadania ze sprawdzalnym `done_when` zgłasza `evidence_missing`, bo kontrolę dowodu wykonuje wyłącznie `TaskUpdate` (ustawienie `REQUIRE_EVIDENCE=0` znosi odmowę) | — |
 | `verify` | używana | `evidence(taskId)` → `{ id, claim, passed, fresh, command? }[]` | zamknięcie zadania przechodzi z notą, `with_evidence` zwraca notę |
 | `agents` | używana | `describe(przypisanie)` → `{ id, state, note? }` albo `null` | `with_work` zwraca notę |
+
+Interfejs `agents` programu `tasks` przyjmuje przypisanie jako napis (numer agenta albo nazwa adresata), a programy przeglądu numer agenta; rozróżnienie wykonuje adapter w `native/services.ts`. Ujednolicenie wymaga wspólnej decyzji o postaci przypisania w programie `agents` i nie należy do tego katalogu.
+
+## Pomiar względem MCP
+
+Pomiar narzędziem `native/bench` (`bun bench/run.ts --only task-list,task-create,task-get,task-update,task-list-filled`), 7 pomiarów na scenariusz, mediana; czas MCP to czas wywołania, czas natywny to czas do doręczenia wyniku.
+
+| Scenariusz | MCP (ms) | Natywne (ms) | Przyspieszenie | MCP (zn.) | Natywne (zn.) |
+|---|---|---|---|---|---|
+| `task-list` (lista pusta) | 0,90 | 0,32 | 2,79× | 165 | 12 |
+| `task-create` | 1,91 | 0,70 | 2,71× | 315 | 17 |
+| `task-get` | 0,99 | 0,29 | 3,47× | 253 | 39 |
+| `task-update` | 1,82 | 0,75 | 2,41× | 308 | 19 |
+| `task-list-filled` | 1,47 | 0,40 | 3,70× | 1822 | 247 |
+
+Zwrot sterowania po stronie natywnej: 0,13–0,17 ms. Żadne narzędzie programu nie jest wolniejsze od MCP ani nie zwraca więcej znaków. `TaskDispatch` nie ma odpowiednika w MCP.
+
+## Decyzje i ograniczenia
+
+- Nazwa parametru przypisania w `TaskCreate`, `TaskList` i `TaskUpdate` jest przeniesiona ze schematu MCP; w opisach, wynikach i rekordzie zadania stosowane jest słowo „przypisanie” (pole `assignee`). Zmiana nazwy parametru jest decyzją Operatora (ustalenie O14 przeglądu).
+- `Undo op-N` przywraca cały plik stanu sprzed usunięcia; tablica `tasks.md` wraca do stanu listy przy pierwszym odczycie listy po cofnięciu. Precyzyjne przywrócenie pojedynczych zadań daje `TaskUpdate action=restore`.
+- Zapis stanu jest synchroniczny i trwa pojedyncze milisekundy; próby przejęcia blokady trzymanej przez inny żywy proces sesji trwają najwyżej `LOCK_WAIT_MS` (250 ms), potem wywołanie kończy się `ERR busy`.
+- Złożoność cyklomatyczna funkcji programu według kontroli `complexityFindings` programu `verify`: najwyżej 14 (`buildChecks` w `list.ts`); `applyDependencies` rozbito z 17 na dwie funkcje.

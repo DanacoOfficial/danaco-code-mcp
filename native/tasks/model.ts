@@ -136,7 +136,7 @@ function readTasksSettings(env: EnvSource): TasksSettings {
     requireEvidence: envFlag(env, "REQUIRE_EVIDENCE", true),
     readyLimit: envInteger(env, "READY_LIMIT", 10, 1),
     trashKeep: envInteger(env, "TRASH_KEEP", 200, 1),
-    lockWaitMs: envInteger(env, "LOCK_WAIT_MS", 2000, 0),
+    lockWaitMs: envInteger(env, "LOCK_WAIT_MS", 250, 0),
   };
 }
 

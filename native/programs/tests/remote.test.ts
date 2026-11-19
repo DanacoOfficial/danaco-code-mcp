@@ -20,6 +20,18 @@ const FAKE_RSYNC = [
   "",
 ].join("\n");
 
+/** Zamiennik ssh uruchamiający skrypt w osobnej sesji: zatrzymanie procesu lokalnego nie kończy procesów strony zdalnej. */
+const DETACHED_SSH = ["#!/bin/bash", 'while [ "$1" = "-o" ]; do shift 2; done', "shift", 'setsid -w bash -c "$1"', ""].join("\n");
+
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 let source: ProgramsHarness;
 let remote: ProgramsHarness;
 let failMark = "";
@@ -111,5 +123,49 @@ test("błąd wysyłki plików i brak połączenia kończą wywołanie przed uruc
     expect(event.text).toBe("ERR nexus_unreachable: Nie można połączyć się z martwy-host. Sprawdź klucz techniczny konta i konfigurację ssh.");
   } finally {
     await dead.close();
+  }
+});
+
+test("tryb zdalny: kod wyjścia polecenia w rekordzie zadania i limity zasobów po stronie serwera programów", async () => {
+  const event = await remote.call("ProgramsRun", { command: "ulimit -t; exit 7", max_cpu_s: 33 });
+  expect(event.text).toMatch(/^EXIT 7 · \d+,\d s · 0 plików\n33$/);
+  expect(remote.executor.work(event.id)).toMatchObject({ exitCode: 7, signal: null });
+  const late = await remote.call("ProgramsRun", { command: "echo przed; i=0; while [ $i -lt 2000000000 ]; do i=$((i+1)); done", timeout_s: 10, max_cpu_s: 1 });
+  expect(late.isError).toBe(true);
+  expect(late.text).toContain("\nprzed");
+});
+
+test("zatrzymanie zadania w trybie zdalnym kończy polecenie po stronie serwera programów", async () => {
+  const bin = join(source.root, "bin-osobna-sesja");
+  executable(bin, "ssh", DETACHED_SSH);
+  executable(bin, "rsync", FAKE_RSYNC);
+  const exchange = join(source.root, "wymiana-osobna");
+  const detached = programsHarness({
+    DANACO_CATALOG: source.catalog,
+    DANACO_PROGRAMS_MODE: "remote",
+    DANACO_NEXUS_HOST: "nexus-próbny",
+    DANACO_EXCHANGE_DIR: exchange,
+    DANACO_TOOLS_PROGRAMS_CARD_GATE: "off",
+    DANACO_TOOLS_PROGRAMS_SYNC_INTERVAL_S: "100000",
+    DANACO_TOOLS_CORE_WORK_STOP_GRACE_MS: "100",
+    PATH: bin + ":" + (process.env["PATH"] ?? ""),
+  });
+  try {
+    writeFileSync(join(source.catalog, ".synced"), "");
+    const receipt = detached.executor.submit("ProgramsRun", { command: "echo $$ > pid.txt; echo start; i=0; while [ $i -lt 2000000000 ]; do i=$((i+1)); done", results_dir: join(source.root, "wyniki-zatrzymane") });
+    while (detached.executor.work(receipt.id ?? "")?.note !== "start") await new Promise((resolve) => setImmediate(resolve));
+    const account = readdirSync(exchange)[0] ?? "";
+    const host = readdirSync(join(exchange, account))[0] ?? "";
+    const work = readdirSync(join(exchange, account, host))[0] ?? "";
+    const pid = Number(readFileSync(join(exchange, account, host, work, "output", "pid.txt"), "utf8"));
+    expect(alive(pid)).toBe(true);
+    detached.executor.stop(receipt.id ?? "", "test");
+    const event = await detached.channel.result(receipt.id);
+    expect(event.text).toStartWith("STOP · ");
+    expect(event.text).toContain("katalog roboczy zostaje: " + join(exchange, account, host, work));
+    while (alive(pid)) await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(alive(pid)).toBe(false);
+  } finally {
+    await detached.close();
   }
 });

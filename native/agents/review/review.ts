@@ -205,6 +205,7 @@ const agentReview = defineCommandTool({
   commands: {
     start: {
       description: "uruchamia panel i zwraca werdykt",
+      pool: "agent",
       properties: {
         revision: { type: "string", minLength: 1, maxLength: 200, description: "Rewizja albo zakres a..b do przeglądu. Domyślnie brak (drzewo robocze względem HEAD)." },
         staged: { type: "boolean", description: "Przegląd zmian przygotowanych do rewizji. Domyślnie false." },
@@ -248,6 +249,7 @@ const agentReview = defineCommandTool({
     show: {
       description: "ponowny odczyt werdyktu z filtrem ustaleń",
       sideEffects: "read",
+      control: true,
       properties: {
         review_id: REVIEW_ID,
         min_severity: { type: "string", enum: [...SEVERITIES], description: "Najniższa waga pokazywanych ustaleń. Domyślnie info (wszystkie)." },
@@ -258,7 +260,7 @@ const agentReview = defineCommandTool({
       required: ["review_id"],
       run: runShow,
     },
-    list: { description: "wykaz przeglądów sesji", sideEffects: "read", run: runList },
+    list: { description: "wykaz przeglądów sesji", sideEffects: "read", control: true, run: runList },
   },
 });
 

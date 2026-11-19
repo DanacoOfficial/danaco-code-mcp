@@ -78,7 +78,7 @@ test("render jest poleceniem domyślnym: plik w katalogu sesji, liczniki sekcji 
   const lines = event.text.split("\n");
   expect(lines[0]).toMatch(/^raport: wykonane 3, problemy 2, decyzje 1, następne 2, dowody 2, zmiany 3 \| etag=[0-9a-f]{12}$/);
   const file = join(reportDir(), "report.md");
-  expect(lines[1]).toBe("plik: " + file);
+  expect(lines[1]).toBe("plik: $DANACO_SESSION/native/session/report/report.md");
   expect(lines.length).toBe(7);
   expect(lines[2]).toBe("[problemy] Zadanie 3 zablokowane: Scal gałąź (czeka na 2)");
   expect(event.text.length).toBeLessThanOrEqual(1000);
@@ -99,9 +99,10 @@ test("render jest poleceniem domyślnym: plik w katalogu sesji, liczniki sekcji 
   expect(data.report_file).toBe(file);
   expect(data.counts.done).toBe(3);
   const again = await call(harness, "Report", { unchanged_since: data.etag });
-  expect(again.text).toBe("bez zmian etag=" + data.etag + "\nplik: " + file);
+  expect(again.text).toBe("bez zmian etag=" + data.etag + "\nplik: $DANACO_SESSION/native/session/report/report.md");
   const verbose = await call(harness, "Report", { action: "render", verbosity: "verbose", max_chars: 20000 });
   expect(verbose.text).toContain("## Problemy (2)");
+  expect(verbose.text.split("\n")[1]).toBe("plik: " + file);
   const json = await call(harness, "Report", { format: "json", fields: ["counts.problem", "scope"] });
   expect(JSON.parse(json.text)).toEqual({ counts: { problem: 2 }, scope: "session" });
 });
@@ -110,7 +111,8 @@ test("export zapisuje md, html i json w katalogu sesji; format domyślny ustawia
   harness = sessionHarness({ env: { DANACO_TOOLS_CORE_REPORT_EXPORT_FORMAT: "json" } });
   const html = await call(harness, "Report", { action: "export", export_format: "html", items: [{ kind: "problem", text: "Znak <b> & \"cudzysłów\"" }] });
   const htmlFile = join(reportDir(), "report.html");
-  expect(html.text.split("\n")[1]).toMatch(new RegExp("^plik: " + htmlFile.replace(/[.]/g, "\\.") + " \\(\\d+ zn\\.\\)$"));
+  expect(html.text.split("\n")[1]).toMatch(/^plik: \$DANACO_SESSION\/native\/session\/report\/report\.html \(\d+ zn\.\)$/);
+  expect((html.data as { export: { path: string } }).export.path).toBe(htmlFile);
   expect(readFileSync(htmlFile, "utf8")).toContain("<li>Znak &lt;b&gt; &amp; &quot;cudzysłów&quot;</li>");
   await call(harness, "Report", { action: "export" });
   const parsed = JSON.parse(readFileSync(join(reportDir(), "report.json"), "utf8")) as { sections: { problem: string[] } };
@@ -147,7 +149,7 @@ test("stats liczy zdarzenia oraz czas i znaki na narzędzie z pomiarów rdzenia"
   await call(harness, "Report", { action: "add", items: [{ kind: "done", text: "wpis" }] });
   const event = await call(harness, "Report", { action: "stats" });
   const lines = event.text.split("\n");
-  expect(lines[0]).toMatch(/^events=8 errors=2 denied=1 rejected=1 running=1 cut=1 czas=\S+$/);
+  expect(lines[0]).toMatch(/^events=7 errors=2 denied=1 rejected=1 cut=1 czas=\S+$/);
   expect(lines[1]).toMatch(/^narzędzia: SessionProbe 3× \S+ \d+→\d+zn ucięte 1 błędy 1; \+2$/);
   expect(lines[2]).toBe("wpisy: done 1");
   expect(lines[3]).toBe("zadania: open 3, in_progress 1, blocked 1, ready 1, done 1");
@@ -182,7 +184,7 @@ test("activity filtruje zdarzenia, stronicuje kursorem i pilnuje granicy Operato
   expect(errors.text.split("\n")[0]).toBe("zdarzenia 2 z 2");
   expect(errors.text).toContain("SessionProbe ok");
   expect(errors.text).toContain("SessionProbe error");
-  expect((await call(harness, "Report", { action: "activity", statuses: ["exited"], tools: ["TestProbe"] })).text.split("\n")[0]).toBe("zdarzenia 1 z 1");
+  expect((await call(harness, "Report", { action: "activity", statuses: ["exited"], tools: ["TestProbe"] })).text.split("\n")[0]).toBe("zdarzenia 0 z 0");
   const page = await call(harness, "Report", { action: "activity", tools: ["SessionProbe"], limit: 3 });
   const head = page.text.split("\n")[0] ?? "";
   expect(head).toMatch(/^zdarzenia 3 z 4 \| cursor=\S+#\d+$/);
@@ -213,7 +215,7 @@ test("zakres today i all obejmuje sąsiednie sesje, since ustawia dolną granic�
   const since = await call(harness, "Report", { action: "show", scope: "all", since: "2021-01-01" });
   expect(since.text.split("\n")[0]).toBe("wpisy 1: done 1");
   const stats = await call(harness, "Report", { action: "stats", scope: "all", since: "2019-12-31T00:00:00Z" });
-  expect(stats.text).toContain("Bash 1× 5ms 9→9zn");
+  expect(stats.text).toContain("Bash 1× 5ms 9zn");
   const activity = await call(harness, "Report", { action: "activity", scope: "all", tools: ["Bash"] });
   expect(activity.text.split("\n")[0]).toBe("zdarzenia 1 z 1");
   const render = await call(harness, "Report", { scope: "all" });
@@ -241,9 +243,72 @@ test("raport dużej sesji: streszczenie w limicie znaków, sekcje pliku ogranicz
   const event = await call(harness, "Report", { items });
   expect(event.omitted).toBe(0);
   expect(event.text.length).toBeLessThanOrEqual(1000);
-  expect(event.text.split("\n")[0]).toMatch(/^raport: wykonane 40, /);
+  expect(event.text.split("\n")[0]).toMatch(/^raport: wykonane 40 \| etag=/);
   const markdown = readFileSync(join(reportDir(), "report.md"), "utf8");
   expect(markdown).toContain("## Wykonane (40)");
   expect(markdown).toContain("- … +35");
   expect(event.resultPath.startsWith(harness.sessionDir)).toBe(true);
+});
+
+test("render pomija puste sekcje, a ścieżkę pliku podaje względem katalogu sesji", async () => {
+  harness = sessionHarness();
+  const empty = await call(harness, "Report");
+  expect(empty.text.split("\n")).toEqual([expect.stringMatching(/^raport: pusty \| etag=[0-9a-f]{12}$/), "plik: $DANACO_SESSION/native/session/report/report.md"]);
+  await call(harness, "SessionProbe");
+  const filled = await call(harness, "Report");
+  const lines = filled.text.split("\n");
+  expect(lines[0]).toMatch(/^raport: wykonane 1 \| etag=[0-9a-f]{12}$/);
+  expect(lines[2]).toBe("[wykonane] Wywołania narzędzi: SessionProbe ×1");
+  expect(filled.text.length).toBeLessThan(160);
+  expect((filled.data as { report_file: string }).report_file).toBe(join(reportDir(), "report.md"));
+  const long = await call(harness, "Report", { items: [{ kind: "next", text: "krok ".repeat(60) }] });
+  expect(long.text.split("\n").every((line) => line.length <= 123)).toBe(true);
+});
+
+test("stats i activity pomijają własne wywołanie, a exited wskazuje kod wyjścia z rejestru rdzenia", async () => {
+  harness = sessionHarness();
+  await call(harness, "SessionProbe");
+  await call(harness, "SessionProbe", { mode: "exit" });
+  await call(harness, "SessionProbe", { mode: "fail" });
+  const stats = await call(harness, "Report", { action: "stats" });
+  expect(stats.text.split("\n")[0]).toMatch(/^events=3 errors=1 exited=1 czas=\S+$/);
+  expect(stats.data).toMatchObject({ events: 3, running: 0, exited: 1 });
+  const exited = await call(harness, "Report", { action: "activity", statuses: ["exited"] });
+  const lines = exited.text.split("\n");
+  expect(lines[0]).toBe("zdarzenia 1 z 1");
+  expect(lines[1]).toMatch(/^\d\d:\d\d:\d\d SessionProbe ok \S+ \d+zn work-2 exit=3$/);
+  const all = await call(harness, "Report", { action: "activity" });
+  expect(all.text).not.toContain("running");
+  expect(all.text).toContain("Report.stats ok");
+});
+
+test("stats skraca wiersz narzędzia: znaki doręczone tylko przy różnicy, duże liczby w tysiącach", async () => {
+  harness = sessionHarness();
+  for (let index = 0; index < 3; index += 1) await call(harness, "SessionProbe", { mode: "big" });
+  await call(harness, "TestProbe");
+  const stats = await call(harness, "Report", { action: "stats" });
+  expect(stats.text.split("\n")[1]).toMatch(/^narzędzia: SessionProbe 3× \S+ 15\.0k→\d+zn ucięte 3; TestProbe 1× \S+ 2zn$/);
+  expect((stats.data as { by_tool: Record<string, { chars: number }> }).by_tool["SessionProbe"]?.chars).toBe(15000);
+});
+
+test("polecenia odczytu raportu startują poza kolejką zadań", async () => {
+  harness = sessionHarness();
+  for (const action of ["show", "stats", "config", "activity"]) {
+    const id = harness.executor.submit("Report", { action }).id ?? "";
+    expect(harness.executor.work(id)?.control).toBe(true);
+    await harness.channel.result(id);
+  }
+  const render = harness.executor.submit("Report", {}).id ?? "";
+  expect(harness.executor.work(render)?.control).toBe(false);
+  await harness.channel.result(render);
+});
+
+test("odmowa strażnicy i błąd tego samego zadania dają jedną pozycję problemów", async () => {
+  harness = sessionHarness();
+  await call(harness, "TestProbe", { mode: "deny" });
+  await call(harness, "SessionProbe", { mode: "fail" });
+  const event = await call(harness, "Report", { format: "json", fields: ["sections.problem", "counts.problem"] });
+  const picked = JSON.parse(event.text) as { sections: { problem: string[] }; counts: { problem: number } };
+  expect(picked.counts.problem).toBe(2);
+  expect(picked.sections.problem).toEqual(["SessionProbe error ×1", "TestProbe denied (read) ×1"]);
 });

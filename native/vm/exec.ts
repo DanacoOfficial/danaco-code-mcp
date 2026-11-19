@@ -132,7 +132,7 @@ async function toolExec(call: Call): Promise<ToolResult> {
   }
   const failed = codes.at(-1) !== 0;
   if (failed && codes.length < commands.length) blocks.push("pominięto " + (commands.length - codes.length) + " kolejnych poleceń");
-  return { text: blocks.join("\n"), isError: failed, keep: mode === "head" ? "head" : "tail", data: { exit_codes: codes } };
+  return { text: blocks.join("\n"), isError: failed, keep: mode === "head" ? "head" : "tail", exitCode: codes.at(-1) ?? null, data: { exit_codes: codes } };
 }
 
 export { unixQuote, powershellQuote, wrapUnix, wrapWindows, runCommand, shapeOutput, toolExec };

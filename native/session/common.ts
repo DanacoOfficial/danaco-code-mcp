@@ -37,8 +37,8 @@ function fileStamp(path: string): string {
   }
 }
 
-/** Czyta plik wierszy JSON; wiersze nieczytelne i plik nieobecny są pomijane. */
-function readJsonLines(path: string): Record<string, unknown>[] {
+/** Czyta plik wierszy JSON; wiersze nieczytelne i plik nieobecny są pomijane, a wiersz wskazany przez `skip` nie jest rozbierany. */
+function readJsonLines(path: string, skip?: (line: string) => boolean): Record<string, unknown>[] {
   let raw: string;
   try {
     raw = readFileSync(path, "utf8");
@@ -47,7 +47,7 @@ function readJsonLines(path: string): Record<string, unknown>[] {
   }
   const rows: Record<string, unknown>[] = [];
   for (const line of raw.split("\n")) {
-    if (line.trim() === "") continue;
+    if (line.trim() === "" || skip?.(line) === true) continue;
     try {
       const parsed: unknown = JSON.parse(line);
       if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) rows.push(parsed as Record<string, unknown>);
@@ -83,6 +83,21 @@ function shortDuration(ms: number): string {
   if (ms < 60_000) return (ms / 1000).toFixed(1) + "s";
   if (ms < 3_600_000) return Math.floor(ms / 60_000) + "m" + Math.round((ms % 60_000) / 1000) + "s";
   return Math.floor(ms / 3_600_000) + "h" + Math.round((ms % 3_600_000) / 60_000) + "m";
+}
+
+/** Liczba w zapisie zwięzłym: od 10 000 w tysiącach z jednym miejscem po przecinku. */
+function compactCount(value: number): string {
+  if (Math.abs(value) >= 1_000_000) return (value / 1_000_000).toFixed(1) + "M";
+  return Math.abs(value) >= 10_000 ? (value / 1000).toFixed(1) + "k" : String(Math.round(value));
+}
+
+/** Nazwa zmiennej katalogu sesji w zwięzłym zapisie ścieżek wyniku. */
+const SESSION_VARIABLE = "$DANACO_SESSION";
+
+/** Ścieżka pliku sesji w zapisie zwięzłym: katalog sesji zastępuje nazwa zmiennej; ścieżka spoza sesji bez zmiany. */
+function sessionRef(sessionDir: string, path: string): string {
+  const root = sessionDir.replace(/\/+$/, "");
+  return root !== "" && (path === root || path.startsWith(root + "/")) ? SESSION_VARIABLE + path.slice(root.length) : path;
 }
 
 /** Pary `nazwa wartość` z pominięciem zer, połączone przecinkami. */
@@ -141,5 +156,5 @@ function shapeOutput(input: OutputInput, text: string, data: Record<string, unkn
   return { text: verbosityOf(input) === "quiet" ? (lines[0] ?? "") : text, data };
 }
 
-export { VERBOSITIES, OUTPUT_PROPERTIES, etagOf, fileStamp, readJsonLines, parseSince, clip, clockTime, shortDuration, counterText, selectFields, verbosityOf, shapeOutput };
+export { VERBOSITIES, OUTPUT_PROPERTIES, etagOf, fileStamp, readJsonLines, parseSince, clip, clockTime, shortDuration, compactCount, sessionRef, counterText, selectFields, verbosityOf, shapeOutput };
 export type { Verbosity, OutputInput };
