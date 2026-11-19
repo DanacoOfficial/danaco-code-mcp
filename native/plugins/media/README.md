@@ -45,7 +45,9 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_MEDIA_CACHE` | włączona | `0` wyłącza pamięć podręczną wyników | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_MAX_FILE_MB` | 2048 | największy plik wejściowy | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_OCR_LANGUAGES` | pol,eng | domyślne języki rozpoznawania tekstu | `media/README.md` |
+| `DANACO_TOOLS_MEDIA_OCR_MAX_MEGAPIXELS` | 12 | największy obraz przekazywany do rozpoznawania, w milionach pikseli (1–100); większy jest pomniejszany | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_OCR_MAX_PAGES` | 50 | najwyższa liczba stron PDF w jednym wywołaniu | `media/README.md` |
+| `DANACO_TOOLS_MEDIA_OCR_PAGE_TIMEOUT_S` | 120 | limit czasu rozpoznawania jednej strony, obrazu albo klatki w sekundach (1–3600) | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_PARTIAL_MS` | 2000 | odstęp transkrypcji częściowej | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_PDF_DPI` | 200 | domyślna rozdzielczość rasteryzacji | `media/README.md` |
 | `DANACO_TOOLS_MEDIA_TALK_IDLE_S` | 300 | bezczynność kończąca dyktowanie i rozmowę | `media/README.md` |
