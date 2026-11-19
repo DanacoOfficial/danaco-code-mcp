@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { ToolError, maskResult } from "../../core/index.ts";
 import type { ToolContext } from "../../core/index.ts";
@@ -22,6 +22,7 @@ const MATCH_LINE_CHARS = 240;
 const MATCH_PROBE_CHARS = 2000;
 const PATTERN_CHARS = 500;
 const LINE_PREFIX_CHARS = 8;
+const NOTE_BINARY_EDIT = "treść binarna po edycji agenta";
 
 /** Stan roboczy jednego przebiegu, wspólny dla czterech narzędzi agenta. */
 interface Workspace {
@@ -102,12 +103,30 @@ function clean(ws: Workspace, text: string): string {
   return maskResult(text, ws.context.settings)[0];
 }
 
+/** Ścieżka pliku bez dowiązania symbolicznego w żadnym członie; dowiązanie mogłoby wskazywać poza repozytorium. */
+function isDirect(absolute: string): boolean {
+  try {
+    return realpathSync(absolute) === absolute;
+  } catch {
+    return false;
+  }
+}
+
+/** Treść pliku repozytorium; ścieżka z dowiązaniem nie jest czytana. */
+function loadDirect(absolute: string): Loaded {
+  if (!existsSync(absolute)) return { kind: "missing" };
+  return isDirect(absolute) ? loadFile(absolute, false) : { kind: "link" };
+}
+
+const DROP_NOTES = { binary: "plik binarny", link: "dowiązanie symboliczne", missing: "plik usunięty" } as const;
+
 /** Uzgadnia wpis rejestru z bieżącą treścią pliku; zmiana treści unieważnia pokrycie zmienionych wierszy. */
 function syncFile(ws: Workspace, path: string): Loaded {
-  const loaded = loadFile(ws.boundary.absolute(path), true);
+  const loaded = loadDirect(ws.boundary.absolute(path));
   const entry = ws.ledger.get(path);
   if (loaded.kind !== "text") {
-    if (entry !== undefined && entry.note === "") ws.ledger.drop(path, loaded.kind === "binary" ? "plik binarny" : "plik usunięty");
+    const held = entry !== undefined && entry.note === NOTE_BINARY_EDIT && loaded.kind === "binary";
+    if (entry !== undefined && !held && entry.note !== DROP_NOTES[loaded.kind]) ws.ledger.drop(path, DROP_NOTES[loaded.kind]);
     return loaded;
   }
   const { hash, size, mtimeMs, lines } = loaded.file;
@@ -125,7 +144,7 @@ function refreshScope(ws: Workspace): void {
     const absolute = ws.boundary.absolute(entry.path);
     if (existsSync(absolute)) {
       const stat = statSync(absolute);
-      if (entry.note === "" && stat.size === entry.size && stat.mtimeMs === entry.mtimeMs) continue;
+      if (entry.note === "" && stat.size === entry.size && stat.mtimeMs === entry.mtimeMs && isDirect(absolute)) continue;
     }
     syncFile(ws, entry.path);
   }
@@ -136,6 +155,7 @@ function openText(ws: Workspace, input: unknown, operation: "read" | "write"): {
   ws.context.guard.check(operation, absolute);
   const path = ws.boundary.relative(absolute);
   const loaded = syncFile(ws, path);
+  if (loaded.kind === "link") throw new ToolError("outside_repository", "Ścieżka prowadzi przez dowiązanie symboliczne: " + path + ".");
   if (loaded.kind === "binary") throw new ToolError("binary_file", "Plik binarny nie jest czytany ani edytowany: " + path + ".");
   if (loaded.kind !== "text") throw new ToolError("not_found", "Brak pliku: " + path + ".", operation === "write" ? "Tworzenie plików jest zablokowane." : "");
   return { path, absolute, file: loaded.file };
@@ -225,8 +245,9 @@ function editHits(path: string, text: string, input: Input): number[] {
 function recordEdit(ws: Workspace, path: string, absolute: string, operation: OperationRecord, span: [number, number]): string {
   const added = operation.files[0]?.added ?? 0;
   const removed = operation.files[0]?.removed ?? 0;
-  const loaded = loadFile(absolute, true);
+  const loaded = loadDirect(absolute);
   const changed = loaded.kind === "text" ? ws.ledger.replace(path, loaded.file.lines, { hash: loaded.file.hash, size: loaded.file.size, mtimeMs: loaded.file.mtimeMs }) : null;
+  if (loaded.kind !== "text") ws.ledger.invalidate(path, NOTE_BINARY_EDIT);
   const range = changed ?? span;
   ws.edits.push({ operation: operation.id, path, fromLine: range[0], toLine: Math.max(range[0], range[1]), added, removed });
   const reread = changed === null ? "" : "; wiersze " + formatRanges([changed]) + " wymagają ponownego odczytu";
@@ -241,6 +262,7 @@ async function editTool(ws: Workspace, input: Input): Promise<string> {
   const hits = editHits(path, file.text, input);
   const span = requireRead(ws, path, file.text, hits, before.length);
   const content = file.text.split(before).join(after);
+  if (after.includes("\0") || decodeText(new TextEncoder().encode(content)) === null) throw new ToolError("binary_content", "Edycja wprowadza do pliku " + path + " znak zerowy albo treść binarną.", "Edit zapisuje wyłącznie tekst; usuń znak zerowy z new_string.");
   const intended = Array.isArray(input["intended"]) ? { intended: input["intended"] as string[] } : {};
   const outcome = await applyChanges(openSafety(ws.context).changes, { summary: "AgentDebug " + ws.run + ": " + path, tool: "AgentDebug", edits: [{ path: absolute, content }], ...intended });
   if (outcome.status === "applied" && outcome.operation !== null) return recordEdit(ws, path, absolute, outcome.operation, span);
@@ -269,6 +291,7 @@ function compilePattern(input: Input): RegExp {
 }
 
 async function textLines(path: string): Promise<string[]> {
+  if (!isDirect(path)) return [];
   try {
     const data = new Uint8Array(await readFile(path));
     const text = isBinary(data) ? null : decodeText(data);

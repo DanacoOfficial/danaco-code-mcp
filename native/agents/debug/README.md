@@ -48,7 +48,8 @@ Pełne pokrycie oznacza równość liczb całkowitych: liczba wierszy odczytanyc
 - Wiersz dłuższy niż strona jest czytany odcinkami (`offset`, `column`). Liczy się po dostarczeniu wszystkich odcinków po kolei; odcinek z pominięciem znaków jest zwracany z adnotacją i nie zmienia pokrycia.
 - `Read` nie ma trybu nagłówka ani parametru limitu znaków.
 - Zmiana pliku po odczycie (edycja agenta albo zmiana z zewnątrz, wykrywana po rozmiarze, czasie modyfikacji i skrócie SHA-256) unieważnia pokrycie: zachowują je tylko niezmienione wiersze początku i końca pliku, pozostałe wymagają ponownego odczytu.
-- Plik usunięty albo zamieniony na binarny w trakcie pracy ma zero wierszy do odczytu; po przywróceniu wymaga odczytu w całości.
+- Plik usunięty, zamieniony poza agentem na binarny albo na dowiązanie symboliczne w trakcie pracy ma zero wierszy do odczytu; po przywróceniu wymaga odczytu w całości.
+- `Edit` odrzuca zmianę wprowadzającą znak zerowy albo treść binarną (`ERR binary_content`). Plik, który mimo to przestał być tekstem po edycji agenta, pozostaje w zakresie jako nieodczytany w całości i blokuje koniec tury do przywrócenia treści.
 
 ## Narzędzia agenta
 
@@ -65,7 +66,7 @@ Wyniki `Read` i `SearchContent` przechodzą przez maskowanie sekretów rdzenia; 
 
 ## Granica repozytorium
 
-`Boundary` (`boundary.ts`) rozstrzyga każdą ścieżkę i każdy wzorzec agenta. Odrzucane są (`ERR outside_repository`): człon `..`, ścieżka bezwzględna poza repozytorium, ścieżka zaczynająca się od `~`, znak zerowy, ścieżka prowadząca poza repozytorium po rozwiązaniu dowiązań (plik albo katalog pośredni), wzorzec bezwzględny i wzorzec z członem `..`. Wnętrze katalogu `.git` jest zablokowane (`ERR blocked_path`). Wyszukiwanie działa na wykazie plików śledzonych, więc wzorzec nie sięga poza repozytorium także wtedy, gdy przeszedłby kontrolę.
+`Boundary` (`boundary.ts`) rozstrzyga każdą ścieżkę i każdy wzorzec agenta. Odrzucane są (`ERR outside_repository`): człon `..`, ścieżka bezwzględna poza repozytorium, ścieżka zaczynająca się od `~`, znak zerowy, ścieżka prowadząca poza repozytorium po rozwiązaniu dowiązań (plik albo katalog pośredni), wzorzec bezwzględny i wzorzec z członem `..`. Wnętrze katalogu `.git` jest zablokowane (`ERR blocked_path`). Wyszukiwanie działa na wykazie plików śledzonych, więc wzorzec nie sięga poza repozytorium także wtedy, gdy przeszedłby kontrolę. `SearchContent` i uzgadnianie rejestru nie czytają pliku, którego ścieżka prowadzi przez dowiązanie symboliczne (także śledzonego albo podmienionego w trakcie pracy): treść spoza repozytorium nie trafia do agenta tą drogą.
 
 ## Zakres plików
 
