@@ -24,6 +24,8 @@ interface LanguageSpec {
   multiline: boolean;
   hashAtWordStart: boolean;
   rustChars: boolean;
+  /** Literał wyrażenia regularnego `/…/` jest strefą napisu. */
+  regexLiteral: boolean;
   identifierExtra: string;
 }
 
@@ -51,13 +53,13 @@ interface AwareResult {
   skipped: AwareHit[];
 }
 
-const BASE: LanguageSpec = { line: [], block: [], quotes: "", triple: false, template: false, rawBacktick: false, multiline: true, hashAtWordStart: false, rustChars: false, identifierExtra: "" };
+const BASE: LanguageSpec = { line: [], block: [], quotes: "", triple: false, template: false, rawBacktick: false, multiline: true, hashAtWordStart: false, rustChars: false, regexLiteral: false, identifierExtra: "" };
 const C_LIKE: LanguageSpec = { ...BASE, line: ["//"], block: [["/*", "*/"]], quotes: "\"'" };
 const HASH: LanguageSpec = { ...BASE, line: ["#"], quotes: "\"'", hashAtWordStart: true };
 
 const SPECS: Readonly<Record<string, LanguageSpec>> = {
   c: C_LIKE,
-  javascript: { ...C_LIKE, template: true },
+  javascript: { ...C_LIKE, template: true, regexLiteral: true },
   go: { ...C_LIKE, rawBacktick: true },
   rust: { ...C_LIKE, quotes: "\"", rustChars: true },
   php: { ...C_LIKE, line: ["//", "#"] },
@@ -150,7 +152,18 @@ class RegionScanner {
   }
 
   #special(): boolean {
-    return this.#blockComment() || this.#lineComment() || this.#quoted() || this.#backtick();
+    return this.#blockComment() || this.#lineComment() || this.#quoted() || this.#backtick() || this.#regexLiteral();
+  }
+
+  /** Literał wyrażenia regularnego: ukośnik w miejscu, w którym składnia oczekuje wyrażenia, do zamykającego ukośnika w tym samym wierszu. */
+  #regexLiteral(): boolean {
+    if (!this.#spec.regexLiteral || this.#text.charAt(this.#position) !== "/") return false;
+    const before = this.#text.slice(Math.max(0, this.#position - 24), this.#position).trimEnd();
+    if (before !== "" && !REGEX_PRECEDING.test(before)) return false;
+    const end = regexEnd(this.#text, this.#position);
+    if (end === -1) return false;
+    this.#emit(this.#position, end, "string");
+    return true;
   }
 
   #blockComment(): boolean {
@@ -243,6 +256,27 @@ class RegionScanner {
     }
     this.#emit(from, this.#text.length, "string");
   }
+}
+
+/** Koniec kodu, po którym ukośnik otwiera literał wyrażenia regularnego, a nie jest dzieleniem. */
+const REGEX_PRECEDING = /(?:[(,=:[!&|?{};+\-*%<>~^]|\b(?:return|typeof|case|in|of|delete|void|throw|new|instanceof|yield|await|else|do))$/;
+
+/** Pozycja za literałem wyrażenia regularnego (z flagami) albo -1, gdy ukośnik nie zamyka się w wierszu. */
+function regexEnd(text: string, start: number): number {
+  let inClass = false;
+  for (let index = start + 1; index < text.length; index += 1) {
+    const char = text.charAt(index);
+    if (char === "\n") return -1;
+    if (char === "\\") index += 1;
+    else if (char === "[") inClass = true;
+    else if (char === "]") inClass = false;
+    else if (char === "/" && !inClass) {
+      let end = index + 1;
+      while (/[a-z]/.test(text.charAt(end))) end += 1;
+      return end;
+    }
+  }
+  return -1;
 }
 
 /** Dzieli tekst na strefy kodu, komentarzy i napisów według rodziny składni. */

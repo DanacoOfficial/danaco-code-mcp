@@ -154,3 +154,20 @@ test("alarm polecenia i wykaz wzorców", () => {
   expect(new Set(DESTRUCTIVE_COMMAND_PATTERNS.map((pattern) => pattern.id)).size).toBe(DESTRUCTIVE_COMMAND_PATTERNS.length);
   for (const required of ["sed-in-place", "perl-in-place", "find-delete", "rm-recursive", "redirect-overwrite"]) expect(DESTRUCTIVE_COMMAND_PATTERNS.some((pattern) => pattern.id === required)).toBe(true);
 });
+
+test("zapis maskujący nazwę programu i kod wbudowany interpretera są wykrywane, a polecenia bez skutku dla plików nie", () => {
+  expect(ids("/bin/rm -rf build")).toEqual(["rm-recursive"]);
+  expect(ids("\\rm a.txt")).toEqual(["rm"]);
+  expect(ids("r''m a.txt")).toEqual(["rm"]);
+  expect(ids("busybox rm -rf build")).toEqual(["rm-recursive"]);
+  expect(ids("/usr/bin/sed -i 's/a/b/' a.txt")).toEqual(["sed-in-place"]);
+  expect(ids("echo x >| a.txt")).toEqual(["redirect-overwrite"]);
+  expect(ids("git rm -r katalog")).toEqual(["git-remove"]);
+  expect(ids("git rm --cached a.txt")).toEqual([]);
+  expect(ids("python3 -c \"import shutil; shutil.rmtree('build')\"")).toEqual(["inline-delete"]);
+  expect(ids("node -e \"require('fs').writeFileSync('a.txt', '')\"")).toEqual(["inline-write"]);
+  expect(ids("python3 - <<EOF\nimport os\nos.remove('a.txt')\nEOF")).toEqual(["inline-delete"]);
+  expect(ids("iex 'Remove-Item a.txt'", "powershell")).toContain("remove-item");
+  expect(ids("Get-ChildItem *.log | Remove-Item", "powershell")).toEqual(["remove-item"]);
+  for (const command of ["ls /bin/rm", "echo 'rm -rf build'", "python3 -c 'print(1)'", "git commit -m \"rm stary plik\"", "grep -rn unlink src", "cat a.txt | wc -l"]) expect(ids(command)).toEqual([]);
+});

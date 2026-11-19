@@ -19,7 +19,7 @@ export { AUDIT_FILE, AuditLog, verifyAudit } from "./audit.ts";
 export type { AuditVerdict } from "./audit.ts";
 export { METRICS_FILE, MetricsLog, parseMetrics } from "./metrics.ts";
 export type { CallMetric, ToolTotals, MetricsSummary } from "./metrics.ts";
-export { findWaitingCommand, rejectWaitingCommand } from "./waiting.ts";
+export { findWaitingCommand, plainCommand, rejectWaitingCommand } from "./waiting.ts";
 export { timerText, statusText, eventHeading } from "./delivery.ts";
 export type { ResultEvent, TimerEvent, StatusEvent, DeliveryEvent, DeliveryChannel, Receipt } from "./delivery.ts";
 export { WORK_DIRECTORY, WorkRegistry, isFinished } from "./work.ts";

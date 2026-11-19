@@ -315,8 +315,8 @@ async function executeCommand(dialect: Dialect, input: Input, context: ToolConte
   const settings = readTerminalSettings(context.env);
   const request = parseRequest(input, context, settings);
   const launch = prepareLaunch(dialect, request, settings, context);
-  const cwd = launch.onceCwd === "" ? launch.baseCwd : launch.onceCwd;
-  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context, request), paths: context.guard });
+  const cwd = launch.onceCwd === "" ? launch.baseCwd : context.guard.check("cwd", launch.onceCwd);
+  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context, request), sessionDir: context.session.dir, paths: context.guard });
   if (verdict.alarm !== null) return { text: verdict.alarm, isError: true, data: { state: "BLOCKED", alarm: true } };
   const decision = await context.permission({ tool: context.call.tool, sideEffects: "exec", input, target: request.command });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na uruchomienie polecenia" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));

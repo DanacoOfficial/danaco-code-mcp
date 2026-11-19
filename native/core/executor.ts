@@ -12,7 +12,7 @@ import { statusText, timerText } from "./delivery.ts";
 import type { DeliveryChannel, DeliveryEvent, Receipt, ResultEvent } from "./delivery.ts";
 import { Guard } from "./guard.ts";
 import type { SecretsGuard } from "./guard.ts";
-import { maskResult } from "./mask.ts";
+import { mask, maskResult, maskValue } from "./mask.ts";
 import { MetricsLog } from "./metrics.ts";
 import type { MetricsSummary } from "./metrics.ts";
 import { runProcess } from "./process.ts";
@@ -305,7 +305,7 @@ class Executor {
       resultPath,
       durationMs,
     };
-    if (result.data !== undefined) event.data = result.data;
+    if (result.data !== undefined) event.data = masking ? maskValue(result.data, [], this.settings) : result.data;
     return event;
   }
 
@@ -323,7 +323,8 @@ class Executor {
       guard: new Guard({ env: this.#options.env, cwd: this.#cwd, settings: this.settings, tool: tool.name, audit, secrets: this.#options.secrets ?? null }),
       work: this.#control(),
       emit: (note) => {
-        record.note = note.slice(0, NOTE_LIMIT);
+        const visible = this.settings.maskResults && tool.masking !== false ? mask(note, this.settings) : note;
+        record.note = visible.slice(0, NOTE_LIMIT);
       },
       permission: (request) => (this.#options.permission === undefined ? Promise.resolve<PermissionDecision>({ behavior: "allow" }) : this.#options.permission(request)),
       audit,

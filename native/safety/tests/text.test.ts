@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { expect, test } from "bun:test";
-import { decodeText, detectEol, diffStat, findOccurrences, indentOf, indentUnit, isBinary, keepLines, languageOf, lineAt, lineChanges, lineStarts, maskNonCode, replaceAware, scanRegions, sha256, splitLines, toEol, unifiedDiff, regionAt } from "../index.ts";
+import { decodeText, detectEol, diffStat, findOccurrences, indentOf, indentUnit, isBinary, keepLines, languageOf, lineAt, lineChanges, lineStarts, maskNonCode, replaceAware, scanRegions, outline, sha256, splitLines, toEol, unifiedDiff, regionAt } from "../index.ts";
 
 test("końce wierszy: wykrycie dominującego i zamiana", () => {
   expect(detectEol("a\r\nb\r\nc\n")).toBe("\r\n");
@@ -130,4 +130,28 @@ test("zamiana świadoma składni: wszystkie strefy i część identyfikatora", (
   expect(replaceAware(text, { find: "ab", replace: "z", language: "javascript", wholeIdentifier: false }).text).toBe("let z = 1; // ab\nlet zc = 'ab';\n");
   expect(findOccurrences(text, "", "javascript")).toEqual([]);
   expect(findOccurrences(".main-box { } .main { }", "main", "css").map((hit) => hit.offset)).toEqual([15]);
+});
+
+test("literał wyrażenia regularnego z klamrą, cudzysłowem i ukośnikiem w klasie nie zaburza stref ani granic funkcji", () => {
+  const source = [
+    "function first(text: string): boolean {",
+    "  return /export \\{/.test(text) || /[\"'/]}/u.test(text);",
+    "}",
+    "",
+    "function second(a: number, b: number): number {",
+    "  const half = a / b / 2; // dzielenie, nie literał",
+    "  return half;",
+    "}",
+    "",
+  ].join("\n");
+  const regions = scanRegions(source, "javascript");
+  expect(regionAt(regions, source.indexOf("export \\{") + 8)).toBe("string");
+  expect(regionAt(regions, source.indexOf("[\"'/]") + 1)).toBe("string");
+  expect(regionAt(regions, source.indexOf("a / b") + 2)).toBe("code");
+  expect(regionAt(regions, source.indexOf("// dzielenie") + 3)).toBe("comment");
+  const elements = outline("sample.ts", source).filter((element) => element.kind === "function");
+  expect(elements.map((element) => [element.path, element.line, element.endLine])).toEqual([
+    ["first", 1, 3],
+    ["second", 5, 8],
+  ]);
 });

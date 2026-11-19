@@ -159,7 +159,7 @@ test("długie wyjście: wynik kończy się końcem wyjścia, pełne wyjście w p
 });
 
 test("zatrzymanie zadania kończy polecenie i zwraca stan STOP", async () => {
-  const receipt = harness.executor.submit("ProgramsRun", { command: "echo start; while :; do :; done", results_dir: results() });
+  const receipt = harness.executor.submit("ProgramsRun", { command: "echo start; i=0; while [ $i -lt 2000000000 ]; do i=$((i+1)); done", results_dir: results() });
   while (harness.executor.work(receipt.id ?? "")?.note !== "start") await new Promise((resolve) => setImmediate(resolve));
   harness.executor.stop(receipt.id ?? "", "test");
   const event = await harness.channel.result(receipt.id);

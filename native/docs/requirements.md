@@ -94,7 +94,7 @@ Dotyczy `Edit`, `Write`, `NotebookEdit`, zamiany masowej, `CodeRename`, `Delete`
 | W8.1 | Każdy plik kodu w `native/` (także testy, skrypty, pliki pomiarowe, `tsconfig*.json`) zaczyna się od pierwszego znaku trzema wierszami nagłówka. | `bun core/scripts/check.ts headers` kończy się kodem 0. |
 | W8.2 | Wiersz interpretera `#!` jest jedynym dopuszczalnym wierszem przed nagłówkiem. | Ta sama kontrola. |
 | W8.3 | Przed nagłówkiem nie ma wiersza `// Danaco Agent […]` dopisywanego przez hook zapisu. | `grep -rlE "^// Danaco Agent \[" native --include=*.ts` zwraca pusty wynik przed rewizją. |
-| W8.4 | W `native/` nie ma plików kodu, w których `//` nie jest komentarzem (`.py`, `.sh`, `.ps1`); dane próbne w innych językach leżą w katalogu `fixtures`. | Ta sama kontrola nagłówków. |
+| W8.4 | W `native/` nie ma plików kodu, w których `//` nie jest komentarzem (`.py`, `.sh`, `.ps1`); katalog `fixtures` podlega tej samej kontroli (skrypt próbny w TypeScript z wierszem `#!`, próbki innych języków tworzy test w katalogu tymczasowym). | Ta sama kontrola nagłówków. |
 
 Treść nagłówka:
 
