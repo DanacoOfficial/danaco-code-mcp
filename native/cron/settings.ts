@@ -12,6 +12,9 @@ interface CronSettings {
   timeoutS: number;
   misfireS: number;
   historyKeep: number;
+  /** Okres ponowienia terminu nieprzyjętego przez wykonawcę. */
+  retryS: number;
+  consentEachRun: boolean;
 }
 
 const PREFIX = "DANACO_TOOLS_CRON_";
@@ -20,6 +23,10 @@ function integer(env: EnvSource, name: string, fallback: number, low: number, hi
   const raw = env[PREFIX + name];
   const value = raw === undefined || !/^[0-9]+$/.test(raw.trim()) ? fallback : Number(raw.trim());
   return Math.min(high, Math.max(low, value));
+}
+
+function flag(env: EnvSource, name: string): boolean {
+  return ["1", "true", "yes", "on"].includes((env[PREFIX + name] ?? "").trim().toLowerCase());
 }
 
 function readCronSettings(env: EnvSource): CronSettings {
@@ -31,6 +38,8 @@ function readCronSettings(env: EnvSource): CronSettings {
     timeoutS: Math.min(maxRuntimeS, integer(env, "TIMEOUT_S", 900, 1, 604_800)),
     misfireS: integer(env, "MISFIRE_S", 120, 1, 86_400),
     historyKeep: integer(env, "HISTORY_KEEP", 20, 5, 500),
+    retryS: integer(env, "RETRY_S", 60, 1, 3600),
+    consentEachRun: flag(env, "CONSENT_EACH_RUN"),
   };
 }
 

@@ -78,8 +78,9 @@ test("czas w wyniku: godzina dla bieżącej doby, data dla innej", () => {
 });
 
 test("ustawienia Operatora: wartości domyślne, odczyt i granice", () => {
-  expect(readCronSettings({})).toEqual({ maxActive: 50, minIntervalS: 30, maxRuntimeS: 86400, timeoutS: 900, misfireS: 120, historyKeep: 20 });
+  expect(readCronSettings({})).toEqual({ maxActive: 50, minIntervalS: 30, maxRuntimeS: 86400, timeoutS: 900, misfireS: 120, historyKeep: 20, retryS: 60, consentEachRun: false });
   const custom = readCronSettings({ DANACO_TOOLS_CRON_MAX_ACTIVE: "3", DANACO_TOOLS_CRON_MIN_INTERVAL_S: "5", DANACO_TOOLS_CRON_MAX_RUNTIME_S: "60", DANACO_TOOLS_CRON_TIMEOUT_S: "600", DANACO_TOOLS_CRON_MISFIRE_S: "abc" });
   expect(custom).toMatchObject({ maxActive: 3, minIntervalS: 5, maxRuntimeS: 60, timeoutS: 60, misfireS: 120 });
   expect(readCronSettings({ DANACO_TOOLS_CRON_MAX_ACTIVE: "0" }).maxActive).toBe(1);
+  expect(readCronSettings({ DANACO_TOOLS_CRON_RETRY_S: "15", DANACO_TOOLS_CRON_CONSENT_EACH_RUN: "true" })).toMatchObject({ retryS: 15, consentEachRun: true });
 });

@@ -54,6 +54,7 @@ function taskData(definition: TaskDefinition, runtime: TaskRuntime, now: number)
     expires: localIso(definition.expires),
     deliver: definition.deliver,
     overlap: definition.overlap,
+    run_max_chars: definition.run_max_chars ?? null,
     timeout_s: definition.timeout_s,
     cwd: definition.cwd,
     running: runtime.running,
@@ -75,6 +76,7 @@ function detailLine(definition: TaskDefinition, now: number): string {
     definition.cwd === null ? "" : "cwd " + definition.cwd,
     definition.deliver === "always" ? "" : "deliver " + definition.deliver,
     definition.overlap === "skip" ? "" : "overlap " + definition.overlap,
+    (definition.run_max_chars ?? null) === null ? "" : "wynik do " + definition.run_max_chars + " zn.",
   ].filter((part) => part !== "");
   const shortened = action.length > ACTION_PREVIEW ? action.slice(0, ACTION_PREVIEW) + "…" : action;
   return "  " + shortened.replace(/\s*\n\s*/g, " ⏎ ") + (limits.length === 0 ? "" : " (" + limits.join(", ") + ")");
