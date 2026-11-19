@@ -15,6 +15,7 @@ import type {
   PermissionDecision,
   PermissionRequest,
   ServiceProcessRecord,
+  SignalRequest,
   SpawnOutcome,
   SpawnRequest,
   StopOutcome,
@@ -29,7 +30,7 @@ import { DeferredManager } from "./deferred.ts";
 import { statusText, timerText } from "./delivery.ts";
 import type { DeliveryChannel, DeliveryEvent, NoticeEvent, OperatorMessage, Receipt, ResultEvent } from "./delivery.ts";
 import { Guard } from "./guard.ts";
-import type { SecretsGuard } from "./guard.ts";
+import type { SecretsGuard, WorkspaceGate } from "./guard.ts";
 import { mask, maskResult, maskValue } from "./mask.ts";
 import { MetricsLog } from "./metrics.ts";
 import type { MetricsSummary } from "./metrics.ts";
@@ -60,6 +61,8 @@ interface ExecutorOptions {
   pools?: Record<string, string>;
   /** Wywołania sterujące wskazane przez integratora: `Narzędzie` albo `Narzędzie.polecenie`. */
   control?: readonly string[];
+  /** Przestrzeń robocza sesji dla strażnicy ścieżek: adresy `alias:ścieżka` i tryb zapisu korzeni. */
+  workspace?: (host: { session: SessionStore; env: EnvSource; cwd: string }) => WorkspaceGate;
 }
 
 /** Opcje wywołania podawane wyłącznie przez kod Code CLI; wejście narzędzia ich nie niesie. */
@@ -156,6 +159,7 @@ class Executor {
   readonly #works: WorkRegistry;
   readonly #services: ServiceManager;
   readonly #deferred: DeferredManager;
+  readonly #signalListeners = new Set<(name: string) => void>();
   readonly #running = new Map<string, Entry>();
   readonly #queue: Entry[] = [];
   readonly #pending: DeliveryEvent[] = [];
@@ -185,6 +189,7 @@ class Executor {
       audit,
       check: (tool, input) => this.#checkCall(tool, input, {}),
       submit: (tool, input, delivery) => this.submit(tool, input, { delivery }),
+      signal: (name) => this.#signalListeners.forEach((listener) => listener(name)),
     });
     for (const lost of this.#works.recoverLost()) this.#reportLost(lost);
     this.#services.recover();
@@ -317,6 +322,17 @@ class Executor {
 
   cancelDeferred(name: string): boolean {
     return this.#deferred.cancel(name);
+  }
+
+  /** Sygnał okresowy Code CLI na zegarze rdzenia: uruchomienie zgłasza nazwę odbiorcom `onSignal`, bez wywołania narzędzia. */
+  setSignal(request: SignalRequest): DeferredRecord {
+    return this.#deferred.signal(request);
+  }
+
+  /** Odbiorca sygnałów okresowych; zwraca funkcję odłączającą. */
+  onSignal(listener: (name: string) => void): () => void {
+    this.#signalListeners.add(listener);
+    return () => void this.#signalListeners.delete(listener);
   }
 
   metrics(): MetricsSummary {
@@ -522,7 +538,7 @@ class Executor {
       settings: this.settings,
       session: this.session,
       call: { id: record.id, tool: tool.name, command: record.command, role: record.role },
-      guard: new Guard({ env: this.#options.env, cwd: this.#cwd, settings: this.settings, tool: tool.name, audit, secrets: this.#options.secrets ?? null }),
+      guard: new Guard({ env: this.#options.env, cwd: this.#cwd, settings: this.settings, tool: tool.name, audit, workspace: this.#options.workspace?.({ session: this.session, env: this.#options.env, cwd: this.#cwd }) ?? null, secrets: this.#options.secrets ?? null }),
       work: this.#control(),
       processes: this.#services.view(by),
       deferred: this.#deferred.view(by),

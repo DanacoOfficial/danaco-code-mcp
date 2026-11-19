@@ -69,7 +69,7 @@ describe("wykonawca w tle", () => {
   test("interfejs publiczny nie zawiera oczekiwania na zadanie", () => {
     const names = Object.getOwnPropertyNames(Executor.prototype);
     expect(names.filter((name) => /wait|await|join|sync|block|poll/i.test(name))).toEqual([]);
-    const expected = ["attach", "auditPath", "cancelDeferred", "configure", "constructor", "deferred", "forget", "metrics", "metricsPath", "operatorMessage", "prioritize", "services", "shutdown", "stop", "stopService", "submit", "tools", "work", "works"];
+    const expected = ["attach", "auditPath", "cancelDeferred", "configure", "constructor", "deferred", "forget", "metrics", "metricsPath", "onSignal", "operatorMessage", "prioritize", "services", "setSignal", "shutdown", "stop", "stopService", "submit", "tools", "work", "works"];
     expect(names.sort()).toEqual(expected);
   });
 

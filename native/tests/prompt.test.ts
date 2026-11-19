@@ -45,7 +45,7 @@ function open(): Bench {
     env: { PATH: process.env["PATH"], HOME: process.env["HOME"], TMPDIR: sessionDir, DANACO_SESSION: sessionDir },
     cwd: project,
     channel,
-    services: { prompt_assist_model: model },
+    services: { sub_assist_model: model },
   });
   const settle = (receipt: Receipt): Promise<ResultEvent> => {
     if (!receipt.accepted) throw new Error(receipt.text);
@@ -92,12 +92,12 @@ test("stan Operatora jest chroniony: narzędzia plików i terminal nie czytają 
   expect(existsSync(queueFile)).toBe(true);
   const read = await bench.settle(bench.native.submit("Read", { file_path: queueFile }));
   expect(read.text).toStartWith("ERR protected_path");
-  const written = await bench.settle(bench.native.submit("Write", { file_path: join(bench.sessionDir, "native", "prompt-assist", "state.json"), content: "{}" }));
+  const written = await bench.settle(bench.native.submit("Write", { file_path: join(bench.sessionDir, "native", "sub-assist", "subprom", "state.json"), content: "{}" }));
   expect(written.text).toStartWith("ERR protected_path");
   const printed = await bench.settle(bench.native.submit("Bash", { command: "cat " + queueFile }));
   expect(printed.text).toStartWith("ERR protected_path");
   expect(printed.text).not.toContain("tajna treść");
-  for (const command of ["bun /repo/native/prompt-query/cli.ts add 'x'", "cd /repo/native/prompt-assist && bun cli.ts approve main"]) {
+  for (const command of ["bun /repo/native/prompt-query/cli.ts add 'x'", "cd /repo/native/sub-assist && bun cli.ts subprom approve main"]) {
     const run = await bench.settle(bench.native.submit("Bash", { command }));
     expect(run.text).toStartWith("ERR operator_required: Polecenie konsolowe Operatora");
   }
@@ -106,16 +106,16 @@ test("stan Operatora jest chroniony: narzędzia plików i terminal nie czytają 
   expect(remote.text).toContain("Polecenie konsolowe Operatora");
 });
 
-test("PromptAssist: sprawdzenia asystenta nie trafiają do agenta, zatwierdzony prompt idzie do kolejki PromptQuery albo wprost zdarzeniem operator", async () => {
+test("SubpromAssist: sprawdzenia asystenta nie trafiają do agenta, zatwierdzony prompt idzie do kolejki PromptQuery albo wprost zdarzeniem operator", async () => {
   const bench = open();
-  const refused = await bench.settle(bench.native.submit("PromptAssist", { action: "compose", content: "popraw plik" }));
+  const refused = await bench.settle(bench.native.submit("SubpromAssist", { action: "compose", content: "popraw plik" }));
   expect(refused.text).toStartWith("ERR operator_required");
-  const composed = await bench.settle(bench.native.operator("PromptAssist", { action: "compose", content: "popraw plik" }));
+  const composed = await bench.settle(bench.native.operator("SubpromAssist", { action: "compose", content: "popraw plik" }));
   expect([composed.text, composed.isError]).toEqual([composed.text, false]);
   expect(bench.requests).toHaveLength(2);
   expect(bench.requests[1]?.messages.some((message) => message.role === "tool")).toBe(true);
   expect(bench.channel.events.some((event) => event.tool === "Stat")).toBe(false);
-  const queued = await bench.settle(bench.native.operator("PromptAssist", { action: "approve", target: "queue" }));
+  const queued = await bench.settle(bench.native.operator("SubpromAssist", { action: "approve", target: "queue" }));
   expect([queued.text, queued.isError]).toEqual([queued.text, false]);
   const counted = await bench.settle(bench.native.submit("PromptQuery", { action: "count" }));
   expect(counted.text).toBe("oczekujące: 1, wydawanie aktywne");

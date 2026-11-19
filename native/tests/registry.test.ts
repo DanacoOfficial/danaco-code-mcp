@@ -35,8 +35,8 @@ const NEW_TOOLS = [
   "SessionPolicy",
 ];
 const POLISH_LETTERS = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]/;
-const PROGRAM_COUNT = 15;
-const TOOL_COUNT = 121;
+const PROGRAM_COUNT = 16;
+const TOOL_COUNT = 130;
 const RESULT_LIMIT = 1000;
 const MARKER_ROOM = 400;
 const CALL_TIMEOUT_MS = 8000;
@@ -88,13 +88,17 @@ function settled(opened: Opened, id: string): Promise<ResultEvent> {
 describe("rejestr zbiorczy", () => {
   const registry = createRegistry();
 
-  test("zawiera 15 programów, komplet 20 nowych narzędzi oraz PromptQuery i PromptAssist", () => {
+  test("zawiera 16 programów, komplet 20 nowych narzędzi, PromptQuery, trzech asystentów bocznych i narzędzia dołączone po przebiegu poprawek", () => {
     expect(Object.keys(programs).sort()).toEqual(PROGRAMS.filter((program) => program !== "core").sort());
     expect(Object.keys(programs)).toHaveLength(PROGRAM_COUNT);
     for (const name of NEW_TOOLS) expect(registry.get(name)?.name).toBe(name);
     expect(NEW_TOOLS.length).toBe(20);
     expect(programs["prompt-query"]?.map((tool) => tool.name)).toEqual(["PromptQuery"]);
-    expect(programs["prompt-assist"]?.map((tool) => tool.name)).toEqual(["PromptAssist"]);
+    expect(programs["sub-assist"]?.map((tool) => tool.name)).toEqual(["SubpromAssist", "SubcorAssist", "SubverAssist"]);
+    expect(programs["prompt-assist"]).toBeUndefined();
+    expect(programs["media"]?.map((tool) => tool.name)).toEqual(["MediaRead", "MediaVoice"]);
+    for (const name of ["SessionAttach", "SessionWorkspace", "SessionCheckpoint", "SessionRewind"]) expect(registry.program(name)).toBe("session");
+    expect(registry.program("AgentDebug")).toBe("agents");
     expect(registry.byProgram()["prompt-query"]?.map((tool) => tool.name)).toEqual(["PromptQuery"]);
     expect(tools.length).toBe(TOOL_COUNT);
     expect(registry.names().length).toBe(tools.length);
@@ -142,7 +146,7 @@ describe("wykonawca w tle dla każdego narzędzia", () => {
         const receipt = opened.native.submit(tool.name, {});
         expect(receipt.text.length).toBeLessThanOrEqual(RESULT_LIMIT);
         if (!receipt.accepted || receipt.id === null) {
-          expect([tool.name, receipt.error?.code]).toEqual([tool.name, "invalid_argument"]);
+          expect([tool.name, ["invalid_argument", "operator_required"].includes(receipt.error?.code ?? "")]).toEqual([tool.name, true]);
           outcomes.push(tool.name + " rejected");
           continue;
         }

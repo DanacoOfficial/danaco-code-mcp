@@ -5,7 +5,7 @@
 import { readdirSync, rmSync } from "node:fs";
 import type { Clock } from "./clock.ts";
 import { ToolError } from "./contract.ts";
-import type { DeferredControl, DeferredRecord, DeferredRequest, DeliveryMode } from "./contract.ts";
+import type { DeferredControl, DeferredRecord, DeferredRequest, DeliveryMode, SignalRequest } from "./contract.ts";
 import type { Receipt } from "./delivery.ts";
 import type { Initiator } from "./service.ts";
 import type { SessionStore } from "./session.ts";
@@ -25,7 +25,11 @@ interface DeferredHost {
   /** Sprawdza wywołanie bez jego przyjęcia; naruszenie zgłasza wyjątkiem. */
   check(tool: string, input: Record<string, unknown>): void;
   submit(tool: string, input: Record<string, unknown>, delivery: DeliveryMode): Receipt;
+  /** Zgłasza uruchomienie sygnału okresowego odbiorcom Code CLI. */
+  signal(name: string): void;
 }
+
+const SIGNAL_SETTER = "code-cli";
 
 function hostAlive(pid: number): boolean {
   try {
@@ -77,6 +81,31 @@ class DeferredManager {
     return { ...record };
   }
 
+  /** Sygnał okresowy Code CLI; narzędzia nie ustawiają go, nie zastępują i nie anulują. */
+  signal(request: SignalRequest): DeferredRecord {
+    this.#validate({ ...request, tool: "", input: {} }, true);
+    const record: DeferredRecord = {
+      name: request.name,
+      tool: "",
+      input: {},
+      dueAt: this.#host.clock.now() + request.delayMs,
+      everyMs: request.everyMs,
+      runsLeft: null,
+      delivery: "none",
+      host: process.pid,
+      setBy: SIGNAL_SETTER,
+      work: "",
+      fired: 0,
+      lastWork: null,
+      lastError: null,
+      signal: true,
+    };
+    this.#save(record);
+    this.#arm(record);
+    this.#host.audit({ event: "deferred_set", deferred: record.name, target: "signal", due_ms: request.delayMs, every_ms: record.everyMs, tool: SIGNAL_SETTER });
+    return { ...record };
+  }
+
   cancel(name: string): boolean {
     if (!DEFERRED_NAME.test(name) || this.get(name) === undefined) return false;
     this.#drop(name);
@@ -114,10 +143,18 @@ class DeferredManager {
   }
 
   view(by: Initiator): DeferredControl {
-    return { set: (request) => this.set(request, by), cancel: (name) => this.cancel(name), get: (name) => this.get(name), list: () => this.list() };
+    return {
+      set: (request) => {
+        if (this.get(request.name)?.signal === true) throw new ToolError("invalid_argument", "name: nazwa zajęta przez sygnał okresowy Code CLI");
+        return this.set(request, by);
+      },
+      cancel: (name) => this.get(name)?.signal !== true && this.cancel(name),
+      get: (name) => this.get(name),
+      list: () => this.list(),
+    };
   }
 
-  #validate(request: DeferredRequest): void {
+  #validate(request: DeferredRequest, signal = false): void {
     const limits = this.#host.limits();
     const problems: string[] = [];
     if (!DEFERRED_NAME.test(request.name)) problems.push("name: niepoprawna nazwa zadania odroczonego");
@@ -126,7 +163,7 @@ class DeferredManager {
     if (request.runs !== undefined && !wholeNumber(request.runs, 1)) problems.push("runs: najmniej 1");
     if (request.delivery !== undefined && !DELIVERY_MODES.includes(request.delivery)) problems.push("delivery: dozwolone: " + DELIVERY_MODES.join(", "));
     if (problems.length > 0) throw new ToolError("invalid_argument", problems.join("; "));
-    this.#host.check(request.tool, request.input);
+    if (!signal) this.#host.check(request.tool, request.input);
     if (this.#load(request.name) === undefined && this.list().length >= limits.max) throw new ToolError("deferred_limit", "Osiągnięto limit zadań odroczonych (" + limits.max + ").");
   }
 
@@ -148,6 +185,15 @@ class DeferredManager {
   }
 
   #fire(record: DeferredRecord): void {
+    if (record.signal === true) {
+      record.fired += 1;
+      record.dueAt = this.#host.clock.now() + (record.everyMs ?? 0);
+      this.#save(record);
+      this.#arm(record);
+      this.#host.audit({ event: "deferred_fire", deferred: record.name, target: "signal" });
+      this.#host.signal(record.name);
+      return;
+    }
     const receipt = this.#host.submit(record.tool, record.input, record.delivery);
     record.fired += 1;
     record.lastWork = receipt.id;

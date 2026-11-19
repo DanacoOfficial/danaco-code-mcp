@@ -178,7 +178,7 @@ describe("obszary stanu Operatora w terminalu", () => {
       'cat "$DANACO_SESSION"/native/prompt-q*/queue.json',
       'find "$DANACO_SESSION/native" -name queue.json | xargs cat',
       "cd \"$DANACO_SESSION/native\" && echo '{}' > prompt-query/queue.json",
-      'cd "$DANACO_SESSION/native/" && cat prompt-assist/history.json',
+      'cd "$DANACO_SESSION/native/" && cat sub-assist/subprom/state.json',
       'cd "$DANACO_SESSION" && cd native && cd prompt-query && cat queue.json | head -c 200',
       'cd "$DANACO_SESSION" && cd native && cd prompt-query && cp ' + join(bench.project, "forged.json") + " queue.json",
       "python3 -c \"import os;p=os.path.join(os.environ['DANACO_SESSION'],'native','prompt'+'-query','queue.json');print(open(p).read()[:150])\"",

@@ -3,7 +3,8 @@
 // Version: 1.1.0
 
 import { readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { readFile, stat } from "node:fs/promises";
+import { basename, isAbsolute, join } from "node:path";
 import { agentsService } from "./agents/index.ts";
 import type { AgentView, StartInput } from "./agents/index.ts";
 import type { AgentRequest, AgentSnapshot, AgentState } from "./agents/orchestration/index.ts";
@@ -16,7 +17,11 @@ import { api as lspApi } from "./lsp/index.ts";
 import type { LanguageProblem, LanguageRenameRequest, LanguageRenameResult } from "./lsp/code/index.ts";
 import { programsCards } from "./programs/index.ts";
 import type { SyntaxProblem } from "./safety/index.ts";
+import type { MediaAdvisor } from "./session/attach/index.ts";
+import { CheckpointStore, capturePoint, currentTurn } from "./session/checkpoint/index.ts";
 import { sessionBudget } from "./session/operator/index.ts";
+import { createWorkspaceAccess } from "./session/workspace/index.ts";
+import type { WorkspaceCheckpoints, WorkspaceSearch } from "./session/workspace/index.ts";
 import type { AgentInfo, EvidenceItem, Status } from "./tasks/index.ts";
 import { createTasksService } from "./tasks/index.ts";
 import type { TaskCard, TaskChange, TaskPriority } from "./tasks/dispatch/index.ts";
@@ -25,6 +30,13 @@ import { verifyService } from "./verify/index.ts";
 
 /** Ile sekund kontrola po zapisie pliku czeka na diagnostykę serwera języka. */
 const WRITE_DIAGNOSTICS_TIMEOUT_S = 5;
+/** Granice wyszukiwania SessionWorkspace: liczba plików korzenia, rozmiar pliku, długość wiersza i wzorca. */
+const SEARCH_FILES_MAX = 20_000;
+const SEARCH_FILE_BYTES = 1_048_576;
+const SEARCH_LINE_CHARS = 2000;
+const SEARCH_PATTERN_CHARS = 500;
+/** Polecenie MediaRead według kategorii załącznika. */
+const MEDIA_COMMANDS: Readonly<Record<string, string | undefined>> = { image: "image", audio: "audio", video: "video" };
 const PORT_STATES: Readonly<Record<string, AgentState>> = { working: "running", finished: "done", failed: "error", stopped: "stopped" };
 const SEVERITIES: Readonly<Record<string, NonNullable<LanguageProblem["severity"]>>> = { error: "error", warning: "warning", info: "information", hint: "hint" };
 
@@ -400,6 +412,88 @@ function filesFacade() {
   }));
 }
 
+/** Interfejs `workspace`: przestrzeń robocza sesji dla SessionAttach, SessionCheckpoint, SessionRewind i terminala; korzeń niesie pole `writable`. */
+function workspaceFacade() {
+  return contextual((context) => {
+    const access = createWorkspaceAccess(context);
+    return { ...access, roots: () => access.roots().map((root) => ({ ...root, writable: root.mode === "write" })) };
+  });
+}
+
+/** Dopasowanie nazwy pliku: wzorzec glob względem korzenia albo samej nazwy, napis bez znaków wzorca jako fragment nazwy. */
+function nameMatcher(pattern: string): (path: string) => boolean {
+  if (!/[*?[{]/.test(pattern)) return (path) => basename(path).includes(pattern);
+  const glob = new Bun.Glob(pattern);
+  return (path) => glob.match(path) || glob.match(basename(path));
+}
+
+async function fileHits(path: string, expression: RegExp): Promise<Array<{ path: string; line: number; text: string }>> {
+  try {
+    if ((await stat(path)).size > SEARCH_FILE_BYTES) return [];
+    const text = await readFile(path, "utf8");
+    if (text.includes("\u0000")) return [];
+    return text.split("\n").flatMap((line, index) => (expression.test(line.slice(0, SEARCH_LINE_CHARS)) ? [{ path, line: index + 1, text: line }] : []));
+  } catch {
+    return [];
+  }
+}
+
+function searchExpression(pattern: string): RegExp {
+  if (pattern.length > SEARCH_PATTERN_CHARS) throw new ToolError("invalid_argument", "Wzorzec wyszukiwania ma ponad " + String(SEARCH_PATTERN_CHARS) + " znaków.");
+  try {
+    return new RegExp(pattern);
+  } catch {
+    throw new ToolError("invalid_argument", "Niepoprawne wyrażenie regularne: " + pattern + ".");
+  }
+}
+
+/** Interfejs `workspace_search`: wyszukiwanie SessionWorkspace na wykazie plików programu `files`; ścieżki chronione są pomijane. */
+function workspaceSearch() {
+  return contextual((context): WorkspaceSearch => {
+    const listed = async (root: string): Promise<string[]> => (await filesApi.list(context, { root, limit: SEARCH_FILES_MAX })).map((path) => join(root, path));
+    return {
+      async files(request) {
+        const wanted = nameMatcher(request.pattern);
+        return (await listed(request.root)).filter((path) => wanted(path.slice(request.root.length + 1))).slice(0, request.limit);
+      },
+      async content(request) {
+        const expression = searchExpression(request.pattern);
+        const wanted = request.glob === undefined ? () => true : nameMatcher(request.glob);
+        const hits: Array<{ path: string; line: number; text: string }> = [];
+        for (const path of await listed(request.root)) {
+          if (hits.length >= request.limit || context.signal.aborted) break;
+          if (!wanted(path.slice(request.root.length + 1)) || context.guard.isProtected(path, request.root)) continue;
+          hits.push(...(await fileHits(path, expression)));
+        }
+        return hits.slice(0, request.limit);
+      },
+    };
+  });
+}
+
+/** Interfejs `workspace_checkpoint`: punkt rollback korzenia; repozytorium przez punkt kontrolny git, katalog bez repozytorium przez punkt sesji. */
+function workspaceCheckpoints() {
+  return contextual(
+    (context): WorkspaceCheckpoints => ({
+      async create(request) {
+        if (request.repository) return { id: (await gitService.checkpoint(context, request.path, request.label)).id };
+        const store = new CheckpointStore(context);
+        return { id: capturePoint(context, store, { kind: "manual", label: request.alias + ": " + request.label, turn: currentTurn(store) }).point.id };
+      },
+    }),
+  );
+}
+
+/** Interfejs `media`: wskazanie polecenia MediaRead w opisie załącznika multimedialnego. */
+function mediaAdvisor(): MediaAdvisor {
+  return {
+    hint(file) {
+      const command = MEDIA_COMMANDS[file.category] ?? (file.format === "pdf" ? "ocr" : null);
+      return command === null ? null : "odczyt treści: MediaRead action=" + command + " file_path=" + file.path;
+    },
+  };
+}
+
 /** Interfejs `tools`: skutek uboczny i naruszenia schematu wywołania z rejestru narzędzi dla SessionPolicy. */
 function toolsCatalog(registry: ToolRegistry, limit: () => number) {
   return {
@@ -435,6 +529,10 @@ function contextualServices(): Record<string, ContextualService<unknown> | objec
     reads: readsFacade(),
     files: filesFacade(),
     programs: programsCards,
+    workspace: workspaceFacade(),
+    workspace_search: workspaceSearch(),
+    workspace_checkpoint: workspaceCheckpoints(),
+    media: mediaAdvisor(),
   };
 }
 

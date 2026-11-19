@@ -215,6 +215,8 @@ interface GuardRequest {
   /** Katalog sesji: razem z katalogiem bieżącym nigdy nie jest zwolniony ze strażnicy, także wewnątrz katalogu roboczego. */
   sessionDir: string;
   paths: PathGuard;
+  /** Przestrzeń robocza sesji: cele nadpisania poza korzeniami do zapisu są odrzucane przed uruchomieniem. */
+  workspace?: { check(op: "write", address: string, base?: string): string } | null;
   /** Zmienne, aliasy i funkcje zapisane w trwałej sesji przez wcześniejsze wywołania. */
   carried?: Carried;
 }
@@ -365,6 +367,7 @@ function overwrittenFiles(request: GuardRequest, directories: Directories): { fi
     for (const path of [...plan.existing, ...plan.directories.filter((entry) => !isDirectory(entry) && existsSync(entry))]) if (!inScratch(path, request)) files.add(path);
     for (const path of [...plan.replaced, ...plan.directories.filter((entry) => !isDirectory(entry) && existsSync(entry))]) if (!inScratch(path, request)) replaced.add(path);
     for (const note of plan.unknown) unknown.add(note);
+    for (const target of plan.targets) request.workspace?.check("write", target.path, cwd);
     for (const entry of plan.directories) if (isDirectory(entry) && !inScratch(entry, request) && occupied(entry)) unknown.add("zawartość zapisywana do " + shown(entry, request.cwd) + " nieznana przed uruchomieniem");
   }
   for (const path of files) request.paths.check("write", path);

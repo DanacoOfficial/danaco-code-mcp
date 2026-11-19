@@ -14,7 +14,7 @@ export type { ShapedResult } from "./result.ts";
 export { MASK_LABELS, maskMarker, mask, maskResult, maskValue } from "./mask.ts";
 export type { MaskKind, MaskSettings } from "./mask.ts";
 export { PolicyDenied, Guard, canonical, isUnder } from "./guard.ts";
-export type { SecretsGuard, GuardOptions } from "./guard.ts";
+export type { SecretsGuard, GuardOptions, WorkspaceGate } from "./guard.ts";
 export { AUDIT_FILE, AUDIT_GENESIS, auditDigest, AuditLog, verifyAudit } from "./audit.ts";
 export type { AuditVerdict } from "./audit.ts";
 export { METRICS_FILE, MetricsLog, parseMetrics } from "./metrics.ts";

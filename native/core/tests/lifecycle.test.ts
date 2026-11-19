@@ -363,3 +363,34 @@ describe("zadania odroczone i okresowe na zegarze rdzenia", () => {
     await second.shutdown();
   });
 });
+
+describe("sygnały okresowe Code CLI", () => {
+  test("sygnał zgłasza nazwę odbiorcom bez wywołania narzędzia, a narzędzie go nie zastępuje i nie anuluje", async () => {
+    const clock = new ManualClock();
+    const h = createHarness([deferTool], { clock });
+    harnesses.push(h);
+    const fired: string[] = [];
+    const detach = h.executor.onSignal((name) => void fired.push(name));
+    const record = h.executor.setSignal({ name: "okres-1", delayMs: 60_000, everyMs: 60_000 });
+    expect(record).toMatchObject({ name: "okres-1", tool: "", signal: true, everyMs: 60_000, delivery: "none", setBy: "code-cli" });
+    expect(existsSync(join(h.executor.session.root, "deferred", "okres-1.json"))).toBe(true);
+    clock.advance(59_999);
+    expect(fired).toEqual([]);
+    clock.advance(1);
+    clock.advance(60_000);
+    expect(fired).toEqual(["okres-1", "okres-1"]);
+    expect(h.executor.works()).toEqual([]);
+    expect(h.executor.deferred()).toMatchObject([{ name: "okres-1", fired: 2, dueAt: clock.now() + 60_000 }]);
+    const replaced = await h.channel.result(h.executor.submit("TestDefer", { action: "set", name: "okres-1", delay_ms: 0, text: "x" }).id);
+    expect(replaced.text).toStartWith("ERR invalid_argument: name: nazwa zajęta przez sygnał okresowy Code CLI");
+    expect((await h.channel.result(h.executor.submit("TestDefer", { action: "cancel", name: "okres-1" }).id)).text).toBe("false");
+    expect(h.executor.deferred().map((item) => item.name)).toEqual(["okres-1"]);
+    detach();
+    clock.advance(60_000);
+    expect(fired).toHaveLength(2);
+    expect(() => h.executor.setSignal({ name: "zła nazwa", delayMs: 0, everyMs: 60_000 })).toThrow("name: niepoprawna nazwa");
+    expect(() => h.executor.setSignal({ name: "okres-2", delayMs: 0, everyMs: 1 })).toThrow("everyMs: najmniej");
+    expect(h.executor.cancelDeferred("okres-1")).toBe(true);
+    expect(existsSync(join(h.executor.session.root, "deferred", "okres-1.json"))).toBe(false);
+  });
+});

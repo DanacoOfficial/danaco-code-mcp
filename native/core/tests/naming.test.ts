@@ -11,7 +11,7 @@ function tool(name: string): ToolDefinition {
 }
 
 test("nazwy nadane przez Operatora są na liście nazw bez rodziny", () => {
-  for (const name of ["PromptQuery", "PromptAssist"]) {
+  for (const name of ["PromptQuery", "SubpromAssist", "SubcorAssist", "SubverAssist"]) {
     expect(BARE).toContain(name);
     expect(nameProblems(name)).toEqual([]);
     expect(family(name)).toBe("");
@@ -20,16 +20,18 @@ test("nazwy nadane przez Operatora są na liście nazw bez rodziny", () => {
   expect(nameProblems("Prompt")[0]).toContain("pierwszy człon spoza słownika rodzin");
 });
 
-test("programy prompt-query i prompt-assist przechodzą kontrolę nazw i rejestrację", () => {
+test("programy prompt-query i sub-assist przechodzą kontrolę nazw i rejestrację", () => {
   expect(ANNOUNCED_PROGRAMS).toEqual([]);
-  for (const program of ["prompt-query", "prompt-assist"]) expect(programProblems(program)).toEqual([]);
-  expect(checkNames({ "prompt-query": [tool("PromptQuery")], "prompt-assist": [tool("PromptAssist")] })).toEqual([]);
+  for (const program of ["prompt-query", "sub-assist"]) expect(programProblems(program)).toEqual([]);
+  expect(checkNames({ "prompt-query": [tool("PromptQuery")], "sub-assist": [tool("SubpromAssist"), tool("SubcorAssist"), tool("SubverAssist")] })).toEqual([]);
+  expect(programProblems("prompt-assist")[0]).toContain("nazwa spoza listy programów");
+  expect(nameProblems("PromptAssist")[0]).toContain("pierwszy człon spoza słownika rodzin");
   expect(programProblems("prompt-other")[0]).toContain("nazwa spoza listy programów");
   const registry = new ToolRegistry();
   registry.register("prompt-query", tool("PromptQuery"));
-  registry.register("prompt-assist", tool("PromptAssist"));
+  registry.register("sub-assist", tool("SubpromAssist"));
   expect(registry.program("PromptQuery")).toBe("prompt-query");
-  expect(Object.keys(registry.byProgram()).sort()).toEqual(["prompt-assist", "prompt-query"]);
+  expect(Object.keys(registry.byProgram()).sort()).toEqual(["prompt-query", "sub-assist"]);
 });
 
 test("rodzina Media i program media przechodzą kontrolę nazw i rejestrację", () => {

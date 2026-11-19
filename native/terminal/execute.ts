@@ -40,6 +40,9 @@ interface Launch {
   baseCwd: string;
   /** Katalog zapisany w migawce sesji albo pusty napis. */
   savedCwd: string;
+  /** Zmienne korzeni przestrzeni roboczej (`DANACO_WORKSPACE_<ALIAS>`); puste bez przestrzeni. */
+  workspaceEnv: Record<string, string>;
+  workspace: TerminalWorkspace | null;
   /** Katalog jednorazowy z parametru `cwd` albo pusty napis. */
   onceCwd: string;
   /** Czy stan sesji ma zostać zapisany po poleceniu. */
@@ -53,7 +56,7 @@ function buildSpawn(launch: Launch, context: ToolContext): SpawnRequest {
   const memKb = String(request.memMb * 1024);
   const nice = request.nice > 0 ? ["nice", "-n", String(request.nice)] : [];
   let argv: string[];
-  let env: Record<string, string> = { ...QUIET_ENVIRONMENT, ...request.env };
+  let env: Record<string, string> = { ...QUIET_ENVIRONMENT, ...launch.workspaceEnv, ...request.env };
   if (launch.dialect === "bash") {
     for (const [name, value] of Object.entries(request.env)) env["__DANACO_ENV_" + name] = value;
     argv = [settings.bashProgram, "--noprofile", "--norc", "-c", BASH_DRIVER, "bash", request.command, launch.stateDir, context.call.id, keep, launch.onceCwd, memKb, String(request.cpuS), merge];
@@ -307,7 +310,7 @@ function persistentRun(launch: Launch, context: ToolContext, onLine: PersistentC
     timeoutMs: request.timeoutMs,
     baseCwd: launch.baseCwd,
     program,
-    processEnv: QUIET_ENVIRONMENT,
+    processEnv: { ...QUIET_ENVIRONMENT, ...launch.workspaceEnv },
     idleMs: settings.powershellIdleS * 1000,
     onLine,
   };
@@ -349,14 +352,38 @@ function baseDirectory(dialect: Dialect, request: TerminalRequest, context: Tool
   return bash !== "" ? bash : context.cwd;
 }
 
+/** Przestrzeń robocza sesji z interfejsu `workspace` integratora; bez niego terminal nie zna aliasów korzeni. */
+interface TerminalWorkspace {
+  resolve(address: string, base?: string): { path: string };
+  check(op: "write", address: string, base?: string): string;
+  environment(): Record<string, string>;
+}
+
+function workspaceOf(context: ToolContext): TerminalWorkspace | null {
+  try {
+    return context.service<TerminalWorkspace>("workspace");
+  } catch (failure) {
+    if (failure instanceof ToolError && failure.code === "service_missing") return null;
+    throw failure;
+  }
+}
+
+/** Katalog jednorazowy: adres `alias:ścieżka` rozwiązuje przestrzeń robocza, pozostałe ścieżki katalog sesji terminala. */
+function onceDirectory(cwd: string | null, baseCwd: string, workspace: TerminalWorkspace | null): string {
+  if (cwd === null) return "";
+  if (workspace !== null && cwd.includes(":")) return workspace.resolve(cwd, baseCwd).path;
+  return isAbsolute(cwd) ? resolve(cwd) : resolve(baseCwd, cwd);
+}
+
 function prepareLaunch(dialect: Dialect, request: TerminalRequest, settings: TerminalSettings, context: ToolContext): Launch {
   const relative = stateDirectory(dialect, request.sessionName);
   context.session.area("terminal");
   const savedCwd = sessionCwd(context.session, dialect, request.sessionName);
   const baseCwd = baseDirectory(dialect, request, context, savedCwd);
-  const onceCwd = request.cwd === null ? "" : isAbsolute(request.cwd) ? resolve(request.cwd) : resolve(baseCwd, request.cwd);
+  const workspace = workspaceOf(context);
+  const onceCwd = onceDirectory(request.cwd, baseCwd, workspace);
   const keep = request.cwd === null && Object.keys(request.env).length === 0;
-  return { dialect, request, settings, stateDir: context.session.path(relative), baseCwd, savedCwd, onceCwd, keep };
+  return { dialect, request, settings, stateDir: context.session.path(relative), baseCwd, savedCwd, onceCwd, keep, workspace, workspaceEnv: workspace?.environment() ?? {} };
 }
 
 /** Przejmuje sesję terminala: zapisuje identyfikator zadania uprawnionego do zapisu stanu i czyści stan przy `restart`. */
@@ -408,7 +435,7 @@ async function executeCommand(dialect: Dialect, input: Input, context: ToolConte
   if (dialect === "powershell") requirePowershell(settings.powershellProgram, context);
   const launch = prepareLaunch(dialect, request, settings, context);
   const cwd = guardedCwd(launch, context);
-  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, ...(request.stdin === undefined ? {} : { stdin: request.stdin }), intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context), sessionDir: context.session.dir, paths: context.guard, ...(dialect === "bash" ? { carried: readCarried(launch.stateDir) } : {}) });
+  const verdict = guardCommand({ command: request.command, dialect, hasStdin: request.stdin !== undefined, ...(request.stdin === undefined ? {} : { stdin: request.stdin }), intended: request.intended, cwd, env: { ...context.env, ...request.env }, policy: settings.destructive, scratch: scratchRoots(context), sessionDir: context.session.dir, paths: context.guard, workspace: launch.workspace, ...(dialect === "bash" ? { carried: readCarried(launch.stateDir) } : {}) });
   if (verdict.alarm !== null) return { text: verdict.alarm, isError: true, data: { state: "BLOCKED", alarm: true } };
   const decision = await context.permission({ tool: context.call.tool, sideEffects: "exec", input, target: request.command });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na uruchomienie polecenia" + (decision.reason === undefined ? "." : ": " + decision.reason + "."));
