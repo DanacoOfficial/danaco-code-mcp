@@ -368,6 +368,8 @@ describe("strażnica poleceń czekających: opcje i odmowa", () => {
     expect(inspectWaiting("bash", "bash", { stdin: "sleep 5" }).map((finding) => finding.name)).toEqual(["sleep"]);
     expect(inspectWaiting("python3", "bash", { stdin: "import time\ntime.sleep(2)" }).map((finding) => finding.name)).toEqual(["wstrzymanie w kodzie wbudowanym"]);
     expect(inspectWaiting("cat", "bash", { stdin: true })).toEqual([]);
+    expect(inspectWaiting("python3", "bash", { stdin: true })).toEqual([]);
+    expect(inspectWaiting("bash -c 'cat | sort'", "bash", { stdin: true })).toEqual([]);
   });
 
   test("próg czasu poleceń z limitem jest ustawialny", () => {

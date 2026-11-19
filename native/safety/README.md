@@ -300,7 +300,18 @@ const record = verdict.observation?.finish();   // OperationRecord (op-N) albo n
 - Próg: 20 plików, parametr `threshold` albo `DANACO_TOOLS_SAFETY_OVERWRITE_MAX_FILES`. Drugi krok wymaga tego samego polecenia i niezmienionych plików (`ERR plan_mismatch`, `plan_stale`, `plan_used`, `plan_expired`).
 - `git branch -D` nie ma celów w plikach roboczych; `notes` podaje rewizję usuwanej gałęzi i polecenie przywrócenia. Zmiana praw (`chmod -R`, `chown -R`) przechodzi kontrolę ścieżek, ale nie jest cofana przez `Undo`.
 
-### 10.5 Granice strażnicy
+### 10.5 Dołączenie w programie przyjmującym wiersz poleceń
+
+```ts
+const options = { env: { ...context.env, ...input.env }, stdin: input.stdin };          // treść wejścia albo true
+denyWaiting(command, dialect, options);                                                // ERR waiting_command, ERR unresolved_program
+const inspection = inspectCommand(command, dialect, options);                           // alarm albo odmowa według polityki programu
+const verdict = guardOverwrites({ command, dialect, cwd, env: options.env, guard: context.guard, changes, plans, sessionDir: context.session.dir, tool: context.call.tool, plan: input.plan_id });
+```
+
+Program `terminal` ma listę kontroli `WAITING_CHECKS` (`native/terminal/guard.ts`); analizator dołącza się wpisem `(command, dialect, options) => denyWaiting(command, dialect, options)`. Pola wywołania przydatne regułom własnym programu: `program`, `args`, `via`, `fed` (wejście z potoku, przekierowania albo od narzędzia), `stream` (wejście zapisane w poleceniu), `supplied` (argumenty od `xargs`, `find -exec`), `code`, `input` (dokument wbudowany polecenia nadrzędnego), `fragment`.
+
+### 10.6 Granice strażnicy
 
 Rozbiór jest statyczny: nie wykonuje polecenia i nie czyta skryptów wskazanych plikiem (`bash skrypt.sh`, `python3 x.py`), więc oczekiwanie albo usuwanie zapisane w pliku skryptu nie jest wykrywane. Pełna ochrona przed zadaniem czekającym wymaga limitu czasu procesu egzekwowanego poza poleceniem (parametr `timeout_s`, limit Operatora) albo sandboxu.
 
