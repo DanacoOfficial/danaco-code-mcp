@@ -8,7 +8,8 @@ import { draftOf, factsText, turnOf } from "../card.ts";
 import { claimsOf } from "../claims.ts";
 import { cardText, recheckText, verdictLine } from "../extension.ts";
 import { collectFacts, findingsOf, inspect, isCodeChange, isTestCall } from "../facts.ts";
-import { extension, rules, subverAssist, tools } from "../index.ts";
+import { tools } from "../../index.ts";
+import { extension, rules, subverAssist } from "../index.ts";
 import { agreementFor, isCovered, plansOf, uncovered } from "../rules.ts";
 
 let seq = 0;
@@ -153,7 +154,8 @@ describe("karta dowodowa i teksty poleceń", () => {
   });
 
   test("eksport podkatalogu: jedno narzędzie, rozszerzenie z poleceniami roli, brak reguł na zdarzeniach tury", () => {
-    expect(tools).toEqual([subverAssist]);
+    expect(tools.map((tool) => tool.name)).toEqual(["SubpromAssist", "SubcorAssist", "SubverAssist"]);
+    expect(tools[2]).toBe(subverAssist);
     expect(subverAssist.name).toBe("SubverAssist");
     expect(rules).toBeUndefined();
     expect(Object.keys(extension.commands ?? {})).toEqual(["verdicts", "evidence", "recheck"]);

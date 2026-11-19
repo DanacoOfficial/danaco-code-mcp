@@ -26,6 +26,7 @@ interface EffectiveModes {
 interface GuardSettings {
   queueEvents: number;
   eventChars: number;
+  batchChars: number;
   assessTimeS: number;
   turnsKeep: number;
   historyKeep: number;
@@ -70,6 +71,7 @@ function readGuardSettings(env: EnvSource): GuardSettings {
   return {
     queueEvents: numberSetting(env, "GUARD_QUEUE_EVENTS", 200),
     eventChars: numberSetting(env, "GUARD_EVENT_CHARS", 2000),
+    batchChars: numberSetting(env, "GUARD_BATCH_CHARS", 120_000),
     assessTimeS: numberSetting(env, "GUARD_ASSESS_TIME_S", 600),
     turnsKeep: numberSetting(env, "GUARD_TURNS_KEEP", 20),
     historyKeep: numberSetting(env, "GUARD_HISTORY_KEEP", 200),

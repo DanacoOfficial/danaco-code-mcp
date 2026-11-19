@@ -84,7 +84,7 @@ describe("sterownik asystenta nadzorującego", () => {
     const rejected = direct("subcor", { accept: false });
     rejected.sim.startTurn("zadanie");
     await rejected.guardian.settled();
-    expect(rejected.audited).toEqual([{ event: "sub_assist_guard_error", assistant: "subcor", kind: "assess_failed", message: "ERR queue_full: kolejka zadań jest pełna" }]);
+    expect(rejected.audited).toEqual([{ event: "sub_assist_guard_error", assistant: "subcor", kind: "assess_failed", message: "ERR queue_full: kolejka zadań jest pełna [nieocenione: zdarzenia #1–#2, zmieniających 2]" }]);
     expect(rejected.window.map((event) => [event.window, event.type, event.data["code"]])).toEqual([["subcor", "error", "assess_failed"]]);
     const d = direct("subver");
     d.sim.startTurn("zadanie");
@@ -101,13 +101,13 @@ describe("sterownik asystenta nadzorującego", () => {
     expect(d.launched).toHaveLength(1);
     d.clock.advance(1);
     await tick();
-    expect(d.audited.map((row) => row["message"])).toEqual(["przekroczono czas oceny ticket-1"]);
+    expect(d.audited.map((row) => row["message"])).toEqual(["przekroczono czas oceny ticket-1 [nieocenione: tura 1, zdarzenia #1–#3, zmieniających 3]"]);
     expect(d.launched).toHaveLength(2);
     expect(d.guardian.port.claim("ticket-1")).toBeNull();
     expect(d.guardian.port.claim("ticket-2")).toMatchObject({ turn: 2, report: "Raport 2." });
     d.guardian.port.settle("ticket-2", "awaria narzędzia");
     await tick();
-    expect(d.audited.map((row) => row["message"])).toEqual(["przekroczono czas oceny ticket-1", "awaria narzędzia"]);
+    expect(d.audited.map((row) => row["message"])).toEqual(["przekroczono czas oceny ticket-1 [nieocenione: tura 1, zdarzenia #1–#3, zmieniających 3]", "awaria narzędzia [nieocenione: tura 2, zdarzenia #4–#6, zmieniających 3]"]);
     expect(d.guardian.port.claim("ticket-3")).toMatchObject({ turn: 3 });
     d.guardian.port.settle("ticket-3", new ToolError("internal", "błąd wewnętrzny"));
     await d.guardian.settled();

@@ -79,6 +79,9 @@ const KINDS: readonly AgreementKind[] = ["decision", "scope", "prohibition", "ob
 const WRITERS: readonly LedgerActor[] = ["operator", "coordinator"];
 const REACTIONS: readonly InterventionType[] = ["stop", "rollback", "correction", "escalation"];
 const DEFAULT_REACTION: readonly InterventionType[] = ["stop", "correction"];
+/** Granice wzorca reguły: długość oraz grupa z powtórzeniem objęta kolejnym powtórzeniem. */
+const PATTERN_MAX = 300;
+const NESTED_REPEAT = /\([^()]*[+*][^()]*\)[+*{]/;
 const LEDGER_DIRECTORY = "ledger";
 const LEDGER_FILE = "ledger.json";
 
@@ -93,6 +96,7 @@ function stringList(value: unknown): string[] | null {
 function checkPattern(pattern: unknown): string | undefined {
   if (pattern === undefined) return undefined;
   if (typeof pattern !== "string" || pattern === "") throw new ToolError("invalid_argument", "Pole pattern reguły musi być niepustym wyrażeniem regularnym.");
+  if (pattern.length > PATTERN_MAX || NESTED_REPEAT.test(pattern)) throw new ToolError("invalid_argument", "Pole pattern reguły przekracza " + PATTERN_MAX + " znaków albo zawiera powtórzenie zagnieżdżone w powtórzeniu.", "Wzorzec jest sprawdzany na każdym zdarzeniu sesji głównej i nie może go spowalniać.");
   try {
     new RegExp(pattern);
   } catch {
@@ -251,6 +255,15 @@ class LedgerStore implements LedgerReader {
     });
   }
 
+  /** Oznaczenie pozycji obowiązującej jako czekającej na potwierdzenie Operatora; jej reguła przestaje działać do decyzji. */
+  flag(actor: LedgerActor, id: string): Agreement {
+    return this.#change(actor, id, (item) => {
+      if (item.state !== "active") throw new ToolError("invalid_state", "Pozycja " + id + " nie jest pozycją obowiązującą.");
+      if (actor !== "operator" && item.author === "operator") throw new ToolError("ledger_denied", "Pozycję Operatora oznacza do potwierdzenia wyłącznie Operator.");
+      item.state = "pending";
+    });
+  }
+
   /** Uchylenie pozycji; wyłącznie Operator. */
   revoke(actor: LedgerActor, id: string, reason: string): Agreement {
     if (actor !== "operator") throw new ToolError("ledger_denied", "Pozycję rejestru uchyla wyłącznie Operator.");
@@ -278,5 +291,5 @@ function ledgerText(items: readonly Agreement[]): string {
   return items.length === 0 ? "rejestr ustaleń jest pusty" : items.map(agreementLine).join("\n");
 }
 
-export { KINDS, REACTIONS, DEFAULT_REACTION, LEDGER_DIRECTORY, LEDGER_FILE, LedgerStore, parseRule, parseReaction, parseSteps, emptyLedger, agreementLine, ledgerText };
+export { KINDS, REACTIONS, DEFAULT_REACTION, PATTERN_MAX, LEDGER_DIRECTORY, LEDGER_FILE, LedgerStore, parseRule, parseReaction, parseSteps, emptyLedger, agreementLine, ledgerText };
 export type { AgreementKind, AgreementState, LedgerActor, Matcher, LedgerRule, AgreementSource, Agreement, LedgerState, AgreementDraft, LedgerReader };

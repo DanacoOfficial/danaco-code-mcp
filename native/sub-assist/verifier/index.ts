@@ -15,9 +15,7 @@ const extension: GuardExtension = createExtension();
 
 const subverAssist: ToolDefinition = defineGuardTool(profileOf("subver"), extension);
 
-const tools: readonly ToolDefinition[] = [subverAssist];
-
-export { tools, subverAssist, extension, rules };
+export { subverAssist, extension, rules };
 export { createExtension } from "./extension.ts";
 export { agreementFor, isCovered, plansOf, uncovered } from "./rules.ts";
 export { claimsOf } from "./claims.ts";

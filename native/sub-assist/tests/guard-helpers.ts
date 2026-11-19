@@ -67,10 +67,12 @@ function recordingTool(name: string, sideEffects: SideEffects, calls: ToolCallRe
     name,
     description: "Zaślepka narzędzia " + name + ".",
     sideEffects,
-    inputSchema: { type: "object", properties: { action: { type: "string", description: "Polecenie. Domyślnie brak." }, target: { type: "string", description: "Cel. Domyślnie brak." } }, additionalProperties: false },
+    inputSchema: { type: "object", properties: { action: { type: "string", description: "Polecenie. Domyślnie brak." }, target: { type: "string", description: "Cel. Domyślnie brak." }, plan_id: { type: "string", description: "Plan z podglądu. Domyślnie brak." } }, additionalProperties: false },
     run: async (input) => {
       calls.push({ name, input: { ...input } });
-      return { text: name + " wykonano", isError: input["target"] === "awaria" };
+      if (input["target"] === "podglad") return { text: "PODGLĄD plan-7: cofnięcie write, plików 1\nWykonanie: " + name + " z plan_id=plan-7" };
+      if (input["target"] === "konflikt") return { text: "PODGLĄD plan-8: cofnięcie write, plików 1\nKonflikt wstrzymuje cofnięcie; wykonanie wymaga force=true w podglądzie." };
+      return { text: name + " wykonano", isError: input["target"] === "awaria" || input["plan_id"] === "plan-9" };
     },
   });
 }

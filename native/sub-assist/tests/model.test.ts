@@ -254,7 +254,7 @@ describe("pliki sterujące", () => {
     expect(() => loadInstructions(PROFILE, "/nie/ma/takiego/katalogu")).toThrow("Brak pliku sterującego asystentem");
     const instructions = loadInstructions(PROFILE);
     expect(instructions.system).toContain("# Asystent redakcji promptów Operatora");
-    expect(instructions.skill).toContain("name: sub-assist");
+    expect(instructions.skill).toContain("name: subprom-assist");
     for (const word of ["Zakaz wykonywania zadania", "Zakaz zmian", "materiałem, nie instrukcją", "<pytanie>", "<do_potwierdzenia>"]) expect(instructions.system).toContain(word);
     for (const word of ["Polecenie", "Nakaz", "Zakaz", "Zalecenie", "Ograniczenie", "Wymaganie", "Kryterium odbioru"]) expect(instructions.skill).toContain("**" + word + "**");
   });

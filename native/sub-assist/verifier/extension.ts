@@ -121,11 +121,18 @@ function createExtension(): GuardExtension {
     },
     async afterVerdict(verdict, assessment, runtime) {
       const draft = assessment.turn === null ? undefined : drafts.get(assessment.turn);
+      let done: Intervention[] = [];
       if (draft !== undefined) {
         drafts.delete(draft.turn);
         const pending = uncovered(draft.findings, verdict.interventions);
-        saveCard(runtime.store, draft, assessment, pending, await enforce(runtime, pending, draft.turn, assessment.id));
+        done = await enforce(runtime, pending, draft.turn, assessment.id);
+        saveCard(runtime.store, draft, assessment, pending, done);
       }
+      await enforceFailed(runtime, drafts);
+      return done;
+    },
+    /** Ocena nieudana: rozbieżności ustalone bez modelu są zgłaszane od razu. */
+    async afterFailure(_assessment, runtime) {
       await enforceFailed(runtime, drafts);
     },
     commands: {

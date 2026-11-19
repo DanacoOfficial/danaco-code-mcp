@@ -21,9 +21,7 @@ const rules: ExtraRules | undefined = createCoordinatorRules();
 
 const subcorAssist: ToolDefinition = defineGuardTool(profileOf("subcor"), extension);
 
-const tools: readonly ToolDefinition[] = [subcorAssist];
-
-export { tools, subcorAssist, extension, rules };
+export { subcorAssist, extension, rules };
 export { coordinatorBrief } from "./brief.ts";
 export { REVIEW_QUESTION, coordinatorCommands } from "./commands.ts";
 export { conflictsOf, conflictsWith } from "./conflicts.ts";

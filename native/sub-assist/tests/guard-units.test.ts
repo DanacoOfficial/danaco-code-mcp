@@ -235,7 +235,7 @@ describe("tryby", () => {
     }
     const other = effectiveModes(profileOf("subcor"), { DANACO_TOOLS_SUB_ASSIST_SUBVER_MODE: "on_demand" }, none);
     expect(other.mode).toBe("watch");
-    expect(readGuardSettings({})).toEqual({ queueEvents: 200, eventChars: 2000, assessTimeS: 600, turnsKeep: 20, historyKeep: 200 });
+    expect(readGuardSettings({})).toEqual({ queueEvents: 200, eventChars: 2000, batchChars: 120_000, assessTimeS: 600, turnsKeep: 20, historyKeep: 200 });
     expect(readGuardSettings({ DANACO_TOOLS_SUB_ASSIST_GUARD_QUEUE_EVENTS: "5", DANACO_TOOLS_SUB_ASSIST_GUARD_EVENT_CHARS: "zły" })).toMatchObject({ queueEvents: 5, eventChars: 2000 });
   });
 });
@@ -462,9 +462,13 @@ describe("stan okna i blokada", () => {
     counter.update((state) => void (state.value = 3));
     writeFileSync(counter.lockPath, JSON.stringify({ pid: process.ppid, at: systemClock.now() - 60_000 }));
     counter.update((state) => void (state.value = 4));
-    writeFileSync(counter.lockPath, "nie json");
+    writeFileSync(counter.lockPath, JSON.stringify({ pid: process.ppid, at: 500 }));
     expect(() => withFileLock(counter.lockPath, { timeoutMs: 10, staleMs: 1000, now: () => 0 }, () => 1)).toThrow("zablokowany");
-    rmSync(counter.lockPath);
+    for (const forged of ["nie json", "7", JSON.stringify({ pid: process.ppid, at: 9e15 }), JSON.stringify({ at: 0 })]) {
+      writeFileSync(counter.lockPath, forged);
+      expect(withFileLock(counter.lockPath, { timeoutMs: 10, staleMs: 1000, now: () => 0 }, () => 1)).toBe(1);
+    }
+    rmSync(counter.lockPath, { force: true });
     expect(counter.read().value).toBe(4);
     expect(withFileLock(counter.lockPath, { timeoutMs: 10, staleMs: 1000, now: () => 0 }, () => "wynik")).toBe("wynik");
   });

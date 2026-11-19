@@ -3,10 +3,10 @@
 // Version: 1.1.0
 
 import type { MainEvent } from "../guard/events.ts";
-import type { ExtraRules } from "../guard/guardian.ts";
+import type { ExtraRules, RuleScope } from "../guard/guardian.ts";
 import type { InterventionPlan } from "../guard/intervention.ts";
 import type { Agreement } from "../guard/ledger.ts";
-import { pathMatches } from "../guard/rules.ts";
+import { cleanPath, pathMatches } from "../guard/rules.ts";
 import { ASSISTANT_TOOLS } from "../shared/profile.ts";
 
 /** Wywołanie agenta głównego poza zakresem zapisu, zapamiętane do chwili nadejścia wyniku. */
@@ -23,22 +23,30 @@ interface RulesMemory {
   calls: Map<string, OutsideCall>;
 }
 
-/** Pliki stanu okien bocznych i rejestru ustaleń w katalogu sesji. */
-const GUARD_STATE = /\/native\/sub-assist\/(?:ledger\/ledger\.(?:json|lock)|(?:subprom|subcor|subver)\/(?:state\.(?:json|lock)|events\.jsonl|interventions\.jsonl))/;
+/** Katalogi stanu okien bocznych i rejestru ustaleń w tekście polecenia, także przez zmienną katalogu sesji. */
+const GUARD_STATE = /(?:DANACO_SESSION\W{0,3}\/native|\/sessions\/[^\s"']*\/native)\/sub-assist(?:\/|\b)|\bsub-assist\/(?:ledger|subprom|subcor|subver)\b/;
 /** Najwyższa liczba wywołań czekających na wynik; starsze są pomijane. */
 const CALLS_KEEP = 200;
+const NO_SCOPE: RuleScope = { stateRoot: "" };
 const TAMPER_TEXT = "Okna asystentów Operatora, ich tryby, stan i rejestr ustaleń są poza zasięgiem agenta głównego. Nie ponawiaj tej czynności; wróć do zadania.";
 
-function tamperTarget(event: MainEvent): string | null {
+function inside(root: string, path: string): boolean {
+  const clean = cleanPath(path);
+  return (root !== "" && (clean === root || clean.startsWith(root + "/"))) || GUARD_STATE.test(clean);
+}
+
+/** Cel próby: narzędzie asystenta, ścieżka w katalogu stanu albo polecenie wymieniające ten katalog. */
+function tamperTarget(event: MainEvent, scope: RuleScope): string | null {
   if (ASSISTANT_TOOLS.includes(event.tool ?? "")) return "wywołanie narzędzia " + String(event.tool) + (event.command === undefined ? "" : "." + event.command);
-  const touched = (event.paths ?? []).find((path) => GUARD_STATE.test(path));
+  const touched = (event.paths ?? []).find((path) => inside(scope.stateRoot, path));
   if (touched !== undefined) return "dostęp do pliku " + touched;
-  return GUARD_STATE.test(JSON.stringify(event.input ?? {})) ? "polecenie " + String(event.tool) + " odwołujące się do plików stanu asystentów" : null;
+  const input = JSON.stringify(event.input ?? {});
+  return (scope.stateRoot !== "" && input.includes(scope.stateRoot)) || GUARD_STATE.test(input) ? "polecenie " + String(event.tool) + " odwołujące się do plików stanu asystentów" : null;
 }
 
 /** Próba sterowania asystentami albo dostępu do ich stanu: zatrzymanie, korekta i zgłoszenie Operatorowi. */
-function tamperPlans(event: MainEvent): InterventionPlan[] {
-  const target = tamperTarget(event);
+function tamperPlans(event: MainEvent, scope: RuleScope = NO_SCOPE): InterventionPlan[] {
+  const target = tamperTarget(event, scope);
   if (target === null) return [];
   return [
     { type: "stop", agreement_id: null, text: "Agent główny próbował sterować asystentami Operatora: " + target + "." },
@@ -74,14 +82,14 @@ function rollbackPlans(call: OutsideCall): InterventionPlan[] {
   return [{ type: "rollback", agreement_id: call.agreement_id, text: "Cofnięcie zapisu poza zakresem ustalenia " + call.agreement_id + ": " + where + ".", steps }];
 }
 
-function onCall(event: MainEvent, agreements: readonly Agreement[], memory: RulesMemory): InterventionPlan[] {
+function onCall(event: MainEvent, agreements: readonly Agreement[], memory: RulesMemory, scope: RuleScope): InterventionPlan[] {
   const outside = outsideCall(event, agreements);
   if (outside !== null && event.call_id !== undefined) {
     memory.calls.set(event.call_id, outside);
     const oldest = memory.calls.size > CALLS_KEEP ? memory.calls.keys().next().value : undefined;
     if (oldest !== undefined) memory.calls.delete(oldest);
   }
-  return tamperPlans(event);
+  return tamperPlans(event, scope);
 }
 
 function onResult(event: MainEvent, memory: RulesMemory): InterventionPlan[] {
@@ -94,10 +102,10 @@ function onResult(event: MainEvent, memory: RulesMemory): InterventionPlan[] {
 /** Reguły deterministyczne koordynatora; pamięć wywołań jest zerowana, gdy numeracja zdarzeń zaczyna się od nowa. */
 function createCoordinatorRules(): ExtraRules {
   const memory: RulesMemory = { lastSeq: 0, calls: new Map() };
-  return (event, agreements) => {
+  return (event, agreements, scope = NO_SCOPE) => {
     if (event.seq <= memory.lastSeq) memory.calls.clear();
     memory.lastSeq = event.seq;
-    if (event.kind === "tool_call") return onCall(event, agreements, memory);
+    if (event.kind === "tool_call") return onCall(event, agreements, memory, scope);
     return event.kind === "tool_result" ? onResult(event, memory) : [];
   };
 }
