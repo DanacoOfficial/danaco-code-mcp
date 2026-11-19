@@ -7,6 +7,8 @@ import type { EnvSource } from "../../core/index.ts";
 /** Ustawienia Operatora dla narzędzi Work i Monitor; agent nie ma parametru, który je znosi. */
 interface WorkSettings {
   listFoldS: number;
+  /** Najwyższa liczba ostatnio zakończonych zadań w wykazie domyślnym; nadwyżka trafia do licznika. */
+  listFinishedMax: number;
   listMax: number;
   /** Sekundy bez wyjścia, po których działające zadanie ma stan STALL. */
   stallS: number;
@@ -31,6 +33,7 @@ const PREFIX = "DANACO_TOOLS_TERMINAL_";
 
 const WORK_DEFAULTS: WorkSettings = {
   listFoldS: 600,
+  listFinishedMax: 5,
   listMax: 30,
   stallS: 300,
   readMaxBytes: 1_048_576,
@@ -65,6 +68,7 @@ function readWorkSettings(env: EnvSource): WorkSettings {
   const base = WORK_DEFAULTS;
   return {
     listFoldS: integer(env, "WORK_LIST_FOLD_S", base.listFoldS, 0),
+    listFinishedMax: integer(env, "WORK_LIST_FINISHED_MAX", base.listFinishedMax, 0),
     listMax: integer(env, "WORK_LIST_MAX", base.listMax, 1),
     stallS: integer(env, "WORK_STALL_S", base.stallS, 1),
     readMaxBytes: integer(env, "WORK_READ_MAX_BYTES", base.readMaxBytes, 1024),

@@ -4,7 +4,7 @@
 
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import type { StatusEvent } from "../../../core/index.ts";
+import type { NoticeEvent } from "../../../core/index.ts";
 import { ManualClock } from "../../../core/testing.ts";
 import { createBench, settle } from "./helpers.ts";
 import type { Bench } from "./helpers.ts";
@@ -21,8 +21,16 @@ function open(env: Record<string, string> = {}): void {
   bench = createBench({ clock, env });
 }
 
-function monitorEvents(id: string): StatusEvent[] {
-  return bench.channel.of("status").filter((event) => event.id === id && event.tool === "Monitor") as StatusEvent[];
+interface MonitorEvent {
+  text: string;
+  state: string;
+}
+
+/** Zdarzenia subskrypcji: typ `notice` rdzenia z tematem `subscription`, stan w danych zdarzenia. */
+function monitorEvents(id: string): MonitorEvent[] {
+  return (bench.channel.of("notice") as NoticeEvent[])
+    .filter((event) => event.id === id && event.tool === "Monitor" && event.topic === "subscription")
+    .map((event) => ({ text: event.text, state: (event.data as { state: string }).state }));
 }
 
 async function held(): Promise<string> {
@@ -175,7 +183,7 @@ test("limit subskrypcji, wykaz i anulowanie", async () => {
   expect((await bench.call("Monitor", { action: "cancel", all: true })).text).toBe("anulowano subskrypcji: 1");
   bench.write(id, "po anulowaniu\n");
   clock.advance(1_000);
-  expect(bench.channel.of("status").filter((event) => event.tool === "Monitor")).toHaveLength(0);
+  expect(bench.channel.events.filter((event) => event.tool === "Monitor" && event.type !== "result")).toHaveLength(0);
   expect(bench.host.monitors.size).toBe(0);
 });
 
@@ -210,7 +218,9 @@ test("wyjście rzeczywistego procesu dochodzi zdarzeniem bez żadnego wywołania
   const id = bench.start("TestProbe", { action: "spawn", argv: ["sh", "-c", "echo start; sleep 0.2; echo serwer gotowy; exec sleep 30"] });
   await settle();
   const subscription = (await bench.call("Monitor", { work_id: id, pattern_stop: "gotowy", pattern: "gotowy" })).id;
-  const event = await bench.channel.next((item) => item.type === "status" && item.id === subscription && item.state === "done");
+  const event = await bench.channel.next((item) => item.type === "notice" && item.id === subscription && (item.data as { state: string }).state === "done");
+  await bench.channel.result(subscription);
+  expect(bench.channel.of("result").filter((item) => item.id === subscription)).toHaveLength(1);
   expect(event.text).toStartWith("serwer gotowy\n[koniec subskrypcji " + subscription + ": trafienie pattern_stop");
   expect(bench.executor.work(id)?.state).toBe("running");
   await bench.call("Work", { action: "stop", work_id: id, signal: "KILL" });

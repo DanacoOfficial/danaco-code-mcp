@@ -1,4 +1,3 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
 # Danaco Terminal (`native/terminal`)
 
 Program wykonuje polecenia bash i PowerShell jako zadania w tle. Katalog zawiera narzędzia `Bash` i `PowerShell`; narzędzia `Work` i `Monitor` leżą w `native/terminal/work`. Wynik każdego wywołania jest doręczany samoczynnie zdarzeniem `result`; narzędzia nie mają trybu pierwszoplanowego ani parametru oczekiwania.
@@ -8,7 +7,7 @@ Program wykonuje polecenia bash i PowerShell jako zadania w tle. Katalog zawiera
 | Narzędzie | Zadanie | Polecenia |
 |---|---|---|
 | `Bash` | polecenie bash w sesji terminala (katalog, zmienne, funkcje, aliasy, opcje między wywołaniami) | brak (jedna operacja) |
-| `PowerShell` | polecenie `pwsh` w sesji terminala (katalog, zmienne, funkcje, środowisko między wywołaniami) | brak (jedna operacja) |
+| `PowerShell` | polecenie `pwsh` w trwałym procesie sesji terminala (katalog, zmienne, funkcje, środowisko i obiekty żywe między wywołaniami) | brak (jedna operacja) |
 
 ## Parametry
 
@@ -34,6 +33,8 @@ Program wykonuje polecenia bash i PowerShell jako zadania w tle. Katalog zawiera
 | `intended` | lista | cele potwierdzone po alarmie strażnicy | brak |
 | `changed_files` | boolean | wykaz plików repozytorium git zmienionych przez polecenie | ustawienie Operatora |
 | `label`, `description` | string | etykieta zadania w notatce postępu i dzienniku | brak |
+| `notify` | string | zdarzenie końcowe: `exit` (zawsze), `error` (tylko wynik inny niż powodzenie), `none` (bez zdarzenia); odrzucenie i alarm strażnicy przychodzą zawsze | ustawienie Operatora `NOTIFY` (`exit`) |
+| `timer_interval_s` | integer | okres zdarzeń stanu tego polecenia po progu długiego zadania, nie mniejszy od `TIMER_INTERVAL_MIN_S` | okres Operatora (60) |
 | `verbosity` | string | `quiet`, `normal`, `verbose` | `normal` |
 | `format`, `fields` | string, lista | wynik jako dane strukturalne (`json` albo pola `klucz=wartość`) | `text`, wszystkie |
 | `on_error` | string | tylko `PowerShell`: `continue` albo `stop` | `continue` |
@@ -53,6 +54,8 @@ krok 62
 - Wiersz stanu: `OK`, `ERRORS n` (błędy niekończące PowerShell), `EXIT n`, `SIG nazwa`, `TIMEOUT` albo `STOP`; czas; liczba wierszy (`121L`); `stderr=nL`; `trafienia=n` filtra; `wiersze_błędów=n`; procent postępu; `cwd=…` po zmianie katalogu sesji; uwagi o stanie sesji, limitach Operatora i migawce; po znaku `|` trafienia `summary_regex`.
 - Treść w trybie `auto`: przy powodzeniu koniec wyjścia, przy błędzie wiersze pasujące do wzorca błędu z otoczeniem (wyjście do 20 wierszy mieszczące się w limicie jest pokazywane w całości).
 - Treść jest cięta na granicach wierszy do limitu znaków; wiersz `[pominięto N zn.; pełny wynik: …]` wskazuje pliki pełnego wyjścia w `$DANACO_SESSION/native/work/`.
+- Kod wyjścia i sygnał polecenia trafiają do rekordu zadania rdzenia (`WorkRecord.exitCode`, `signal`), do zdarzenia `result` i do wiersza stanu polecenia `Work status`.
+- `notify=error` i `notify=none` używają wyciszenia doręczenia rdzenia (`context.delivery`): plik wyniku `results/work-N.txt` i rekord zadania powstają zawsze, a wynik oddaje `Work result`.
 - `ToolResult.data`: `state`, `exit_code`, `signal`, `timed_out`, `duration_ms`, `lines`, `stderr_lines`, `error_lines`, `errors`, `matches`, `progress`, `summary`, `session_name`, `cwd`, `state_saved`, `overtook`, `operation`, `changed_files`, `stdout_path`, `stderr_path`, `output`, `omitted`.
 
 ## Sesja terminala
@@ -68,11 +71,32 @@ Stan sesji jest migawką w `$DANACO_SESSION/native/terminal/sessions/<dialekt>-<
 
 - Każde polecenie odtwarza migawkę, wykonuje się i zapisuje stan; kod prowadzący bash nie tworzy przy tym podprocesów. Polecenie z `cwd` albo `env`, zatrzymane, przerwane limitem czasu albo kończące powłokę (`exit`, błąd przy `set -e`) nie zmienia stanu.
 - Polecenia jednej sesji wykonują się po kolei. Polecenie czeka na poprzednie najwyżej `SESSION_PATIENCE_MS`; po tym czasie rusza od ostatniej migawki, a polecenie wyprzedzone nie zapisuje stanu (uwaga w obu wynikach).
-- Sesja PowerShell bez własnego katalogu zaczyna w katalogu sesji bash o tej samej nazwie. Zmienne PowerShell są zapisywane przez `Export-Clixml`, więc obiekty żywe (uchwyty, połączenia) wracają jako dane.
-- Proces uruchomiony przez `&` należy do zadania; zadanie kończy się, gdy proces zamknie wyjście albo przekieruje je do pliku.
-- Ostatni wiersz pliku stderr zadania zawiera dane sesji poprzedzone znakiem U+001E; narzędzie usuwa go z wyniku.
+- Sesja PowerShell bez własnego katalogu zaczyna w katalogu sesji bash o tej samej nazwie.
+- Proces uruchomiony w poleceniu bash przez `&` należy do zadania; zadanie kończy się, gdy proces zamknie wyjście albo przekieruje je do pliku (własność `context.spawn` rdzenia).
+- Ostatni wiersz pliku stderr zadania prowadzonego przez osobny proces zawiera dane sesji poprzedzone znakiem U+001E; narzędzie usuwa go z wyniku, a `Work output`, `Work status` i `Monitor` pomijają go przy odczycie pliku.
+- Katalog sesji pochodzący z jej stanu przechodzi strażnicę ścieżek przed każdym poleceniem; sesja, której katalogiem stał się katalog chroniony, przyjmuje polecenia dopiero z `restart=true`.
 - `sessionsService(executor.session)` z `index.ts` zwraca obiekt interfejsu `terminal` (`sessions()` z polami `name`, `pid`, `cwd`, `busy`, `work_id`), który integrator podaje w `services` wykonawcy dla polecenia `sessions` narzędzia `Work`.
-- `listSessions(context.session)` z `index.ts` zwraca wykaz sesji (`dialect`, `name`, `cwd`, `turn`, `savedAt`) dla polecenia `sessions` narzędzia `Work`.
+- `listSessions(context.session)` z `index.ts` zwraca wykaz sesji (`dialect`, `name`, `cwd`, `turn`, `savedAt`, `busy`, `pid` trwałego procesu albo `null`) dla polecenia `sessions` narzędzia `Work`.
+
+### Trwały proces sesji PowerShell
+
+Polecenia sesji PowerShell wykonuje jeden proces usługowy rdzenia (`context.processes`, nazwa `terminal-pwsh-<sesja>-<work-N>`): `pwsh -NoLogo -NoProfile -NonInteractive -Command <kod prowadzący>`. Start procesu (około 150 ms) następuje raz na sesję; kolejne polecenie kosztuje kilka milisekund.
+
+| Element | Działanie |
+|---|---|
+| wejście poleceń | żądanie JSON w jednym wierszu (polecenie w base64) zapisywane metodą `write` uchwytu procesu; proces czyta je z deskryptora 3, a standardowe wejście poleceń jest zamknięte (`/dev/null`), więc program czytający wejście nie przejmuje kolejnych żądań |
+| koniec polecenia | wiersz znacznika (`U+001E`, słowo `danaco`, jednorazowy znacznik żądania, kod wyjścia, liczba błędów, katalog) na obu strumieniach; odbiorca `line` uchwytu kończy zadanie po obu znacznikach |
+| wyjście | wiersze bez znaczników trafiają do `$DANACO_SESSION/native/work/work-N.0.stdout` i `.stderr` (czytane przez `Work output` i `Monitor`); procesy `context.spawn` tego samego zadania mają numery od 1 |
+| stan sesji | zmienne, funkcje, środowisko, katalog i obiekty żywe pozostają w procesie; po znaczniku końca proces zapisuje migawkę `state.clixml` (zapis do pliku tymczasowego i zamiana nazwy), więc stan przeżywa koniec procesu i wznowienie sesji Code CLI |
+| polecenie jednorazowe (`cwd`, `env`) | osobna przestrzeń wykonania w tym samym procesie: dostaje kopię zmiennych i funkcji sesji, własny katalog i zmienne z `env`; po poleceniu przestrzeń jest usuwana, a środowisko procesu wraca do stanu sprzed polecenia. Zmienne, funkcje, katalog i środowisko sesji pozostają bez zmian |
+| `restart` | kończy proces, czyści migawkę i uruchamia nowy proces |
+| `exit`, limit czasu, zatrzymanie zadania | proces sesji się kończy (kod wyjścia z procesu, `TIMEOUT` albo `STOP`); następne polecenie dostaje nowy proces ze stanem z ostatniej migawki |
+| bezczynność | po `POWERSHELL_IDLE_S` bez polecenia proces jest kończony; stan zostaje w migawce |
+| zamknięcie sesji | `executor.shutdown()` rdzenia kończy procesy usługowe |
+
+Osobny proces z migawki stanu (dotychczasowa droga) obsługuje polecenie ze `stdin`, z `max_mem_mb`, `max_cpu_s` albo `nice`, polecenie jednorazowe zawierające słowo `exit` (kod wyjścia procesu), polecenie wyprzedzające długie polecenie tej samej sesji, sesję procesu innej instancji Code CLI oraz każde polecenie przy `POWERSHELL_PERSISTENT=0`, przy wyczerpanym limicie procesów usługowych rdzenia (`SERVICE_MAX`) i przy błędzie startu procesu. Gdy osobny proces zapisze stan sesji, proces trwały jest kończony, a następny odtwarza stan z migawki. Zmienna środowiska usunięta w sesji pozostaje usunięta po odtworzeniu migawki (lista `Removed`). Brak programu `pwsh` daje `ERR unavailable` ze wskazaniem `VmWindowsExec`.
+
+Sesja bash pozostaje na migawce stanu: polecenie `echo` trwa około 2 ms wobec 5,4 ms w MCP, a trwały proces bash kończyłby się przy `exit`, `exec` i błędzie pod `set -e`.
 
 ## Strażnica
 
@@ -80,6 +104,7 @@ Stan sesji jest migawką w `$DANACO_SESSION/native/terminal/sessions/<dialekt>-<
 |---|---|---|
 | polecenia czekające | `sleep`, `wait`, `watch`, `tail -f`, `read -t`, `Start-Sleep`, `Wait-Process`, pętle `until` i pętle odpytujące, `journalctl -f`, `docker logs -f`, `time.sleep` w kodzie wbudowanym | `ERR waiting_command` |
 | polecenia interaktywne | edytory, `less`, `top` bez `-b`, `ssh` bez polecenia, `git rebase -i`, interpretery bez skryptu i bez `stdin`, `psql` bez `-c`, `docker exec -it`, `Read-Host`, `Get-Credential` | `ERR interactive_command` z wariantem nieinteraktywnym |
+| ścieżka chroniona | `cat .env`, `cp ~/.ssh/id_rsa x`, `tar --directory=.ssh`, `ls /etc/danaco/secrets/*`, `open('/etc/shadow')` w kodzie wbudowanym, `$env:HOME/.ssh/id_rsa` | `ERR protected_path` |
 | masowa edycja i usuwanie | `sed -i`, `perl -pi`, `find -delete`, `find -exec rm`, `xargs rm`, `rm`, `rsync --delete`, `Remove-Item`, potok `-replace` z `Set-Content` | `ERR destructive_command` ze wskazaniem `Edit` albo `Delete` |
 | nadpisanie i porzucenie zmian | `>` na istniejący plik, `tee`, `truncate`, `dd of=`, `Set-Content`, `Move-Item -Force`, `git reset --hard`, `git checkout --` | alarm `!!! ALARM`, polecenie nieuruchomione; kontynuacja z `intended` wymieniającym cele albo identyfikator wzorca |
 
@@ -87,6 +112,9 @@ Stan sesji jest migawką w `$DANACO_SESSION/native/terminal/sessions/<dialekt>-<
 - Cel, którego nie da się rozstrzygnąć (zmienna spoza środowiska, wzorzec nazw), jest traktowany jak plik istniejący.
 - Polecenie potwierdzone przez `intended` jest obserwowane (`changes.observe` z `native/safety`): stan plików sprzed polecenia trafia do migawki, a wiersz stanu podaje `migawka op-N`, którą cofa `Undo`.
 - Każdy rozstrzygnięty cel przechodzi przez strażnicę ścieżek rdzenia (`ERR protected_path`).
+- Każda ścieżka wymieniona w poleceniu przechodzi strażnicę ścieżek chronionych przed uruchomieniem: słowa członów polecenia (także cel przekierowania, wartość opcji `--opcja=ścieżka` i przypisania `NAZWA=ścieżka`) oraz każdy fragment z ukośnikiem w całej treści (kod wbudowany, podstawienie polecenia). Zmienna o nieznanej wartości jest traktowana jak jeden człon ścieżki, wzorzec nazw ucina ścieżkę do katalogu, adresy URL są pomijane. Kontrola działa na tekście polecenia: ścieżki złożonej w trakcie wykonania (sklejenie napisów, wynik innego polecenia, zmiana katalogu wewnątrz polecenia) nie wykrywa.
+- `reviewCommand(polecenie, dialekt, zakres?)` z `index.ts` oddaje innym programom powód odrzucenia polecenia czekającego albo interaktywnego; z zakresem `{ cwd, env, paths: context.guard }` także polecenia wymieniającego ścieżkę chronioną.
+- Analizator poleceń warstwy `native/safety` jest wpięty w dwóch miejscach pliku `guard.ts`: `inspectEffects` (skutki dla plików; przekazuje `env` i informację o `stdin`) oraz lista `WAITING_CHECKS` (kontrole poleceń czekających, do której dołącza się kontrolę składniową jednym wpisem). Skutek nieznany tej wersji programu jest wstrzymywany alarmem z potwierdzeniem w `intended`.
 
 ## Ustawienia Operatora (`DANACO_TOOLS_TERMINAL_<NAZWA>`)
 
@@ -104,8 +132,12 @@ Stan sesji jest migawką w `$DANACO_SESSION/native/terminal/sessions/<dialekt>-<
 | `SESSION_PATIENCE_MS` | najdłuższe oczekiwanie polecenia na poprzednie w tej samej sesji | 3000 |
 | `CHANGED_FILES` | domyślna wartość `changed_files` | wyłączone |
 | `BASH_PROGRAM`, `POWERSHELL_PROGRAM` | programy interpretera | `bash`, `pwsh` |
+| `POWERSHELL_PERSISTENT` | trwały proces `pwsh` na sesję; `0` oznacza osobny proces na polecenie ze stanem z migawki | włączone |
+| `POWERSHELL_IDLE_S` | sekundy bez polecenia, po których trwały proces `pwsh` jest kończony; `0` wyłącza | 900 |
+| `NOTIFY` | domyślna wartość parametru `notify`: `exit`, `error` albo `none` | `exit` |
+| `TIMER_INTERVAL_MIN_S` | najmniejszy okres zdarzeń stanu ustawiany parametrem `timer_interval_s` | 10 |
 
-Liczbę równoległych poleceń ustawia rdzeń: `DANACO_TOOLS_CORE_WORK_PARALLEL_BASH`, `DANACO_TOOLS_CORE_WORK_PARALLEL_POWERSHELL`.
+Liczbę równoległych poleceń ustawia rdzeń: `DANACO_TOOLS_CORE_WORK_PARALLEL_BASH`, `DANACO_TOOLS_CORE_WORK_PARALLEL_POWERSHELL`. Liczbę trwałych procesów sesji ogranicza limit procesów usługowych rdzenia `DANACO_TOOLS_CORE_SERVICE_MAX` (16); Operator widzi je przez `executor.services()` i kończy przez `executor.stopService(nazwa)`.
 
 ## Ulepszenia względem MCP
 
@@ -119,7 +151,11 @@ Liczbę równoległych poleceń ustawia rdzeń: `DANACO_TOOLS_CORE_WORK_PARALLEL
 | postęp | powiadomienie przy `progress_regex` | notatka zadania: procent albo ostatni wiersz wyjścia, bez udziału agenta |
 | długie polecenie w sesji | po 3 s przechodzi w tło, a jego zmiany stanu nie wracają do sesji | następne polecenie rusza po progu Operatora; długie polecenie, którego nikt nie wyprzedził, zapisuje stan |
 | limity zasobów | wyłączają zapis stanu sesji | nie wpływają na stan sesji; górne granice Operatora |
-| PowerShell | proces bez stanu, bez sesji | sesja ze zmiennymi, funkcjami, środowiskiem i katalogiem; licznik błędów niekończących; `on_error` |
+| PowerShell | nowy proces `pwsh` na polecenie (około 160 ms), bez stanu i bez sesji | trwały proces sesji: polecenie w kilka milisekund, zmienne, funkcje, środowisko, katalog i obiekty żywe między wywołaniami; polecenie jednorazowe w osobnej przestrzeni wykonania; licznik błędów niekończących; `on_error` |
+| zdarzenie końcowe | `notify` filtruje powiadomienie zadania w tle | `notify` na wyciszeniu doręczenia rdzenia; domyślna wartość Operatora; odrzucenie i alarm przychodzą zawsze |
+| kod wyjścia | w wierszu stanu zadania | w wierszu stanu, w rekordzie zadania rdzenia, w zdarzeniu `result` i w `Work status` |
+| ścieżki chronione | bez kontroli w treści polecenia | `cwd`, katalog sesji i każda ścieżka wymieniona w poleceniu przechodzą strażnicę ścieżek |
+| okres zdarzeń stanu | wspólny | `timer_interval_s` dla jednego polecenia w granicach Operatora |
 | polecenia interaktywne | zakaz wyłącznie w opisie narzędzia | odrzucenie przed uruchomieniem z wariantem nieinteraktywnym |
 | edycja i usuwanie w poleceniu | bez kontroli | odrzucenie, alarm z potwierdzeniem, migawka cofana przez `Undo` |
 | pliki zmienione przez polecenie | brak | `changed_files` |

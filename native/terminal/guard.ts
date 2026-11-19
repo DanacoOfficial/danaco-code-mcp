@@ -133,13 +133,34 @@ function waitingError(name: string): ToolError {
   return new ToolError("waiting_command", "Polecenie czekające (" + name + ") jest odrzucane.", "Wynik każdego zadania w tle jest doręczany samoczynnie; uruchom właściwe polecenie bez oczekiwania.");
 }
 
-/** Odrzuca polecenia czekające: wzorce rdzenia (także pętle odpytujące i kod wbudowany) oraz wzorce PowerShell. */
-function rejectWaiting(command: string, dialect: CommandDialect): void {
-  rejectWaitingCommand(command);
+/** Dane dla analizatora poleceń warstwy safety: znane zmienne środowiska i informacja o wejściu standardowym. */
+interface AnalyzerOptions {
+  env?: EnvSource;
+  stdin?: string | boolean;
+}
+
+/** Kontrola polecenia czekającego: zgłasza `ToolError`, gdy polecenia nie wolno uruchomić. */
+type WaitingCheck = (command: string, dialect: CommandDialect, options: AnalyzerOptions) => void;
+
+function powershellWaiting(command: string, dialect: CommandDialect): void {
   if (dialect !== "powershell") return;
   const bare = withoutQuoted(plainCommand(command));
   const found = POWERSHELL_WAITING.find((rule) => rule.pattern.test(bare));
   if (found !== undefined) throw waitingError(found.name);
+}
+
+/**
+ * Kontrole poleceń czekających w kolejności wykonania: wzorce rdzenia (pętle odpytujące, kod wbudowany) i wzorce
+ * PowerShell. Analizator składniowy warstwy safety dołącza się jednym wpisem tej listy.
+ */
+const WAITING_CHECKS: WaitingCheck[] = [(command) => rejectWaitingCommand(command), powershellWaiting];
+
+/** Analizator skutków polecenia warstwy safety; opcje trafiają do wersji, która je przyjmuje. */
+const inspectEffects: (command: string, dialect: CommandDialect, options: AnalyzerOptions) => ReturnType<typeof inspectCommand> = inspectCommand;
+
+/** Odrzuca polecenia czekające według listy kontroli. */
+function rejectWaiting(command: string, dialect: CommandDialect, options: AnalyzerOptions = {}): void {
+  for (const check of WAITING_CHECKS) check(command, dialect, options);
 }
 
 /** Odrzuca polecenia wymagające terminala albo odpowiedzi z klawiatury i podaje wariant nieinteraktywny. */
@@ -157,12 +178,22 @@ function rejectInteractive(command: string, dialect: CommandDialect, hasStdin: b
   }
 }
 
+/** Wskazanie narzędzia dla skutku nieznanego tej wersji programu (nowy skutek analizatora warstwy safety). */
+const DEFAULT_HINT = "Zmianę plików wykonują Edit, Write i Delete; cofnięcie przez Undo.";
+
 const TOOL_HINT: Record<CommandEffect, string> = {
   edit: "Zmianę treści wielu plików wykonuje Edit (zamiana masowa z podglądem).",
   delete: "Pliki i katalogi usuwa Delete (kosz sesji, cofnięcie przez Undo).",
   overwrite: "Plik zapisuje Write, a zmienia Edit.",
   discard: "Zmiany cofa Undo; stan repozytorium zmieniają narzędzia rodziny Git.",
 };
+
+function hintOf(effect: string): string {
+  return (TOOL_HINT as Record<string, string | undefined>)[effect] ?? DEFAULT_HINT;
+}
+
+/** Skutki odrzucane przy polityce `reject`; pozostałe, także nieznane tej wersji, wstrzymuje alarm do potwierdzenia w `intended`. */
+const REJECTED_EFFECTS: ReadonlySet<string> = new Set(["edit", "delete"]);
 
 interface GuardRequest {
   command: string;
@@ -244,7 +275,7 @@ const confirmKeys = (hit: CommandHit): string[] => (hit.targets.length > 0 ? hit
 function alarmText(hits: CommandHit[]): string {
   const targets = [...new Set(hits.flatMap((hit) => hit.targets))];
   const keys = [...new Set(hits.flatMap(confirmKeys))];
-  const hints = [...new Set(hits.map((hit) => TOOL_HINT[hit.effect]))];
+  const hints = [...new Set(hits.map((hit) => hintOf(hit.effect)))];
   return [
     commandAlarm({ hits, mass: hits.some((hit) => hit.mass), targets }),
     "Polecenie nie zostało uruchomione. " + hints.join(" "),
@@ -254,13 +285,13 @@ function alarmText(hits: CommandHit[]): string {
 
 /** Ocenia skutki polecenia dla plików: odrzuca masową edycję i usuwanie, wstrzymuje nadpisanie do potwierdzenia. */
 function assessDestructive(request: GuardRequest): GuardVerdict {
-  const inspection = inspectCommand(request.command, request.dialect);
+  const inspection = inspectEffects(request.command, request.dialect, { env: request.env, stdin: request.hasStdin });
   const located = inspection.hits.map((hit) => ({ hit, resolved: hit.targets.map((target) => resolveTarget(target, request.cwd, request.env)) }));
   for (const item of located) for (const path of item.resolved) if (path !== null && !inScratch(path, request)) request.paths.check("write", path);
   const assessed = located.filter((item) => relevant(item, request));
-  const rejected = request.policy === "reject" ? assessed.find((item) => item.hit.effect === "edit" || item.hit.effect === "delete") : undefined;
+  const rejected = request.policy === "reject" ? assessed.find((item) => REJECTED_EFFECTS.has(item.hit.effect)) : undefined;
   if (rejected !== undefined) {
-    throw new ToolError("destructive_command", "Polecenie odrzucone: " + rejected.hit.description + " — " + rejected.hit.fragment.slice(0, 120) + ".", TOOL_HINT[rejected.hit.effect]);
+    throw new ToolError("destructive_command", "Polecenie odrzucone: " + rejected.hit.description + " — " + rejected.hit.fragment.slice(0, 120) + ".", hintOf(rejected.hit.effect));
   }
   const intended = new Set(request.intended);
   const pending = assessed.filter((item) => !confirmKeys(item.hit).every((key) => intended.has(key)));
@@ -269,18 +300,68 @@ function assessDestructive(request: GuardRequest): GuardVerdict {
   return { alarm: null, observe, confirmed: assessed.map((item) => item.hit) };
 }
 
-/** Strażnica terminala: polecenia czekające, interaktywne oraz zmieniające i usuwające pliki. */
+const URL_TEXT = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s'"`;|&()<>]*/g;
+const PATH_TEXT = /(?:~|\$(?:env:)?\{?[A-Za-z_][A-Za-z0-9_]*\}?|\.{1,2})?(?:\/[^\s'"`;|&()<>*?$\\,]+)+\/?/gi;
+const WORD_PREFIX = /^(?:\d*[<>]{1,2}&?|-{1,2}[A-Za-z0-9_-]+[=:]|[A-Za-z_][A-Za-z0-9_]*=)/;
+
+/** Napisy polecenia, które mogą być ścieżkami: słowa członów (bez przekierowania i nazwy opcji) oraz fragmenty z ukośnikiem w całej treści. */
+function pathCandidates(command: string): string[] {
+  const found = new Set<string>();
+  for (const segment of splitSegments(command)) {
+    for (const word of segment.words) {
+      const bare = word.replace(WORD_PREFIX, "");
+      if (bare !== "" && bare.search(URL_TEXT) === -1) found.add(bare);
+    }
+  }
+  for (const match of command.replace(URL_TEXT, " ").matchAll(PATH_TEXT)) found.add(match[0]);
+  return [...found];
+}
+
+type PathRequest = Pick<GuardRequest, "command" | "cwd" | "env" | "paths">;
+
+/**
+ * Przepuszcza przez strażnicę ścieżek chronionych każdą ścieżkę wymienioną w poleceniu: argument, cel
+ * przekierowania, wartość opcji i ścieżkę w kodzie wbudowanym. Ścieżka chroniona kończy się `ERR protected_path`.
+ */
+function checkCommandPaths(request: PathRequest): void {
+  for (const candidate of pathCandidates(request.command)) {
+    const resolved = looseTarget(candidate, request.cwd, request.env);
+    if (resolved !== null && request.paths.isProtected(resolved)) request.paths.check("read", resolved);
+  }
+}
+
+const VARIABLE_TEXT = /\$(?:env:)?\{?([A-Za-z_][A-Za-z0-9_]*)\}?/gi;
+
+/**
+ * Ścieżka napisu polecenia do oceny przez strażnicę: zmienna o nieznanej wartości staje się jednym członem
+ * zastępczym, a część od pierwszego znaku wzorca nazw jest pomijana, więc człony chronione pozostają widoczne.
+ */
+function looseTarget(candidate: string, cwd: string, env: EnvSource): string | null {
+  const expanded = candidate
+    .replace(/^~(?=\/|$)/, env["HOME"] ?? "/_")
+    .replace(VARIABLE_TEXT, (_match, name: string) => env[name] ?? "_")
+    .replace(/[*?[\]{}].*$/, "");
+  if (expanded === "") return null;
+  return isAbsolute(expanded) ? resolve(expanded) : resolve(cwd, expanded);
+}
+
+/** Strażnica terminala: polecenia czekające, interaktywne, ścieżki chronione oraz zmiana i usuwanie plików. */
 function guardCommand(request: GuardRequest): GuardVerdict {
-  rejectWaiting(request.command, request.dialect);
+  rejectWaiting(request.command, request.dialect, { env: request.env, stdin: request.hasStdin });
   rejectInteractive(request.command, request.dialect, request.hasStdin);
+  checkCommandPaths(request);
   return assessDestructive(request);
 }
 
-/** Powód odrzucenia polecenia czekającego albo interaktywnego dla innych programów; `null`, gdy polecenie wolno uruchomić. */
-function reviewCommand(command: string, dialect: CommandDialect = "bash"): string | null {
+/**
+ * Powód odrzucenia polecenia czekającego albo interaktywnego dla innych programów; `null`, gdy polecenie wolno
+ * uruchomić. Z zakresem (`cwd`, `env`, strażnica ścieżek) odrzuca także polecenie wymieniające ścieżkę chronioną.
+ */
+function reviewCommand(command: string, dialect: CommandDialect = "bash", scope?: Omit<PathRequest, "command">): string | null {
   try {
     rejectWaiting(command, dialect);
     rejectInteractive(command, dialect, false);
+    if (scope !== undefined) checkCommandPaths({ command, ...scope });
     return null;
   } catch (failure) {
     if (failure instanceof ToolError) return failure.message + (failure.hint === "" ? "" : " " + failure.hint);
@@ -288,5 +369,5 @@ function reviewCommand(command: string, dialect: CommandDialect = "bash"): strin
   }
 }
 
-export { reviewCommand, guardCommand, rejectWaiting, rejectInteractive, assessDestructive, splitSegments, programOf, resolveTarget };
-export type { GuardRequest, GuardVerdict, Segment };
+export { WAITING_CHECKS, reviewCommand, guardCommand, rejectWaiting, rejectInteractive, assessDestructive, checkCommandPaths, pathCandidates, hintOf, splitSegments, programOf, resolveTarget };
+export type { GuardRequest, GuardVerdict, Segment, AnalyzerOptions, WaitingCheck };
