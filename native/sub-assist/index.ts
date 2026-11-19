@@ -1,0 +1,73 @@
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+import type { ToolDefinition } from "../core/index.ts";
+import { rules as coordinatorRules, tools as coordinatorTools } from "./coordinator/index.ts";
+import type { ExtraRules } from "./guard/guardian.ts";
+import { subpromAssist } from "./prompt/tool.ts";
+import { rules as verifierRules, tools as verifierTools } from "./verifier/index.ts";
+
+const tools: readonly ToolDefinition[] = [subpromAssist, ...coordinatorTools, ...verifierTools];
+
+/** Dodatkowe reguły deterministyczne z podkatalogów asystentów; wartość dla pola `rules` funkcji `createWiring`. */
+const GUARD_RULES: { subcor?: ExtraRules; subver?: ExtraRules } = {
+  ...(coordinatorRules === undefined ? {} : { subcor: coordinatorRules }),
+  ...(verifierRules === undefined ? {} : { subver: verifierRules }),
+};
+
+export { tools, subpromAssist, GUARD_RULES };
+export { GUARD_IDS, createWiring } from "./wiring.ts";
+export type { GuardId, Wiring, WiringOptions } from "./wiring.ts";
+export { OPERATOR_SERVICE, OperatorGate, hasOperatorRole, requireOperator } from "./shared/access.ts";
+export type { OperatorAccess, Submit } from "./shared/access.ts";
+export { AGENT_TOOLS, ASSISTANT_IDS, ASSISTANT_TOOLS, EDIT_TOOLS, PROFILES, denialReason, grantOf, guardOf, isForbiddenTool, profileOf, profileOfTool } from "./shared/profile.ts";
+export type { AssistantId, AssistantKind, AssistantProfile, GuardAutonomy, GuardDriver, GuardMode, GuardProfile, InterventionType, ToolGrant } from "./shared/profile.ts";
+export { AREA, PREFIX, SERVICES, guardService, readAssistSettings, toolsService } from "./shared/settings.ts";
+export type { AssistSettings } from "./shared/settings.ts";
+export { PROGRAM_DIRECTORY, loadInstructions } from "./shared/instructions.ts";
+export type { Instructions } from "./shared/instructions.ts";
+export { ModelFailure, buildRequest, requireAssistantModel, requireProfiledRequest } from "./shared/model.ts";
+export type { AssistantModel, ModelMessage, ModelReply, ModelRequest, ToolCall, ToolSpec } from "./shared/model.ts";
+export { TOKENS_VARIABLE, cliModel } from "./shared/gateway.ts";
+export { renderMainContext } from "./shared/context.ts";
+export type { MainContextProvider, MainMessage, MainSessionContext, MainTask } from "./shared/context.ts";
+export { createAssistantChecks } from "./shared/checks.ts";
+export type { AssistantChecks, AssistantTools, ChecksOptions, ToolOutcome } from "./shared/checks.ts";
+export { converse } from "./shared/loop.ts";
+export type { LoopOptions, LoopRuntime } from "./shared/loop.ts";
+export { withFileLock } from "./shared/lock.ts";
+export { EVENTS_FILE, LOCK_FILE, STATE_FILE, WindowStore, optionalService, setWindowOpen } from "./shared/window.ts";
+export type { BaseState, EventType, WindowAction, WindowEvent, WindowSink, WindowState } from "./shared/window.ts";
+export { DISPATCH_COMMAND, OPERATOR_MESSAGE } from "./prompt/dispatch.ts";
+export type { PromptQueuePort, QueuedPrompt } from "./prompt/dispatch.ts";
+export { AssistStore } from "./prompt/store.ts";
+export type { AssistState, Proposal, ProposalState, Question, SideMessage, Version } from "./prompt/store.ts";
+export { windowView } from "./prompt/view.ts";
+export type { ProposalView, WindowView } from "./prompt/view.ts";
+export { EventQueue, isChangingEvent, isReadEvent, renderBatch } from "./guard/events.ts";
+export type { Batch, MainEvent, MainEventKind, MainListener, MainSessionStream, ReadSummary } from "./guard/events.ts";
+export { ParallelDriver, TurnEndDriver } from "./guard/drivers.ts";
+export type { Assignment, Driver, DriverOptions } from "./guard/drivers.ts";
+export { Guardian, sessionAudit } from "./guard/guardian.ts";
+export type { ExtraRules, GuardPort, GuardianOptions } from "./guard/guardian.ts";
+export { Interventions, ROLLBACK_TOOLS, controlText } from "./guard/intervention.ts";
+export type { Actuators, ControlMeta, InterventionMeta, InterventionPlan, MainControl } from "./guard/intervention.ts";
+export { KINDS, LedgerStore, REACTIONS, ledgerText, parseRule } from "./guard/ledger.ts";
+export type { Agreement, AgreementDraft, AgreementKind, AgreementState, LedgerActor, LedgerReader, LedgerRule, LedgerState, Matcher } from "./guard/ledger.ts";
+export { checkRules, emptyMemory, pathMatches } from "./guard/rules.ts";
+export type { RuleMemory, Violation } from "./guard/rules.ts";
+export { effectiveModes, modeVariables, readGuardSettings } from "./guard/modes.ts";
+export type { EffectiveModes, GuardSettings, ModeChoice } from "./guard/modes.ts";
+export { GuardStore, JOURNAL_FILE } from "./guard/store.ts";
+export type { Assessment, GuardMessage, GuardState, Intervention, InterventionOrigin, InterventionState, RollbackStep, VerdictStatus } from "./guard/store.ts";
+export { hasVerdict, parseVerdict } from "./guard/verdict.ts";
+export type { Verdict } from "./guard/verdict.ts";
+export { assess, defaultBrief } from "./guard/assess.ts";
+export type { AssessHooks, AssessRequest, BriefInput, GuardRuntime } from "./guard/assess.ts";
+export { guardView } from "./guard/view.ts";
+export type { GuardView, Toggle } from "./guard/view.ts";
+export { defineGuardTool } from "./guard/tool.ts";
+export type { GuardExtension } from "./guard/tool.ts";
+export { MainSessionSimulator } from "./guard/simulator.ts";
+export type { ControlRecord } from "./guard/simulator.ts";

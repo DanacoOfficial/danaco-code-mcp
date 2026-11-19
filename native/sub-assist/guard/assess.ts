@@ -1,0 +1,225 @@
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+import { ToolError } from "../../core/index.ts";
+import type { ToolContext, ToolResult } from "../../core/index.ts";
+import type { AssistantTools } from "../shared/checks.ts";
+import { converse } from "../shared/loop.ts";
+import { ModelFailure, asFailure } from "../shared/model.ts";
+import type { ModelMessage, ToolSpec } from "../shared/model.ts";
+import { guardOf } from "../shared/profile.ts";
+import type { AssistantProfile } from "../shared/profile.ts";
+import { SERVICES, toolsService } from "../shared/settings.ts";
+import type { AssistSettings } from "../shared/settings.ts";
+import { optionalService } from "../shared/window.ts";
+import type { Assignment } from "./drivers.ts";
+import { renderBatch } from "./events.ts";
+import type { GuardPort } from "./guardian.ts";
+import { TYPE_LABELS } from "./intervention.ts";
+import type { Actuators, Interventions, MainControl } from "./intervention.ts";
+import { ledgerText } from "./ledger.ts";
+import type { Agreement, AgreementDraft, LedgerStore } from "./ledger.ts";
+import { modesText } from "./modes.ts";
+import type { EffectiveModes, GuardSettings } from "./modes.ts";
+import { trimHistory } from "./store.ts";
+import type { Assessment, GuardStore, Intervention } from "./store.ts";
+import { hasVerdict, parseVerdict } from "./verdict.ts";
+import type { Verdict } from "./verdict.ts";
+
+/** Zależności jednego wywołania narzędzia asystenta nadzorującego. */
+interface GuardRuntime {
+  context: ToolContext;
+  profile: AssistantProfile;
+  settings: AssistSettings;
+  guardSettings: GuardSettings;
+  store: GuardStore;
+  ledger: LedgerStore;
+  interventions: Interventions;
+  port: GuardPort | null;
+  modes(): EffectiveModes;
+}
+
+interface BriefInput {
+  profile: AssistantProfile;
+  modes: EffectiveModes;
+  agreements: Agreement[];
+  assignment: Assignment | null;
+  question: string;
+  eventChars: number;
+}
+
+/** Rozszerzenie asystenta nadzorującego budowane w jego podkatalogu. */
+interface AssessHooks {
+  /** Treść zlecenia oceny; domyślnie `defaultBrief`. */
+  brief?(input: BriefInput): string;
+  /** Czynności po zapisanym werdykcie. */
+  afterVerdict?(verdict: Verdict, assessment: Assessment, runtime: GuardRuntime): void | Promise<void>;
+}
+
+interface AssessRequest {
+  origin: "driver" | "operator";
+  assignment: Assignment | null;
+  question: string;
+}
+
+const STATUS_LABELS = { ok: "zgodne", violation: "naruszenie", unclear: "niejasne" } as const;
+const STATE_LABELS: Record<Intervention["state"], string> = { pending: "czeka na zgodę Operatora", done: "wykonana", failed: "nieudana", dismissed: "odrzucona" };
+
+function actuatorsOf(runtime: GuardRuntime): Actuators {
+  const { context, profile } = runtime;
+  return { control: optionalService<MainControl>(context, SERVICES.mainControl), tools: optionalService<AssistantTools>(context, toolsService(profile.id)), signal: context.signal };
+}
+
+/** Domyślne zlecenie oceny: tryb, rejestr ustaleń, zdarzenia partii albo tury, raport końcowy i pytanie Operatora. */
+function defaultBrief(input: BriefInput): string {
+  const { assignment } = input;
+  const parts = ["[OCENA · " + guardOf(input.profile).focus + "]", "<tryb>" + modesText(input.modes) + "</tryb>", "<rejestr_ustalen>\n" + ledgerText(input.agreements) + "\n</rejestr_ustalen>"];
+  if (assignment !== null) {
+    const turn = assignment.turn === null ? "" : ' tura="' + assignment.turn + '"';
+    parts.push("<zdarzenia" + turn + (assignment.partial ? ' niezakonczona="tak"' : "") + ">\n" + renderBatch(assignment.batch, input.eventChars) + "\n</zdarzenia>");
+    if (assignment.report !== null) parts.push("<raport_koncowy>\n" + assignment.report + "\n</raport_koncowy>");
+  }
+  if (input.question !== "") parts.push("<pytanie_operatora>\n" + input.question + "\n</pytanie_operatora>");
+  return parts.join("\n");
+}
+
+function interventionLine(item: Intervention): string {
+  return item.id + " " + TYPE_LABELS[item.type] + (item.agreement_id === null ? "" : " [" + item.agreement_id + "]") + " (" + STATE_LABELS[item.state] + "): " + item.text.replace(/\s+/g, " ").slice(0, 200);
+}
+
+/** Zakres oceny: tura, skrajne numery zdarzeń i liczniki partii. */
+function spanOf(assignment: Assignment | null): Pick<Assessment, "turn" | "first_seq" | "last_seq" | "events" | "summarized"> {
+  if (assignment === null) return { turn: null, first_seq: null, last_seq: null, events: 0, summarized: 0 };
+  const { events, summary } = assignment.batch;
+  const first = events[0];
+  const last = events.at(-1);
+  return { turn: assignment.turn ?? last?.turn ?? null, first_seq: first?.seq ?? null, last_seq: last?.seq ?? null, events: events.length, summarized: summary?.count ?? 0 };
+}
+
+function begun(runtime: GuardRuntime, request: AssessRequest): Assessment {
+  const { store, context, profile, guardSettings } = runtime;
+  const span = spanOf(request.assignment);
+  const created = store.update((state) => {
+    state.counters.assessment += 1;
+    const item: Assessment = {
+      id: "assessment-" + state.counters.assessment,
+      origin: request.origin,
+      ...span,
+      state: "running",
+      status: null,
+      summary: "",
+      interventions: [],
+      started_at: store.now(),
+      ended_at: null,
+      error: null,
+      work_id: context.call.id,
+    };
+    state.assessments.push(item);
+    if (request.question !== "") state.messages.push({ role: "operator", text: request.question, at: store.now(), assessment_id: item.id });
+    trimHistory(state, guardSettings.historyKeep);
+    return item;
+  });
+  if (request.question !== "") store.event("operator_message", context.call.id, created.id, { kind: "question", text: request.question });
+  store.event("assessment_started", context.call.id, created.id, { origin: created.origin, turn: created.turn, events: created.events, summarized: created.summarized, model: profile.model, max_tokens: profile.maxTokens });
+  return created;
+}
+
+function closed(runtime: GuardRuntime, id: string, patch: Partial<Assessment>, reply: string | null): Assessment {
+  const { store } = runtime;
+  return store.update((state) => {
+    const item = state.assessments.find((entry) => entry.id === id);
+    if (item === undefined) throw new ToolError("internal", "Brak oceny " + id + " w stanie okna.");
+    Object.assign(item, patch, { ended_at: store.now() });
+    if (reply !== null && reply !== "") state.messages.push({ role: "assistant", text: reply, at: store.now(), assessment_id: id });
+    return item;
+  });
+}
+
+/** Rozmowa boczna z Operatorem w granicach budżetu, a po niej zlecenie oceny. */
+function messagesOf(runtime: GuardRuntime, brief: string, assessmentId: string): ModelMessage[] {
+  const history: ModelMessage[] = [];
+  let used = 0;
+  const earlier = runtime.store.read().messages.filter((message) => message.assessment_id !== assessmentId);
+  for (const message of earlier.reverse()) {
+    used += message.text.length;
+    if (used > runtime.settings.sideChars) break;
+    history.unshift(message.role === "assistant" ? { role: "assistant", content: message.text, tool_calls: [] } : { role: "user", content: "[OPERATOR]\n" + message.text });
+  }
+  return [...history, { role: "user", content: brief }];
+}
+
+/** Propozycje pozycji rejestru z werdyktu; wyłącznie profil z prawem zapisu, pozycja błędna jest pomijana. */
+function applyAgreements(runtime: GuardRuntime, drafts: readonly AgreementDraft[], assessmentId: string): string[] {
+  const { profile, ledger, store, context } = runtime;
+  if (guardOf(profile).ledger !== "write") return [];
+  const added: string[] = [];
+  for (const draft of drafts) {
+    try {
+      const item = ledger.add("coordinator", draft);
+      added.push(item.id);
+      store.event("ledger_changed", context.call.id, item.id, { change: "added", agreement: item, assessment_id: assessmentId });
+    } catch (error) {
+      context.audit({ event: "sub_assist_agreement_skipped", assistant: profile.id, reason: error instanceof Error ? error.message.slice(0, 200) : String(error) });
+    }
+  }
+  return added;
+}
+
+/** W trybie zgody Operatora model dostaje wyłącznie narzędzia odczytu; zmiany czekają na przycisk. */
+function toolFilter(modes: EffectiveModes): ((spec: ToolSpec) => boolean) | undefined {
+  return modes.autonomy === "consent" ? (spec) => (spec.side_effects ?? "read") === "read" : undefined;
+}
+
+function resultText(assessment: Assessment, interventions: readonly Intervention[], added: readonly string[], remarks: string): string {
+  const status = assessment.status === null ? "odpowiedź" : STATUS_LABELS[assessment.status];
+  const lines = [assessment.id + " [" + status + "]" + (assessment.summary === "" ? "" : " " + assessment.summary)];
+  if (interventions.length > 0) lines.push("interwencje:", ...interventions.map(interventionLine));
+  if (added.length > 0) lines.push("nowe pozycje rejestru: " + added.join(", "));
+  if (remarks !== "") lines.push(remarks);
+  return lines.join("\n");
+}
+
+async function concluded(runtime: GuardRuntime, request: AssessRequest, assessment: Assessment, text: string, hooks: AssessHooks): Promise<ToolResult> {
+  const { store, context, profile } = runtime;
+  const modes = runtime.modes();
+  const parsed = parseVerdict(text);
+  const answer = request.origin === "operator" && request.question !== "";
+  if (parsed === null && !answer) throw new ModelFailure("format", "", profile);
+  /** Odpowiedź na pytanie Operatora bez bloku werdyktu jest zwykłą odpowiedzią w oknie. */
+  const verdict = parsed ?? { status: null, summary: "", interventions: [], agreements: [], remarks: text.trim() };
+  const { remarks } = verdict;
+  const added = applyAgreements(runtime, verdict.agreements, assessment.id);
+  const meta = { origin: "model" as const, turn: assessment.turn, event_seq: assessment.last_seq, assessment_id: assessment.id, work_id: context.call.id };
+  const interventions = await runtime.interventions.submit(verdict.interventions, meta, modes.autonomy, actuatorsOf(runtime));
+  const done = closed(runtime, assessment.id, { state: "done", status: verdict.status, summary: verdict.summary, interventions: interventions.map((item) => item.id) }, remarks === "" ? verdict.summary : remarks);
+  if (remarks !== "") store.event("assistant_message", context.call.id, done.id, { text: remarks });
+  store.event("assessment", context.call.id, done.id, { assessment: done, agreements: added });
+  context.audit({ event: "sub_assist_assessment", assistant: profile.id, id: done.id, origin: done.origin, turn: done.turn, status: done.status, interventions: done.interventions.length });
+  if (parsed !== null) await hooks.afterVerdict?.(parsed, done, runtime);
+  return { text: resultText(done, interventions, added, remarks), data: { assessment: done, interventions, agreements: added, events_path: store.eventsPath } };
+}
+
+/** Jedna ocena w tle zadania: zlecenie, pętla modelu z narzędziami profilu, werdykt, interwencje. */
+async function assess(runtime: GuardRuntime, request: AssessRequest, hooks: AssessHooks): Promise<ToolResult> {
+  const { store, context, profile, ledger, guardSettings } = runtime;
+  const assessment = begun(runtime, request);
+  context.emit(profile.title + " ocenia " + assessment.id);
+  try {
+    const modes = runtime.modes();
+    const agreements = ledger.read().agreements.filter((item) => item.state !== "revoked");
+    const brief = (hooks.brief ?? defaultBrief)({ profile, modes, agreements, assignment: request.assignment, question: request.question, eventChars: guardSettings.eventChars });
+    const allow = toolFilter(modes);
+    const text = await converse(runtime, { subjectId: assessment.id, messages: messagesOf(runtime, brief, assessment.id), complete: hasVerdict, ...(allow === undefined ? {} : { allow }) });
+    return await concluded(runtime, request, assessment, text, hooks);
+  } catch (error) {
+    const failure = asFailure(error, context.signal.aborted, profile);
+    closed(runtime, assessment.id, { state: "failed", error: failure.message }, null);
+    store.event("error", context.call.id, assessment.id, { code: failure.kind, message: failure.message });
+    context.audit({ event: "sub_assist_failed", assistant: profile.id, assessment: assessment.id, kind: failure.kind });
+    throw new ToolError("assistant_" + failure.kind, failure.message, "Ocena " + assessment.id + " nie powiodła się; ponawia ją polecenie assess.");
+  }
+}
+
+export { STATE_LABELS, STATUS_LABELS, actuatorsOf, defaultBrief, interventionLine, assess };
+export type { GuardRuntime, BriefInput, AssessHooks, AssessRequest };
