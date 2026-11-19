@@ -231,7 +231,7 @@ test("wiersz poleceń: opcje, błędy użycia i kody wyjścia", async () => {
   writeFileSync(join(work, "bad.json"), "{}");
   expect(await main(["--scenarios", join(work, "bad.json")])).toBe(2);
   const sample = ["--scenarios", join(BENCH, "scenarios.sample.json"), "--native-module", SAMPLE_MODULE, "--mcp-command", FAKE_SERVER.join(" "), "--repeat", "1", "--warmup", "0", "--out", join(work, "cli")];
-  expect(await main([...sample, "--only", "sample-echo", "--keep"])).toBe(0);
+  expect(await main([...sample, "--only", "sample-echo"])).toBe(0);
   expect(existsSync(join(work, "cli", "benchmark.md"))).toBe(true);
   expect(await main([...sample, "--only", "sample-missing"])).toBe(1);
 });
