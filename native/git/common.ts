@@ -14,10 +14,7 @@ const REPO: Record<string, JsonSchemaProperty> = {
 const COMMON: Record<string, JsonSchemaProperty> = {
   verbosity: { type: "string", enum: ["quiet", "normal", "verbose"], description: "Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal." },
   format: { type: "string", enum: ["text", "json"], description: "Postać wyniku: text albo json (dane strukturalne). Domyślnie text." },
-};
-
-const FIELDS: Record<string, JsonSchemaProperty> = {
-  fields: { type: "array", items: { type: "string" }, maxItems: 30, description: "Nazwy pól danych zwracanych przy format=json. Domyślnie wszystkie." },
+  fields: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 30, description: "Nazwy pól danych do zwrócenia; podanie pól daje wynik json zawężony do nich. Domyślnie brak (wynik według format)." },
 };
 
 const PATHS: Record<string, JsonSchemaProperty> = {
@@ -65,9 +62,10 @@ function pick(data: Record<string, unknown>, fields: string[]): Record<string, u
   return Object.fromEntries(Object.entries(data).filter(([key]) => fields.includes(key)));
 }
 
-/** Składa wynik narzędzia: tekst zwięzły albo JSON danych strukturalnych zawężony parametrem `fields`. */
+/** Składa wynik narzędzia: tekst zwięzły albo JSON danych strukturalnych; parametr `fields` zawęża dane i sam wybiera postać JSON. */
 function finish(input: Input, body: string, data: Record<string, unknown>, isError = false): ToolResult {
-  const shown = input["format"] === "json" ? JSON.stringify(pick(data, list(input, "fields"))) : body;
+  const fields = list(input, "fields");
+  const shown = input["format"] === "json" || fields.length > 0 ? JSON.stringify(pick(data, fields)) : body;
   return isError ? { text: shown, data, isError: true } : { text: shown, data };
 }
 
@@ -85,5 +83,5 @@ function signed(added: number, removed: number): string {
   return "+" + String(added) + " -" + String(removed);
 }
 
-export { REPO, COMMON, FIELDS, PATHS, INTENDED, PLAN, text, flag, integer, list, isVerbose, isQuiet, finish, alarm, capped, signed };
+export { REPO, COMMON, PATHS, INTENDED, PLAN, text, flag, integer, list, isVerbose, isQuiet, finish, alarm, capped, signed };
 export type { Input };
