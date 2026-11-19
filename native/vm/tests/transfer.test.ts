@@ -67,6 +67,8 @@ test("wysyłka: include, exclude, gitignore, kopia lustrzana i błąd klienta", 
   expect(failed.text).toBe("EXIT 1 1.2 s\ndanaco-vm: za duże");
   expect(harness.client.of("przeslij").at(-1)?.operation.slice(2)).toEqual(["--profil", "strony"]);
   expect((await harness.call("VmLinuxUpload", { source_dir: join(source, ".env") })).text).toStartWith("ERR protected_path");
+  expect((await harness.call("VmLinuxUpload", { source_dir: join(source, "nie-ma") })).text).toStartWith("ERR invalid_argument: Katalog do wysłania nie istnieje albo nie jest katalogiem");
+  expect((await harness.call("VmLinuxUpload", { source_dir: source, vm_session: "zła sesja" })).state).toBe("rejected");
   expect((await harness.call("VmLinuxUpload", {})).state).toBe("rejected");
 });
 
