@@ -16,7 +16,8 @@ import { tokenize } from "./html.ts";
 import { fetchUrl } from "./http.ts";
 import { decodeBody } from "./render.ts";
 import type { RenderOptions } from "./render.ts";
-import { AREA, asToolError, cacheDirectory, cleanAddress, etagOf, httpError, requireNetwork, resultLimit, shortAddress } from "./runtime.ts";
+import { AREA, SHARED_PROPERTIES, asToolError, cacheDirectory, cleanAddress, etagOf, httpError, requireNetwork, resultLimit, resultShape, shaped, shortAddress, webView } from "./runtime.ts";
+import type { Shape } from "./runtime.ts";
 import { fetchOne } from "./single.ts";
 import type { Run } from "./single.ts";
 
@@ -44,6 +45,7 @@ const SEARCH_DESCRIPTION = `Wyszukuje w sieci i zwraca wyniki w dwóch wierszach
 - site zawęża wyszukiwanie do domeny, exclude_sites pomija domeny, since ogranicza wiek wyników, lang ustawia język i region.
 - Adres wyniku jest zapisany bez https:// i bez parametrów śledzących; Fetch przyjmuje go w tej postaci.
 - Powtórzone zapytanie wraca z pamięci podręcznej sesji; cache=bypass wymusza nowe wyszukiwanie.
+- Gdy wyników jest więcej niż limit, ostatni wiersz „+N: cursor=K” podaje liczbę pozostałych wyników i cursor kolejnej strony.
 - Do dostawcy trafia wyłącznie zapytanie z operatorami site: oraz język, region i okres, gdy je podano.
 
 NIE należy używać do pobierania znanego adresu; służy do tego Fetch. NIE należy umieszczać w zapytaniu haseł, tokenów ani danych poufnych.
@@ -122,20 +124,30 @@ class ResultParser {
     this.#buffer = [];
   }
 
+  /** Znacznik bloku wyniku ustawia albo zdejmuje oznaczenie reklamy; nagłówek zwiększa licznik nagłówków. */
+  #enter(tag: string, classes: string[]): void {
+    if (classes.includes("result--ad")) this.#advertisement = true;
+    else if (classes.includes("result") || classes.includes("web-result")) this.#advertisement = false;
+    if (tag === "h2" || tag === "h3") this.#heading++;
+  }
+
+  /** Czy odnośnik jest tytułem wyniku: klasa wyniku albo (w trybie `loose`) położenie w nagłówku. */
+  #titleLink(tag: string, href: string | undefined, classes: string[]): boolean {
+    if (tag !== "a" || !href) return false;
+    return classes.some((name) => TITLE_CLASSES.has(name)) || (this.#loose && this.#heading > 0);
+  }
+
   start(tag: string, attrs: Record<string, string>): void {
-    const classes = new Set((attrs["class"] ?? "").split(/\s+/).filter((name) => name));
     if (this.#capture) {
       if (tag === this.#captureTag && !VOID_TAGS.has(tag)) this.#depth++;
       return;
     }
-    if (classes.has("result--ad")) this.#advertisement = true;
-    else if (classes.has("result") || classes.has("web-result")) this.#advertisement = false;
-    if (tag === "h2" || tag === "h3") this.#heading++;
-    const titleLink = [...classes].some((name) => TITLE_CLASSES.has(name)) || (this.#loose && this.#heading > 0);
-    if (tag === "a" && attrs["href"] && titleLink) {
-      this.#href = attrs["href"];
+    const classes = (attrs["class"] ?? "").split(/\s+/).filter((name) => name);
+    this.#enter(tag, classes);
+    if (this.#titleLink(tag, attrs["href"], classes)) {
+      this.#href = attrs["href"] ?? "";
       this.#begin("title", tag);
-    } else if (!VOID_TAGS.has(tag) && [...classes].some((name) => name.includes("snippet"))) this.#begin("snippet", tag);
+    } else if (!VOID_TAGS.has(tag) && classes.some((name) => name.includes("snippet"))) this.#begin("snippet", tag);
   }
 
   end(tag: string): void {
@@ -283,9 +295,9 @@ function mergeRows(lists: SearchHit[][], limit: number): SearchHit[] {
   return merged;
 }
 
-/** Treść pierwszych wyników: akapity najtrafniejsze dla zapytania, po jednym udziale znaków na stronę. */
+/** Treść pierwszych wyników: akapity najtrafniejsze dla zapytania (bez trafień pierwszy akapit strony), po jednym udziale znaków na stronę. */
 async function topContents(rows: SearchHit[], count: number, query: string, run: Run, share: number): Promise<string[]> {
-  const options: RenderOptions = { resultFormat: "markdown", mainOnly: true, links: "none", images: "drop", section: "", find: "", findContext: 0, jsonPath: "", linksFilter: "", sameHost: false, outlineAbove: undefined, query, queryLimit: FETCH_TOP_PARAGRAPHS, charset: "", table: 0 };
+  const options: RenderOptions = { resultFormat: "markdown", mainOnly: true, links: "none", images: "drop", section: "", find: "", findContext: 0, jsonPath: "", linksFilter: "", sameHost: false, outlineAbove: undefined, query, queryLimit: FETCH_TOP_PARAGRAPHS, charset: "", table: 0, queryFallback: 1 };
   const request = { method: "GET", options, headers: undefined, timeoutS: undefined, follow: true, cacheMode: "use", retries: undefined };
   let finished = 0;
   return parallel(rows.slice(0, count), run.settings.FETCH_BATCH_WORKERS, async (row, index) => {
@@ -301,39 +313,77 @@ async function topContents(rows: SearchHit[], count: number, query: string, run:
   });
 }
 
-/** Tekst wyniku: `N. tytuł — adres`, pod nim treść pobranej strony albo fragment. */
-function resultsText(rows: SearchHit[], contents: string[]): string {
+/**
+ * Tekst wyniku: `N. tytuł — adres` z numeracją od `first` + 1, pod nim treść pobranej strony albo
+ * fragment; `brief` pomija fragmenty.
+ */
+function resultsText(rows: SearchHit[], contents: string[], first = 0, brief = false): string {
   if (rows.length === 0) return "Brak wyników.";
   return rows.map((row, index) => {
     const content = contents[index] ?? "";
-    const detail = content && !content.startsWith("   (") ? content : [row.snippet ? "   " + row.snippet : "", content].filter((line) => line).join("\n");
-    return index + 1 + ". " + row.title + " — " + shortAddress(row.url) + (detail ? "\n" + detail : "");
+    const snippet = row.snippet && !brief ? "   " + row.snippet : "";
+    const detail = content && !content.startsWith("   (") ? content : [snippet, content].filter((line) => line).join("\n");
+    return first + index + 1 + ". " + row.title + " — " + shortAddress(row.url) + (detail ? "\n" + detail : "");
   }).join("\n");
 }
 
-async function searchHandler(args: Args, context: ToolContext, deps: WebDeps): Promise<ToolResult> {
-  const settings = readWebSettings(context.env);
-  if (!settings.SEARCH_ENABLED) throw new ToolError("disabled", "Wyszukiwanie w sieci jest wyłączone przez Operatora.");
+/** Pola wywołania po kontroli: zapytania, limit, pozycja początkowa, liczba pobieranych stron i plan. */
+interface SearchInput {
+  queries: string[];
+  limit: number;
+  start: number;
+  fetchTop: number;
+  plan: SearchPlan;
+  shape: Shape;
+}
+
+function searchInput(args: Args, settings: WebSettings): SearchInput {
   const queries = queryList(args, settings);
   const limit = integerArgument(args, "limit", settings.SEARCH_DEFAULT_LIMIT, 1, settings.SEARCH_MAX_LIMIT);
   const lang = textArgument(args, "lang", false, 1, 10);
   if (lang && !LANG_PATTERN.test(lang)) throw new ToolError("invalid_argument", "Pole lang musi być kodem języka, np. pl albo en-US.");
   const plan: SearchPlan = { operators: siteOperators(args), lang, since: choiceArgument(args, "since", ["", ...Object.keys(PERIODS)], ""), useCache: choiceArgument(args, "cache", ["use", "bypass"], "use") === "use" };
-  const fetchTop = integerArgument(args, "fetch_top", 0, 0, settings.SEARCH_FETCH_TOP_MAX);
+  return { queries, limit, start: integerArgument(args, "cursor", 0, 0, 10 ** 6), fetchTop: integerArgument(args, "fetch_top", 0, 0, settings.SEARCH_FETCH_TOP_MAX), plan, shape: resultShape(args) };
+}
+
+/** Strona wyników od pozycji `start` oraz liczba wyników pozostałych za nią. */
+function pageOf(all: SearchHit[], start: number, limit: number): { rows: SearchHit[]; rest: number } {
+  if (start > 0 && start >= all.length) throw new ToolError("invalid_argument", "Pole cursor wykracza poza wyniki (" + all.length + ").", "Pomiń cursor, aby zacząć od pierwszego wyniku.");
+  const rows = all.slice(start, start + limit);
+  return { rows, rest: all.length - start - rows.length };
+}
+
+/** Wiersze poprzedzające wyniki: etag (poza quiet) i dane dostawcy (verbose). */
+function searchHead(shape: Shape, etag: string, provider: string, cached: string): string {
+  if (shape.verbosity === "quiet") return "";
+  return "@ etag=" + etag + "\n" + (shape.verbosity === "verbose" ? "dostawca: " + provider + " · z pamięci podręcznej: " + cached + "\n" : "");
+}
+
+async function searchHandler(args: Args, context: ToolContext, deps: WebDeps): Promise<ToolResult> {
+  const settings = readWebSettings(context.env);
+  if (!settings.SEARCH_ENABLED) throw new ToolError("disabled", "Wyszukiwanie w sieci jest wyłączone przez Operatora.");
+  const input = searchInput(args, settings);
+  const { queries, shape } = input;
   const run: Run = { settings, cfg: fetchConfig(settings, cacheDirectory(context)), context, resolver: deps.resolver };
   await requireNetwork(context, SEARCH, args, queries.join(" | "));
-  const outcomes = await parallel(queries, SEARCH_WORKERS, (query) => searchOnce(query, plan, run));
+  const outcomes = await parallel(queries, SEARCH_WORKERS, (query) => searchOnce(query, input.plan, run));
   const failed = outcomes.filter((outcome) => outcome.error !== undefined);
   if (failed.length === outcomes.length) throw failed[0]!.error!;
-  const rows = mergeRows(outcomes.map((outcome) => outcome.rows), limit);
-  const share = Math.max(settings.FETCH_SHARE_MIN_CHARS, Math.floor(resultLimit(args, context) / (fetchTop + 1)));
-  const contents = fetchTop > 0 ? await topContents(rows, Math.min(fetchTop, rows.length), queries.join(" "), run, share) : [];
-  const notes = outcomes.flatMap((outcome, index) => (outcome.error ? [queries[index] + ": " + errorText(outcome.error)] : []));
-  const body = [...notes, resultsText(rows, contents)].join("\n");
+  const { rows, rest } = pageOf(mergeRows(outcomes.map((outcome) => outcome.rows), Number.MAX_SAFE_INTEGER), input.start, input.limit);
+  const share = Math.max(settings.FETCH_SHARE_MIN_CHARS, Math.floor(resultLimit(args, context) / (input.fetchTop + 1)));
+  const contents = input.fetchTop > 0 ? await topContents(rows, Math.min(input.fetchTop, rows.length), queries.join(" "), run, share) : [];
+  const lines = outcomes.flatMap((outcome, index) => (outcome.error ? [queries[index] + ": " + errorText(outcome.error)] : []));
+  lines.push(resultsText(rows, contents, input.start, shape.verbosity === "quiet"));
+  const next = String(input.start + rows.length);
+  if (rest > 0) lines.push("+" + rest + ": cursor=" + next);
+  const body = lines.join("\n");
   const etag = etagOf(body, settings.ETAG_LENGTH);
-  const data = { queries, count: rows.length, results: rows, provider: hostOf(settings.SEARCH_URL), cached: outcomes.filter((outcome) => outcome.cached).length, etag };
-  if (textArgument(args, "unchanged_since") === etag) return { data: { ...data, unchanged: true }, text: "= " + etag };
-  return { data, text: "@ etag=" + etag + "\n" + body };
+  const provider = hostOf(settings.SEARCH_URL);
+  const cached = outcomes.filter((outcome) => outcome.cached).length;
+  const data = { queries, count: rows.length, results: rows, provider, cached, etag, ...(rest > 0 ? { next_cursor: next } : {}) };
+  const view = webView(SEARCH, queries.join(" | "), "wyniki: " + rows.length + " · " + provider);
+  if (textArgument(args, "unchanged_since") === etag) return shaped(shape, "= " + etag, { ...data, unchanged: true }, { view });
+  return shaped(shape, searchHead(shape, etag, provider, cached + "/" + outcomes.length) + body, data, { view });
 }
 
 function searchProperties(settings: WebSettings): Record<string, JsonSchemaProperty> {
@@ -349,6 +399,8 @@ function searchProperties(settings: WebSettings): Record<string, JsonSchemaPrope
     fetch_top: { type: "integer", minimum: 0, maximum: settings.SEARCH_FETCH_TOP_MAX, description: "Liczba pierwszych wyników, których treść jest pobierana i wstawiana pod tytułem (akapity najtrafniejsze dla zapytania). Domyślnie 0." },
     cache: { type: "string", enum: ["use", "bypass"], description: "Pamięć podręczna wyników w sesji: use albo bypass (nowe wyszukiwanie). Domyślnie use." },
     unchanged_since: { type: "string", description: "Etag poprzedniego wyniku; zgodny daje wynik bez treści. Domyślnie brak." },
+    cursor: { type: "string", pattern: "^[0-9]+$", description: "Wartość cursor z ostatniego wiersza poprzedniego wyniku; zwraca kolejne wyniki tych samych zapytań (z pamięci podręcznej sesji). Domyślnie brak." },
+    ...SHARED_PROPERTIES,
   };
 }
 
