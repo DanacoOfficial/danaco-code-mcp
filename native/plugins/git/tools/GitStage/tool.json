@@ -1,7 +1,7 @@
 {
   "name": "GitStage",
   "plugin": "git",
-  "short": "",
+  "short": "Pracuje na indeksie i zmianach roboczych: wypisuje fragmenty zmian z identyfikatorami, dodaje do indeksu i zdejmuje z niego ścieżki, fragmenty albo pojedyncze wiersze, odkłada zmiany do schowka i je przywraca oraz odrzuca zmiany robocze w dwóch krokach z punktem kontrolnym. Użyj, aby rozdzielić zmiany, odłożyć je na później albo wycofać wybrany fragment; rewizję tworzy GitCommit.",
   "program": {
     "key": "git",
     "directory": "git"
@@ -58,5 +58,13 @@
       "operator": false
     }
   ],
-  "related": []
+  "related": [
+    "GitStatus",
+    "GitDiff",
+    "GitCommit",
+    "GitCheckpoint",
+    "GitBranch",
+    "GitReview",
+    "Undo"
+  ]
 }
