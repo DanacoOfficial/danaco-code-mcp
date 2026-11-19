@@ -2,6 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { ToolError } from "../core/index.ts";
 import type { ToolContext } from "../core/index.ts";
 
@@ -41,6 +43,8 @@ interface RgRequest {
   sortPath: boolean;
   maxFilesize: string;
   timeoutMs: number;
+  /** Liczba wątków ripgrep; brak albo 0 zostawia wybór programowi. */
+  threads?: number;
 }
 
 interface RgOutcome {
@@ -62,6 +66,34 @@ interface RgEvent {
 }
 
 const ROWS_MAX = 50_000;
+const SMALL_TREE_ENTRIES = 400;
+
+/** Liczy wpisy pod ścieżkami najwyżej do limitu; wynik ponad limit oznacza drzewo duże. */
+function countEntries(paths: readonly string[], limit: number): number {
+  const pending = [...paths];
+  let seen = 0;
+  while (pending.length > 0 && seen <= limit) {
+    const directory = pending.pop() ?? "";
+    try {
+      if (!statSync(directory).isDirectory()) {
+        seen += 1;
+        continue;
+      }
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        seen += 1;
+        if (entry.isDirectory()) pending.push(join(directory, entry.name));
+      }
+    } catch {
+      seen += 1;
+    }
+  }
+  return seen;
+}
+
+/** Jeden wątek dla małego drzewa: uruchomienie puli wątków ripgrep trwa tam dłużej niż samo przeszukanie; 0 zostawia wybór programowi. */
+function searchThreads(paths: readonly string[]): number {
+  return countEntries(paths, SMALL_TREE_ENTRIES) <= SMALL_TREE_ENTRIES ? 1 : 0;
+}
 
 function rgArguments(request: RgRequest): string[] {
   const args = ["rg", "--no-messages", "--no-config", "--color", "never"];
@@ -76,6 +108,7 @@ function rgArguments(request: RgRequest): string[] {
   if (request.maxPerFile > 0) args.push("-m", String(request.maxPerFile));
   if (request.hidden) args.push("--hidden");
   if (request.sortPath) args.push("--sort", "path");
+  else if (request.threads !== undefined && request.threads > 0) args.push("-j", String(request.threads));
   if (request.type !== undefined) args.push("--type", request.type);
   if (request.maxFilesize !== "") args.push("--max-filesize", request.maxFilesize);
   for (const glob of request.globs) args.push("--glob", glob);
@@ -151,7 +184,7 @@ async function runRipgrep(context: ToolContext, request: RgRequest): Promise<RgO
   const plain: FileHits[] = [];
   let counted = 0;
   const outcome = await context.spawn({
-    argv: rgArguments(request),
+    argv: rgArguments({ ...request, threads: request.threads ?? searchThreads(request.paths) }),
     timeoutMs: request.timeoutMs,
     captureChars: 2000,
     onLine: (stream, line) => {
@@ -170,5 +203,5 @@ async function runRipgrep(context: ToolContext, request: RgRequest): Promise<RgO
   return { files: plain, matches: counted, truncated: false, timedOut: outcome.timedOut };
 }
 
-export { rgArguments, runRipgrep, JsonCollector, charColumn };
+export { rgArguments, runRipgrep, searchThreads, JsonCollector, charColumn };
 export type { HitRow, FileHits, RgRequest, RgOutcome };

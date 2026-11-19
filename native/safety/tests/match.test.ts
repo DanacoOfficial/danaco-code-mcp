@@ -5,6 +5,7 @@
 import { expect, test } from "bun:test";
 import { ToolError } from "../../core/index.ts";
 import { checkSyntax, describeProblem, locate, newProblems, replaceTolerant, contextRunner } from "../index.ts";
+import type { CommandRunner } from "../index.ts";
 import { processRunner } from "./helpers.ts";
 
 test("dopasowanie dokładne ma pierwszeństwo", () => {
@@ -79,6 +80,25 @@ test("kontrola składni: programy zewnętrzne i kontrola nawiasów", async () =>
   expect(await checkSyntax("a.py", "def f():\n    return 1\n", processRunner)).toEqual([]);
   expect(await checkSyntax("a.py", "def f(:\n    return 1\n", processRunner)).toMatchObject([{ line: 1, checker: "python3" }]);
   expect(await checkSyntax("a.py", "def f(:\n")).toEqual([]);
+  const seen: string[][] = [];
+  await checkSyntax("a.py", "x = 1\n", (argv, stdin) => (seen.push(argv), processRunner(argv, stdin)));
+  expect(seen[0]?.slice(0, 4)).toEqual(["python3", "-I", "-S", "-c"]);
+});
+
+test("kontrola składni: ta sama treść i to samo uruchomienie startują program raz, kontekst ma jedno uruchomienie", async () => {
+  let started = 0;
+  const counting: CommandRunner = (argv, stdin) => ((started += 1), processRunner(argv, stdin));
+  const [first, second] = await Promise.all([checkSyntax("a.py", "def f(:\n", counting), checkSyntax("b.py", "def f(:\n", counting)]);
+  expect(first).toEqual(second);
+  expect(first).not.toBe(second);
+  expect(started).toBe(1);
+  expect(await checkSyntax("a.py", "def f():\n    pass\n", counting)).toEqual([]);
+  expect(started).toBe(2);
+  await checkSyntax("a.py", "def f(:\n", (argv, stdin) => ((started += 1), processRunner(argv, stdin)));
+  expect(started).toBe(3);
+  const host = { spawn: () => Promise.resolve({ exitCode: 0, stdout: "", stderr: "" }) };
+  expect(contextRunner(host)).toBe(contextRunner(host));
+  expect(contextRunner({ ...host })).not.toBe(contextRunner(host));
   expect(await checkSyntax("a.sh", "if true; then\n  echo a\n", processRunner)).toMatchObject([{ checker: "bash" }]);
   expect(await checkSyntax("a.sh", "echo a\n", processRunner)).toEqual([]);
   expect(await checkSyntax("a.c", 'int main() { char *s = "}"; return 0; }\n')).toEqual([]);

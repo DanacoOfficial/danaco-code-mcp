@@ -4,10 +4,12 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { BenchReport, ScenarioOutcome, SideOutcome, SideStatus } from "./types.ts";
+import type { BenchReport, ScenarioOutcome, SideOutcome, SideStatus, ToolOutcome } from "./types.ts";
 
 const REPORT_NAME = "benchmark";
 const EMPTY = "—";
+const TARGET_SPEEDUP = 2;
+const NO_REMARK = "przyczyna nieopisana w pliku scenariuszy";
 
 function cell(value: number | null | undefined, digits = 2): string {
   return value === null || value === undefined ? EMPTY : value.toFixed(digits);
@@ -40,6 +42,49 @@ function detailRows(outcome: ScenarioOutcome): string[] {
   });
 }
 
+function toolRow(tool: ToolOutcome): string {
+  const name = tool.mcpTool === tool.tool ? tool.tool : tool.tool + " (MCP " + tool.mcpTool + ")";
+  const cells = [name, String(tool.scenarios.length), cell(tool.mcpReturnMs), cell(tool.mcpDeliveryMs), cell(tool.mcpChars, 0), cell(tool.nativeReturnMs), cell(tool.nativeDeliveryMs), cell(tool.nativeChars, 0), cell(tool.deliverySpeedup), cell(tool.charsRatio), String(tool.errors)];
+  return "| " + cells.join(" | ") + " |";
+}
+
+/** Sekcja narzędzi poniżej orientacyjnego dwukrotnego przyspieszenia wraz z przyczyną z pliku scenariuszy. */
+function belowTarget(report: BenchReport): string[] {
+  const slow = report.tools.filter((tool) => tool.deliverySpeedup !== null && tool.deliverySpeedup < TARGET_SPEEDUP);
+  const rows = slow.map((tool) => "| " + [tool.tool, cell(tool.deliverySpeedup), cell(tool.charsRatio), escapeCell(report.remarks[tool.tool] ?? NO_REMARK)].join(" | ") + " |");
+  const head = "Poniżej progu " + String(TARGET_SPEEDUP) + "×: " + String(slow.length) + " z " + String(report.tools.length) + " zmierzonych narzędzi. Próg jest wyznacznikiem orientacyjnym, nie warunkiem odbioru.";
+  return ["## Narzędzia poniżej dwukrotnego przyspieszenia", "", head, "", "| Narzędzie | Przyspieszenie | Oszczędność znaków | Przyczyna |", "|---|---|---|---|", ...rows, ""];
+}
+
+function middle(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  const half = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? (sorted[half] ?? null) : ((sorted[half - 1] ?? 0) + (sorted[half] ?? 0)) / 2;
+}
+
+/** Liczby zbiorcze pomiaru i uwagi z pliku scenariuszy. */
+function summarySection(report: BenchReport): string[] {
+  const speedups = report.tools.flatMap((tool) => (tool.deliverySpeedup === null ? [] : [tool.deliverySpeedup]));
+  const savings = report.tools.flatMap((tool) => (tool.charsRatio === null ? [] : [tool.charsRatio]));
+  const returns = report.tools.flatMap((tool) => (tool.nativeReturnMs === null ? [] : [tool.nativeReturnMs]));
+  const measured = report.scenarios.filter((outcome) => outcome.mcp.samples.length > 0 && outcome.native.samples.length > 0).length;
+  const unmeasured = report.unmeasured.reduce((sum, entry) => sum + entry.tools.length, 0);
+  const lines = [
+    "- narzędzia zmierzone po obu stronach: " + String(report.tools.length) + " (scenariusze: " + String(measured) + " z " + String(report.scenarios.length) + "); niezmierzone z podaną przyczyną: " + String(unmeasured),
+    "- przyspieszenie co najmniej " + String(TARGET_SPEEDUP) + "×: " + String(speedups.filter((value) => value >= TARGET_SPEEDUP).length) + " narzędzi; poniżej: " + String(speedups.filter((value) => value < TARGET_SPEEDUP).length) + "; wolniejsze od MCP: " + String(speedups.filter((value) => value < 1).length),
+    "- mediana przyspieszenia narzędzi: " + cell(middle(speedups)) + "×; mediana oszczędności znaków: " + cell(middle(savings)) + "×; narzędzia z wynikiem dłuższym niż MCP: " + String(savings.filter((value) => value < 1).length),
+    "- mediana czasu do zwrotu sterowania po stronie natywnej: " + cell(middle(returns), 3) + " ms",
+  ];
+  return ["## Podsumowanie", "", ...lines, ...report.notes.map((note) => "- " + note), ""];
+}
+
+function unmeasuredSection(report: BenchReport): string[] {
+  if (report.unmeasured.length === 0) return [];
+  const rows = report.unmeasured.map((entry) => "| " + [String(entry.tools.length), entry.tools.join(", "), escapeCell(entry.reason)].join(" | ") + " |");
+  return ["## Narzędzia niezmierzone", "", "| Liczba | Narzędzia | Przyczyna |", "|---|---|---|", ...rows, ""];
+}
+
 /** Składa raport Markdown: stan stron, tabelę porównania median oraz szczegóły pomiaru każdej strony. */
 function toMarkdown(report: BenchReport): string {
   const lines = [
@@ -54,7 +99,18 @@ function toMarkdown(report: BenchReport): string {
     statusRow("MCP", report.mcp),
     statusRow("natywne", report.native),
     "",
-    "## Porównanie (mediany)",
+    ...summarySection(report),
+    "## Porównanie według narzędzia",
+    "",
+    "Wiersz zestawia scenariusze narzędzia zmierzone po obu stronach: czasy i znaki to średnie median scenariuszy, ilorazy to średnie geometryczne ilorazów scenariuszy. Zwrot to czas do zwrotu sterowania, doręczenie to czas do pojawienia się wyniku w kontekście.",
+    "",
+    "| Narzędzie | Scenariusze | MCP zwrot | MCP doręczenie | MCP znaki | Natywne zwrot | Natywne doręczenie | Natywne znaki | Przyspieszenie | Oszczędność znaków | Błędy |",
+    "|---|---|---|---|---|---|---|---|---|---|---|",
+    ...report.tools.map(toolRow),
+    "",
+    ...belowTarget(report),
+    ...unmeasuredSection(report),
+    "## Porównanie według scenariusza (mediany)",
     "",
     "Czasy w milisekundach, rozmiary w znakach trafiających do kontekstu. Przyspieszenie to iloraz czasu doręczenia MCP do natywnego, oszczędność znaków to iloraz znaków MCP do natywnych; wartość powyżej 1 oznacza przewagę narzędzia natywnego.",
     "",

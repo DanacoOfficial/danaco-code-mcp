@@ -4,11 +4,11 @@
 
 import { createFixture } from "./fixture.ts";
 import { McpSide } from "./mcp-side.ts";
-import { runScenario } from "./measure.ts";
+import { runScenario, summarizeTools } from "./measure.ts";
 import { NativeSide } from "./native-side.ts";
 import { writeReport } from "./report.ts";
 import { loadScenarioFile } from "./scenarios.ts";
-import type { BenchReport, BenchSide, Sample, SideCall } from "./types.ts";
+import type { BenchReport, BenchSide, Measurement, Step } from "./types.ts";
 
 type SideChoice = "both" | "mcp" | "native";
 
@@ -41,7 +41,7 @@ function disabledSide(source: string): BenchSide {
   return {
     status: { available: false, reason: DISABLED, startupMs: null, tools: 0, source },
     has: () => false,
-    measure: (_call: SideCall): Promise<Sample & { text: string }> => Promise.reject(new Error(DISABLED)),
+    measure: (_call: Step): Promise<Measurement> => Promise.reject(new Error(DISABLED)),
     close: () => Promise.resolve(),
   };
 }
@@ -66,6 +66,10 @@ async function runBench(options: BenchOptions): Promise<BenchRun> {
     mcp: mcp.status,
     native: native.status,
     scenarios: [],
+    tools: [],
+    remarks: file.remarks,
+    unmeasured: file.unmeasured,
+    notes: file.notes,
   };
   try {
     for (const scenario of scenarios) report.scenarios.push(await runScenario(scenario, mcp, native, settings));
@@ -74,6 +78,7 @@ async function runBench(options: BenchOptions): Promise<BenchRun> {
     await native.close();
     if (!options.keep) fixture.cleanup();
   }
+  report.tools = summarizeTools(report.scenarios);
   const files = options.outDir === null ? null : writeReport(report, options.outDir);
   return { report, files, fixtureDir: options.keep ? fixture.dir : null };
 }

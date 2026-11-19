@@ -10,6 +10,8 @@ import { join } from "node:path";
 const TEXT_LINES = 400;
 const TREE_DIRECTORIES = 10;
 const TREE_FILES = 20;
+const SIDES = ["mcp", "native"];
+const EDIT_FILES = 24;
 const GIT_IDENTITY = ["-c", "user.name=Danaco Bench", "-c", "user.email=bench@danaco.invalid", "-c", "commit.gpgsign=false"];
 
 /** Dane próbne pomiaru: katalog roboczy, sesje obu stron i wartości symboli zastępczych scenariuszy. */
@@ -56,6 +58,30 @@ function writeRepository(repo: string): string | null {
   return repo;
 }
 
+function notebook(): string {
+  const cells = ["import math", "value = math.sqrt(16)", "print(value)"].map((source, index) => ({ cell_type: "code", id: "cell-" + String(index), metadata: {}, execution_count: null, outputs: [], source: [source] }));
+  return JSON.stringify({ cells, metadata: { kernelspec: { name: "python3", display_name: "Python 3", language: "python" } }, nbformat: 4, nbformat_minor: 5 }, null, 1) + "\n";
+}
+
+/** Pliki zmieniane w scenariuszach zapisu: osobny plik kodu i notatnik na każdą stronę i każdy numer pomiaru. */
+function writeEditable(dir: string): void {
+  const code = "export function benchTarget(input: number): number {\n  const factor = 2;\n  return input * factor;\n}\n\nexport function benchOther(): string {\n  return \"other\";\n}\n";
+  for (const side of SIDES) {
+    mkdirSync(join(dir, side), { recursive: true });
+    for (let index = 0; index < EDIT_FILES; index += 1) {
+      for (const series of ["f", "g"]) writeFileSync(join(dir, side, series + "-" + String(index) + ".ts"), code);
+      writeFileSync(join(dir, side, "nb-" + String(index) + ".ipynb"), notebook());
+    }
+  }
+}
+
+function writePython(dir: string): string {
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, "sample.py");
+  writeFileSync(path, "def bench_add(left: int, right: int) -> int:\n    return left + right\n\n\nclass BenchBox:\n    def total(self) -> int:\n        return bench_add(1, 2)\n");
+  return path;
+}
+
 function createFixture(root: string, base = process.env["TMPDIR"] ?? tmpdir()): Fixture {
   const dir = mkdtempSync(join(base, "danaco-bench-"));
   const mcpSession = join(dir, "mcp-session");
@@ -64,9 +90,11 @@ function createFixture(root: string, base = process.env["TMPDIR"] ?? tmpdir()): 
   mkdirSync(nativeSession);
   const text = writeText(join(dir, "data", "text"));
   writeTree(join(dir, "data", "tree"));
-  const values = { root, fixture: join(dir, "data"), text, tree: join(dir, "data", "tree"), repo: writeRepository(join(dir, "data", "repo")) };
+  writeEditable(join(dir, "data", "edit"));
+  for (const side of SIDES) writeRepository(join(dir, "data", "repo-" + side));
+  const values = { root, fixture: join(dir, "data"), text, tree: join(dir, "data", "tree"), repo: writeRepository(join(dir, "data", "repo")), py: writePython(join(dir, "data", "python")), notebook: join(dir, "data", "edit", "mcp", "nb-" + String(EDIT_FILES - 1) + ".ipynb") };
   return { dir, mcpSession, nativeSession, values, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
-export { createFixture, TEXT_LINES, TREE_DIRECTORIES, TREE_FILES };
+export { createFixture, TEXT_LINES, TREE_DIRECTORIES, TREE_FILES, EDIT_FILES };
 export type { Fixture };

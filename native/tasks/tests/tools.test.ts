@@ -122,6 +122,7 @@ test("TaskUpdate zmienia status i zgłasza odblokowane zadania", async () => {
   expect(await call("TaskUpdate", { taskId: 1, status: "in_progress", activeForm: "Robię A" })).toBe("#1 pending→in_progress activeForm");
   expect(await call("TaskUpdate", { taskId: 1, status: "completed", done_summary: "gotowe" })).toBe("#1 in_progress→completed done_summary; odblokowane: #2 #3");
   expect(await call("TaskUpdate", { taskId: 1, status: "completed" })).toBe("#1 bez zmian");
+  expect(await call("TaskUpdate", { taskId: 1, comment: "sam komentarz" })).toBe("#1 komentarz");
   expect(await call("TaskUpdate", { taskId: 1, status: "pending" })).toBe("#1 completed→pending");
   expect(await call("TaskUpdate", { taskId: 9, priority: "low" })).toStartWith("ERR not_found: Brak zadań: #9.");
   expect(await call("TaskUpdate", { priority: "low" })).toStartWith("ERR invalid_argument: Podaj taskId albo ids");

@@ -102,6 +102,8 @@ Pierwszy wiersz: `<wspólny katalog> · <trafienia> w <pliki> [· wzorzec: liczb
 
 Kody błędów: `invalid_pattern` (z komunikatem ripgrep), `protected_path`, `invalid_argument`.
 
+Liczba wątków ripgrep: drzewo do 400 wpisów (licznik przerywany po przekroczeniu progu) jest przeszukiwane jednym wątkiem (`-j 1`), bo uruchomienie puli wątków trwa tam dłużej niż samo przeszukanie; przy większym drzewie liczbę wątków wybiera ripgrep.
+
 ## 5. `Stat`
 
 Jedna ścieżka: jeden wiersz `ścieżka<TAB>wartości`. Wiele ścieżek: pierwszy wiersz `<wspólny katalog> · N ścieżek, <suma rozmiarów>[, brak: N][, chronione: N] · <nazwy kolumn>`, potem wiersze ze ścieżkami względnymi.
