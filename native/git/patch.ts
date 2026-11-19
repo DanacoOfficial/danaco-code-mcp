@@ -40,6 +40,8 @@ interface RenderOptions {
   hidden?: number;
   moved?: boolean;
   quiet?: boolean;
+  /** Jednostka liczników wiersza sumy z odstępem na końcu (np. `słowa `); bez niej liczone są wiersze. */
+  unit?: string;
 }
 
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
@@ -146,6 +148,68 @@ function buildPatch(file: PatchFile, hunks: readonly Hunk[]): string {
   return [...file.header, ...hunks.flatMap((hunk) => [hunk.header, ...hunk.lines])].join("\n") + "\n";
 }
 
+function countSign(lines: readonly string[], sign: string): number {
+  return lines.filter((line) => line.startsWith(sign)).length;
+}
+
+interface Row {
+  line: string;
+  /** Pozycja wiersza w treści fragmentu, od 1. */
+  position: number;
+  /** Wiersz „\ No newline at end of file” należący do tego wiersza albo pusty napis. */
+  trailer: string;
+}
+
+/** Wiersze fragmentu z blokami zmian ułożonymi parami: usunięty, dodany, usunięty, dodany; dzięki temu wiersz zostawiony jako kontekst nie zmienia kolejności treści. */
+function pairedRows(lines: readonly string[]): Row[] {
+  const ordered: Row[] = [];
+  let removed: Row[] = [];
+  let added: Row[] = [];
+  let last: Row | undefined;
+  const flush = (): void => {
+    for (let index = 0; index < Math.max(removed.length, added.length); index += 1) ordered.push(...[removed[index], added[index]].filter((row) => row !== undefined));
+    removed = [];
+    added = [];
+  };
+  lines.forEach((line, index) => {
+    const sign = signOf(line);
+    if (sign === "\\") {
+      if (last !== undefined) last.trailer = line;
+      return;
+    }
+    last = { line, position: index + 1, trailer: "" };
+    if (sign === "-") removed.push(last);
+    else if (sign === "+") added.push(last);
+    else {
+      flush();
+      ordered.push(last);
+    }
+  });
+  flush();
+  return ordered;
+}
+
+/**
+ * Fragment zawężony do wybranych wierszy zmian (pozycje od 1 w treści fragmentu). Wiersz zmiany spoza wyboru znika albo staje się kontekstem,
+ * zależnie od wersji pliku, na którą łatka będzie nakładana: przy `reverse` jest nią nowa wersja (zdjęcie z indeksu, odrzucenie zmian).
+ */
+function partialHunk(hunk: Hunk, rows: ReadonlySet<number>, reverse: boolean): Hunk {
+  const absent = reverse ? "-" : "+";
+  const lines: string[] = [];
+  for (const row of pairedRows(hunk.lines)) {
+    const sign = signOf(row.line);
+    const chosen = sign === " " || rows.has(row.position);
+    if (!chosen && sign === absent) continue;
+    lines.push(chosen ? row.line : " " + row.line.slice(1));
+    if (row.trailer !== "") lines.push(row.trailer);
+  }
+  const added = countSign(lines, "+");
+  const removed = countSign(lines, "-");
+  const context = countSign(lines, " ");
+  const header = "@@ -" + String(hunk.oldStart) + "," + String(context + removed) + " +" + String(hunk.newStart) + "," + String(context + added) + " @@";
+  return { header, oldStart: hunk.oldStart, oldCount: context + removed, newStart: hunk.newStart, newCount: context + added, lines, added, removed };
+}
+
 interface Run {
   hunk: Hunk;
   file: PatchFile;
@@ -156,22 +220,38 @@ interface Run {
   key: string;
 }
 
+function signOf(line: string | undefined): string {
+  return (line ?? "")[0] ?? " ";
+}
+
+/** Koniec ciągu wierszy o tym samym znaku zaczynającego się na pozycji `index`. */
+function runEnd(lines: readonly string[], index: number): number {
+  const sign = signOf(lines[index]);
+  let end = index;
+  while (end < lines.length && signOf(lines[end]) === sign) end += 1;
+  return end;
+}
+
+/** Klucz porównania bloku: treść wierszy bez znaku i białych znaków brzegowych; pusty dla bloku samych białych znaków. */
+function runKey(lines: readonly string[]): string {
+  const key = lines.map((line) => line.slice(1).trim()).join("\n");
+  return key.replace(/\s/g, "").length > 0 ? key : "";
+}
+
 function hunkRuns(file: PatchFile, hunk: Hunk): Run[] {
   const runs: Run[] = [];
   let oldLine = hunk.oldStart;
   let newLine = hunk.newStart;
-  let index = 0;
-  while (index < hunk.lines.length) {
-    const sign = (hunk.lines[index] ?? "")[0] ?? " ";
-    let end = index;
-    while (end < hunk.lines.length && (hunk.lines[end] ?? "")[0] === sign) end += 1;
+  for (let index = 0; index < hunk.lines.length; ) {
+    const sign = signOf(hunk.lines[index]);
+    const end = runEnd(hunk.lines, index);
     const length = end - index;
-    if ((sign === "+" || sign === "-") && length >= MOVED_MIN_LINES) {
-      const key = hunk.lines.slice(index, end).map((line) => line.slice(1).trim()).join("\n");
-      if (key.replace(/\s/g, "").length > 0) runs.push({ hunk, file, start: index, length, sign, line: sign === "+" ? newLine : oldLine, key });
-    }
-    if (sign !== "+") oldLine += sign === "\\" ? 0 : length;
-    if (sign !== "-") newLine += sign === "\\" ? 0 : length;
+    const changed = sign === "+" || sign === "-";
+    const key = changed && length >= MOVED_MIN_LINES ? runKey(hunk.lines.slice(index, end)) : "";
+    if (key !== "") runs.push({ hunk, file, start: index, length, sign, line: sign === "+" ? newLine : oldLine, key });
+    const step = sign === "\\" ? 0 : length;
+    if (sign !== "+") oldLine += step;
+    if (sign !== "-") newLine += step;
     index = end;
   }
   return runs;
@@ -207,9 +287,9 @@ function totals(files: readonly PatchFile[]): { added: number; removed: number }
   return files.reduce((sum, file) => ({ added: sum.added + file.added, removed: sum.removed + file.removed }), { added: 0, removed: 0 });
 }
 
-function summaryLine(files: readonly PatchFile[], hidden: number, moved: number): string {
+function summaryLine(files: readonly PatchFile[], hidden: number, moved: number, unit = ""): string {
   const sum = totals(files);
-  return "pliki " + String(files.length) + " | " + signed(sum.added, sum.removed) + (moved > 0 ? " | przeniesione bloki " + String(moved) : "") + (hidden > 0 ? " | ukryte polityką " + String(hidden) : "");
+  return "pliki " + String(files.length) + " | " + unit + signed(sum.added, sum.removed) + (moved > 0 ? " | przeniesione bloki " + String(moved) : "") + (hidden > 0 ? " | ukryte polityką " + String(hidden) : "");
 }
 
 /** Zwięzła postać różnicy: wiersz sumy, zestawienie plików, potem fragmenty bez nagłówków git; pliki generowane, blokad i binarne w jednym wierszu. */
@@ -217,7 +297,7 @@ function renderFiles(files: PatchFile[], options: RenderOptions = {}): string {
   const hidden = options.hidden ?? 0;
   if (files.length === 0) return hidden > 0 ? "brak zmian | ukryte polityką " + String(hidden) : "brak zmian";
   const moved = options.moved === true ? markMoved(files) : 0;
-  const lines = [summaryLine(files, hidden, moved)];
+  const lines = [summaryLine(files, hidden, moved, options.unit)];
   if (options.quiet === true) return lines.join("\n");
   const single = files.length === 1;
   if (!single || options.statOnly === true) lines.push(...files.map(fileLabel));
@@ -257,5 +337,5 @@ function fileData(file: PatchFile): Record<string, unknown> {
   return { path: file.path, from: file.from, status: file.status, binary: file.binary, added: file.added, removed: file.removed, hunks: file.hunks.length };
 }
 
-export { splitPatch, addedLines, noiseKind, fileLabel, hunkHash, hunkId, buildPatch, markMoved, hunksInRange, totals, renderFiles, parseNumstat, fileData };
+export { splitPatch, partialHunk, addedLines, noiseKind, fileLabel, hunkHash, hunkId, buildPatch, markMoved, hunksInRange, totals, renderFiles, parseNumstat, fileData };
 export type { Hunk, PatchFile, FileStatus, AddedLine, RenderOptions };
