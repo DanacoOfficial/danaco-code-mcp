@@ -11,7 +11,7 @@ import type { Raw } from "./input.ts";
 import { AREA, hashed } from "./model.ts";
 import { applyCreate } from "./mutations.ts";
 import type { CreateSpec, CreatedItem } from "./mutations.ts";
-import { finish, limitsOf, openStore } from "./runtime.ts";
+import { finish, limitsOf, openStore, withEvent } from "./runtime.ts";
 
 const TEMPLATES_DIRECTORY = "templates";
 const TEMPLATE_PATTERN = "^[a-z][a-z0-9_-]{0,30}$";
@@ -58,7 +58,6 @@ function rawSpecs(context: ToolContext, input: Raw): Raw[] {
 }
 
 function saveTemplate(context: ToolContext, input: Raw): string {
-  if (input["tasks"] === undefined) throw new ToolError("invalid_argument", "Parametr save_template wymaga wsadu tasks.");
   const name = String(input["save_template"]);
   context.session.write(AREA + "/" + TEMPLATES_DIRECTORY + "/" + name + ".json", JSON.stringify(input["tasks"]));
   return "szablon " + name + " zapisany";
@@ -82,11 +81,20 @@ function confirmation(items: readonly CreatedItem[]): string {
   return parts.join("; ");
 }
 
+/** Kontrole wykonywane przed zapisem, aby błąd wejścia nie zostawił utworzonych zadań. */
+function checkBeforeWrite(input: Raw, specs: readonly CreateSpec[], requireEvidence: boolean): void {
+  if (input["save_template"] !== undefined && input["tasks"] === undefined) throw new ToolError("invalid_argument", "Parametr save_template wymaga wsadu tasks.");
+  const closed = specs.find((spec) => spec.status === "completed" && typeof spec.done_when === "object");
+  if (requireEvidence && closed !== undefined)
+    throw new ToolError("evidence_missing", "Zadanie „" + closed.subject + "” ze sprawdzalnym done_when nie może powstać jako completed.", "Utwórz zadanie otwarte, zapisz dowód (EvidenceRecord) i zamknij je przez TaskUpdate.");
+}
+
 async function run(input: Raw, context: ToolContext): Promise<ToolResult> {
   const raws = rawSpecs(context, input);
   if (raws.length === 0) throw new ToolError("invalid_argument", "Wsad tasks jest pusty.");
   const specs: CreateSpec[] = raws.map(normalizeCreate);
   const store = openStore(context);
+  checkBeforeWrite(input, specs, store.settings.requireEvidence);
   const dedupe = typeof input["dedupe"] === "boolean" ? input["dedupe"] : store.settings.dedupe;
   const outcome = store.mutate((state, now) => applyCreate(state, specs, dedupe, limitsOf(store), now));
   const lines = [confirmation(outcome.value)];
@@ -95,7 +103,8 @@ async function run(input: Raw, context: ToolContext): Promise<ToolResult> {
   if (input["save_template"] !== undefined) lines.push(saveTemplate(context, input));
   context.audit({ event: "task_create", ids: outcome.value.map((item) => item.id) });
   const data = { ids: outcome.value.map((item) => item.id), created: outcome.value, rev: outcome.state.rev };
-  return finish(input["format"], input["verbosity"] === "quiet" ? lines.slice(0, 1) : lines, data, outcome.warnings);
+  const result = finish(input["format"], input["verbosity"] === "quiet" ? lines.slice(0, 1) : lines, data, outcome.warnings);
+  return outcome.changed ? withEvent(result, store, "create", data.ids, outcome.state.rev) : result;
 }
 
 const { subject, ...itemFields } = CREATE_FIELDS;

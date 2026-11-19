@@ -124,7 +124,7 @@ test("plan traci ważność po zmianie zadań, a plan_id wyklucza parametry wybo
   target.tasks.add("1");
   target.tasks.add("2");
   await call(target, {});
-  target.tasks.update("2", { status: "cancelled" });
+  target.tasks.update({ taskId: "2", status: "cancelled" });
   const stale = await call(target, { action: "run", plan_id: "dispatch-1" });
   expect(stale.text).toStartWith("ERR stale_plan: Plan dispatch-1 stracił ważność: zbiór gotowych zadań, zakres albo budżet uległy zmianie (teraz: #1).");
   expect(target.agents.requests).toHaveLength(0);
@@ -279,6 +279,96 @@ test("przekazanie przerwane jest oznaczone i daje się zatrzymać", async () => 
   expect(event.text).toBe("dispatch-1 stopped: zwolniono zadania #1, #1");
   expect(target.agents.stops).toEqual([{ number: 4, reason: "zatrzymanie przekazania zadań" }]);
   expect(target.tasks.get("1")).toMatchObject({ status: "pending", owner: "" });
+});
+
+test("polecenia status, list i stop są sterujące, a run należy do puli agentów", async () => {
+  const target = bench({ DANACO_TOOLS_CORE_WORK_POOL_LIMIT_AGENT: "1" });
+  target.tasks.add("1");
+  target.tasks.add("2", { blocked_by: ["1"] });
+  target.agents.reply = () => null;
+  const first = target.harness.executor.submit("TaskDispatch", { action: "run" });
+  await target.agents.started(1);
+  await settle();
+  const second = target.harness.executor.submit("TaskDispatch", { action: "run" });
+  expect([first.state, second.state]).toEqual(["running", "queued"]);
+  expect(target.harness.executor.work(String(first.id))).toMatchObject({ pool: "agent", control: false });
+  const listed = target.harness.executor.submit("TaskDispatch", { action: "list" });
+  expect(listed.state).toBe("running");
+  expect(target.harness.executor.work(String(listed.id))).toMatchObject({ control: true });
+  expect((await target.harness.channel.result(listed.id)).text).toBe("dispatch-1 running: 1 przekazane (1 running), 0 odroczone");
+  expect((await call(target, { action: "status", dispatch_id: "dispatch-1" })).text).toStartWith("dispatch-1 running");
+  target.agents.reply = () => ({ result: "WYNIK: WYKONANE" });
+  const stopping = target.harness.executor.submit("TaskDispatch", { action: "stop", dispatch_id: "dispatch-1" });
+  expect(target.harness.executor.work(String(stopping.id))).toMatchObject({ control: true });
+  expect((await target.harness.channel.result(first.id)).text).toStartWith("dispatch-1 stopped");
+  expect((await target.harness.channel.result(second.id)).text).toStartWith("dispatch-2 ");
+});
+
+test("polecenie resume rozlicza agentów przerwanego przekazania i prowadzi dalsze fale", async () => {
+  const target = bench();
+  target.tasks.add("1");
+  target.tasks.add("2", { blocked_by: ["1"] });
+  target.agents.reply = (request) => (request.tasks?.[0] === "1" ? null : { result: "WYNIK: WYKONANE", cost_usd: 0.1 });
+  const first = target.harness.executor.submit("TaskDispatch", { action: "run", on_done: "complete", waves: 2 });
+  await target.agents.started(1);
+  await settle();
+  expect((await call(target, { action: "resume", dispatch_id: "dispatch-1" })).text).toStartWith("ERR invalid_state: Przekazanie dispatch-1 nie jest przerwane (running).");
+  const saved = readFileSync(stateFile(target, "dispatch-1"), "utf8");
+  target.harness.executor.stop(String(first.id), "test");
+  await target.harness.channel.result(first.id);
+  target.agents.add(1);
+  target.tasks.update({ taskId: "1", status: "in_progress", owner: "1" });
+  const foreign = { ...(JSON.parse(saved) as DispatchRecord), pid: process.ppid };
+  writeFileSync(stateFile(target, "dispatch-1"), JSON.stringify(foreign));
+  expect((await call(target, { action: "status", dispatch_id: "dispatch-1" })).text).toStartWith("dispatch-1 running");
+  expect((await call(target, { action: "resume", dispatch_id: "dispatch-1" })).text).toStartWith("ERR invalid_state");
+  writeFileSync(stateFile(target, "dispatch-1"), saved);
+  expect((await call(target, { action: "list" })).text).toStartWith("dispatch-1 interrupted");
+  const resumed = target.harness.executor.submit("TaskDispatch", { action: "resume", dispatch_id: "dispatch-1" });
+  await settle();
+  target.agents.finish(1, { result: "WYNIK: WYKONANE", cost_usd: 0.2 });
+  const event = await target.harness.channel.result(resumed.id);
+  expect(event.text.split("\n")).toEqual(["dispatch-1 done: 2 przekazane (2 completed), 0 odroczone, 0.30 USD, 2 fale", "#1 → #1 completed 0.20 USD — WYNIK: WYKONANE", "#2 → #2 completed 0.10 USD — WYNIK: WYKONANE"]);
+  expect(readState(target, "dispatch-1")).toMatchObject({ state: "done", work: String(resumed.id) });
+  expect(["1", "2"].map((id) => target.tasks.get(id)?.status)).toEqual(["completed", "completed"]);
+  expect((await call(target, { action: "resume", dispatch_id: "dispatch-1" })).text).toStartWith("ERR invalid_state: Przekazanie dispatch-1 nie jest przerwane (done).");
+});
+
+test("błąd listy zadań nie przerywa przekazania, a odrzucone zamknięcie zostawia zadanie do przeglądu", async () => {
+  const target = bench();
+  target.tasks.add("1");
+  target.tasks.add("2");
+  target.tasks.add("3");
+  target.tasks.refuse = (change) => {
+    if (change.taskId === "1" && change.status === "completed") return "Zamknięcie zadania #1 wymaga aktualnego dowodu.";
+    return change.taskId === "2" && change.status === "in_progress" ? "magazyn zajęty" : null;
+  };
+  target.agents.reply = (request) => (request.tasks?.[0] === "3" ? { result: "WYNIK: NIEWYKONANE" } : { result: "WYNIK: WYKONANE" });
+  const event = await call(target, { action: "run", on_done: "complete" });
+  expect(event.text.split("\n")).toEqual([
+    "dispatch-1 failed: 3 przekazane (1 review, 1 completed, 1 blocked), 0 odroczone",
+    "#1 → #1 review — zamknięcie odrzucone: ERR internal: Zamknięcie zadania #1 wymaga aktualnego dowodu.; WYNIK: WYKONANE",
+    "#2 → #2 completed — WYNIK: WYKONANE",
+    "#3 → #3 blocked — agent zgłosił NIEWYKONANE; WYNIK: NIEWYKONANE",
+  ]);
+  expect(target.tasks.get("1")?.status).toBe("in_progress");
+  expect(target.tasks.changes.filter((entry) => entry.id === "1").at(-1)?.change.note).toStartWith("dispatch-1: review — zamknięcie odrzucone");
+});
+
+test("równoległe wykonania dostają różne identyfikatory, a plan wykonuje się raz", async () => {
+  const gates: Array<() => void> = [];
+  const permission = (): Promise<{ behavior: "allow" }> => new Promise((resolve) => gates.push(() => resolve({ behavior: "allow" })));
+  const target = bench({}, { overrides: { permission } });
+  target.tasks.add("1");
+  target.tasks.add("2");
+  await call(target, { tasks: ["1"] });
+  const runs = [{ action: "run", plan_id: "dispatch-1" }, { action: "run", plan_id: "dispatch-1" }, { action: "run", tasks: ["2"] }].map((input) => target.harness.executor.submit("TaskDispatch", input));
+  await settle();
+  expect(gates).toHaveLength(3);
+  for (const open of gates) open();
+  const texts = await Promise.all(runs.map(async (receipt) => (await target.harness.channel.result(receipt.id)).text.split("\n")[0]));
+  expect(texts).toEqual(["dispatch-1 done: 1 przekazane (1 review), 0 odroczone, 0.10 USD", "ERR stale_plan: Plan dispatch-1 został już wykonany przez inne wywołanie. Polecenie plan tworzy nowy plan.", "dispatch-2 done: 1 przekazane (1 review), 0 odroczone, 0.10 USD"]);
+  expect(target.agents.requests).toHaveLength(2);
 });
 
 test("odmowa uprawnień i brak usług", async () => {
