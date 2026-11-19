@@ -5,6 +5,7 @@
 import { AUDIT_FILE, ToolError, defineCommandTool, isoStamp, verifyAudit } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
 import { AREA, FORMAT_PROPERTY, SINCE_PROPERTY, UNTIL_PROPERTY, isRecord, numberOf, parseMoment, readSessionFile, render, settingNumber, textOf } from "./common.ts";
+import { sessionRef } from "../common.ts";
 import { BREAK_LABEL, anchorProblem, extractDenials, findAnomalies, inspectChain } from "./chain.ts";
 import type { Anchor, Anomaly, AuditEntry, ChainReport, Denial } from "./chain.ts";
 
@@ -13,9 +14,10 @@ const CHAIN_FIELDS = new Set(["seq", "ts", "session", "prev", "hash", "event", "
 const SEVERITY_LABEL: Record<Anomaly["severity"], string> = { high: "wysoka", medium: "średnia", low: "niska" };
 const SEVERITY_RANK: Record<Anomaly["severity"], number> = { high: 0, medium: 1, low: 2 };
 const DETAIL_CHARS = 90;
+const EXTRACT_ROWS = 12;
 const SHOWN_BREAKS = 5;
 
-const LIMIT_PROPERTY: JsonSchemaProperty = { type: "integer", minimum: 1, maximum: 500, description: "Największa liczba wierszy wyniku. Domyślnie 20." };
+const LIMIT_PROPERTY: JsonSchemaProperty = { type: "integer", minimum: 1, maximum: 500, description: "Największa liczba wierszy wyniku. Domyślnie 20, dla extract 12." };
 
 const SHARED: Record<string, JsonSchemaProperty> = {
   since: SINCE_PROPERTY,
@@ -100,28 +102,43 @@ function verifyLines(view: AuditView): string[] {
   return [head, ...shown, anchorLine(view), totals];
 }
 
+/** Porównuje dziennik ze skrótem przechowanym poza sesją; zwraca wiersz wyniku i opis niezgodności albo `null`. */
+function externalAnchor(view: AuditView, input: Record<string, unknown>): { line: string; issue: string | null } {
+  const expected = textOf(input["anchor_hash"]).toLowerCase();
+  if (expected === "") return { line: "", issue: null };
+  const position = view.chain.entries.findIndex((entry) => entry.hash.startsWith(expected));
+  if (position >= 0) return { line: "skrót zewnętrzny: zgodny (wpis " + (position + 1) + " z " + view.chain.entries.length + ")", issue: null };
+  const issue = "brak wpisu o skrócie " + expected + " (dziennik przepisany albo skrócony)";
+  return { line: "skrót zewnętrzny: NIEZGODNY — " + issue, issue };
+}
+
 async function verify(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const view = openAudit(input, context);
-  if (!view.ok) context.audit({ event: "audit_alarm", breaks: view.chain.breaks.length, anchor: view.anchorIssue !== null });
-  const data = { ok: view.ok, records: view.chain.entries.length, breaks: view.chain.breaks, anchor: view.anchor, anchorIssue: view.anchorIssue, anomalies: view.anomalies.length };
-  return render(input, verifyLines(view), data);
+  const external = externalAnchor(view, input);
+  if (external.issue !== null) view.ok = false;
+  if (!view.ok) context.audit({ event: "audit_alarm", breaks: view.chain.breaks.length, anchor: view.anchorIssue !== null || external.issue !== null });
+  const data = { ok: view.ok, records: view.chain.entries.length, breaks: view.chain.breaks, anchor: view.anchor, anchorIssue: view.anchorIssue ?? external.issue, anomalies: view.anomalies.length };
+  const lines = verifyLines(view);
+  return render(input, [...lines.slice(0, -1), external.line, ...lines.slice(-1)], data);
 }
 
 function detailOf(entry: AuditEntry): string {
   const parts = Object.entries(entry.record)
-    .filter(([key]) => !CHAIN_FIELDS.has(key))
+    .filter(([key, value]) => !CHAIN_FIELDS.has(key) && value !== null && !(key === "omitted" && value === 0))
     .map(([key, value]) => key + "=" + (typeof value === "string" ? value : JSON.stringify(value)));
   const text = parts.join(" ");
   return text.length > DETAIL_CHARS ? text.slice(0, DETAIL_CHARS - 1) + "…" : text;
 }
 
-function entryLine(entry: AuditEntry): string {
+/** Wiersz wyciągu; wpis z dnia `today` (RRRR-MM-DD) ma samą godzinę, starszy pełny znacznik czasu. */
+function entryLine(entry: AuditEntry, today: string): string {
   if (entry.seq === 0) return "wiersz " + entry.line + " nieczytelny";
-  return [entry.seq, entry.ts, entry.event, entry.tool, entry.work, detailOf(entry)].filter((part) => part !== "").join(" ");
+  const time = entry.ts.startsWith(today) && entry.ts.length >= 19 ? entry.ts.slice(11, 19) : entry.ts;
+  return [entry.seq, time, entry.event, entry.tool, entry.work, detailOf(entry)].filter((part) => part !== "").join(" ");
 }
 
-function limited<T>(rows: readonly T[], input: Record<string, unknown>): T[] {
-  return rows.slice(0, numberOf(input["limit"], 20));
+function limited<T>(rows: readonly T[], input: Record<string, unknown>, fallback = 20): T[] {
+  return rows.slice(0, numberOf(input["limit"], fallback));
 }
 
 function restLine(total: number, shown: number): string {
@@ -131,8 +148,9 @@ function restLine(total: number, shown: number): string {
 async function extract(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const view = openAudit(input, context);
   const ordered = input["order"] === "oldest" ? view.selected : [...view.selected].reverse();
-  const shown = limited(ordered, input);
-  const lines = [view.ok ? "" : "ALARM dziennik nie przeszedł kontroli integralności (polecenie verify)", ...shown.map(entryLine), restLine(ordered.length, shown.length)];
+  const shown = limited(ordered, input, EXTRACT_ROWS);
+  const today = isoStamp(context.clock.now()).slice(0, 10);
+  const lines = [view.ok ? "" : "ALARM dziennik nie przeszedł kontroli integralności (polecenie verify)", ...shown.map((entry) => entryLine(entry, today)), restLine(ordered.length, shown.length)];
   if (ordered.length === 0) lines.push("brak wpisów spełniających filtr");
   return render(input, lines, { ok: view.ok, total: ordered.length, entries: shown.map((entry) => entry.record) });
 }
@@ -218,7 +236,7 @@ async function anchor(input: Record<string, unknown>, context: ToolContext): Pro
   const record: Anchor = { records: view.chain.entries.length, seq: last.seq, hash: last.hash, at: isoStamp(context.clock.now()) };
   const path = context.session.write(AREA + "/" + ANCHOR_FILE, JSON.stringify(record) + "\n");
   context.audit({ event: "audit_anchor", records: record.records, head: record.hash.slice(0, 16) });
-  return render(input, ["kotwica zapisana: " + record.records + " wpisów, seq " + record.seq + ", skrót " + record.hash.slice(0, 16), path], { anchor: record, path });
+  return render(input, ["kotwica zapisana: " + record.records + " wpisów, seq " + record.seq + ", skrót " + record.hash.slice(0, 16), sessionRef(context.session.dir, path)], { anchor: record, path });
 }
 
 async function exportEntries(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
@@ -226,7 +244,7 @@ async function exportEntries(input: Record<string, unknown>, context: ToolContex
   const body = view.selected.map((entry) => JSON.stringify(entry.record)).join("\n") + "\n";
   const path = context.session.write(AREA + "/audit-" + context.call.id + ".jsonl", body);
   context.audit({ event: "audit_export", records: view.selected.length });
-  return render(input, [path, "wpisów " + view.selected.length + (view.ok ? "" : " | ALARM dziennik nie przeszedł kontroli integralności")], { path, records: view.selected.length, ok: view.ok });
+  return render(input, [sessionRef(context.session.dir, path), "wpisów " + view.selected.length + (view.ok ? "" : " | ALARM dziennik nie przeszedł kontroli integralności")], { path, records: view.selected.length, ok: view.ok });
 }
 
 const sessionAudit = defineCommandTool({
@@ -240,7 +258,13 @@ const sessionAudit = defineCommandTool({
   defaultCommand: "verify",
   shared: SHARED,
   commands: {
-    verify: { description: "kontrola łańcucha skrótów i kotwicy z liczbą odmów i anomalii", run: verify },
+    verify: {
+      description: "kontrola łańcucha skrótów i kotwicy z liczbą odmów i anomalii",
+      properties: {
+        anchor_hash: { type: "string", pattern: "^[0-9a-fA-F]{16,64}$", description: "Dla verify: skrót końca dziennika przechowany poza sesją (z wyniku polecenia anchor), co najmniej 16 znaków; brak wpisu o tym skrócie daje ALARM. Domyślnie brak." },
+      },
+      run: verify,
+    },
     extract: {
       description: "wyciąg wpisów według filtru",
       properties: {

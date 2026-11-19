@@ -9,7 +9,7 @@ import type { CallMetric } from "../core/index.ts";
 import { clip, clockTime, readJsonLines, shortDuration } from "./common.ts";
 import type { SessionSettings } from "./settings.ts";
 
-/** Stany zdarzeń dziennika; `unchanged`, `limit` i `exited` są wartościami zgodności z MCP. */
+/** Stany zdarzeń dziennika; `limit` (wynik ucięty), `exited` (kod wyjścia różny od zera) i `unchanged` są wartościami zgodności z MCP. */
 const ACTIVITY_STATUSES = ["ok", "error", "denied", "rejected", "running", "stopped", "lost", "limit", "exited", "unchanged"] as const;
 type ActivityStatus = "ok" | "error" | "denied" | "rejected" | "running" | "stopped" | "lost";
 
@@ -29,6 +29,8 @@ interface ActivityEvent {
   chars: number;
   omitted: number;
   detail: string;
+  /** Kod wyjścia z rejestru rdzenia: liczba, `null` (zadanie bez kodu wyjścia) albo brak pola (rejestr nie zna zadania). */
+  exit?: number | null;
 }
 
 interface ActivityCounters {
@@ -41,6 +43,7 @@ interface ActivityCounters {
   lost: number;
   running: number;
   cut: number;
+  exited: number;
 }
 
 const FINISH_STATUS: Record<string, ActivityStatus> = { done: "ok", error: "error", stopped: "stopped", lost: "lost" };
@@ -80,12 +83,17 @@ function eventOf(row: Record<string, unknown>): ActivityEvent | null {
   return null;
 }
 
+/** Wiersz zgody strażnicy ścieżek nie jest zdarzeniem aktywności; pominięcie przed rozbiorem skraca odczyt długiego dziennika. */
+function isAllowedPath(line: string): boolean {
+  return line.includes('"event":"path"') && line.includes('"decision":"allow"');
+}
+
 /** Czyta zdarzenia jednej sesji z dziennika audytu rdzenia: zakończenie zastępuje przyjęcie tego samego zadania. */
 function readActivity(nativeDir: string): ActivityEvent[] {
   const accepted = new Map<string, ActivityEvent>();
   const closed = new Set<string>();
   const events: ActivityEvent[] = [];
-  for (const row of readJsonLines(join(nativeDir, AUDIT_FILE))) {
+  for (const row of readJsonLines(join(nativeDir, AUDIT_FILE), isAllowedPath)) {
     const event = eventOf(row);
     if (event === null) continue;
     const work = event.work ?? "";
@@ -128,8 +136,10 @@ function scopeStart(scope: Scope, sinceMs: number | null, nowMs: number): number
   return scope === "today" ? Math.max(sinceMs ?? 0, midnight) : (sinceMs ?? 0);
 }
 
+/** Porządek zdarzeń według znacznika ISO 8601 (porównanie znakowe bez reguł językowych), potem numeru wiersza. */
 function compareEvents(left: ActivityEvent, right: ActivityEvent): number {
-  return left.ts.localeCompare(right.ts) || left.seq - right.seq;
+  if (left.ts !== right.ts) return left.ts < right.ts ? -1 : 1;
+  return left.seq - right.seq;
 }
 
 /** Zdarzenia wszystkich katalogów zakresu od podanej granicy, od najstarszego. */
@@ -152,19 +162,43 @@ function collectMetrics(directories: readonly string[], startMs: number): CallMe
   });
 }
 
-/** Czy zdarzenie pasuje do stanu filtra; `limit` oznacza wynik ucięty, `exited` błąd wykonania. */
+/** Zadanie rejestru rdzenia w zakresie potrzebnym do wskazania kodu wyjścia. */
+interface ExitSource {
+  exitCode?: number | null;
+}
+
+/** Uzupełnia zdarzenia zakończone sesji `session` kodem wyjścia zadania wskazanego przez `lookup` (rejestr rdzenia). */
+function attachExits(events: readonly ActivityEvent[], session: string, lookup: (id: string) => ExitSource | undefined): void {
+  for (const event of events) {
+    const closing = event.status !== "running" && event.status !== "denied" && event.status !== "rejected";
+    const record = closing && event.session === session && event.work !== null ? lookup(event.work) : undefined;
+    if (record !== undefined) event.exit = typeof record.exitCode === "number" ? record.exitCode : null;
+  }
+}
+
+/** Zdarzenia bez przyjęcia wywołania `work` sesji `session`; wywołanie czytające dziennik nie liczy samo siebie. */
+function withoutCall(events: readonly ActivityEvent[], session: string, work: string): ActivityEvent[] {
+  return events.filter((event) => event.session !== session || event.work !== work);
+}
+
+function hasExited(event: ActivityEvent): boolean {
+  return typeof event.exit === "number" && event.exit !== 0;
+}
+
+/** Czy zdarzenie pasuje do stanu filtra; `limit` oznacza wynik ucięty, `exited` kod wyjścia różny od zera (zadanie nieznane rejestrowi: błąd wykonania). */
 function matchesStatus(event: ActivityEvent, status: string): boolean {
   if (status === "limit") return event.omitted > 0;
-  if (status === "exited") return event.status === "error";
+  if (status === "exited") return event.exit === undefined ? event.status === "error" : hasExited(event);
   return event.status === status;
 }
 
 function countActivity(events: readonly ActivityEvent[]): ActivityCounters {
-  const counters: ActivityCounters = { events: events.length, ok: 0, errors: 0, denied: 0, rejected: 0, stopped: 0, lost: 0, running: 0, cut: 0 };
+  const counters: ActivityCounters = { events: events.length, ok: 0, errors: 0, denied: 0, rejected: 0, stopped: 0, lost: 0, running: 0, cut: 0, exited: 0 };
   const keys: Record<ActivityStatus, keyof ActivityCounters> = { ok: "ok", error: "errors", denied: "denied", rejected: "rejected", stopped: "stopped", lost: "lost", running: "running" };
   for (const event of events) {
     counters[keys[event.status]] += 1;
     if (event.omitted > 0) counters.cut += 1;
+    if (hasExited(event)) counters.exited += 1;
   }
   return counters;
 }
@@ -174,6 +208,7 @@ function activityLine(event: ActivityEvent): string {
   const parts = [clockTime(event.ts), event.tool + (event.command === null ? "" : "." + event.command), event.status];
   if (event.status !== "running" && event.status !== "rejected" && event.status !== "denied") parts.push(shortDuration(event.ms), event.chars + "zn" + (event.omitted > 0 ? "(-" + event.omitted + ")" : ""));
   if (event.work !== null) parts.push(event.work);
+  if (hasExited(event)) parts.push("exit=" + event.exit);
   if (event.detail !== "") parts.push(event.detail);
   return parts.join(" ");
 }
@@ -191,5 +226,5 @@ function beforeCursor(events: readonly ActivityEvent[], cursor: string): Activit
   return events.filter((event) => event.ts < stamp || (event.ts === stamp && event.seq < sequence));
 }
 
-export { ACTIVITY_STATUSES, SCOPES, readActivity, scopeDirectories, scopeStart, collectActivity, collectMetrics, matchesStatus, countActivity, activityLine, cursorOf, beforeCursor };
+export { ACTIVITY_STATUSES, SCOPES, readActivity, scopeDirectories, scopeStart, collectActivity, collectMetrics, attachExits, withoutCall, matchesStatus, countActivity, activityLine, cursorOf, beforeCursor };
 export type { ActivityEvent, ActivityStatus, ActivityCounters, Scope };

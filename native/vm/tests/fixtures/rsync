@@ -1,0 +1,12 @@
+#!/usr/bin/env bun
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+/** Mock rsync do testu odświeżania kopii katalogu: kopiuje katalog źródła `host:/ścieżka/` do celu. */
+import { cpSync } from "node:fs";
+
+const [source = "", target = ""] = process.argv.slice(-2);
+const local = source.slice(source.indexOf(":") + 1);
+if (!process.argv.includes("--exclude=*") || local === "" || target === "") process.exit(2);
+cpSync(local, target, { recursive: true });

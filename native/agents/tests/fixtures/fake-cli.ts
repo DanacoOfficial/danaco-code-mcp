@@ -28,7 +28,7 @@ function resultText(): string {
   if (directive("json") !== null) return "PODSUMOWANIE: gotowe\n```json\n{\"ok\": true, \"count\": 2}\n```";
   if (directive("badjson") !== null) return "PODSUMOWANIE: gotowe\n```json\n{\"ok\": \"tak\"}\n```";
   if (directive("long") !== null) return "x".repeat(1500);
-  return (resumeIndex >= 0 ? "resume" : "new") + " " + lastLine + " args=" + args.join(" ") + " env=" + String(process.env["DANACO_SUBAGENT"]) + ":" + String(process.env["DANACO_AGENT_NUMBER"]) + ":" + String(process.env["FAKE_PASSED"]);
+  return (resumeIndex >= 0 ? "resume" : "new") + " " + lastLine + " args=" + args.join(" ") + " env=" + String(process.env["DANACO_SUBAGENT"]) + ":" + String(process.env["DANACO_AGENT_NUMBER"]) + ":" + String(process.env["FAKE_PASSED"]) + " sub=" + String(process.env["DANACO_SUBAGENT_NUMBER"]) + " scope=" + String(process.env["DANACO_WRITE_SCOPE"]);
 }
 
 emit({ type: "system", subtype: "init", session_id: session });
