@@ -59,6 +59,8 @@ Polecenie domyślne: `preview`.
 |---|---|
 | zawsze w tle, bez oczekiwania | wszystkie narzędzia działają wyłącznie przez `Executor.submit`; brak parametru oczekiwania; panel `AgentReview` trwa w tle, postęp przez `context.emit` |
 | samoczynne doręczenie | werdykt, wynik scalenia i potwierdzenie zwrotu są zdarzeniem `result`; długi panel dostaje timer rdzenia |
+| kolejka i limity | `AgentReview start` należy do puli równoległości `agent` rdzenia (limit `DANACO_TOOLS_CORE_WORK_POOL_LIMIT_AGENT`) i nie zajmuje limitu wspólnego; `AgentReview show` i `list` są sterujące (`control`) i startują od razu; pozostałe polecenia podlegają limitowi wspólnemu |
+| zakres dwóch kroków (`AgentMerge`) | celem scalenia jest plik, więc adresowanie strukturalne i analiza wpływu na poziomie elementów nie mają zastosowania; alarm obejmuje pliki poza zakresem i nadpisania, kontrola kompletności pliki usuwane (najwyżej 5 nazw na scalenie); narzędzie nie tworzy rewizji, nie usuwa worktree ani gałęzi agenta, dowiązania symboliczne pomija z przyczyną, a zmianę nazwy przenosi jako usunięcie i dodanie |
 | tani wynik | pierwszy wiersz niesie decyzję, liczniki i identyfikator do dalszych kroków; wykaz od pozycji najcięższych; rdzeń ucina po 1000 znakach |
 | zapis wyłącznie w katalogu sesji | materiał i raport przeglądu, zwroty wyniku, różnice planów w `$DANACO_SESSION/native/agents/`; poza sesją wyłącznie pliki docelowe scalenia |
 | dwa kroki (`AgentMerge`) | `preview` tworzy plan, `apply` wymaga `plan_id`; plan traci ważność po zmianie pliku docelowego, pliku źródłowego albo zbioru zmian worktree |

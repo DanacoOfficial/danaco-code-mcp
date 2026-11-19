@@ -9,5 +9,6 @@ import { agentWorkflow } from "./workflow.ts";
 const tools: readonly ToolDefinition[] = [agentWorkflow, agentWait];
 
 export { tools, agentWorkflow, agentWait };
+export { disarmSession } from "./barrier.ts";
 export { AGENTS_SERVICE, EXECUTOR_SERVICE } from "./ports.ts";
 export type { AgentRequest, AgentSnapshot, AgentState, AgentsPort, ExecutorPort } from "./ports.ts";

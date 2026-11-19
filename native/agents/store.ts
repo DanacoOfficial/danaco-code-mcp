@@ -6,6 +6,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from
 import { join } from "node:path";
 import { ToolError } from "../core/index.ts";
 import type { JsonSchemaObject, SessionAccess } from "../core/index.ts";
+import { publishChange, subscribeChanges } from "./changes.ts";
 
 /** Obszar programu w katalogu sesji: `$DANACO_SESSION/native/agents`. */
 const AREA = "agents";
@@ -119,6 +120,12 @@ class AgentStore {
 
   save(record: AgentRecord): void {
     this.#session.write(join(AREA, "agent-" + String(record.number), "record.json"), JSON.stringify(record));
+    publishChange(this.root, record);
+  }
+
+  /** Zgłasza każdą zmianę wpisu agenta tej sesji zapisaną w tym procesie; zwraca funkcję wyrejestrowania. */
+  subscribe(listener: (record: AgentRecord) => void): () => void {
+    return subscribeChanges(this.root, listener);
   }
 
   /** Wpis agenta albo `null`; pracujący agent procesu, który już nie istnieje, przechodzi w stan `failed`. */
