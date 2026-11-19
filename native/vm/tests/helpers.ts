@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
@@ -37,8 +37,13 @@ class StubClient implements VmClient {
   }
 }
 
+/** Katalogi tymczasowe utworzone przez testy; usuwa je `cleanup` wykonawcy testowego. */
+const created: string[] = [];
+
 function temporaryDirectory(prefix: string): string {
-  return mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), prefix));
+  const directory = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), prefix));
+  created.push(directory);
+  return directory;
 }
 
 function writeTree(root: string, files: Record<string, string | Uint8Array>): void {
@@ -106,6 +111,10 @@ function createVmHarness(options: HarnessOptions = {}): VmHarness {
     ...harness,
     client,
     catalog,
+    cleanup() {
+      harness.cleanup();
+      for (const directory of created.splice(0)) rmSync(directory, { recursive: true, force: true });
+    },
     async call(tool, input = {}) {
       const receipt = harness.executor.submit(tool, input);
       if (!receipt.accepted) return { text: receipt.text, isError: true, data: null, state: "rejected" };
