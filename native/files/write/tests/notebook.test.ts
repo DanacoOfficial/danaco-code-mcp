@@ -44,9 +44,9 @@ describe("NotebookEdit: odczyt", () => {
   test("domyślny zarys: jeden wiersz na komórkę z numerem, typem, identyfikatorem, liczbą wierszy i znacznikiem wyjść", async () => {
     const event = await bench.call("NotebookEdit", { action: "read", file_path: path });
     const lines = event.text.split("\n");
-    expect(lines[0]).toMatch(new RegExp("^" + path + " komórek 4 nbformat 4\\.5 etag=[0-9a-f]{12}$"));
-    expect(lines[1]).toBe("[0] markdown id=intro 2L | # Analiza");
-    expect(lines[2]).toBe("[1] code id=load 3L out:1 | def load(id):");
+    expect(lines[0]).toMatch(new RegExp("^komórek 4 etag=[0-9a-f]{12}$"));
+    expect(lines[1]).toBe("0 markdown id=intro 2L | # Analiza");
+    expect(lines[2]).toBe("1 code id=load 3L out:1 | def load(id):");
     expect(lines.length).toBe(5);
   });
 
@@ -71,7 +71,7 @@ describe("NotebookEdit: odczyt", () => {
     expect(source.text.split("\n").length).toBe(2);
     expect(source.text).toContain("pokazano 1");
     const outputs = await bench.call("NotebookEdit", { action: "read", file_path: path, find: "wczytano", scope: "outputs", view: "outline" });
-    expect(outputs.text).toContain("[1] code id=load");
+    expect(outputs.text).toContain("1 code id=load");
     const range = await bench.call("NotebookEdit", { action: "read", file_path: path, index_range: [0, 1], cell_ids: ["load", "tail"], view: "outline" });
     expect(range.text.split("\n").length).toBe(2);
     const json = await bench.call("NotebookEdit", { action: "read", file_path: path, format: "json", index: 0 });
@@ -204,8 +204,8 @@ describe("NotebookEdit: operacje dwukrokowe", () => {
     const plan = await bench.call("NotebookEdit", { action: "delete", file_path: path, cell_id: "load" });
     expect(plan.isError).toBe(false);
     expect(plan.text).toStartWith("plan-1: komórek 1, usuwane wiersze źródła 3; nic nie zapisano — wykonanie: action=apply plan_id=plan-1");
-    expect(plan.text).toContain("POZOSTAŁE UŻYCIA nazw z usuniętych komórek: load — komórki 1");
-    expect(plan.text).toContain("  delete [1] code id=load 3L out:1 | def load(id):");
+    expect(plan.text).toContain("POZOSTAŁE UŻYCIA nazw usuniętych definicji: load — komórki 1");
+    expect(plan.text).toContain("  delete 1 code id=load 3L out:1 | def load(id):");
     expect(bench.read("n.ipynb")).toBe(before);
     const done = await bench.call("NotebookEdit", { action: "apply", plan_id: planId(plan.text) });
     expect(done.isError).toBe(false);

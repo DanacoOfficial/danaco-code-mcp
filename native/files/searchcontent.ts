@@ -78,6 +78,7 @@ function requestOf(input: Input, context: ToolContext, settings: FilesSettings, 
     sortPath: input["sort"] === "path",
     maxFilesize: settings.searchMaxFilesize,
     timeoutMs: settings.searchTimeoutS * 1000,
+    stopAfterRows: settings.searchMaxRows,
   };
 }
 
@@ -205,7 +206,18 @@ function summaryRows(files: readonly FileHits[], prefix: string, shaping: Shapin
   return rows;
 }
 
-/** Liczniki trafień na wzorzec wyznaczone z dopasowanych fragmentów; wzorzec nieobsługiwany przez JavaScript jest pomijany. */
+/** Wyrażenie JavaScript odpowiadające wzorcowi ripgrep; początkowa flaga `(?i)` przechodzi do flag, a składnia bez odpowiednika daje `null`. */
+function countExpression(pattern: string, fixed: boolean, flags: string): RegExp | null {
+  const inline = fixed ? null : /^\(\?([ims]+)\)/.exec(pattern);
+  const body = inline === null ? pattern : pattern.slice(inline[0].length);
+  try {
+    return new RegExp(fixed ? escapeRegex(body) : body, [...new Set(flags + (inline?.[1] ?? ""))].join(""));
+  } catch {
+    return null;
+  }
+}
+
+/** Liczniki trafień na wzorzec wyznaczone z dopasowanych fragmentów; wzorzec o składni bez odpowiednika w JavaScript dostaje znak `?` zamiast liczby. */
 function patternCounts(files: readonly FileHits[], patterns: readonly string[], input: Input): string {
   if (patterns.length < 2) return "";
   const flags = flagOf(input, "-i", false) ? "i" : "";
@@ -213,14 +225,10 @@ function patternCounts(files: readonly FileHits[], patterns: readonly string[], 
   const parts = files.flatMap((file) => file.rows.flatMap((row) => row.parts));
   const counts: string[] = [];
   for (const pattern of patterns) {
-    try {
-      const expression = new RegExp(fixed ? escapeRegex(pattern) : pattern, flags);
-      counts.push(pattern + ": " + String(parts.filter((part) => expression.test(part)).length));
-    } catch {
-      continue;
-    }
+    const expression = countExpression(pattern, fixed, flags);
+    counts.push(pattern + ": " + (expression === null ? "?" : String(parts.filter((part) => expression.test(part)).length)));
   }
-  return counts.length === 0 ? "" : " · " + counts.join(", ");
+  return " · " + counts.join(", ");
 }
 
 function dedupeRows(files: readonly FileHits[], shaping: Shaping): string[] {
@@ -235,7 +243,7 @@ interface Rendered {
 }
 
 function tail(outcome: RgOutcome, hidden: number): string {
-  return (hidden > 0 ? " · pominięte chronione: " + String(hidden) : "") + (outcome.timedOut ? " · przerwano po limicie czasu (wynik częściowy)" : "") + (outcome.truncated ? " · treść ponad limit pamięci pominięta" : "");
+  return (hidden > 0 ? " · pominięte chronione: " + String(hidden) : "") + (outcome.timedOut ? " · przerwano po limicie czasu (wynik częściowy)" : "") + (outcome.truncated ? " · treść ponad limit pamięci pominięta" : "") + (outcome.cutShort ? " · przerwano po limicie wierszy treści (liczniki częściowe)" : "");
 }
 
 function pagingText(offset: number, shown: number, total: number, next: number | null, noun: string): string {
@@ -308,7 +316,7 @@ async function run(input: Input, context: ToolContext): Promise<ToolResult> {
   if (mode === "json" && (shaping.scope !== undefined || shaping.enclosing)) files = files.map((file) => refineFile(file, shaping, settings)).filter((file) => file.count > 0);
   files = sortFiles(files, shaping.sort);
   const matches = files.reduce((sum, file) => sum + file.count, 0);
-  const data: Record<string, unknown> = { total_matches: matches, files: files.map((file) => ({ path: file.path, count: file.count })), hidden_by_policy: hidden, timed_out: outcome.timedOut, truncated: outcome.truncated };
+  const data: Record<string, unknown> = { total_matches: matches, files: files.map((file) => ({ path: file.path, count: file.count })), hidden_by_policy: hidden, timed_out: outcome.timedOut, truncated: outcome.truncated, cut_short: outcome.cutShort };
   const notes = tail(outcome, hidden);
   if (files.length === 0) return finishResult(input, (mode === "without" ? "brak plików bez trafień" : "brak trafień") + notes, data);
   const prefix = commonDirectory(files.map((file) => file.path));

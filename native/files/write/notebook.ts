@@ -5,11 +5,12 @@
 import { basename } from "node:path";
 import { ToolError, defineCommandTool } from "../../core/index.ts";
 import type { JsonSchemaProperty, ToolContext, ToolResult } from "../../core/index.ts";
-import { OUTSIDE_ELEMENTS, analyzeImpact, buildAlarm, checkSyntax, contextRunner, openSafety, sha256, splitLines } from "../../safety/index.ts";
-import { DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY, checkFresh, commit, loadFile, okLine, optionalService, outcomeResult, readWriteSettings, requireWrite, stringList, validateMode, withMark } from "./common.ts";
+import { OUTSIDE_ELEMENTS, analyzeImpact, buildAlarm, checkSyntax, openSafety, sha256, splitLines } from "../../safety/index.ts";
+import { DRY_RUN, EXPECT_SHA, INTENDED, PLAN_ID, VALIDATE, VERBOSITY, checkFresh, commit, loadFile, okLine, optionalService, outcomeResult, readWriteSettings, requireWrite, stringList, validateMode, contentFor } from "./common.ts";
 import type { LoadedFile, ReadLedger, ValidateMode } from "./common.ts";
 import { applyOp, danglingNames, describeCell, dumpNotebook, exportNotebook, faultyIds, locateCell, outputSummary, outputText, parseNotebook, sourceText, withoutImages } from "./notebook-model.ts";
 import type { Cell, CellOp, Notebook, OpEffect } from "./notebook-model.ts";
+import { syntaxRunner } from "./pycheck.ts";
 
 /** Treść planu zmiany notebooka zapisana w sesji. */
 interface NotebookPlan {
@@ -93,7 +94,7 @@ async function cellProblems(context: ToolContext, before: Notebook, after: Noteb
     const source = sourceText(cell);
     const code = cell.cell_type === "code" && !known.has(source) ? sanitizeCell(source) : null;
     if (code === null) continue;
-    for (const problem of await checkSyntax("cell-" + String(index) + ".py", code, contextRunner(context))) rows.push("komórka " + String(index) + " wiersz " + String(problem.line) + ": " + problem.message);
+    for (const problem of await checkSyntax("cell-" + String(index) + ".py", code, syntaxRunner(context))) rows.push("komórka " + String(index) + " wiersz " + String(problem.line) + ": " + problem.message);
   }
   return rows;
 }
@@ -136,7 +137,7 @@ function effectRows(effects: readonly OpEffect[]): string[] {
 function extraRows(mutation: Mutation): string[] {
   const dangling = danglingNames(mutation.notebook, mutation.effects.flatMap((effect) => effect.removedNames));
   const faulty = faultyIds(mutation.notebook).length;
-  return [...(dangling.length > 0 ? ["POZOSTAŁE UŻYCIA nazw z usuniętych komórek: " + dangling.join("; ")] : []), ...(faulty > 0 ? ["błędne identyfikatory komórek: " + String(faulty) + " (action=normalize)"] : [])];
+  return [...(dangling.length > 0 ? ["POZOSTAŁE UŻYCIA nazw usuniętych definicji: " + dangling.join("; ")] : []), ...(faulty > 0 ? ["błędne identyfikatory komórek: " + String(faulty) + " (action=normalize)"] : [])];
 }
 
 function cellCount(effects: readonly OpEffect[]): number {
@@ -145,7 +146,7 @@ function cellCount(effects: readonly OpEffect[]): number {
 
 async function writeMutation(context: ToolContext, mutation: Mutation, intended: readonly string[], validate: ValidateMode, preview: boolean, summary: string): Promise<ToolResult> {
   const { file } = mutation;
-  const result = await commit(context, { summary, edits: [{ path: file.path, content: withMark(file, mutation.after), target: mutation.target }], before: new Map([[file.path, file.text]]), intended, validate, preview });
+  const result = await commit(context, { summary, edits: [{ path: file.path, content: contentFor(file, mutation.after), target: mutation.target }], before: new Map([[file.path, file.text]]), intended, validate, preview });
   const operation = result.outcome.operation;
   const record = operation?.files[0];
   if (result.outcome.status !== "applied" || operation === null || record === undefined) return outcomeResult(result, file.path);
@@ -270,9 +271,9 @@ async function readNotebook(input: Record<string, unknown>, context: ToolContext
   const cells = notebook.data.cells;
   const selective = singleCell(input) || ["cell_ids", "index_range", "find"].some((name) => input[name] !== undefined);
   const view = input["view"] ?? (selective ? "full" : "outline");
-  const data = { etag, cells: chosen.map((index) => ({ index, id: cells[index]?.id ?? null, cell_type: cells[index]?.cell_type, source: sourceText(cells[index] as Cell), outputs: cells[index]?.outputs?.length ?? 0 })) };
+  const data = { etag, nbformat: String(notebook.data.nbformat) + "." + String(notebook.data.nbformat_minor), cells: chosen.map((index) => ({ index, id: cells[index]?.id ?? null, cell_type: cells[index]?.cell_type, source: sourceText(cells[index] as Cell), outputs: cells[index]?.outputs?.length ?? 0 })) };
   if (input["format"] === "json") return { text: JSON.stringify(data), data };
-  const head = file.path + " komórek " + String(cells.length) + (chosen.length === cells.length ? "" : " pokazano " + String(chosen.length)) + " nbformat " + String(notebook.data.nbformat) + "." + String(notebook.data.nbformat_minor) + " etag=" + etag;
+  const head = "komórek " + String(cells.length) + (chosen.length === cells.length ? "" : " pokazano " + String(chosen.length)) + " etag=" + etag;
   const rows = chosen.flatMap((index) => (view === "outline" ? [describeCell(cells[index] as Cell, index)] : fullRows(cells[index] as Cell, index, input)));
   return { text: [head, ...rows].join("\n"), data };
 }

@@ -366,7 +366,7 @@ const searchFile: ToolDefinition = defineTool<Input>({
       older_than: { type: "string", minLength: 1, description: "Tylko wpisy starsze niż: data ISO, czas względny (2h, 7d) albo ścieżka pliku wzorcowego. Domyślnie brak." },
       include_hidden: { type: "boolean", description: "Uwzględnia wpisy ukryte (nazwa z kropką). Domyślnie false." },
       respect_gitignore: { type: "boolean", description: "Pomija pliki ignorowane przez git (tylko type f, w repozytorium git). Domyślnie true." },
-      exclude: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 50, description: "Wzorce wykluczeń w składni gitignore; najwyżej 50. Domyślnie brak." },
+      exclude: { type: "array", items: { type: "string", minLength: 1 }, maxItems: 50, description: "Wzorce wykluczeń w składni gitignore (wzorzec z ! przywraca wpis; rozstrzyga ostatni pasujący); najwyżej 50. Domyślnie brak." },
       exclude_preset: { type: "array", items: { type: "string", enum: ["vcs", "deps", "build", "cache", "none"] }, maxItems: 5, description: "Zestawy wykluczeń: vcs, deps, build, cache albo none. Domyślnie vcs." },
       count_only: { type: "boolean", description: "Zwraca samą liczbę wpisów. Domyślnie false." },
       group_by: { type: "string", enum: ["dir", "ext", "none"], description: "Liczniki zamiast listy: dir albo ext; none zwraca listę. Domyślnie brak." },
