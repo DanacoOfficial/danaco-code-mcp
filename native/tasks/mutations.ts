@@ -262,16 +262,8 @@ function applyParent(state: StoreState, task: TaskRecord, parent: string | undef
   setField(task, "parent_id", parent === "" ? undefined : parent, diff);
 }
 
-/** Zmienia zależności zadania w obu kierunkach; zmiany w cudzych zadaniach trafiają do ich historii. */
-function applyDependencies(state: StoreState, task: TaskRecord, fields: UpdateFields, diff: Diff, now: number, limits: MutationLimits): void {
-  const before = [...task.blockedBy];
-  const added = fields.addBlockedBy ?? [];
-  requireTasks(state, [...added, ...(fields.addBlocks ?? [])]);
-  if ([...added, ...(fields.addBlocks ?? [])].includes(task.id)) throw new ToolError("invalid_argument", "Zadanie #" + task.id + " nie może zależeć od siebie.");
-  for (const id of added) addUnique(task.blockedBy, id);
-  const dropped = fields.removeBlockedBy ?? [];
-  if (dropped.length > 0) task.blockedBy = task.blockedBy.filter((id) => !dropped.includes(id));
-  if (!sameValue(before, task.blockedBy)) diff["blockedBy"] = [before, [...task.blockedBy]];
+/** Dodaje albo zdejmuje to zadanie w `blockedBy` zadań czekających; zwraca zapis zmian (`+3`, `-4`). */
+function applyBlocks(state: StoreState, task: TaskRecord, fields: UpdateFields, now: number, limits: MutationLimits): string[] {
   const touched: string[] = [];
   for (const id of fields.addBlocks ?? []) {
     const other = state.tasks[id] as TaskRecord;
@@ -286,6 +278,21 @@ function applyDependencies(state: StoreState, task: TaskRecord, fields: UpdateFi
     touched.push("-" + id);
     logChange(state, other, now, { blockedBy: ["-" + task.id, null] }, "", limits);
   }
+  return touched;
+}
+
+/** Zmienia zależności zadania w obu kierunkach; zmiany w cudzych zadaniach trafiają do ich historii. */
+function applyDependencies(state: StoreState, task: TaskRecord, fields: UpdateFields, diff: Diff, now: number, limits: MutationLimits): void {
+  const before = [...task.blockedBy];
+  const added = fields.addBlockedBy ?? [];
+  const linked = [...added, ...(fields.addBlocks ?? [])];
+  requireTasks(state, linked);
+  if (linked.includes(task.id)) throw new ToolError("invalid_argument", "Zadanie #" + task.id + " nie może zależeć od siebie.");
+  for (const id of added) addUnique(task.blockedBy, id);
+  const dropped = fields.removeBlockedBy ?? [];
+  if (dropped.length > 0) task.blockedBy = task.blockedBy.filter((id) => !dropped.includes(id));
+  if (!sameValue(before, task.blockedBy)) diff["blockedBy"] = [before, [...task.blockedBy]];
+  const touched = applyBlocks(state, task, fields, now, limits);
   if (touched.length > 0) diff["blocks"] = [null, touched.join(" ")];
 }
 

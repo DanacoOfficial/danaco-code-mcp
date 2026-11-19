@@ -7,7 +7,7 @@ Lista zadań sesji Danaco Code CLI: `TaskCreate`, `TaskGet`, `TaskList`, `TaskUp
 | Plik | Zawartość |
 |---|---|
 | `$DANACO_SESSION/native/tasks/store.json` | stan listy: rewizja, zadania (jedno w wierszu), kosz |
-| `$DANACO_SESSION/native/tasks/tasks.md` | tablica dla Operatora, zapisywana po każdej zmianie |
+| `$DANACO_SESSION/native/tasks/tasks.md` | tablica dla Operatora, zapisywana po każdej zmianie oraz przy pierwszym odczycie listy po zmianie pliku stanu poza magazynem (`Undo`, inny proces sesji) |
 | `$DANACO_SESSION/native/tasks/templates/<nazwa>.json` | szablony wsadu zapisane parametrem `save_template` |
 
 ## Narzędzia i parametry
@@ -25,6 +25,8 @@ Wynik: `#12 pending`, dla wsadu `#12-#19 (8)`; mapa `ref=#numer` tylko przy `ver
 | `tasks`, `ref`, `dedupe` | wsad atomowy do 200 zadań, nazwy lokalne, ochrona przed kopią |
 | `template`, `save_template` | wsad z szablonu (`change`, `bugfix` albo zapisany w sesji); zapis wsadu jako szablonu |
 | `verbosity`, `format`, `max_chars` | postać wyniku |
+
+Kontrole wejścia wykonywane przed zapisem (błąd nie zostawia utworzonych zadań): `save_template` bez wsadu `tasks` daje `ERR invalid_argument`; zadanie ze sprawdzalnym `done_when` tworzone od razu jako `completed` daje `ERR evidence_missing`, o ile Operator nie wyłączył wymogu dowodu.
 
 ### `TaskGet`
 
@@ -53,6 +55,8 @@ Wynik domyślny: `zadań 7 · ▶1 ○4 ✓1 ✗1 · postęp 17% · r1` i zadani
 | `critical_path` | najdłuższy łańcuch zależności z sumą `estimate_min` |
 | `fields`, `unchanged_since`, `verbosity`, `format` | postać wyniku; `verbosity=quiet` zwraca same numery |
 
+`group_by` działa w widoku `list`; z `view=timeline` daje `ERR invalid_argument` (jak w MCP).
+
 ### `TaskUpdate`
 
 Wynik: `#12 in_progress→completed; odblokowane: #13 #14`; zadania o tej samej zmianie stoją w jednym wierszu.
@@ -64,7 +68,11 @@ Wynik: `#12 in_progress→completed; odblokowane: #13 #14`; zadania o tej samej 
 | `apply` | `plan_id`, `intended` |
 | `restore` | `taskId`, `ids` |
 
-Usunięcie: `plan` (albo `status=deleted`) zwraca identyfikator planu. Gdy inne zadania tracą zależność albo zadanie nadrzędne, wynik zaczyna się od `!!! ALARM`, a `apply` wymaga `intended` z ich numerami. Plan traci ważność po zmianie zadań, których dotyczy. `apply` pyta o zgodę Code CLI, zapisuje stan przez transakcję warstwy bezpieczeństwa (migawka, dziennik, operacja `op-N`) i przenosi zadania do kosza. Przywraca je `action=restore` (pojedyncze zadania z powiązaniami) albo `Undo op-N` (cały stan sprzed usunięcia; przy późniejszych zmianach listy `Undo` zgłasza konflikt).
+Usunięcie: `plan` (albo `status=deleted`) zwraca identyfikator planu. Gdy inne zadania tracą zależność albo zadanie nadrzędne, wynik zaczyna się od `!!! ALARM`, a `apply` wymaga `intended` z ich numerami. Plan traci ważność po zmianie zadań, których dotyczy. `apply` pyta o zgodę Code CLI, zapisuje stan przez transakcję warstwy bezpieczeństwa (migawka, dziennik, operacja `op-N`) i przenosi zadania do kosza. Przywraca je `action=restore` (pojedyncze zadania z powiązaniami) albo `Undo op-N` (cały stan sprzed usunięcia; przy późniejszych zmianach listy `Undo` zgłasza konflikt). Po `Undo` tablica `tasks.md` wraca do stanu listy przy pierwszym odczycie listy przez dowolne narzędzie albo usługę `tasks`. Polecenie `apply` odrzuca plan innego narzędzia błędem `plan_mismatch`, zanim użyje jego danych.
+
+## Dane wyniku dla panelu Operatora
+
+Wynik każdej wykonanej zmiany (`TaskCreate`, `TaskUpdate` z poleceniami `update`, `apply`, `restore`) niesie w polu `data` zdarzenia `result` obiekt `event`: `{ kind: "task", action: "create" | "update" | "delete" | "restore", ids, rev, board_path }`. Pole `data` nie trafia do kontekstu agenta, więc zdarzenie nie kosztuje znaków; `board_path` wskazuje tablicę `tasks.md` i jest pomijane, gdy Operator wyłączył tablicę. Zmiana bez różnic nie niesie zdarzenia. Jest to odpowiednik zdarzeń podglądu `task` serwera MCP.
 
 ## Ulepszenia względem MCP
 
@@ -93,7 +101,9 @@ Usunięcie: `plan` (albo `status=deleted`) zwraca identyfikator planu. Gdy inne 
 | `REQUIRE_EVIDENCE` | wymóg dowodu przy zamknięciu zadania ze sprawdzalnym `done_when` | włączone |
 | `READY_LIMIT` | liczba zadań gotowych w podsumowaniu | 10 |
 | `TRASH_KEEP` | liczba zadań w koszu | 200 |
-| `LOCK_WAIT_MS` | czas oczekiwania zapisu na blokadę pliku stanu | 2000 |
+| `LOCK_WAIT_MS` | najdłuższy czas prób przejęcia blokady pliku stanu przy zapisie, gdy trzyma ją inny żywy proces sesji; potem `ERR busy` | 250 |
+
+Blokada pliku stanu obowiązuje wyłącznie na czas zapisu (pojedyncze milisekundy) i zawiera numer procesu ze znacznikiem jego startu z `/proc`. Blokada po procesie nieistniejącym albo po procesie o tym samym numerze i innym znaczniku startu jest przejmowana od razu. Odczyt nie używa blokady.
 
 ## Testy
 
