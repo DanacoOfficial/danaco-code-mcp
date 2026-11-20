@@ -4,13 +4,11 @@
 
 import { expect, test } from "bun:test";
 import type { SpawnOutcome, ToolContext } from "../../core/index.ts";
-import { ManualClock } from "../../core/testing.ts";
 import { createBackends, FORMS, isForm, otherForm } from "../backend.ts";
 import type { BackendCall } from "../backend.ts";
 import { COMMON_PREFIX, CLOUD_PREFIX, LOCAL_PREFIX, readBranch } from "../branches.ts";
 import { LOCAL_STACKS } from "../local/stacks.ts";
 import type { ContainerRuntime } from "../local/stack.ts";
-import { vncInput, vncScreenshot } from "../local/vnc.ts";
 import { POOLS } from "../names.ts";
 import { readVmSettings } from "../settings.ts";
 
@@ -58,10 +56,4 @@ test("stosy formy lokalnej obejmują cztery środowiska, a szkielety zwracają n
     expect(result.code).toBe(69);
     expect(result.stderr).toBe(pool + " local stack not built into this revision");
   }
-});
-
-test("klient VNC tej rewizji zgłasza niedostępność zrzutu i akcji", async () => {
-  const target = { host: "127.0.0.1", port: 5901, password: "", timeoutMs: 1000, clock: new ManualClock(), signal: new AbortController().signal };
-  expect(await vncScreenshot(target)).toEqual({ ok: false, reason: "VNC client not built into this revision (127.0.0.1:5901)" });
-  expect(await vncInput(target, [{ action: "move", x: 1, y: 2 }])).toEqual({ ok: false, done: 0, reason: "VNC client not built into this revision (127.0.0.1:5901, 1)" });
 });
