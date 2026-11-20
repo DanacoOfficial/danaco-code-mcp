@@ -5,6 +5,7 @@
 import type { EnvSource, SpawnOutcome } from "../../core/index.ts";
 import type { BackendCall, VmResult } from "../backend.ts";
 import type { Pool } from "../names.ts";
+import type { LocalSettings } from "./settings.ts";
 
 interface StackRequirements {
   kvm: boolean;
@@ -36,11 +37,14 @@ interface ContainerRuntime {
   run(args: readonly string[], options?: RuntimeOptions): Promise<SpawnOutcome>;
 }
 
+/** Brak `signal` i `settings` uzupełniają `signalOf` i `settingsOf`. */
 interface LocalContext {
   call: BackendCall;
   runtime: ContainerRuntime;
   host: HostResources;
   stateDir: string;
+  signal?: AbortSignal;
+  settings?: LocalSettings;
 }
 
 interface LocalStack {

@@ -82,6 +82,7 @@ sesja abcd1234: brak (inne sesje konta: inna-praca)
 - Wywołanie nie liczy się jako użycie maszyny: nie przesuwa terminu samoczynnego zatrzymania ustawionego przy starcie.
 - Gotowości maszyny po `VmLinuxStart` nie trzeba sprawdzać tym narzędziem: wynik startu przychodzi sam, także po oczekiwaniu w kolejce.
 - Stan dotyczy sesji wskazanej przez `vm_session`; bez tego pola jest to sesja domyślna tej sesji Code CLI.
+- Forma `local`: stan pochodzi z etykiet kontenerów formy lokalnej (przedrostek `DANACO_VM_LOCAL_LABEL_PREFIX`) na hoście Code CLI (widać sesje wszystkich sesji Code CLI tego konta), liczba gniazd to `DANACO_VM_LOCAL_SLOTS`, kolejka jest zawsze pusta, a `wolne_gb` dotyczy katalogu stanu.
 
 ## Pułapki i typowe błędy
 

@@ -86,6 +86,7 @@ ERR not_found: Skill maszyna-linux nie ma sekcji „Sieć”. Sekcje: Start i pr
 - Odczyt skilla jest warunkiem `VmLinuxStart` i `VmLinuxExec`: zapisuje go wywołanie bez `include_skill: false` albo z `section`. Odczyt obowiązuje do końca sesji Code CLI.
 - Wynik podaje ścieżkę pliku pełnego opisu, jego rozmiar i nagłówki sekcji skilla; treść trzeba przeczytać z pliku albo pobrać parametrem `section`.
 - Wywołanie nie liczy się jako użycie maszyny: nie przesuwa terminu samoczynnego zatrzymania sesji.
+- Forma `local`: wiersz `formy pracy` podaje powody niedostępności hosta Code CLI (środowisko kontenerów docker albo podman, `/dev/kvm` z prawem odczytu i zapisu, wątki, pamięć, wolne miejsce katalogu stanu, programy `ssh` i `ssh-keygen`) albo host, środowisko kontenerów i katalog stanu (`DANACO_VM_LOCAL_STORAGE_DIR`).
 
 ## Pułapki i typowe błędy
 
