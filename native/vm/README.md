@@ -19,7 +19,7 @@ Forma niedostępna na tym hoście (brak środowiska kontenerów, `/dev/kvm`, CPU
 
 Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie zastępuje wpis rejestru; zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy.
 
-W tej rewizji backendy obu form, stosy formy lokalnej i klient VNC zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie dostarczają kolejne rewizje gałęzi `danacotools-vm`.
+W tej rewizji backendy obu form, stosy formy lokalnej poza stosem android i klient VNC zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie dostarczają kolejne rewizje gałęzi `danacotools-vm`. Stos android formy lokalnej jest wbudowany (sekcja „Stos android formy lokalnej”).
 
 ## Narzędzia
 
@@ -95,9 +95,108 @@ Katalog wzorców (`vms.json` i skille maszyn) jest parametrem formy lokalnej, a 
 | `DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S` | 600 | najkrótszy odstęp między kopiami w sekundach |
 | `DANACO_VM_LOCAL_CATALOG_SYNC_TIMEOUT_S` | 300 | limit czasu kopii w sekundach |
 
-Ustawienia środowiska kontenerów, zasobów i stosów formy lokalnej oraz punktów połączenia chmur (`DANACO_VM_CLOUD_*`) wprowadzają backendy tych form; w tej rewizji backendy zgłaszają niedostępność, więc nie czytają innych zmiennych.
+Ustawienia środowiska kontenerów, zasobów i stosów formy lokalnej oraz punktów połączenia chmur (`DANACO_VM_CLOUD_*`) wprowadzają backendy tych form; w tej rewizji backendy zgłaszają niedostępność, więc nie czytają innych zmiennych. Stos android czyta własną gałąź `DANACO_VM_LOCAL_ANDROID_*` (sekcja niżej).
 
 Przydział maszyn profilu (`DANACO_ASSIGNMENT`, sekcja `vms`) ogranicza wykaz i narzędzia; pula spoza przydziału daje `ERR pool_not_assigned`.
+
+## Stos android formy lokalnej (`DANACO_VM_LOCAL_ANDROID_*`)
+
+Stos `ANDROID_STACK` (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/android.ts`, pomocniki `local/android-device.ts`, `android-image.ts`, `android-template.ts`, `android-slots.ts`, `android-operations.ts`, `android-input.ts`, `android-ui.ts`, `android-settings.ts`) odtwarza pulę android maszyn Danaco (`vm_broker/pool_android.py`, `pools/android/Dockerfile`) na hoście Code CLI: emulator Androida bez okna z KVM w kontenerze, sesja na warstwach qcow2 nad wzorcem AVD, adb wewnątrz kontenera. Każdy proces uruchamia środowisko kontenerów podane przez backend formy lokalnej (`ContainerRuntime.run`, czyli `context.spawn`); backend wskazuje też katalog stanu stosu (dalej `<stan>`). Wymagania wobec hosta (`requirements`): `/dev/kvm`, `CPUS` procesorów, `MEMORY_MB` pamięci i `DISK_GB` wolnego dysku, bez programów hosta poza środowiskiem kontenerów.
+
+| Etap | Działanie |
+|---|---|
+| obraz | Gdy środowisko kontenerów nie zna obrazu `IMAGE`, stos buduje go poleceniem `build -t <IMAGE> -f - <stan>/image-context`, a przepis podaje na wejściu: `BASE_IMAGE`, pakiety `SYSTEM_PACKAGES` i `JAVA_PACKAGE`, Android SDK w `CONTAINER_SDK_DIR` (`cmdline-tools` z `CMDLINE_TOOLS_URL`, przez `sdkmanager` pakiety `SDK_PACKAGES` i `SYSTEM_IMAGE` po akceptacji licencji) oraz bundletool z `BUNDLETOOL_URL` w `CONTAINER_BUNDLETOOL`. Budowa jest jednorazowa, wymaga sieci i trwa kilkanaście minut; kroki budowy trafiają do notatki zadania. `SDK_DIR` podpina SDK hosta tylko do odczytu w miejscu SDK obrazu. |
+| wzorzec AVD | Pierwszy start (brak `<stan>/template/avd/danaco.avd/userdata-qemu.img`) zakłada AVD `danaco` z obrazu systemu (bez Sklepu Play, kamer i dźwięku, zimny start), uruchamia go, ustawia urządzenie (bez animacji, ekran nie gaśnie, instalacja z adb bez weryfikacji, strefa `TIMEZONE`, język `LOCALE`), zapisuje sieć Wi-Fi `AndroidWifi`, restartuje system, zamyka go czysto i spłaszcza warstwy qcow2 programem `qemu-img` z SDK obrazu. Opis wzorca: `<stan>/template/WZORZEC.json` (data, Android, API, język, wersja emulatora, obraz systemu, ustawienia). Start równoległy czeka na budowę innego procesu (blokada `<stan>/template.lock` z numerem procesu; blokada procesu, który nie działa, jest zdejmowana). Nowy wzorzec buduje start po usunięciu `<stan>/template`. |
+| sesja | Gniazdo `<stan>/slots/<n>` z zapisem `session.json` oraz katalogami `sesja` (AVD z dowiązaniami do obrazów wzorca, katalog domowy, pliki tymczasowe, klucz debug) i `wymiana` (`wejscie`, `wyjscie`). Liczba gniazd: `SLOTS`, ograniczone do liczby emulatorów, które pomieszczą procesory i pamięć hosta (`CPUS`, `MEMORY_MB`), co najmniej 1. Kontener `<CONTAINER_PREFIX>-<skrót>-<n>` (`<skrót>`: 8 znaków SHA-256 ścieżki katalogu stanu, więc kontenery różnych kont i hostów na wspólnym środowisku kontenerów się nie zderzają) z etykietami `danaco.vm.form=local`, `danaco.vm.environment=android`, `danaco.vm.slot=<n>`, `danaco.vm.session=<vm_session>`, urządzeniem `KVM_DEVICE`, kontem i grupą pliku procesu Code CLI oraz grupą pliku urządzenia KVM (podman: `--userns=keep-id`, `--group-add keep-groups`), bez uprawnień (`--cap-drop ALL`, `no-new-privileges`, `--pids-limit PIDS_LIMIT`). Montowania: wzorzec tylko do odczytu w `MOUNT_TEMPLATE`, `sesja` w `MOUNT_SESSION`, `wymiana` w `MOUNT_EXCHANGE`, narzędzia urządzenia w `MOUNT_DEVICE_TOOLS` (gdy istnieje `DEVICE_TOOLS_DIR/bin`). Emulator: `-no-window -no-audio -no-boot-anim -gpu GPU_MODE -no-metrics -ports CONSOLE_PORT,CONSOLE_PORT+1 -no-snapshot`. Po starcie systemu (`BOOT_TIMEOUT_S`): pulpit (`LAUNCHER_WAIT_S`), `adb root` (`ROOT_ATTEMPTS` prób po `ROOT_WAIT_S`), Wi-Fi z próbą `ping NETWORK_PROBE_HOST` (`NETWORK_WAIT_S`; brak sieci nie przerywa startu, wynik podaje przyczynę), narzędzia urządzenia w `DEVICE_BIN_DIR`. `ADB_PUBLISH_PORT` większe od 0 publikuje serwer adb gniazda `n` na `127.0.0.1:<ADB_PUBLISH_PORT + n - 1>`. Profile `phone` (`telefon`, ekran `PHONE_SCREEN`) i `tablet` (ekran `TABLET_SCREEN`) różnią się tylko ekranem w `config.ini` sesji. |
+| kolejka | Przy zajętych gniazdach start czeka najwyżej `DANACO_TOOLS_VM_START_QUEUE_S` w kolejce plików `<stan>/queue`; gniazdo zajmuje pierwszy wpis żywego procesu. Gniazda porzucone (start przerwany razem z procesem, gotowa sesja bez działającego kontenera) są zwalniane przy każdym przejściu. Ponowny start tej samej `vm_session` przy działającej sesji zwraca `juz_trwala`; start trwający w innym wywołaniu jest przeczekiwany. |
+| zatrzymanie | Usunięcie kontenera i katalogu gniazda (warstwy sesji, przesłane i pobierane pliki). |
+
+| Operacja | Wykonanie |
+|---|---|
+| `status`, `pools` | Pola operacji `stan` maszyn Danaco: `gniazda`, `sesje` (`zadanie`, `gniazdo`, `profil`, `gotowa`, `trwa_s`, `bezczynna_s`, `kontener`), `kolejka`, `wolne_gb` (wolne miejsce podane przez backend), `wzorzec`, `obraz`, `maszyny`; sesja bez działającego kontenera ma `gotowa: false`. |
+| `exec` | `setsid sh -c` w kontenerze z `timeout -s KILL <limit polecenia + EXEC_KILL_MARGIN_S>` i powłoką urządzenia przez adb, polecenie do `COMMAND_MAX_CHARS` znaków, `PATH` urządzenia uzupełniony o `DEVICE_BIN_DIR`; po limicie albo zatrzymaniu zadania grupa procesów w kontenerze dostaje `SIGKILL`, a wynik ma `timedOut` i kod `DANACO_TOOLS_VM_TIMEOUT_CODE`. |
+| `upload` | Archiwum tar.gz zgodne z archiwami maszyn Danaco rozpakowane do `wymiana/wejscie` (`MOUNT_EXCHANGE/wejscie` w kontenerze); `replace` czyści katalog; limity `TRANSFER_MAX_MB` i `DANACO_TOOLS_VM_UPLOAD_MAX_FILES`; wynik wymienia pakiety `.apk` i `.aab`. |
+| `get` | Od 1 do `DOWNLOAD_MAX_PATHS` ścieżek w katalogach `DOWNLOAD_PREFIXES` (ścieżka względna liczy się od `/sdcard/`, bez `..` i znaków powłoki), wzorce przez `ls -d` do `DOWNLOAD_MAX_MATCHES` trafień, `adb pull` do `wymiana/wyjscie`, potem archiwum do katalogu docelowego ze ścieżką urządzenia (`sdcard/Download/raport.txt`). |
+| `screenshot` | `adb exec-out screencap -p` do pliku katalogu `sesja`, kontrola sygnatury PNG, zapis w pliku docelowym hosta. |
+| `input` | Jeden gest na żądanie: `input tap`, `input swipe … SWIPE_MS`, `input text` (od 1 do `TYPE_MAX_CHARS` znaków ASCII, odstęp jako `%s`), `input keyevent` (nazwy `enter`, `wstecz`, `back`, `esc`, `home`, `start`, `tab`, `del`, `backspace`, `delete`, `menu`, `aplikacje`, `app_switch`, `power`, `gora`, `dol`, `lewo`, `prawo`, `spacja`, `szukaj`, `glosniej`, `ciszej`, zapis `KEYCODE_…` albo kod liczbowy); współrzędne od 0 do `MAX_COORDINATE`; błąd gestu przerywa serię `VmAndroidInput`. |
+| `install` | Plik z `wejscie` bez dowiązań na ścieżce. APK: pakiet z `apkanalyzer manifest application-id` (`APK_ANALYZER` względem SDK), `adb install -r -t -g`. AAB: klucz debug sesji (`CONTAINER_KEYTOOL`, hasło `DEBUG_KEYSTORE_PASS`), `bundletool build-apks` i `extract-apks` (`CONTAINER_JAVA`) dla specyfikacji urządzenia (ABI z `SYSTEM_IMAGE`, `LOCALE`, gęstość i API odczytane z urządzenia), `adb install-multiple`; pakiet z `bundletool dump manifest`. |
+| `run` | Aktywność podana albo startowa z `cmd package resolve-activity`, `am start -W`, czas startu z `TotalTime`. |
+| `ui` | `uiautomator dump`: elementy z tekstem, opisem albo klikalne, ze środkiem (`srodek`) i granicami, najwyżej `UI_MAX_ELEMENTS`. |
+| `logcat` | `logcat -d -v threadtime -t <linie>` (bez `lines` `LOGCAT_LINES`, zakres `LOGCAT_LINES_MIN`–`LOGCAT_LINES_MAX`), proces pakietu (`pidof`), filtr znaczników; po wierszu `--- bufor awarii ---` bufor `crash` (`CRASH_LINES` wierszy); limity tekstu `LOG_MAX_CHARS` i `CRASH_MAX_CHARS`. |
+
+Błąd operacji wraca jako wynik z kodem 1 i opisem po polsku w `stderr`; upływ `timeoutS` żądania daje `timedOut` i kod `DANACO_TOOLS_VM_TIMEOUT_CODE`. Różnice wobec puli android maszyn Danaco: brak przekazania portów hosta (`host_ports`) i trybu `wzorzec` z zatwierdzaniem (wzorzec buduje pierwszy start), Android SDK, Java i bundletool pochodzą z obrazu stosu, a nie z katalogu programów hosta.
+
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `DANACO_VM_LOCAL_ANDROID_IMAGE` | danaco/vm-local-android:1 | obraz stosu budowany lokalnie przy pierwszym starcie |
+| `DANACO_VM_LOCAL_ANDROID_BASE_IMAGE` | debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251 | obraz bazowy przepisu |
+| `DANACO_VM_LOCAL_ANDROID_SYSTEM_PACKAGES` | libx11-6 libx11-xcb1 libxext6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libnss3 libdrm2 libgbm1 libpulse0 ca-certificates socat curl unzip | pakiety Debiana: biblioteki emulatora bez okna i programy budowy |
+| `DANACO_VM_LOCAL_ANDROID_JAVA_PACKAGE` | openjdk-17-jre-headless | Java dla `sdkmanager`, `apkanalyzer`, `keytool` i bundletool |
+| `DANACO_VM_LOCAL_ANDROID_CMDLINE_TOOLS_URL` | https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip | archiwum Android SDK Command-line Tools |
+| `DANACO_VM_LOCAL_ANDROID_SDK_PACKAGES` | platform-tools emulator | pakiety `sdkmanager` poza obrazem systemu, rozdzielone odstępami |
+| `DANACO_VM_LOCAL_ANDROID_SYSTEM_IMAGE` | system-images;android-35;google_apis;x86_64 | pakiet obrazu systemu; wyznacza platformę, znacznik i ABI AVD |
+| `DANACO_VM_LOCAL_ANDROID_BUNDLETOOL_URL` | https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar | plik JAR bundletool |
+| `DANACO_VM_LOCAL_ANDROID_BUILD_TIMEOUT_S` | 3600 | limit budowy obrazu w sekundach |
+| `DANACO_VM_LOCAL_ANDROID_SDK_DIR` | puste | SDK hosta podpinane tylko do odczytu w miejscu SDK obrazu; puste oznacza SDK obrazu |
+| `DANACO_VM_LOCAL_ANDROID_CONTAINER_SDK_DIR` | /sdk | katalog Android SDK w kontenerze |
+| `DANACO_VM_LOCAL_ANDROID_CONTAINER_BUNDLETOOL` | /opt/bundletool/bundletool.jar | bundletool w kontenerze |
+| `DANACO_VM_LOCAL_ANDROID_APK_ANALYZER` | cmdline-tools/latest/bin/apkanalyzer | `apkanalyzer` względem katalogu SDK |
+| `DANACO_VM_LOCAL_ANDROID_CONTAINER_JAVA` | java | program Java w kontenerze (bundletool) |
+| `DANACO_VM_LOCAL_ANDROID_CONTAINER_KEYTOOL` | keytool | program `keytool` w kontenerze (klucz debug) |
+| `DANACO_VM_LOCAL_ANDROID_CONTAINER_PREFIX` | danaco-vm-local-android | przedrostek nazw kontenerów `<przedrostek>-<skrót katalogu stanu>-<gniazdo>` i `<przedrostek>-<skrót katalogu stanu>-template` |
+| `DANACO_VM_LOCAL_ANDROID_MOUNT_SESSION` | /sesja | katalog sesji w kontenerze |
+| `DANACO_VM_LOCAL_ANDROID_MOUNT_TEMPLATE` | /wzorzec | katalog wzorca w kontenerze |
+| `DANACO_VM_LOCAL_ANDROID_MOUNT_EXCHANGE` | /wymiana | katalog wymiany plików w kontenerze |
+| `DANACO_VM_LOCAL_ANDROID_MOUNT_DEVICE_TOOLS` | /urzadzenie | katalog narzędzi urządzenia w kontenerze |
+| `DANACO_VM_LOCAL_ANDROID_KVM_DEVICE` | /dev/kvm | urządzenie KVM przekazywane do kontenera |
+| `DANACO_VM_LOCAL_ANDROID_PIDS_LIMIT` | 4096 | limit procesów kontenera |
+| `DANACO_VM_LOCAL_ANDROID_ADB_SERVER_PORT` | 5037 | port serwera adb w kontenerze |
+| `DANACO_VM_LOCAL_ANDROID_CONSOLE_PORT` | 5554 | port konsoli emulatora (numer urządzenia `emulator-<port>`) |
+| `DANACO_VM_LOCAL_ANDROID_ADB_PUBLISH_PORT` | 0 | pierwszy port publikacji serwera adb na `127.0.0.1` (gniazdo `n`: port + n − 1); 0 bez publikacji |
+| `DANACO_VM_LOCAL_ANDROID_SLOTS` | 2 | najwyższa liczba sesji naraz przed ograniczeniem zasobami hosta |
+| `DANACO_VM_LOCAL_ANDROID_CPUS` | 4 | procesory emulatora (`hw.cpu.ncore`) i wymaganie wobec hosta |
+| `DANACO_VM_LOCAL_ANDROID_MEMORY_MB` | 4096 | pamięć emulatora (`hw.ramSize`) i wymaganie wobec hosta |
+| `DANACO_VM_LOCAL_ANDROID_HEAP_MB` | 512 | sterta maszyny wirtualnej Androida (`vm.heapSize`) |
+| `DANACO_VM_LOCAL_ANDROID_DISK_GB` | 24 | wolny dysk wymagany na obraz, wzorzec i sesje |
+| `DANACO_VM_LOCAL_ANDROID_DATA_PARTITION` | 8G | partycja danych AVD (`disk.dataPartition.size`) |
+| `DANACO_VM_LOCAL_ANDROID_GPU_MODE` | swiftshader_indirect | tryb grafiki emulatora |
+| `DANACO_VM_LOCAL_ANDROID_PHONE_SCREEN` | 1080x2400@420 | ekran profilu `phone`: szerokość, wysokość, dpi |
+| `DANACO_VM_LOCAL_ANDROID_TABLET_SCREEN` | 1600x2560@320 | ekran profilu `tablet` |
+| `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` | /danaco-nexus/danaco-programs/code/android-emulator/urzadzenie | katalog hosta z podkatalogiem `bin` narzędzi urządzenia; brak podkatalogu pomija krok |
+| `DANACO_VM_LOCAL_ANDROID_DEVICE_BIN_DIR` | /data/local/tmp/bin | katalog narzędzi w urządzeniu, dopisywany do `PATH` poleceń |
+| `DANACO_VM_LOCAL_ANDROID_LOCALE` | pl-PL | język urządzenia we wzorcu i w specyfikacji AAB |
+| `DANACO_VM_LOCAL_ANDROID_TIMEZONE` | Europe/Warsaw | strefa czasu urządzenia we wzorcu |
+| `DANACO_VM_LOCAL_ANDROID_NETWORK_PROBE_HOST` | example.org | nazwa sprawdzana przez `ping` po połączeniu Wi-Fi |
+| `DANACO_VM_LOCAL_ANDROID_RUN_TIMEOUT_S` | 120 | limit startu kontenera |
+| `DANACO_VM_LOCAL_ANDROID_STEP_TIMEOUT_S` | 120 | limit jednego kroku adb albo środowiska kontenerów |
+| `DANACO_VM_LOCAL_ANDROID_PROBE_TIMEOUT_S` | 15 | limit jednej próby stanu urządzenia |
+| `DANACO_VM_LOCAL_ANDROID_BOOT_TIMEOUT_S` | 240 | limit startu systemu sesji |
+| `DANACO_VM_LOCAL_ANDROID_TEMPLATE_BOOT_TIMEOUT_S` | 300 | limit startu systemu przy budowie wzorca |
+| `DANACO_VM_LOCAL_ANDROID_LAUNCHER_WAIT_S` | 60 | najdłuższe oczekiwanie na pulpit po starcie systemu |
+| `DANACO_VM_LOCAL_ANDROID_NETWORK_WAIT_S` | 60 | najdłuższe oczekiwanie na internet w urządzeniu |
+| `DANACO_VM_LOCAL_ANDROID_ROOT_ATTEMPTS` | 3 | liczba prób `adb root` |
+| `DANACO_VM_LOCAL_ANDROID_ROOT_WAIT_S` | 30 | oczekiwanie na uid 0 po jednej próbie |
+| `DANACO_VM_LOCAL_ANDROID_SHUTDOWN_WAIT_S` | 120 | oczekiwanie na koniec kontenera po wyłączeniu wzorca |
+| `DANACO_VM_LOCAL_ANDROID_SETTLE_S` | 5 | pauza po `adb root` i restarcie systemu przy budowie wzorca |
+| `DANACO_VM_LOCAL_ANDROID_CONVERT_TIMEOUT_S` | 1800 | limit spłaszczenia jednego obrazu dysku |
+| `DANACO_VM_LOCAL_ANDROID_POLL_MS` | 1000 | odstęp prób stanu urządzenia i kolejki w milisekundach |
+| `DANACO_VM_LOCAL_ANDROID_EXEC_KILL_MARGIN_S` | 5 | margines `timeout -s KILL` ponad limit polecenia |
+| `DANACO_VM_LOCAL_ANDROID_COMMAND_MAX_CHARS` | 16000 | najdłuższe polecenie urządzenia |
+| `DANACO_VM_LOCAL_ANDROID_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` |
+| `DANACO_VM_LOCAL_ANDROID_SWIPE_MS` | 300 | czas gestu przesunięcia |
+| `DANACO_VM_LOCAL_ANDROID_MAX_COORDINATE` | 8192 | największa współrzędna gestu |
+| `DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES` | 500 | liczba wierszy dziennika bez pola `lines` |
+| `DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES_MIN` | 10 | najmniejsza liczba wierszy dziennika |
+| `DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES_MAX` | 5000 | największa liczba wierszy dziennika |
+| `DANACO_VM_LOCAL_ANDROID_CRASH_LINES` | 200 | liczba wierszy bufora awarii |
+| `DANACO_VM_LOCAL_ANDROID_LOG_MAX_CHARS` | 400000 | limit znaków dziennika w wyniku |
+| `DANACO_VM_LOCAL_ANDROID_CRASH_MAX_CHARS` | 50000 | limit znaków bufora awarii w wyniku |
+| `DANACO_VM_LOCAL_ANDROID_UI_MAX_ELEMENTS` | 300 | najwyższa liczba elementów drzewa interfejsu |
+| `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_PREFIXES` | /sdcard/ /storage/emulated/0/ /data/local/tmp/ | katalogi urządzenia dozwolone dla pobrania, rozdzielone odstępami |
+| `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_PATHS` | 50 | najwyższa liczba ścieżek pobrania |
+| `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_MATCHES` | 200 | najwyższa liczba trafień wzorca jednej ścieżki |
+| `DANACO_VM_LOCAL_ANDROID_TRANSFER_MAX_MB` | 2048 | limit wielkości wysyłki i pobrania |
+| `DANACO_VM_LOCAL_ANDROID_DEBUG_KEYSTORE_PASS` | android | hasło klucza debug podpisującego APK z AAB (jawne jak w Android SDK) |
 
 ## Kontrakt backendów form
 
@@ -143,7 +242,7 @@ cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun test vm --coverage
 ```
 
-Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, archiwa `tests/archive.test.ts`, szkielety backendów, stosów i klienta VNC `tests/contract.test.ts`, a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`).
+Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, archiwa `tests/archive.test.ts`, szkielety backendów, stosów i klienta VNC `tests/contract.test.ts`, a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`). Stos android formy lokalnej sprawdzają `tests/android-local.test.ts` (narzędzia `VmAndroid*` z formy `local` przez stos: budowa obrazu, wzorzec AVD, sesja, polecenia z limitem czasu, przesył, instalacja APK i AAB, gesty, drzewo interfejsu, dziennik, kolejka, nieudany start) i `tests/android-parts.test.ts` (ustawienia, przepis obrazu, konfiguracja AVD, gesty, drzewo interfejsu); mock dockera `tests/fixtures/docker` jest kopiowany do katalogu w `$TMPDIR` na początku `PATH`, trzyma stan w pliku `DANACO_TEST_DOCKER_STATE` (wywołania w `<stan>.log`) i nie uruchamia kontenerów ani emulatora; `DANACO_TEST_DOCKER_MODE` (`crash`, `build-fail`) wywołuje awarię emulatora albo budowy.
 
 ## Pomiar względem MCP
 

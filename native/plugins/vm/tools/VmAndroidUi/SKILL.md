@@ -83,6 +83,7 @@ ERR invalid_argument: Pole find nie jest poprawnym wyrażeniem regularnym.
 - Narzędzie wyłącznie czyta ekran: nie dotyka interfejsu i nie zmienia stanu aplikacji.
 - Pełna odpowiedź klienta trafia do pliku drzewa w katalogu sesji przy każdym wywołaniu; w wyniku są tylko wiersze elementów.
 - Liczba `N` w `elementy: K z N` obejmuje wszystkie elementy drzewa, także pominięte.
+- Forma `local`: drzewo pochodzi z `uiautomator dump`; stos przekazuje najwyżej 300 elementów (`DANACO_VM_LOCAL_ANDROID_UI_MAX_ELEMENTS`) z tekstem, opisem albo klikalnych, każdy ze środkiem i granicami.
 
 ## Pułapki i typowe błędy
 

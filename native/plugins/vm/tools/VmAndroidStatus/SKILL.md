@@ -82,6 +82,7 @@ bez zmian [etag 146d00f2]
 - Dopisek `samoczynne zatrzymanie za …` pojawia się tylko dla sesji uruchomionej z `ttl_min`; dopisek `bezczynna …` podaje bezczynność zgłoszoną przez pulę, gdy wynosi co najmniej minutę.
 - Jak każde narzędzie maszyn poza `VmAndroidInfo`, wywołanie zatrzymuje inne sesje maszyn tej sesji Code CLI, które przekroczyły `ttl_min` bez ustawionego zatrzymania na zegarze; wynik dostaje wtedy na początku wiersz `samoczynnie zatrzymano <pula>/<sesja> (bezczynność ponad N min)`.
 - Gotowość po `VmAndroidStart` przychodzi sama zdarzeniem wyniku startu; odpytywanie stanu w oczekiwaniu na start jest zbędne.
+- Forma `local`: stan pochodzi z katalogu stanu stosu android na hoście Code CLI i obejmuje sesje wszystkich sesji Code CLI tego konta na hoście; wolne miejsce to wolny dysk hosta, a sesja bez działającego kontenera nie jest gotowa.
 
 ## Pułapki i typowe błędy
 

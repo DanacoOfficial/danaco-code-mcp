@@ -85,6 +85,7 @@ ERR not_found: Skill android-emulator nie ma sekcji „nie-ma-takiej”. Sekcje:
 - Narzędzie wyłącznie czyta: nie uruchamia maszyny, nie zajmuje gniazda i nie przesuwa samoczynnego zatrzymania sesji.
 - Odczyt skilla zapisuje w stanie sesji znacznik, który odblokowuje `VmAndroidStart` i `VmAndroidExec` do końca sesji Code CLI; wystarcza jedno wywołanie.
 - Pełny opis i skill nie trafiają do kontekstu: wynik podaje ścieżkę pliku, liczbę znaków i nazwy sekcji skilla. Plik czyta `Read`, a pojedynczą sekcję zwraca `section`.
+- Forma `local` puli android wymaga na hoście Code CLI środowiska kontenerów, `/dev/kvm`, 4 procesorów, 4096 MB pamięci i 24 GB wolnego dysku (`DANACO_VM_LOCAL_ANDROID_CPUS`, `DANACO_VM_LOCAL_ANDROID_MEMORY_MB`, `DANACO_VM_LOCAL_ANDROID_DISK_GB`); brak któregoś z nich podaje stan formy w wyniku.
 
 ## Pułapki i typowe błędy
 
