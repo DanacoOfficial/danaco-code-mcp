@@ -86,6 +86,7 @@ aplikacja zakończyła pracę przy starcie
 - Przed startem narzędzie odczytuje czas urządzenia poleceniem `date` (limit 30 s). Udany start zapisuje chwilę uruchomienia według zegara urządzenia, a gdy urządzenie nie podało czasu, według zegara serwera; od niej `VmAndroidLogcat` z `since_start` liczy wiersze dziennika.
 - Uruchomienie zmienia wyłącznie stan urządzenia: nie ma podglądu ani cofania.
 - Limit czasu uruchomienia to 300 s (`DANACO_TOOLS_VM_RUN_TIMEOUT_S`).
+- Forma `local`: bez `activity` uruchamiana jest aktywność startowa wskazana przez `cmd package resolve-activity`; czas startu (`czas_startu_ms`) pochodzi z `am start -W`.
 
 ## Pułapki i typowe błędy
 

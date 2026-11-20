@@ -98,6 +98,7 @@ brak wierszy dziennika
 - Narzędzie wyłącznie czyta dziennik: nie czyści go i nie zmienia stanu urządzenia.
 - `since_start` porównuje znaczniki czasu wierszy z czasem urządzenia zapisanym przy ostatnim uruchomieniu aplikacji, bez udziału zegara serwera; gdy urządzenie nie podało czasu, porównanie używa czasu serwera z chwili uruchomienia pomniejszonego o 1 s.
 - Limit czasu odczytu to 300 s (`DANACO_TOOLS_VM_RUN_TIMEOUT_S`).
+- Forma `local`: bez `lines` stos czyta 500 wierszy (`DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES`, zakres 10–5000), a po wierszu `--- bufor awarii ---` dołącza bufor `crash` urządzenia.
 
 ## Pułapki i typowe błędy
 
