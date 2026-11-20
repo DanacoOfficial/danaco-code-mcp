@@ -305,7 +305,7 @@ const CHECKPOINT_ID = { type: "string" as const, pattern: "^cp-[0-9]+$", descrip
 const gitCheckpoint = defineCommandTool({
   name: TOOL,
   description:
-    "Punkty kontrolne drzewa roboczego: migawka wszystkich zmian (także plików nieśledzonych) zapisana jako obiekt git poza gałęziami, bez zmiany historii, indeksu i plików. Służy jako punkt powrotu przed ryzykowną zmianą. Przywrócenie przebiega w dwóch krokach: podgląd z planem, potem wykonanie z plan_id; stan sprzed przywrócenia zapisuje kolejny punkt kontrolny, a pliki usuwane trafiają do kosza sesji. Pliki z poświadczeniami są pomijane.",
+    "Punkty kontrolne drzewa roboczego: migawka wszystkich zmian (także plików nieśledzonych) zapisana jako obiekt git poza gałęziami, bez zmiany historii, indeksu i plików. Służy do przywrócenia (rollback) stanu sprzed ryzykownej zmiany. Przywrócenie przebiega w dwóch krokach: podgląd z planem, potem wykonanie z plan_id; stan sprzed przywrócenia zapisuje kolejny punkt kontrolny, a pliki usuwane trafiają do kosza sesji. Pliki z poświadczeniami są pomijane.",
   sideEffects: "write",
   defaultCommand: "list",
   shared: { ...REPO, ...COMMON },

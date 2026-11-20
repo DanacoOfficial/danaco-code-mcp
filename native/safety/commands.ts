@@ -237,7 +237,7 @@ const RULES: readonly ProgramRule[] = [
   rule("git-remove", "bash", "delete", false, ["git"], "usuwanie plików z drzewa roboczego (git rm)", gitRemove),
   rule("editor-script", "bash", "edit", true, ["ex", "vi", "vim", "nvim"], "edycja plików skryptem edytora (ex, vim -es)", (invocation) => when(hasOption(invocation.args, /^-(?:[eE]s|sc|c|s)$/), () => [])),
   rule("rsync-delete", "bash", "delete", true, ["rsync"], "usuwanie plików w katalogu docelowym (rsync --delete)", (invocation) => when(hasOption(invocation.args, /^--(?:del|delete(?:-\w+)*|remove-source-files)$/), () => [])),
-  rule("git-discard", "any", "discard", true, ["git"], "porzucenie zmian w drzewie roboczym albo usunięcie punktów powrotu (git)", gitDiscard),
+  rule("git-discard", "any", "discard", true, ["git"], "porzucenie zmian w drzewie roboczym albo usunięcie punktów kontrolnych (git)", gitDiscard),
   rule("redirect-overwrite", "any", "overwrite", false, [], "przekierowanie nadpisujące plik (>)", never),
   rule("remove-item", "powershell", "delete", false, ["remove-item"], "usuwanie plików (Remove-Item)", (invocation) => when(!hasOption(invocation.args, POWER_RECURSE), () => files(operands(invocation.args, POWER_VALUED)))),
   rule("remove-item-recursive", "powershell", "delete", true, ["remove-item"], "usuwanie drzewa katalogów (Remove-Item -Recurse)", (invocation) => when(hasOption(invocation.args, POWER_RECURSE), () => files(operands(invocation.args, POWER_VALUED)))),

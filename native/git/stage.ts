@@ -343,7 +343,7 @@ const STASH = { type: "string" as const, pattern: STASH_REF, description: "Wpis 
 const gitStage = defineCommandTool({
   name: TOOL,
   description:
-    "Selektywna praca z indeksem i zmianami roboczymi: wykaz fragmentów zmian z identyfikatorami, dodanie do indeksu i zdjęcie z indeksu całych ścieżek albo pojedynczych fragmentów, odłożenie zmian do schowka (stash) i ich ponowne zastosowanie oraz odrzucenie zmian roboczych w dwóch krokach z punktem kontrolnym przed wykonaniem. Odmawia na gałęziach chronionych i dla plików z poświadczeniami. Rewizję tworzy GitCommit, punkt powrotu GitCheckpoint.",
+    "Selektywna praca z indeksem i zmianami roboczymi: wykaz fragmentów zmian z identyfikatorami, dodanie do indeksu i zdjęcie z indeksu całych ścieżek albo pojedynczych fragmentów, odłożenie zmian do schowka (stash) i ich ponowne zastosowanie oraz odrzucenie zmian roboczych w dwóch krokach z punktem kontrolnym przed wykonaniem. Odmawia na gałęziach chronionych i dla plików z poświadczeniami. Rewizję z indeksu tworzy GitCommit z staged=true, punkt kontrolny do przywrócenia (rollback) GitCheckpoint.",
   sideEffects: "write",
   defaultCommand: "list",
   shared: { ...REPO, ...COMMON },

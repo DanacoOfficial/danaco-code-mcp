@@ -60,7 +60,7 @@ test("GitCheckpoint: porównanie ze stanem roboczym i z innym punktem", async ()
   expect((await fixture.call("GitCheckpoint", { action: "compare", checkpoint_id: "cp-9" })).text).toContain("ERR not_found");
 });
 
-test("GitCheckpoint: przywrócenie w dwóch krokach z koszem sesji i punktem powrotu", async () => {
+test("GitCheckpoint: przywrócenie (rollback) w dwóch krokach z koszem sesji i punktem kontrolnym stanu sprzed przywrócenia", async () => {
   write(fixture.repo, "src/a.ts", "export const a = 2;\n");
   write(fixture.repo, "zostaje.txt", "zostaje\n");
   await fixture.call("GitCheckpoint", { action: "create", label: "stan dobry" });

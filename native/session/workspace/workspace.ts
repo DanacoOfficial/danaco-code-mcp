@@ -18,7 +18,7 @@ interface WorkspaceSearch {
   content(request: { root: string; pattern: string; glob?: string; limit: number }): Promise<{ path: string; line: number; text: string }[]>;
 }
 
-/** Punkt rollback jednego korzenia; usługa `workspace_checkpoint` podłączana przez integratora. */
+/** Punkt kontrolny jednego korzenia do przywrócenia (rollback); usługa `workspace_checkpoint` podłączana przez integratora. */
 interface WorkspaceCheckpoints {
   create(request: { alias: string; path: string; label: string; repository: boolean }): Promise<{ id: string }>;
 }
@@ -232,7 +232,7 @@ async function runCheckpoint(input: Record<string, unknown>, context: ToolContex
   const label = typeof input["label"] === "string" ? input["label"] : "punkt wspólny";
   const points: CheckpointPoint[] = [];
   for (const root of roots) {
-    context.emit("punkt rollback: " + root.alias);
+    context.emit("punkt kontrolny: " + root.alias);
     try {
       const made = await checkpoints.create({ alias: root.alias, path: root.path, label, repository: root.kind === "repository" });
       points.push({ alias: root.alias, path: root.path, checkpoint: made.id, error: null });
@@ -285,7 +285,7 @@ const sessionWorkspace: ToolDefinition = defineCommandTool({
     },
     diff: { description: "podsumowanie zmian we wszystkich repozytoriach", properties: { aliases: ALIASES }, run: runDiff },
     checkpoint: {
-      description: "tworzy wspólny punkt rollback wszystkich korzeni",
+      description: "tworzy wspólny punkt kontrolny wszystkich korzeni",
       sideEffects: "write",
       properties: { label: { type: "string", minLength: 1, maxLength: 120, description: "Etykieta punktu. Domyślnie punkt wspólny." }, aliases: ALIASES },
       run: runCheckpoint,

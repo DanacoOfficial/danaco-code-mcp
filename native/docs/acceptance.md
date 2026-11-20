@@ -94,7 +94,7 @@ Mediana czasu do zwrotu sterowania po stronie natywnej: 0,143 ms. Bez pomiaru po
 
 | Narzędzie | MCP doręczenie (ms) | Natywne doręczenie (ms) | Przyspieszenie | Przyczyna |
 |---|---|---|---|---|
-| `Edit` | 2,13 | 1858,62 | 0,001 | Scenariusze zmieniają plik `.ts`. Po zapisie narzędzie czeka na diagnostykę serwera języka (interfejs `lsp`, `DIAGNOSTICS_QUIET_MS` = 1500 ms w `native/lsp/client.ts`), bo nowy błąd diagnostyki powoduje samoczynne wycofanie zapisu (wymaganie 5). Sterowanie wraca po 0,23 ms; opóźniony jest wynik. Plik bez serwera języka (`.txt`, `.md`) jest zapisywany w 1–2 ms. Sposób doręczania diagnostyki (w wyniku zapisu albo osobnym zdarzeniem) jest decyzją Operatora nr 11. |
+| `Edit` | 2,13 | 1858,62 | 0,001 | Scenariusze zmieniają plik `.ts`. Po zapisie narzędzie czeka na diagnostykę serwera języka (interfejs `lsp`, cisza serwera `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS`, domyślnie 1500 ms), bo nowy błąd diagnostyki powoduje samoczynne wycofanie zapisu (wymaganie 5). Sterowanie wraca po 0,23 ms; opóźniony jest wynik. Plik bez serwera języka (`.txt`, `.md`) jest zapisywany w 1–2 ms. Diagnostyka zostaje w wyniku zapisu (decyzja Operatora nr 11, wariant D); krótsza cisza dla szybkiego serwera języka skraca czas wyniku. |
 
 ### 5.2. Narzędzia poniżej orientacyjnego dwukrotnego przyspieszenia
 
@@ -224,10 +224,10 @@ Wykaz w sekcji 8.
 | 5 | `TestGate`: sposób liczenia pokrycia ścieżek krytycznych | łącznie dla plików pasujących do wzorców, nie osobno dla pliku |
 | 6 | `TestGate`: punkt odniesienia regresji pokrycia | najwyższe pokrycie wcześniejszych bramek sesji albo `baseline_file` |
 | 7 | `CronCreate`: ponowna zgoda przed każdym uruchomieniem terminowym | domyślnie bez ponownej zgody; włącza ją `DANACO_TOOLS_CRON_CONSENT_EACH_RUN=1` |
-| 8 | `Write`: wsad `files` bez podglądu | zapis jednokrokowy w transakcji |
+| 8 | `Write`: wsad `files` bez podglądu | wariant B: wsad zmieniający istniejące pliki zwraca podgląd z planem, wykonanie `action=apply` z `plan_id`; same nowe pliki jednym krokiem w transakcji |
 | 9 | Odstępstwa od MCP w narzędziach zapisu: `NotebookEdit replace` nie czyści wyjść, `whitespace` domyślnie `normalize`, `validate` domyślnie `reject`, `view` domyślnie `outline` | opisane w `native/files/write/PROGRAM.md` |
 | 10 | `git rm --cached` w `Bash` | dozwolone bez alarmu |
-| 11 | `Edit`, `Write`, `NotebookEdit`: diagnostyka serwera języka po zapisie w wyniku zapisu (ok. 1,9 s dla pliku `.ts`, z samoczynnym wycofaniem) albo osobnym zdarzeniem po wyniku | diagnostyka w wyniku zapisu |
+| 11 | `Edit`, `Write`, `NotebookEdit`: diagnostyka serwera języka po zapisie w wyniku zapisu (ok. 1,9 s dla pliku `.ts`, z samoczynnym wycofaniem) albo osobnym zdarzeniem po wyniku | wariant D: diagnostyka w wyniku zapisu; czasy w zmiennych Operatora `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS` (1500 ms) i `DANACO_TOOLS_FILES_WRITE_DIAGNOSTICS_TIMEOUT_S` (5 s) |
 | 12 | Rozmiar definicji narzędzi względem MCP: ładowanie definicji na żądanie w Code CLI albo ograniczenie parametrów (runda 3, ustalenie 26) | definicje pełne; opisy pól pozycji list wsadowych nie są powtarzane |
 | 13 | Przepisanie historii gałęzi dla 43 rewizji scalających bez wiersza `Signed-off-by` (O15) | historii nie przepisywano |
 | 14 | `GitCommit`: blokada rewizji przy znalezisku sekretu bez możliwości potwierdzenia | domyślnie potwierdzenie przez `intended`; blokadę włącza `DANACO_TOOLS_GIT_REVIEW_STRICT=1` |

@@ -78,12 +78,16 @@
     },
     {
       "name": "Write",
-      "short": "Zapisuje całą treść pliku: tworzy nowy, nadpisuje istniejący, dopisuje na początku albo końcu, zastępuje wartość klucza, sekcję albo symbol, a kilka plików zapisuje jedną transakcją. Użyj do nowych plików i wymiany całej treści; fragment zmienia Edit, a notatnik NotebookEdit. Zapis usuwający elementy pliku wstrzymuje alarm, a operacje cofa Undo.",
+      "short": "Zapisuje całą treść pliku: tworzy nowy, nadpisuje istniejący, dopisuje na początku albo końcu, zastępuje wartość klucza, sekcję albo symbol, a wsad plików jedną transakcją, zmianę istniejących po podglądzie z planem. Użyj do nowych plików i wymiany całej treści; fragment zmienia Edit. Usunięcie elementów pliku wstrzymuje alarm; operacje cofa Undo.",
       "program": "files",
       "path": "tools/Write",
       "side_effects": "write",
       "operator": false,
-      "commands": []
+      "commands": [
+        "write",
+        "plan",
+        "apply"
+      ]
     }
   ],
   "skills": [
@@ -252,6 +256,12 @@
       "source": "files/README.md"
     },
     {
+      "name": "DANACO_TOOLS_FILES_WRITE_DIAGNOSTICS_TIMEOUT_S",
+      "default": "5",
+      "description": "ile sekund kontrola po zapisie czeka na diagnostykę serwera języka (usługa `lsp`); ciszę serwera ustawia `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS`",
+      "source": "files/write/README.md"
+    },
+    {
       "name": "DANACO_TOOLS_FILES_WRITE_DIFF_LINES",
       "default": "6",
       "description": "liczba wierszy różnicy w wyniku",
@@ -296,7 +306,7 @@
     {
       "name": "DANACO_TOOLS_FILES_WRITE_REQUIRE_READ",
       "default": "1",
-      "description": "wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`); obejmuje `Write`, `NotebookEdit` oraz polecenia `edit`, `plan` i `apply` narzędzia `Edit`",
+      "description": "wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`); obejmuje `NotebookEdit` oraz polecenia `write`, `plan` i `apply` narzędzia `Write` i polecenia `edit`, `plan` i `apply` narzędzia `Edit`",
       "source": "files/write/README.md"
     },
     {

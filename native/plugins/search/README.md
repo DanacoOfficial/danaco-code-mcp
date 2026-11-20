@@ -66,6 +66,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_FILES_SEARCH_STRUCTURE_MAX_BYTES` | 1000000 | największy plik analizowany dla `scope` i `enclosing` | `files/README.md` |
 | `DANACO_TOOLS_FILES_SEARCH_TIMEOUT_S` | 30 | limit czasu `rg` i `git ls-files` | `files/README.md` |
 | `DANACO_TOOLS_FILES_STAT_MAX_PATHS` | 200 | największa liczba ścieżek po rozwinięciu wzorców | `files/README.md` |
+| `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS` | 1500 | cisza serwera bez prac w toku (ms, co najmniej 50), po której obowiązuje ostatnia publikacja diagnostyki dokumentu; skraca czas kontroli po zapisie `Edit`, `Write` i `NotebookEdit` dla szybkich serwerów języka | `lsp/README.md` |
 | `DANACO_TOOLS_LSP_FILE_BYTES_MAX` | 1048576 | limit rozmiaru pliku | `lsp/README.md` |
 | `DANACO_TOOLS_LSP_IDLE_S` | 600 | wygaszenie serwera po bezczynności | `lsp/README.md` |
 | `DANACO_TOOLS_LSP_INDEX_MAX_FILES` | 20000 | limit plików indeksu | `lsp/README.md` |

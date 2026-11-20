@@ -586,6 +586,7 @@ Ulepszenia (lista kontrolna autora):
 - [ ] [bezpieczeństwo] `validate` domyślnie `reject` dla JSON, YAML, TOML i kodu z dostępnym parserem; błąd po zapisie → samoczynne wycofanie z plikiem, wierszem i komunikatem
 - [ ] [bezpieczeństwo] migawka poprzedniej treści i wpis dziennika operacji; wynik podaje identyfikator operacji dla `Undo`
 - [ ] [funkcja] `files`: wsad wielu plików jako jedna transakcja (wszystko albo nic)
+- [ ] [bezpieczeństwo] wsad `files` zmieniający istniejące pliki zwraca podgląd z planem (W7.5), wykonanie `action=apply` z `plan_id`; plan traci ważność po zmianie któregokolwiek pliku; same nowe pliki zapisuje jeden krok; `action=plan` daje plan także dla samych nowych plików
 - [ ] [funkcja] `target`: zapis strukturalny — zastąpienie wartości klucza JSON, YAML, TOML albo sekcji Markdown bez podawania całego pliku
 - [ ] [znaki] wynik jednowierszowy: `OK ścieżka +12 -3 sha=ab12cd34ef56 op=op-7`; różnica tylko przy `diff=unified`
 - [ ] [funkcja] zachowanie stylu pliku: BOM, końce wierszy, końcowy znak nowego wiersza, prawa pliku
@@ -2340,6 +2341,7 @@ Ulepszenia (lista kontrolna autora):
 
 - [ ] [bezpieczeństwo] `switch` przy niezapisanych zmianach: alarm z wykazem plików i propozycją `GitCheckpoint`; kontynuacja wymaga `intended`
 - [ ] [funkcja] polecenia `delete` (dwa kroki, tylko gałęzie scalone albo z jawnym potwierdzeniem; gałęzie chronione odrzucane), `rename`, `worktree_add`, `worktree_list`
+- [ ] [bezpieczeństwo] `worktree_remove` w dwóch krokach: drzewo z niezatwierdzonymi zmianami wymaga `intended` ze ścieżką drzewa (alarm), a zmiany trafiają przed usunięciem do punktu kontrolnego; drzewo główne, zablokowane i zawierające katalog roboczy narzędzi są odrzucane; gałąź zostaje
 - [ ] [znaki] `list`: gałąź bieżąca, śledzenie, wiek ostatniej rewizji; gałęzie scalone zwinięte do licznika
 - [ ] [sterowanie] wykaz gałęzi chronionych `DANACO_TOOLS_GIT_PROTECTED_BRANCHES`
 
@@ -2376,6 +2378,7 @@ Ulepszenia (lista kontrolna autora):
 - [ ] [bezpieczeństwo] przed rewizją samokontrola `GitReview` (sekrety, zakres zapisu, format komunikatu); werdykt blokady zatrzymuje rewizję z plikiem i wierszem
 - [ ] [funkcja] `signoff` domyślnie włączone (`git commit -s`); stopka `Co-Authored-By` dopisywana, gdy jej brak
 - [ ] [funkcja] `amend=true` wyłącznie dla rewizji niewypchniętej i utworzonej w tej sesji
+- [ ] [funkcja] `staged=true`: rewizja dokładnie z indeksu przygotowanego przez `GitStage` (bez `git add` i bez `--only`), samokontrola różnicy indeksu względem HEAD; przy scaleniu w toku (MERGE_HEAD, bez niescalonych wpisów) dwa kroki z planem wiązanym z HEAD, MERGE_HEAD i drzewem indeksu
 - [ ] [znaki] potwierdzenie `skrót typ(zakres): temat | 3 pliki +40 -12`
 
 ## 13. Nowe narzędzia a narzędzia MCP
@@ -2391,7 +2394,7 @@ Dwadzieścia nowych narzędzi nie ma odpowiednika MCP; ich wykaz z programami za
 | `CodeAnalyze` | `verify` | zastępuje ręczne uruchamianie linterów w `Bash`; diagnostyka typów z `Lsp` |
 | `TestRun`, `TestGate` | `verify` | zastępują uruchamianie testów w `Bash` z ręcznym czytaniem wyjścia |
 | `EvidenceRecord`, `EvidenceVerify` | `verify` | uzupełniają `done_when` z `TaskCreate` i sekcję „wykonane” w `Report` |
-| `GitCheckpoint`, `GitStage`, `GitReview` | `git` | uzupełniają `GitCommit` (indeks selektywny, punkt powrotu, samokontrola przed rewizją) |
+| `GitCheckpoint`, `GitStage`, `GitReview` | `git` | uzupełniają `GitCommit` (indeks selektywny, punkt kontrolny z przywróceniem (rollback), samokontrola przed rewizją) |
 | `AgentWait` | `agents` | zastępuje `wait_s` w `AgentResult` i `AgentList` rejestracją warunku z jednym zdarzeniem |
 | `AgentWorkflow` | `agents` | uzupełnia `AgentStart` o drzewo wielu agentów pod limitem równoległości i budżetu |
 | `AgentHandback` | `agents` | zastępuje skracany tekst `AgentResult` wynikiem w schemacie |

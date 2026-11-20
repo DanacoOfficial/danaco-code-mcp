@@ -59,7 +59,7 @@
     },
     {
       "name": "checkpoint",
-      "description": "tworzy wspólny punkt rollback wszystkich korzeni",
+      "description": "tworzy wspólny punkt kontrolny wszystkich korzeni",
       "side_effects": "write",
       "operator": false
     }

@@ -23,6 +23,7 @@ metadata:
 | dopisanie wierszy na końcu albo na początku | `Write` z `mode: "append"` albo `"prepend"` |
 | nowa wartość klucza albo nowa treść sekcji bez podawania reszty pliku | `Write` z `target` |
 | kilka nowych plików, które mają powstać razem | `Write` z `files` |
+| wymiana treści kilku istniejących plików naraz | `Write` z `files`, potem `action: "apply"` z `plan_id` |
 | zmiana fragmentu, wiersza albo funkcji w istniejącym pliku | `Edit` |
 | ta sama zamiana w wielu plikach | `Edit` z `action: "plan"` |
 | komórki notatnika `.ipynb` | `NotebookEdit` |
@@ -30,7 +31,13 @@ metadata:
 
 ## Polecenia i parametry
 
-Narzędzie nie ma poleceń. Wywołanie podaje `file_path` z treścią albo listę `files`; schemat nie oznacza żadnego parametru jako wymaganego.
+Polecenie wybiera parametr `action`; wywołanie bez niego to `write`, zgodne z MCP.
+
+| Polecenie | Skutek | Parametry wymagane |
+|---|---|---|
+| `write` | zapis `file_path` albo wsadu `files`; wsad zmieniający istniejący plik zwraca podgląd z `plan-N` zamiast zapisu | `file_path` albo `files` |
+| `plan` | podgląd wsadu `files` z planem, także samych nowych plików; nic nie zapisuje | `files` |
+| `apply` | wykonanie planu jedną transakcją z treścią z chwili podglądu | `plan_id` |
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
@@ -39,7 +46,8 @@ Narzędzie nie ma poleceń. Wywołanie podaje `file_path` z treścią albo list�
 | `content_from` | string | nie | Ścieżka pliku tekstowego UTF-8, którego treść zostanie zapisana. |
 | `mode` | `create`, `overwrite`, `append`, `prepend` | nie | `create` odmawia, gdy plik istnieje; `overwrite` zastępuje treść albo tworzy plik; `append` i `prepend` dopisują. Domyślnie `overwrite`. |
 | `target` | object | nie | Zapis strukturalny w istniejącym pliku: `{key}` (JSON, YAML, TOML, ścieżka `a.b[0].c`) zastępuje wartość klucza, `{section}` (Markdown, `Tytuł > Podtytuł`) całą sekcję z nagłówkiem, `{symbol}` (`Klasa.metoda`) cały element. Reszta pliku zostaje znak w znak. |
-| `files` | array<object> | nie | Wsad od 1 do 100 plików jednej transakcji: wszystkie albo żaden. Pozycja ma pola pojedynczego zapisu (`file_path`, `content` albo `content_from`, `mode`, `target`, `mkdir_parents`, `mode_octal`, `eol`, `expect_sha256`). Wyklucza `file_path` i `content` wywołania; plik nie może wystąpić dwa razy. |
+| `files` | array<object> | nie | Wsad od 1 do 100 plików jednej transakcji: wszystkie albo żaden. Pozycja ma pola pojedynczego zapisu (`file_path`, `content` albo `content_from`, `mode`, `target`, `mkdir_parents`, `mode_octal`, `eol`, `expect_sha256`). Wyklucza `file_path` i `content` wywołania; plik nie może wystąpić dwa razy. Same nowe pliki zapisuje `write` od razu; pozycja zmieniająca istniejący plik daje podgląd z planem. |
+| `plan_id` | string | nie | Identyfikator `plan-N` z podglądu wsadu; wymagany w `apply`. |
 | `expect_sha256` | string | nie | Oczekiwany skrót pliku, 8–64 znaki szesnastkowe; zgodny zastępuje wcześniejszy odczyt, niezgodny odrzuca zapis. |
 | `mkdir_parents` | boolean | nie | Tworzy brakujące katalogi nadrzędne. Domyślnie `false`. |
 | `mode_octal` | string | nie | Prawa pliku ósemkowo (`0644`). Domyślnie prawa istniejącego pliku; nowy plik `0644`. |
@@ -59,7 +67,7 @@ Narzędzie nie ma poleceń. Wywołanie podaje `file_path` z treścią albo list�
 3. **Alarm ingerencji.** Nadpisanie porównuje elementy pliku (funkcje, klasy, metody, klucze, sekcje). Elementy zmienione są celem zapisu; każdy element, który znika, wstrzymuje zapis blokiem `!!! ALARM: ZMIANA WYKRACZA POZA WSKAZANY CEL — ZAPIS WSTRZYMANY !!!` z wykazem `- function average (w. 9–12): usunięty`. Plik pozostaje nietknięty. Alarm zgłasza też `(struktura pliku)`, gdy plik po zmianie przestaje się parsować, i `(utrata treści)`, gdy elementy pozostające z nazwy tracą znaczną część wierszy.
 4. **Potwierdzanie elementów.** Ostatni wiersz alarmu podaje gotową wartość: `powtórz wywołanie z intended=["average","Report"]`. Powtórz to samo wywołanie z `intended` wyłącznie wtedy, gdy każdy wymieniony element ma rzeczywiście zniknąć. Alarm może wystąpić ponownie z nową pozycją; kolejne wywołanie podaje wszystkie potwierdzone pozycje naraz.
 5. **Samoczynne wycofanie.** Po zapisie działa kontrola składni i diagnostyka serwera języka. Nowy błąd, którego nie było przed zmianą, wycofuje zapis: `WYCOFANO op-N: zapis wprowadził nowy błąd, przywrócono treść sprzed zmiany (plików: 1).` z wierszami `plik:wiersz:kolumna komunikat [kontroler]`. Operacja zostaje w wykazie `Undo` ze stanem `[wycofana samoczynnie]`.
-6. **Transakcja.** Wsad `files` jest jedną operacją `op-N`: błąd dowolnego pliku przywraca pliki już zapisane. Zapis każdego pliku jest atomowy; zachowane są BOM, końce wierszy, końcowy znak nowego wiersza i prawa pliku.
+6. **Transakcja.** Wsad `files` jest jedną operacją `op-N`: błąd dowolnego pliku przywraca pliki już zapisane. Wsad zmieniający istniejące pliki przechodzi przez plan: podgląd z wykazem plików (`nowy`, `zmiana`) i próbką różnic, potem `apply`. Plan jest jednorazowy, ważny 900 s i traci ważność po zmianie któregokolwiek pliku wsadu: `ERR plan_stale: Plan plan-1 jest nieaktualny, pliki zmieniły się po podglądzie: …` (powtórz wsad); plan wykonany daje `ERR plan_used`. Zapis każdego pliku jest atomowy; zachowane są BOM, końce wierszy, końcowy znak nowego wiersza i prawa pliku.
 7. **Cofanie.** Każdy zapis ma migawkę treści sprzed zmiany. `Undo` z `operation_id: "op-N"` przywraca poprzednią treść, a plik utworzony przenosi do kosza sesji. Pełna różnica operacji leży w `$DANACO_SESSION/native/safety/operations/op-N/change.diff`.
 
 ## Przykłady
@@ -112,6 +120,22 @@ OK /srv/app/a/one.txt +1 -0 sha=4355a46b19d3 op=op-3
 OK /srv/app/a/two.txt +1 -0 sha=53c234e5e847 op=op-3
 ```
 
+Wsad zmieniający istniejący plik — podgląd z planem, potem wykonanie `{ "action": "apply", "plan_id": "plan-1" }`:
+
+```json
+{ "files": [ { "file_path": "a/one.txt", "content": "jeden\n" }, { "file_path": "a/three.txt", "content": "3\n" } ] }
+```
+
+```text
+plan-1: plików 2, w tym zmienianych istniejących 1 (+2 -1); nic nie zapisano — wykonanie: action=apply plan_id=plan-1
+/srv/app/a/
+  one.txt +1 -1 zmiana
+  three.txt +1 -0 nowy
+@ one.txt
+-1 1
++1 jeden
+```
+
 Podgląd bez zapisu:
 
 ```json
@@ -150,6 +174,7 @@ WYCOFANO op-4: zapis wprowadził nowy błąd, przywrócono treść sprzed zmiany
 - Nadpisanie istniejącego pliku wymaga wcześniejszego odczytu `Read` w tej sesji albo zgodnego `expect_sha256`.
 - Alarm przed zapisem: gdy z pliku zniknęłyby funkcje, klucze albo sekcje, wynik zaczyna blok `!!! ALARM`, a plik pozostaje nietknięty. Zapis następuje dopiero po powtórzeniu wywołania z `intended` z ostatniego wiersza alarmu. Potwierdzaj wyłącznie elementy, które mają zniknąć; w innym razie popraw treść.
 - Samoczynne wycofanie: nowy błąd składni albo diagnostyki po zapisie daje `WYCOFANO op-N` i przywraca treść sprzed zmiany. Popraw treść i zapisz ponownie.
+- Dwa kroki: wsad `files` zmieniający istniejące pliki zwraca `plan-N` bez zapisu; zapisuje `action: "apply"` z `plan_id`.
 - Podgląd bez zapisu daje `dry_run: true`. Każdą operację `op-N` cofa `Undo`; plik utworzony trafia wtedy do kosza sesji.
 - Wynik `OK … bez zmian` oznacza treść identyczną z plikiem: operacja nie powstała.
 
