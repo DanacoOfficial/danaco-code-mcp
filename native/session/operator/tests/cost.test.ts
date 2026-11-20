@@ -61,6 +61,14 @@ test("summary liczy koszt, oszczędność pamięci podręcznej i pozostały bud�
   expect(event.text.length).toBeLessThan(1000);
 });
 
+test("filtr zawęża koszt, a pierwszy wiersz podaje nadal budżet całej sesji", async () => {
+  const session = open({ DANACO_TOOLS_SESSION_COST_PRICES: PRICES, DANACO_TOOLS_SESSION_COST_BUDGET_USD: "10" });
+  const event = await session.call("SessionCost", { agent: "main" });
+  expect(event.text.split("\n")[0]).toBe("koszt $3.95 (2 żądań) | budżet całej sesji $10.00, pozostało $4.95 (49.5%), stan ok");
+  const json = await session.call("SessionCost", { agent: "main", format: "json" });
+  expect(JSON.parse(json.text)).toMatchObject({ costUsd: 3.95, budget: { limitUsd: 10 } });
+});
+
 test("brak danych zużycia jest zgłaszany wprost, a narzędzia są nadal rozliczane", async () => {
   const session = open({}, null);
   const event = await session.call("SessionCost");
@@ -108,7 +116,7 @@ test("breakdown dzieli według modelu, agenta, narzędzia i polecenia", async ()
 test("filtry zawężają okres, model, agenta i narzędzie", async () => {
   const session = open({ DANACO_TOOLS_SESSION_COST_PRICES: PRICES, DANACO_TOOLS_SESSION_COST_BUDGET_USD: "10" });
   const recent = await session.call("SessionCost", { since: "20m", agent: "agent-2" });
-  expect(recent.text.split("\n")[0]).toBe("koszt $0.4000 (1 żądań) | budżet nieustawiony");
+  expect(recent.text.split("\n")[0]).toBe("koszt $0.4000 (1 żądań) | budżet całej sesji $10.00, pozostało $4.95 (49.5%), stan ok");
   const model = await session.call("SessionCost", { model: "billed", until: "2027-01-15T08:00:00Z", tool: "Work", format: "json" });
   const data = model.data as { report: { totalUsd: number; tools: { key: string }[] }; limits: { spentUsd: number }[] };
   expect(data.report.totalUsd).toBe(0.25);

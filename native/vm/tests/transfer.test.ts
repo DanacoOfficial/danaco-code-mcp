@@ -72,8 +72,34 @@ test("wysyłka: include, exclude, gitignore, kopia lustrzana i błąd klienta", 
   expect((await harness.call("VmLinuxUpload", {})).state).toBe("rejected");
 });
 
+test("wysyłka: gitignore pomija katalog .git także bez pliku .gitignore", async () => {
+  const seen = captureUploads();
+  writeTree(target, { ".git/HEAD": "ref: refs/heads/main\n", ".git/config": "[core]\n", "a.txt": "alfa" });
+  const linux = await harness.call("VmLinuxUpload", { source_dir: target, gitignore: true });
+  expect(linux.text).toStartWith("wysłano 1 plików (");
+  expect(seen[0]).toEqual(["a.txt"]);
+  const android = await harness.call("VmAndroidUpload", { source_dir: target, gitignore: true });
+  expect(android.text).toStartWith("wysłano 1 plików (");
+  expect(seen[1]).toEqual(["a.txt"]);
+});
+
+test("wysyłka: limit liczby plików liczy pliki po wyborze include, exclude i gitignore", async () => {
+  await harness.executor.shutdown();
+  harness.cleanup();
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_UPLOAD_MAX_FILES: "3" } });
+  const seen = captureUploads();
+  const root = temporaryDirectory("danaco-vm-limit-");
+  writeTree(root, { "a/1.txt": "1", "a/2.txt": "2", "b/3.txt": "3", "b/4.txt": "4" });
+  const narrowed = await harness.call("VmLinuxUpload", { source_dir: root, include: ["a/**"] });
+  expect(narrowed.text).toStartWith("wysłano 2 plików (");
+  expect(seen[0]).toEqual(["a/1.txt", "a/2.txt"]);
+  const full = await harness.call("VmLinuxUpload", { source_dir: root, replace: true });
+  expect(full.text).toStartWith("ERR too_many_files: Katalog " + root + " ma ponad 3 plików.");
+  expect(full.text).toContain("include i exclude");
+});
+
 test("pomoce plików: wzorce gitignore, wybór i limit liczby plików", () => {
-  expect(gitignorePatterns(target)).toEqual([]);
+  expect(gitignorePatterns(target)).toEqual([".git/**", "**/.git/**"]);
   const patterns = gitignorePatterns(source);
   expect(patterns).toContain("**/build/**");
   expect(patterns).toContain("lokalny.txt");

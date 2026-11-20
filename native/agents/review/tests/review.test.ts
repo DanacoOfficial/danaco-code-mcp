@@ -163,6 +163,15 @@ describe("AgentReview: panel recenzentów", () => {
     expect(agentTask?.task).toContain("Dodatkowe wskazania zlecającego: sprawdź eksporty");
   });
 
+  test("cel: pierwsza rewizja repozytorium bez rodzica jest przeglądana względem pustego drzewa", async () => {
+    const event = await fixture.call("AgentReview", { revision: "HEAD", checklist: ["naming"] });
+    expect(event.text).toStartWith("review-1 APPROVE");
+    expect(fixture.agents.requests.at(-1)?.task).toContain("Przedmiot przeglądu: rewizja HEAD.");
+    expect(fixture.agents.requests.at(-1)?.task).toContain("- src/alpha.ts");
+    const material = readFileSync(join(fixture.harness.sessionDir, "native", "agents", "review", "review-1", "material.diff"), "utf8");
+    expect(material).toContain("+export function alpha(): number {");
+  });
+
   test("błędy celu: wykluczające się parametry, brak zmian, zła rewizja, nieznany agent", async () => {
     expect((await fixture.call("AgentReview", {})).text).toStartWith("ERR nothing_to_review: Brak zmian do przeglądu: zmiany drzewa roboczego względem HEAD.");
     expect((await fixture.call("AgentReview", { staged: true, revision: "HEAD" })).text).toStartWith("ERR invalid_argument: Parametry revision, staged wykluczają się.");

@@ -1,6 +1,6 @@
 # Plugin terminal — Terminal i zadania w tle
 
-Wykonywanie poleceń bash i PowerShell na hoście sesji jako zadań w tle ze strażnicą poleceń czekających, interaktywnych i zmieniających pliki oraz nadzór nad zadaniami w tle wszystkich narzędzi. Polecenie uruchamia Bash albo PowerShell, stan, wynik, zatrzymanie i ponowienie zadania daje Work, a bieżące wyjście zdarzeniami dostarcza Monitor; każde wywołanie wraca natychmiast, wynik przychodzi zdarzeniem i ma w kontekście do 1000 znaków.
+Polecenia bash i PowerShell na hoście sesji jako zadania w tle ze strażnicą poleceń czekających, interaktywnych i zmieniających pliki oraz nadzór nad zadaniami w tle wszystkich narzędzi: polecenie uruchamia Bash albo PowerShell, stan, wynik, zatrzymanie i ponowienie daje Work, a bieżące wyjście zdarzeniami dostarcza Monitor.
 
 | | |
 |---|---|
@@ -25,7 +25,7 @@ Wykonywanie poleceń bash i PowerShell na hoście sesji jako zadań w tle ze str
 
 1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
 2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
-3. Polecenia czekające (sleep, pętle odpytujące, śledzenie pliku) i interaktywne są odrzucane kodem waiting_command; wynik długiego polecenia przychodzi sam.
+3. Polecenia czekające (sleep, pętle odpytujące, śledzenie pliku) są odrzucane kodem waiting_command, a interaktywne kodem interactive_command; wynik długiego polecenia przychodzi sam.
 4. Polecenia nadpisujące albo usuwające pliki są wstrzymywane alarmem albo odrzucane; pliki zmienia się narzędziami Edit, Write i Delete.
 
 ## Narzędzia

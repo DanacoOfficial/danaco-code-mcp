@@ -106,4 +106,13 @@ describe("TestGate z przebiegiem własnym", () => {
     expect(gate.text).not.toContain("tests (brak przebiegu");
     expect(existsSync(join(project.dir, ".coverage"))).toBe(false);
   });
+
+  test("framework custom bez command jest błędem jak w TestRun, a z command uruchamia podane polecenie", async () => {
+    project = makeProject({ "a.txt": "x\n" });
+    bench = makeBench(project.dir);
+    const missing = await bench.call("TestGate", { framework: "custom", checks: ["tests"] });
+    expect(missing.text).toBe("ERR invalid_argument: framework=custom wymaga parametru command.");
+    const own = await bench.call("TestGate", { framework: "custom", command: "printf '(pass) jeden\\n(pass) dwa\\n'", checks: ["tests"] });
+    expect(own.text).toContain("testy 2 ok, 0 fail");
+  });
 });

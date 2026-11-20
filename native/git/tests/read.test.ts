@@ -213,6 +213,23 @@ test("GitLog: śledzenie zmiany nazwy, puste repozytorium i błędy", async () =
   expect((await fixture.call("GitLog", { repo: empty })).text).toBe("brak rewizji");
 });
 
+test("GitDiff i GitShow ze stat: plik dodany, usunięty i przeniesiony ma własny stan", async () => {
+  write(fixture.repo, "b.txt", "nowy\n");
+  commitAll(fixture.repo, "feat: dodaj b");
+  sh(fixture.repo, "rm", "-q", "README.md");
+  sh(fixture.repo, "mv", "src/util/b.ts", "src/util/c.ts");
+  commitAll(fixture.repo, "refactor: usuń opis i przenieś b");
+  const added = await fixture.call("GitDiff", { base: "HEAD~2", target: "HEAD~1", stat: true });
+  expect(added.text).toBe("pliki 1 | +1 -0\nA b.txt +1 -0");
+  const range = await fixture.call("GitDiff", { base: "HEAD~2", target: "HEAD", stat: true });
+  expect(range.text).toBe("pliki 3 | +1 -1\nD README.md +0 -1\nA b.txt +1 -0\nR src/util/b.ts→src/util/c.ts +0 -0");
+  const shownAdded = await fixture.call("GitShow", { rev: "HEAD~1", stat: true });
+  expect(shownAdded.text).toContain("A b.txt +1 -0");
+  const shown = await fixture.call("GitShow", { stat: true });
+  expect(shown.text).toContain("D README.md +0 -1");
+  expect(shown.text).toContain("R src/util/b.ts→src/util/c.ts +0 -0");
+});
+
 test("GitShow: metadane w dwóch wierszach, zestawienie, kilka rewizji i treść pliku", async () => {
   write(fixture.repo, "src/a.ts", SOURCE.replace("return 1", "return 10"));
   write(fixture.repo, "config/secrets.json", "{}\n");

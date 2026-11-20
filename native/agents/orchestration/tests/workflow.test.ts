@@ -185,6 +185,16 @@ test("budżet łączny dzieli kwotę i pomija węzły po wyczerpaniu", async () 
   expect(target.agents.requests[2]?.budget_usd).toBe(0.5);
 });
 
+test("budżet łączny: agenci równoległi dostają równe części, jak podaje plan", async () => {
+  const target = bench();
+  target.agents.reply = () => ({ result: "ok", cost_usd: 0.1 });
+  const plan = await call(target, { action: "plan", shape: "fanout", tasks: ["a", "b"], budget_usd: 1 });
+  expect(plan.text.split("\n")[0]).toContain("(0.50 USD na agenta bez własnego budżetu)");
+  const event = await call(target, { shape: "fanout", tasks: ["a", "b"], budget_usd: 1 });
+  expect(event.state).toBe("done");
+  expect(target.agents.requests.map((request) => request.budget_usd)).toEqual([0.5, 0.5]);
+});
+
 test("budżet własny węzła i limit budżetu Operatora", async () => {
   const target = bench({ DANACO_TOOLS_AGENTS_WORKFLOW_BUDGET_USD: "0.6" });
   const event = await call(target, { tree: { steps: [{ task: "a", budget_usd: 0.5 }, { task: "b", budget_usd: 5 }] }, budget_usd: 9 });

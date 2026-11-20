@@ -340,3 +340,23 @@ Stan po uzupełnieniu opisów krótkich i skilli wszystkich narzędzi, przegląd
 | Uwagi pozostawione do decyzji albo naprawy | 16 pozycji, `docs/plugins-review.md`, sekcja 6 |
 
 Do wykonania w następnym etapie: wpięcie w Code CLI wykazu `executor.catalog()` w miejsce pełnych definicji z `executor.tools()` oraz wywołanie `executor.compacted()` po kompakcji kontekstu.
+
+## 14. Przebieg końcowy po pełnym audycie skilli (20.11.2026)
+
+Rewizja wyjściowa przebiegu: `79f6c94` (gałąź `danacotools-integration` po scaleniu gałęzi `danacotools-defects-*` i `danacotools-skills-*`). Wynik audytu i wykaz napraw: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/plugins-review.md`, sekcje 7 i 8.
+
+| Pozycja | Wynik |
+|---|---|
+| Scalone gałęzie | `danacotools-defects-write`, `danacotools-defects-guard`, `danacotools-defects-session` i 7 gałęzi `danacotools-skills-*`; żadna nie ma rewizji spoza `danacotools-integration`; ich worktree usunięto, gałęzie pozostają |
+| Pluginy i narzędzia | 19 pluginów, 130 narzędzi w 16 programach |
+| Skille poprawione w audycie | 105 ze 130; w 29 przebieg końcowy opisał zachowanie po naprawie kodu |
+| Usterki kodu z audytu skilli | 23 zgłoszone, 23 naprawione, każda z testem odtwarzającym; otwarte 0 |
+| Opis krótki | od 240 do 457 znaków, średnio 344; 52 ponad cel 350 znaków, limit 500 |
+| Rozmiar wykazu startowego | 47 806 znaków; pełne definicje 352 599 znaków, skille 1 147 984 znaki |
+| `bun core/scripts/plugins.ts --check` | `OK (plugins): 19 pluginów, rozjazd z kodem: 0, braki treści: 0` |
+| `bun core/scripts/check.ts all` | `OK (names, headers, licenses, plugins): 130 narzędzi w 16 programach` |
+| `tsc --noEmit -p tsconfig.json` | kod 0 |
+| `bun test` | 2476 testów zaliczonych, 0 niezaliczonych, 179 plików testów, 20 711 sprawdzeń, czas 139,47 s |
+| Pozostałości w `$TMPDIR` | testy `lsp` (`bun test lsp`, 81 testów) zostawiają puste katalogi serwerów języka: `pyright-<pid>-*`, `proc-macro-srv*-0` i dwa katalogi o nazwie 32 znaków szesnastkowych; pozostałe testy nie zostawiają plików. Usterka otwarta w `native/lsp` (serwery dostają `$TMPDIR` sesji bez katalogu własnego usuwanego po zamknięciu) |
+
+Zmiana zachowania widoczna dla klienta okienkowego: sesja głosowa zakończona błędem ma stan `failed` (zdarzenie `state`), a nie `stopped`. Zmiana wymagająca potwierdzenia w maszynie Windows: `stdin` narzędzia `VmWindowsExec` trafia na standardowe wejście procesu potomnego PowerShell przez plik tymczasowy.

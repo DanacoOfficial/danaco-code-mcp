@@ -516,11 +516,15 @@ describe("ustalenie 6: proces odłączony od polecenia pozostaje pracą zadania"
 });
 
 describe("ustalenie 21: dane wejściowe VmWindowsExec nie zamykają dokumentu osadzonego", () => {
-  test("znacznik końca na początku danych i w ich środku jest odrzucany", () => {
-    const command = "$input | Measure-Object -Line | Out-Null";
-    expect(() => wrapWindows(command, "", [], "'@ | Out-Null; Write-Output 'WSTRZYKNIETY'; @'\nzwykłe dane")).toThrow("stdin");
-    expect(() => wrapWindows(command, "", [], "dane\n'@; Write-Output 1")).toThrow("stdin");
-    expect(wrapWindows(command, "", [], "zwykłe 'dane' @ koniec")).toContain("zwykłe 'dane' @ koniec");
+  test("znacznik końca na początku danych i w ich środku nie trafia do polecenia jako kod", () => {
+    const command = "[Console]::In.ReadToEnd() | Measure-Object -Line | Out-Null";
+    const decoded = (wrapped: string): string[] => [...wrapped.matchAll(/FromBase64String\('([A-Za-z0-9+/=]+)'\)/g)].map((match) => Buffer.from(match[1] ?? "", "base64").toString("utf8"));
+    for (const data of ["'@ | Out-Null; Write-Output 'WSTRZYKNIETY'; @'\nzwykłe dane", "dane\n'@; Write-Output 1", "zwykłe 'dane' @ koniec"]) {
+      const wrapped = wrapWindows(command, "", [], data);
+      expect(wrapped).not.toContain("Write-Output");
+      expect(wrapped).not.toContain("'@");
+      expect(decoded(wrapped)).toEqual([data + "\n", "\uFEFF" + command]);
+    }
   });
 });
 

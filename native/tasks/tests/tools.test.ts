@@ -100,6 +100,14 @@ test("dedupe zwraca istniejące otwarte zadanie", async () => {
   expect(await call("TaskCreate", { tasks: [{ subject: "P" }, { subject: "Q" }] })).toBe("#3 #4 (2)");
 });
 
+test("dedupe podaje bieżący status istniejącego zadania", async () => {
+  start();
+  await call("TaskCreate", { subject: "Dodać walidację" });
+  await call("TaskUpdate", { taskId: "1", status: "in_progress" });
+  expect(await call("TaskCreate", { subject: "dodać walidację ", dedupe: true })).toBe("#1 in_progress (istniejące)");
+  expect(await call("TaskCreate", { subject: "dodać walidację", status: "pending", dedupe: true })).toBe("#1 in_progress (istniejące)");
+});
+
 test("szablon wbudowany i szablon zapisany w sesji tworzą łańcuch zadań", async () => {
   start();
   expect(await call("TaskCreate", { template: "change", subject: "Logowanie", priority: "high" })).toBe("#1-#3 (3)");
@@ -378,6 +386,16 @@ test("widoki board i timeline oraz filtr overdue", async () => {
   expect(await call("TaskList", { view: "timeline", group_by: "tag" })).toBe("ERR invalid_argument: Parametr group_by nie łączy się z view=timeline. Grupowanie działa w view=list.");
   expect(await call("TaskGet", { taskId: 2, history: "none" })).toBe("#2 ▶ Dziś termin:2026-11-19T18:00 [█████░░░░░] 50% · rev 1");
   expect(readFileSync(sessionFile("tasks.md"), "utf8")).toContain("postęp [█████░░░░░] 50%");
+});
+
+test("timeline: zadanie zamknięte z minionym terminem nie jest po terminie", async () => {
+  start();
+  await call("TaskCreate", { subject: "Uzgodnić nazwy kolumn", due: "2026-11-10" });
+  await call("TaskUpdate", { taskId: "1", status: "completed" });
+  const timeline = await call("TaskList", { view: "timeline" });
+  expect(timeline).not.toContain("po terminie");
+  expect(timeline).toStartWith("zamknięte (1)\n  #1 ✓");
+  expect(await call("TaskList", { overdue: true, view: "list" })).toBe("0");
 });
 
 test("zadania zamknięte dawniej niż 7 dni są ukryte bez include_done", async () => {

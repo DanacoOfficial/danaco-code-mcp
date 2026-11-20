@@ -99,6 +99,17 @@ describe("TestRun z własnym poleceniem", () => {
     expect(rerun.text).toContain("uwaga: ten framework nie wybiera pojedynczych testów");
   });
 
+  test("failed bez run_id pomija przebieg, którego ponowienie już przeszło", async () => {
+    const { bench, project } = setup({ "wynik.tap": "ok 1 - pierwszy\nnot ok 2 - drugi\n" });
+    const first = await bench.call("TestRun", { command: "cat wynik.tap; grep -q 'not ok' wynik.tap && exit 1; exit 0" });
+    expect(first.text).toMatch(/^FAIL run-\d+ custom: 1 ok, 1 fail/);
+    project.write("wynik.tap", "ok 1 - pierwszy\nok 2 - drugi\n");
+    const fixed = await bench.call("TestRun", { action: "failed" });
+    expect(fixed.text).toMatch(/^ponowiono 1 z run-\d+: nadal nieudane 0\nPASS run-/);
+    const again = await bench.call("TestRun", { action: "failed" });
+    expect(again.text).toStartWith("ERR not_found: Brak przebiegu z awariami");
+  });
+
   test("zgłasza błąd przebiegu bez przypadków z końcem wyjścia", async () => {
     const { bench } = setup({ "README.md": "x\n" });
     const event = await bench.call("TestRun", { command: "echo awaria kompilacji >&2; exit 2" });

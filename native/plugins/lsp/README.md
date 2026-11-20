@@ -14,7 +14,7 @@ Nawigacja po kodzie i diagnostyka plików przez serwer języka z analizą lokaln
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `Lsp` | `lsp` | `definition`, `references`, `hover`, `document_symbols`, `workspace_symbols`, `diagnostics`, `rename`, `implementations`, `type_definition`, `call_hierarchy`, `code_actions`, `servers` | Odpowiada na pytania o znaczenie kodu przez serwer języka: definicja i odwołania symbolu, sygnatura, symbole pliku, błędy kompilatora we wskazanych plikach, implementacje, hierarchia wywołań i podgląd zmiany nazwy. Użyj, gdy symbol jest już znany, oraz po edycji do sprawdzenia błędów pliku; symbol po fragmencie nazwy znajdzie SearchCode, a tekst w plikach SearchContent. |
+| `Lsp` | `lsp` | `definition`, `references`, `hover`, `document_symbols`, `workspace_symbols`, `diagnostics`, `rename`, `implementations`, `type_definition`, `call_hierarchy`, `code_actions`, `servers` | Odpowiada na pytania o znaczenie kodu przez serwer języka: definicja, odwołania, sygnatura, symbole pliku, błędy kompilatora, implementacje, hierarchia wywołań i podgląd zmiany nazwy. Użyj, gdy symbol jest znany, i po edycji do sprawdzenia błędów; symbol po fragmencie nazwy znajdzie SearchCode, a tekst SearchContent. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

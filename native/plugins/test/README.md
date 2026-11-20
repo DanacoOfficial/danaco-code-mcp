@@ -30,7 +30,7 @@ Uruchamianie testów projektu z wynikiem strukturalnym oraz bramka jakości por�
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
 | `TestGate` | `verify` | `check`, `policy`, `show` | Wydaje werdykt jakości projektu: uruchamia testy z pomiarem pokrycia i audyt zależności, a wynik porównuje z progami Operatora dla pokrycia, regresji pokrycia, podatności i analizy kodu. Użyj przed zgłoszeniem pracy jako gotowej; do samej pracy nad testami i awariami służy TestRun. |
-| `TestRun` | `verify` | `run`, `failed`, `show`, `list` | Uruchamia testy projektu z samoczynnym wykryciem frameworka i zwraca wynik strukturalny: werdykt, liczniki, treść awarii oraz regresje i naprawy względem poprzedniego przebiegu sesji. Użyj po zmianie kodu zamiast uruchamiania testów w terminalu, także do ponowienia samych nieudanych testów; werdykt pokrycia i progów jakości wydaje TestGate. |
+| `TestRun` | `verify` | `run`, `failed`, `show`, `list` | Uruchamia testy projektu z samoczynnym wykryciem frameworka i zwraca wynik strukturalny: werdykt, liczniki, treść awarii oraz regresje i naprawy względem wcześniejszych przebiegów sesji. Użyj po zmianie kodu zamiast testów w terminalu, także do ponowienia samych nieudanych; werdykt pokrycia i progów jakości wydaje TestGate. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

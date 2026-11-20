@@ -30,7 +30,7 @@ Odczyt treści obrazów, skanów, plików PDF, nagrań i wideo w procesie Code C
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
 | `MediaRead` | `media` | `ocr`, `image`, `audio`, `video`, `info` | Odczytuje treść plików multimedialnych: tekst z obrazu, skanu i PDF z pewnością rozpoznania, opis obrazu, transkrypcję nagrania z sygnaturami czasu, klatki kluczowe wideo oraz typ pliku rozpoznany po treści. Użyj dla pliku, którego nie da się przeczytać jako tekst; plik tekstowy czyta Read, a mowę na żywo i odczyt głosem obsługuje MediaVoice. |
-| `MediaVoice` | `media` | `listen`, `speak`, `talk`, `stop`, `status`, `voices` | Obsługuje głos w rozmowie z Operatorem: dyktowanie do pola czatu, odczyt tekstu albo ostatniej odpowiedzi głosem z zapisem nagrania, rozmowę głosową, stan sesji głosowych i wykaz głosów. Dyktowanie, rozmowę i zatrzymanie uruchamia wyłącznie Operator; agent może odczytać tekst do pliku dźwiękowego i sprawdzić stan. Gotowe nagranie transkrybuje MediaRead. |
+| `MediaVoice` | `media` | `listen`, `speak`, `talk`, `stop`, `status`, `voices` | Obsługuje głos w rozmowie z Operatorem: dyktowanie do pola czatu, odczyt tekstu albo ostatniej odpowiedzi głosem z zapisem nagrania, rozmowę głosową, stan sesji i wykaz głosów. Dyktowanie, rozmowę i zatrzymanie uruchamia wyłącznie Operator; agent odczytuje tekst do pliku i sprawdza stan. Gotowe nagranie czyta MediaRead. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

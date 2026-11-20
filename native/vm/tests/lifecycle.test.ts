@@ -145,7 +145,7 @@ test("stop: plan traci ważność po zmianie plików maszyny, a błąd pobrania 
   const android = await harness.call("VmAndroidStop");
   expect(android.text).toContain("wykaz plików maszyny niedostępny");
   harness.client.on("stop", { code: 1, stderr: "danaco-vm: nie ma sesji" });
-  expect((await harness.call("VmAndroidStop", { plan_id: "plan-3" })).text).toBe("EXIT 1 1.2 s\ndanaco-vm: nie ma sesji");
+  expect((await harness.call("VmAndroidStop", { plan_id: "plan-3" })).text).toBe("EXIT 1 1.2 s\ndanaco-vm: nie ma sesji\nmaszyna NIE została zatrzymana; plan plan-3 pozostaje ważny");
 });
 
 /** Czeka na zdarzenie wyniku o treści zaczynającej się od podanego tekstu. */
@@ -347,4 +347,99 @@ test("stop: skrót treści w maszynie Windows i plan nieaktualny po zmianie czas
   listing.stamp = "638000000990000000";
   expect((await harness.call("VmWindowsStop", { plan_id: "plan-1" })).text).toStartWith("ERR plan_stale");
   expect(harness.client.of("stop")).toHaveLength(0);
+});
+
+test("start: brak katalogu upload_dir jest błędem przed startem maszyny", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const missing = join(temporaryDirectory("danaco-vm-missing-"), "brak");
+  const result = await harness.call("VmLinuxStart", { upload_dir: missing });
+  expect(result.text).toStartWith("ERR invalid_argument: Katalog do wysłania nie istnieje albo nie jest katalogiem: " + missing);
+  expect(harness.client.of("start")).toHaveLength(0);
+});
+
+test("start: błąd wysyłki po starcie zachowuje wiersz gotowości uruchomionej sesji", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0", DANACO_TOOLS_VM_UPLOAD_MAX_FILES: "1" } });
+  const project = temporaryDirectory("danaco-vm-project-");
+  writeTree(project, { "a.txt": "alfa", "b.txt": "beta" });
+  const result = await harness.call("VmLinuxStart", { upload_dir: project });
+  expect(result.text).toStartWith("gotowa: linux/abcd1234 po 1.2 s");
+  expect(result.text).toContain("ERR too_many_files");
+  expect(result.isError).toBe(true);
+  expect(harness.client.of("start")).toHaveLength(1);
+});
+
+test("stop: plan przeterminowany jest błędem przed pobraniem plików", async () => {
+  const clock = new ManualClock();
+  harness = createVmHarness({ clock, env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const target = temporaryDirectory("danaco-vm-target-");
+  await harness.call("VmLinuxStart");
+  harness.client.on("shell", { stdout: "wynik/a.txt\t4\n" });
+  harness.client.on("pobierz", (request) => {
+    writeTree(request.operation.at(-1) ?? "", { "wynik/a.txt": "alfa" });
+    return { stdout: "{}" };
+  });
+  await harness.call("VmLinuxStop");
+  clock.advance(901_000);
+  const expired = await harness.call("VmLinuxStop", { plan_id: "plan-1", get_paths: ["wynik"], target_dir: target });
+  expect(expired.text).toStartWith("ERR plan_expired");
+  expect(harness.client.of("pobierz")).toHaveLength(0);
+  expect(existsSync(join(target, "wynik/a.txt"))).toBe(false);
+});
+
+test("stop: nieudane zatrzymanie zachowuje podsumowanie pobrania i ważność planu", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const target = temporaryDirectory("danaco-vm-target-");
+  await harness.call("VmLinuxStart");
+  harness.client.on("shell", { stdout: "wynik/a.txt\t4\n" });
+  harness.client.on("pobierz", (request) => {
+    writeTree(request.operation.at(-1) ?? "", { "wynik/a.txt": "alfa" });
+    return { stdout: "{}" };
+  });
+  await harness.call("VmLinuxStop");
+  harness.client.on("stop", { code: 1, stderr: "danaco-vm: maszyna zajęta" });
+  const failed = await harness.call("VmLinuxStop", { plan_id: "plan-1", get_paths: ["wynik"], target_dir: target });
+  expect(failed.isError).toBe(true);
+  expect(failed.text).toBe("EXIT 1 1.2 s\ndanaco-vm: maszyna zajęta\npobrano 1 plików (4 B) do " + target + "\nmaszyna NIE została zatrzymana; plan plan-1 pozostaje ważny");
+  harness.client.on("stop", {});
+  const retried = await harness.call("VmLinuxStop", { plan_id: "plan-1" });
+  expect(retried.text).toStartWith("zatrzymano linux/abcd1234");
+  expect((await harness.call("VmLinuxStop", { plan_id: "plan-1" })).text).toStartWith("ERR plan_used");
+});
+
+test("studio: stan narzędzi jest prowadzony osobno dla każdego profilu sandboxa", async () => {
+  const clock = new ManualClock();
+  harness = createVmHarness({ clock, env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const project = temporaryDirectory("danaco-vm-project-");
+  writeTree(project, { "a.txt": "alfa" });
+  await harness.call("VmDesignStudioStart", { profile: "web", project, ttl_min: 60 });
+  await harness.call("VmDesignStudioUpload", { profile: "web", source_dir: project });
+  await harness.call("VmDesignStudioStart", { profile: "3d", project });
+  const sandboxes = [
+    { zadanie: "abcd1234", gotowa: true, gniazdo: 1, trwa_s: 5, profil: "strony" },
+    { zadanie: "abcd1234", gotowa: true, gniazdo: 2, trwa_s: 5, profil: "3d" },
+  ];
+  harness.client.on("stan", { stdout: JSON.stringify({ gniazda: 4, sesje: sandboxes, kolejka: [] }) });
+  expect((await harness.call("VmDesignStudioStatus", { profile: "web" })).text).toContain("samoczynne zatrzymanie za 60 min");
+  expect((await harness.call("VmDesignStudioUpload", { profile: "web", source_dir: project })).text).toBe("bez zmian: 0 z 1 plików do wysłania");
+  harness.client.on("shell", { stdout: "" });
+  const plan = await harness.call("VmDesignStudioStop", { profile: "3d" });
+  const stopped = await harness.call("VmDesignStudioStop", { profile: "3d", plan_id: /plan-\d+/.exec(plan.text)?.[0] ?? "" });
+  expect(stopped.text).toStartWith("zatrzymano design-studio/abcd1234");
+  expect(harness.client.of("stop").at(-1)?.operation).toEqual(["stop", "--profil", "3d"]);
+  expect((await harness.call("VmDesignStudioStatus", { profile: "web" })).text).toContain("samoczynne zatrzymanie za 60 min");
+  expect((await harness.call("VmDesignStudioStatus")).text).toContain("samoczynne zatrzymanie za 60 min");
+  expect(harness.executor.deferred()).toHaveLength(1);
+});
+
+test("studio: zmiana profilu przenosi stan sandboxa i zegar bezczynności", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const project = temporaryDirectory("danaco-vm-project-");
+  writeTree(project, { "a.txt": "alfa" });
+  await harness.call("VmDesignStudioStart", { profile: "web", project, ttl_min: 30 });
+  await harness.call("VmDesignStudioUpload", { profile: "web", source_dir: project });
+  harness.client.on("stan", { stdout: JSON.stringify({ gniazda: 4, sesje: [{ zadanie: "abcd1234", gotowa: true, gniazdo: 1, trwa_s: 5, profil: "wideo" }], kolejka: [] }) });
+  expect((await harness.call("VmDesignStudioProfile", { profile: "web", new_profile: "video" })).text).toStartWith("profil zmieniony na video");
+  expect((await harness.call("VmDesignStudioUpload", { profile: "video", source_dir: project })).text).toBe("bez zmian: 0 z 1 plików do wysłania");
+  expect(harness.executor.deferred()).toHaveLength(1);
+  expect(harness.executor.deferred()[0]).toMatchObject({ input: { profile: "video" } });
 });

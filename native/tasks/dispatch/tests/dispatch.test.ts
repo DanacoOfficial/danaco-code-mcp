@@ -50,6 +50,17 @@ afterEach(async () => {
   }
 });
 
+test("limit agentów Operatora 0 bez max_agents oznacza brak limitu", async () => {
+  const target = bench({ DANACO_TOOLS_TASKS_DISPATCH_MAX_AGENTS: "0" });
+  target.tasks.add("1");
+  target.tasks.add("2");
+  target.tasks.add("3");
+  const unlimited = await call(target, {});
+  expect(unlimited.text.split("\n")[0]).toStartWith("dispatch-1 plan: 3 do przekazania, 0 odroczone");
+  const limited = await call(target, { max_agents: 2 });
+  expect(limited.text.split("\n")[0]).toStartWith("dispatch-2 plan: 2 do przekazania, 1 odroczone");
+});
+
 test("plan wybiera gotowe zadania według priorytetu i podaje powód każdego odroczenia", async () => {
   const target = bench({ DANACO_TOOLS_TASKS_DISPATCH_MAX_AGENTS: "3" });
   target.agents.add(9, { write_scope: ["/srv/zajete"] });

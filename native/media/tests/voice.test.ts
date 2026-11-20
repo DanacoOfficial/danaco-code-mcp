@@ -84,7 +84,10 @@ test("speak czyta ostatnią odpowiedź agenta i odrzuca brak treści", async () 
   const empty = await h.call("MediaVoice", { action: "speak", text: "… !!!" }, "operator");
   expect(empty.text).toStartWith("ERR empty_text: Tekst do odczytu nie zawiera słów.");
   expect(h.client.of("error")[0]).toMatchObject({ code: "empty_text" });
-  expect(h.client.of("state").at(-1)?.state).toBe("stopped");
+  expect(h.client.of("state").at(-1)?.state).toBe("failed");
+  const status = await h.call("MediaVoice", { action: "status" });
+  expect(status.text).toContain("voice-2 speak failed (empty_text), tury: 0");
+  expect(status.text).not.toContain("speak stopped");
   await harness?.close();
   const alone = start({ without: ["agent"] });
   expect((await alone.call("MediaVoice", { action: "speak", source: "last_reply" })).text).toStartWith("ERR service_missing: Źródło odpowiedzi agenta nie jest podłączone.");
