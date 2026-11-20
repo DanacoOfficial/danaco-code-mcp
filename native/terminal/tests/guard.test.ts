@@ -183,6 +183,7 @@ const POWERSHELL_ALARMED: Record<string, string> = {
   "set-content": "Set-Content a.txt 'x'",
   "io-file": "[System.IO.File]::WriteAllText('a.txt', 'x')",
   "move-force": "Move-Item b.txt a.txt -Force",
+  "tee-object": "'x' | Tee-Object -FilePath a.txt",
 };
 
 describe("polecenia czekające", () => {
