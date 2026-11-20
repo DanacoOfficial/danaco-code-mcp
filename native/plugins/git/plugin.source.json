@@ -36,7 +36,7 @@
       "tool": "GitCommit"
     },
     {
-      "task": "punkt powrotu stanu plików bez tworzenia rewizji",
+      "task": "zapis stanu plików do przywrócenia (rollback) bez tworzenia rewizji",
       "tool": "GitCheckpoint"
     }
   ],
