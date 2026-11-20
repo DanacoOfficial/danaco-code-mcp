@@ -4,9 +4,10 @@
 
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { checkNames } from "../../core/index.ts";
-import { allowedPools, environmentsOf, occupancyIndex, sectionBody, sectionNames } from "../catalog.ts";
+import { allowedPools, catalogDir, environmentsOf, isLocal, occupancyIndex, sectionBody, sectionNames } from "../catalog.ts";
 import { tools } from "../index.ts";
 import { OPERATIONS, POOLS, toolName } from "../names.ts";
 import { readVmSettings } from "../settings.ts";
@@ -201,4 +202,39 @@ test("katalog spoza hosta: udana kopia trafia do CATALOG_CACHE_DIR i nie powtarz
   expect(readFileSync(join(cache, "skills", "maszyna-linux", "SKILL.md"), "utf8")).toContain("## Start");
   expect((await harness.call("VmLinuxInfo")).text).toContain("sekcje skilla (parametr section): Start");
   expect(asked).toEqual(["danaco-nexus:/katalog/"]);
+});
+
+test("katalog wzorców: o odczycie wprost decyduje obecność vms.json, nie nazwa hosta Code CLI", async () => {
+  const asked: string[] = [];
+  harness = createVmHarness({
+    env: { DANACO_VM_LOCAL_CATALOG_HOST: "inny-host.example", HOSTNAME: "inny-host.example" },
+    overrides: {
+      permission: async (request) => {
+        asked.push(request.target ?? "");
+        return { behavior: "deny" };
+      },
+    },
+  });
+  const settings = readVmSettings({ DANACO_VM_LOCAL_CATALOG_DIR: harness.catalog, DANACO_VM_LOCAL_CATALOG_HOST: "inny-host.example" });
+  expect(isLocal(settings)).toBe(true);
+  expect(catalogDir(settings, {})).toBe(harness.catalog);
+  expect((await harness.call("VmCatalog")).text).toContain("linux — Debian 13, gniazda 2, skill maszyna-linux");
+  expect(asked).toEqual([]);
+  await harness.executor.shutdown();
+  harness.cleanup();
+  const empty = temporaryDirectory("danaco-vm-empty-");
+  const cache = temporaryDirectory("danaco-vm-cache-");
+  harness = createVmHarness({
+    env: { DANACO_VM_LOCAL_CATALOG_DIR: empty, DANACO_VM_LOCAL_CATALOG_HOST: hostname(), DANACO_VM_LOCAL_CATALOG_CACHE_DIR: cache, HOSTNAME: hostname() },
+    overrides: {
+      permission: async (request) => {
+        asked.push(request.target ?? "");
+        return { behavior: "deny" };
+      },
+    },
+  });
+  expect(isLocal(readVmSettings({ DANACO_VM_LOCAL_CATALOG_DIR: empty, DANACO_VM_LOCAL_CATALOG_HOST: hostname() }))).toBe(false);
+  expect(catalogDir(readVmSettings({ DANACO_VM_LOCAL_CATALOG_DIR: empty, DANACO_VM_LOCAL_CATALOG_CACHE_DIR: cache }), {})).toBe(cache);
+  expect((await harness.call("VmCatalog")).text).toStartWith("ERR catalog_unavailable: Wykaz maszyn " + join(cache, "vms.json"));
+  expect(asked).toEqual([hostname() + ":" + empty + "/"]);
 });

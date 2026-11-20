@@ -120,6 +120,8 @@ function packageOf(response: Json | undefined): string {
 /** Instaluje plik APK albo AAB; z `run=true` uruchamia aplikację w tym samym wywołaniu. */
 async function toolInstall(call: Call): Promise<ToolResult> {
   const file = requestValue(textOf(call.input, "file"), "file");
+  // Pola uruchomienia sprawdzane przed instalacją: błędna wartość nie zostawia aplikacji zainstalowanej bez uruchomienia.
+  if (flagOf(call.input, "run")) for (const name of ["package", "activity"]) if (textOf(call.input, name) !== "") requestValue(textOf(call.input, name), name);
   const result = await dispatch(call, { op: "install", file }, call.settings.numbers.INSTALL_TIMEOUT_S);
   const installed = operationOutcome(result, "zainstalowano " + file);
   if (result.code !== 0 || !flagOf(call.input, "run")) return installed;
