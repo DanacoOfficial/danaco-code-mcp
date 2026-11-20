@@ -216,7 +216,7 @@ plan-4: komórek 2; nic nie zapisano — wykonanie: action=apply plan_id=plan-4
 - `ERR plan_stale: Plan plan-1 jest nieaktualny, pliki zmieniły się po podglądzie` — każda zmiana notatnika unieważnia wcześniejsze plany; wykonaj podgląd ponownie.
 - `ERR not_read`, `ERR stale`, `ERR invalid_notebook`, `ERR not_found` — brak odczytu, plik zmieniony po odczycie, plik niezgodny z formatem notatnika, brak pliku.
 - Numery komórek przesuwają się po `insert`, `delete`, `move` i `copy`; w kolejnych wywołaniach wskazuj komórki przez `cell_id`.
-- Zmiana typu komórki (`cell_type`) i `normalize` zapisują całą komórkę na nowo; pozostałe polecenia zmieniają w tekście komórki wyłącznie pola objęte zmianą, także gdy komórka jest zapisana w jednym wierszu JSON.
+- Zmiana typu komórki (`cell_type`) i `normalize` zapisują całą komórkę na nowo; pozostałe polecenia zmieniają w tekście komórki wyłącznie pola objęte zmianą, także gdy komórka jest zapisana w jednym wierszu JSON. Nowa komórka (`insert`) w pliku, w którym każda komórka zajmuje jeden wiersz, też zajmuje jeden wiersz z separatorami pliku, a kopia (`copy`) powtarza zapis oryginału ze zmienionym identyfikatorem.
 - Wynik `OK … bez zmian` oznacza, że operacja niczego nie zmieniła (np. `clear_outputs` komórki bez wyjść).
 
 ## Narzędzia powiązane

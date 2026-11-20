@@ -165,6 +165,14 @@ describe("Edit i Write: kodowanie, BOM i końce wierszy", () => {
     expect((await change("Edit", "a.txt", "a\r\nb\nc\r\nd\r\n", { old_string: "b", new_string: "B" })).text).toBe("a\r\nB\nc\r\nd\r\n");
   });
 
+  test("zamiana na początku pliku z BOM, wstawienie wierszy, zamiana wszystkich i dopisanie na początku zachowują BOM i CRLF", async () => {
+    expect((await change("Edit", "a.py", "\uFEFFimport a\r\nx = 1\r\n", { old_string: "import a", new_string: "import b" })).text).toBe("\uFEFFimport b\r\nx = 1\r\n");
+    expect((await change("Edit", "b.py", "a\r\nb\r\n", { insert_after: "a", new_string: "x\ny" })).text).toBe("a\r\nx\r\ny\r\nb\r\n");
+    expect((await change("Edit", "c.txt", "a\r\nb\r\na\r\n", { old_string: "a", new_string: "z\nq", replace_all: true })).text).toBe("z\r\nq\r\nb\r\nz\r\nq\r\n");
+    expect((await change("Write", "d.txt", "\uFEFFa\r\n", { mode: "prepend", content: "z\n" })).text).toBe("\uFEFFz\r\na\r\n");
+    expect((await change("Edit", "e.py", "def f():\n\tif x:\n\t\treturn 1\n", { insert_after: "\tif x:", new_string: "\t\tlog()" })).text).toBe("def f():\n\tif x:\n\t\tlog()\n\t\treturn 1\n");
+  });
+
   test("plik w kodowaniu innym niż UTF-8 jest odrzucany bez zmiany bajtów", async () => {
     const path = bench.path("l.txt");
     const bytes = Buffer.from([0x7a, 0xf3, 0x0a]);
@@ -211,6 +219,22 @@ describe("NotebookEdit: układ komórki zapisanej w pliku", () => {
     expect(cleared.text).toContain('"v": 1.0');
     expect(cleared.text).toContain('   "outputs": [],\r\n');
     expect(cleared.text).not.toMatch(/[^\r]\n/);
+  });
+  test("nowa komórka i kopia w notebooku o komórkach jednowierszowych zachowują układ i separatory pliku", async () => {
+    const inserted = await change("NotebookEdit", "n.ipynb", FLAT, { action: "insert", cell_id: "one", source: "q", cell_type: "markdown" });
+    expect(inserted.head).toStartWith("OK ");
+    const added = inserted.text.split("\n")[2] as string;
+    expect(added).toMatch(/^\{"cell_type": "markdown", "id": "[0-9a-f]{8}", "metadata": \{\}, "source": \["q"\]\},$/);
+    expect(inserted.text).toBe(FLAT.replace("},\n{", "},\n" + added + "\n{"));
+    const copied = await change("NotebookEdit", "m.ipynb", FLAT, { action: "copy", cell_id: "two" });
+    const id = /"id": "([0-9a-f]{8})"/.exec(copied.text)?.[1] ?? "";
+    const two = '{"cell_type": "markdown", "id": "two", "metadata": {}, "source": "x"}';
+    expect(copied.text).toBe(FLAT.replace(two, two + ",\n" + two.replace('"two"', '"' + id + '"')));
+  });
+
+  test("zamiana źródła wieloelementowego w komórce jednowierszowej stosuje separatory pliku", async () => {
+    const result = await change("NotebookEdit", "n.ipynb", FLAT, { action: "replace", cell_id: "one", source: "c = 2\nd = 3" });
+    expect(result.text).toBe(FLAT.replace('["a = 1.0\\n", "b"]', '["c = 2\\n", "d = 3"]'));
   });
 });
 
