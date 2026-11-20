@@ -89,6 +89,7 @@ ERR plan_stale: Plan plan-1 jest nieaktualny: pliki maszyny zmieniły się po po
 - Dwa kroki: podgląd bez `plan_id` niczego nie zmienia; zatrzymanie wymaga `plan_id` z podglądu. Plan jest jednorazowy, dotyczy jednej sesji i traci ważność po 15 min (`ERR plan_expired`).
 - Zatrzymanie jest nieodwracalne: maszyna i jej dane znikają, a `Undo` ich nie przywraca. Cofnąć da się wyłącznie nadpisanie plików na serwerze wykonane z `replace: true` (operacja `op-N`).
 - Błąd pobrania `get_paths`, w tym alarm `!!! ALARM` o pliku o innej treści w `target_dir`, wstrzymuje zatrzymanie: wynik kończy wiersz `maszyna NIE została zatrzymana`.
+- Forma `local`: zatrzymanie usuwa kontener i katalog sesji; wzorzec zostaje na hoście.
 
 ## Pułapki i typowe błędy
 

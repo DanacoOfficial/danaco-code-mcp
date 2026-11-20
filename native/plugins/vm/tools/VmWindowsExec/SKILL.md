@@ -100,6 +100,7 @@ ERR waiting_command: Polecenie czekające (start-sleep) jest odrzucane. Wynik ka
 - Polecenia czekające są odrzucane przed uruchomieniem: `Start-Sleep`, `Wait-Process`, `Get-Content -Wait` oraz pętle odpytujące.
 - Narzędzie nie ma podglądu ani cofania: skutków polecenia w maszynie nie przywraca `Undo`. Maszyna jest odizolowana i znika po `VmWindowsStop`.
 - Każde wykonane polecenie przesuwa termin samoczynnego zatrzymania sesji uruchomionej z `ttl_min`.
+- Forma `local`: skrypt PowerShell działa przez SSH z kluczem hosta Code CLI; `desktop=true` uruchamia program w sesji pulpitu zadaniem harmonogramu i podaje dziennik `.srodowisko\okno-<id>.log`; po `timeout_s` procesy uruchomione z `C:\praca` są kończone.
 
 ## Pułapki i typowe błędy
 

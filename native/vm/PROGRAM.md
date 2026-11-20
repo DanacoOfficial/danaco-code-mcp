@@ -100,6 +100,6 @@ Każdy parametr narzędzi MCP `vm` ma odpowiednik o tej samej nazwie, poza dwiem
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/android.ts`, `studio.ts` | operacje emulatora i sandboxa projektowego |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/requests.ts`, `backend.ts`, `forms.ts` | żądania niezależne od formy, kontrakt backendu formy, wybór formy i rejestr sesji |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/archive.ts` | archiwa tar.gz zgodne z archiwami maszyn Danaco |
-| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/` | backend formy lokalnej, ustawienia `DANACO_VM_LOCAL_*`, kontrakt i stosy czterech środowisk, klient VNC |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/` | backend formy lokalnej i jego rdzeń (środowisko kontenerów, zasoby hosta, kontenery z etykietami, gniazda i sesje, SSH), ustawienia `DANACO_VM_LOCAL_*`, kontrakt i stosy czterech środowisk (linux i windows z budową wzorca), klient VNC |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/cloud/` | backend formy chmury |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/call.ts`, `state.ts`, `output.ts`, `settings.ts`, `branches.ts`, `names.ts` | wywołanie i przekazanie żądania, stan sesji, kształt wyniku, ustawienia wspólne, gałęzie konfiguracji, nazwy |

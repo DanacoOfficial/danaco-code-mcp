@@ -92,6 +92,7 @@ wysłano 1 plików (16 B) w 2.3 s; chronione pominięte 1; wykaz: $DANACO_SESSIO
 - Pliki chronione (np. `.env`) nie są wysyłane; wynik podaje ich liczbę.
 - `replace: true` zastępuje zawartość katalogu pracy maszyny: pliki wytworzone tam wcześniej i niepobrane przepadają.
 - Wymagana jest działająca sesja (`VmWindowsStart`).
+- Forma `local`: pliki przechodzą przez katalog wymiany hosta (`\\host.lan\Data`) i `robocopy` do `C:\praca` (limity `DANACO_VM_LOCAL_UPLOAD_MAX_MB` i `DANACO_VM_LOCAL_ARCHIVE_MAX_FILES`).
 
 ## Pułapki i typowe błędy
 
