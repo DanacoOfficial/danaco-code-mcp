@@ -22,13 +22,21 @@ const SCHEMA = {
 const VALID = { status: "ok", files: [{ path: "src/a.ts", lines: 12 }, { path: "src/b.ts" }] };
 
 let fixture: Fixture;
+
+/** Zestaw testu z agentami #1–#11 w zaślepce interfejsu `agents`; polecenie `expect` wymaga istniejącego agenta. */
+function openFixture(options: Parameters<typeof createFixture>[0] = {}): Fixture {
+  const made = createFixture(options);
+  for (let number = 1; number <= 11; number += 1) made.agents.records.set(number, { number, active: true, directory: made.harness.sessionDir, worktree: null, branch: null, writeScope: [] });
+  return made;
+}
+
 afterEach(async () => {
   await fixture.close();
 });
 
 describe("AgentHandback: zwrot wyniku w schemacie", () => {
   test("potwierdzenie wraca przed wynikiem, a wynik trafia do kanału i do pliku sesji", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     const receipt = fixture.harness.executor.submit("AgentHandback", { action: "expect", number: 3, schema: SCHEMA });
     expect(receipt.accepted).toBe(true);
     expect(fixture.harness.channel.of("result")).toHaveLength(0);
@@ -39,7 +47,7 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("wynik zgodny jest przyjmowany, zapisywany w sesji i zgłaszany programowi agents", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     await fixture.call("AgentHandback", { action: "expect", number: 3, schema: SCHEMA });
     const event = await fixture.call("AgentHandback", { number: 3, result: VALID, summary: "dwa pliki" });
     expect(event.isError).toBe(false);
@@ -50,7 +58,7 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("wynik niezgodny wraca z wykazem wszystkich naruszeń i nie jest zapisywany jako przyjęty", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     await fixture.call("AgentHandback", { action: "expect", number: 3, schema: SCHEMA });
     const event = await fixture.call("AgentHandback", { number: 3, result: { status: "maybe", files: [{ lines: -1 }], extra: 1 } });
     expect(event.isError).toBe(true);
@@ -61,7 +69,7 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("po wyczerpaniu prób zwrot jest zamknięty", async () => {
-    fixture = createFixture({ env: { DANACO_TOOLS_AGENTS_HANDBACK_MAX_ATTEMPTS: "2" } });
+    fixture = openFixture({ env: { DANACO_TOOLS_AGENTS_HANDBACK_MAX_ATTEMPTS: "2" } });
     await fixture.call("AgentHandback", { action: "expect", number: 4, schema: SCHEMA });
     expect((await fixture.call("AgentHandback", { number: 4, result: {} })).text).toStartWith("ERR schema_mismatch");
     expect((await fixture.call("AgentHandback", { number: 4, result: {} })).text).toStartWith("ERR attempts_exhausted: Wynik agenta #4 odrzucony trwale (próba 2/2)");
@@ -70,19 +78,19 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("numer agenta pochodzi ze zmiennej, a zwrot za innego agenta jest odrzucany", async () => {
-    fixture = createFixture({ env: { DANACO_TOOLS_AGENTS_NUMBER: "7" } });
+    fixture = openFixture({ env: { DANACO_TOOLS_AGENTS_NUMBER: "7" } });
     expect((await fixture.call("AgentHandback", { result: { done: true }, status: "partial" })).text).toBe("#7 wynik przyjęty: status partial, pól 1, 13 zn.");
     expect((await fixture.call("AgentHandback", { number: 8, result: {} })).text).toStartWith("ERR foreign_agent");
     expect((await fixture.call("AgentHandback", { action: "schema" })).text).toBe("#7 brak schematu: wynik jest dowolnym obiektem JSON");
   });
 
   test("brak numeru poza agentem w tle jest błędem", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     expect((await fixture.call("AgentHandback", { result: {} })).text).toStartWith("ERR number_required");
   });
 
   test("ponowny zwrot wymaga replace, a odczyt zwraca cały wynik albo jedno pole", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     await fixture.call("AgentHandback", { action: "expect", number: 2, schema: SCHEMA });
     await fixture.call("AgentHandback", { number: 2, result: VALID, summary: "pierwszy" });
     expect((await fixture.call("AgentHandback", { number: 2, result: VALID })).text).toStartWith("ERR already_accepted");
@@ -97,7 +105,7 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("schemat z nieobsługiwanym słowem jest odrzucany przy rejestracji", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     const event = await fixture.call("AgentHandback", { action: "expect", number: 1, schema: { type: "object", properties: { a: { oneOf: [] }, b: { type: "text" }, c: { pattern: "(" } }, required: ["z"] } });
     expect(event.text).toStartWith("ERR invalid_schema");
     for (const fragment of ["a.oneOf: słowo nieobsługiwane", "b.type: nieznany typ text", "c.pattern: niepoprawne wyrażenie regularne", "required: pole z nie ma definicji"]) expect(event.text).toContain(fragment);
@@ -105,7 +113,7 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("zmiana schematu sprawdza wynik już przyjęty", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     await fixture.call("AgentHandback", { number: 5, result: { a: 1 } });
     expect((await fixture.call("AgentHandback", { action: "expect", number: 5, schema: { type: "object", properties: { a: { type: "integer" } } } })).text).toEndWith("wcześniejszy wynik zgodny");
     const strict = await fixture.call("AgentHandback", { action: "expect", number: 5, schema: { type: "object", properties: { a: { type: "string" } } } });
@@ -114,14 +122,14 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("ustawienia Operatora: limit rozmiaru i wymóg schematu", async () => {
-    fixture = createFixture({ env: { DANACO_TOOLS_AGENTS_HANDBACK_MAX_CHARS: "30", DANACO_TOOLS_AGENTS_HANDBACK_REQUIRE_SCHEMA: "1" } });
+    fixture = openFixture({ env: { DANACO_TOOLS_AGENTS_HANDBACK_MAX_CHARS: "30", DANACO_TOOLS_AGENTS_HANDBACK_REQUIRE_SCHEMA: "1" } });
     expect((await fixture.call("AgentHandback", { number: 1, result: { a: 1 } })).text).toStartWith("ERR schema_missing");
     await fixture.call("AgentHandback", { action: "expect", number: 1, schema: { type: "object", properties: { text: { type: "string" } } } });
     expect((await fixture.call("AgentHandback", { number: 1, result: { text: "x".repeat(40) } })).text).toStartWith("ERR too_large: Wynik ma 51 zn., limit 30.");
   });
 
   test("sekrety w wyniku są maskowane przed zapisem", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     const secret = "gh" + "p_" + "A1b2C3d4E5".repeat(3);
     const event = await fixture.call("AgentHandback", { number: 6, result: { note: "klucz " + secret } });
     expect(event.text).toEndWith("zamaskowano sekretów 1");
@@ -129,7 +137,7 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("artefakty muszą istnieć i przechodzą przez strażnicę ścieżek", async () => {
-    fixture = createFixture();
+    fixture = openFixture();
     const artifact = join(fixture.harness.sessionDir, "report.txt");
     writeFileSync(artifact, "dane");
     const accepted = await fixture.call("AgentHandback", { number: 9, result: {}, artifacts: [artifact] });
@@ -141,14 +149,29 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
   });
 
   test("narzędzie działa bez podłączonego interfejsu agents, a pusty wykaz ma jeden wiersz", async () => {
-    fixture = createFixture({ withoutAgents: true });
+    fixture = openFixture({ withoutAgents: true });
     expect((await fixture.call("AgentHandback", { action: "list" })).text).toBe("Brak zwrotów wyniku w tej sesji.");
     expect((await fixture.call("AgentHandback", { action: "read", number: 1 })).text).toBe("#1 brak wyniku i brak zarejestrowanego schematu");
     expect((await fixture.call("AgentHandback", { number: 1, result: { ok: true } })).isError).toBe(false);
   });
 
+  test("expect odrzuca numer agenta, którego nie ma w sesji, i niczego nie zapisuje", async () => {
+    fixture = openFixture();
+    const missing = await fixture.call("AgentHandback", { action: "expect", number: 40, schema: SCHEMA });
+    expect(missing.isError).toBe(true);
+    expect(missing.text).toStartWith("ERR agent_not_found: Brak agenta #40 w tej sesji.");
+    expect(missing.text).toContain("AgentList");
+    expect(existsSync(join(fixture.harness.sessionDir, "native", "agents", "handback", "agent-40.json"))).toBe(false);
+    expect((await fixture.call("AgentHandback", { action: "expect", number: 3, schema: SCHEMA })).text).toBe("#3 oczekiwany wynik: pól 3 (wymagane 2)");
+  });
+
+  test("expect bez podłączonego interfejsu agents rejestruje schemat bez kontroli numeru", async () => {
+    fixture = openFixture({ withoutAgents: true });
+    expect((await fixture.call("AgentHandback", { action: "expect", number: 40, schema: SCHEMA })).text).toBe("#40 oczekiwany wynik: pól 3 (wymagane 2)");
+  });
+
   test("parametr innego polecenia jest odrzucany w potwierdzeniu", () => {
-    fixture = createFixture();
+    fixture = openFixture();
     const receipt = fixture.harness.executor.submit("AgentHandback", { action: "read", number: 1, result: {} });
     expect(receipt.accepted).toBe(false);
     expect(receipt.text).toContain("result: nieznane pole");
@@ -157,7 +180,7 @@ describe("AgentHandback: zwrot wyniku w schemacie", () => {
 
 describe("schemat wyniku", () => {
   test("definicja niebędąca obiektem i zbyt głęboka", () => {
-    fixture = createFixture();
+    fixture = openFixture();
     expect(schemaProblems(null)).toEqual(["schemat musi być obiektem"]);
     expect(schemaProblems({ type: "object" })).toEqual(["properties: wymagany wykaz pól wyniku"]);
     let nested: Record<string, unknown> = { type: "string" };
@@ -169,7 +192,7 @@ describe("schemat wyniku", () => {
   });
 
   test("odczyt pola ścieżką", () => {
-    fixture = createFixture();
+    fixture = openFixture();
     expect(fieldAt({ a: { b: [{ c: 5 }] } }, "a.b[0].c")).toBe(5);
     expect(fieldAt({ a: 1 }, "a.b.c")).toBeUndefined();
   });
