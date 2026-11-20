@@ -1595,6 +1595,7 @@ Ulepszenia (lista kontrolna autora):
 - [ ] [znaki] kształt wyniku jak w `Bash`: wiersz stanu, koniec wyjścia, `output`, `output_filter`, `quiet_on_success`
 - [ ] [funkcja] `stdin`, `cwd` (względem katalogu pracy), `env` oraz `progress_regex`
 - [ ] [funkcja] `commands`: lista poleceń wykonywanych kolejno z przerwaniem po pierwszym błędzie i wynikiem na polecenie
+- [ ] [funkcja] wyjście pominięte przez `output`, `output_filter` albo `quiet_on_success` w całości w pliku `$DANACO_SESSION/native/vm/output/work-N-<k>.txt` ze ścieżką w wyniku (wymaganie W5.3, jak `stdout_path` w `Bash`)
 
 ### `Vm<Pula>Upload` → `Vm<Pula>Upload`
 
@@ -1689,6 +1690,7 @@ Ulepszenia (lista kontrolna autora):
 - [ ] [znaki] obraz zapisany w `$DANACO_SESSION/native/vm/`; w wyniku ścieżka, wymiary i skrót; obraz dołączany do kontekstu tylko przy `attach=true`
 - [ ] [funkcja] `region` (x, y, szerokość, wysokość) i `scale` — mniejszy obraz dla modelu
 - [ ] [funkcja] `diff_since`: procent zmienionych pikseli i prostokąt zmian względem poprzedniego zrzutu (ocena, czy ekran się zmienił, bez oglądania obrazu)
+- [ ] [funkcja] `intended`: istniejący plik pod `path` daje alarm bez zapisu, a potwierdzone nadpisanie idzie transakcją z migawką cofaną przez `Undo` (wymagania W7.7, W7.13)
 
 ### `Vm<Pula>Input` → `Vm<Pula>Input`
 

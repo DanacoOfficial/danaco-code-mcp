@@ -46,14 +46,20 @@ function windowsHarness(vnc: VncClient, env: Record<string, string> = {}): Local
 }
 
 const START = { op: "start", queueS: 60, device: "", project: "" } as const;
+const VNC_PASSWORD = { DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS: "8" };
 
 test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, hasło konta w pliku 0600, a sesja startuje na warstwie różnicowej", async () => {
-  const local = windowsHarness(fakeVnc());
+  const local = windowsHarness(fakeVnc(), VNC_PASSWORD);
   const started = await local.run("windows", START);
   expect(started.stderr).toBe("");
   const response = responseOf(started);
   expect(response).toMatchObject({ katalog_pracy: "C:\\praca", tryb: "praca", gniazdo: 1, sesja: { zadanie: "s1", gotowa: true, id: local.name("windows", "s1") } });
-  expect(String(response["podglad"])).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  const secret = join(local.storage, "windows", "sessions", local.name("windows", "s1"), "storage", "vnc.secret");
+  const password = readFileSync(secret, "utf8");
+  expect(password).toMatch(/^[A-Za-z0-9_-]{8}$/);
+  expect(statSync(secret).mode & 0o777).toBe(0o600);
+  expect(String(response["podglad"])).toMatch(new RegExp("^http://127\\.0\\.0\\.1:\\d+/\\?autoconnect=1&resize=scale&password=" + encodeURIComponent(password) + "$"));
+  expect(response["haslo_vnc"]).toBe(password);
   expect(started.progress.some((note) => note.startsWith("Instalacja Windows 11 do wzorca trwa"))).toBe(true);
   expect(started.progress).toContain("Zamykanie Windows (ACPI) przed zapisem wzorca");
   const stateDir = join(local.storage, "windows");
@@ -72,6 +78,8 @@ test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, ha
   expect(session.join(" ")).not.toContain("PASSWORD");
   expect(session.join(" ")).toContain("-e VERSION=11e");
   expect(session.join(" ")).toMatch(/-e RAM_SIZE=\d+G -e CPU_CORES=\d+ -e BALLOONING_MIN_MEM=\d+G/);
+  expect(session).toEqual(expect.arrayContaining(["-e", "DISPLAY=vnc=:0,websocket=unix:/run/shm/vnc-ws.sock,password-secret=danaco-vnc", "ARGUMENTS=-object secret,id=danaco-vnc,file=/storage/vnc.secret"]));
+  expect(session.join(" ")).not.toContain(password);
   for (const port of ["127.0.0.1::22", "127.0.0.1::5900", "127.0.0.1::8006", "127.0.0.1::3389/tcp", "127.0.0.1::3389/udp"]) expect(session).toContain(port);
   expect(local.calls().some((call) => call.args.includes("chown"))).toBe(true);
   const scripts = local.scripts().map((entry) => entry.script);
@@ -82,6 +90,19 @@ test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, ha
   expect(status).toMatchObject({ strefa: "windows", wzorzec: { jest: true, system: "Windows 11" }, sesje: [{ zadanie: "s1", gotowa: true }] });
   expect(responseOf(await local.run("windows", { op: "stop" }))).toEqual({ zakonczono: true, gniazdo: 1 });
   expect(existsSync(join(stateDir, "sessions", local.name("windows", "s1")))).toBe(false);
+});
+
+test("windows: hasło VNC domyślnie wyłączone do próby na żywo (VNC_PASSWORD_CHARS 0): bez zmiennych ekranu dockur, pliku sekretu i hasła w podglądzie", async () => {
+  const vnc = fakeVnc();
+  const local = windowsHarness(vnc);
+  const response = responseOf(await local.run("windows", START));
+  expect(String(response["podglad"])).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  expect(response["haslo_vnc"]).toBeUndefined();
+  expect(existsSync(join(local.storage, "windows", "sessions", local.name("windows", "s1"), "storage", "vnc.secret"))).toBe(false);
+  const session = local.calls().filter((call) => call.args[0] === "run" && call.args.includes("-d")).at(-1)?.args ?? [];
+  expect(session.some((item) => item.startsWith("DISPLAY=") || item.startsWith("ARGUMENTS="))).toBe(false);
+  await local.run("windows", { op: "screenshot", targetFile: join(local.directory("screen"), "ekran.png") });
+  expect(vnc.targets[0]?.password).toBe("");
 });
 
 test("windows: PowerShell z kodem wyjścia, program na pulpicie, limit czasu z zakończeniem procesów i przesył przez katalog wymiany", async () => {
@@ -123,14 +144,16 @@ test("windows: PowerShell z kodem wyjścia, program na pulpicie, limit czasu z z
 
 test("windows: zrzut ekranu i akcje przez klienta VNC na porcie 5900, wklejanie przez schowek pulpitu i kontrola akcji", async () => {
   const vnc = fakeVnc();
-  const local = windowsHarness(vnc);
+  const local = windowsHarness(vnc, VNC_PASSWORD);
   expect((await local.run("windows", START)).code).toBe(0);
   const image = join(local.directory("screen"), "ekrany", "ekran.png");
   expect(responseOf(await local.run("windows", { op: "screenshot", targetFile: image }))).toEqual({ bajtow: samplePng(4, 3).byteLength, szerokosc: 4, wysokosc: 3 });
   expect(readFileSync(image)).toEqual(Buffer.from(samplePng(4, 3)));
   const vncPort = local.calls().find((call) => call.args[0] === "port" && call.args[2] === "5900/tcp");
   expect(vncPort).toBeDefined();
-  expect(vnc.targets[0]).toMatchObject({ host: "127.0.0.1", password: "", timeoutMs: 60_000, settings: { MAX_ACTIONS: 100, SHARED: true } });
+  const password = readFileSync(join(local.storage, "windows", "sessions", local.name("windows", "s1"), "storage", "vnc.secret"), "utf8");
+  expect(password).toHaveLength(8);
+  expect(vnc.targets[0]).toMatchObject({ host: "127.0.0.1", password, timeoutMs: 60_000, settings: { MAX_ACTIONS: 100, SHARED: true } });
 
   const actions: PointerAction[] = [{ action: "click", x: 10, y: 20, button: 1 }, { action: "paste", text: "zażółć" }, { action: "key", key: "Enter" }, { action: "pause", seconds: 0.5 }];
   expect(responseOf(await local.run("windows", { op: "pointer", actions }))).toEqual({ akcji: 4 });

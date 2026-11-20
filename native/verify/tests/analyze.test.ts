@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { checkHeaders, checkNames, discoverTools } from "../../core/index.ts";
 import { tools } from "../index.ts";
@@ -104,6 +104,19 @@ describe("CodeAnalyze check", () => {
     expect(event.text).toMatch(/uwaga: ruff: kod 2 bez ustaleń \| .*\.stderr/);
     expect(event.text).toContain("uwaga: changed_only: katalog nie jest repozytorium git");
     expect(event.text).toContain("uwaga: types: projekt nie ma skonfigurowanego narzędzia");
+  });
+
+  test("programy projektu piszą do własnego TMPDIR ławki usuwanego przy jej zamknięciu", async () => {
+    const bin = fakeProgram("ruff", 'mkdir -p "$TMPDIR/node-compile-cache"; exit 0');
+    directories.push(bin);
+    const opened = setup({ "a.py": "x = 1\n" }, { env: { PATH: bin + ":/usr/bin:/bin" } });
+    const scratch = opened.bench.harness.env["TMPDIR"] ?? "";
+    expect(scratch).not.toBe(process.env["TMPDIR"] ?? "");
+    expect((await opened.bench.call("CodeAnalyze", { checks: ["lint"] })).text).toMatch(/^PASS an-/);
+    expect(existsSync(join(scratch, "node-compile-cache"))).toBe(true);
+    await opened.bench.close();
+    bench = null;
+    expect(existsSync(scratch)).toBe(false);
   });
 });
 

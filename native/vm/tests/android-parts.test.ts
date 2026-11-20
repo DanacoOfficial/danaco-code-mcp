@@ -35,16 +35,19 @@ test("liczba gniazd ograniczona zasobami hosta", () => {
   expect(slotCount(settings, { ...host, cpus: 2, memoryMb: 2048 })).toBe(1);
 });
 
-test("przepis obrazu: biblioteki emulatora, Java, pakiety SDK z obrazem systemu i bundletool z ustawień", () => {
+test("przepis obrazu: biblioteki emulatora, Java, pakiety SDK z obrazem systemu, bundletool i curl urządzenia z ustawień", () => {
   const recipe = androidDockerfile({ ...settings, SDK_PACKAGES: "platform-tools emulator build-tools;35.0.0", SYSTEM_IMAGE: "system-images;android-34;default;x86_64", CONTAINER_SDK_DIR: "/opt/sdk" });
   expect(recipe.split("\n")[0]).toBe("FROM " + ANDROID.BASE_IMAGE);
   expect(recipe).toContain(" && apt-get install -y --no-install-recommends libx11-6 ");
-  expect(recipe).toContain(" socat curl unzip openjdk-17-jre-headless \\\n");
+  expect(recipe).toContain(" socat curl unzip xz-utils openjdk-17-jre-headless \\\n");
   expect(recipe).toContain("ENV ANDROID_SDK_ROOT=/opt/sdk ANDROID_HOME=/opt/sdk");
   expect(recipe).toContain("yes | /opt/sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=/opt/sdk --licenses >/dev/null");
   expect(recipe).toContain("sdkmanager --sdk_root=/opt/sdk 'platform-tools' 'emulator' 'build-tools;35.0.0' 'system-images;android-34;default;x86_64'");
   expect(recipe).toContain("curl -fsSL -o /tmp/cmdline-tools.zip '" + ANDROID.CMDLINE_TOOLS_URL + "'");
-  expect(recipe).toContain("RUN chmod -R a+rX /opt/sdk /opt/bundletool");
+  expect(recipe).toContain("RUN chmod -R a+rX /opt/sdk /opt/bundletool /opt/urzadzenie");
+  const custom = androidDockerfile({ ...settings, DEVICE_CURL_URL: "https://mirror.example/curl.tar.xz", DEVICE_CURL_SHA256: "ab".repeat(32), DEVICE_DOH_URL: "https://dns.example/dns-query", DEVICE_BIN_DIR: "/data/local/tmp/narzedzia" });
+  expect(custom).toContain(" && curl -fsSL -o /tmp/curl.tar.xz 'https://mirror.example/curl.tar.xz' \\\n && echo '" + "ab".repeat(32) + "  /tmp/curl.tar.xz' | sha256sum -c - \\\n");
+  expect(custom).toContain("'exec /data/local/tmp/narzedzia/curl-statyczny --doh-url https://dns.example/dns-query \"$@\"' > /opt/urzadzenie/bin/curl");
 });
 
 test("konfiguracja AVD wzorca i ustawienia urządzenia według maszyn Danaco", () => {

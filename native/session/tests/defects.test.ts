@@ -133,6 +133,26 @@ test("SessionPolicy bez korzeni przestrzeni roboczej nie dodaje warstwy", async 
   expect(rules.text).toContain("przestrzeń robocza: bez korzeni");
 });
 
+test("SessionPolicy rules podaje ścieżki strażnicy w katalogu sesji zapisem zwięzłym, także przy długim katalogu sesji", async () => {
+  const parent = temporarySession("danaco-native-defects-long-");
+  const long = join(parent, "k".repeat(200));
+  mkdirSync(long);
+  cleanups.push(() => rmSync(parent, { recursive: true, force: true }));
+  const saved = process.env["TMPDIR"];
+  process.env["TMPDIR"] = long;
+  let bench: Bench;
+  try {
+    bench = open();
+  } finally {
+    if (saved === undefined) delete process.env["TMPDIR"];
+    else process.env["TMPDIR"] = saved;
+  }
+  const rules = await bench.agent("SessionPolicy", { action: "rules" });
+  expect(rules.text).toContain("strażnica ścieżek: katalogi Operatora $DANACO_SESSION/native/");
+  expect(rules.text).not.toContain(bench.sessionDir);
+  expect(rules.text).toContain("przestrzeń robocza: bez korzeni");
+});
+
 test("SessionWorkspace checkpoint tworzy punkt repozytorium z zakresem zapisu, a korzeń tylko do odczytu zostaje odrzucony", async () => {
   const bench = open();
   const main = directory({ "src/a.ts": "export const a = 1;\n", "README.md": "# main\n" }, true);

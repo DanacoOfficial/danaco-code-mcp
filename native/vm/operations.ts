@@ -73,7 +73,7 @@ async function toolInfo(call: Call): Promise<ToolResult> {
   return { text: described.text + "\n" + guideLine(guide) + "\n" + forms.text, data };
 }
 
-/** Odmawia operacji wymagającej znajomości maszyny, gdy skill puli nie został odczytany w tej sesji. */
+/** Odmawia operacji wymagającej znajomości maszyny, gdy skill puli nie został odczytany w bieżącej sesji Code CLI. */
 function requireSkill(call: CallBase): void {
   if (!call.settings.skillGuard || loadState(call.context).skills[POOL_SKILLS[call.pool]] !== undefined) return;
   throw new ToolError("skill_required", "Skill maszyny " + POOL_SKILLS[call.pool] + " nie został odczytany w tej sesji.", "Najpierw wywołaj " + toolName(call.pool, "info") + ".");
@@ -160,15 +160,27 @@ function startFields(call: Call): { device: string; project: string } {
   return { device: "", project: path };
 }
 
-/** Sprawdza limity Operatora: liczbę sesji maszyn tej sesji Code CLI i najdłuższy czas bezczynności. */
-function checkStartLimits(call: Call): number | null {
+interface StartLimits {
+  ttl: number | null;
+  /** Uwagi o wartościach obniżonych albo pominiętych według limitu Operatora. */
+  notes: string[];
+}
+
+/**
+ * Sprawdza limity Operatora: liczbę sesji maszyn tej sesji Code CLI i najdłuższy czas bezczynności. `ttl_min` ponad limit
+ * jest obniżany do limitu, a limit 0 wyłącza samoczynne zatrzymanie (`ttl_min` i `get_on_stop` są pomijane) — z uwagą w wyniku.
+ */
+function checkStartLimits(call: Call): StartLimits {
   const { MAX_SESSIONS, MAX_TTL_MIN } = call.settings.numbers;
   const others = Object.keys(loadState(call.context).machines).filter((key) => key !== machineKey(call.pool, call.vmSession, profileOf(call)));
   if (others.length >= MAX_SESSIONS) throw new ToolError("session_limit", "Limit Operatora: najwyżej " + MAX_SESSIONS + " sesji maszyn naraz; działają: " + others.join(", ") + ".", "Zatrzymaj zbędną sesję.");
-  const ttl = numberOf(call.input, "ttl_min");
-  if (ttl !== null && ttl > MAX_TTL_MIN) throw invalid("Pole ttl_min może wynosić najwyżej " + MAX_TTL_MIN + " (limit Operatora).");
-  if (listOf(call.input, "get_on_stop").length > 0 && (ttl === null || textOf(call.input, "target_dir") === "")) throw invalid("Pole get_on_stop wymaga pól ttl_min i target_dir.");
-  return ttl;
+  const requested = numberOf(call.input, "ttl_min");
+  const fetches = listOf(call.input, "get_on_stop").length > 0;
+  if (fetches && (requested === null || textOf(call.input, "target_dir") === "")) throw invalid("Pole get_on_stop wymaga pól ttl_min i target_dir.");
+  if (requested === null) return { ttl: null, notes: [] };
+  if (MAX_TTL_MIN <= 0) return { ttl: null, notes: ["ttl_min" + (fetches ? " i get_on_stop" : "") + ": pominięto, samoczynne zatrzymanie wyłączone przez Operatora (limit 0)"] };
+  if (requested <= MAX_TTL_MIN) return { ttl: requested, notes: [] };
+  return { ttl: MAX_TTL_MIN, notes: ["ttl_min: " + requested + " obniżono do limitu Operatora " + MAX_TTL_MIN] };
 }
 
 interface StartReport {
@@ -205,7 +217,7 @@ function recordStart(call: Call, ttl: number | null, resumed: boolean): number |
     const machine = known ?? newMachine(call.pool, call.vmSession, now);
     if (known === undefined || ttl !== null) {
       machine.ttlMin = ttl;
-      machine.getOnStop = listOf(call.input, "get_on_stop");
+      machine.getOnStop = ttl === null ? [] : listOf(call.input, "get_on_stop");
       machine.getTarget = textOf(call.input, "target_dir");
     }
     if (known === undefined || textOf(call.input, "profile") !== "") machine.profile = textOf(call.input, "profile");
@@ -240,7 +252,7 @@ function refuseOtherForm(call: Call): void {
 /** Start sesji z czystego wzorca; etapy kolejki i rozruchu trafiają do notatki zadania, gotowość do wyniku. */
 async function toolStart(call: Call): Promise<ToolResult> {
   refuseOtherForm(call);
-  const ttl = checkStartLimits(call);
+  const { ttl, notes } = checkStartLimits(call);
   const upload = textOf(call.input, "upload_dir");
   if (upload !== "") uploadSource(call, upload, "upload_dir");
   const { START_QUEUE_S, START_TIMEOUT_S } = call.settings.numbers;
@@ -251,8 +263,10 @@ async function toolStart(call: Call): Promise<ToolResult> {
   const report = startReport(result, call.settings.numbers.START_LOG_LINES);
   const kept = recordStart(call, ttl, report.resumed);
   recordSession(call);
-  const lines = ["gotowa: " + call.pool + "/" + call.vmSession + " (" + call.form + ") po " + formatDuration(result.durationMs) + idleNote(ttl, kept), ...report.lines];
-  const data: Record<string, unknown> = { pool: call.pool, vm_session: call.vmSession, form: call.form, state: "running", ...(report.slot === null ? {} : { slot: report.slot }), ...(report.resumed ? { resumed: true } : {}) };
+  const lines = ["gotowa: " + call.pool + "/" + call.vmSession + " (" + call.form + ") po " + formatDuration(result.durationMs) + idleNote(ttl, kept), ...notes, ...report.lines];
+  const data: Record<string, unknown> = {
+    pool: call.pool, vm_session: call.vmSession, form: call.form, state: "running", ttl_min: kept, ...(report.slot === null ? {} : { slot: report.slot }), ...(report.resumed ? { resumed: true } : {}), ...(notes.length === 0 ? {} : { limits: notes }),
+  };
   if (upload === "") return { text: lines.join("\n"), data };
   const sent = await uploadAfterStart(call, upload);
   return { text: [...lines, sent.text].join("\n"), data: { ...data, upload: sent.data }, ...(sent.isError === true ? { isError: true } : {}) };

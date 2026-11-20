@@ -18,7 +18,7 @@ import type { StudioRun } from "../local/studio-host.ts";
 import { readStudioSettings, studioKinds, toolCommand } from "../local/studio-settings.ts";
 import { encodePng, isPng } from "../png.ts";
 import type { PointerAction } from "../requests.ts";
-import { createVmHarness, FIXTURES, StubBackend, temporaryDirectory, writeTree } from "./helpers.ts";
+import { createVmHarness, FIXTURES, removeTemporary, StubBackend, temporaryDirectory, writeTree } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 interface Runtime {
@@ -37,14 +37,19 @@ interface Studio {
   runtimePath: string;
   screen: { actions: PointerAction[][]; targets: { host: string; port: number; password: string }[] };
   read(): Runtime;
+  write(runtime: Runtime): void;
   options(values: Record<string, boolean | string>): void;
   call(tool: string, input?: Record<string, unknown>): ReturnType<VmHarness["call"]>;
 }
+
+/** System bazowy obrazu studia przypięty skrótem indeksu z pełną nazwą rejestru. */
+const PINNED_BASE = "docker.io/library/debian:13@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6";
 
 const opened: VmHarness[] = [];
 
 afterEach(() => {
   for (const harness of opened.splice(0)) harness.cleanup();
+  removeTemporary();
 });
 
 /** Zastępcze środowisko kontenerów w `$TMPDIR/…/bin/docker` na początku PATH (skrypt startowy wywołujący skrypt próbny testu). */
@@ -117,6 +122,7 @@ function openStudio(env: Record<string, string> = {}, overrides: HarnessOptions[
     runtimePath: runtime.program,
     screen,
     read,
+    write: (value) => writeFileSync(runtime.statePath, JSON.stringify(value)),
     options(values) {
       const current = existsSync(runtime.statePath) ? read() : { images: [], dockerfile: "", containers: {}, calls: [], options: {} };
       writeFileSync(runtime.statePath, JSON.stringify({ ...current, options: { ...current.options, ...values } }));
@@ -172,7 +178,8 @@ test("wymagania stosu i ustawienia gałęzi DANACO_VM_LOCAL_STUDIO_*", () => {
 test("plik budowy obrazu: system bazowy, pakiety z konfiguracji, konto sesji i programy studia; znacznik zależy od treści", () => {
   const settings = readStudioSettings({ DANACO_VM_LOCAL_STUDIO_PACKAGES: "xvfb blender", DANACO_VM_LOCAL_STUDIO_NPM_PACKAGES: "-" });
   const text = dockerfile(settings, 1000, 1000);
-  expect(text.split("\n")[0]).toBe("FROM debian:13");
+  expect(text.split("\n")[0]).toBe("FROM " + PINNED_BASE);
+  expect(imageTag(readStudioSettings({}))).not.toBe(imageTag(readStudioSettings({ DANACO_VM_LOCAL_STUDIO_BASE_IMAGE: "debian:13" })));
   expect(text).toContain("apt-get install -y --no-install-recommends xvfb blender");
   expect(text).not.toContain("npm install");
   expect(text).toContain("useradd -M -N -u 1000 -g 1000 -d /home/studio studio");
@@ -230,7 +237,7 @@ test("start buduje obraz ze strumienia wejścia i uruchamia kontener sandboxa z 
   const runtime = studio.read();
   expect(runtime.calls.some((call) => call.join(" ") === "info")).toBe(true);
   expect(statSync(studio.stateDir).mode & 0o777).toBe(0o700);
-  expect(runtime.dockerfile.split("\n")[0]).toBe("FROM debian:13");
+  expect(runtime.dockerfile.split("\n")[0]).toBe("FROM " + PINNED_BASE);
   expect(runtime.calls.find((call) => call[0] === "build")).toEqual(["build", "-t", runtime.images[0] ?? "", "-f", "-", join(studio.stateDir, "design-studio", "build")]);
   const container = Object.values(runtime.containers)[0];
   expect(container?.labels["danaco.vm.studio.rola"]).toBe("sesja");
@@ -290,6 +297,41 @@ test("stan i wykaz pul w kształcie odpowiedzi maszyn Danaco", async () => {
   const all = await studio.call("VmDesignStudioStatus", { vm_session: "inna" });
   expect(all.text).toContain("sesja inna: brak");
   expect(lastJson(studio)).toMatchObject({ strefa: "design-studio", gniazda: 6 });
+});
+
+/** Zmienia stan kontenera sesji w zastępczym środowisku kontenerów: `exited` zatrzymuje, `null` usuwa kontener. */
+function setContainer(studio: Studio, part: string, state: string | null): void {
+  const runtime = studio.read();
+  const name = Object.keys(runtime.containers).find((item) => item.includes(part)) ?? "";
+  const current = runtime.containers[name];
+  if (state === null) delete runtime.containers[name];
+  else if (current !== undefined) current.state = state;
+  studio.write(runtime);
+}
+
+test("gniazdo gotowego sandboxa z martwym kontenerem jest zwalniane z komunikatem w stanie puli i przy starcie, a katalog sesji czeka na Stop albo Start", async () => {
+  const studio = openStudio({ DANACO_VM_LOCAL_STUDIO_SLOTS: "1" });
+  await started(studio);
+  setContainer(studio, "abcd1234", "exited");
+  const status = await studio.call("VmDesignStudioStatus", { profile: "graphics" });
+  expect(status.text).toMatch(/^gniazda: wolne 1\/1, wolne miejsce [^\n]+\nkolejka: 0\nsesja abcd1234: brak\ngniazdo 1 puli design-studio-graphics zwolnione: maszyna sesji abcd1234 nie działa \(kontener zatrzymany\); katalog sesji zostaje do Stop albo ponownego Start tej sesji$/);
+  expect(JSON.parse(readFileSync(join(sessionDirectory(studio), "sesja.json"), "utf8"))).toMatchObject({ zadanie: "abcd1234", gotowa: true, utrata: "kontener zatrzymany" });
+  expect((await studio.call("VmDesignStudioStatus", { profile: "graphics" })).text).not.toContain("zwolnione");
+  const exec = await studio.call("VmDesignStudioExec", { command: "true" });
+  expect(exec.isError).toBe(true);
+  expect(exec.text).toContain("maszyna sesji abcd1234 nie działa (kontener zatrzymany), gniazdo zwolnione — zakończ sesję (Stop) albo zacznij od nowa (Start)");
+
+  const other = await studio.call("VmDesignStudioStart", { profile: "graphics", project: studio.project, vm_session: "druga" });
+  expect(other.isError ? other.text : "").toBe("");
+  setContainer(studio, "druga", null);
+  const restarted = await studio.call("VmDesignStudioStart", { profile: "graphics", project: studio.project });
+  expect(restarted.isError ? restarted.text : "").toBe("");
+  expect(restarted.text).toContain("gniazdo 1 puli design-studio-graphics zwolnione: maszyna sesji druga nie działa (kontener usunięty); katalog sesji zostaje do Stop albo ponownego Start tej sesji");
+  const plan = await studio.call("VmDesignStudioStop", { vm_session: "druga" });
+  const stopped = await studio.call("VmDesignStudioStop", { vm_session: "druga", plan_id: /PLAN (\S+):/.exec(plan.text)?.[1] ?? "" });
+  expect(stopped.isError ? stopped.text : "").toBe("");
+  expect(readdirSync(join(studio.stateDir, "design-studio", "sessions"))).toHaveLength(1);
+  expect((await studio.call("VmDesignStudioStatus", { profile: "graphics" })).text).toContain("sesja abcd1234: gotowa, gniazdo 1");
 });
 
 test("polecenie: bash w katalogu pracy z limitem programu timeout, wyjście i kod polecenia", async () => {

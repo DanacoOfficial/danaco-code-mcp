@@ -34,6 +34,10 @@ interface SessionRecord {
   porty: Ports | null;
   od: number;
   ostatnio: number;
+  /** `false` do gotowości sandboxa; wpis bez pola (zapis wcześniejszej wersji) jest traktowany jak gotowy. */
+  gotowa?: boolean;
+  /** Powód utraty: gotowy sandbox, którego kontener przestał działać; gniazdo jest wtedy wolne. */
+  utrata?: string;
 }
 
 interface Session {
@@ -118,14 +122,53 @@ function locateSession(run: StudioRun): Session | undefined {
   return own[0];
 }
 
-/** Sesja z działającym kontenerem; brak sesji albo kontenera daje błąd operacji. */
+type States = Map<string, { state: string }>;
+
+function isLost(session: Session): boolean {
+  return session.record.utrata !== undefined;
+}
+
+/** Zapis utraty gotowego sandboxa z martwym kontenerem; pusty napis, gdy sandbox działa, startuje albo zmienił się w międzyczasie. */
+function markLost(session: Session, states: States): string {
+  const record = session.record;
+  if (record.gotowa === false || isLost(session) || states.get(record.kontener)?.state === "running") return "";
+  const reason = states.has(record.kontener) ? "kontener zatrzymany" : "kontener usunięty";
+  // Start albo Stop tej sesji w innym procesie mógł w międzyczasie zastąpić albo usunąć wpis; wtedy wpis zostaje bez zmian.
+  if (readJson<SessionRecord>(join(session.dir, RECORD_FILE))?.od !== record.od) return "";
+  try {
+    saveSession({ ...session, record: { ...record, utrata: reason } });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return "";
+    throw error;
+  }
+  record.utrata = reason;
+  return reason;
+}
+
+/**
+ * Zwalnia gniazda gotowych sandboxów, których kontener przestał działać: wpis sesji dostaje powód `utrata`, a katalog
+ * sesji zostaje do Stop albo Start tej sesji. Komunikaty zwolnień trafiają do ostrzeżeń operacji.
+ */
+function releaseLost(run: StudioRun, sessions: readonly Session[], states: States): void {
+  for (const session of sessions) {
+    const reason = markLost(session, states);
+    if (reason === "") continue;
+    run.warnings.push("gniazdo " + session.record.gniazdo + " puli " + poolName(session.record.rodzaj) + " zwolnione: maszyna sesji " + session.record.zadanie + " nie działa (" + reason + "); katalog sesji zostaje do Stop albo ponownego Start tej sesji");
+  }
+}
+
+/** Sesja z działającym kontenerem; brak sesji albo kontenera daje błąd operacji, a sesja utracona zwalnia gniazdo. */
 async function activeSession(run: StudioRun): Promise<Session> {
   const session = locateSession(run);
   if (session === undefined) throw new StudioError("brak sandboxa sesji " + run.local.call.request.vmSession + " w formie lokalnej — najpierw Start z profile i project");
   const states = await containerStates(run, "sesja");
-  if (states.get(session.record.kontener)?.state !== "running") throw new StudioError("sandbox sesji nie działa — zakończ sesję (Stop) i zacznij od nowa");
-  touch(run, session);
-  return session;
+  if (states.get(session.record.kontener)?.state === "running") {
+    touch(run, session);
+    return session;
+  }
+  markLost(session, states);
+  if (isLost(session)) throw new StudioError("maszyna sesji " + session.record.zadanie + " nie działa (" + session.record.utrata + "), gniazdo zwolnione — zakończ sesję (Stop) albo zacznij od nowa (Start)");
+  throw new StudioError("sandbox sesji nie działa — zakończ sesję (Stop) i zacznij od nowa");
 }
 
 function describeSession(run: StudioRun, session: Session, running: boolean): Record<string, unknown> {
@@ -147,9 +190,9 @@ function describeSession(run: StudioRun, session: Session, running: boolean): Re
   };
 }
 
-/** Stan strefy rodzaju w kształcie odpowiedzi maszyn Danaco (`stan`). */
-function kindState(run: StudioRun, kind: StudioKind, sessions: readonly Session[], states: Map<string, { state: string }>, extra: Record<string, unknown>): Record<string, unknown> {
-  const own = sessions.filter((session) => session.record.rodzaj === kind.name).sort((left, right) => left.record.gniazdo - right.record.gniazdo);
+/** Stan strefy rodzaju w kształcie odpowiedzi maszyn Danaco (`stan`); sesje utracone nie zajmują gniazd. */
+function kindState(run: StudioRun, kind: StudioKind, sessions: readonly Session[], states: States, extra: Record<string, unknown>): Record<string, unknown> {
+  const own = sessions.filter((session) => session.record.rodzaj === kind.name && !isLost(session)).sort((left, right) => left.record.gniazdo - right.record.gniazdo);
   const described = own.map((session) => describeSession(run, session, states.get(session.record.kontener)?.state === "running"));
   return {
     strefa: poolName(kind.name),
@@ -167,7 +210,7 @@ function kindState(run: StudioRun, kind: StudioKind, sessions: readonly Session[
   };
 }
 
-function freeSlot(run: StudioRun, kind: StudioKind, sessions: readonly Session[], states: Map<string, { state: string }>): number {
+function freeSlot(run: StudioRun, kind: StudioKind, sessions: readonly Session[], states: States): number {
   const busy = sessions.filter((session) => session.record.rodzaj === kind.name && states.get(session.record.kontener)?.state === "running");
   const used = new Set(busy.map((session) => session.record.gniazdo));
   for (let slot = 1; slot <= run.settings.SLOTS; slot += 1) if (!used.has(slot)) return slot;
@@ -343,13 +386,15 @@ async function startSession(run: StudioRun): Promise<Record<string, unknown>> {
     await removeContainer(run, existing.record.kontener);
     await discard(run, existing.dir, existing.record.obraz);
   }
-  const slot = freeSlot(run, kind, sessions.filter((session) => session.key !== key), states);
+  const others = sessions.filter((session) => session.key !== key);
+  releaseLost(run, others, states);
+  const slot = freeSlot(run, kind, others, states);
   const image = await ensureImage(run);
   const now = run.local.call.context.clock.now();
   const dir = join(sessionsDirectory(run), key);
   for (const part of ["praca", "wymiana", "studio"]) ensureDirectory(join(dir, part));
   const password = randomBytes(run.settings.VNC_PASSWORD_CHARS).toString("base64url").slice(0, run.settings.VNC_PASSWORD_CHARS);
-  const record: SessionRecord = { zadanie: request.vmSession, rodzaj: kind.name, profil: request.profile, projekt: project, kontener: containerName(run, key), obraz: image, gniazdo: slot, haslo: password, porty: null, od: now, ostatnio: now };
+  const record: SessionRecord = { zadanie: request.vmSession, rodzaj: kind.name, profil: request.profile, projekt: project, kontener: containerName(run, key), obraz: image, gniazdo: slot, haslo: password, porty: null, od: now, ostatnio: now, gotowa: false };
   const session: Session = { key, dir, record };
   writeText(join(dir, "studio", "haslo-vnc"), password);
   writeJson(join(dir, "studio", "ustawienia.json"), containerSettings(run, kind, request.profile), 0o644);
@@ -362,6 +407,7 @@ async function startSession(run: StudioRun): Promise<Record<string, unknown>> {
   } catch (error) {
     return failedStart(run, session, image, error);
   }
+  record.gotowa = true;
   saveSession(session);
   return startResult(run, session, kind, { start_s: Math.round((run.local.call.context.clock.now() - now) / 100) / 10, podglad: previewDescription(run, session) });
 }
@@ -398,7 +444,7 @@ function statusKinds(run: StudioRun, sessions: readonly Session[]): StudioKind[]
 }
 
 export {
-  brokerProfile, poolName, loadSessions, saveSession, touch, containerStates, requireKind, locateSession, activeSession, describeSession, kindState,
+  brokerProfile, poolName, loadSessions, saveSession, touch, containerStates, requireKind, locateSession, releaseLost, activeSession, describeSession, kindState,
   startSession, stopSession, previewAddress, previewDescription, statusKinds, removeContainer, sessionKey, containerName, published,
 };
 export type { Session, SessionRecord, Ports };

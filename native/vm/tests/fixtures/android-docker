@@ -5,8 +5,9 @@
 
 /**
  * Mock dockera i adb w kontenerze dla testów stosu android: bez kontenerów i emulatora. Stan w pliku
- * DANACO_TEST_DOCKER_STATE, wywołania w `<stan>.log`; DANACO_TEST_DOCKER_MODE `crash` kończy emulator po starcie,
- * a `build-fail` odrzuca budowę obrazu.
+ * DANACO_TEST_DOCKER_STATE, wywołania w `<stan>.log`. Tryb z DANACO_TEST_DOCKER_MODE albo z pliku `<stan>.mode`:
+ * `crash` kończy emulator po starcie, `build-fail` odrzuca budowę obrazu, `no-device-tools` daje obraz bez katalogu
+ * /opt/urzadzenie, a `daemon-down` odpowiada na `inspect` kontenera błędem niedostępnego demona.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -16,6 +17,7 @@ interface Container {
   mounts: Record<string, { host: string; writable: boolean }>;
   image: string;
   command: string[];
+  pushed?: string[];
 }
 
 interface State {
@@ -35,7 +37,8 @@ const UI_DUMP =
 const VALUED = new Set(["--name", "--hostname", "--label", "--device", "--group-add", "--user", "--cap-drop", "--security-opt", "--pids-limit", "-p", "-e", "-v"]);
 
 const statePath = process.env["DANACO_TEST_DOCKER_STATE"] ?? "";
-const mode = process.env["DANACO_TEST_DOCKER_MODE"] ?? "";
+const modeFile = (process.env["DANACO_TEST_DOCKER_STATE"] ?? "") + ".mode";
+const mode = process.env["DANACO_TEST_DOCKER_MODE"] ?? (existsSync(modeFile) ? readFileSync(modeFile, "utf8").trim() : "");
 const args = process.argv.slice(2);
 appendFileSync(statePath + ".log", JSON.stringify(args) + "\n");
 const state: State = existsSync(statePath) ? (JSON.parse(readFileSync(statePath, "utf8")) as State) : { images: [], containers: {}, dockerfile: "" };
@@ -123,6 +126,7 @@ function device(container: Container, command: string): never {
   if (command.includes("ro.build.version.release")) finish(0, "15\n35\npl-PL");
   if (command.startsWith("wm density")) finish(0, "Physical density: 420");
   if (command === "getprop ro.build.version.sdk") finish(0, "35");
+  if (command === "ls /data/local/tmp/bin") finish(0, [...new Set(container.pushed ?? [])].sort().join("\n"));
   if (command.startsWith("ls -d ")) {
     const path = command.split(" ")[2] ?? "";
     finish(0, path.includes("brak") ? "" : path);
@@ -154,7 +158,13 @@ function adb(container: Container, rest: string[]): never {
   if (command === "server" || command === "wait-for-device") finish(0);
   if (command === "root") finish(0, "restarting adbd as root");
   if (command === "shell") device(container, tail[0] ?? "");
-  if (command === "push") finish(0, "1 file pushed");
+  if (command === "push") {
+    const sources = tail.slice(0, -1);
+    const missing = sources.find((source) => mode === "no-device-tools" && source.startsWith("/opt/urzadzenie/"));
+    if (missing !== undefined) finish(1, "", "adb: error: cannot stat '" + missing + "': No such file or directory");
+    container.pushed = [...(container.pushed ?? []), ...sources.map((source) => basename(source))];
+    finish(0, sources.length + " files pushed");
+  }
   if (command === "pull") {
     const [source = "", target = ""] = tail;
     write(join(hostOf(container, target.replace(/\/$/, "")), basename(source)), "zawartość " + source);
@@ -212,6 +222,7 @@ if (verb === "build") {
 if (verb === "run") run(rest);
 if (verb === "exec") exec(rest);
 if (verb === "inspect") {
+  if (mode === "daemon-down") finish(1, "", "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?");
   const container = state.containers[rest[rest.length - 1] ?? ""];
   if (container === undefined) finish(1, "", "Error: No such object");
   finish(0, String(container.running));

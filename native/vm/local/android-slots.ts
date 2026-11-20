@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AndroidError, isRunning, pause, removeContainers, slotContainerName } from "./android-device.ts";
+import { AndroidError, isRunning, pause, removeContainers, slotContainerName, stoppedReason } from "./android-device.ts";
 import type { AndroidRun } from "./android-device.ts";
 import type { AndroidSettings } from "./android-settings.ts";
 import { isAlive, PROFILES, templateMeta, templateReady } from "./android-template.ts";
@@ -24,6 +24,8 @@ interface SlotRecord {
   gotowa: boolean;
   pid: number;
   kontener: string;
+  /** Powód utraty: gotowa sesja, której kontener przestał działać; katalog sesji leży wtedy w `lost/`. */
+  utrata?: string;
 }
 
 interface Slot {
@@ -48,6 +50,10 @@ function slotDir(stateDir: string, number: number): string {
 
 function queueRoot(stateDir: string): string {
   return join(stateDir, "queue");
+}
+
+function lostRoot(stateDir: string): string {
+  return join(stateDir, "lost");
 }
 
 /** Liczba gniazd: ustawienie Operatora ograniczone zasobami hosta, które pomieszczą tyle emulatorów naraz. */
@@ -88,6 +94,52 @@ function listSlots(stateDir: string): Slot[] {
 
 function findOwn(stateDir: string, vmSession: string): Slot | undefined {
   return listSlots(stateDir).find((slot) => slot.record?.zadanie === vmSession);
+}
+
+/** Katalogi sesji utraconych tego `vm_session` (gniazdo już zwolnione); numer gniazda pochodzi z zapisu sesji. */
+function findLost(stateDir: string, vmSession: string): Slot[] {
+  let names: string[];
+  try {
+    names = readdirSync(lostRoot(stateDir));
+  } catch {
+    return [];
+  }
+  return names
+    .map((name) => ({ dir: join(lostRoot(stateDir), name), record: readRecord(join(lostRoot(stateDir), name)) }))
+    .filter((item) => item.record?.zadanie === vmSession)
+    .map((item) => ({ number: item.record?.gniazdo ?? 0, ...item }));
+}
+
+function discardLost(lost: readonly Slot[]): void {
+  for (const slot of lost) rmSync(slot.dir, { recursive: true, force: true });
+}
+
+/**
+ * Zwalnia gniazda gotowych sesji, których kontener przestał działać: katalog gniazda z warstwami sesji przechodzi
+ * zmianą nazwy do `lost/` (do Stop albo Start tej sesji), a zapis dostaje powód `utrata`. Kontenera nie usuwa: nazwa
+ * kontenera należy do numeru gniazda, więc usunięcie po zwolnieniu mogłoby trafić w nową sesję; zatrzymany kontener usuwa
+ * start następnej sesji w tym gnieździe. `only` ogranicza zwolnienie do jednego `vm_session`. Zwraca komunikaty zwolnień.
+ */
+async function releaseLost(run: AndroidRun, only?: string): Promise<string[]> {
+  const stateDir = run.local.stateDir;
+  const notes: string[] = [];
+  for (const slot of listSlots(stateDir)) {
+    const record = slot.record;
+    if (record === null || !record.gotowa || (only !== undefined && record.zadanie !== only)) continue;
+    const reason = await stoppedReason(run, record.kontener);
+    // Podczas sprawdzania kontenera inny proces mógł zwolnić gniazdo albo zająć je nową sesją; wtedy gniazdo zostaje.
+    if (reason === "" || readRecord(slot.dir)?.id !== record.id) continue;
+    mkdirSync(lostRoot(stateDir), { recursive: true });
+    try {
+      writeRecord(slot.dir, { ...record, gotowa: false, utrata: reason });
+      renameSync(slot.dir, join(lostRoot(stateDir), record.id));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+    notes.push("gniazdo " + slot.number + " zwolnione: maszyna sesji " + record.zadanie + " nie działa (" + reason + "); katalog sesji zostaje do Stop albo ponownego Start tej sesji");
+  }
+  return notes;
 }
 
 /** Zajmuje gniazdo: katalog z zapisem sesji przenoszony zmianą nazwy, więc gniazdo dostaje jeden proces. */
@@ -181,7 +233,7 @@ function queueEntries(stateDir: string): QueueEntry[] {
  * Czeka w kolejce na wolne gniazdo najwyżej `queueS`; gniazdo zajmuje pierwszy żywy wpis kolejki, a porzucone gniazda
  * są zwalniane przy każdym przejściu.
  */
-async function waitForSlot(run: AndroidRun, count: number, queueS: number, profile: DeviceProfile): Promise<Slot> {
+async function waitForSlot(run: AndroidRun, count: number, queueS: number, profile: DeviceProfile, notes: string[]): Promise<Slot> {
   const stateDir = run.local.stateDir;
   const clock = run.local.call.context.clock;
   const since = clock.now();
@@ -191,6 +243,7 @@ async function waitForSlot(run: AndroidRun, count: number, queueS: number, profi
   let reported = -1;
   try {
     for (;;) {
+      notes.push(...(await releaseLost(run)));
       await reclaimAbandoned(run);
       const position = queueEntries(stateDir).findIndex((entry) => entry.file === name);
       if (position <= 0) {
@@ -236,7 +289,7 @@ function touchRecord(run: AndroidRun, slot: Slot): void {
   writeRecord(slot.dir, slot.record);
 }
 
-/** Stan puli w polach operacji `stan` maszyn Danaco; sesja gotowa bez działającego kontenera ma `gotowa: false`. */
+/** Stan puli w polach operacji `stan` maszyn Danaco; gniazda sesji utraconych są wcześniej zwalniane (`releaseLost`). */
 async function describePool(run: AndroidRun): Promise<Record<string, unknown>> {
   const stateDir = run.local.stateDir;
   const now = run.local.call.context.clock.now();
@@ -266,5 +319,5 @@ async function describePool(run: AndroidRun): Promise<Record<string, unknown>> {
   };
 }
 
-export { slotCount, writeRecord, findOwn, releaseSlot, startInProgress, finishStart, waitForSlot, describeSession, touchRecord, describePool };
+export { slotCount, writeRecord, findOwn, findLost, discardLost, releaseLost, releaseSlot, startInProgress, finishStart, waitForSlot, describeSession, touchRecord, describePool };
 export type { Slot };

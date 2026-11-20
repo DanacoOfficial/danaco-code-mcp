@@ -9,12 +9,12 @@ Dokument zapisuje wynik przeglądu katalogu `/danaco-nexus/danaco-projects/danac
 | Pluginy | 19 |
 | Narzędzia z kompletem (opis krótki, `schema.json`, `SKILL.md`, pole `related`) | 130 z 130 |
 | Pluginy z tabelą doboru narzędzia (`selection`) | 15: wszystkie o co najmniej dwóch narzędziach |
-| Opis krótki | od 240 do 457 znaków, średnio 344; limit 500 |
-| Wykaz startowy | 47 806 znaków |
-| Pełne definicje (nazwa, opis z kodu, schemat) | 352 599 znaków |
-| Skille | 1 147 984 znaki |
-| Wykaz startowy wobec pełnych definicji ze skillami | 3,19% |
-| Wykaz startowy wobec samych definicji przekazywanych modelowi | 13,56% |
+| Opis krótki | od 240 do 350 znaków, średnio 329; 63 opisy mają co najmniej 340 znaków, 3 dokładnie 350; cel 350 (stała `SHORT_TARGET`, przekroczenie jest błędem kontroli), limit twardy wykazu 500 (`SHORT_LIMIT`) |
+| Wykaz startowy | 45 746 znaków |
+| Pełne definicje (nazwa, opis z kodu, schemat) | 368 551 znaków |
+| Skille | 1 316 388 znaków |
+| Wykaz startowy wobec pełnych definicji ze skillami | 2,71% |
+| Wykaz startowy wobec samych definicji przekazywanych modelowi | 12,41% |
 | `bun core/scripts/check.ts all` | kod 0, kontrola pluginów w trybie ścisłym |
 
 Liczby pochodzą z `bun core/scripts/plugins.ts measure`.
@@ -38,7 +38,7 @@ Wykaz (`bun core/scripts/plugins.ts catalog`) został przeczytany w całości, p
 | 16 narzędzi kategorii programów powtarzało zdanie „Zwraca podkategorie albo programy z opisem w jednym wierszu.” (w dwóch wariantach). Zdanie nie rozróżniało narzędzi i zajmowało 897 znaków wykazu. | zdanie usunięte z 16 opisów; postać wyniku opisuje skill |
 | `GitCommit` twierdził, że narzędzie „nie przepisuje historii”, a kod ma parametr `amend` (poprawia ostatnią rewizję utworzoną w sesji, `native/git/commit.ts`). | opis krótki i sekcja „Do czego służy” skilla poprawione |
 | Żaden opis nie powtarza się w wykazie; test zbiorczy sprawdza unikalność opisów. | test w `native/tests/catalog.test.ts` |
-| 52 opisy przekraczają cel 350 znaków, 12 przekracza 400; żaden nie przekracza limitu 500. W przebiegu końcowym skrócono do celu opisy `VmCatalog`, `VmLinuxStart`, `VmWindowsStart`, `VmLinuxStop`, `VmWindowsStop`, `CodeAnalyze`, `EvidenceRecord`, `Lsp`, `MediaVoice`, `SubcorAssist` i `SubverAssist`, a opis `TestRun` poprawiono (porównanie z wcześniejszymi przebiegami sesji). | pozostałe: skrócenie usunęłoby wskazanie narzędzia pokrewnego |
+| Żaden opis nie przekracza celu 350 znaków. W przebiegu końcowym skrócono do celu opisy `VmCatalog`, `VmLinuxStart`, `VmWindowsStart`, `VmLinuxStop`, `VmWindowsStop`, `CodeAnalyze`, `EvidenceRecord`, `Lsp`, `MediaVoice`, `SubcorAssist` i `SubverAssist`, a opis `TestRun` poprawiono; 55 opisów dłuższych niż 350 znaków (najdłuższy 457) skróciła rewizja `2c60c1e` (wykaz startowy z 48 105 do 45 751 znaków), zachowując wskazanie narzędzia pokrewnego. | kontrola pluginów zgłasza opis dłuższy niż 350 znaków jako błąd części `limits` (`bun core/scripts/plugins.ts --check`, `bun core/scripts/check.ts all`) |
 
 ## 4. Przegląd skilli względem kodu
 
@@ -128,8 +128,8 @@ Pozycje z powodem zaczynającym się od „ZAMKNIĘTE” zostały naprawione po 
 | Uwaga | Powód |
 |---|---|
 | `GitCommit` nie tworzy rewizji z samego indeksu; scalenia z konfliktem nie da się dokończyć narzędziami. | ZAMKNIĘTE: `staged=true` zatwierdza dokładnie indeks (bez `git add` i bez `--only`) z samokontrolą różnicy indeksu, a w trakcie scalenia bez niescalonych wpisów dokańcza je w dwóch krokach z planem wiązanym z HEAD, MERGE_HEAD i drzewem indeksu (`native/git/commit.ts`, testy `git/tests/write.test.ts`) |
-| `VmExec` z `output_filter` albo `output=errors` zapisuje do pliku pełnego wyniku wyjście przefiltrowane. | wymaga decyzji względem wymagania o pełnym wyniku w katalogu sesji |
-| Zrzut ekranu z własnym `path` nadpisuje istniejący plik bez alarmu. | wymaga decyzji względem wymagania o alarmie przed zapisem |
+| `VmExec` z `output_filter` albo `output=errors` zapisuje do pliku pełnego wyniku wyjście przefiltrowane. | ZAMKNIĘTE (decyzja NT-21 A): gdy `output`, `output_filter` albo `quiet_on_success` pomija część wyjścia, całe wyjście bez filtra trafia do `$DANACO_SESSION/native/vm/output/work-N-<k>.txt`, a wynik podaje ścieżkę i pole `output_files` (`native/vm/exec.ts`); test `vm/tests/exec.test.ts` |
+| Zrzut ekranu z własnym `path` nadpisuje istniejący plik bez alarmu. | ZAMKNIĘTE (decyzja NT-22 A): istniejący plik pod `path` daje alarm `!!! ALARM` bez zapisu i bez operacji maszyny; potwierdzenie w `intended` zapisuje zrzut transakcją `native/safety` z migawką (`op-N`, cofnięcie `Undo`) (`native/vm/screen.ts`); test `vm/tests/screen.test.ts` |
 | Ponowny `Start` działającej sesji bez `ttl_min` wyłącza samoczynne zatrzymanie; plan zatrzymania uznaje plik za pobrany po rozmiarze. | ZAMKNIĘTE: ponowny `Start` bez `ttl_min` zachowuje limit bezczynności z `get_on_stop` i `target_dir`; plan porównuje rozmiar i skrót treści SHA-256 policzony w maszynie, a czas modyfikacji wchodzi do kontroli aktualności planu (`native/vm/operations.ts`, test `vm/tests/lifecycle.test.ts`) |
 | `NotebookEdit clear_outputs`: fałszywy alarm dla komórki zapisanej w jednym wierszu JSON. | ZAMKNIĘTE: zmieniana komórka zachowuje tekst pól nieobjętych zmianą (`native/files/write/notebook-model.ts`); test `files/write/tests/defects.test.ts` |
 | `Edit` z `target {symbol}` bez `old_string` nie zachowuje wcięcia pierwszego wiersza; alarm przy `insert_before` przed funkcją z komentarzem. | ZAMKNIĘTE: zamiennik dostaje wcięcie elementu i jednostkę wcięcia pliku, a wiersz wstawiony na początku elementu ma ten element za cel (`native/files/write/steps.ts`, `native/safety/match.ts`); test `files/write/tests/defects.test.ts` |
@@ -138,7 +138,7 @@ Pozycje z powodem zaczynającym się od „ZAMKNIĘTE” zostały naprawione po 
 | `PowerShell`: reguły edycji w miejscu nie obejmują programów zewnętrznych, pętla z samym napisem jest odrzucana jako czekająca, treść błędu ujawnia nazwę zmiennej wewnętrznej. | ZAMKNIĘTE: reguły programów zewnętrznych obowiązują w obu powłokach, dodana reguła `tee-object` (`native/safety/commands.ts`); reguła pustej treści pętli sprawdza treść w źródle polecenia (`native/core/waitrules.ts`); błąd składni i `Write-Error` są podawane bez wiersza kodu prowadzącego (`native/terminal/session.ts`, `native/terminal/persistent.ts`); test `terminal/tests/defects.test.ts` |
 | `TaskUpdate` podaje w wyniku pole `assignee`, a parametr nosi nazwę `owner`. | zmiana nazwy parametru wymaga decyzji |
 | `SessionPolicy` nie ocenia trybu korzeni przestrzeni roboczej; `SessionWorkspace checkpoint` zawodzi dla korzenia z `write_scope`. | ZAMKNIĘTE: warstwa `przestrzeń robocza` w prognozie oraz w `paths` i `rules`; punkt kontrolny korzenia z zakresem zapisu; test `session/tests/defects.test.ts` |
-| Granice schematu wyższe od limitów Operatora w `Status`, `Report` i `ttl_min`. | ZAMKNIĘTE dla `Status` i `Report`: wartość ponad limit Operatora jest obniżana do limitu z notą w wyniku (`session/tests/status.test.ts`, `session/tests/report.test.ts`); `ttl_min` otwarte: granica schematu (1440) jest wyższa od domyślnego limitu Operatora (`DANACO_TOOLS_VM_MAX_TTL_MIN`), a wartość ponad limit kod odrzuca kodem `invalid_argument` z podanym limitem |
+| Granice schematu wyższe od limitów Operatora w `Status`, `Report` i `ttl_min`. | ZAMKNIĘTE dla `Status` i `Report`: wartość ponad limit Operatora jest obniżana do limitu z notą w wyniku (`session/tests/status.test.ts`, `session/tests/report.test.ts`); ZAMKNIĘTE dla `ttl_min` (decyzja NT-03 A): wartość ponad `DANACO_TOOLS_VM_MAX_TTL_MIN` jest obniżana do limitu z uwagą w wyniku `Start`, schemat nie ma górnej granicy, a limit 0 wyłącza samoczynne zatrzymanie (`ttl_min` i `get_on_stop` pomijane z uwagą) (`native/vm/operations.ts`); test `vm/tests/lifecycle.test.ts` |
 | `SessionCost budget` ma w schemacie filtry wspólne, których nie stosuje; parametry wspólne bez działania w części poleceń `TestRun`, `TestGate`, `CodeAnalyze`, `Lsp`. | ZAMKNIĘTE: parametry bez działania usunięte ze schematów poleceń; `Report` przyjmuje `scope` i `since` tylko w poleceniach czytających dane zakresu; `GitCommit` stosuje `verbosity` (`git/tests/fixes.test.ts`) |
 | `AgentHandback expect` nie sprawdza istnienia agenta; `AgentSend` i `AgentStop` sumują wskazania `number`, `numbers`, `work_id`. | ZAMKNIĘTE: `expect` odrzuca nieznany numer kodem `agent_not_found`; sumowanie wskazań w `AgentSend` i `AgentStop` jest spójne i opisane w obu skillach, podpowiedź braku wskazania wymienia wyłącznie parametry wywołanego narzędzia; testy `agents/review/tests/handback.test.ts`, `agents/tests/control.test.ts`, etykieta źródła scalenia w `agents/review/tests/merge.test.ts` |
 | Klucz kategorii programów własnych i opisy programów w rejestrze katalogu zawierają słowa zakazane w skillach. | dane spoza `native/` |

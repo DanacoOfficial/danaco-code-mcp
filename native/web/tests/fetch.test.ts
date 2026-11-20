@@ -3,13 +3,22 @@
 // Version: 1.1.0
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { temporarySession } from "../../core/testing.ts";
 import type { TestHarness } from "../../core/testing.ts";
 import { TestServer, call, webHarness } from "./helpers.ts";
 
 const server = new TestServer();
 const harnesses: TestHarness[] = [];
+
+/**
+ * Limit wyniku wsadu trzech adresów: udział adresu mieści `room` znaków poza dopiskiem ze ścieżką bezwzględną pliku sesji.
+ * Stały limit zależał wynik testu od długości `$TMPDIR`: przy ok. 200 znakach sam dopisek przekraczał udział adresu.
+ */
+function batchLimit(created: TestHarness, room: number): number {
+  return 3 * (created.sessionDir.length + room);
+}
 
 /** Wykonawca testu sprzątany po teście; każdy test ma własny katalog sesji i własną pamięć podręczną. */
 function harness(env: Record<string, string> = {}, options: Parameters<typeof webHarness>[2] = {}): TestHarness {
@@ -112,7 +121,7 @@ test("Fetch z outline_first steruje zarysem, a offset zwraca dalszy ciąg treśc
 
 test("Fetch pobiera wiele adresów jednym wywołaniem z podziałem limitu i błędem przy adresie", async () => {
   const created = harness({ DANACO_TOOLS_CORE_RESULT_LIMIT: "1000" });
-  const outcome = await call(created, "Fetch", { url: server.base + "/article", urls: [server.base + "/long-doc", server.base + "/status/404", server.base + "/article"], outline_first: false });
+  const outcome = await call(created, "Fetch", { url: server.base + "/article", urls: [server.base + "/long-doc", server.base + "/status/404", server.base + "/article"], outline_first: false, max_chars: batchLimit(created, 150) });
   const parts = outcome.text.split("\n=== ");
   expect(parts.length).toBe(4);
   expect(parts[1]).toStartWith(server.base + "/article\n# Główny tytuł");
@@ -124,6 +133,34 @@ test("Fetch pobiera wiele adresów jednym wywołaniem z podziałem limitu i bł�
   expect(pages.length).toBe(2);
   const failed = await call(created, "Fetch", { urls: [server.base + "/status/404", server.base + "/status/500"] });
   expect(failed.isError).toBe(true);
+});
+
+test("Fetch we wsadzie mieści dopisek ze ścieżką pełnej treści w udziale adresu także przy długim katalogu sesji", async () => {
+  const parent = temporarySession("danaco-native-web-long-");
+  const long = join(parent, "k".repeat(200));
+  mkdirSync(long);
+  const saved = process.env["TMPDIR"];
+  process.env["TMPDIR"] = long;
+  let created: TestHarness;
+  try {
+    created = harness();
+  } finally {
+    if (saved === undefined) delete process.env["TMPDIR"];
+    else process.env["TMPDIR"] = saved;
+  }
+  try {
+    const outcome = await call(created, "Fetch", { urls: [server.base + "/article", server.base + "/long-doc", server.base + "/status/404"], outline_first: false, max_chars: batchLimit(created, 150) });
+    const parts = outcome.text.split("\n=== ");
+    expect(parts.length).toBe(4);
+    expect(parts[2]).toContain("pełna treść: " + created.sessionDir);
+    expect(parts[3]).toContain("ERR not_found: HTTP 404");
+    expect(outcome.text).not.toContain("pełny wynik:");
+  } finally {
+    await created.executor.shutdown();
+    created.cleanup();
+    harnesses.splice(harnesses.indexOf(created), 1);
+    rmSync(parent, { recursive: true, force: true });
+  }
 });
 
 test("Fetch we wsadzie stosuje wspólne query i zgłasza postęp", async () => {
