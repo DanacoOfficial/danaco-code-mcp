@@ -85,7 +85,7 @@ Zasada pracy równoległej: autor zmienia wyłącznie `tools/<Narzędzie>/tool.j
 | `selection` | tabela doboru narzędzia: wiersze `{ "task", "tool" }` z niepustymi polami; wymagana w pluginie o co najmniej dwóch narzędziach; pole `tool` wymienia narzędzia rejestru (także spoza pluginu, gdy bywają mylone) albo wzorzec z `<…>` lub `…` dla grupy narzędzi; bez słów zakazanych |
 | `rules` | zasady wspólne narzędzi pluginu jako lista zdań; pole opcjonalne; bez słów zakazanych |
 
-Generator przenosi `selection` do sekcji „Dobór narzędzia”, a `rules` do sekcji „Zasady wspólne” pliku `README.md` pluginu. Innych pól plik nie zawiera.
+Generator przenosi `selection` do sekcji „Dobór narzędzia”, a `rules` do sekcji „Zasady wspólne” pliku `README.md` pluginu. Innych pól plik nie zawiera: kontrola zgłasza każde inne pole, także klucz `_danaco` dopisywany przez narzędzie Edit środowiska, jako pole spoza standardu.
 
 Pliki `plugin.source.json` wszystkich pluginów są już wypełnione. Autor skilla ich nie zmienia.
 
@@ -283,7 +283,7 @@ Braki treści (zawsze kod 1 w `check.ts`):
 
 | Plik | Kontrola |
 |---|---|
-| `plugin.source.json` | niepusty tytuł i opis, bez słów zakazanych; tabela `selection` w pluginie o co najmniej dwóch narzędziach, wiersze z niepustymi polami, nazwy narzędzi z rejestru; niepuste pozycje `rules` |
+| `plugin.source.json` | niepusty tytuł i opis, bez słów zakazanych; tabela `selection` w pluginie o co najmniej dwóch narzędziach, wiersze z niepustymi polami, nazwy narzędzi z rejestru; niepuste pozycje `rules`; brak pól spoza standardu |
 | `tool.json` | `short` niepusty, co najmniej 40 znaków (górną granicę sprawdza kontrola długości), jeden wiersz, jedno–trzy zdania zakończone kropką, bez słów zakazanych i bez znacznika szkieletu; `related` niepuste i wskazujące inne narzędzia rejestru; brak pól spoza standardu |
 | `SKILL.md` | brak znacznika `SZKIELET` i dopisku hooka zapisu; pola nagłówka według sekcji 4.1; komplet sekcji w kolejności, żadna pusta; wymagania treści sekcji z tabeli 4.2; część zasadnicza do 3000 znaków; bez słów zakazanych |
 

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { ToolError, defineCommandTool, findWaitingCommand } from "../../core/index.ts";
 import type { JsonSchemaProperty, PermissionDecision, PermissionRequest, SideEffects, ToolContext, ToolResult } from "../../core/index.ts";
 import { DESTRUCTIVE_COMMAND_PATTERNS } from "../../safety/index.ts";
+import { sessionRef } from "../common.ts";
 import { FORMAT_PROPERTY, isRecord, optionalService, render, textOf } from "./common.ts";
 import { builtinProfile, commandDialect, inspectPlannedCommand, isWithin, plannedPaths, readWriteScope, resolvePath, stringsOf } from "./profile.ts";
 import type { PlannedPath, ToolProfile } from "./profile.ts";
@@ -300,14 +301,18 @@ async function paths(input: Record<string, unknown>, context: ToolContext): Prom
   return render(input, rows.map((row) => row.verdict + " " + row.path + (row.reason === "" ? "" : ": " + row.reason)), { op, rows });
 }
 
-/** Wiersz listy chronionej z reguł strażnicy rdzenia (`context.guard.rules()`), bez tekstu stałego. */
+/**
+ * Wiersz listy chronionej z reguł strażnicy rdzenia (`context.guard.rules()`), bez tekstu stałego.
+ * Ścieżki w katalogu sesji mają zapis zwięzły: przy długim katalogu sesji pełne ścieżki wypychały dalsze wiersze poza limit wyniku.
+ */
 function guardLine(context: ToolContext): string {
   const guard = context.guard.rules();
+  const short = (paths: readonly string[]): string[] => paths.map((path) => sessionRef(context.session.dir, path));
   const groups: [string, readonly string[]][] = [
-    ["katalogi Operatora", guard.roots],
+    ["katalogi Operatora", short(guard.roots)],
     ["człony", guard.segments],
     ["nazwy", guard.names],
-    ["drzewa", [...guard.trees, ...guard.prefixes]],
+    ["drzewa", short([...guard.trees, ...guard.prefixes])],
     ["wnętrze repozytorium (zapis)", guard.repositorySegments],
   ];
   const parts = groups.filter(([, items]) => items.length > 0).map(([label, items]) => label + " " + listed(items));
