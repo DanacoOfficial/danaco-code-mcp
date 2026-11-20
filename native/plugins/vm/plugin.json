@@ -776,7 +776,7 @@
     {
       "name": "DANACO_TOOLS_VM_MAX_TTL_MIN",
       "default": "240",
-      "description": "górna granica `ttl_min`",
+      "description": "górna granica `ttl_min`; wartość wyższa jest obniżana do granicy z uwagą w wyniku Start, a 0 wyłącza samoczynne zatrzymanie (`ttl_min` i `get_on_stop` są wtedy pomijane z uwagą)",
       "source": "vm/README.md"
     },
     {
@@ -1159,8 +1159,8 @@
     },
     {
       "name": "DANACO_VM_LOCAL_ANDROID_BASE_IMAGE",
-      "default": "debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251",
-      "description": "obraz bazowy przepisu",
+      "default": "docker.io/library/debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251",
+      "description": "obraz bazowy przepisu z pełną nazwą rejestru i skrótem",
       "source": "vm/README.md"
     },
     {
@@ -1203,6 +1203,12 @@
       "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_BUNDLETOOL",
       "default": "/opt/bundletool/bundletool.jar",
       "description": "bundletool w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_DEVICE_TOOLS",
+      "default": "/opt/urzadzenie",
+      "description": "katalog narzędzi urządzenia w obrazie (`bin/curl`, `bin/curl-statyczny`)",
       "source": "vm/README.md"
     },
     {
@@ -1266,9 +1272,27 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_ANDROID_DEVICE_CURL_SHA256",
+      "default": "049f982cb7db34e745cc0be0bdce2246b51fbf7ef17fc95ce37980f711ca91bb",
+      "description": "suma SHA-256 archiwum curl; niezgodność przerywa budowę obrazu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DEVICE_CURL_URL",
+      "default": "https://github.com/stunnel/static-curl/releases/download/8.23.0/curl-linux-x86_64-musl-8.23.0.tar.xz",
+      "description": "archiwum statycznego curl 8.23.0 (musl, x86_64) wbudowanego w obraz dla urządzenia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DEVICE_DOH_URL",
+      "default": "https://1.1.1.1/dns-query",
+      "description": "serwer DNS over HTTPS wrappera `curl` w urządzeniu",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR",
       "default": "(pusta)",
-      "description": "katalog hosta z podkatalogiem `bin` narzędzi urządzenia (na danaco-nexus `/danaco-nexus/danaco-programs/code/android-emulator/urzadzenie`); pusta wartość albo brak podkatalogu pomija krok",
+      "description": "katalog hosta z podkatalogiem `bin` narzędzi dodatkowych, wgrywanych do urządzenia po curl z obrazu (ta sama nazwa zastępuje program z obrazu); pusta wartość albo brak podkatalogu pomija narzędzia dodatkowe",
       "source": "vm/README.md"
     },
     {
@@ -1315,8 +1339,8 @@
     },
     {
       "name": "DANACO_VM_LOCAL_ANDROID_IMAGE",
-      "default": "danaco/vm-local-android:1",
-      "description": "obraz stosu budowany lokalnie przy pierwszym starcie",
+      "default": "danaco/vm-local-android:2",
+      "description": "obraz stosu budowany lokalnie przy pierwszym starcie; zmiana przepisu wymaga nowego znacznika",
       "source": "vm/README.md"
     },
     {
@@ -1525,7 +1549,7 @@
     },
     {
       "name": "DANACO_VM_LOCAL_ANDROID_SYSTEM_PACKAGES",
-      "default": "libx11-6 libx11-xcb1 libxext6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libnss3 libdrm2 libgbm1 libpulse0 ca-certificates socat curl unzip",
+      "default": "libx11-6 libx11-xcb1 libxext6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libnss3 libdrm2 libgbm1 libpulse0 ca-certificates socat curl unzip xz-utils",
       "description": "pakiety Debiana: biblioteki emulatora bez okna i programy budowy",
       "source": "vm/README.md"
     },
@@ -2059,8 +2083,8 @@
     },
     {
       "name": "DANACO_VM_LOCAL_STUDIO_BASE_IMAGE",
-      "default": "debian:13",
-      "description": "obraz bazowy pliku budowy",
+      "default": "docker.io/library/debian:13@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6",
+      "description": "obraz bazowy pliku budowy przypięty skrótem indeksu (odczyt API Docker Hub 2026-11-20); `apt-get update` i `npm install -g` nadal biorą najnowsze wersje pakietów",
       "source": "vm/README.md"
     },
     {
@@ -2844,6 +2868,12 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_WINDOWS_PREVIEW_URL",
+      "default": "http://{host}:{port}/?autoconnect=1&resize=scale&password={password}",
+      "description": "adres podglądu noVNC z hasłem VNC sesji",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM",
       "default": "qemu-img",
       "description": "program `qemu-img` w obrazie dockur",
@@ -2946,9 +2976,33 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_WINDOWS_VNC_ARGUMENTS",
+      "default": "-object secret,id=danaco-vnc,file={file}",
+      "description": "zmienna `ARGUMENTS` dockur przy haśle VNC; `{file}` to plik hasła w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_WINDOWS_VNC_DISPLAY",
+      "default": "vnc=:0,websocket=unix:/run/shm/vnc-ws.sock,password-secret=danaco-vnc",
+      "description": "zmienna `DISPLAY` dockur przy haśle VNC (gniazdo WebSocket podglądu `qemux/qemu` 7.48)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS",
+      "default": "8",
+      "description": "długość losowego hasła VNC sesji (uwierzytelnienie VNC typu 2 używa najwyżej 8 znaków); 0 wyłącza hasło",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_WINDOWS_VNC_PORT",
       "default": "5900",
       "description": "port ekranu VNC kontenera",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_WINDOWS_VNC_SECRET_FILE",
+      "default": "vnc.secret",
+      "description": "plik hasła VNC (0600) w katalogu dysku sesji, w kontenerze pod `STORAGE_MOUNT`",
       "source": "vm/README.md"
     },
     {

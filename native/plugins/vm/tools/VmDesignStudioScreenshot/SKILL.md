@@ -35,6 +35,7 @@ Narzędzie nie ma poleceń.
 | `vm_session` | string | nie | Identyfikator sesji maszyny: od 1 do 100 znaków z zakresu litery, cyfry, `.`, `_`, `@`, `-`; nie może zaczynać się od `-`. Inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI. |
 | `profile` | `graphics`, `web`, `3d`, `animation`, `video` | nie | Profil sandboxa, którego dotyczy wywołanie; przy kilku sandboxach otwartych w tej samej sesji wskazuje właściwy. Domyślnie brak. |
 | `path` | string | nie | Plik PNG do zapisu na serwerze; ścieżka przechodzi kontrolę zapisu. Domyślnie `$DANACO_SESSION/native/vm/screens/design-studio-<sesja>-ekran-N.png`. |
+| `intended` | array<string> | nie | Do 10 ścieżek z alarmu nadpisania potwierdzonych jako zamierzone; plik istniejący pod `path` jest wtedy nadpisywany transakcją z migawką poprzedniej treści (`op-N`, cofnięcie `Undo`). Domyślnie brak. |
 | `attach` | boolean | nie | Dołącza obraz PNG do danych wyniku (pole `image`), o ile plik ma najwyżej 3 000 000 bajtów (`DANACO_TOOLS_VM_IMAGE_LIMIT_BYTES`); większy daje dopisek `; obraz ponad limit załącznika`. Domyślnie `false`: wynik podaje ścieżkę, wymiary i skrót. |
 | `diff_since` | string | nie | Porównanie z obrazem odniesienia: `last` (ostatni pełny zrzut ekranu tej sesji maszyny, wykonany bez `region` i `scale`) albo ścieżka pliku PNG na serwerze. Wynik dostaje dopisek `; zmiana N% w x,y SZERxWYS` albo `; zmiana 0%`. Domyślnie brak. |
 | `region` | object | nie | Prostokąt obrazu do zachowania w pikselach: `width` i `height` wymagane (od 1), `x` i `y` od 0, domyślnie 0. Domyślnie cały obraz. |
@@ -42,6 +43,8 @@ Narzędzie nie ma poleceń.
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
 Porównanie `diff_since` liczy się na pełnym obrazie, przed zastosowaniem `region` i `scale`; prostokąt zmian jest podany w pikselach ekranu.
+
+Zrzut bez cichego nadpisania: `path` wskazujący istniejący plik daje alarm `!!! ALARM: zrzut nadpisałby istniejący plik <ścieżka> (<rozmiar>); zapis wstrzymany, nic nie zmieniono.` bez operacji na maszynie. Ponowienie z tą ścieżką w `intended` zapisuje zrzut najpierw w katalogu sesji, a potem pod `path` transakcją `native/safety`; wynik kończy dopisek `nadpisano (op-N, cofnięcie: Undo)`. Domyślna ścieżka w katalogu sesji zawsze jest nowym plikiem i nie wymaga potwierdzenia.
 
 ## Formy pracy
 
@@ -119,12 +122,13 @@ forma cloud dostępna: wywołaj VmDesignStudioScreenshot ponownie z form="cloud"
 - Wywołanie działa w tle: potwierdzenie `work-N` wraca natychmiast, a wynik przychodzi zdarzeniem `result`. Narzędzie nie ma parametru oczekiwania.
 - Do kontekstu trafia najwyżej 1000 znaków wyniku (zmiana: `max_chars`); pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`.
 - Wywołanie liczy się jako użycie maszyny: w sesji uruchomionej z `ttl_min` odliczanie bezczynności rusza po nim od nowa.
-- Narzędzie zapisuje jeden plik PNG; domyślna ścieżka w katalogu sesji ma kolejny numer i niczego nie nadpisuje. Wskazany `path` jest zapisywany bez podglądu, alarmu i migawki, więc nie wskazuj pliku, którego treść ma zostać.
+- Narzędzie zapisuje jeden plik PNG; domyślna ścieżka w katalogu sesji ma kolejny numer i niczego nie nadpisuje. Istniejący plik pod `path` nadpisuje dopiero potwierdzenie w `intended`, z migawką dla `Undo`.
 - Ostatni zrzut sesji maszyny jest zapamiętywany (także zrzut z `VmDesignStudioInput` z `screenshot_after`): ostatni pełny zrzut służy jako odniesienie `diff_since: "last"`, a rozdzielczość pełnego ekranu ostatniego zrzutu jest granicą współrzędnych w `VmDesignStudioInput`. Plik zapisany pod wskazanym `path` nie zmienia numeracji plików w katalogu sesji.
 - Forma `local`: obraz pobiera klient VNC Code CLI z portu x11vnc sandboxa opublikowanego na `DANACO_VM_LOCAL_BIND_ADDRESS` (domyślnie 127.0.0.1), z hasłem sesji.
 
 ## Pułapki i typowe błędy
 
+- `!!! ALARM: zrzut nadpisałby …` — inna `path` albo ścieżka w `intended`.
 - `ekran sandboxa wymaga sieci kontenera` (forma `local`) — `DANACO_VM_LOCAL_STUDIO_NETWORK=none` wyłącza zrzut, sterowanie i podgląd.
 - Zrzut z `region` albo `scale` zapisuje plik zmniejszony, ale granicą współrzędnych `VmDesignStudioInput` pozostaje rozdzielczość pełnego ekranu, a `diff_since: "last"` porównuje z ostatnim zrzutem pełnym (bez `region` i `scale`).
 - `…; brak poprzedniego zrzutu do porównania` — `diff_since: "last"` przy pierwszym zrzucie sesji; wynik nie jest błędem.

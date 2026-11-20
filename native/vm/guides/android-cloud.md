@@ -160,7 +160,7 @@ Zmienne konfiguracji czyta Code CLI ze środowiska procesu przy każdym wywołan
 | `DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S` | liczba | `1` | liczba całkowita ≥ 0 | najdłuższa akcja `pause` |
 | `DANACO_TOOLS_VM_IMAGE_LIMIT_BYTES` | liczba | `3000000` | liczba całkowita ≥ 0 | największy obraz dołączany przy `attach=true` |
 | `DANACO_TOOLS_VM_MAX_SESSIONS` | liczba | `4` | liczba całkowita ≥ 0 | najwyższa liczba sesji maszyn jednej sesji Code CLI w obu formach łącznie |
-| `DANACO_TOOLS_VM_MAX_TTL_MIN` | liczba | `240` | liczba całkowita ≥ 0 | górna granica `ttl_min` |
+| `DANACO_TOOLS_VM_MAX_TTL_MIN` | liczba | `240` | liczba całkowita ≥ 0 | górna granica `ttl_min`; wartość wyższa jest obniżana do granicy z uwagą w wyniku Start, a 0 wyłącza samoczynne zatrzymanie (`ttl_min` i `get_on_stop` są wtedy pomijane z uwagą) |
 | `DANACO_TOOLS_VM_UPLOAD_MAX_FILES` | liczba | `20000` | liczba całkowita ≥ 0 | najwyższa liczba plików jednej wysyłki `Upload` i jednego pobrania `Get` |
 | `DANACO_TOOLS_VM_LISTING_MAX_FILES` | liczba | `5000` | liczba całkowita ≥ 0 | najwyższa liczba plików wykazu planu zatrzymania |
 | `DANACO_TOOLS_VM_LISTING_TIMEOUT_S` | liczba | `60` | liczba całkowita ≥ 0 | limit czasu polecenia wykazu plików maszyny w planie zatrzymania (s) |
@@ -181,7 +181,7 @@ Zmienne konfiguracji czyta Code CLI ze środowiska procesu przy każdym wywołan
 
 Katalog wzorców (`vms.json` i skille maszyn) obowiązuje obie formy: `VmAndroidInfo` i `VmCatalog` czytają z niego opis puli i skill maszyny. Jeżeli `DANACO_VM_LOCAL_CATALOG_DIR` zawiera `vms.json` na hoście Code CLI, to katalog jest czytany wprost; w przeciwnym razie narzędzie po zgodzie kontroli uprawnień (`sideEffects: network`, cel `<host>:<katalog>/`) kopiuje wykaz i skille z `DANACO_VM_LOCAL_CATALOG_HOST` programem `rsync` do katalogu kopii, nie częściej niż co `DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S` sekund.
 
-Host bez katalogu wzorców (laptop, serwer klienta bez dostępu do `DANACO_VM_LOCAL_CATALOG_HOST`): `VmAndroidInfo` kończy się powodzeniem z wierszem `katalog wzorców niedostępny: <powód>`, zapisuje dokumentację środowiska i uznaje ją za odczyt skilla maszyny (gdy `include_skill` nie jest `false`), więc `VmAndroidStart` i `VmAndroidExec` nie zwracają `skill_required`. `VmCatalog` zwraca wtedy `ERR catalog_unavailable`.
+Host bez katalogu wzorców (laptop, serwer klienta bez dostępu do `DANACO_VM_LOCAL_CATALOG_HOST`): `VmAndroidInfo` kończy się powodzeniem z wierszem `katalog wzorców niedostępny: <powód>`, zapisuje dokumentację środowiska i uznaje ją za odczyt skilla maszyny (gdy `include_skill` nie jest `false`), więc `VmAndroidStart` i `VmAndroidExec` nie zwracają `skill_required`. `VmCatalog` podaje wtedy wiersz `katalog wzorców niedostępny: …` i wykaz wbudowany czterech środowisk (system, skill, stan obu form, z `occupancy=true` zajętość), a z `pool` zapisuje dokumentację środowiska obu form i uznaje ją za odczyt skilla, jak Info; `section` zwraca wtedy rozdział dokumentacji. Nieudana kopia katalogu albo odmowa zgody na sieć zapisuje w katalogu kopii znacznik porażki `.synced-vm-failed` z powodem: do upływu `DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S` kolejne wywołania nie proszą o zgodę i nie kopiują, a powód trafia do wiersza `katalog wzorców niedostępny`.
 
 | Zmienna | Typ | Wartość domyślna | Zakres lub format | Skutek zmiany |
 |---|---|---|---|---|
@@ -366,6 +366,7 @@ Profil urządzenia: `phone` → `telefon`, `tablet` → `tablet` (pole `profil` 
 | `/danaco-nexus/danaco-projects/danaco-code/src/tools/native/vm/guides/android-cloud.md` | konto repozytorium | 0644 | Markdown UTF-8 | ten dokument w Code CLI; katalog zmienia `DANACO_TOOLS_VM_GUIDES_DIR` |
 | `$DANACO_SESSION/native/vm/sessions.json` | konto Code CLI | 0644 | JSON UTF-8 | rejestr sesji form |
 | `$DANACO_SESSION/native/vm/state.json` | konto Code CLI | 0644 | JSON UTF-8 | odczyty skilli, maszyny sesji (czasy, `ttl_min`, skróty wysłanych i pobranych plików, ostatni zrzut), znaczniki stanu pul |
+| `$DANACO_SESSION/native/vm/output/work-<N>-<k>.txt` | konto Code CLI | 0644 | tekst UTF-8 | pełne wyjście polecenia `k` serii `VmAndroidExec` bez filtra, gdy `output`, `output_filter` albo `quiet_on_success` pominął część wyjścia (ścieżka w wyniku i w polu `output_files`) |
 | `$DANACO_SESSION/native/vm/pools/<pula>.md` | konto Code CLI | 0644 | Markdown | pełny opis puli i skill maszyny zapisany przez `Info` albo `VmCatalog` |
 | `$DANACO_SESSION/native/vm/guides/<środowisko>[-<forma>].md` | konto Code CLI | 0644 | Markdown | ten dokument zapisany przez `Vm<Pula>Info` (z `form`: jedna forma, bez `form`: obie) |
 | `$DANACO_SESSION/native/vm/screens/` | konto Code CLI | 0755 | PNG | zrzuty ekranu i arkusze |

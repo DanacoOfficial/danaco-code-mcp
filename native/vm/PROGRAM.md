@@ -74,7 +74,9 @@ Każdy parametr narzędzi MCP `vm` ma odpowiednik o tej samej nazwie, poza dwiem
 
 | Zachowanie MCP | Natywnie | Uzasadnienie |
 |---|---|---|
-| `VmCatalog` bez `pool`: wykaz statyczny | wykaz statyczny ze stanem obu form; `occupancy=true` dołącza wolne gniazda i kolejkę każdej dostępnej formy | zajętość wymaga zapytania backendu każdej formy, więc jest na żądanie |
+| `VmCatalog` bez `pool`: wykaz statyczny | wykaz statyczny ze stanem obu form; `occupancy=true` dołącza wolne gniazda i kolejkę każdej dostępnej formy; host bez katalogu wzorców dostaje wykaz wbudowany czterech środowisk, a z `pool` dokumentację środowiska (odczyt jak w `Info`), przy czym nieudana kopia katalogu nie ponawia prośby o zgodę przed upływem odstępu kopii | zajętość wymaga zapytania backendu każdej formy, więc jest na żądanie; host klienta nie ma katalogu wzorców ani dostępu do hosta katalogu |
+| `Exec` z `output_filter`, `output=errors` albo `quiet_on_success`: wiersze pominięte przepadają | całe wyjście bez filtra w pliku `$DANACO_SESSION/native/vm/output/work-N-<k>.txt`, ścieżka w wyniku i w polu `output_files` | wymaganie pełnego wyniku w katalogu sesji (W5.3), jak `stdout_path` w `Bash` |
+| `Screenshot` z `path` nadpisuje plik | istniejący plik daje alarm `!!! ALARM`; potwierdzenie w `intended` zapisuje zrzut z migawką cofaną przez `Undo` | wymagania alarmu przed zapisem i migawki przed zmianą (W7.7, W7.13) |
 | `Info` i `VmCatalog` zwracają skill w wyniku | skill i pełny opis w pliku sesji, w wyniku skrót, ścieżka i stan form; `Info` zapisuje też dokumentację środowiska formy z pola `form` (bez pola: obu form); `section` zwraca jedną sekcję skilla albo rozdział tej dokumentacji | limit znaków wyniku |
 | `Stop` zatrzymuje od razu | dwa kroki: plan, potem `plan_id` | wymaganie dwóch kroków dla usunięć; maszyna i dane znikają |
 | `Input` (VNC): `click {button}` klika w miejscu ostatniego `move` | to samo, a `click {x, y}` dostaje własny ruch; `click` bez współrzędnych i bez `move` w serii jest błędem; akcja `click` żądania niesie współrzędne | położenie wskaźnika jest liczone od zera w każdym wywołaniu, więc takie kliknięcie trafiałoby w punkt 0,0 |
@@ -85,6 +87,8 @@ Każdy parametr narzędzi MCP `vm` ma odpowiednik o tej samej nazwie, poza dwiem
 ## Samoczynne zatrzymanie (`ttl_min`)
 
 `Start` z `ttl_min` ustawia zadanie odroczone rdzenia `vm-ttl-<pula>-<skrót sesji>` (`context.deferred`), które po upływie limitu wywołuje `Vm<Pula>Stop` z `idle_stop=true`. Każda operacja na maszynie poza `Info` i `Status` przesuwa termin. Wywołanie z `idle_stop=true` zatrzymuje wyłącznie sesję po limicie (po pobraniu `get_on_stop`) w formie zapisanej w rejestrze sesji, a wcześniej podaje pozostały czas, więc nie omija planu zatrzymania. Wynik jest doręczany zdarzeniem `result`; pole `data` niesie `pool`, `vm_session`, `state` i `reason: "idle"`.
+
+`ttl_min` ponad limit Operatora `DANACO_TOOLS_VM_MAX_TTL_MIN` (domyślnie 240) jest obniżany do limitu z wierszem `ttl_min: N obniżono do limitu Operatora M` i polem `limits` wyniku, jak w `Status` i `Report`; schemat nie ma górnej granicy, więc limit wyższy niż 1440 działa. Limit 0 oznacza samoczynne zatrzymanie wyłączone przez Operatora: `ttl_min` i `get_on_stop` są pomijane z uwagą, a sesję kończy wyłącznie `Stop`.
 
 ## Pliki
 

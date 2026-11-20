@@ -33,7 +33,17 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 4096,
-        "description": "Plik PNG do zapisu. Domyślnie plik w katalogu sesji."
+        "description": "Plik PNG do zapisu; istniejący plik wymaga potwierdzenia w intended. Domyślnie plik w katalogu sesji."
+      },
+      "intended": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "maxItems": 10,
+        "description": "Pliki z alarmu nadpisania potwierdzone jako zamierzone; poprzednia treść trafia do migawki sesji (cofnięcie: Undo). Domyślnie brak."
       },
       "attach": {
         "type": "boolean",

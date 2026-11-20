@@ -2,17 +2,18 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { defineTool, ToolError } from "../core/index.ts";
 import type { EnvSource, ToolContext, ToolDefinition, ToolResult } from "../core/index.ts";
-import { resolveBackends } from "./backend.ts";
+import { FORMS, resolveBackends } from "./backend.ts";
 import type { FormCapability, VmBackends, VmForm } from "./backend.ts";
 import { flagOf, invalid, listOf, NOTE_CHARS, textOf } from "./call.ts";
 import type { Input } from "./call.ts";
 import { capabilityData, capabilityText, environmentForms } from "./forms.ts";
-import { COMMON_SKILL, environmentOf, POOLS, POOL_SKILLS, WORK_DIRECTORIES } from "./names.ts";
+import { guideData, guideHeadings, guideLine, guideSection, storeGuide } from "./guides.ts";
+import { COMMON_SKILL, environmentOf, POOLS, POOL_SKILLS, SYSTEMS, WORK_DIRECTORIES } from "./names.ts";
 import type { Pool } from "./names.ts";
 import { isRecord, parseJson } from "./output.ts";
 import type { Json } from "./output.ts";
@@ -44,6 +45,8 @@ interface LiveOccupancy extends Occupancy {
 const VMS_FILE = "vms.json";
 const SKILLS_DIR = "skills";
 const STAMP_FILE = ".synced-vm";
+/** Znacznik nieudanej kopii z powodem; do upływu odstępu kopii wstrzymuje kolejne prośby o zgodę na sieć. */
+const FAILED_FILE = ".synced-vm-failed";
 const ASSIGNMENT_VARIABLE = "DANACO_ASSIGNMENT";
 /** Klucz wykazu pul w sekcji `vms` pliku przydziału (format pliku przydziału profilu). */
 const ASSIGNMENT_LIST = "zones";
@@ -125,24 +128,50 @@ function loadVms(settings: VmSettings, env: EnvSource): VmsData | undefined {
   return { vms, groups, queue, commonSkill: String(data["common_skill"] ?? COMMON_SKILL) };
 }
 
-/** Odświeża kopię wykazu i skilli z hosta katalogu, gdy katalog nie leży na hoście Code CLI i kopia jest starsza niż odstęp Operatora. */
+/** Czy znacznik powstał w odstępie kopii Operatora. */
+function isFresh(context: ToolContext, settings: VmSettings, path: string): boolean {
+  const stat = statSync(path, { throwIfNoEntry: false });
+  return stat !== undefined && context.clock.now() - Math.floor(stat.mtimeMs) < settings.catalog.CATALOG_SYNC_INTERVAL_S * 1000;
+}
+
+/**
+ * Odświeża kopię wykazu i skilli z hosta katalogu, gdy katalog nie leży na hoście Code CLI i kopia jest starsza niż odstęp
+ * Operatora. Odmowa zgody na sieć albo nieudana kopia zapisuje znacznik porażki, więc do upływu odstępu nie ma kolejnej próby.
+ */
 async function syncCatalog(context: ToolContext, settings: VmSettings): Promise<void> {
   if (isLocal(settings)) return;
   const catalog = settings.catalog;
   const directory = cacheDir(settings, context.env);
   const stamp = join(directory, STAMP_FILE);
-  try {
-    if (context.clock.now() - Math.floor(statSync(stamp).mtimeMs) < catalog.CATALOG_SYNC_INTERVAL_S * 1000) return;
-  } catch {
-    mkdirSync(directory, { recursive: true });
-  }
+  const failed = join(directory, FAILED_FILE);
+  mkdirSync(directory, { recursive: true });
+  if (isFresh(context, settings, stamp) || isFresh(context, settings, failed)) return;
   const source = catalog.CATALOG_HOST + ":" + catalog.CATALOG_DIR + "/";
   const decision = await context.permission({ tool: context.call.tool, sideEffects: "network", input: {}, target: source });
-  if (decision.behavior !== "allow") return;
+  if (decision.behavior !== "allow") {
+    writeFileSync(failed, "kopia z " + source + " bez zgody bramki uprawnień" + (decision.reason === undefined ? "" : ": " + decision.reason));
+    return;
+  }
   const includes = ["/" + VMS_FILE, "/" + SKILLS_DIR + "/", "/" + SKILLS_DIR + "/*/", "/" + SKILLS_DIR + "/*/SKILL.md"].map((item) => "--include=" + item);
   const argv = [catalog.CATALOG_SYNC_PROGRAM, "-a", "-e", catalog.CATALOG_SYNC_SHELL, ...includes, "--exclude=*", source, directory + "/"];
   const outcome = await context.spawn({ argv, timeoutMs: catalog.CATALOG_SYNC_TIMEOUT_S * 1000 });
-  if (outcome.exitCode === 0) writeFileSync(stamp, "");
+  if (outcome.exitCode === 0) {
+    writeFileSync(stamp, "");
+    rmSync(failed, { force: true });
+    return;
+  }
+  const detail = (outcome.stderr + "\n" + outcome.stdout).trim().split("\n")[0] ?? "";
+  writeFileSync(failed, "kopia z " + source + " nieudana (kod " + String(outcome.exitCode) + (detail === "" ? "" : ": " + clip(detail, NOTE_CHARS)) + ")");
+}
+
+/** Powód ostatniej nieudanej kopii katalogu wzorców; pusty, gdy kopii nie było albo katalog leży na hoście. */
+function failedSync(settings: VmSettings, env: EnvSource): string {
+  if (isLocal(settings)) return "";
+  try {
+    return readFileSync(join(cacheDir(settings, env), FAILED_FILE), "utf8").trim();
+  } catch {
+    return "";
+  }
 }
 
 function field(machine: Machine, key: string, fallback = ""): string {
@@ -327,7 +356,12 @@ function describePool(context: ToolContext, settings: VmSettings, data: VmsData,
 }
 
 function missingCatalog(settings: VmSettings, env: EnvSource): ToolError {
-  return new ToolError("catalog_unavailable", "Wykaz maszyn " + join(catalogDir(settings, env), VMS_FILE) + " jest nieczytelny albo przydział profilu nie obejmuje żadnej puli.");
+  const failed = failedSync(settings, env);
+  return new ToolError(
+    "catalog_unavailable",
+    "Wykaz maszyn " + join(catalogDir(settings, env), VMS_FILE) + " jest nieczytelny albo przydział profilu nie obejmuje żadnej puli" + (failed === "" ? "" : " (ostatnia " + failed + ")") + ".",
+    "Opis maszyny i zasady pracy podaje dokumentacja środowiska: Vm<Pula>Info albo VmCatalog z pool.",
+  );
 }
 
 /** Opis pul o podanych nazwach (pula albo wspólna nazwa pul); nazwa nieznana jest błędem z wykazem nazw. */
@@ -358,8 +392,81 @@ interface CatalogInput extends Input {
   occupancy?: boolean;
 }
 
-/** Wykaz pul albo opis wskazanych pul z wierszami stanu obu form dla ich środowisk. */
+/** Środowisko puli wykazu wbudowanego; nazwa spoza środowisk przydziału profilu jest błędem z wykazem nazw. */
+function builtinEnvironment(env: EnvSource, name: string): Pool {
+  const environment = environmentOf(name.toLowerCase());
+  if (environment !== undefined && isAssigned(env, environment)) return environment;
+  throw invalid("Nieznana pula „" + name + "”.", "Pule wykazu wbudowanego: " + POOLS.filter((pool) => isAssigned(env, pool)).join(", ") + ".");
+}
+
+/** Suma zajętości pul środowiska w każdej formie; sandbox projektowy ma osobną pulę na rodzaj pracy. */
+function environmentOccupancy(live: Record<string, LiveOccupancy[]>, environment: Pool): LiveOccupancy[] {
+  const totals = new Map<VmForm, LiveOccupancy>();
+  for (const [pool, entries] of Object.entries(live)) {
+    if (environmentOf(pool) !== environment) continue;
+    for (const entry of entries) {
+      const total = totals.get(entry.form) ?? { form: entry.form, slots: 0, used: 0, queued: 0 };
+      totals.set(entry.form, { form: entry.form, slots: total.slots + entry.slots, used: total.used + entry.used, queued: total.queued + entry.queued });
+    }
+  }
+  return [...totals.values()];
+}
+
+function unavailableLine(settings: VmSettings, env: EnvSource): string {
+  const failed = failedSync(settings, env);
+  return (
+    "katalog wzorców niedostępny: wykaz maszyn " + join(catalogDir(settings, env), VMS_FILE) + " jest nieczytelny" + (failed === "" ? "" : " (ostatnia " + failed + ")") +
+    "; wykaz wbudowany środowisk, a opis maszyny i zasady pracy podaje dokumentacja środowiska (Vm<Pula>Info albo VmCatalog z pool)."
+  );
+}
+
+/** Dokumentacja obu form wskazanych środowisk w plikach sesji; odczyt oznacza skill maszyny jako odczytany, jak w Vm<Pula>Info. */
+function builtinGuides(context: ToolContext, settings: VmSettings, environments: readonly Pool[], options: DescribeOptions): ToolResult {
+  const guides = environments.map((environment) => storeGuide(context, settings, environment, FORMS));
+  const markRead = (environment: Pool): void =>
+    updateState(context, (state) => {
+      state.skills[POOL_SKILLS[environment]] = context.clock.now();
+    });
+  if (options.section !== "") {
+    const found = guides.flatMap((guide) => {
+      const body = guideSection(guide.text, options.section);
+      return body === undefined ? [] : [{ guide, body }];
+    });
+    if (found.length === 0) throw new ToolError("not_found", "Dokumentacja środowiska nie ma rozdziału „" + options.section + "”.", "Rozdziały: " + [...new Set(guides.flatMap((guide) => guideHeadings(guide.text)))].join("; ") + ".");
+    if (options.includeSkill) for (const item of found) markRead(item.guide.environment);
+    return { text: found.map((item) => item.body).join("\n\n"), data: { pools: environments, catalog: "unavailable", guides: found.map((item) => guideData(item.guide)) } };
+  }
+  if (options.includeSkill) environments.forEach(markRead);
+  const lines = guides.map((guide) => guide.environment + " — " + SYSTEMS[guide.environment] + "; " + guideLine(guide));
+  return { text: lines.join("\n"), data: { pools: environments, catalog: "unavailable", guides: guides.map(guideData) } };
+}
+
+/** Wykaz wbudowany środowisk ze stanem obu form albo dokumentacja środowiska wskazanych pul, gdy katalogu wzorców nie ma na hoście Code CLI. */
+async function builtinResult(input: CatalogInput, context: ToolContext, settings: VmSettings, names: string[]): Promise<ToolResult> {
+  const environments = names.length === 0 ? POOLS.filter((pool) => isAssigned(context.env, pool)) : [...new Set(names.map((name) => builtinEnvironment(context.env, name)))];
+  if (environments.length === 0) throw missingCatalog(settings, context.env);
+  const backends = resolveBackends(context);
+  const head = unavailableLine(settings, context.env);
+  if (names.length > 0) {
+    const described = builtinGuides(context, settings, environments, { includeSkill: flagOf(input, "include_skill", true), section: textOf(input, "section") });
+    if (textOf(input, "section") !== "") return described;
+    const forms = await formsOverview(context, settings, backends, environments);
+    return { text: head + "\n" + described.text + "\n" + formsLines(forms), data: { ...(isRecord(described.data) ? described.data : {}), forms: forms.map(capabilityData) } };
+  }
+  const forms = await formsOverview(context, settings, backends, environments);
+  const live = flagOf(input, "occupancy") ? await liveOccupancy(context, settings, backends, forms) : {};
+  const skills = loadState(context).skills;
+  const lines = environments.map((environment) => {
+    const occupancy = environmentOccupancy(live, environment);
+    const mark = skills[POOL_SKILLS[environment]] === undefined ? "" : " (odczytany)";
+    return environment + " — " + SYSTEMS[environment] + ", skill " + POOL_SKILLS[environment] + mark + (occupancy.length === 0 ? "" : ", " + slotsText({}, occupancy));
+  });
+  return { text: [head, ...lines].join("\n") + "\n" + formsLines(forms), data: { pools: environments, catalog: "unavailable", forms: forms.map(capabilityData) } };
+}
+
+/** Wykaz pul albo opis wskazanych pul z wierszami stanu obu form dla ich środowisk; bez katalogu wzorców wykaz wbudowany. */
 async function catalogResult(input: CatalogInput, context: ToolContext, settings: VmSettings, names: string[]): Promise<ToolResult> {
+  if (loadVms(settings, context.env) === undefined) return builtinResult(input, context, settings, names);
   const backends = resolveBackends(context);
   if (names.length > 0) {
     const described = describePools(context, settings, names, { includeSkill: flagOf(input, "include_skill", true), section: textOf(input, "section") });
@@ -379,7 +486,7 @@ const vmCatalog: ToolDefinition = defineTool<CatalogInput>({
   name: "VmCatalog",
   title: "Wykaz maszyn wirtualnych",
   description:
-    "Zwraca wykaz pul maszyn wirtualnych: jeden wiersz na pulę z systemem, liczbą gniazd i znacznikiem odczytu skilla; occupancy=true dodaje wolne gniazda i długość kolejki każdej puli. Z pool albo pools zwraca skrócony opis puli (zasoby, limity, role, katalog pracy); pełny opis i skill maszyny zapisuje w pliku sesji, a section zwraca jedną sekcję skilla. Odczyt skilla jest wymagany przed Start i Exec puli. NIE należy używać do operacji na maszynie; służą do tego narzędzia Vm<Pula><Operacja>.",
+    "Zwraca wykaz pul maszyn wirtualnych: jeden wiersz na pulę z systemem, liczbą gniazd i znacznikiem odczytu skilla; occupancy=true dodaje wolne gniazda i długość kolejki każdej puli. Z pool albo pools zwraca skrócony opis puli (zasoby, limity, role, katalog pracy); pełny opis i skill maszyny zapisuje w pliku sesji, a section zwraca jedną sekcję skilla. Bez katalogu wzorców na hoście podaje wykaz wbudowany środowisk, a z pool dokumentację środowiska. Odczyt skilla albo dokumentacji środowiska jest wymagany przed Start i Exec puli. NIE należy używać do operacji na maszynie; służą do tego narzędzia Vm<Pula><Operacja>.",
   sideEffects: "read",
   annotations: { readOnlyHint: true, idempotentHint: true },
   inputSchema: {

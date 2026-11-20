@@ -26,7 +26,7 @@ import { ensureImage } from "./android-image.ts";
 import { download, execCommand, install, interfaceTree, json, launch, logcat, screenshot, touch, upload } from "./android-operations.ts";
 import type { Outcome } from "./android-operations.ts";
 import { readAndroidSettings } from "./android-settings.ts";
-import { describePool, describeSession, findOwn, finishStart, releaseSlot, slotCount, startInProgress, touchRecord, waitForSlot, writeRecord } from "./android-slots.ts";
+import { describePool, describeSession, discardLost, findLost, findOwn, finishStart, releaseLost, releaseSlot, slotCount, startInProgress, touchRecord, waitForSlot, writeRecord } from "./android-slots.ts";
 import type { Slot } from "./android-slots.ts";
 import { ensureTemplate, prepareSessionAvd, PROFILES, templateDir } from "./android-template.ts";
 import type { DeviceProfile } from "./android-template.ts";
@@ -113,9 +113,11 @@ async function startSession(run: AndroidRun, operation: OperationOf<"start">): P
     return json({ sesja: describeSession(run, own.record), juz_trwala: true });
   }
   if (own !== undefined) await releaseSlot(run, own);
-  const slot = await waitForSlot(run, slotCount(run.settings, run.local.host), operation.queueS, profile);
+  discardLost(findLost(run.local.stateDir, run.local.call.request.vmSession));
+  const notes: string[] = [];
+  const slot = await waitForSlot(run, slotCount(run.settings, run.local.host), operation.queueS, profile, notes);
   try {
-    return json(await bootSession(run, slot, profile, started));
+    return { ...json(await bootSession(run, slot, profile, started)), stderr: notes.join("\n") };
   } catch (error) {
     await releaseSlot(run, slot);
     throw error;
@@ -126,18 +128,33 @@ async function startSession(run: AndroidRun, operation: OperationOf<"start">): P
 
 async function stopSession(run: AndroidRun): Promise<Outcome> {
   const own = findOwn(run.local.stateDir, run.local.call.request.vmSession);
-  if (own === undefined) return json({ sesja: null });
+  const lost = findLost(run.local.stateDir, run.local.call.request.vmSession);
+  discardLost(lost);
+  if (own === undefined) return json(lost[0] === undefined ? { sesja: null } : { zakonczono: true, gniazdo: lost[0].number });
   run.local.call.progress("Zatrzymanie emulatora i usunięcie warstw sesji");
   await releaseSlot(run, own);
   return json({ zakonczono: true, gniazdo: own.number });
 }
 
-/** Gotowa sesja tego `vm_session` z działającym kontenerem; użycie przesuwa licznik bezczynności. */
+/** Gotowa sesja tego `vm_session` z działającym kontenerem; użycie przesuwa licznik bezczynności, a sesja utracona zwalnia gniazdo. */
 async function requireSession(run: AndroidRun): Promise<Slot> {
-  const own = findOwn(run.local.stateDir, run.local.call.request.vmSession);
-  if (own?.record?.gotowa !== true || !(await isRunning(run, own.record.kontener))) throw new AndroidError("brak Twojej sesji w puli android formy lokalnej — zacznij od operacji start");
-  touchRecord(run, own);
-  return own;
+  const vmSession = run.local.call.request.vmSession;
+  const own = findOwn(run.local.stateDir, vmSession);
+  if (own?.record?.gotowa === true && (await isRunning(run, own.record.kontener))) {
+    touchRecord(run, own);
+    return own;
+  }
+  await releaseLost(run, vmSession);
+  const lost = findLost(run.local.stateDir, vmSession)[0]?.record?.utrata;
+  if (lost !== undefined) throw new AndroidError("maszyna sesji " + vmSession + " nie działa (" + lost + "), gniazdo zwolnione — zakończ sesję (Stop) albo zacznij od nowa (Start)");
+  throw new AndroidError("brak Twojej sesji w puli android formy lokalnej — zacznij od operacji start");
+}
+
+/** Stan puli (`status`) albo wykaz pul (`pools`) po zwolnieniu gniazd sesji utraconych; komunikaty zwolnień w `stderr`. */
+async function poolOutcome(run: AndroidRun, listed: boolean): Promise<Outcome> {
+  const notes = await releaseLost(run);
+  const state = await describePool(run);
+  return { ...json(listed ? { android: state } : state), stderr: notes.join("\n") };
 }
 
 async function onSession(run: AndroidRun, operation: VmOperation): Promise<Outcome> {
@@ -170,9 +187,9 @@ async function perform(run: AndroidRun): Promise<Outcome> {
   const operation = run.local.call.request.operation;
   switch (operation.op) {
     case "pools":
-      return json({ android: await describePool(run) });
+      return poolOutcome(run, true);
     case "status":
-      return json(await describePool(run));
+      return poolOutcome(run, false);
     case "start":
       return startSession(run, operation);
     case "stop":
