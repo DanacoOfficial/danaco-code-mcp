@@ -4,7 +4,7 @@
 
 import { expect, test } from "bun:test";
 import { ToolError } from "../../core/index.ts";
-import { checkSyntax, describeProblem, locate, newProblems, replaceTolerant, contextRunner } from "../index.ts";
+import { adaptBlock, checkSyntax, describeProblem, locate, newProblems, replaceTolerant, contextRunner } from "../index.ts";
 import type { CommandRunner } from "../index.ts";
 import { processRunner } from "./helpers.ts";
 
@@ -126,4 +126,17 @@ test("porównanie diagnostyki przed i po oraz opis problemu", async () => {
   const runner = contextRunner({ spawn: async (request) => (calls.push(request), { exitCode: 0, stdout: "", stderr: "" }) });
   expect(await runner(["x"], "wejście")).toMatchObject({ exitCode: 0 });
   expect(calls).toEqual([{ argv: ["x"], stdin: "wejście", timeoutMs: 20000 }]);
+});
+
+test("zamiennik całego bloku przyjmuje wcięcie bazowe i jednostkę wcięcia pliku", () => {
+  const spaces = "class A {\n  b() {\n    return 1;\n  }\n}\n";
+  expect(adaptBlock("b() {\n  return 2;\n}", "  ", spaces)).toBe("  b() {\n    return 2;\n  }");
+  expect(adaptBlock("b() {\n    return 2;\n  }", "  ", spaces)).toBe("  b() {\n    return 2;\n  }");
+  expect(adaptBlock("  b() {\n    return 2;\n  }", "  ", spaces)).toBe("  b() {\n    return 2;\n  }");
+  expect(adaptBlock("b() {\r\n\treturn 2;\r\n}", "  ", spaces)).toBe("  b() {\n    return 2;\n  }");
+  const tabs = "type A struct{}\n\nfunc b() {\n\tif x {\n\t\ty()\n\t}\n}\n";
+  expect(adaptBlock("func b() {\n    if x {\n        z()\n    }\n\n}", "", tabs)).toBe("func b() {\n\tif x {\n\t\tz()\n\t}\n\n}");
+  const python = "class A:\n    def b(self):\n        return 1\n";
+  expect(adaptBlock("def b(self):\n    return 2", "    ", python)).toBe("    def b(self):\n        return 2");
+  expect(adaptBlock("def b(self):\n        return 2", "    ", python)).toBe("    def b(self):\n        return 2");
 });

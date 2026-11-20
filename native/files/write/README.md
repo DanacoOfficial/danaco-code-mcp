@@ -13,7 +13,7 @@ Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/write` zawie
 | `!!! ALARM: ZMIANA WYKRACZA POZA WSKAZANY CEL — ZAPIS WSTRZYMANY !!!` | zmiana narusza elementy poza celem; ponowienie z `intended=[…]` | nietknięte |
 | `WYCOFANO op-N: …` z wierszami `plik:wiersz:kolumna komunikat [kontroler]` | zapis wprowadził nowy błąd | przywrócone |
 | `PLAN ODRZUCONY: …`, `ODRZUCONO przed zapisem: …` | błąd składni wykryty przed zapisem | nietknięte |
-| `ERR kod: komunikat podpowiedź` | odmowa (`ambiguous_match`, `no_match`, `not_read`, `stale`, `plan_stale`, `permission`, …) | nietknięte |
+| `ERR kod: komunikat podpowiedź` | odmowa (`ambiguous_match`, `no_match`, `not_read`, `stale`, `plan_stale`, `permission_denied`, …) | nietknięte |
 
 Po wierszu rozstrzygającym: pozostawione odwołania (`Kontrola kompletności: …`), najwyżej 6 wierszy różnicy (`-12 stara`, `+12 nowa`), noty dopasowania. Pełna różnica operacji leży w `$DANACO_SESSION/native/safety/operations/op-N/change.diff`. Pole `data` wyniku niesie `status`, `operation`, `path`, `sha256`, `added`, `removed`, `plan_id`.
 
@@ -46,7 +46,7 @@ Polecenia: `edit` (domyślne), `plan`, `apply`.
 | `whitespace` | `exact`, `trailing`, `indent`, `normalize` | `normalize` |
 | `regex` | wyrażenie regularne, grupy `$1` albo `\1` | `false` |
 | `line_range`, `insert_after`, `insert_before`, `at_line` | zakres wierszy, wstawienie przy kotwicy albo w wierszu | brak |
-| `target` | `{symbol}`, `{key}`, `{section}`, `{cell}`; wyszukiwanie wyłącznie w granicach celu; bez `old_string` zamiana całego elementu (dla klucza: wartości) | brak |
+| `target` | `{symbol}`, `{key}`, `{section}`, `{cell}`; wyszukiwanie wyłącznie w granicach celu; bez `old_string` zamiana całego elementu (dla klucza: wartości) we wcięciu elementu i jednostce wcięcia pliku; komentarz nad symbolem zostaje, gdy `new_string` nie zaczyna się komentarzem | brak |
 | `scope` | `code`, `comments`, `strings`, `all` | `code` przy `replace_all` identyfikatora w pliku kodu, inaczej `all` |
 | `whole_identifier` | wyłącznie cały identyfikator | `true` przy `replace_all` identyfikatora |
 | `on_missing` | `error`, `skip` | `error` |
@@ -134,6 +134,11 @@ Kontrola składni plików `.py`, `.pyi` i komórek notebooka idzie do trwałego 
 - Cel `key` w YAML i TOML: zakres wartości nie obejmuje komentarza kończącego wiersz; znak `#` w napisie nie jest komentarzem. Dotyczy `Edit` z `target` bez `old_string` oraz `Write` z `target`.
 - `NotebookEdit action=read`: pierwszy wiersz nie powtarza ścieżki z wywołania (`komórek 3 etag=…`).
 - Plik ze znacznikiem BOM przechodzi pełną kontrolę po zapisie z wycofaniem: znacznik przywraca warstwa `native/safety`.
+- Cel `symbol` bez `old_string` (`Edit`, `Write`): zamiennik dostaje wcięcie elementu, wcięcia względne przechodzą w jednostkę wcięcia pliku, zamiennik z wcięciem pliku w kolejnych wierszach dostaje wcięcie wyłącznie w pierwszym wierszu. Komentarz nad elementem zostaje, gdy zamiennik nie zaczyna się komentarzem. Zamiana całego elementu zachowuje jego końcowe puste wiersze.
+- Cel `key` w JSON: wielowierszowa wartość dostaje wcięcie wiersza klucza.
+- Wstawienie (`insert_after`, `insert_before`, `at_line`) na końcu pliku bez końcowego znaku nowego wiersza nie dopisuje go. Wiersz wstawiony na początku elementu (przed funkcją albo jej komentarzem) ma ten element za cel.
+- `NotebookEdit`: w zmienianej komórce pola nieobjęte zmianą wracają do pliku znak w znak (układ wiersza, zapis liczb); całą komórkę zapisuje na nowo wyłącznie zmiana zestawu pól (zmiana typu, `normalize`), w jednym wierszu, gdy tak była zapisana.
+- Odmowa zgody Code CLI ma kod `permission_denied` we wszystkich narzędziach zapisu.
 
 ### 9.4 Macierz scenariuszy psucia treści pobocznej
 
