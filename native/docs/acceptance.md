@@ -178,7 +178,7 @@ Pozycje otwarte w `open-issues.md` powtarzają te same sprawy w kilku sekcjach; 
 | C3 | `AgentSend` bez `interrupt`: doręczenie wiadomości między krokami tury; Code CLI ustawia wiersz wejścia strumieniowego w kolejce za bieżącą turą. |
 | C4 | Ograniczenie zapisu agenta: zmienne `DANACO_WRITE_SCOPE` i `DANACO_SUBAGENT_NUMBER` są przekazywane, egzekwuje je Code CLI. |
 | C5 | Kolejka tur agenta przy kilku procesach Code CLI w jednej sesji (`AgentSend` zwraca `busy`). |
-| C6 | Interfejsy podawane w opcjach `createNative`: `usage`, `hooks`, `permissionPreview`, `vm_client`, `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window`. Bez nich `SessionCost` podaje szacunek, `SessionPolicy` ocenę częściową, a narzędzia `Vm*` używają polecenia `danaco-vm`. |
+| C6 | Interfejsy podawane w opcjach `createNative`: `usage`, `hooks`, `permissionPreview`, `vm_backends`, `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window`. Bez nich `SessionCost` podaje szacunek, `SessionPolicy` ocenę częściową, a narzędzia `Vm*` używają backendów wbudowanych obu form (`createBackends`: forma lokalna na hoście Code CLI i cztery chmury maszyn Danaco). |
 | C7 | Adapter `ToolResult.text` na widok oraz `emit(notatka)` na `emit(view)`. |
 | C8 | Bramka uprawnień: odmowa prośbom z `outside_scope=true`, od której zależy `DANACO_TOOLS_FILES_WRITE_SCOPE`. |
 | C9 | Proces odłączony od zadania bez znacznika zadania (runda 3, ustalenie 6): grupa kontrolna albo proces nadrzędny przejmujący osierocone procesy. |
@@ -247,7 +247,7 @@ Wykaz w sekcji 8.
 | `native.promptRelease.turnEnded({ turn_id })` po raporcie końcowym tury | `native/prompt-query` |
 | `native.shutdown(powód)` przy zamknięciu sesji | `native/index.ts` |
 | Bramka uprawnień `permission` (zgody, odmowa `outside_scope`, zgoda uruchomień terminowych) i podgląd `permissionPreview` | `native/core/contract.ts`, `native/session/operator` |
-| Interfejsy `usage`, `hooks`, `vm_client`, `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window` w opcji `services` | `native/README.md`, sekcja „Interfejsy między programami” |
+| Interfejsy `usage`, `hooks`, `vm_backends`, `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window` w opcji `services` | `native/README.md`, sekcja „Interfejsy między programami” |
 | Strumień zdarzeń sesji głównej `sub_assist_main_stream` (`MainSessionStream`) i sterowanie `sub_assist_main_control` (`MainControl`) w opcji `services`; bez nich asystenci nadzorujący działają na żądanie | `native/sub-assist/README.md`, sekcja 7 |
 | Okna boczne asystentów: `native.assistants.submit(native.operator, wejście, okno)`; zdarzenia zadań, dla których `native.assistants.owns(id)` albo `native.isOperatorWork(id)` jest prawdą, trafiają do okna | `native/index.ts`, `native/sub-assist` |
 | Sygnał końca tury `turnSignal` (`onTurnEnd`) w opcjach `createNative`: stan początkowy i punkt `SessionCheckpoint` po każdej turze | `native/session/checkpoint` |

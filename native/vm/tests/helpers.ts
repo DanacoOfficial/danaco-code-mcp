@@ -2,39 +2,78 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
+import { packToFile } from "../archive.ts";
+import type { ArchiveLimits, PackResult } from "../archive.ts";
 import { createHarness } from "../../core/testing.ts";
 import type { HarnessOptions, TestHarness } from "../../core/testing.ts";
-import type { ClientRequest, ClientResult, VmClient } from "../client.ts";
+import type { BackendCall, FormCapability, VmBackend, VmForm, VmResult } from "../backend.ts";
 import { tools } from "../index.ts";
+import type { Pool } from "../names.ts";
 import { encodePng } from "../png.ts";
+import type { OperationName, OperationOf, VmRequest } from "../requests.ts";
 
-type Reply = Partial<ClientResult> | ((request: ClientRequest, context: ToolContext) => Partial<ClientResult> | Promise<Partial<ClientResult>>);
+type Reply = Partial<VmResult> | ((request: VmRequest, call: BackendCall) => Partial<VmResult> | Promise<Partial<VmResult>>);
+type RequestOf<N extends OperationName> = VmRequest & { operation: OperationOf<N> };
 
-/** Zaślepka klienta maszyn: zapisuje wywołania i odpowiada według pierwszego członu operacji. */
-class StubClient implements VmClient {
-  readonly calls: ClientRequest[] = [];
-  readonly #replies = new Map<string, Reply>();
+/** Backend zastępczy formy: zapisuje żądania i sprawdzenia zdolności, odpowiada według rodzaju operacji. */
+class StubBackend implements VmBackend {
+  readonly form: VmForm;
+  readonly requests: VmRequest[] = [];
+  readonly probes: Pool[] = [];
+  available = true;
+  reasons: string[] = [];
+  details: Record<string, string> = {};
+  readonly #replies = new Map<OperationName, Reply>();
 
-  on(operation: string, reply: Reply): this {
+  constructor(form: VmForm) {
+    this.form = form;
+    this.details = { host: "stub-" + form };
+  }
+
+  on(operation: OperationName, reply: Reply): this {
     this.#replies.set(operation, reply);
     return this;
   }
 
-  /** Wywołania o podanym pierwszym członie operacji. */
-  of(operation: string): ClientRequest[] {
-    return this.calls.filter((call) => call.operation[0] === operation);
+  /** Forma niedostępna z podanymi powodami. */
+  unavailable(...reasons: string[]): this {
+    this.available = false;
+    this.reasons = reasons;
+    return this;
   }
 
-  async run(context: ToolContext, request: ClientRequest): Promise<ClientResult> {
-    this.calls.push(request);
-    const reply = this.#replies.get(request.operation[0] ?? "");
-    const partial = typeof reply === "function" ? await reply(request, context) : (reply ?? {});
+  of<N extends OperationName>(operation: N): RequestOf<N>[] {
+    return this.requests.filter((request): request is RequestOf<N> => request.operation.op === operation);
+  }
+
+  async capability(environment: Pool, _context: ToolContext): Promise<FormCapability> {
+    this.probes.push(environment);
+    return { form: this.form, environment, available: this.available, reasons: this.available ? [] : this.reasons, details: this.available ? this.details : {} };
+  }
+
+  async execute(call: BackendCall): Promise<VmResult> {
+    this.requests.push(call.request);
+    const reply = this.#replies.get(call.request.operation.op);
+    const partial = typeof reply === "function" ? await reply(call.request, call) : (reply ?? {});
     return { code: 0, stdout: "", stderr: "", timedOut: false, durationMs: 1200, ...partial };
   }
+}
+
+/** Ścieżka hosta żądania: `targetDir` pobrania i odbioru renderu, `targetFile` zrzutu i arkusza, `sourceDir` wysyłki. */
+function hostPath(request: VmRequest): string {
+  const operation = request.operation;
+  if (operation.op === "render") return operation.render.mode === "fetch" ? operation.render.targetDir : "";
+  if ("targetDir" in operation) return operation.targetDir;
+  if ("targetFile" in operation) return operation.targetFile;
+  return "sourceDir" in operation ? operation.sourceDir : "";
+}
+
+function commandOf(request: VmRequest): string {
+  return request.operation.op === "exec" ? request.operation.command : "";
 }
 
 /** Katalogi tymczasowe utworzone przez testy; usuwa je `cleanup` wykonawcy testowego. */
@@ -46,6 +85,12 @@ function temporaryDirectory(prefix: string): string {
   return directory;
 }
 
+/** Archiwum katalogu w pamięci testu: pakowanie do pliku w katalogu tymczasowym i odczyt bajtów. */
+async function packBytes(source: string, limits: ArchiveLimits, compress = true): Promise<PackResult & { data: Uint8Array }> {
+  const packed = await packToFile(source, join(temporaryDirectory("danaco-vm-packed-"), "archiwum.tar.gz"), limits, compress);
+  return { ...packed, data: new Uint8Array(readFileSync(packed.path)) };
+}
+
 function writeTree(root: string, files: Record<string, string | Uint8Array>): void {
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -54,6 +99,7 @@ function writeTree(root: string, files: Record<string, string | Uint8Array>): vo
 }
 
 const SKILL = "# Maszyna\n\nWstęp.\n\n## Start i praca\n\nNajpierw start.\n\n## Pułapki\n\nUwaga na dane.\n";
+const FIXTURES = join(import.meta.dir, "fixtures");
 
 function machine(system: string, skill: string): Record<string, unknown> {
   return {
@@ -91,25 +137,45 @@ function createCatalog(): string {
 }
 
 interface VmHarness extends TestHarness {
-  client: StubClient;
+  local: StubBackend;
+  cloud: StubBackend;
+  /** Backend formy wybieranej domyślnie (`auto` przy dostępnej formie lokalnej). */
+  backend: StubBackend;
   catalog: string;
   /** Wywołuje narzędzie i zwraca treść zdarzenia wyniku. */
   call(tool: string, input?: Record<string, unknown>): Promise<{ text: string; isError: boolean; data: unknown; state: string }>;
 }
 
-/** Wykonawca z narzędziami programu, zaślepką klienta i katalogiem programów w katalogu tymczasowym. */
+/** Adresy czterech chmur na nieistniejącym gnieździe w `$TMPDIR`: wbudowany backend chmury nie sięga w testach gniazda usługi maszyn. */
+function closedClouds(): Record<string, string> {
+  const socket = "unix://" + join(temporaryDirectory("danaco-vm-cloud-"), "brak.sock");
+  return Object.fromEntries(["LINUX", "WINDOWS", "ANDROID", "DESIGN_STUDIO"].map((name) => ["DANACO_VM_CLOUD_" + name + "_ENDPOINT", socket]));
+}
+
+/** Wykonawca z narzędziami programu, backendami zastępczymi obu form i katalogiem wzorców w katalogu tymczasowym. */
 function createVmHarness(options: HarnessOptions = {}): VmHarness {
-  const client = new StubClient();
+  const local = new StubBackend("local");
+  const cloud = new StubBackend("cloud");
   const catalog = createCatalog();
   const harness = createHarness(tools, {
     ...options,
     program: "vm",
-    env: { DANACO_TOOLS_VM_CATALOG_DIR: catalog, DANACO_CODE_CLI_SESSION_ID: "abcd1234-0000-0000-0000-000000000000", DANACO_TOOLS_CORE_RESULT_LIMIT: "20000", ...options.env },
-    services: { vm_client: client, ...options.services },
+    env: {
+      ...closedClouds(),
+      DANACO_VM_LOCAL_CATALOG_DIR: catalog,
+      DANACO_VM_LOCAL_CATALOG_SYNC_PROGRAM: join(FIXTURES, "rsync"),
+      XDG_CACHE_HOME: temporaryDirectory("danaco-vm-cache-"),
+      DANACO_CODE_CLI_SESSION_ID: "abcd1234-0000-0000-0000-000000000000",
+      DANACO_TOOLS_CORE_RESULT_LIMIT: "20000",
+      ...options.env,
+    },
+    services: { vm_backends: { local, cloud }, ...options.services },
   });
   return {
     ...harness,
-    client,
+    local,
+    cloud,
+    backend: local,
     catalog,
     cleanup() {
       harness.cleanup();
@@ -133,5 +199,5 @@ function samplePng(width: number, height: number, mark?: { x: number; y: number;
   return encodePng({ width, height, pixels });
 }
 
-export { StubClient, temporaryDirectory, writeTree, createCatalog, createVmHarness, samplePng, SKILL };
-export type { VmHarness };
+export { StubBackend, FIXTURES, hostPath, commandOf, temporaryDirectory, packBytes, writeTree, createCatalog, createVmHarness, samplePng, SKILL };
+export type { VmHarness, RequestOf };

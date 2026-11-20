@@ -7,7 +7,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { decodePng, diffRasters, encodePng, pngSize, transform } from "../png.ts";
-import { createVmHarness, samplePng, temporaryDirectory } from "./helpers.ts";
+import { createVmHarness, hostPath, samplePng, temporaryDirectory } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 let harness: VmHarness;
@@ -19,11 +19,11 @@ afterEach(async () => {
   harness.cleanup();
 });
 
-/** Klient zrzutu zapisujący kolejne obrazy pod ścieżką z polecenia. */
+/** Backend zrzutu zapisujący kolejne obrazy pod ścieżką hosta z żądania. */
 function serveScreens(...images: Uint8Array[]): void {
   let index = 0;
-  harness.client.on("ekran", (request) => {
-    writeFileSync(request.operation[1] ?? "", images[Math.min(index, images.length - 1)] ?? new Uint8Array(0));
+  harness.backend.on("screenshot", (request) => {
+    writeFileSync(hostPath(request), images[Math.min(index, images.length - 1)] ?? new Uint8Array(0));
     index += 1;
     return {};
   });
@@ -53,9 +53,9 @@ test("diff_since ocenia zmianę ekranu, attach dołącza obraz, region i scale z
 });
 
 test("zrzut: błąd klienta, brak pliku, nieobsługiwany obraz, limit załącznika, ścieżka chroniona", async () => {
-  harness.client.on("ekran", { code: 1, stderr: "danaco-vm: brak sesji" });
+  harness.backend.on("screenshot", { code: 1, stderr: "danaco-vm: brak sesji" });
   expect((await harness.call("VmAndroidScreenshot")).text).toBe("EXIT 1 1.2 s\ndanaco-vm: brak sesji");
-  harness.client.on("ekran", {});
+  harness.backend.on("screenshot", {});
   expect((await harness.call("VmAndroidScreenshot")).text).toContain("klient nie zapisał pliku");
   serveScreens(new TextEncoder().encode("to nie jest obraz png, tylko tekst"));
   expect((await harness.call("VmAndroidScreenshot", { diff_since: "/nie/ma.png" })).text).toContain(" ? ");
@@ -67,10 +67,10 @@ test("zrzut: błąd klienta, brak pliku, nieobsługiwany obraz, limit załączni
   serveScreens(samplePng(4, 4));
   const big = await harness.call("VmDesignStudioScreenshot", { attach: true, profile: "3d", diff_since: "/nie/ma.png" });
   expect(big.text).toEndWith("; obraz odniesienia nieczytelny; obraz ponad limit załącznika");
-  expect(harness.client.of("ekran")[0]?.operation.slice(2)).toEqual(["--profil", "3d"]);
+  expect(harness.backend.of("screenshot")[0]).toMatchObject({ environment: "design-studio", profile: "3d", operation: { op: "screenshot" } });
 });
 
-test("wejście VNC: jedno polecenie z tokenami, potwierdzenie bez echa, zrzut po serii", async () => {
+test("wejście VNC: jedno żądanie z serią akcji, potwierdzenie bez echa, zrzut po serii", async () => {
   serveScreens(samplePng(100, 50));
   const actions = [
     { action: "move", x: 10, y: 20 },
@@ -85,7 +85,18 @@ test("wejście VNC: jedno polecenie z tokenami, potwierdzenie bez echa, zrzut po
   ];
   const result = await harness.call("VmWindowsInput", { actions, screenshot_after: true });
   expect(result.text).toMatch(/^9\/9 akcji\nzrzut: \S+ 100x50 [0-9a-f]{12}$/);
-  expect(harness.client.of("vnc")[0]?.operation).toEqual(["vnc", "move", "10", "20", "click", "1", "click", "3", "move", "30", "40", "click", "1", "type", "ala ma kota", "paste", "wklejka", "key", "return", "key", "ctrl-s", "pause", "0.5"]);
+  expect(harness.backend.of("pointer")[0]?.operation.actions).toEqual([
+    { action: "move", x: 10, y: 20 },
+    { action: "click", x: 10, y: 20, button: 1 },
+    { action: "click", x: 10, y: 20, button: 3 },
+    { action: "move", x: 30, y: 40 },
+    { action: "click", x: 30, y: 40, button: 1 },
+    { action: "type", text: "ala ma kota" },
+    { action: "paste", text: "wklejka" },
+    { action: "key", key: "return" },
+    { action: "key", key: "ctrl-s" },
+    { action: "pause", seconds: 0.5 },
+  ]);
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "click" }] })).text).toBe("ERR invalid_argument: Akcja click wymaga pól x i y albo wcześniejszej akcji move w tej samej serii.");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "paste", text: "a" }, { action: "paste", text: "b" }] })).text).toStartWith("ERR invalid_argument: Seria akcji może zawierać jedną akcję paste.");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "type", text: "x".repeat(501) }] })).text).toStartWith("ERR invalid_argument: Akcja type przyjmuje do 500 znaków");
@@ -96,7 +107,7 @@ test("wejście VNC: jedno polecenie z tokenami, potwierdzenie bez echa, zrzut po
   const oneAxis = "ERR invalid_argument: Akcja click wymaga obu pól x i y albo żadnego z nich.";
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "move", x: 10, y: 10 }, { action: "click", x: 50 }] })).text).toBe(oneAxis);
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "click", y: 5 }] })).text).toBe(oneAxis);
-  expect(harness.client.of("vnc")).toHaveLength(1);
+  expect(harness.backend.of("pointer")).toHaveLength(1);
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "move", x: 100, y: 5 }] })).text).toBe("ERR invalid_argument: Akcja move: x=100 poza ekranem 100x50.");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "pause", seconds: 30 }] })).text).toStartWith("ERR waiting_command: Akcja pause może trwać najwyżej 1 s.");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "drag", x: 1, y: 1, x2: 2, y2: 2 }] })).state).toBe("rejected");
@@ -104,7 +115,7 @@ test("wejście VNC: jedno polecenie z tokenami, potwierdzenie bez echa, zrzut po
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "type" }] })).text).toStartWith("ERR invalid_argument: Akcja type wymaga pola text");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "key_combo" }] })).text).toStartWith("ERR invalid_argument: Akcja key_combo");
   expect((await harness.call("VmWindowsInput", { actions: [] })).state).toBe("rejected");
-  harness.client.on("vnc", { code: 1, stderr: "danaco-vm: brak sesji" });
+  harness.backend.on("pointer", { code: 1, stderr: "danaco-vm: brak sesji" });
   expect((await harness.call("VmDesignStudioInput", { actions: [{ action: "click", x: 1, y: 1 }], profile: "web" })).text).toBe("0/1 akcji potwierdzonych\nEXIT 1 1.2 s\ndanaco-vm: brak sesji");
 });
 
@@ -119,19 +130,21 @@ test("wejście dotykowe: akcje kolejno, przerwanie na pierwszym błędzie", asyn
     { action: "key", key: "BACK" },
   ];
   expect((await harness.call("VmAndroidInput", { actions })).text).toBe("7/7 akcji");
-  expect(harness.client.calls.map((call) => call.operation)).toEqual([
-    ["dotknij", "5", "6"],
-    ["przesun", "1", "2", "3", "4"],
-    ["przesun", "1", "2", "3", "4"],
-    ["przesun", "100", "500", "100", "200"],
-    ["przesun", "100", "500", "500", "500"],
-    ["pisz", "abc"],
-    ["klawisz", "BACK"],
+  expect(harness.backend.of("touch").map((call) => call.operation.action)).toEqual([
+    { action: "tap", x: 5, y: 6 },
+    { action: "swipe", x: 1, y: 2, x2: 3, y2: 4 },
+    { action: "swipe", x: 1, y: 2, x2: 3, y2: 4 },
+    { action: "swipe", x: 100, y: 500, x2: 100, y2: 200 },
+    { action: "swipe", x: 100, y: 500, x2: 500, y2: 500 },
+    { action: "type", text: "abc" },
+    { action: "key", key: "BACK" },
   ]);
-  harness.client.on("pisz", { code: 1, stderr: "danaco-vm: pole nieaktywne" });
+  expect(harness.backend.requests).toHaveLength(7);
+  expect(harness.backend.of("touch")[0]).toMatchObject({ environment: "android", timeoutS: 60 });
+  harness.backend.on("touch", (request) => (request.operation.op === "touch" && request.operation.action.action === "type" ? { code: 1, stderr: "danaco-vm: pole nieaktywne" } : {}));
   const failed = await harness.call("VmAndroidInput", { actions: [{ action: "tap", x: 1, y: 1 }, { action: "type", text: "x" }, { action: "key", key: "HOME" }] });
   expect(failed.text).toBe("1/3 akcji; błąd w akcji 2 (type)\nEXIT 1 1.2 s\ndanaco-vm: pole nieaktywne");
-  expect(harness.client.of("klawisz")).toHaveLength(1);
+  expect(harness.backend.of("touch")).toHaveLength(9);
   expect((await harness.call("VmAndroidInput", { actions: [{ action: "move", x: 1, y: 1 }] })).state).toBe("rejected");
 });
 

@@ -52,12 +52,16 @@ interface Opened {
   sessionDir: string;
 }
 
-/** Klient maszyn odrzucający każde wywołanie: test nie dotyka maszyn wirtualnych. */
-const closedVmClient = {
-  run: (): Promise<never> => Promise.reject(new ToolError("unavailable", "Klient maszyn jest wyłączony w teście.")),
-};
+/** Backend formy maszyn wyłączony w teście: forma niedostępna, wykonanie odrzucone; test nie dotyka maszyn wirtualnych. */
+function closedVmBackend(form: "local" | "cloud"): Record<string, unknown> {
+  return {
+    form,
+    capability: (environment: string) => Promise.resolve({ form, environment, available: false, reasons: ["backend maszyn wyłączony w teście"], details: {} }),
+    execute: (): Promise<never> => Promise.reject(new ToolError("unavailable", "Backend maszyn jest wyłączony w teście.")),
+  };
+}
 
-/** Sesja odcięta od programów zewnętrznych: pusty PATH, odmowa bramki uprawnień, klient maszyn wyłączony. */
+/** Sesja odcięta od programów zewnętrznych: pusty PATH, odmowa bramki uprawnień, backendy maszyn wyłączone. */
 function openIsolated(): Opened {
   const sessionDir = temporarySession("danaco-native-registry-");
   sessions.push(sessionDir);
@@ -69,7 +73,7 @@ function openIsolated(): Opened {
     cwd: sessionDir,
     channel,
     permission: () => Promise.resolve({ behavior: "deny", reason: "test rejestru" }),
-    services: { vm_client: closedVmClient },
+    services: { vm_backends: { local: closedVmBackend("local"), cloud: closedVmBackend("cloud") } },
   });
   return { native, channel, sessionDir };
 }

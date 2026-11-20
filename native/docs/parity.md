@@ -1415,17 +1415,18 @@ Ulepszenia (lista kontrolna autora):
 | | |
 |---|---|
 | **Program MCP** | `vm` — `vm/danaco_vm/pools.py` (715 wierszy), `catalog.py` (343) |
-| **Program natywny** | `native/vm` — `VmCatalog` i 42 narzędzia `Vm<Pula><Operacja>` |
-| **Port TypeScript** | `/danaco-nexus/danaco-projects/danaco-code/src/tools/vm` — 17 plików, 2098 wierszy; narzędzia budowane z tabeli pul i operacji (`names.ts`, `factory.ts`) |
-| **Braki portu** | `wait_s` w `operations.ts`, `studio.ts`, `schemas.ts`; parametr `job`; testy na zaślepce klienta do przeniesienia |
+| **Program natywny** | `native/vm` — `VmCatalog` i 42 narzędzia `Vm<Pula><Operacja>`; schematy i wspólny przebieg w `factory.ts`, żądania niezależne od formy w `requests.ts`, backendy form w `local/` i `cloud/` |
+| **Formy pracy** | `local` (kontener-maszyna na hoście Code CLI, stosy `linux`, `windows`, `android`, `design-studio`) i `cloud` (cztery chmury maszyn Danaco protokołem `vm_broker`), wybór polem `form` w każdym narzędziu poza `VmCatalog` |
+| **Dokumentacja** | skill każdego z 43 narzędzi z sekcją „Formy pracy” (`native/plugins/vm/tools/<Narzędzie>/SKILL.md`) i dokumentacja ośmiu trybów `native/vm/guides/<środowisko>-<forma>.md`, zapisywana w pliku sesji przez `Vm<Pula>Info` |
+| **Braki portu** | brak: `wait_s` i `job` usunięte, testy na backendach zastępczych obu form i na programach oraz serwerach zastępczych |
 
-Każde narzędzie puli ma w MCP parametr `job` (sesja maszyny; domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI), natywnie `vm_session`. Narzędzia puli `DesignStudio` mają dodatkowo parametr `profile` (`graphics`, `web`, `3d`, `animation`, `video`). Bloki operacji wspólnych pochodzą z puli `Linux` i dotyczą wszystkich pul: `Linux`, `Windows`, `Android`, `DesignStudio`. Odczyt skilla maszyny (`Vm<Pula>Info`) jest obowiązkowy przed `Start` i `Exec`.
+Każde narzędzie puli ma w MCP parametr `job` (sesja maszyny; domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI), natywnie `vm_session`. Natywnie każde narzędzie poza `VmCatalog` ma dodatkowo parametr `form` (`local` albo `cloud`; bez pola forma sesji z rejestru `$DANACO_SESSION/native/vm/sessions.json`, potem `DANACO_TOOLS_VM_FORM_DEFAULT`). Narzędzia puli `DesignStudio` mają dodatkowo parametr `profile` (`graphics`, `web`, `3d`, `animation`, `video`). Bloki operacji wspólnych pochodzą z puli `Linux` i dotyczą wszystkich pul: `Linux`, `Windows`, `Android`, `DesignStudio`. Odczyt skilla maszyny (`Vm<Pula>Info`) jest obowiązkowy przed `Start` i `Exec`. Forma niedostępna na hoście daje wynik błędu z kodem 69, powodami i stanem drugiej formy, bez wykonania operacji.
 
 ### `VmCatalog` → `VmCatalog`
 
 Zwraca wykaz maszyn wirtualnych Danaco albo, z `pool`, szczegóły jednej puli wraz ze skillem maszyny.
 
-Stan portu TypeScript: `vm/catalog.ts`, `catalog-dir.ts` — komplet.
+Stan natywny: `vm/catalog.ts` (wykaz, katalog wzorców formy lokalnej, stan obu form, zajętość z `pools` każdej dostępnej formy) — komplet.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1453,7 +1454,7 @@ Ulepszenia (lista kontrolna autora):
 
 Zwraca opis maszyny wirtualnej tej puli i jej skill; odczyt skilla jest obowiązkowy przed `VmLinuxStart` i `VmLinuxExec`.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/operations.ts` (`toolInfo`), `vm/catalog.ts`, `vm/guides.ts`, `vm/forms.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1471,12 +1472,13 @@ Zachowania MCP (z opisu narzędzia; pozycje sprzeczne z wykazem „Usunąć albo
 Ulepszenia (lista kontrolna autora):
 
 - [ ] [znaki] opis puli skrócony do zasobów, limitów i ścieżek; skill w pliku sesji, odczyt zapisywany w stanie sesji dla strażnicy `Start` i `Exec`
+- [ ] [funkcja] dokumentacja środowiska dla formy z pola `form` (bez pola: obu form) w `$DANACO_SESSION/native/vm/guides/<środowisko>[-<forma>].md`; `section` zwraca rozdział tej dokumentacji, gdy skill maszyny nie ma sekcji; wiersze `formy pracy` i `forma wywołania`
 
 ### `Vm<Pula>Status` → `Vm<Pula>Status`
 
 Pokazuje stan strefy maszyn: gniazda, sesje, kolejkę, wzorzec i wolne miejsce, bez uruchamiania maszyny.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/operations.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1504,7 +1506,7 @@ Ulepszenia (lista kontrolna autora):
 
 Uruchamia sesję maszyny z czystego wzorca; przy zajętych gniazdach czeka w kolejce.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/operations.ts`, `vm/idle.ts`, `vm/forms.ts` (rejestr sesji); wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1537,7 +1539,7 @@ Ulepszenia (lista kontrolna autora):
 
 Kończy sesję: maszyna i wszystkie jej dane znikają bezpowrotnie.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/operations.ts`, `vm/idle.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1564,7 +1566,7 @@ Ulepszenia (lista kontrolna autora):
 
 Wykonuje polecenie w maszynie i zwraca kod wyjścia oraz wyjście polecenia.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/exec.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1597,7 +1599,7 @@ Ulepszenia (lista kontrolna autora):
 
 Wysyła zawartość katalogu serwera do katalogu pracy maszyny.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/transfer.ts`, `vm/files.ts`, `vm/archive.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1628,7 +1630,7 @@ Ulepszenia (lista kontrolna autora):
 
 Pobiera pliki z katalogu pracy maszyny do katalogu na serwerze; wykonywane przed `VmLinuxStop`.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/transfer.ts`, `vm/files.ts`, `vm/archive.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1661,7 +1663,7 @@ Zapisuje zrzut ekranu maszyny do pliku PNG i zwraca go jako obraz.
 
 Dotyczy pul `Windows`, `Android`, `DesignStudio`; opis i parametry z puli `Windows`.
 
-Stan portu TypeScript: `vm/screen.ts` — komplet.
+Stan natywny: `vm/screen.ts`, `vm/png.ts`; forma lokalna: klient VNC `vm/local/vnc.ts` (`windows`, `design-studio`) i `screencap` (`android`), forma chmury: operacja `ekran` — komplet.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1693,7 +1695,7 @@ Wysyła na ekran maszyny ruchy myszy, klawisze albo dotyk (lista do 50 akcji).
 
 Dotyczy pul `Windows`, `Android`, `DesignStudio`; opis i parametry z puli `Windows`.
 
-Stan portu TypeScript: `vm/screen.ts` — komplet (lista do 50 akcji).
+Stan natywny: `vm/screen.ts`, `vm/png.ts`; forma lokalna: klient VNC `vm/local/vnc.ts` (`windows`, `design-studio`) i adb (`android`), forma chmury: operacja `sterowanie` — komplet.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1724,7 +1726,7 @@ Ulepszenia (lista kontrolna autora):
 
 Instaluje plik APK albo AAB wysłany wcześniej narzędziem `VmAndroidUpload`.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/android.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1753,7 +1755,7 @@ Ulepszenia (lista kontrolna autora):
 
 Uruchamia zainstalowaną aplikację na urządzeniu.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/android.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1783,7 +1785,7 @@ Ulepszenia (lista kontrolna autora):
 
 Zwraca elementy interfejsu urządzenia ze współrzędnymi środka dla narzędzia `VmAndroidInput`.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/android.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1811,7 +1813,7 @@ Ulepszenia (lista kontrolna autora):
 
 Zwraca dziennik logcat i bufor awarii urządzenia, opcjonalnie dla jednego pakietu.
 
-Stan portu TypeScript: `vm/operations.ts`, `client.ts`, `factory.ts`, `schemas.ts`, `names.ts`, `sync.ts` — narzędzia budowane z tabeli pul i operacji.
+Stan natywny: `vm/android.ts`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1842,7 +1844,7 @@ Ulepszenia (lista kontrolna autora):
 
 Zwraca bieżący arkusz podglądu profilu sandboxa jako plik PNG albo sam stan w JSON.
 
-Stan portu TypeScript: `vm/studio.ts` — komplet z `wait_s`.
+Stan natywny: `vm/studio.ts`, bez `wait_s`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1876,7 +1878,7 @@ Ulepszenia (lista kontrolna autora):
 
 Zleca render finalny poza gniazdem albo wypisuje, anuluje i odbiera zlecone rendery.
 
-Stan portu TypeScript: `vm/studio.ts` — komplet z `wait_s`.
+Stan natywny: `vm/studio.ts`, bez `wait_s`; wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1921,7 +1923,7 @@ Ulepszenia (lista kontrolna autora):
 
 Zwraca tunel SSH i adres noVNC podglądu sandboxa.
 
-Stan portu TypeScript: `vm/preview.ts` — komplet.
+Stan natywny: `vm/studio.ts` (`toolPreview`); wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 
@@ -1949,7 +1951,7 @@ Ulepszenia (lista kontrolna autora):
 
 Zmienia narzędzie główne sandboxa w obrębie jego rodzaju; pliki w /praca zostają.
 
-Stan portu TypeScript: `vm/studio.ts` — komplet.
+Stan natywny: `vm/studio.ts` (`toolProfile`); wykonanie w backendzie formy wywołania (`vm/local/`, `vm/cloud/`) — komplet w obu formach.
 
 Parametry MCP (`*` — wymagany):
 

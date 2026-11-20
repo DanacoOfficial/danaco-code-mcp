@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitignorePatterns, selectFiles, walkFiles } from "../files.ts";
-import { createVmHarness, temporaryDirectory, writeTree } from "./helpers.ts";
+import { createVmHarness, hostPath, temporaryDirectory, writeTree } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 let harness: VmHarness;
@@ -23,11 +23,11 @@ afterEach(async () => {
   harness.cleanup();
 });
 
-/** Zawartość katalogu przekazanego klientowi w chwili wysyłki. */
+/** Zawartość katalogu przekazanego backendowi w chwili wysyłki. */
 function captureUploads(): string[][] {
   const seen: string[][] = [];
-  harness.client.on("przeslij", (request) => {
-    seen.push(walkFiles(request.operation[1] ?? "", 100));
+  harness.backend.on("upload", (request) => {
+    seen.push(walkFiles(hostPath(request), 100));
     return { stdout: '{"plikow": 1}' };
   });
   return seen;
@@ -46,11 +46,11 @@ test("wysyłka: pierwsza pełna bez plików chronionych, kolejna tylko zmienione
   const second = await harness.call("VmLinuxUpload", { source_dir: source });
   expect(second.text).toStartWith("wysłano 1 plików (6 B) w 1.2 s; bez zmian 3, chronione pominięte 1");
   expect(seen[1]).toEqual(["a.txt"]);
-  expect(harness.client.of("przeslij")[1]?.operation[1]).toStartWith(join(harness.sessionDir, "native", "vm", "staging"));
-  expect(existsSync(harness.client.of("przeslij")[1]?.operation[1] ?? "")).toBe(false);
+  expect(harness.backend.of("upload")[1]?.operation.sourceDir).toStartWith(join(harness.sessionDir, "native", "vm", "staging"));
+  expect(existsSync(harness.backend.of("upload")[1]?.operation.sourceDir ?? "")).toBe(false);
   const third = await harness.call("VmLinuxUpload", { source_dir: source });
   expect(third.text).toBe("bez zmian: 0 z 4 plików do wysłania");
-  expect(harness.client.of("przeslij")).toHaveLength(2);
+  expect(harness.backend.of("upload")).toHaveLength(2);
 });
 
 test("wysyłka: include, exclude, gitignore, kopia lustrzana i błąd klienta", async () => {
@@ -61,11 +61,12 @@ test("wysyłka: include, exclude, gitignore, kopia lustrzana i błąd klienta", 
   expect(seen[1]).toEqual([".gitignore", "a.txt", "src/b.ts"]);
   await harness.call("VmWindowsUpload", { source_dir: source, gitignore: true, replace: true });
   expect(seen[2]).toEqual([".gitignore", "a.txt", "src/b.ts"]);
-  expect(harness.client.of("przeslij")[2]?.operation.slice(2)).toEqual(["--zastap"]);
-  harness.client.on("przeslij", { code: 1, stderr: "danaco-vm: za duże" });
+  expect(harness.backend.of("upload")[2]?.operation.replace).toBe(true);
+  expect(harness.backend.of("upload")[1]?.operation.replace).toBe(false);
+  harness.backend.on("upload", { code: 1, stderr: "danaco-vm: za duże" });
   const failed = await harness.call("VmDesignStudioUpload", { source_dir: source, profile: "web" });
   expect(failed.text).toBe("EXIT 1 1.2 s\ndanaco-vm: za duże");
-  expect(harness.client.of("przeslij").at(-1)?.operation.slice(2)).toEqual(["--profil", "strony"]);
+  expect(harness.backend.of("upload").at(-1)).toMatchObject({ environment: "design-studio", profile: "web", timeoutS: 1800 });
   expect((await harness.call("VmLinuxUpload", { source_dir: join(source, ".env") })).text).toStartWith("ERR protected_path");
   expect((await harness.call("VmLinuxUpload", { source_dir: join(source, "nie-ma") })).text).toStartWith("ERR invalid_argument: Katalog do wysłania nie istnieje albo nie jest katalogiem");
   expect((await harness.call("VmLinuxUpload", { source_dir: source, vm_session: "zła sesja" })).state).toBe("rejected");
@@ -107,10 +108,10 @@ test("pomoce plików: wzorce gitignore, wybór i limit liczby plików", () => {
   expect(() => walkFiles(source, 2)).toThrow("ponad 2 plików");
 });
 
-/** Klient pobrania zapisujący podane pliki w katalogu przekazanym po `--do`. */
+/** Backend pobrania zapisujący podane pliki w katalogu hosta z żądania. */
 function serveDownload(files: Record<string, string>, response = "{}"): void {
-  harness.client.on("pobierz", (request) => {
-    writeTree(request.operation[request.operation.indexOf("--do") + 1] ?? "", files);
+  harness.backend.on("download", (request) => {
+    writeTree(hostPath(request), files);
     return { stdout: response };
   });
 }
@@ -122,10 +123,10 @@ test("pobranie: nowe pliki z rozmiarem i skrótem, pliki pominięte przez maszyn
   expect(lines[0]).toBe("pobrano 2 plików (8 B) do " + target + "; pominięte przez maszynę: wielki.iso");
   expect(lines[1]).toMatch(/^out\/dane\.json 2 B [0-9a-f]{12}$/);
   expect(readFileSync(join(target, "out/raport.txt"), "utf8")).toBe("raport");
-  const operation = harness.client.of("pobierz")[0]?.operation ?? [];
-  expect(operation.slice(0, 3)).toEqual(["pobierz", "out/*", "--do"]);
-  expect(operation[3]).toStartWith(join(harness.sessionDir, "native", "vm", "incoming"));
-  expect(existsSync(operation[3] ?? "")).toBe(false);
+  const operation = harness.backend.of("download")[0]?.operation;
+  expect(operation?.paths).toEqual(["out/*"]);
+  expect(operation?.targetDir).toStartWith(join(harness.sessionDir, "native", "vm", "incoming"));
+  expect(existsSync(operation?.targetDir ?? "")).toBe(false);
 });
 
 test("pobranie: konflikt wstrzymuje zapis alarmem, replace nadpisuje z migawką", async () => {
@@ -150,7 +151,7 @@ test("pobranie: newer_only pomija pliki niezmienione, błędy klienta i argument
   serveDownload({ "a.txt": "1", "b.txt": "zmiana" });
   const again = await harness.call("VmLinuxGet", { paths: ["*.txt"], target_dir: target, newer_only: true, replace: true });
   expect(again.text.split("\n")[0]).toBe("pobrano 1 plików (6 B) do " + target + "; nadpisano 1 (op-1), bez zmian od poprzedniego pobrania 1");
-  harness.client.on("pobierz", { code: 1, stderr: "danaco-vm: brak sesji" });
+  harness.backend.on("download", { code: 1, stderr: "danaco-vm: brak sesji" });
   expect((await harness.call("VmLinuxGet", { paths: ["x"], target_dir: target })).text).toBe("EXIT 1 1.2 s\ndanaco-vm: brak sesji");
   expect((await harness.call("VmLinuxGet", { paths: ["--do"], target_dir: target })).text).toStartWith("ERR invalid_argument: Pole paths");
   expect((await harness.call("VmLinuxGet", { paths: ["x"], target_dir: "/etc/danaco/secrets/x" })).text).toStartWith("ERR protected_path");
@@ -158,12 +159,12 @@ test("pobranie: newer_only pomija pliki niezmienione, błędy klienta i argument
 });
 
 test("pobranie bez trafień: klient nie tworzy katalogu, wynik podaje 0 plików bez błędu", async () => {
-  harness.client.on("pobierz", { stdout: '{"plikow": 0}' });
+  harness.backend.on("download", { stdout: '{"plikow": 0}' });
   const result = await harness.call("VmLinuxGet", { paths: ["brak/*.log"], target_dir: target });
   expect(result.text).toBe("pobrano 0 plików (0 B) do " + target);
   expect(result.isError).toBe(false);
   expect(result.data).toMatchObject({ target, files: [], operation: "" });
-  const staging = harness.client.of("pobierz")[0]?.operation.at(-1) ?? "";
+  const staging = harness.backend.of("download")[0]?.operation.targetDir ?? "";
   expect(staging).toStartWith(join(harness.sessionDir, "native", "vm", "incoming"));
   expect(existsSync(staging)).toBe(false);
   expect(readdirSync(target)).toEqual([]);

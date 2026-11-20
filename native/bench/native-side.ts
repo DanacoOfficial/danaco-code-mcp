@@ -16,6 +16,8 @@ interface NativeOptions {
   cwd: string;
   env: EnvSource;
   timeoutMs: number;
+  /** Interfejsy podawane sesji strony natywnej (np. `vm_backends` z backendami pomiaru). */
+  services?: Record<string, unknown>;
 }
 
 /** Wykonawca strony natywnej: złożenie sesji z rejestru zbiorczego albo sam wykonawca rdzenia. */
@@ -130,13 +132,13 @@ function isRunner(value: unknown): value is { registry: ToolRegistry; executor: 
 function buildRunner(module: Record<string, unknown>, settings: Omit<ExecutorOptions, "registry">): { runner: Runner | null; skipped: string[] } {
   const factory = module["createNative"];
   if (typeof factory === "function") {
-    const built: unknown = factory({ env: settings.env, cwd: settings.cwd, channel: settings.channel });
+    const built: unknown = factory({ env: settings.env, cwd: settings.cwd, channel: settings.channel, ...(settings.services === undefined ? {} : { services: settings.services }) });
     if (isRunner(built)) return { runner: { registry: built.registry, submit: (tool, input) => built.submit(tool, input), stop: (id, reason) => void built.executor.stop(id, reason), shutdown: () => built.shutdown() }, skipped: [] };
   }
   const { registry, skipped } = buildRegistry(module);
   if (registry.names().length === 0) return { runner: null, skipped };
   const options: ExecutorOptions = { ...settings, registry };
-  if (isRecord(module["services"])) options.services = module["services"];
+  if (isRecord(module["services"])) options.services = { ...module["services"], ...settings.services };
   const executor = new Executor(options);
   return { runner: { registry, submit: (tool, input) => executor.submit(tool, input), stop: (id, reason) => void executor.stop(id, reason), shutdown: () => executor.shutdown() }, skipped };
 }
@@ -173,7 +175,7 @@ class NativeSide implements BenchSide {
       return NativeSide.#absent("błąd importu rejestru: " + (error instanceof Error ? error.message : String(error)), options);
     }
     const channel = new TimedChannel();
-    const { runner, skipped } = buildRunner(module, { env: { ...options.env, DANACO_SESSION: options.sessionDir }, cwd: options.cwd, channel });
+    const { runner, skipped } = buildRunner(module, { env: { ...options.env, DANACO_SESSION: options.sessionDir }, cwd: options.cwd, channel, ...(options.services === undefined ? {} : { services: options.services }) });
     if (runner === null) return NativeSide.#absent(["moduł nie eksportuje definicji narzędzi", ...skipped].join("; "), options);
     const status: SideStatus = { available: true, reason: skipped.join("; "), startupMs: performance.now() - started, tools: runner.registry.names().length, source: options.modulePath };
     return new NativeSide(status, runner, channel, options.timeoutMs);
