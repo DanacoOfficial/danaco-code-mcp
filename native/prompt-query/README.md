@@ -9,7 +9,7 @@ Kolejka służy Operatorowi, nie agentowi. Gdy model pracuje, Operator zapisuje 
 | Reguła | Realizacja |
 |---|---|
 | Jedna pozycja na zakończoną turę | sygnał końca tury zwraca najwyżej jedną pozycję; powtórzony sygnał tej samej tury (`turn_id`) po wydaniu zwraca `turn_used` |
-| Niezależnie od czynności w tle | mechanizm nie sprawdza zadań w tle; jedynym warunkiem jest zakończenie tury raportem końcowym |
+| Niezależnie od czynności w tle | mechanizm nie sprawdza zadań w tle; jedynym warunkiem jest zakończenie tury raportem końcowym, więc pozycja wychodzi także wtedy, gdy zadania agenta nadal działają |
 | Nigdy hurtem | kolejna pozycja wychodzi dopiero po sygnale następnej tury |
 | Kolejność zmienna po fakcie | pozycja ma stały identyfikator `prompt-N` i zmienny numer kolejny; numer jest miejscem w kolejce, zawsze ciągły od 1 |
 | Brak podwójnego wydania | wydanie jest transakcją pod blokadą: pozycja przechodzi do historii, zanim trafi do kanału doręczeń |
@@ -127,12 +127,12 @@ const outcome = await release.turnEnded({ turn_id: "tura-42", final_report: true
 
 Co i kiedy wywołuje Code CLI:
 
-1. **Kiedy**: w chwili, gdy model kończy turę raportem końcowym, czyli odpowiedzią bez wywołań narzędzi, po której sterowanie wraca do Operatora. Stan zadań w tle nie ma znaczenia; sygnału nie wysyła się po zdarzeniach `result`, `timer` ani `status`.
+1. **Kiedy**: po każdej turze zakończonej raportem końcowym, czyli odpowiedzią modelu bez wywołań narzędzi, także po turze zaczętej zdarzeniem zadania w tle. Stan zadań w tle i zdarzenia czekające na wejście do rozmowy nie mają znaczenia. Samo nadejście zdarzenia `result`, `timer` albo `status` nie jest końcem tury i sygnału nie daje.
 2. **Co**: jedno wywołanie `release.turnEnded({ turn_id })`. `turn_id` to stały identyfikator tury (do 200 znaków). Bez niego każdy sygnał liczy się jako nowa tura (`auto-N`), więc Code CLI musi wtedy samo gwarantować jeden sygnał na turę.
-3. **Tura przerwana albo zakończona błędem**: sygnału nie wysyła się albo wysyła z `final_report: false`; nic nie jest wydawane.
+3. **Tura przerwana albo zakończona błędem**: sygnału nie wysyła się albo wysyła z `final_report: false`; nic nie jest wydawane. Code CLI wysyła `final_report: false` także wtedy, gdy pozycja wydana wcześniej jeszcze czeka w skrzynce doręczeń i nie weszła do rozmowy; następną pozycję wydaje koniec tury, którą zaczęła pozycja czekająca.
 4. **Wynik `released`**: Code CLI podaje `released.content` modelowi jako następną wiadomość Operatora i rozpoczyna nową turę. Po tej turze wysyła kolejny sygnał — tak wychodzi następna pozycja.
 5. **Wynik `released: null`**: Code CLI nic nie wstrzykuje. Powody: `empty` (kolejka pusta), `paused` (wstrzymana), `turn_used` (ta tura już wydała pozycję), `not_final`.
-6. **Pozycja dodana przy bezczynnym modelu**: tura, która niczego nie wydała, nie jest zużyta. Code CLI może powtórzyć sygnał z tym samym `turn_id` po zmianie kolejki; wyjdzie najwyżej jedna pozycja.
+6. **Pozycja dodana przy bezczynnym modelu**: tura, która niczego nie wydała, nie jest zużyta. Code CLI po zmianie kolejki powtarza sygnał z `turn_id` ostatniej tury zakończonej raportem, także gdy zadania działają w tle; tura, która już wydała pozycję, daje `turn_used`, więc wychodzi najwyżej jedna pozycja na turę.
 
 Zdarzenie kanału doręczeń rdzenia (`DeliveryChannel.deliver`), emitowane przy wydaniu, gdy podano `channel` (albo `release.attach(channel)`):
 

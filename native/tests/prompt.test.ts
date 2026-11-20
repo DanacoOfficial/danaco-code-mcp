@@ -85,6 +85,23 @@ test("PromptQuery: kolejkę zmienia wyłącznie wywołanie z rolą Operatora rdz
   expect((await bench.native.promptRelease.turnEnded({ turn_id: "tura-1" })).reason).toBe("turn_used");
 });
 
+test("PromptQuery: każda tura zakończona raportem wydaje jedną pozycję także wtedy, gdy zadanie agenta działa w tle", async () => {
+  const bench = open();
+  Bun.spawnSync(["mkfifo", join(bench.project, "gate")]);
+  const work = bench.native.submit("Bash", { command: "cat gate" });
+  expect(work.accepted).toBe(true);
+  const active = (): boolean => ["queued", "running"].includes(bench.native.executor.work(work.id ?? "")?.state ?? "");
+  await bench.settle(bench.native.operator("PromptQuery", { action: "add", contents: ["pierwsza", "druga"] }));
+  expect(active()).toBe(true);
+  const first = await bench.native.promptRelease.turnEnded({ turn_id: "tura-1", final_report: true });
+  expect(first.released?.content).toBe("pierwsza");
+  expect((await bench.native.promptRelease.turnEnded({ turn_id: "tura-1", final_report: true })).reason).toBe("turn_used");
+  const second = await bench.native.promptRelease.turnEnded({ turn_id: "tura-2", final_report: true });
+  expect(second.released?.content).toBe("druga");
+  expect(active()).toBe(true);
+  expect(bench.channel.of("operator").map((event) => event.id)).toEqual(["prompt-1", "prompt-2"]);
+});
+
 test("PromptQuery: pozycja dodana z upoważnieniem asystenta dociera zdarzeniem assistant z nagłówkiem koordynatora, nie jako wiadomość Operatora", async () => {
   const bench = open();
   const added = await bench.settle(bench.native.executor.submit("PromptQuery", { action: "add", content: "Sprawdź wynik testów przed raportem." }, { role: "assistant", actor: "SubcorAssist", definition: false }));
