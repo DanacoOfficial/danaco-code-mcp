@@ -97,6 +97,7 @@ pobrano 0 plików (0 B) do /srv/projekt/odbior; bez zmian od poprzedniego pobran
 - To samo wywołanie z `replace: true` nadpisuje pliki jedną transakcją z migawką `op-N`; poprzednią treść przywraca `Undo`. Pliki nowe są zapisywane bez migawki.
 - Pliki chronione w `target_dir` nie są zapisywane (`chronione pominięte K`).
 - Limit czasu pobrania to 1800 s (`DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S`); limit rozmiaru wyników podaje `VmAndroidInfo`.
+- Forma `local` (tak samo jak forma `cloud`): dozwolone są ścieżki w `/sdcard/`, `/storage/emulated/0/` i `/data/local/tmp/` (`DANACO_VM_LOCAL_ANDROID_DOWNLOAD_PREFIXES`), ścieżka względna liczy się od `/sdcard/`, wzorce rozwija `ls -d`; pliki trafiają do `target_dir` ze ścieżką urządzenia, np. `sdcard/Download/raport.txt`.
 
 ## Pułapki i typowe błędy
 

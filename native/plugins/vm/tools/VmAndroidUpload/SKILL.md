@@ -80,6 +80,7 @@ ERR invalid_argument: Katalog do wysłania nie istnieje albo nie jest katalogiem
 - Bez `replace` pliki w maszynie o tych samych nazwach są zastępowane, pozostałe zostają. `replace: true` zastępuje całą zawartość katalogu pracy: pliki wytworzone w maszynie, których nie ma w `source_dir`, przestają istnieć.
 - Wykaz wysłanych plików (`ścieżka<TAB>rozmiar`) leży w `$DANACO_SESSION/native/vm/uploads/work-N.txt`.
 - Limit wysyłki to 20000 plików w `source_dir` (`DANACO_TOOLS_VM_UPLOAD_MAX_FILES`) i 1800 s (`DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S`); limit rozmiaru podaje `VmAndroidInfo`.
+- Forma `local`: pliki trafiają do `/wymiana/wejscie` kontenera emulatora; limit 2048 MB (`DANACO_VM_LOCAL_ANDROID_TRANSFER_MAX_MB`).
 
 ## Pułapki i typowe błędy
 

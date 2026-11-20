@@ -83,6 +83,7 @@ ERR plan_used: Plan plan-1 został już wykonany. Wykonaj podgląd ponownie.
 - Pula `android` nie udostępnia wykazu plików: plan nie wymienia niepobranych plików i nie wykrywa zmian po podglądzie. Wyniki pobierz przed wykonaniem.
 - Pliki z `get_paths` trafiają do `target_dir` tak jak w `VmAndroidGet`: plik o innej treści wstrzymuje zapis alarmem `!!! ALARM`, a `replace: true` nadpisuje z migawką, którą cofa `Undo`.
 - Błąd pobrania wstrzymuje zatrzymanie: wynik kończy wiersz `maszyna NIE została zatrzymana`.
+- Forma `local`: zatrzymanie usuwa kontener emulatora i katalog gniazda w katalogu stanu stosu android (warstwy sesji, przesłane i pobierane pliki); obraz i wzorzec AVD zostają na hoście Code CLI dla kolejnych startów.
 
 ## Pułapki i typowe błędy
 

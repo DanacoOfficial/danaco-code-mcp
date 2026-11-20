@@ -82,6 +82,7 @@ ERR invalid_argument: Pole ttl_min może wynosić najwyżej 240 (limit Operatora
 - Sesja startuje z czystego wzorca; po zatrzymaniu maszyna i jej dane znikają.
 - `ttl_min` ustawia na zegarze Code CLI zatrzymanie po bezczynności: każda operacja poza `VmAndroidInfo` i `VmAndroidStatus` przesuwa termin, a wynik zatrzymania (z pobraniem `get_on_stop`) przychodzi osobnym zdarzeniem.
 - Jedna sesja Code CLI może mieć najwyżej 4 sesje maszyn naraz (`DANACO_TOOLS_VM_MAX_SESSIONS`).
+- Forma `local`: pierwszy start na hoście buduje obraz i wzorzec AVD (raz, kilkanaście minut).
 
 ## Pułapki i typowe błędy
 

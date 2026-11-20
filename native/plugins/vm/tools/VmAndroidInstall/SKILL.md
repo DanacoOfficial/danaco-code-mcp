@@ -88,6 +88,7 @@ ERR invalid_argument: Instalacja zakończona, ale odpowiedź nie podaje nazwy pa
 - Instalacja zmienia wyłącznie urządzenie: nie ma podglądu ani cofania, `Undo` jej nie obejmuje. Według skilla maszyny instalacja zastępuje wcześniejszą wersję pakietu, a plik AAB jest instalowany z podpisem testowym.
 - Limit czasu instalacji to 900 s (`DANACO_TOOLS_VM_INSTALL_TIMEOUT_S`), uruchomienia 300 s.
 - Po nieudanym starcie z `run` wynik jest błędem i zawiera blok `--- dziennik pakietu ---` z ostatnimi 30 wierszami poziomu błędów; aplikacja pozostaje zainstalowana.
+- Forma `local`: APK instaluje `adb install -r -t -g`, a nazwę pakietu podaje `apkanalyzer`; AAB przetwarza bundletool w kontenerze emulatora (klucz debug sesji, APK dla specyfikacji urządzenia: ABI, język, gęstość i API, potem `adb install-multiple`).
 
 ## Pułapki i typowe błędy
 

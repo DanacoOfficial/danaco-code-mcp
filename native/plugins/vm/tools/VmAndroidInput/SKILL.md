@@ -107,6 +107,7 @@ ERR invalid_argument: Akcja tap: x=2000 poza ekranem 1080x240.
 - Współrzędne są porównywane z wymiarami ostatniego zrzutu ekranu tej sesji maszyny; przed pierwszym zrzutem granica nie jest sprawdzana.
 - Akcji wykonanych w maszynie nie da się cofnąć; `Undo` ich nie obejmuje. Zrzut po serii trafia zawsze do katalogu sesji.
 - Po błędzie klienta wynik podaje liczbę akcji wykonanych przed błędem i numer akcji, która zawiodła; zrzut nie jest wykonywany.
+- Forma `local`: `type` przyjmuje tylko ASCII (do 500 znaków), a `key` nazwy `enter`, `wstecz`, `home`, `tab`, `del`, `menu`, `power`, `gora`, `dol`, `lewo`, `prawo`, `KEYCODE_…` albo kod liczbowy.
 
 ## Pułapki i typowe błędy
 
