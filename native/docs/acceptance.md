@@ -160,12 +160,12 @@ Grupy przyczyn:
 
 | Źródło | Pozycje | Zamknięte | Otwarte |
 |---|---|---|---|
-| `native/docs/open-issues.md` (zgłoszenia agentów budowy) | 263 | 204 | 59 |
+| zgłoszenia agentów budowy (`native/docs/open-issues.md` w rewizji `5a703b5`) | 263 | 204 | 59 |
 | `native/docs/review.md`, ustalenia R1–R16 | 16 | 16 | 0 |
-| `native/docs/review.md`, ustalenia O1–O15 | 15 | 10 | 5 (O10, O11, O13, O14, O15) |
-| rundy 1–3 weryfikacji niezależnej (`review.md`, sekcje 7–9) | tabele ustaleń trzech rund | wszystkie poza dwoma | runda 3: ustalenie 6 (częściowo), ustalenie 26 |
+| `native/docs/review.md`, ustalenia O1–O15 | 15 | 11 | 4 (O10, O11, O13, O14) |
+| rundy 1–3 weryfikacji niezależnej (`review.md`, sekcje 7–9) | tabele ustaleń trzech rund | wszystkie poza jednym | runda 3: ustalenie 6 (częściowo) |
 
-Pozycje otwarte w `open-issues.md` powtarzają te same sprawy w kilku sekcjach; sekcja 7 podaje je bez powtórzeń.
+Pozycje otwarte zgłoszeń agentów budowy powtarzały te same sprawy w kilku sekcjach; sekcja 7 podaje je bez powtórzeń. Plik `native/docs/open-issues.md` wymienia wyłącznie decyzje Operatora nadal otwarte, z numerami kart; pełny wykaz zgłoszeń z polem stanu daje `git show 5a703b5:native/docs/open-issues.md`.
 
 ## 7. Sprawy otwarte według przyczyny
 
@@ -195,7 +195,7 @@ Pozycje otwarte w `open-issues.md` powtarzają te same sprawy w kilku sekcjach; 
 
 ### 7.3. Decyzja Operatora
 
-Wykaz w sekcji 8.
+Wykaz z numerami kart: `native/docs/open-issues.md`; decyzje z odbioru narzędzi: sekcja 8.
 
 ### 7.4. Inna
 
@@ -212,8 +212,11 @@ Wykaz w sekcji 8.
 | I9 | `Read`: plik z selektorem wczytywany w całości (do `READ_SELECT_MAX_BYTES`), obraz ponad limit bez skalowania; `SearchFile` z `patterns` stosuje limit na każdy wzorzec osobno | odczyt strumieniowy wymaga przebudowy `LoadedFile`; brak gwarantowanego programu skalującego |
 | I10 | `vm`: kształty odpowiedzi klienta `danaco-vm`, odczyt danych pakietu APK, plan `Stop` puli Android bez wykazu plików, odświeżanie kopii zdalnej przez `rsync` | wymaga uruchomionych maszyn (gniazda wspólne dla sesji serwera) i rzeczywistego połączenia zdalnego; testy używają zamiennika klienta |
 | I11 | Narzędzia poniżej progu 2× z sekcji 5.2 | czas wyznaczają procesy zewnętrzne, zamiennik klienta maszyn albo kroki bezpieczeństwa z wymagania 5 |
+| I12 | `media`: język nagrania rozpoznawany z tekstu, transkrypcja częściowa bez pracy przyrostowej modelu, dekodowanie nagrania w całości do pamięci, rasteryzacja PDF w wątku głównym, synteza wyłącznie po polsku | właściwości bibliotek; opis w `native/media/README.md`, sekcja 13 |
 
 ## 8. Decyzje Operatora
+
+Karta decyzji nr N ma numer NT-(N+3) w pliku `/danaco-nexus/danaco-cache/accounts/danaco-official/sessions/danaco-nexus-server/2026-11-19-936f9451/work/decyzje-operatora.md`; decyzje nadal otwarte wymienia `native/docs/open-issues.md`.
 
 | Nr | Decyzja | Stan w kodzie |
 |---|---|---|
@@ -228,11 +231,12 @@ Wykaz w sekcji 8.
 | 9 | Odstępstwa od MCP w narzędziach zapisu: `NotebookEdit replace` nie czyści wyjść, `whitespace` domyślnie `normalize`, `validate` domyślnie `reject`, `view` domyślnie `outline` | opisane w `native/files/write/PROGRAM.md` |
 | 10 | `git rm --cached` w `Bash` | dozwolone bez alarmu |
 | 11 | `Edit`, `Write`, `NotebookEdit`: diagnostyka serwera języka po zapisie w wyniku zapisu (ok. 1,9 s dla pliku `.ts`, z samoczynnym wycofaniem) albo osobnym zdarzeniem po wyniku | diagnostyka w wyniku zapisu |
-| 12 | Rozmiar definicji narzędzi względem MCP: ładowanie definicji na żądanie w Code CLI albo ograniczenie parametrów (runda 3, ustalenie 26) | definicje pełne; opisy pól pozycji list wsadowych nie są powtarzane |
-| 13 | Przepisanie historii gałęzi dla 43 rewizji scalających bez wiersza `Signed-off-by` (O15) | historii nie przepisywano |
+| 12 | Rozmiar definicji narzędzi względem MCP: ładowanie definicji na żądanie w Code CLI albo ograniczenie parametrów (runda 3, ustalenie 26) | rozstrzygnięta (karta NT-15): Code CLI ładuje definicje na żądanie; na starcie model dostaje wykaz opisów krótkich (45 746 znaków wobec 368 551 znaków pełnych definicji), schemat i skill doręcza zdarzenie `definition` przy pierwszym wywołaniu, a po kompakcji kontekstu doręczenie jest ponawiane; parametrów nie ograniczano |
+| 13 | Przepisanie historii dla rewizji scalających bez wiersza `Signed-off-by` (O15) | rozstrzygnięta (karta NT-16): w gałęzi głównej (`5a703b5`) 100 rewizji scalających, 0 bez `Co-Authored-By`, 18 bez `Signed-off-by` (1 z 6.11.2026 i 17 z 8.11.2026: scalenia serwera MCP sprzed narzędzi natywnych, opublikowane w `origin/main`); historia gałęzi narzędzi natywnych została uzupełniona, opublikowanej historii nie przepisywano |
 | 14 | `GitCommit`: blokada rewizji przy znalezisku sekretu bez możliwości potwierdzenia | domyślnie potwierdzenie przez `intended`; blokadę włącza `DANACO_TOOLS_GIT_REVIEW_STRICT=1` |
 | 15 | Próg długości maskowanej wartości w wyniku (runda 2, ustalenie 15) | ustawienie Operatora |
-| 16 | Scalenie gałęzi dodatkowych, których gałąź `danacotools-integration` nie zawiera: `danacotools-extra-agent-debug`, `danacotools-extra-media`, `danacotools-extra-session-files`, `danacotools-extra-session-restore`, `danacotools-subassist` | gałęzie i ich worktree pozostawione bez zmian |
+
+Decyzja nr 16 (scalenie gałęzi dodatkowych) jest zamknięta (karta NT-19): programy tych gałęzi są w gałęzi głównej (sekcja 10), a gałęzie `danacotools-extra-*` i `danacotools-subassist` oraz ich worktree usunięto.
 
 ## 9. Połączenia do wykonania w etapie wbudowania
 
@@ -258,7 +262,7 @@ Wykaz w sekcji 8.
 | Adapter `ToolResult.text` na widok i `emit(notatka)` na `emit(view)` | `native/core/contract.ts` |
 | Program agenta w tle: flagi wiersza poleceń, zmienne `DANACO_WRITE_SCOPE`, `DANACO_SUBAGENT_NUMBER`, wspólny `DANACO_SESSION`, wejście strumieniowe | `native/agents` |
 | Środek wykonawczy dla poleceń terminala: sandbox albo inne konto systemowe, limit czasu, przejmowanie procesów osieroconych | `native/terminal`, `native/core/process.ts` |
-| Ładowanie definicji narzędzi (po decyzji Operatora nr 12) | `native/core/registry.ts` |
+| Ładowanie definicji narzędzi na żądanie: wykaz `executor.catalog()` na starcie sesji i `executor.compacted()` po kompakcji kontekstu (wykonane w Code CLI, karta NT-15) | `native/core/executor.ts`, `native/core/catalog.ts` |
 
 ### 9.2. Klient okienkowy
 
@@ -277,7 +281,7 @@ Wykaz w sekcji 8.
 
 ## 10. Scalenie programów zbudowanych poza przebiegiem poprawek
 
-Gałęzie `danacotools-extra-session-files`, `danacotools-extra-session-restore`, `danacotools-extra-agent-debug`, `danacotools-extra-media` i `danacotools-subassist` są scalone w `danacotools-integration` (rewizje scalające `6216f24`, `6d8523a`, `4c805c4`, `a086af2`, `49d027c`).
+Programy z gałęzi `danacotools-extra-session-files`, `danacotools-extra-session-restore`, `danacotools-extra-agent-debug`, `danacotools-extra-media` i `danacotools-subassist` są w gałęzi głównej (rewizje scalające `8816b08`: `SessionAttach` i `SessionWorkspace`; `2647908`: `SessionCheckpoint` i `SessionRewind`; `e960bed`: `AgentDebug`; `6c8ee40`: program `media`; `1b00ef2`: program `sub-assist`). Wcześniejsze skróty tych scaleń (`6216f24`, `6d8523a`, `4c805c4`, `a086af2`, `49d027c`) pochodzą sprzed przepisania historii i nie są przodkami gałęzi głównej.
 
 | Zakres | Wynik | Sprawdzenie |
 |---|---|---|
@@ -290,14 +294,14 @@ Gałęzie `danacotools-extra-session-files`, `danacotools-extra-session-restore`
 | `SessionCheckpoint`, `SessionRewind` | korzenie do zapisu z interfejsu `workspace`, opcja `turnSignal`, magazyn punktów i rejestr prób na liście ścieżek chronionych | `native/tests/extra.test.ts` |
 | `AgentDebug` | narzędzie programu `agents`; usługa modelu z `options.services` | `native/tests/extra.test.ts` |
 
-Sprawy tych programów ze stanem po scaleniu: `native/docs/open-issues.md`, sekcja „merge-extra”. Tabele sekcji 5–8 opisują stan sprzed scalenia i nie obejmują narzędzi dołączonych (pomiar względem serwera MCP dotyczy 98 narzędzi mających odpowiednik MCP).
+Sprawy tych programów ze stanem po scaleniu: sekcja „merge-extra” wersji `native/docs/open-issues.md` z rewizji `5a703b5`; otwarte połączenia z Code CLI i klientem okienkowym podaje sekcja 9. Tabele sekcji 5–8 opisują stan sprzed scalenia i nie obejmują narzędzi dołączonych (pomiar względem serwera MCP dotyczy 98 narzędzi mających odpowiednik MCP).
 
 ## 11. Porządki przebiegu końcowego
 
 | Czynność | Wynik |
 |---|---|
-| Worktree gałęzi scalonych | usunięto `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/promptquery` (gałąź `danacotools-promptquery` scalona, drzewo bez zmian); pozostałe worktree należą do gałęzi niescalonych (decyzja nr 16) |
-| Worktree gałęzi programów dodatkowych | po scaleniu usunięto `subassist`, `extra-media`, `extra-session-files`, `extra-session-restore`, `extra-agent-debug` z `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees` (drzewa bez zmian); gałęzie `danacotools-subassist` i `danacotools-extra-*` pozostają |
+| Worktree gałęzi scalonych | usunięto `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/promptquery` (gałąź `danacotools-promptquery` scalona, drzewo bez zmian); worktree pozostałych gałęzi usunięto po ich scaleniu (karta NT-19) |
+| Worktree gałęzi programów dodatkowych | po scaleniu usunięto `subassist`, `extra-media`, `extra-session-files`, `extra-session-restore`, `extra-agent-debug` z `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees` (drzewa bez zmian); gałęzie `danacotools-subassist` i `danacotools-extra-*` usunięto po scaleniu (karta NT-19) |
 | Katalogi `danaco-native-*` w `$TMPDIR` | usunięto 134 katalogi starsze niż początek przebiegu, nieużywane przez żaden działający proces konta |
 
 ## 12. Katalog narzędzi z ładowaniem na żądanie (standard, mechanizm, kontrola)
@@ -316,7 +320,7 @@ Stan po zbudowaniu standardu `native/plugins`, mechanizmu w rdzeniu i kontroli `
 | Złożoność cyklomatyczna | najwyższa w plikach mechanizmu: `ToolCatalog.load` 14, `Executor.submit` 13, `structureProblems` 13 (próg 15) |
 | Pomiar | wykaz startowy 21 015 znaków wobec 348 705 znaków pełnych definicji (nazwa, opis, schemat) i 5575 znaków skilli: 5,93% |
 
-Do wykonania w następnych krokach: uzupełnienie pola `short`, pola `related` i skilla 129 narzędzi (kontrola `bun core/scripts/check.ts plugins --strict`); wpięcie w Code CLI wykazu `executor.catalog()` w miejsce pełnych definicji z `executor.tools()` oraz wywołanie `executor.compacted()` po kompakcji kontekstu.
+Oba kroki następne wykonano: treści 129 narzędzi uzupełnił przebieg z sekcji 13, a wykaz `executor.catalog()` w miejsce pełnych definicji i wywołanie `executor.compacted()` po kompakcji kontekstu wpiął Code CLI (karta NT-15).
 
 ## 13. Katalog narzędzi z ładowaniem na żądanie (komplet treści i przegląd)
 
@@ -339,7 +343,7 @@ Stan po uzupełnieniu opisów krótkich i skilli wszystkich narzędzi, przegląd
 | Poprawki kodu z uwag autorów skilli | 20 pozycji w 14 programach i rdzeniu, wykaz z testami w `docs/plugins-review.md`, sekcja 5 |
 | Uwagi pozostawione do decyzji albo naprawy | 16 pozycji, `docs/plugins-review.md`, sekcja 6 |
 
-Do wykonania w następnym etapie: wpięcie w Code CLI wykazu `executor.catalog()` w miejsce pełnych definicji z `executor.tools()` oraz wywołanie `executor.compacted()` po kompakcji kontekstu.
+Wykaz `executor.catalog()` w miejsce pełnych definicji z `executor.tools()` i wywołanie `executor.compacted()` po kompakcji kontekstu wpiął Code CLI (karta NT-15).
 
 ## 14. Przebieg końcowy po pełnym audycie skilli (20.11.2026)
 
@@ -347,16 +351,34 @@ Rewizja wyjściowa przebiegu: `79f6c94` (gałąź `danacotools-integration` po s
 
 | Pozycja | Wynik |
 |---|---|
-| Scalone gałęzie | `danacotools-defects-write`, `danacotools-defects-guard`, `danacotools-defects-session` i 7 gałęzi `danacotools-skills-*`; żadna nie ma rewizji spoza `danacotools-integration`; ich worktree usunięto, gałęzie pozostają |
+| Scalone gałęzie | `danacotools-defects-write`, `danacotools-defects-guard`, `danacotools-defects-session` i 7 gałęzi `danacotools-skills-*`; żadna nie ma rewizji spoza `danacotools-integration`; ich worktree i gałęzie usunięto |
 | Pluginy i narzędzia | 19 pluginów, 130 narzędzi w 16 programach |
 | Skille poprawione w audycie | 105 ze 130; w 29 przebieg końcowy opisał zachowanie po naprawie kodu |
 | Usterki kodu z audytu skilli | 23 zgłoszone, 23 naprawione, każda z testem odtwarzającym; otwarte 0 |
-| Opis krótki | od 240 do 457 znaków, średnio 344; 52 ponad cel 350 znaków, limit 500 |
+| Opis krótki | od 240 do 457 znaków, średnio 344; 52 ponad cel 350 znaków, limit 500 (stan przed rewizją `2c60c1e`; stan bieżący w sekcji 15) |
 | Rozmiar wykazu startowego | 47 806 znaków; pełne definicje 352 599 znaków, skille 1 147 984 znaki |
 | `bun core/scripts/plugins.ts --check` | `OK (plugins): 19 pluginów, rozjazd z kodem: 0, braki treści: 0` |
 | `bun core/scripts/check.ts all` | `OK (names, headers, licenses, plugins): 130 narzędzi w 16 programach` |
 | `tsc --noEmit -p tsconfig.json` | kod 0 |
 | `bun test` | 2476 testów zaliczonych, 0 niezaliczonych, 179 plików testów, 20 711 sprawdzeń, czas 139,47 s |
-| Pozostałości w `$TMPDIR` | testy `lsp` (`bun test lsp`, 81 testów) zostawiają puste katalogi serwerów języka: `pyright-<pid>-*`, `proc-macro-srv*-0` i dwa katalogi o nazwie 32 znaków szesnastkowych; pozostałe testy nie zostawiają plików. Usterka otwarta w `native/lsp` (serwery dostają `$TMPDIR` sesji bez katalogu własnego usuwanego po zamknięciu) |
+| Pozostałości w `$TMPDIR` | testy `lsp` (`bun test lsp`, 81 testów) zostawiają puste katalogi serwerów języka: `pyright-<pid>-*`, `proc-macro-srv*-0` i dwa katalogi o nazwie 32 znaków szesnastkowych; pozostałe testy nie zostawiają plików. Usterka zamknięta rewizją `a9ce05b`; `bun test verify` zostawiał też katalog `node-compile-cache` (sekcja 15) |
 
 Zmiana zachowania widoczna dla klienta okienkowego: sesja głosowa zakończona błędem ma stan `failed` (zdarzenie `state`), a nie `stopped`. Zmiana wymagająca potwierdzenia w maszynie Windows: `stdin` narzędzia `VmWindowsExec` trafia na standardowe wejście procesu potomnego PowerShell przez plik tymczasowy.
+
+## 15. Poprawki po przebiegu końcowym (20.11.2026)
+
+Rewizja wyjściowa: `5a703b5` (gałąź główna po scaleniu gałęzi `danacotools-fix-*`).
+
+| Pozycja | Wynik |
+|---|---|
+| Serwer języka bez katalogu `TMPDIR` sesji | `processLauncher` (`native/lsp/protocol.ts`) zakłada katalog roboczy serwera w `TMPDIR` sesji, a gdy ten nie istnieje albo nie przyjmuje zapisu, w katalogu tymczasowym systemu; bez obu serwer startuje z odziedziczonym `TMPDIR`. Sprzątanie z rewizji `a9ce05b` działa bez zmian. Wcześniej brak katalogu `TMPDIR` kończył uruchomienie serwera błędem `ENOENT` |
+| Opis krótki | od 240 do 350 znaków, średnio 329 (rewizja `2c60c1e`); wykaz startowy 45 746 znaków wobec 368 551 znaków pełnych definicji i 1 316 388 znaków skilli: 2,71% łącznie ze skillami, 12,41% samych definicji |
+| Kontrola pluginów | pole spoza standardu w `plugin.source.json` jest brakiem treści; z `native/plugins/vm/plugin.source.json` usunięto klucz `_danaco` dopisany przez hook zapisu, pozostałe 18 plików `plugin.source.json` nie ma pól spoza standardu |
+| `bun test verify` | nie zostawia `node-compile-cache`: katalog zakładał w `$TMPDIR` program `prettier` (`module.enableCompileCache()` Node) uruchamiany przez `CodeAnalyze` i `TestGate`; wykonawca testów `verify` przekazuje programom własny `TMPDIR` usuwany przy zamknięciu |
+| Testy przy długiej ścieżce `TMPDIR` | przyczyna: ścieżki bezwzględne katalogu sesji w wyniku przy stałym limicie znaków. `Fetch` we wsadzie wlicza dopisek ze ścieżką pliku pełnej treści do udziału adresu (najwyżej połowa udziału), `SessionPolicy rules` podaje ścieżki strażnicy w katalogu sesji zapisem `$DANACO_SESSION/…`, a testy `Fetch` liczą limit wsadu z długości katalogu sesji. W klonie pod ścieżką 199 znaków z `TMPDIR` o długości 240 znaków testy `web` i `session/tests/defects.test.ts` przechodzą (72 zaliczone, 0 niezaliczonych) |
+| Decyzje zamknięte | nr 12 (karta NT-15), nr 13 (NT-16), nr 16 (NT-19). Narzędzia Code CLI wstrzymujące turę (karta NT-01) rozstrzygnęła w Code CLI rewizja `98fa578`; usunięcie pozostałości (ścieżka synchroniczna `Agent`, ustawienia `DANACO_AGENT_SYNC_*`, wpis w `docs/tools/native-loop.md`) należy do repozytorium Code CLI |
+| `tsc --noEmit -p tsconfig.json` | kod 0 |
+| `bun core/scripts/check.ts all` | `OK (names, headers, licenses, plugins): 130 narzędzi w 16 programach` |
+| `bun core/scripts/plugins.ts --check` | `OK (plugins): 19 pluginów, rozjazd z kodem: 0, opisy krótkie ponad 350 znaków: 0, braki treści: 0` |
+| `bun test` | 2640 testów zaliczonych, 26 pominiętych, 0 niezaliczonych, 195 plików testów, 24 947 sprawdzeń, czas 148,99 s |
+| Pozostałości w `$TMPDIR` po `bun test` | jeden katalog sesji `danaco-native-*` z testów `native/vm/tests/pools.test.ts`; uruchamiane osobno `archive.test.ts`, `cloud-operations.test.ts` i `cloud-transport.test.ts` zostawiają katalogi `danaco-vm-packed-*`, a `local-studio.test.ts` katalog `danaco-studio-input-*`. Testy pozostałych programów nie zostawiają plików |

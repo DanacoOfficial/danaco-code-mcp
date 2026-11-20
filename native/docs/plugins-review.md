@@ -9,12 +9,12 @@ Dokument zapisuje wynik przeglądu katalogu `/danaco-nexus/danaco-projects/danac
 | Pluginy | 19 |
 | Narzędzia z kompletem (opis krótki, `schema.json`, `SKILL.md`, pole `related`) | 130 z 130 |
 | Pluginy z tabelą doboru narzędzia (`selection`) | 15: wszystkie o co najmniej dwóch narzędziach |
-| Opis krótki | od 240 do 457 znaków, średnio 344; limit 500 |
-| Wykaz startowy | 47 806 znaków |
-| Pełne definicje (nazwa, opis z kodu, schemat) | 352 599 znaków |
-| Skille | 1 147 984 znaki |
-| Wykaz startowy wobec pełnych definicji ze skillami | 3,19% |
-| Wykaz startowy wobec samych definicji przekazywanych modelowi | 13,56% |
+| Opis krótki | od 240 do 350 znaków, średnio 329; 63 opisy mają co najmniej 340 znaków, 3 dokładnie 350; cel 350 (stała `SHORT_TARGET`, przekroczenie jest błędem kontroli), limit twardy wykazu 500 (`SHORT_LIMIT`) |
+| Wykaz startowy | 45 746 znaków |
+| Pełne definicje (nazwa, opis z kodu, schemat) | 368 551 znaków |
+| Skille | 1 316 388 znaków |
+| Wykaz startowy wobec pełnych definicji ze skillami | 2,71% |
+| Wykaz startowy wobec samych definicji przekazywanych modelowi | 12,41% |
 | `bun core/scripts/check.ts all` | kod 0, kontrola pluginów w trybie ścisłym |
 
 Liczby pochodzą z `bun core/scripts/plugins.ts measure`.
@@ -38,7 +38,7 @@ Wykaz (`bun core/scripts/plugins.ts catalog`) został przeczytany w całości, p
 | 16 narzędzi kategorii programów powtarzało zdanie „Zwraca podkategorie albo programy z opisem w jednym wierszu.” (w dwóch wariantach). Zdanie nie rozróżniało narzędzi i zajmowało 897 znaków wykazu. | zdanie usunięte z 16 opisów; postać wyniku opisuje skill |
 | `GitCommit` twierdził, że narzędzie „nie przepisuje historii”, a kod ma parametr `amend` (poprawia ostatnią rewizję utworzoną w sesji, `native/git/commit.ts`). | opis krótki i sekcja „Do czego służy” skilla poprawione |
 | Żaden opis nie powtarza się w wykazie; test zbiorczy sprawdza unikalność opisów. | test w `native/tests/catalog.test.ts` |
-| 52 opisy przekraczają cel 350 znaków, 12 przekracza 400; żaden nie przekracza limitu 500. W przebiegu końcowym skrócono do celu opisy `VmCatalog`, `VmLinuxStart`, `VmWindowsStart`, `VmLinuxStop`, `VmWindowsStop`, `CodeAnalyze`, `EvidenceRecord`, `Lsp`, `MediaVoice`, `SubcorAssist` i `SubverAssist`, a opis `TestRun` poprawiono (porównanie z wcześniejszymi przebiegami sesji). | pozostałe: skrócenie usunęłoby wskazanie narzędzia pokrewnego |
+| Żaden opis nie przekracza celu 350 znaków. W przebiegu końcowym skrócono do celu opisy `VmCatalog`, `VmLinuxStart`, `VmWindowsStart`, `VmLinuxStop`, `VmWindowsStop`, `CodeAnalyze`, `EvidenceRecord`, `Lsp`, `MediaVoice`, `SubcorAssist` i `SubverAssist`, a opis `TestRun` poprawiono; 55 opisów dłuższych niż 350 znaków (najdłuższy 457) skróciła rewizja `2c60c1e` (wykaz startowy z 48 105 do 45 751 znaków), zachowując wskazanie narzędzia pokrewnego. | kontrola pluginów zgłasza opis dłuższy niż 350 znaków jako błąd części `limits` (`bun core/scripts/plugins.ts --check`, `bun core/scripts/check.ts all`) |
 
 ## 4. Przegląd skilli względem kodu
 
