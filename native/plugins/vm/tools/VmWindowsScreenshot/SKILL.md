@@ -51,7 +51,7 @@ Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESS
 
 ### Forma lokalna (`local`)
 
-- Zrzut: klient VNC Code CLI (RFB 3.3, 3.7, 3.8) łączy się z portem VNC kontenera dockur (5900) opublikowanym na `127.0.0.1` (`DANACO_VM_LOCAL_BIND_ADDRESS`), z hasłem VNC sesji (plik `vnc.secret` katalogu dysku sesji, 8 znaków, `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS`), limit 60 s (`DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S`); obraz to PNG 8-bitowy RGBA, bok ekranu do 8192 px (`DANACO_VM_LOCAL_VNC_SCREEN_SIDE_MAX`).
+- Zrzut: klient VNC Code CLI (RFB 3.3, 3.7, 3.8) łączy się z portem VNC kontenera dockur (5900) opublikowanym na `127.0.0.1` (`DANACO_VM_LOCAL_BIND_ADDRESS`), z hasłem VNC sesji, gdy jest włączone (plik `vnc.secret` katalogu dysku sesji, `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS`, domyślnie 0 — bez hasła), limit 60 s (`DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S`); obraz to PNG 8-bitowy RGBA, bok ekranu do 8192 px (`DANACO_VM_LOCAL_VNC_SCREEN_SIDE_MAX`).
 - Błąd połączenia daje `zrzut ekranu nie powiódł się: <powód>` (na przykład `brak połączenia z 127.0.0.1:<port> (ECONNREFUSED)`) i kod 1. Limit operacji 120 s.
 - Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 4096 MB pamięci, 64 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
 

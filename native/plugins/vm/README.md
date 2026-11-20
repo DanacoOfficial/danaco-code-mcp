@@ -205,7 +205,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_ANDROID_DEVICE_CURL_SHA256` | 049f982cb7db34e745cc0be0bdce2246b51fbf7ef17fc95ce37980f711ca91bb | suma SHA-256 archiwum curl; niezgodność przerywa budowę obrazu | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DEVICE_CURL_URL` | https://github.com/stunnel/static-curl/releases/download/8.23.0/curl-linux-x86_64-musl-8.23.0.tar.xz | archiwum statycznego curl 8.23.0 (musl, x86_64) wbudowanego w obraz dla urządzenia | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DEVICE_DOH_URL` | https://1.1.1.1/dns-query | serwer DNS over HTTPS wrappera `curl` w urządzeniu | `vm/README.md` |
-| `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` | (pusta) | katalog hosta z podkatalogiem `bin` narzędzi dodatkowych, wgrywanych do urządzenia po curl z obrazu (ta sama nazwa zastępuje program z obrazu); pusta wartość albo brak podkatalogu pomija narzędzia dodatkowe | `vm/README.md` |
+| `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` | (pusta) | katalog hosta z podkatalogiem `bin` narzędzi dodatkowych, wgrywanych do urządzenia osobnym `adb push` po curl z obrazu (ta sama nazwa zastępuje program z obrazu); obraz bez `/opt/urzadzenie/bin` nie blokuje narzędzi hosta, a brak curl daje uwagę w wyniku startu; pusta wartość albo brak podkatalogu pomija narzędzia dodatkowe | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DISK_GB` | 24 | wolny dysk wymagany na obraz, wzorzec i sesje | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_BASE` | /sdcard/ | katalog, od którego liczą się względne ścieżki pobrania | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_MATCHES` | 200 | najwyższa liczba trafień wzorca jednej ścieżki | `vm/README.md` |
@@ -488,7 +488,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_WINDOWS_USER` | danaco | konto Windows (pole `USERNAME` pliku konta i konto SSH) | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_ARGUMENTS` | -object secret,id=danaco-vnc,file={file} | zmienna `ARGUMENTS` dockur przy haśle VNC; `{file}` to plik hasła w kontenerze | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_DISPLAY` | vnc=:0,websocket=unix:/run/shm/vnc-ws.sock,password-secret=danaco-vnc | zmienna `DISPLAY` dockur przy haśle VNC (gniazdo WebSocket podglądu `qemux/qemu` 7.48) | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS` | 8 | długość losowego hasła VNC sesji (uwierzytelnienie VNC typu 2 używa najwyżej 8 znaków); 0 wyłącza hasło | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS` | 0 | długość losowego hasła VNC sesji (uwierzytelnienie VNC typu 2 używa najwyżej 8 znaków); 0 wyłącza hasło; domyślnie 0 do próby na żywo z kontenerem dockur, po udanej próbie 8 | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_PORT` | 5900 | port ekranu VNC kontenera | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_SECRET_FILE` | vnc.secret | plik hasła VNC (0600) w katalogu dysku sesji, w kontenerze pod `STORAGE_MOUNT` | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S` | 60 | limit czasu połączenia VNC | `vm/README.md` |

@@ -154,7 +154,8 @@ test("pierwszy start buduje obraz z wejścia, wzorzec AVD i sesję z czystego wz
   expect(run).toContain(fake.tools + ":/urzadzenie:ro");
   expect(run).not.toContain("-p");
   expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "shell", "mkdir -p /data/local/tmp/bin"]);
-  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/opt/urzadzenie/bin/curl", "/opt/urzadzenie/bin/curl-statyczny", "/urzadzenie/bin/curl", "/data/local/tmp/bin/"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/opt/urzadzenie/bin/curl", "/opt/urzadzenie/bin/curl-statyczny", "/data/local/tmp/bin/"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/urzadzenie/bin/curl", "/data/local/tmp/bin/"]);
   expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), "/sdk/platform-tools/adb", "-P", "5037", "-s", "emulator-5554", "root"]);
 
   const again = await vm.call("VmAndroidStart", { form: "local" });
@@ -170,6 +171,20 @@ test("bez katalogu narzędzi hosta urządzenie dostaje curl z wrapperem DNS over
   const calls = dockerCalls(fake);
   expect((calls.find((args) => args[0] === "run" && args.includes(container(fake))) ?? []).some((item) => item.endsWith(":/urzadzenie:ro"))).toBe(false);
   expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/opt/urzadzenie/bin/curl", "/opt/urzadzenie/bin/curl-statyczny", "/data/local/tmp/bin/"]);
+  expect(calls.filter((args) => args.includes("push"))).toHaveLength(1);
+});
+
+test("obraz bez katalogu narzędzi urządzenia: programy hosta trafiają do urządzenia, a brak curl w obrazie daje uwagę w wyniku startu", async () => {
+  const fake = fakeDocker();
+  const vm = androidHarness(fake, { DANACO_TEST_DOCKER_MODE: "no-device-tools" });
+  await vm.call("VmAndroidInfo");
+  const start = await vm.call("VmAndroidStart", { form: "local" });
+  expect(start.isError).toBe(false);
+  expect(start.text).toContain("curl z wrapperem DNS over HTTPS niedostępny: obraz " + IMAGE + " nie ma /opt/urzadzenie/bin (adb: error: cannot stat '/opt/urzadzenie/bin/curl': No such file or directory)");
+  const calls = dockerCalls(fake);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/urzadzenie/bin/curl", "/data/local/tmp/bin/"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "shell", "chmod 755 /data/local/tmp/bin/*"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "shell", "ls /data/local/tmp/bin"]);
 });
 
 test("polecenia urządzenia: wyjście, kod wyjścia i limit czasu z zabiciem grupy procesów w kontenerze", async () => {
@@ -295,6 +310,19 @@ test("gniazdo gotowej sesji z martwym kontenerem jest zwalniane z komunikatem w 
   const stopped = await vm.call("VmAndroidStop", { form: "local", vm_session: "druga", plan_id: /plan-\d+/.exec(plan.text)?.[0] ?? "" });
   expect(stopped.text).toStartWith("zatrzymano android/druga");
   expect(readdirSync(join(fake.stateDir, "lost"))).toEqual([]);
+  expect(dockerState(fake).containers[container(fake)]?.running).toBe(true);
+});
+
+test("niedostępny demon przy sprawdzaniu kontenera nie zwalnia gniazda działającej sesji", async () => {
+  const fake = fakeDocker();
+  const vm = await started(fake, { DANACO_VM_LOCAL_ANDROID_SLOTS: "1" });
+  writeFileSync(fake.state + ".mode", "daemon-down");
+  const status = await vm.call("VmAndroidStatus", { form: "local" });
+  expect(status.text).toContain("stan kontenera " + container(fake) + " nieznany: Cannot connect to the Docker daemon");
+  expect(existsSync(join(fake.stateDir, "lost"))).toBe(false);
+  expect(JSON.parse(readFileSync(join(fake.stateDir, "slots", "1", "session.json"), "utf8"))).toMatchObject({ zadanie: "abcd1234", gotowa: true });
+  writeFileSync(fake.state + ".mode", "");
+  expect((await vm.call("VmAndroidStatus", { form: "local" })).text).toContain("sesja abcd1234: gotowa, gniazdo 1");
   expect(dockerState(fake).containers[container(fake)]?.running).toBe(true);
 });
 

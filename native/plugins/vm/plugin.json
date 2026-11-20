@@ -1292,7 +1292,7 @@
     {
       "name": "DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR",
       "default": "(pusta)",
-      "description": "katalog hosta z podkatalogiem `bin` narzędzi dodatkowych, wgrywanych do urządzenia po curl z obrazu (ta sama nazwa zastępuje program z obrazu); pusta wartość albo brak podkatalogu pomija narzędzia dodatkowe",
+      "description": "katalog hosta z podkatalogiem `bin` narzędzi dodatkowych, wgrywanych do urządzenia osobnym `adb push` po curl z obrazu (ta sama nazwa zastępuje program z obrazu); obraz bez `/opt/urzadzenie/bin` nie blokuje narzędzi hosta, a brak curl daje uwagę w wyniku startu; pusta wartość albo brak podkatalogu pomija narzędzia dodatkowe",
       "source": "vm/README.md"
     },
     {
@@ -2989,8 +2989,8 @@
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS",
-      "default": "8",
-      "description": "długość losowego hasła VNC sesji (uwierzytelnienie VNC typu 2 używa najwyżej 8 znaków); 0 wyłącza hasło",
+      "default": "0",
+      "description": "długość losowego hasła VNC sesji (uwierzytelnienie VNC typu 2 używa najwyżej 8 znaków); 0 wyłącza hasło; domyślnie 0 do próby na żywo z kontenerem dockur, po udanej próbie 8",
       "source": "vm/README.md"
     },
     {

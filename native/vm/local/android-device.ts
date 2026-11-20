@@ -26,6 +26,8 @@ const AVD_NAME = "danaco";
 /** Programy urządzenia w obrazie stosu: wrapper `curl` (DNS over HTTPS) i statyczny curl, który wrapper uruchamia. */
 const DEVICE_CURL = "curl";
 const DEVICE_CURL_BINARY = "curl-statyczny";
+/** Komunikat docker i podman o braku kontenera w `inspect`. */
+const MISSING_CONTAINER = /no such (object|container)/i;
 
 /** Jedno wykonanie operacji stosu: kontekst formy lokalnej, ustawienia i termin całej operacji na zegarze monotonicznym. */
 interface AndroidRun {
@@ -108,10 +110,18 @@ async function isRunning(run: AndroidRun, name: string): Promise<boolean> {
   return (await stoppedReason(run, name)) === "";
 }
 
-/** Powód, dla którego kontener nie działa (zatrzymany albo usunięty); pusty, gdy kontener działa. */
+/**
+ * Powód, dla którego kontener nie działa (zatrzymany albo usunięty); pusty, gdy kontener działa. Usunięcie potwierdza
+ * wyłącznie komunikat środowiska kontenerów o braku obiektu: niedostępny demon, brak uprawnień do gniazda albo
+ * przekroczony limit kroku kończą się błędem, bo zwolnienie gniazda po takiej odpowiedzi usunęłoby działający emulator.
+ */
 async function stoppedReason(run: AndroidRun, name: string): Promise<string> {
   const outcome = await containerRun(run, ["inspect", "-f", "{{.State.Running}}", name], run.settings.STEP_TIMEOUT_S);
-  if (outcome.exitCode !== 0) return "kontener usunięty";
+  if (outcome.timedOut) throw new AndroidError("stan kontenera " + name + " nieznany: przekroczony limit kroku (" + String(run.settings.STEP_TIMEOUT_S) + " s)");
+  if (outcome.exitCode !== 0) {
+    if (MISSING_CONTAINER.test(outcome.stderr)) return "kontener usunięty";
+    throw new AndroidError("stan kontenera " + name + " nieznany: " + errorText(run, outcome.stderr + "\n" + outcome.stdout).trim());
+  }
   return outcome.stdout.trim() === "true" ? "" : "kontener zatrzymany";
 }
 
@@ -266,20 +276,24 @@ function hostTools(settings: AndroidSettings): string[] {
 
 /**
  * Narzędzia urządzenia: curl z wrapperem DNS over HTTPS z obrazu stosu, a po nim programy z podkatalogu `bin` katalogu
- * `DEVICE_TOOLS_DIR` hosta (ta sama nazwa zastępuje program z obrazu). Zwraca programy w katalogu urządzenia.
+ * `DEVICE_TOOLS_DIR` hosta (ta sama nazwa zastępuje program z obrazu). Pliki obrazu i hosta idą osobnymi `adb push`:
+ * obraz Operatora bez katalogu narzędzi nie odbiera urządzeniu programów hosta. Zwraca programy w katalogu urządzenia
+ * i uwagi do wyniku startu.
  */
-async function uploadDeviceTools(run: AndroidRun, name: string): Promise<string[]> {
+async function uploadDeviceTools(run: AndroidRun, name: string): Promise<{ tools: string[]; notes: string[] }> {
   const settings = run.settings;
-  const sources = [
-    ...[DEVICE_CURL, DEVICE_CURL_BINARY].map((tool) => settings.CONTAINER_DEVICE_TOOLS + "/bin/" + tool),
-    ...hostTools(settings).map((tool) => settings.MOUNT_DEVICE_TOOLS + "/bin/" + tool),
-  ];
+  const target = settings.DEVICE_BIN_DIR + "/";
+  const notes: string[] = [];
   await onDevice(run, name, "mkdir -p " + settings.DEVICE_BIN_DIR);
-  const pushed = await adb(run, name, ["push", ...sources, settings.DEVICE_BIN_DIR + "/"]);
-  if (pushed.code !== 0) return [];
+  const image = await adb(run, name, ["push", ...[DEVICE_CURL, DEVICE_CURL_BINARY].map((tool) => settings.CONTAINER_DEVICE_TOOLS + "/bin/" + tool), target]);
+  if (image.code !== 0) notes.push("curl z wrapperem DNS over HTTPS niedostępny: obraz " + settings.IMAGE + " nie ma " + settings.CONTAINER_DEVICE_TOOLS + "/bin (" + errorText(run, image.text).trim() + ")");
+  const host = hostTools(settings);
+  const hosted = host.length === 0 ? null : await adb(run, name, ["push", ...host.map((tool) => settings.MOUNT_DEVICE_TOOLS + "/bin/" + tool), target]);
+  if (hosted !== null && hosted.code !== 0) notes.push("narzędzia hosta z " + settings.DEVICE_TOOLS_DIR + "/bin niewgrane: " + errorText(run, hosted.text).trim());
+  if (image.code !== 0 && hosted?.code !== 0) return { tools: [], notes };
   await onDevice(run, name, "chmod 755 " + settings.DEVICE_BIN_DIR + "/*");
   const listed = await onDevice(run, name, "ls " + settings.DEVICE_BIN_DIR);
-  return listed.text.split("\n").map((line) => line.trim()).filter((line) => line !== "").sort();
+  return { tools: listed.text.split("\n").map((line) => line.trim()).filter((line) => line !== "").sort(), notes };
 }
 
 /** Czeka na koniec pracy kontenera po wyłączeniu systemu. */
