@@ -6,7 +6,7 @@ Dokument jest standardem katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp
 
 | Etap | Co trafia do kontekstu agenta | Źródło |
 |---|---|---|
-| Start sesji | Pełny wykaz narzędzi: nazwa i opis krótki do 500 znaków, pogrupowane według pluginu. Bez parametrów. | pole `short` pliku `tool.json` |
+| Start sesji | Pełny wykaz narzędzi: nazwa i opis krótki do 350 znaków (limit twardy 500), pogrupowane według pluginu. Bez parametrów. | pole `short` pliku `tool.json` |
 | Pierwsze wywołanie narzędzia w sesji | Jedno zdarzenie `definition`: pełny schemat wejścia i część zasadnicza skilla. Wywołanie z poprawnymi argumentami wykonuje się od razu, bez dodatkowej rundy. | `schema.json`, `SKILL.md` |
 | Wywołanie z błędnymi argumentami | Odrzucenie `ERR invalid_argument` oraz zdarzenie `definition` ze schematem i wykazem błędów. | `schema.json` |
 | Prośba `{"definition": true}` | Zdarzenie `definition` bez wykonania narzędzia. | `schema.json`, `SKILL.md` |
@@ -131,7 +131,7 @@ Plik nie może zawierać innych pól. Narzędzie Edit środowiska dopisuje do pl
 
 Wymagania pola `short`:
 
-1. Jedno–trzy zdania w jednym wierszu, zakończone kropką; od 40 do 500 znaków.
+1. Jedno–trzy zdania w jednym wierszu, zakończone kropką; od 40 do 350 znaków (cel Operatora, stała `SHORT_TARGET`); limit twardy wykazu startowego to 500 znaków.
 2. Pierwsze zdanie mówi, co narzędzie robi i co zwraca; drugie albo trzecie mówi, kiedy go użyć (albo kiedy sięgnąć po inne narzędzie).
 3. Bez nazw parametrów, bez wartości domyślnych, bez opisu poleceń: to zadanie schematu i skilla.
 4. Bez słów zakazanych (sekcja 6).
@@ -238,7 +238,7 @@ W polu `short`, w `plugin.source.json` i w całym `SKILL.md` nie występują sł
 ```bash
 cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun core/scripts/plugins.ts                    # generate: tworzy brakujące szkielety, odświeża pliki generowane
-bun core/scripts/plugins.ts --check            # kontrola bez zapisu; kod 1 przy rozjeździe z kodem
+bun core/scripts/plugins.ts --check            # kontrola bez zapisu; kod 1 przy rozjeździe z kodem i opisie krótkim ponad 350 znaków
 bun core/scripts/plugins.ts --check --strict   # kod 1 także przy brakach treści (tak działa `check.ts`)
 bun core/scripts/plugins.ts measure            # rozmiar wykazu startowego wobec pełnych definicji
 bun core/scripts/plugins.ts catalog            # tekst wykazu startowego
@@ -260,7 +260,7 @@ Nowe narzędzie w rejestrze dostaje szkielet przy następnym uruchomieniu genera
 Kontrola pluginów jest częścią `plugins` skryptu kontroli rdzenia:
 
 ```bash
-bun core/scripts/check.ts all                # nazwy, nagłówki, licencje, pluginy; rozjazd z kodem i braki treści kończą kontrolę kodem 1
+bun core/scripts/check.ts all                # nazwy, nagłówki, licencje, pluginy; rozjazd z kodem, opis krótki ponad 350 znaków i braki treści kończą kontrolę kodem 1
 bun core/scripts/check.ts plugins            # sama kontrola pluginów, naruszenia wiersz po wierszu
 ```
 
@@ -275,6 +275,8 @@ Rozjazd z kodem i układem (zawsze kod 1; naprawia go generator):
 | katalog narzędzia albo pluginu spoza rejestru | `narzędzie spoza rejestru albo spoza tego pluginu`, `plugin bez narzędzi rejestru` |
 | parametr `definition` w schemacie narzędzia (zastrzeżony dla prośby o definicję) | `parametr definition jest zastrzeżony` |
 
+Długość opisu krótkiego (zawsze kod 1, także w `plugins.ts --check` bez `--strict`): pole `short` dłuższe niż 350 znaków po obcięciu białych znaków daje wiersz `plugins (długość): <plugin>/tools/<Narzędzie>/tool.json: opis krótki ma N znaków, cel 350, limit twardy 500`. Cel i limit to stałe `SHORT_TARGET` i `SHORT_LIMIT` w pliku `/danaco-nexus/danaco-projects/danaco-code-mcp/native/core/catalog.ts`.
+
 Kontrola pluginów w `check.ts` działa zawsze w trybie ścisłym; flaga `--strict` jest przyjmowana i niczego nie zmienia. Tryb bez naruszeń za braki treści ma wyłącznie `bun core/scripts/plugins.ts --check` (praca nad szkieletami).
 
 Braki treści (zawsze kod 1 w `check.ts`):
@@ -282,10 +284,10 @@ Braki treści (zawsze kod 1 w `check.ts`):
 | Plik | Kontrola |
 |---|---|
 | `plugin.source.json` | niepusty tytuł i opis, bez słów zakazanych; tabela `selection` w pluginie o co najmniej dwóch narzędziach, wiersze z niepustymi polami, nazwy narzędzi z rejestru; niepuste pozycje `rules` |
-| `tool.json` | `short` niepusty, 40–500 znaków, jeden wiersz, jedno–trzy zdania zakończone kropką, bez słów zakazanych i bez znacznika szkieletu; `related` niepuste i wskazujące inne narzędzia rejestru; brak pól spoza standardu |
+| `tool.json` | `short` niepusty, co najmniej 40 znaków (górną granicę sprawdza kontrola długości), jeden wiersz, jedno–trzy zdania zakończone kropką, bez słów zakazanych i bez znacznika szkieletu; `related` niepuste i wskazujące inne narzędzia rejestru; brak pól spoza standardu |
 | `SKILL.md` | brak znacznika `SZKIELET` i dopisku hooka zapisu; pola nagłówka według sekcji 4.1; komplet sekcji w kolejności, żadna pusta; wymagania treści sekcji z tabeli 4.2; część zasadnicza do 3000 znaków; bez słów zakazanych |
 
-Te same kontrole jako funkcje do testów: `checkPlugins(katalogNative, narzędzia)` zwraca `{ structure, content, plugins }`, `generatePlugins(katalogNative, narzędzia)` zwraca `{ written, plugins }`; obie w `native/core/plugins.ts`, wykaz narzędzi daje `discoverTools(katalogNative)`.
+Te same kontrole jako funkcje do testów: `checkPlugins(katalogNative, narzędzia)` zwraca `{ structure, limits, content, plugins }`, `generatePlugins(katalogNative, narzędzia)` zwraca `{ written, plugins }`; obie w `native/core/plugins.ts`, wykaz narzędzi daje `discoverTools(katalogNative)`.
 
 ## 9. Pomiar
 
