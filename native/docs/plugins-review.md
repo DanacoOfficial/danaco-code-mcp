@@ -134,12 +134,12 @@ Każda poprawka ma test; schematy zostały zregenerowane (`bun core/scripts/plug
 | Kody odmowy zgody: `permission` w narzędziach zapisu, `permission_denied` w `Delete` i `Undo`. | ujednolicenie zmienia kody widoczne dla Code CLI |
 | `PowerShell`: reguły edycji w miejscu nie obejmują programów zewnętrznych, pętla z samym napisem jest odrzucana jako czekająca, treść błędu ujawnia nazwę zmiennej wewnętrznej. | usterki strażnicy do naprawy w `native/terminal` i `native/core/waitrules.ts` |
 | `TaskUpdate` podaje w wyniku pole `assignee`, a parametr nosi nazwę `owner`. | zmiana nazwy parametru wymaga decyzji |
-| `SessionPolicy` nie ocenia trybu korzeni przestrzeni roboczej; `SessionWorkspace checkpoint` zawodzi dla korzenia z `write_scope`. | usterki do naprawy w `native/session` i `native/services.ts` |
-| Granice schematu wyższe od limitów Operatora w `Status`, `Report` i `ttl_min`. | limity ustawia Operator zmienną, schemat podaje granicę bezwzględną; opisy parametrów podają limit |
-| `SessionCost budget` ma w schemacie filtry wspólne, których nie stosuje; parametry wspólne bez działania w części poleceń `TestRun`, `TestGate`, `CodeAnalyze`, `Lsp`. | wynika z pól wspólnych narzędzia z poleceniami |
-| `AgentHandback expect` nie sprawdza istnienia agenta; `AgentSend` i `AgentStop` sumują wskazania `number`, `numbers`, `work_id`. | zachowanie opisane w skillach |
+| `SessionPolicy` nie ocenia trybu korzeni przestrzeni roboczej; `SessionWorkspace checkpoint` zawodzi dla korzenia z `write_scope`. | ZAMKNIĘTE: warstwa `przestrzeń robocza` w prognozie oraz w `paths` i `rules`; punkt kontrolny korzenia z zakresem zapisu; test `session/tests/defects.test.ts` |
+| Granice schematu wyższe od limitów Operatora w `Status`, `Report` i `ttl_min`. | ZAMKNIĘTE dla `Status` i `Report`: wartość ponad limit Operatora jest obniżana do limitu z notą w wyniku (`session/tests/defects.test.ts`); `ttl_min` poza zakresem tego przebiegu |
+| `SessionCost budget` ma w schemacie filtry wspólne, których nie stosuje; parametry wspólne bez działania w części poleceń `TestRun`, `TestGate`, `CodeAnalyze`, `Lsp`. | ZAMKNIĘTE: parametry bez działania usunięte ze schematów poleceń; `Report` przyjmuje `scope` i `since` tylko w poleceniach czytających dane zakresu; `GitCommit` stosuje `verbosity` (`git/tests/fixes.test.ts`) |
+| `AgentHandback expect` nie sprawdza istnienia agenta; `AgentSend` i `AgentStop` sumują wskazania `number`, `numbers`, `work_id`. | ZAMKNIĘTE: `expect` odrzuca nieznany numer kodem `agent_not_found`; sumowanie wskazań w `AgentSend` i `AgentStop` jest spójne i opisane w obu skillach, podpowiedź braku wskazania wymienia wyłącznie parametry wywołanego narzędzia; testy `agents/review/tests/handback.test.ts`, `agents/tests/control.test.ts`, etykieta źródła scalenia w `agents/review/tests/merge.test.ts` |
 | Klucz kategorii programów własnych i opisy programów w rejestrze katalogu zawierają słowa zakazane w skillach. | dane spoza `native/` |
-| Wiersze README programu `agents` grupujące kilka zmiennych dają ten sam opis każdej zmiennej w README pluginu. | wymaga rozbicia wierszy w `native/agents/README.md` |
+| Wiersze README programu `agents` grupujące kilka zmiennych dają ten sam opis każdej zmiennej w README pluginu. | ZAMKNIĘTE: każda zmienna ma własny wiersz w `native/agents/README.md` (także w `native/session/README.md`) |
 | Opis strażnicy nadpisań w `native/terminal/README.md` (`cp` na istniejący plik) różni się od zachowania zgłoszonego przez autora skilla. | niesprawdzone w tym przebiegu |
 
 ## 7. Ograniczenia przykładów

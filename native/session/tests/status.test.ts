@@ -187,7 +187,11 @@ test("ustawienia Operatora: wyłączenie narzędzia i górna granica activity_li
   await dispose(harness);
   harness = sessionHarness({ env: { DANACO_TOOLS_SESSION_ACTIVITY_LINES_MAX: "5" } });
   const over = await call(harness, "Status", { activity_lines: 6 });
-  expect(over.text).toContain("ERR invalid_argument: Pole activity_lines przyjmuje wartości 0–5.");
+  expect(over.isError).toBe(false);
+  expect(over.text.split("\n").at(-1)).toBe("activity_lines: 6 obniżono do limitu Operatora 5");
+  expect((over.data as { activity_lines: number }).activity_lines).toBe(5);
+  const within = await call(harness, "Status", { activity_lines: 5 });
+  expect(within.text).not.toContain("obniżono");
   const none = await call(harness, "Status", { activity_lines: 0, sections: ["activity"] });
   expect(none.isError).toBe(false);
 });

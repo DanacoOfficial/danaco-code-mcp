@@ -32,7 +32,7 @@ Sekcja `warnings` dołącza ostrzeżenia integratora o ochronie stanu Operatora 
 | `unchanged_since` | `render` | etag poprzedniego raportu | brak |
 | `export_format` | `export` | `md`, `html`, `json` | ustawienie Operatora (`md`) |
 | `statuses`, `tools`, `limit`, `cursor` | `activity` | filtry, liczba zdarzeń, starsza strona | wszystkie, 50 |
-| `scope`, `since` | wszystkie | `session`, `today`, `all`; dolna granica czasu UTC | `session`, bez granicy |
+| `scope`, `since` | `render`, `show`, `stats`, `activity`, `export` | `session`, `today`, `all`; dolna granica czasu UTC | `session`, bez granicy |
 | `verbosity`, `format`, `fields` | wszystkie | jak w `Status` | `normal`, `text` |
 
 Limit znaków wyniku ustawia parametr rdzenia `max_chars` (domyślnie 1000).
@@ -72,14 +72,22 @@ Zmienne `DANACO_TOOLS_SESSION_<NAZWA>`; agent nie ma parametru, który je znosi.
 
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|
-| `STATUS_ENABLED`, `REPORT_ENABLED` | wyłączenie narzędzia | 1 |
-| `ACTIVITY_LINES_DEFAULT`, `ACTIVITY_LINES_MAX` | wiersze dziennika w pulpicie | 3, 50 |
-| `ATTENTION_SHOWN`, `ATTENTION_WINDOW_S` | liczba pozycji wymagających uwagi i okno błędów zadań w tle | 3, 1800 |
+| `STATUS_ENABLED` | wyłączenie narzędzia `Status` (wartość 0) | 1 |
+| `REPORT_ENABLED` | wyłączenie narzędzia `Report` (wartość 0) | 1 |
+| `ACTIVITY_LINES_DEFAULT` | domyślna liczba wierszy dziennika w pulpicie | 3 |
+| `ACTIVITY_LINES_MAX` | limit parametru `activity_lines`; wartość wyższa jest obniżana do limitu z notą w wyniku | 50 |
+| `ATTENTION_SHOWN` | liczba pozycji wymagających uwagi w pulpicie | 3 |
+| `ATTENTION_WINDOW_S` | okno błędów zadań w tle w sekundach | 1800 |
 | `ITEMS_SHOWN` | pozycje sekcji przy `verbosity=verbose` | 8 |
-| `ITEMS_PER_CALL`, `ITEM_TEXT_MAX`, `ITEM_REF_MAX`, `TITLE_MAX`, `SUMMARY_MAX` | limity wpisów ręcznych | 50, 500, 200, 120, 600 |
+| `ITEMS_PER_CALL` | największa liczba wpisów ręcznych w jednym wywołaniu | 50 |
+| `ITEM_TEXT_MAX` | największa długość treści wpisu ręcznego w znakach | 500 |
+| `ITEM_REF_MAX` | największa długość odnośnika wpisu ręcznego w znakach | 200 |
+| `TITLE_MAX` | największa długość tytułu raportu w znakach; dłuższy jest odrzucany | 120 |
+| `SUMMARY_MAX` | największa długość streszczenia raportu w znakach; dłuższe jest odrzucane | 600 |
 | `REPORT_MAX_LINES` | pozycje jednej sekcji w pliku `md` i `html` (0: bez limitu; `json` zawsze pełny) | 40 |
 | `RECENT_SHOWN` | ostatnie pozycje w streszczeniu `render` | 5 |
-| `ACTIVITY_LIMIT_DEFAULT`, `ACTIVITY_LIMIT_MAX` | zdarzenia polecenia `activity` | 50, 500 |
+| `ACTIVITY_LIMIT_DEFAULT` | domyślna liczba zdarzeń polecenia `activity` | 50 |
+| `ACTIVITY_LIMIT_MAX` | limit parametru `limit` polecenia `activity`; wartość wyższa jest obniżana do limitu z notą w pierwszym wierszu | 500 |
 | `STATS_TOOLS_SHOWN` | narzędzia w `stats` | 5 |
 | `REPORT_EXPORT_FORMAT` | domyślna postać eksportu (zapasowo `DANACO_TOOLS_CORE_REPORT_EXPORT_FORMAT`) | `md` |
 | `EXPORT_DIR` | katalog kopii eksportu poza sesją; zapis po zgodzie bramki uprawnień | brak |
