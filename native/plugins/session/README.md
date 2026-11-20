@@ -52,16 +52,16 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 
 | Zmienna | Domyślnie | Znaczenie | Źródło |
 |---|---|---|---|
-| `DANACO_TOOLS_SESSION_ACTIVITY_LIMIT_DEFAULT` | 50 | zdarzenia polecenia `activity` | `session/README.md` |
-| `DANACO_TOOLS_SESSION_ACTIVITY_LIMIT_MAX` | 500 | zdarzenia polecenia `activity` | `session/README.md` |
-| `DANACO_TOOLS_SESSION_ACTIVITY_LINES_DEFAULT` | 3 | wiersze dziennika w pulpicie | `session/README.md` |
-| `DANACO_TOOLS_SESSION_ACTIVITY_LINES_MAX` | 50 | wiersze dziennika w pulpicie | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ACTIVITY_LIMIT_DEFAULT` | 50 | domyślna liczba zdarzeń polecenia `activity` | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ACTIVITY_LIMIT_MAX` | 500 | limit parametru `limit` polecenia `activity`; wartość wyższa jest obniżana do limitu z notą w pierwszym wierszu | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ACTIVITY_LINES_DEFAULT` | 3 | domyślna liczba wierszy dziennika w pulpicie | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ACTIVITY_LINES_MAX` | 50 | limit parametru `activity_lines`; wartość wyższa jest obniżana do limitu z notą w wyniku | `session/README.md` |
 | `DANACO_TOOLS_SESSION_ATTACH_MAX_BATCH` | 50 | najwyższa liczba plików jednego wywołania | `session/attach/README.md` |
 | `DANACO_TOOLS_SESSION_ATTACH_MAX_BYTES` | 67108864 (64 MiB) | najwyższy rozmiar jednego pliku w bajtach | `session/attach/README.md` |
 | `DANACO_TOOLS_SESSION_ATTACH_MAX_FILES` | 200 | najwyższa liczba załączników sesji | `session/attach/README.md` |
 | `DANACO_TOOLS_SESSION_ATTACH_MAX_TOTAL_BYTES` | 1073741824 (1 GiB) | najwyższy rozmiar łączny w bajtach | `session/attach/README.md` |
-| `DANACO_TOOLS_SESSION_ATTENTION_SHOWN` | 3 | liczba pozycji wymagających uwagi i okno błędów zadań w tle | `session/README.md` |
-| `DANACO_TOOLS_SESSION_ATTENTION_WINDOW_S` | 1800 | liczba pozycji wymagających uwagi i okno błędów zadań w tle | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ATTENTION_SHOWN` | 3 | liczba pozycji wymagających uwagi w pulpicie | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ATTENTION_WINDOW_S` | 1800 | okno błędów zadań w tle w sekundach | `session/README.md` |
 | `DANACO_TOOLS_SESSION_AUDIT_BURST_COUNT` | 5 | liczba odmów tworząca serię | `session/operator/README.md` |
 | `DANACO_TOOLS_SESSION_AUDIT_BURST_WINDOW_S` | 60 | okno serii w sekundach | `session/operator/README.md` |
 | `DANACO_TOOLS_SESSION_AUDIT_REPEAT_COUNT` | 3 | liczba powtórzeń odrzuconego wywołania | `session/operator/README.md` |
@@ -80,19 +80,19 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_SESSION_COST_WARN_RATIO` | 0.8 | część limitu, od której stan to `ostrzeżenie` | `session/operator/README.md` |
 | `DANACO_TOOLS_SESSION_ETAG_LEN` | 12 | długość etagu | `session/README.md` |
 | `DANACO_TOOLS_SESSION_EXPORT_DIR` | brak | katalog kopii eksportu poza sesją; zapis po zgodzie bramki uprawnień | `session/README.md` |
-| `DANACO_TOOLS_SESSION_ITEM_REF_MAX` | 200 | limity wpisów ręcznych | `session/README.md` |
-| `DANACO_TOOLS_SESSION_ITEM_TEXT_MAX` | 500 | limity wpisów ręcznych | `session/README.md` |
-| `DANACO_TOOLS_SESSION_ITEMS_PER_CALL` | 50 | limity wpisów ręcznych | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ITEM_REF_MAX` | 200 | największa długość odnośnika wpisu ręcznego w znakach | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ITEM_TEXT_MAX` | 500 | największa długość treści wpisu ręcznego w znakach | `session/README.md` |
+| `DANACO_TOOLS_SESSION_ITEMS_PER_CALL` | 50 | największa liczba wpisów ręcznych w jednym wywołaniu | `session/README.md` |
 | `DANACO_TOOLS_SESSION_ITEMS_SHOWN` | 8 | pozycje sekcji przy `verbosity=verbose` | `session/README.md` |
 | `DANACO_TOOLS_SESSION_RECENT_SHOWN` | 5 | ostatnie pozycje w streszczeniu `render` | `session/README.md` |
-| `DANACO_TOOLS_SESSION_REPORT_ENABLED` | 1 | wyłączenie narzędzia | `session/README.md` |
+| `DANACO_TOOLS_SESSION_REPORT_ENABLED` | 1 | wyłączenie narzędzia `Report` (wartość 0) | `session/README.md` |
 | `DANACO_TOOLS_SESSION_REPORT_EXPORT_FORMAT` | md | domyślna postać eksportu (zapasowo `DANACO_TOOLS_CORE_REPORT_EXPORT_FORMAT`) | `session/README.md` |
 | `DANACO_TOOLS_SESSION_REPORT_MAX_LINES` | 40 | pozycje jednej sekcji w pliku `md` i `html` (0: bez limitu; `json` zawsze pełny) | `session/README.md` |
 | `DANACO_TOOLS_SESSION_SESSIONS_DIR` | katalog nadrzędny sesji | katalog sesji dla zakresów `today` i `all` | `session/README.md` |
 | `DANACO_TOOLS_SESSION_STATS_TOOLS_SHOWN` | 5 | narzędzia w `stats` | `session/README.md` |
-| `DANACO_TOOLS_SESSION_STATUS_ENABLED` | 1 | wyłączenie narzędzia | `session/README.md` |
-| `DANACO_TOOLS_SESSION_SUMMARY_MAX` | 600 | limity wpisów ręcznych | `session/README.md` |
-| `DANACO_TOOLS_SESSION_TITLE_MAX` | 120 | limity wpisów ręcznych | `session/README.md` |
+| `DANACO_TOOLS_SESSION_STATUS_ENABLED` | 1 | wyłączenie narzędzia `Status` (wartość 0) | `session/README.md` |
+| `DANACO_TOOLS_SESSION_SUMMARY_MAX` | 600 | największa długość streszczenia raportu w znakach; dłuższe jest odrzucane | `session/README.md` |
+| `DANACO_TOOLS_SESSION_TITLE_MAX` | 120 | największa długość tytułu raportu w znakach; dłuższy jest odrzucany | `session/README.md` |
 | `DANACO_TOOLS_SESSION_WORKSPACE_EXTRA_WRITE` | brak (obowiązują katalog sesji i $TMPDIR) | katalogi zapisu pomocniczego poza korzeniami, rozdzielone dwukropkiem | `session/workspace/README.md` |
 | `DANACO_TOOLS_SESSION_WORKSPACE_MAX_ROOTS` | 16 | najwyższa liczba korzeni | `session/workspace/README.md` |
 

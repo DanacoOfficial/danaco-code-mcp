@@ -331,3 +331,23 @@ describe("AgentMerge: zakres zapisu, agent i sterowanie Operatora", () => {
     }
   });
 });
+
+describe("AgentMerge: etykieta źródła scalenia", () => {
+  test("katalog o nazwie worktree dostaje w etykiecie nazwę katalogu nadrzędnego, pozostałe samą nazwę", async () => {
+    const nested = join(repository.main, "..", "zadanie-7", "worktree");
+    gitRun(repository.main, "worktree", "add", "-q", "-b", "zadanie-7", nested);
+    repository.write(nested, "src/alpha.ts", ALPHA_NEW);
+    const named = await fixture.call("AgentMerge", { worktree: nested });
+    expect(named.text.split("\n")[0]).toStartWith("plan-1 PODGLĄD scalenia worktree zadanie-7/worktree → " + repository.main + ":");
+    repository.write(repository.worktree, "src/alpha.ts", ALPHA_NEW);
+    const plain = await preview();
+    expect(plain.text.split("\n")[0]).toStartWith("plan-2 PODGLĄD scalenia worktree agent → " + repository.main + ":");
+  });
+
+  test("scalenie agenta w tle ma w etykiecie numer agenta", async () => {
+    repository.write(repository.worktree, "src/alpha.ts", ALPHA_NEW);
+    fixture.agents.records.set(4, { number: 4, active: false, directory: repository.main, worktree: repository.worktree, branch: "agent", writeScope: [] });
+    const event = await fixture.call("AgentMerge", { number: 4 });
+    expect(event.text.split("\n")[0]).toStartWith("plan-1 PODGLĄD scalenia agenta #4 → " + repository.main + ":");
+  });
+});

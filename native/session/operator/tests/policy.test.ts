@@ -200,7 +200,8 @@ test("rules pokazuje zakres zapisu i podłączone usługi podglądu", async () =
   const lines = event.text.split("\n");
   expect(lines[0]).toBe("zakres zapisu: /srv/a; katalog sesji zawsze dozwolony");
   expect(lines[4]).toBe("usługi podglądu: rejestr niepodłączona, hooki podłączona, uprawnienia niepodłączona");
-  expect(lines).toHaveLength(5);
+  expect(lines[5]).toBe("przestrzeń robocza: bez korzeni, zapis nie jest ograniczony do korzeni");
+  expect(lines).toHaveLength(6);
   const open2 = await session.call("SessionPolicy", { action: "rules", write_scope: [], format: "json" });
   expect((open2.data as { writeScope: string[] }).writeScope).toEqual([]);
   expect(JSON.parse(open2.text)).toMatchObject({ services: { tools: false, hooks: true, permissions: false } });
