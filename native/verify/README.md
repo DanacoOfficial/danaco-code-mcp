@@ -305,7 +305,7 @@ bun run typecheck
 bun core/scripts/check.ts all
 ```
 
-Testy używają katalogu sesji i katalogów projektów w `$TMPDIR` i usuwają je po sobie. Testy integracyjne uruchamiają programy `bun`, `git`, `tsc`, `prettier` i `ruff` z `PATH`; programy audytu zależności są zastępowane skryptami tworzonymi w `$TMPDIR`.
+Testy używają katalogu sesji i katalogów projektów w `$TMPDIR` i usuwają je po sobie. Testy integracyjne uruchamiają programy `bun`, `git`, `tsc`, `prettier` i `ruff` z `PATH`; programy audytu zależności są zastępowane skryptami tworzonymi w `$TMPDIR`. Każdy wykonawca testów (`makeBench` w `tests/helpers.ts`) przekazuje programom własny `TMPDIR` (`$TMPDIR/danaco-verify-tmp-*`) usuwany przy zamknięciu: `prettier` (kontrola formatu `CodeAnalyze` i `TestGate`) wywołuje `module.enableCompileCache()` Node i zakłada w katalogu tymczasowym `node-compile-cache`, który inaczej zostawał w `$TMPDIR` po `bun test verify`.
 
 | Plik testów | Zakres |
 |---|---|
