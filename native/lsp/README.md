@@ -67,7 +67,7 @@ Wiersz wyniku: `rodzaj nazwa plik:wiersz [kontener]`; wspólny katalog trafień 
 3. `diagnostics` dla wielu plików i plików zmienionych w sesji (`changed`), filtr `severity`, kontrola składni JSON, YAML, TOML i kodu bez serwera.
 4. `references` z rolami i licznikami; `hover` skrócony.
 5. Analiza lokalna dla Java, C#, PHP, Kotlin i Swift oraz wszystkich języków z serwerem (zarys warstwy `safety`).
-6. Pula serwerów między wywołaniami: jeden proces usługowy rdzenia na parę (serwer, korzeń), TypeScript i JavaScript dzielą serwer, wygaszanie po bezczynności, limit liczby, postęp indeksowania przez notatkę zadania, ponowienie żądania po zakończeniu ładowania projektu.
+6. Pula serwerów między wywołaniami: jeden proces usługowy rdzenia na parę (serwer, korzeń) z własnym `TMPDIR` (`$TMPDIR/danaco-lsp-*`) usuwanym po zakończeniu procesu, TypeScript i JavaScript dzielą serwer, wygaszanie po bezczynności, limit liczby, postęp indeksowania przez notatkę zadania, ponowienie żądania po zakończeniu ładowania projektu.
 7. Indeks symboli w `$DANACO_SESSION/native/lsp/index/<skrót>.json`, odświeżany po `mtime` i rozmiarze; `SearchCode` z `queries`, `fuzzy`, `with_signature`, `with_references`, `exported_only`, `exclude_tests`.
 8. Wynik bez wiersza nagłówka i bez powtórzeń ścieżki korzenia; korzeń równy katalogowi roboczemu pominięty.
 9. Sygnatura `hover` zapisana przez serwer w wielu wierszach jest łączona w jeden wiersz.
@@ -118,4 +118,4 @@ bun core/scripts/check.ts all
 | `tests/local.test.ts` | analiza lokalna bez serwera |
 | `tests/real.test.ts` | rzeczywiste serwery hosta: `pyright-langserver`, `typescript-language-server`, `gopls`, `clangd`, `rust-analyzer`; `Lsp` oraz `CodeRename` (plan i wykonanie) przez `languageService`. Test serwera, którego nie ma w `PATH`, jest pomijany z przyczyną w nazwie. |
 
-Testy nie korzystają z sieci. Katalogi próbne powstają w `$TMPDIR` i są usuwane po każdym teście.
+Testy nie korzystają z sieci. Katalogi próbne powstają w `$TMPDIR` i są usuwane po każdym teście. `tests/real.test.ts` przekazuje serwerom pusty `TMPDIR` i po ich zamknięciu sprawdza, że nic w nim nie zostało.

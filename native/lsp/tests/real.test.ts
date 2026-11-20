@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ResultEvent } from "../../core/index.ts";
 import { createHarness, temporarySession } from "../../core/testing.ts";
@@ -12,12 +12,14 @@ import { createLsp, languageService } from "../index.ts";
 import type { LspProgram } from "../index.ts";
 
 /** Zmienne środowiska potrzebne rzeczywistym serwerom języka (pamięci podręczne kompilatorów). */
-const PASSED_VARIABLES: readonly string[] = ["GOCACHE", "GOMODCACHE", "GOPATH", "GOFLAGS", "CARGO_HOME", "RUSTUP_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "TMPDIR"];
+const PASSED_VARIABLES: readonly string[] = ["GOCACHE", "GOMODCACHE", "GOPATH", "GOFLAGS", "CARGO_HOME", "RUSTUP_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"];
 const TEST_TIMEOUT_MS = 180_000;
 const CALL_TIMEOUT_S = 90;
 
 interface Workspace {
   root: string;
+  /** Pusty `TMPDIR` przekazany serwerom; po ich zamknięciu ma pozostać pusty. */
+  temp: string;
   harness: TestHarness;
   program: LspProgram;
   read(relative: string): string;
@@ -28,15 +30,17 @@ const opened: Workspace[] = [];
 
 function workspace(files: Readonly<Record<string, string>>): Workspace {
   const root = realpathSync(temporarySession("danaco-native-lsp-real-"));
+  const temp = temporarySession("danaco-native-lsp-real-tmp-");
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, name)), { recursive: true });
     writeFileSync(join(root, name), content);
   }
   const program = createLsp();
   const env = Object.fromEntries(PASSED_VARIABLES.flatMap((name) => (process.env[name] === undefined ? [] : [[name, process.env[name] ?? ""]])));
-  const harness = createHarness([...program.tools, ...codeTools], { program: "lsp", env: { ...env, DANACO_TOOLS_CORE_RESULT_LIMIT: "20000" }, overrides: { cwd: root }, services: { lsp: languageService(program.api) } });
+  const harness = createHarness([...program.tools, ...codeTools], { program: "lsp", env: { ...env, TMPDIR: temp, DANACO_TOOLS_CORE_RESULT_LIMIT: "20000" }, overrides: { cwd: root }, services: { lsp: languageService(program.api) } });
   const item: Workspace = {
     root,
+    temp,
     harness,
     program,
     read: (relative) => readFileSync(join(root, relative), "utf8"),
@@ -52,12 +56,16 @@ function workspace(files: Readonly<Record<string, string>>): Workspace {
 }
 
 afterEach(async () => {
+  const leftovers: string[] = [];
   for (const item of opened.splice(0)) {
     item.program.runtime.shutdown();
     await item.harness.executor.shutdown();
     item.harness.cleanup();
+    leftovers.push(...readdirSync(item.temp));
+    rmSync(item.temp, { recursive: true, force: true });
     rmSync(item.root, { recursive: true, force: true });
   }
+  expect(leftovers).toEqual([]);
 });
 
 /** Rejestruje test wymagający serwera języka; bez serwera w PATH test jest pomijany z przyczyną w nazwie. */
