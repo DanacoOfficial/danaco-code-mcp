@@ -15,9 +15,11 @@ Każde z czterech środowisk (`linux`, `windows`, `android`, `design-studio`) dz
 
 Wybór formy w każdym wywołaniu narzędzia `Vm<Pula><Operacja>` (kolejno): pole `form`; forma, w której wystartowała sesja maszyny z tym samym `vm_session` (rejestr sesji `$DANACO_SESSION/native/vm/sessions.json`, nazwa pliku z `DANACO_TOOLS_VM_SESSIONS_FILE`); wartość `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`, `local`, `cloud`; `auto` wybiera `local`, gdy host obsłuży środowisko, w przeciwnym razie `cloud`). Nie istnieje przełącznik wyłączający jedną z form; sesje obu form działają jednocześnie, a sesja w chmurze może wewnątrz używać formy lokalnej.
 
-Forma niedostępna na tym hoście (brak środowiska kontenerów, `/dev/kvm`, CPU, pamięci, dysku albo programów hosta; brak połączenia albo tokenu chmury) daje wynik błędu bez wykonania operacji: powody niedostępności, stan drugiej formy i kod wyjścia `DANACO_TOOLS_VM_UNAVAILABLE_CODE` (domyślnie 69). `Vm<Pula>Info` i `VmCatalog` podają stan obu form dla każdego środowiska.
+Forma niedostępna na tym hoście (brak środowiska kontenerów, `/dev/kvm`, CPU, pamięci, dysku albo programów hosta; brak połączenia albo tokenu chmury) daje wynik błędu bez wykonania operacji: powody niedostępności, stan drugiej formy i kod wyjścia `DANACO_TOOLS_VM_UNAVAILABLE_CODE` (domyślnie 69). `Vm<Pula>Info` i `VmCatalog` podają stan obu form dla każdego środowiska; wpis stanu w danych wyniku (`forms`, a w odmowie pola główne i `other`) zawiera `form`, `environment`, `available`, `reasons` i `details`.
 
-Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie zastępuje wpis rejestru; zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy.
+Pola wejścia i ścieżki hosta (strażnica ścieżek chronionych, także `diff_since`, `target_dir` przed wykonaniem planu zatrzymania oraz `package` i `activity` przy `VmAndroidInstall` z `run=true`) są sprawdzane przed przekazaniem żądania backendowi formy; błędne wywołanie nie wykonuje żadnej operacji maszyny.
+
+Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie zastępuje wpis rejestru; zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy. W puli `design-studio` wywołanie bez `profile` trafia do formy sandboxów sesji; gdy sandboxy tej sesji działają w obu formach, narzędzie zwraca błąd `invalid_argument` z prośbą o pole `form` albo `profile` (`VmDesignStudioInfo` podaje wtedy formę domyślną).
 
 W tej rewizji backendy obu form, stosy formy lokalnej i klient VNC zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie dostarczają kolejne rewizje gałęzi `danacotools-vm`.
 
@@ -143,7 +145,7 @@ cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun test vm --coverage
 ```
 
-Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, archiwa `tests/archive.test.ts`, szkielety backendów, stosów i klienta VNC `tests/contract.test.ts`, a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`).
+Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, składanie żądań wszystkich operacji czterech środowisk w obu formach oraz kontrolę pól i ścieżek przed backendem `tests/requests.test.ts`, archiwa `tests/archive.test.ts`, szkielety backendów, stosów i klienta VNC `tests/contract.test.ts`, a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`).
 
 ## Pomiar względem MCP
 

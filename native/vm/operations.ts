@@ -7,7 +7,7 @@ import type { ToolResult } from "../core/index.ts";
 import { openSafety } from "../safety/index.ts";
 import { mergedOutput } from "./backend.ts";
 import type { VmResult } from "./backend.ts";
-import { dispatch, flagOf, invalid, listOf, numberOf, profileOf, requestValue, textOf } from "./call.ts";
+import { dispatch, flagOf, invalid, listOf, numberOf, profileOf, requestValue, serverPath, textOf } from "./call.ts";
 import type { Call, CallBase } from "./call.ts";
 import { describePools, syncCatalog } from "./catalog.ts";
 import { powershellQuote, runCommand, unixQuote } from "./exec.ts";
@@ -309,17 +309,19 @@ function consumePlan(safety: ReturnType<typeof openSafety>, planId: string): voi
   }
 }
 
-/** Wykonanie planu: kontrola planu i wykazu przed pobraniem plików, zatrzymanie, a po nim wykorzystanie planu i usunięcie stanu sesji. */
+/** Wykonanie planu: kontrola planu, pól pobrania i wykazu przed pobraniem plików, zatrzymanie, a po nim wykorzystanie planu i usunięcie stanu sesji. */
 async function applyStop(call: Call, planId: string): Promise<ToolResult> {
   const safety = openSafety(call.context);
   const plan = safety.plans.inspect<StopPayload>(planId, call.tool);
   if (plan.payload.pool !== call.pool || plan.payload.vmSession !== call.vmSession) throw new ToolError("plan_mismatch", "Plan " + planId + " dotyczy sesji " + plan.payload.pool + "/" + plan.payload.vmSession + ".");
+  const paths = listOf(call.input, "get_paths");
+  if (paths.length > 0 && textOf(call.input, "target_dir") === "") throw invalid("Pole get_paths wymaga pola target_dir.", "Plan " + planId + " pozostaje ważny.");
+  for (const path of paths) requestValue(path, "get_paths");
+  const target = paths.length > 0 ? serverPath(call.context, "write", textOf(call.input, "target_dir"), "target_dir") : "";
   if (listingHash(await listRemote(call)) !== plan.payload.listing) throw new ToolError("plan_stale", "Plan " + planId + " jest nieaktualny: pliki maszyny zmieniły się po podglądzie.", "Wykonaj podgląd ponownie.");
   const lines: string[] = [];
-  const paths = listOf(call.input, "get_paths");
   if (paths.length > 0) {
-    if (textOf(call.input, "target_dir") === "") throw invalid("Pole get_paths wymaga pola target_dir.", "Plan " + planId + " pozostaje ważny.");
-    const fetched = await fetchPaths(call, paths, textOf(call.input, "target_dir"), { replace: flagOf(call.input, "replace"), newerOnly: false });
+    const fetched = await fetchPaths(call, paths, target, { replace: flagOf(call.input, "replace"), newerOnly: false });
     if (fetched.isError === true) return { ...fetched, text: fetched.text + "\nmaszyna NIE została zatrzymana; plan " + planId + " pozostaje ważny" };
     lines.push(fetched.text.split("\n")[0] ?? "");
   }

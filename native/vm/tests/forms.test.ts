@@ -3,12 +3,13 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "../../core/testing.ts";
 import { tools } from "../index.ts";
+import { POOLS } from "../names.ts";
 import { loadState } from "../state.ts";
-import { createVmHarness, temporaryDirectory, writeTree } from "./helpers.ts";
+import { commandOf, createVmHarness, temporaryDirectory, writeTree } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 let harness: VmHarness;
@@ -26,6 +27,17 @@ function registry(): Record<string, { form: string; pool: string; vmSession: str
 async function stopAll(tool: string, input: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean }> {
   const plan = await harness.call(tool, input);
   return harness.call(tool, { ...input, plan_id: /plan-\d+/.exec(plan.text)?.[0] ?? "" });
+}
+
+/** Zdarzenie wyniku z kodem wyjścia i danymi. */
+function event(tool: string, input: Record<string, unknown> = {}): ReturnType<VmHarness["channel"]["result"]> {
+  return harness.channel.result(harness.executor.submit(tool, input).id);
+}
+
+function studioProject(): string {
+  const project = temporaryDirectory("danaco-vm-project-");
+  writeTree(project, { "a.txt": "alfa" });
+  return project;
 }
 
 test("pole form jest w schemacie każdego narzędzia Vm* poza VmCatalog", () => {
@@ -171,4 +183,160 @@ test("studio: wpis rejestru idzie za zmianą profilu, a wywołanie bez profilu t
   await harness.call("VmDesignStudioExec", { command: "ls" });
   expect(harness.cloud.of("exec")[0]).toMatchObject({ environment: "design-studio", operation: { command: "ls" } });
   expect(harness.local.requests).toHaveLength(0);
+});
+
+test("studio: sandboxy jednej sesji w obu formach wymagają pola form albo profile, a Info podaje formę domyślną", async () => {
+  harness = createVmHarness({ env: QUIET });
+  const project = studioProject();
+  await harness.call("VmDesignStudioStart", { profile: "web", project, form: "cloud" });
+  await harness.call("VmDesignStudioStart", { profile: "3d", project });
+  expect(Object.values(registry()).map((entry) => entry.profile + ":" + entry.form)).toEqual(["web:cloud", "3d:local"]);
+  const ambiguous = await harness.call("VmDesignStudioExec", { command: "ls" });
+  expect(ambiguous.text).toBe("ERR invalid_argument: Sesja maszyny design-studio/abcd1234 ma sandboxy w obu formach pracy (local, cloud). Podaj pole form (local albo cloud) albo profile wskazujący sandbox.");
+  expect([...harness.local.of("exec"), ...harness.cloud.of("exec")]).toEqual([]);
+  await harness.call("VmDesignStudioExec", { command: "web", profile: "web" });
+  await harness.call("VmDesignStudioExec", { command: "3d", profile: "3d" });
+  await harness.call("VmDesignStudioExec", { command: "wskazana", form: "cloud" });
+  expect(harness.cloud.of("exec").map(commandOf)).toEqual(["web", "wskazana"]);
+  expect(harness.local.of("exec").map(commandOf)).toEqual(["3d"]);
+  expect((await harness.call("VmDesignStudioInfo", { include_skill: false })).text.split("\n").at(-1)).toBe("forma wywołania: local (wartość domyślna)");
+  await stopAll("VmDesignStudioStop", { profile: "web" });
+  expect(Object.keys(registry())).toEqual(["design-studio/abcd1234/3d"]);
+  await harness.call("VmDesignStudioExec", { command: "jedyny" });
+  expect(harness.local.of("exec").map(commandOf).at(-1)).toBe("jedyny");
+});
+
+test("studio: kilka sandboxów sesji w jednej formie kieruje wywołanie bez profilu do tej formy", async () => {
+  harness = createVmHarness({ env: { ...QUIET, DANACO_TOOLS_VM_FORM_DEFAULT: "local" } });
+  const project = studioProject();
+  await harness.call("VmDesignStudioStart", { profile: "web", project, form: "cloud" });
+  await harness.call("VmDesignStudioStart", { profile: "video", project, form: "cloud" });
+  expect((await harness.call("VmDesignStudioPreview")).isError).toBe(false);
+  expect(harness.cloud.of("preview")).toMatchObject([{ environment: "design-studio", profile: "", operation: { op: "preview" } }]);
+  expect(harness.local.requests).toEqual([]);
+});
+
+test("wartość domyślna local: bez sprawdzania chmury, a niedostępność formy lokalnej daje odmowę ze stanem chmury", async () => {
+  harness = createVmHarness({ env: { ...QUIET, DANACO_TOOLS_VM_FORM_DEFAULT: "local" } });
+  await harness.call("VmWindowsExec", { command: "dir" });
+  expect(harness.local.of("exec")).toHaveLength(1);
+  expect(harness.cloud.probes).toEqual([]);
+  harness.local.unavailable("brak /dev/kvm");
+  const refused = await event("VmWindowsExec", { command: "hostname" });
+  expect(refused.text).toBe('forma local niedostępna dla puli windows (wartość domyślna):\n- brak /dev/kvm\nforma cloud dostępna: wywołaj VmWindowsExec ponownie z form="cloud"');
+  expect(refused.exitCode).toBe(69);
+  expect(refused.data).toMatchObject({ exit_code: 69, form: "local", environment: "windows", available: false, reasons: ["brak /dev/kvm"], other: { form: "cloud", environment: "windows", available: true } });
+  expect(harness.local.of("exec")).toHaveLength(1);
+  expect(harness.cloud.requests).toEqual([]);
+});
+
+test("wartość domyślna auto, nierozpoznana albo pusta wybiera formę lokalną po jednym sprawdzeniu zdolności", async () => {
+  for (const [index, value] of ["auto", "AUTO", "chmura", ""].entries()) {
+    if (index > 0) {
+      await harness.executor.shutdown();
+      harness.cleanup();
+    }
+    harness = createVmHarness({ env: { ...QUIET, DANACO_TOOLS_VM_FORM_DEFAULT: value } });
+    await harness.call("VmLinuxExec", { command: "uname" });
+    expect({ value, local: harness.local.of("exec").length, probes: harness.local.probes, cloud: harness.cloud.probes }).toEqual({ value, local: 1, probes: ["linux"], cloud: [] });
+  }
+});
+
+test("auto przy niedostępnej formie lokalnej wybiera chmurę, a obie niedostępne dają odmowę z powodami obu form", async () => {
+  harness = createVmHarness({ env: QUIET });
+  harness.local.unavailable("brak środowiska kontenerów (docker, podman)");
+  await harness.call("VmAndroidUi");
+  expect(harness.cloud.of("ui")).toHaveLength(1);
+  harness.cloud.unavailable();
+  const both = await event("VmAndroidUi");
+  expect(both.text).toBe("forma cloud niedostępna dla puli android (wartość domyślna):\n- backend nie podał powodu\nforma local również niedostępna:\n- brak środowiska kontenerów (docker, podman)");
+  expect(both.isError).toBe(true);
+  expect(both.exitCode).toBe(69);
+  expect(both.data).toMatchObject({ form: "cloud", available: false, reasons: [], other: { form: "local", available: false, reasons: ["brak środowiska kontenerów (docker, podman)"] } });
+  expect(harness.cloud.of("ui")).toHaveLength(1);
+  expect(harness.local.requests).toEqual([]);
+});
+
+test("forma z rejestru ma pierwszeństwo przed wartością domyślną tylko dla swojej sesji maszyny, a jej niedostępność wskazuje źródło", async () => {
+  harness = createVmHarness({ env: { ...QUIET, DANACO_TOOLS_VM_FORM_DEFAULT: "local" } });
+  await harness.call("VmAndroidStart", { form: "cloud" });
+  await harness.call("VmAndroidUi");
+  await harness.call("VmAndroidUi", { vm_session: "inna" });
+  await harness.call("VmAndroidUi", { form: "local" });
+  expect(harness.cloud.of("ui").map((request) => request.vmSession)).toEqual(["abcd1234"]);
+  expect(harness.local.of("ui").map((request) => request.vmSession)).toEqual(["inna", "abcd1234"]);
+  harness.cloud.unavailable("limit konta wyczerpany");
+  const refused = await event("VmAndroidUi");
+  expect(refused.text).toBe('forma cloud niedostępna dla puli android (rejestr sesji):\n- limit konta wyczerpany\nforma local dostępna: wywołaj VmAndroidUi ponownie z form="local"');
+  const info = (await harness.call("VmAndroidInfo", { include_skill: false })).text.split("\n");
+  expect(info.slice(-2)).toEqual(["formy pracy: local dostępna (host stub-local); cloud niedostępna: limit konta wyczerpany", "forma wywołania: cloud (rejestr sesji)"]);
+  expect(harness.cloud.of("ui")).toHaveLength(1);
+});
+
+test("nieudany start nie zapisuje formy, a nieudane zatrzymanie zostawia wpis rejestru", async () => {
+  harness = createVmHarness({ env: { ...QUIET, DANACO_TOOLS_VM_FORM_DEFAULT: "cloud" } });
+  harness.cloud.on("start", { code: 1, stderr: "brak wolnego gniazda" });
+  expect((await harness.call("VmLinuxStart")).isError).toBe(true);
+  expect(existsSync(join(harness.sessionDir, "native", "vm", "sessions.json"))).toBe(false);
+  await harness.call("VmLinuxStart", { form: "local" });
+  harness.local.on("stop", { code: 1, stderr: "zatrzymanie przerwane" });
+  const failed = await stopAll("VmLinuxStop");
+  expect(failed.isError).toBe(true);
+  expect(failed.text).toContain("maszyna NIE została zatrzymana");
+  expect(registry()["linux/abcd1234"]?.form).toBe("local");
+  await harness.call("VmLinuxExec", { command: "po" });
+  expect(harness.local.of("exec").map(commandOf).at(-1)).toBe("po");
+  expect(harness.cloud.of("exec")).toEqual([]);
+});
+
+test("rejestr sesji: nazwa pliku z ustawień, a wpisy uszkodzone i plik nieczytelny są pomijane", async () => {
+  harness = createVmHarness({ env: { ...QUIET, DANACO_TOOLS_VM_SESSIONS_FILE: "formy.json" } });
+  await harness.call("VmLinuxStart", { form: "cloud" });
+  const area = join(harness.sessionDir, "native", "vm");
+  const path = join(area, "formy.json");
+  expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ "linux/abcd1234": { form: "cloud", pool: "linux", vmSession: "abcd1234", profile: "" } });
+  expect(existsSync(join(area, "sessions.json"))).toBe(false);
+  const entry = { vmSession: "abcd1234", profile: "", startedAt: 1 };
+  writeFileSync(path, JSON.stringify({ "linux/abcd1234": { ...entry, form: "chmura", pool: "linux" }, "windows/abcd1234": { ...entry, form: "cloud", pool: "windows" }, "android/abcd1234": { form: "cloud", pool: "android" } }));
+  await harness.call("VmLinuxExec", { command: "a" });
+  await harness.call("VmWindowsExec", { command: "b" });
+  await harness.call("VmAndroidExec", { command: "c" });
+  expect(harness.cloud.of("exec").map(commandOf)).toEqual(["b"]);
+  expect(harness.local.of("exec").map(commandOf)).toEqual(["a", "c"]);
+  for (const [index, content] of ["{zepsuty", "[]", "null"].entries()) {
+    writeFileSync(path, content);
+    await harness.call("VmWindowsExec", { command: "plik" + index });
+  }
+  expect(harness.local.of("exec").map(commandOf).slice(2)).toEqual(["plik0", "plik1", "plik2"]);
+});
+
+test("VmCatalog: stan obu form każdego środowiska z nazwą środowiska w danych, wyjątek zdolności jako powód, bez wywołania backendu", async () => {
+  harness = createVmHarness();
+  harness.cloud.capability = async () => {
+    throw new Error("połączenie z chmurą maszyn odrzucone");
+  };
+  const catalog = await harness.call("VmCatalog");
+  expect(catalog.text.split("\n").slice(-4)).toEqual(POOLS.map((pool) => "formy " + pool + ": local dostępna (host stub-local); cloud niedostępna: połączenie z chmurą maszyn odrzucone"));
+  const forms = (catalog.data as { forms: Record<string, unknown>[] }).forms;
+  expect(forms.map((item) => item["environment"] + "/" + item["form"] + "/" + item["available"])).toEqual(POOLS.flatMap((pool) => [pool + "/local/true", pool + "/cloud/false"]));
+  expect(harness.local.probes).toEqual([...POOLS]);
+  expect(harness.local.requests).toEqual([]);
+  const described = await harness.call("VmCatalog", { pools: ["linux", "design-studio"], include_skill: false });
+  expect((described.data as { forms: Record<string, unknown>[] }).forms.map((item) => item["environment"] + "/" + item["form"])).toEqual(["linux/local", "linux/cloud", "design-studio/local", "design-studio/cloud"]);
+});
+
+test("Info: dane obu form z nazwą środowiska, a forma wybrana przez auto jest sprawdzana raz", async () => {
+  harness = createVmHarness();
+  const info = await harness.call("VmWindowsInfo", { include_skill: false });
+  expect(info.data).toMatchObject({
+    form: "local",
+    form_source: "default",
+    forms: [
+      { form: "local", environment: "windows", available: true, reasons: [], details: { host: "stub-local" } },
+      { form: "cloud", environment: "windows", available: true, reasons: [], details: { host: "stub-cloud" } },
+    ],
+  });
+  expect(harness.local.probes).toEqual(["windows"]);
+  expect(harness.cloud.probes).toEqual(["windows"]);
+  expect([...harness.local.requests, ...harness.cloud.requests]).toEqual([]);
 });

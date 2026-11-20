@@ -35,6 +35,7 @@ function sessionImagePath(call: Call, label: string): string {
   return path;
 }
 
+/** Obraz odniesienia `diff_since` po kontroli strażnicy; wywołujący liczy go przed backendem, by ścieżka chroniona nie uruchamiała operacji maszyny. */
 function referencePath(call: Call): string {
   const since = textOf(call.input, "diff_since");
   if (since === "") return "";
@@ -79,14 +80,13 @@ function rememberScreen(call: Call, path: string, full: { width: number; height:
 }
 
 /** Opis zapisanego obrazu: ścieżka, wymiary, skrót i opcjonalnie różnica; obraz trafia do danych tylko przy `attach=true`. */
-function describeImage(call: Call, path: string, label: string): ToolResult {
+function describeImage(call: Call, path: string, label: string, reference: string): ToolResult {
   let bytes: Uint8Array;
   try {
     bytes = readFileSync(path);
   } catch {
     return { text: label + ": klient nie zapisał pliku " + path, isError: true };
   }
-  const reference = referencePath(call);
   const difference = textOf(call.input, "diff_since") === "" ? "" : diffText(reference, bytes);
   const final = reduceImage(call, path, bytes);
   const size = pngSize(final);
@@ -99,11 +99,11 @@ function describeImage(call: Call, path: string, label: string): ToolResult {
 }
 
 /** Zrzut ekranu maszyny do pliku w katalogu sesji albo pod wskazaną ścieżką. */
-async function captureScreen(call: Call): Promise<ToolResult> {
+async function captureScreen(call: Call, reference = referencePath(call)): Promise<ToolResult> {
   const given = textOf(call.input, "path");
   const path = given === "" ? sessionImagePath(call, "ekran") : serverPath(call.context, "write", given, "path");
   const result = await dispatch(call, { op: "screenshot", targetFile: path }, call.settings.numbers.SHORT_TIMEOUT_S);
-  return result.code !== 0 ? failure(result) : describeImage(call, path, "zrzut");
+  return result.code !== 0 ? failure(result) : describeImage(call, path, "zrzut", reference);
 }
 
 function actionOf(item: unknown): Input {
@@ -260,10 +260,11 @@ async function runVnc(call: Call, items: Input[]): Promise<ToolResult> {
 async function toolInput(call: Call): Promise<ToolResult> {
   const raw = call.input["actions"];
   const actions = Array.isArray(raw) ? raw.map(actionOf) : [];
+  const reference = flagOf(call.input, "screenshot_after") ? referencePath(call) : "";
   const done = call.pool === "android" ? await runTouch(call, actions) : await runVnc(call, actions);
   if (done.isError === true || !flagOf(call.input, "screenshot_after")) return done;
-  const shot = await captureScreen({ ...call, input: { ...call.input, path: "" } });
+  const shot = await captureScreen({ ...call, input: { ...call.input, path: "" } }, reference);
   return { text: done.text + "\n" + shot.text, data: shot.data, ...(shot.isError === true ? { isError: true } : {}) };
 }
 
-export { LAST, sessionImagePath, describeImage, captureScreen, vncAction, vncActions, touchAction, toolInput };
+export { LAST, sessionImagePath, referencePath, describeImage, captureScreen, vncAction, vncActions, touchAction, toolInput };
