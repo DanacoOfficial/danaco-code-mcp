@@ -38,6 +38,22 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 
 Znacznik `etag` (8 znaków szesnastkowych) zależy od liczby gniazd, liczby sesji, długości kolejki, własnej pozycji w kolejce oraz gotowości i gniazda własnej sesji. Czas pracy i bezczynność nie zmieniają znacznika.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `windows`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmWindowsInfo` w `$DANACO_SESSION/native/vm/guides/windows.md`.
+
+### Forma lokalna (`local`)
+
+- Sesje z etykiet kontenerów `<DANACO_VM_LOCAL_LABEL_PREFIX>.environment=windows` (`<program> ps` i `inspect`): widać maszyny wszystkich sesji Code CLI tego konta na hoście. Gniazda `DANACO_VM_LOCAL_SLOTS` (domyślnie 2), kolejka zawsze 0; `wolne miejsce` dotyczy systemu plików katalogu stanu.
+- Limit operacji 60 s (`DANACO_TOOLS_VM_STATUS_TIMEOUT_S`); błąd środowiska kontenerów daje kod 1 (`DANACO_VM_LOCAL_ERROR_CODE`).
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 4096 MB pamięci, 64 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"stan","strefa":"windows","zadanie":"<vm_session>"}`; gniazda, sesje (wszystkich kont puli) i kolejkę prowadzi chmura, `wolne miejsce` podaje usługa maszyn.
+- Nieudane nawiązanie połączenia jest ponawiane najwyżej 2 razy co 1000 ms (`DANACO_VM_CLOUD_CONNECT_RETRIES`, `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS`).
+- Adres chmury `windows`: `DANACO_VM_CLOUD_WINDOWS_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_WINDOWS_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Sesja działająca, uruchomiona z limitem bezczynności 30 minut:
@@ -72,6 +88,32 @@ Brak własnej sesji; gniazdo zajmuje inna sesja konta:
 gniazda: wolne 1/2, wolne miejsce 120.5 GB [etag 5c0d27f2]
 kolejka: 0
 sesja abcd1234: brak (inne sesje konta: inna-praca)
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud" }
+```
+
+```text
+gniazda: wolne 1/2, wolne miejsce 120.5 GB [etag df0ddc61]
+kolejka: 1
+sesja abcd1234: gotowa, gniazdo 2, trwa 2 min 5 s, bezczynna 2 min 5 s, samoczynne zatrzymanie za 27 min 55 s
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local" }
+```
+
+```text
+forma local niedostępna dla puli windows (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmWindowsStatus ponownie z form="cloud"
 ```
 
 ## Zasady działania

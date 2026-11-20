@@ -48,6 +48,22 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 
 Wymagane jest dokładnie jedno z pól `command` i `commands`. Pola `cwd`, `env`, `stdin`, `timeout_s` i ustawienia wyjścia dotyczą każdego polecenia serii.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `linux`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmLinuxInfo` w `$DANACO_SESSION/native/vm/guides/linux.md`.
+
+### Forma lokalna (`local`)
+
+- Polecenie: `bash -lc` przez SSH w `/home/danaco/praca`, `setsid` i `timeout -s KILL` (limit polecenia plus 5 s); po limicie cała grupa procesów polecenia dostaje `KILL`, wynik `TIMEOUT 124`. Polecenie ma od 1 do 64000 znaków (`DANACO_VM_LOCAL_LINUX_COMMAND_MAX_CHARS`).
+- Wyjście jest zbierane z procesu SSH albo środowiska kontenerów; limit operacji to `timeout_s` plus 60 s (`DANACO_TOOLS_VM_CLIENT_MARGIN_S`).
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 2048 MB pamięci, 20 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"polecenie","polecenie":…,"czas_s":<timeout_s>}`; wyjście przychodzi ramkami `wyjscie`, kod z `wynik.kod`, a `wynik.przerwanie` = `przekroczony czas` daje `TIMEOUT 124`.
+- Wynik zachowuje ostatnie 2000000 znaków wyjścia (`DANACO_TOOLS_VM_CAPTURE_CHARS`). Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`.
+- Adres chmury `linux`: `DANACO_VM_CLOUD_LINUX_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_LINUX_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Jedno polecenie; wyjście błędów stoi po wyjściu standardowym:
@@ -86,6 +102,32 @@ Polecenie czekające jest odrzucane przed uruchomieniem:
 
 ```text
 ERR waiting_command: Polecenie czekające (sleep) jest odrzucane. Wynik każdego zadania w tle jest doręczany samoczynnie; nie odpytuj i nie wstrzymuj pracy.
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "command": "bun install" }
+```
+
+```text
+OK 0 3.1 s
+ok
+uwaga: brak pliku blokady
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "command": "bun install" }
+```
+
+```text
+forma local niedostępna dla puli linux (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmLinuxExec ponownie z form="cloud"
 ```
 
 ## Zasady działania

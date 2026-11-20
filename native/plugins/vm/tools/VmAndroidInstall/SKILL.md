@@ -40,6 +40,22 @@ Narzędzie nie ma poleceń.
 | `logcat_lines` | integer | nie | Liczba wierszy dziennika pakietu pobieranych po udanym starcie z `run`, od 1 do 100000; wynik dostaje blok `--- dziennik pakietu ---` z wierszami od chwili startu, poziom ostrzeżeń i wyższy. Domyślnie brak: bez dziennika. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `android`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmAndroidInfo` w `$DANACO_SESSION/native/vm/guides/android.md`.
+
+### Forma lokalna (`local`)
+
+- Plik z `wymiana/wejscie` (bez dowiązań na ścieżce). APK: pakiet z `apkanalyzer manifest application-id`, `adb install -r -t -g`. AAB: klucz debug sesji (`keytool`, hasło `android`), `bundletool build-apks` i `extract-apks` dla urządzenia (ABI z obrazu systemu, język `pl-PL`, gęstość i API z urządzenia), `adb install-multiple`; pakiet z `bundletool dump manifest`.
+- Limit operacji 900 s (`DANACO_TOOLS_VM_INSTALL_TIMEOUT_S`); `run=true` uruchamia potem aplikację w tej samej formie.
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 4 wątki procesora, 4096 MB pamięci i 24 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"instaluj","plik":"<file>"}`; nazwa pakietu pochodzi z pola `pakiet` odpowiedzi, a przy jej braku `run=true` wymaga `package`.
+- Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`. Odmowa chmury (ramka `koniec` z `ok: false`) daje kod 1 (`DANACO_VM_CLOUD_FAILURE_CODE`) z treścią pola `blad`.
+- Adres chmury `android`: `DANACO_VM_CLOUD_ANDROID_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Sama instalacja (odpowiedź klienta z testów programu):
@@ -78,6 +94,32 @@ Odpowiedź instalacji bez nazwy pakietu przy `run: true`:
 
 ```text
 ERR invalid_argument: Instalacja zakończona, ale odpowiedź nie podaje nazwy pakietu. Uruchom aplikację narzędziem VmAndroidRun z polem package.
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "file": "app.apk" }
+```
+
+```text
+pakiet: pl.example.app
+wersja: 1.2
+aktywnosc: .Main
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "file": "app.apk" }
+```
+
+```text
+forma local niedostępna dla puli android (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmAndroidInstall ponownie z form="cloud"
 ```
 
 ## Zasady działania

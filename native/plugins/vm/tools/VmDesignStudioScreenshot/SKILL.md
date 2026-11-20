@@ -43,6 +43,22 @@ Narzędzie nie ma poleceń.
 
 Porównanie `diff_since` liczy się na pełnym obrazie, przed zastosowaniem `region` i `scale`; prostokąt zmian jest podany w pikselach ekranu.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `design-studio`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmDesignStudioInfo` w `$DANACO_SESSION/native/vm/guides/design-studio.md`.
+
+### Forma lokalna (`local`)
+
+- Zrzut: klient VNC Code CLI (RFB 3.3, 3.7, 3.8) łączy się z portem x11vnc sandboxa (5900) opublikowanym na `127.0.0.1` (`DANACO_VM_LOCAL_BIND_ADDRESS`), z hasłem sesji (VNC Authentication); obraz to PNG 8-bitowy RGBA, bok ekranu do 8192 px (`DANACO_VM_LOCAL_VNC_SCREEN_SIDE_MAX`).
+- Błąd połączenia daje `zrzut ekranu nie powiódł się: <powód>` (na przykład `brak połączenia z 127.0.0.1:<port> (ECONNREFUSED)`) i kod 1. Limit operacji 120 s.
+- Wymagania hosta Code CLI: `docker` albo `podman` (bez KVM), co najmniej 2 wątki procesora, 4096 MB pamięci i 20 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"ekran"}`; obraz PNG przychodzi ramką `dane` (do 64 MB, `DANACO_VM_CLOUD_IMAGE_MAX_MB`). Brak obrazu w odpowiedzi daje błąd `usługa nie przesłała obrazu ekranu`.
+- Nieudane nawiązanie połączenia jest ponawiane najwyżej 2 razy co 1000 ms (`DANACO_VM_CLOUD_CONNECT_RETRIES`, `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS`).
+- Adres chmury `design-studio`: `DANACO_VM_CLOUD_DESIGN_STUDIO_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_DESIGN_STUDIO_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Zrzut do katalogu sesji (obraz zaślepki klienta na rejestrze narzędzi):
@@ -73,6 +89,29 @@ Wycinek w skali 0.5 zapisany w katalogu projektu:
 
 ```text
 zrzut: /srv/projekt/ekran.png 100x20 732fab2f865e
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "profile": "web" }
+```
+
+```text
+zrzut: $DANACO_SESSION/native/vm/screens/design-studio-abcd1234-ekran-1.png 1920x1080 495414efb346
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "profile": "web" }
+```
+
+```text
+forma local niedostępna dla puli design-studio (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+forma cloud dostępna: wywołaj VmDesignStudioScreenshot ponownie z form="cloud"
 ```
 
 ## Zasady działania

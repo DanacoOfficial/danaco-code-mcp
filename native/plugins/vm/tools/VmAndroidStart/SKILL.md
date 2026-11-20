@@ -40,6 +40,23 @@ Narzędzie nie ma poleceń.
 | `profile` | `phone`, `tablet` | nie | Rodzaj urządzenia. Domyślnie `phone`. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `android`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmAndroidInfo` w `$DANACO_SESSION/native/vm/guides/android.md`.
+
+### Forma lokalna (`local`)
+
+- Pierwszy start buduje obraz `DANACO_VM_LOCAL_ANDROID_IMAGE` (Android SDK, emulator, bundletool; wymaga sieci, do 3600 s) i wzorzec AVD (Android 15, API 35). Sesja zajmuje gniazdo albo czeka w kolejce plików do 21600 s (`DANACO_TOOLS_VM_START_QUEUE_S`); emulator 4 vCPU i 4096 MB, ekran `phone` `1080x2400@420` albo `tablet` `1600x2560@320`; gotowość po starcie systemu (do 240 s), pulpicie, `adb root` i próbie sieci; brak sieci nie przerywa startu.
+- Ponowny start działającej sesji zwraca `juz_trwala` bez ponownego startu; start trwający w innym wywołaniu jest przeczekiwany.
+- Nieudany albo przerwany start usuwa kontener i pliki sesji; wpis rejestru sesji powstaje wyłącznie po udanym starcie. Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 4 wątki procesora, 4096 MB pamięci i 24 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"start","tryb":"praca","czekaj_s":21600,"profil":"telefon"}`; chmura stawia maszynę z czystego wzorca albo kolejkuje start, a komunikaty kolejki i rozruchu z ramek `postep` trafiają do zdarzeń stanu. Limit operacji 21600 s + 300 s.
+- Profil `phone` jest wysyłany jako `telefon`, `tablet` jako `tablet`.
+- Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`. Odmowa chmury (ramka `koniec` z `ok: false`) daje kod 1 (`DANACO_VM_CLOUD_FAILURE_CODE`) z treścią pola `blad`.
+- Adres chmury `android`: `DANACO_VM_CLOUD_ANDROID_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Tablet z wysyłką katalogu i samoczynnym zatrzymaniem po 30 minutach bezczynności (odpowiedź klienta z testów programu):
@@ -72,6 +89,32 @@ Limit Operatora dla `ttl_min`:
 
 ```text
 ERR invalid_argument: Pole ttl_min może wynosić najwyżej 240 (limit Operatora).
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "profile": "tablet", "ttl_min": 30, "upload_dir": "/srv/projekt/build" }
+```
+
+```text
+gotowa: android/abcd1234 po 1.2 s, samoczynne zatrzymanie po 30 min bezczynności
+gniazdo 1, katalog pracy wejscie
+wysłano 1 plików (12 B) w 1.2 s; wykaz: $DANACO_SESSION/native/vm/uploads/work-7.txt
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "profile": "tablet", "ttl_min": 30, "upload_dir": "/srv/projekt/build" }
+```
+
+```text
+forma local niedostępna dla puli android (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmAndroidStart ponownie z form="cloud"
 ```
 
 ## Zasady działania

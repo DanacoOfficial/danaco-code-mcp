@@ -35,6 +35,22 @@ Narzędzie nie ma poleceń ani własnych parametrów poza wspólnymi.
 | `profile` | `graphics`, `web`, `3d`, `animation`, `video` | nie | Profil sandboxa, którego dotyczy wywołanie; przy kilku sandboxach otwartych w tej samej sesji wskazuje właściwy. Domyślnie brak. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `design-studio`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmDesignStudioInfo` w `$DANACO_SESSION/native/vm/guides/design-studio.md`.
+
+### Forma lokalna (`local`)
+
+- Wynik ma jeden wiersz `adres: http://127.0.0.1:<port>/vnc.html?autoconnect=1&resize=scale&password=<hasło>` (`DANACO_VM_LOCAL_STUDIO_PREVIEW_URL`), bez polecenia tunelu: adres prowadzi wprost do noVNC sandboxa na hoście Code CLI.
+- Limit operacji 120 s.
+- Wymagania hosta Code CLI: `docker` albo `podman` (bez KVM), co najmniej 2 wątki procesora, 4096 MB pamięci i 20 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"podglad"}`; polecenie tunelu SSH i adres noVNC podaje chmura.
+- Nieudane nawiązanie połączenia jest ponawiane najwyżej 2 razy co 1000 ms (`DANACO_VM_CLOUD_CONNECT_RETRIES`, `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS`).
+- Adres chmury `design-studio`: `DANACO_VM_CLOUD_DESIGN_STUDIO_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_DESIGN_STUDIO_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Tunel i adres podglądu (odpowiedź klienta z testów programu; pola `opis` i `port` zostały pominięte):
@@ -67,6 +83,27 @@ Brak działającego sandboxa:
 ```text
 EXIT 1 1.2 s
 brak sesji
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "profile": "web" }
+```
+
+```text
+tunel: ssh -L 6080:127.0.0.1:6080 serwer
+adres: http://127.0.0.1:6080/vnc.html
+```
+
+Forma lokalna (`form: "local"`): adres prowadzi wprost do noVNC sandboxa na hoście Code CLI, bez polecenia tunelu:
+
+```json
+{ "form": "local", "profile": "web" }
+```
+
+```text
+adres: http://127.0.0.1:32771/vnc.html?autoconnect=1&resize=scale&password=Xk3v9QpL
 ```
 
 ## Zasady działania

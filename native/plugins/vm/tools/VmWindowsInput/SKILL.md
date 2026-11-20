@@ -55,6 +55,22 @@ Rodzaje akcji (pole `action`):
 
 Schemat akcji zawiera wyłącznie pola używane przez akcje tej puli: `action`, `x`, `y`, `button`, `text`, `key`, `keys`, `seconds`.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `windows`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmWindowsInfo` w `$DANACO_SESSION/native/vm/guides/windows.md`.
+
+### Forma lokalna (`local`)
+
+- Seria akcji jest wysyłana zdarzeniami RFB klienta VNC Code CLI (port VNC kontenera dockur, bez hasła); `paste` przechodzi przez schowek pulpitu Windows (do 10 s, `DANACO_VM_LOCAL_WINDOWS_CLIPBOARD_WAIT_S`); `key_combo` to klawisz łączony `ctrl-s`, polskie znaki mają keysymy Unicode.
+- Klient VNC sprawdza serię przed połączeniem: najwyżej 100 akcji (`DANACO_VM_LOCAL_VNC_MAX_ACTIONS`), współrzędne 0–8192, `type` do 500 znaków, `paste` do 20000 znaków, jeden `paste` na serię, `pause` do 30 s (próg narzędzia `DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S` = 1 s), do 4 członów klawisza; błędna akcja odrzuca całą serię bez wysyłania.
+- Przerwana seria daje `sterowanie nie powiodło się: <powód> (wykonano N z M akcji)` i kod 1. Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 4096 MB pamięci, 64 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"sterowanie","akcje":[…]}` z całą serią: `move` → `ruch [x, y]`, `click` → `klik [x, y]` albo `prawy [x, y]` (przycisk 3), `type` → `pisz`, `paste` → `wklej`, `key` i `key_combo` → `klawisz`, `pause` → `czekaj`.
+- Limity akcji ustala chmura; limit operacji 300 s (`DANACO_TOOLS_VM_RUN_TIMEOUT_S`). Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`.
+- Adres chmury `windows`: `DANACO_VM_CLOUD_WINDOWS_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_WINDOWS_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Kliknięcie, wpisanie tekstu i klawisz Enter:
@@ -86,6 +102,30 @@ Współrzędna poza ekranem ostatniego zrzutu:
 
 ```text
 ERR invalid_argument: Akcja click: x=5000 poza ekranem 1280x800.
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "actions": [{"action": "click", "x": 640, "y": 400}, {"action": "type", "text": "notepad"}, {"action": "key", "key": "enter"}] }
+```
+
+```text
+3/3 akcji
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "actions": [{"action": "click", "x": 640, "y": 400}, {"action": "type", "text": "notepad"}, {"action": "key", "key": "enter"}] }
+```
+
+```text
+forma local niedostępna dla puli windows (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmWindowsInput ponownie z form="cloud"
 ```
 
 ## Zasady działania

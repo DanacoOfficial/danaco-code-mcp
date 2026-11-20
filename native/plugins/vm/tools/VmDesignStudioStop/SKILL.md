@@ -43,6 +43,22 @@ Narzędzie nie ma poleceń; krok wyznacza obecność `plan_id`.
 
 Forma `local`: kontener sesji jest usuwany, a pliki sesji (w tym `/praca`) trafiają do kosza katalogu stanu formy lokalnej, który opróżnia kontener porządkowy obrazu studia. Rendery zlecone z sesji działają dalej.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `design-studio`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmDesignStudioInfo` w `$DANACO_SESSION/native/vm/guides/design-studio.md`.
+
+### Forma lokalna (`local`)
+
+- Plan liczy skróty plików katalogu pracy w maszynie (`sha256sum`, 120 s na 100 plików) przez tę samą formę co zatrzymanie.
+- Zatrzymanie: usunięcie kontenera sandboxa i przeniesienie katalogu sesji do kosza stosu, który opróżnia kontener porządkowy obrazu studia; projekt na hoście zostaje bez zmian.
+- Wpis rejestru sesji znika, gdy forma zatrzymania jest formą wpisu; zatrzymanie w drugiej formie nie usuwa stanu sesji tamtej formy. Limit operacji 120 s.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"koniec","wymus":false,"gniazdo":0}` w strefie sandboxa; chmura usuwa maszynę i zwalnia gniazdo. Plan i pobranie `get_paths` przed zatrzymaniem idą tą samą chmurą.
+- Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`. Odmowa chmury (ramka `koniec` z `ok: false`) daje kod 1 (`DANACO_VM_CLOUD_FAILURE_CODE`) z treścią pola `blad`.
+- Adres chmury `design-studio`: `DANACO_VM_CLOUD_DESIGN_STUDIO_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_DESIGN_STUDIO_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Podgląd z wykazem plików `/praca`, których jeszcze nie pobrano (odpowiedź klienta z testów programu):
@@ -76,6 +92,31 @@ Plan po zmianie plików w `/praca`:
 
 ```text
 ERR plan_stale: Plan plan-2 jest nieaktualny: pliki maszyny zmieniły się po podglądzie. Wykonaj podgląd ponownie.
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "profile": "web" }
+```
+
+```text
+PLAN plan-1: zatrzymanie design-studio/abcd1234 po 59 ms — maszyna i wszystkie jej dane znikają
+niepobrane pliki: 2 z 4 (20.0 KB): index.html 10 B; wynik/final.pdf 20.0 KB
+wykonanie: plan_id=plan-1 z get_paths i target_dir, aby pobrać pliki przed zatrzymaniem
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "profile": "web" }
+```
+
+```text
+forma local niedostępna dla puli design-studio (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+forma cloud dostępna: wywołaj VmDesignStudioStop ponownie z form="cloud"
 ```
 
 ## Zasady działania

@@ -41,6 +41,22 @@ Narzędzie nie ma poleceń.
 
 Dopiski wiersza wyniku: `nadpisano K (op-N)`, `identyczne K`, `bez zmian od poprzedniego pobrania K`, `chronione pominięte K`, `pominięte przez maszynę: …`.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `android`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmAndroidInfo` w `$DANACO_SESSION/native/vm/guides/android.md`.
+
+### Forma lokalna (`local`)
+
+- Pobranie: ścieżki w `/sdcard/`, `/storage/emulated/0/` albo `/data/local/tmp/` (ścieżka względna liczy się od `/sdcard/`), wzorce przez `ls -d` do 200 trafień, `adb pull` do `wymiana/wyjscie`, potem archiwum na host ze ścieżką urządzenia (`sdcard/Download/raport.txt`).
+- Najwyżej 50 ścieżek (`DANACO_VM_LOCAL_DOWNLOAD_MAX_PATHS`), wyniki do 2048 MB (`DANACO_VM_LOCAL_RESULTS_MAX_MB`) i 20000 plików. Limit operacji 1800 s.
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 4 wątki procesora, 4096 MB pamięci i 24 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"pobierz","sciezki":[…]}`; archiwum przychodzi ramką `dane` i jest rozpakowywane w katalogu sesji przed porównaniem z `target_dir`.
+- Limity: 4096 MB (`DANACO_VM_CLOUD_DOWNLOAD_MAX_MB`) i 200000 plików. Nieudane nawiązanie połączenia jest ponawiane najwyżej 2 razy co 1000 ms (`DANACO_VM_CLOUD_CONNECT_RETRIES`, `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS`).
+- Adres chmury `android`: `DANACO_VM_CLOUD_ANDROID_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Pobranie katalogu wyników (odpowiedź zaślepki klienta na rejestrze narzędzi):
@@ -86,6 +102,32 @@ Tylko pliki zmienione od poprzedniego pobrania:
 
 ```text
 pobrano 0 plików (0 B) do /srv/projekt/odbior; bez zmian od poprzedniego pobrania 2
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "paths": ["/sdcard/Download/wynik"], "target_dir": "/srv/projekt/odbior" }
+```
+
+```text
+pobrano 2 plików (18 B) do /srv/projekt/odbior
+sdcard/Download/wynik/log.txt 15 B e8e5a66e15b7
+sdcard/Download/wynik/raport.txt 3 B 2d27fbdf4e8c
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "paths": ["/sdcard/Download/wynik"], "target_dir": "/srv/projekt/odbior" }
+```
+
+```text
+forma local niedostępna dla puli android (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmAndroidGet ponownie z form="cloud"
 ```
 
 ## Zasady działania

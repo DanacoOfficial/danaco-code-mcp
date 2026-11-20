@@ -40,6 +40,22 @@ Narzędzie nie ma poleceń.
 | `since_start` | boolean | nie | Zostawia wiersze od ostatniego udanego `VmAndroidRun` (albo `VmAndroidInstall` z `run`) w tej sesji maszyny; wiersze bez znacznika czasu zostają. Domyślnie `false`. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `android`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmAndroidInfo` w `$DANACO_SESSION/native/vm/guides/android.md`.
+
+### Forma lokalna (`local`)
+
+- `logcat -d -v threadtime -t <wiersze>` (bez `lines` 500, zakres 10–5000), proces pakietu z `pidof`, filtr znaczników; po wierszu `--- bufor awarii ---` bufor `crash` (200 wierszy). Teksty do 400000 i 50000 znaków.
+- Limit operacji 300 s (`DANACO_TOOLS_VM_RUN_TIMEOUT_S`).
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 4 wątki procesora, 4096 MB pamięci i 24 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"dziennik","pakiet","linie","filtr"}`; bez `lines` pole `linie` = 500 (`DANACO_VM_CLOUD_LOGCAT_LINES`); pole `awarie` odpowiedzi trafia po wierszu `--- bufor awarii ---`.
+- Nieudane nawiązanie połączenia jest ponawiane najwyżej 2 razy co 1000 ms (`DANACO_VM_CLOUD_CONNECT_RETRIES`, `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS`).
+- Adres chmury `android`: `DANACO_VM_CLOUD_ANDROID_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Błędy jednej aplikacji; ramki spoza pakietu zastąpione licznikiem (dziennik z testów programu):
@@ -88,6 +104,33 @@ Brak wierszy na żądanym poziomie:
 
 ```text
 brak wierszy dziennika
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "package": "pl.example.app", "level": "E", "lines": 200 }
+```
+
+```text
+11-19 15:00:03.000 E AndroidRuntime: FATAL EXCEPTION: main
+11-19 15:00:03.000 E AndroidRuntime: java.lang.IllegalStateException: brak konfiguracji
+11-19 15:00:03.000 E AndroidRuntime: 	at pl.example.app.Main.onCreate(Main.kt:27)
+  … 2 ramek pominiętych
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "package": "pl.example.app", "level": "E", "lines": 200 }
+```
+
+```text
+forma local niedostępna dla puli android (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmAndroidLogcat ponownie z form="cloud"
 ```
 
 ## Zasady działania
