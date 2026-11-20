@@ -174,7 +174,7 @@ Parametry ścieżkowe: `file_path`, `notebook_path`, `path`, `paths`, `files`, `
 | `cwd` | wszystkie | katalog dla ścieżek względnych | katalog roboczy sesji |
 | `format` | wszystkie | `text`, `json` | `text` |
 
-Polecenie `rules` opisuje listę chronioną danymi strażnicy rdzenia (`context.guard.rules()`): katalogi Operatora, człony ścieżek, nazwy plików, drzewa i wnętrze repozytorium; pełny wykaz w polu `guard` danych. Gdy sekrety rozstrzyga usługa Code CLI, wiersz to zaznacza.
+Polecenie `rules` opisuje listę chronioną danymi strażnicy rdzenia (`context.guard.rules()`): katalogi Operatora, człony ścieżek, nazwy plików, drzewa i wnętrze repozytorium; ścieżki w katalogu sesji w zapisie zwięzłym `$DANACO_SESSION/…`, pełny wykaz w polu `guard` danych. Gdy sekrety rozstrzyga usługa Code CLI, wiersz to zaznacza.
 
 ### 4.3 Przykłady
 

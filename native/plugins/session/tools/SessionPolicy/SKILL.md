@@ -147,14 +147,14 @@ Obowiązujące reguły (sesja bez korzeni przestrzeni roboczej):
 
 ```text
 zakres zapisu: bez ograniczenia; katalog sesji zawsze dozwolony
-strażnica ścieżek: katalogi Operatora $S/native/prompt-query, $S/native/sub-assist, $S/native/operator-results, $S/native/seal +4; człony .sekrety, .ssh, .gnupg, .aws; nazwy .env, .env.*, *.env, .netrc +5; drzewa /root, /etc/danaco/secrets, /etc/shadow, /etc/gshadow; wnętrze repozytorium (zapis) .git
+strażnica ścieżek: katalogi Operatora $DANACO_SESSION/native/prompt-query, $DANACO_SESSION/native/sub-assist, $DANACO_SESSION/native/operator-results, $DANACO_SESSION/native/seal +4; człony .sekrety, .ssh, .gnupg, .aws; nazwy .env, .env.*, *.env, .netrc +5; drzewa /root, /etc/danaco/secrets, /etc/shadow, /etc/gshadow; wnętrze repozytorium (zapis) .git
 polecenia czekające: odrzucane (sleep, wait, watch, tail -f, read -t, pętle odpytujące)
 polecenia zmieniające pliki: 25 wzorców dających alarm przed wykonaniem
 usługi podglądu: rejestr podłączona, hooki niepodłączona, uprawnienia niepodłączona
 przestrzeń robocza: bez korzeni, zapis nie jest ograniczony do korzeni
 ```
 
-W wyniku `$S` oznacza bezwzględną ścieżkę katalogu sesji.
+Ścieżki w katalogu sesji wynik podaje w zapisie zwięzłym `$DANACO_SESSION/…`; pełne ścieżki są w polu `guard` danych.
 
 Zapis do korzenia tylko do odczytu w sesji z przestrzenią roboczą (wynik z testów programu):
 
