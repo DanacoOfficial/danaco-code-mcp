@@ -56,7 +56,7 @@ async function awaitConcurrentStart(run: AndroidRun): Promise<Slot | undefined> 
 }
 
 /** Sesja z czystego wzorca: obraz i wzorzec przy pierwszym starcie, emulator bez okna z KVM, root, sieć, narzędzia. */
-async function bootSession(run: AndroidRun, slot: Slot, profile: DeviceProfile, started: number): Promise<Record<string, unknown>> {
+async function bootSession(run: AndroidRun, slot: Slot, profile: DeviceProfile, started: number, notes: string[]): Promise<Record<string, unknown>> {
   const settings = run.settings;
   const call = run.local.call;
   const record = slot.record;
@@ -82,7 +82,8 @@ async function bootSession(run: AndroidRun, slot: Slot, profile: DeviceProfile, 
   call.progress("Sieć urządzenia (Wi-Fi AndroidWifi, internet)");
   const network = await connectNetwork(run, record.kontener);
   call.progress("Narzędzia urządzenia w " + settings.DEVICE_BIN_DIR);
-  const tools = await uploadDeviceTools(run, record.kontener);
+  const { tools, notes: toolNotes } = await uploadDeviceTools(run, record.kontener);
+  notes.push(...toolNotes);
   const version = await onDevice(run, record.kontener, "getprop ro.build.version.release; getprop ro.build.version.sdk; wm size");
   const rows = version.text.split("\n").map((row) => row.trim()).filter((row) => row !== "");
   record.gotowa = true;
@@ -117,7 +118,7 @@ async function startSession(run: AndroidRun, operation: OperationOf<"start">): P
   const notes: string[] = [];
   const slot = await waitForSlot(run, slotCount(run.settings, run.local.host), operation.queueS, profile, notes);
   try {
-    return { ...json(await bootSession(run, slot, profile, started)), stderr: notes.join("\n") };
+    return { ...json(await bootSession(run, slot, profile, started, notes)), stderr: notes.join("\n") };
   } catch (error) {
     await releaseSlot(run, slot);
     throw error;

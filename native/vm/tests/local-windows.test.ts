@@ -46,9 +46,10 @@ function windowsHarness(vnc: VncClient, env: Record<string, string> = {}): Local
 }
 
 const START = { op: "start", queueS: 60, device: "", project: "" } as const;
+const VNC_PASSWORD = { DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS: "8" };
 
 test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, hasło konta w pliku 0600, a sesja startuje na warstwie różnicowej", async () => {
-  const local = windowsHarness(fakeVnc());
+  const local = windowsHarness(fakeVnc(), VNC_PASSWORD);
   const started = await local.run("windows", START);
   expect(started.stderr).toBe("");
   const response = responseOf(started);
@@ -91,9 +92,9 @@ test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, ha
   expect(existsSync(join(stateDir, "sessions", local.name("windows", "s1")))).toBe(false);
 });
 
-test("windows: VNC_PASSWORD_CHARS 0 wyłącza hasło VNC: bez zmiennych ekranu dockur, pliku sekretu i hasła w podglądzie", async () => {
+test("windows: hasło VNC domyślnie wyłączone do próby na żywo (VNC_PASSWORD_CHARS 0): bez zmiennych ekranu dockur, pliku sekretu i hasła w podglądzie", async () => {
   const vnc = fakeVnc();
-  const local = windowsHarness(vnc, { DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS: "0" });
+  const local = windowsHarness(vnc);
   const response = responseOf(await local.run("windows", START));
   expect(String(response["podglad"])).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   expect(response["haslo_vnc"]).toBeUndefined();
@@ -143,7 +144,7 @@ test("windows: PowerShell z kodem wyjścia, program na pulpicie, limit czasu z z
 
 test("windows: zrzut ekranu i akcje przez klienta VNC na porcie 5900, wklejanie przez schowek pulpitu i kontrola akcji", async () => {
   const vnc = fakeVnc();
-  const local = windowsHarness(vnc);
+  const local = windowsHarness(vnc, VNC_PASSWORD);
   expect((await local.run("windows", START)).code).toBe(0);
   const image = join(local.directory("screen"), "ekrany", "ekran.png");
   expect(responseOf(await local.run("windows", { op: "screenshot", targetFile: image }))).toEqual({ bajtow: samplePng(4, 3).byteLength, szerokosc: 4, wysokosc: 3 });

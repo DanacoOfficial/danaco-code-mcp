@@ -46,7 +46,8 @@ const WINDOWS = {
   TEMPLATE_POLL_S: 30,
   STOP_GRACE_S: 180,
   PASSWORD_BYTES: 18,
-  VNC_PASSWORD_CHARS: 8,
+  /** 0 do próby na żywo z kontenerem dockur: QEMU z password-secret przy websocket=unix i hasło noVNC są niesprawdzone; 8 włącza hasło. */
+  VNC_PASSWORD_CHARS: 0,
   VNC_SECRET_FILE: "vnc.secret",
   VNC_DISPLAY: "vnc=:0,websocket=unix:/run/shm/vnc-ws.sock,password-secret=danaco-vnc",
   VNC_ARGUMENTS: "-object secret,id=danaco-vnc,file={file}",

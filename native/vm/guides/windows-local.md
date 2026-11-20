@@ -110,7 +110,7 @@ Formy nakładają się bez ograniczeń: jedna sesja Code CLI prowadzi jednocześ
 | `VmWindowsExec` | skrypt PowerShell `-EncodedCommand` przez SSH w `C:\praca`; `desktop=true` uruchamia program w sesji pulpitu zadaniem harmonogramu |
 | `VmWindowsUpload` | pliki przez katalog wymiany `\\host.lan\Data` i `robocopy` (`replace=true` jako `/MIR`, bez katalogu `.srodowisko`) |
 | `VmWindowsGet` | `robocopy` z katalogu pracy do katalogu wymiany, potem kopia na host |
-| `VmWindowsScreenshot` | klient VNC Code CLI na porcie VNC kontenera (5900) opublikowanym na `DANACO_VM_LOCAL_BIND_ADDRESS`, z hasłem VNC sesji, PNG 8-bitowy RGBA |
+| `VmWindowsScreenshot` | klient VNC Code CLI na porcie VNC kontenera (5900) opublikowanym na `DANACO_VM_LOCAL_BIND_ADDRESS`, z hasłem VNC sesji, gdy jest włączone, PNG 8-bitowy RGBA |
 | `VmWindowsInput` | zdarzenia RFB klienta VNC; `paste` przez schowek pulpitu (`DANACO_VM_LOCAL_WINDOWS_CLIPBOARD_WAIT_S`) |
 
 Opis parametrów i wyników każdego narzędzia zawiera jego skill w pluginie `vm` Code CLI (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/vm/tools/<Narzędzie>/SKILL.md`). Funkcje narzędzi: `VmWindowsInfo` — opis puli z katalogu wzorców, skill maszyny, ten dokument i stan obu form; `VmWindowsStatus` — gniazda, kolejka i stan własnej sesji; `VmWindowsStart` — start sesji maszyny z wzorca; `VmWindowsStop` — zatrzymanie w dwóch krokach: plan, potem `plan_id`; `VmWindowsExec` — polecenie albo seria poleceń w maszynie; `VmWindowsUpload` — wysyłka katalogu hosta do maszyny; `VmWindowsGet` — pobranie plików z maszyny na host; `VmWindowsScreenshot` — zrzut ekranu PNG; `VmWindowsInput` — seria akcji ekranu.
@@ -265,7 +265,7 @@ Host bez katalogu wzorców (laptop, serwer klienta bez dostępu do `DANACO_VM_LO
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_POLL_S` | liczba | `30` | liczba całkowita ≥ 0 | odstęp sprawdzania końca instalacji i notatek postępu |
 | `DANACO_VM_LOCAL_WINDOWS_STOP_GRACE_S` | liczba | `180` | liczba całkowita ≥ 0 | czas zamknięcia ACPI po instalacji wzorca |
 | `DANACO_VM_LOCAL_WINDOWS_PASSWORD_BYTES` | liczba | `18` | liczba całkowita ≥ 0 | liczba losowych bajtów hasła konta |
-| `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS` | liczba | `8` | liczba całkowita ≥ 0 | długość losowego hasła VNC sesji (uwierzytelnienie VNC typu 2 używa najwyżej 8 znaków); 0 wyłącza hasło |
+| `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS` | liczba | `0` | liczba całkowita ≥ 0 | długość losowego hasła VNC sesji (uwierzytelnienie VNC typu 2 używa najwyżej 8 znaków); 0 wyłącza hasło |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_SECRET_FILE` | napis | `vnc.secret` | nazwa pliku | plik hasła VNC (prawa 0600) w katalogu dysku sesji, w kontenerze pod `/storage` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_DISPLAY` | napis | `vnc=:0,websocket=unix:/run/shm/vnc-ws.sock,password-secret=danaco-vnc` | opcje `-display` QEMU | zmienna `DISPLAY` dockur przy haśle VNC: ekran VNC z gniazdem WebSocket podglądu noVNC i hasłem z obiektu `secret` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_ARGUMENTS` | napis | `-object secret,id=danaco-vnc,file={file}` | argumenty QEMU; `{file}` = plik hasła w kontenerze | zmienna `ARGUMENTS` dockur przy haśle VNC |
@@ -356,17 +356,17 @@ Porty:
 | Port kontenera | Usługa | Publikacja na hoście |
 |---|---|---|
 | 22 (`DANACO_VM_LOCAL_WINDOWS_SSH_PORT`) | OpenSSH Windows, powłoka PowerShell | `127.0.0.1:<port przydzielony>` |
-| 5900 (`DANACO_VM_LOCAL_WINDOWS_VNC_PORT`) | ekran VNC (QEMU), hasło VNC sesji | `127.0.0.1:<port przydzielony>`, pole `vnc` odpowiedzi startu |
-| 8006 (`DANACO_VM_LOCAL_WINDOWS_WEB_PORT`) | podgląd ekranu w przeglądarce (dockur, noVNC pyta o hasło VNC sesji) | adres z `DANACO_VM_LOCAL_WINDOWS_PREVIEW_URL`, pole `podglad` odpowiedzi startu |
+| 5900 (`DANACO_VM_LOCAL_WINDOWS_VNC_PORT`) | ekran VNC (QEMU), hasło VNC sesji przy `VNC_PASSWORD_CHARS` > 0 | `127.0.0.1:<port przydzielony>`, pole `vnc` odpowiedzi startu |
+| 8006 (`DANACO_VM_LOCAL_WINDOWS_WEB_PORT`) | podgląd ekranu w przeglądarce (dockur; noVNC pyta o hasło VNC sesji przy `VNC_PASSWORD_CHARS` > 0) | adres z `DANACO_VM_LOCAL_WINDOWS_PREVIEW_URL`, pole `podglad` odpowiedzi startu |
 | 3389/tcp i 3389/udp (`DANACO_VM_LOCAL_WINDOWS_RDP_PORT`) | RDP | `127.0.0.1:<port przydzielony>` |
 
-Ekran VNC (port 5900 kontenera) i podgląd noVNC (port 8006) obrazu dockur są publikowane wyłącznie na `DANACO_VM_LOCAL_BIND_ADDRESS` (`127.0.0.1`) i wymagają hasła VNC sesji, więc inne konta lokalne hosta Code CLI nie przejmą pulpitu bez hasła. Ochrona ma granice:
+Ekran VNC (port 5900 kontenera) i podgląd noVNC (port 8006) obrazu dockur są publikowane wyłącznie na `DANACO_VM_LOCAL_BIND_ADDRESS` (`127.0.0.1`). Wartość domyślna `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS` to `0`: ekran jest bez hasła, dopóki próba na żywo z kontenerem dockur nie potwierdzi, że QEMU przyjmuje `password-secret` razem z `websocket=unix`, port VNC i noVNC pytają o hasło, a `VmWindowsScreenshot` i `VmWindowsInput` działają. Po udanej próbie Operator ustawia `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS=8`; wtedy oba porty wymagają hasła VNC sesji i inne konta lokalne hosta Code CLI nie przejmą pulpitu bez hasła. Ochrona hasłem ma granice:
 
 - uwierzytelnienie VNC typu 2 (DES, do 8 znaków) blokuje połączenie bez hasła, ale nie szyfruje ruchu; obraz ekranu i zdarzenia płyną jawnie przez pętlę zwrotną;
 - hasło leży w pliku 0600 katalogu stanu konta Code CLI i w polach `podglad` oraz `haslo_vnc` odpowiedzi startu; konto `root` hosta i konta z dostępem do demona kontenerów (grupa `docker`) odczytają je z katalogu sesji albo z kontenera;
 - zmienne `DISPLAY` i `ARGUMENTS` są wewnętrznym interfejsem obrazu dockur (sprawdzonym w `qemux/qemu` 7.48, na którym stoi przypięty obraz dockur 6.05); po zmianie `DANACO_VM_LOCAL_WINDOWS_IMAGE` trzeba potwierdzić próbą na żywo, że port VNC i podgląd pytają o hasło;
 - instalacja wzorca publikuje podgląd 8006 bez hasła na czas instalacji (wzorzec nie zawiera danych projektu);
-- `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS=0` przywraca ekran bez hasła; wtedy na hoście wieloużytkownikowym używaj formy chmury albo ogranicz konta hosta.
+- przy `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS=0` (wartość domyślna) ekran jest bez hasła; na hoście wieloużytkownikowym używaj wtedy formy chmury albo ogranicz konta hosta.
 
 ### 3.4 Limity i czasy
 
