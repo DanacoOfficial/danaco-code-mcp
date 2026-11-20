@@ -267,6 +267,32 @@ describe("Write: wsad zmieniający istniejące pliki w dwóch krokach", () => {
     expect(bench.read("kopia.txt")).toBe("pierwsza\n");
   });
 
+  test("apply wsadu z istniejącymi plikami jest jedną transakcją: nowy błąd po zapisie przywraca wszystkie pliki", async () => {
+    await bench.cleanup();
+    const written = new Set<string>();
+    const lsp = {
+      diagnostics: async (path: string) => {
+        const broken = path.endsWith("c.ts") && written.has(path);
+        written.add(path);
+        return broken ? [{ line: 1, column: 14, message: "Cannot redeclare block-scoped variable", checker: "lsp" }] : [];
+      },
+    };
+    bench = createBench({ services: { lsp } });
+    const first = bench.file("a.ts", "export const a = 1;\n");
+    const third = bench.file("c.ts", "export const c = 1;\n");
+    const files = [{ file_path: first, content: "export const a = 2;\n" }, { file_path: bench.path("b.ts"), content: "export const b = 1;\n" }, { file_path: third, content: "export const c = 2;\n" }];
+    const planned = await bench.call("Write", { files });
+    expect(planned.text).toStartWith("plan-1: plików 3, w tym zmienianych istniejących 2");
+    written.clear();
+    const done = await bench.call("Write", { action: "apply", plan_id: planOf(planned) });
+    expect(done.isError).toBe(true);
+    expect(done.text).toStartWith("WYCOFANO");
+    expect(done.text).toContain("c.ts:1:14");
+    expect(bench.read("a.ts")).toBe("export const a = 1;\n");
+    expect(bench.exists("b.ts")).toBe(false);
+    expect(bench.read("c.ts")).toBe("export const c = 1;\n");
+  });
+
   test("wymóg odczytu przed nadpisaniem działa w podglądzie wsadu, a wykonanie planu go zachowuje", async () => {
     await bench.cleanup();
     const ledger = new MemoryLedger();
