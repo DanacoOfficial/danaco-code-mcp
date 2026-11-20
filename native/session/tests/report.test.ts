@@ -193,7 +193,10 @@ test("activity filtruje zdarzenia, stronicuje kursorem i pilnuje granicy Operato
   expect(older.text.split("\n")[0]).toBe("zdarzenia 1 z 4");
   expect(older.text).toContain("work-1");
   expect((await call(harness, "Report", { action: "activity", cursor: "zły" })).text).toContain("ERR invalid_argument: Pole cursor");
-  expect((await call(harness, "Report", { action: "activity", limit: 11 })).text).toContain("Pole limit przyjmuje wartości 1–10.");
+  const lowered = await call(harness, "Report", { action: "activity", limit: 11 });
+  expect(lowered.isError).toBe(false);
+  expect(lowered.text.split("\n")[0]).toMatch(/^zdarzenia 10 z \d+ \| cursor=\S+ \| limit 11 obniżono do limitu Operatora 10$/);
+  expect((lowered.data as { limit: number }).limit).toBe(10);
 });
 
 test("zakres today i all obejmuje sąsiednie sesje, since ustawia dolną granicę", async () => {

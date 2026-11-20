@@ -233,3 +233,26 @@ test("GitCommit: rewizja zapisuje temat i liczbę plików w wykazie rewizji sesj
   expect(recorded["files"]).toBe(1);
   expect(existsSync(join(fixture.harness.sessionDir, "native", "git", "index-" + committed.id + "-commit"))).toBe(false);
 });
+
+test("GitCommit: verbosity zmienia wynik rewizji i podglądu wszystkich zmian", async () => {
+  write(fixture.repo, "t.txt", "a\nB\nc\nd\n");
+  const quiet = await fixture.call("GitCommit", { message: "fix(t): zmień wiersz", files: ["t.txt"], verbosity: "quiet" });
+  expect(quiet.text).toMatch(/^[0-9a-f]{7} fix\(t\): zmień wiersz$/);
+  write(fixture.repo, "t.txt", "a\nB\nC\nd\n");
+  write(fixture.repo, "src/a.ts", SOURCE.replace("return 1;", "return 10;"));
+  const verbose = await fixture.call("GitCommit", { message: "fix(t): zmień dwa pliki", files: ["t.txt", "src/a.ts"], verbosity: "verbose" });
+  const lines = verbose.text.split("\n");
+  expect(lines[0]).toMatch(/^[0-9a-f]{7} fix\(t\): zmień dwa pliki \| pliki 2 \+2 -2 \| work/);
+  expect(lines).toContain("  src/a.ts +1 -1");
+  expect(lines).toContain("  t.txt +1 -1");
+  expect(lines.at(-1)).toBe("pełna różnica: " + String(dataOf(verbose)["diff_path"]));
+  write(fixture.repo, "t.txt", "a\nB\nC\nD\n");
+  write(fixture.repo, "nowy.txt", "x\n");
+  const normal = await fixture.call("GitCommit", { message: "fix(t): zmień resztę", all: true });
+  expect(normal.text.split("\n")).toContain("  nowy.txt");
+  const brief = await fixture.call("GitCommit", { message: "fix(t): zmień resztę", all: true, verbosity: "quiet" });
+  const shown = brief.text.split("\n");
+  expect(shown).toHaveLength(2);
+  expect(shown[0]).toMatch(/^plan-\d+ rewizja wszystkich zmian: pliki 2 \(nieśledzone 1\)/);
+  expect(shown[1]).toBe("wykonanie: GitCommit plan_id=" + planId(brief.text));
+});
