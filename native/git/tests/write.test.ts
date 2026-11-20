@@ -5,6 +5,10 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SessionStore, systemClock } from "../../core/index.ts";
+import { createHarness } from "../../core/testing.ts";
+import { openSafety } from "../../safety/index.ts";
+import { tools } from "../index.ts";
 import { FOOTER } from "../policy.ts";
 import { FAKE_TOKEN, commitAll, dataOf, removeCreated, setup, sh, temporaryDirectory, write } from "./helpers.ts";
 import type { Fixture } from "./helpers.ts";
@@ -365,4 +369,50 @@ test("GitBranch worktree_remove: dwa kroki, alarm przy niezatwierdzonych zmianac
   expect((await fixture.call("GitBranch", { action: "worktree_remove", path: fixture.repo })).text).toContain("Główne drzewo robocze");
   expect((await fixture.call("GitBranch", { action: "worktree_remove", path: join(base, "brak") })).text).toContain("ERR not_found");
   expect((await fixture.call("GitBranch", { action: "worktree_remove" })).text).toContain("wymaga pola path");
+});
+
+test("GitBranch worktree_remove: pliki ignorowane i z poświadczeniami trafiają do kosza sesji, a Undo je przywraca", async () => {
+  const tree = join(temporaryDirectory("danaco-git-wt-"), "drzewo");
+  write(fixture.repo, ".gitignore", "build/\n.env\n");
+  commitAll(fixture.repo, "chore(repo): dodaj .gitignore");
+  sh(fixture.repo, "worktree", "add", "-q", "-b", "lokalna", tree);
+  write(tree, ".env", "KLUCZ=lokalny\n");
+  write(tree, "build/out.js", "wynik\n");
+  write(tree, "credentials.json", "{}\n");
+  write(tree, "notatka.txt", "praca\n");
+  const preview = await fixture.call("GitBranch", { action: "worktree_remove", path: tree });
+  expect(preview.text).toContain("NIEZATWIERDZONE ZMIANY: pliki 2; BEZ KOPII W PUNKCIE KONTROLNYM (ignorowane i z poświadczeniami): pliki 3; wykonanie wymaga intended=" + JSON.stringify([tree]));
+  expect(preview.text).toContain("  - notatka.txt\n  - .env (kosz sesji)\n  - build (kosz sesji)\n  - credentials.json (kosz sesji)");
+  const blocked = await fixture.call("GitBranch", { action: "worktree_remove", plan_id: planId(preview.text) });
+  expect(blocked.text).toStartWith("!!! ALARM: USUNIĘCIE DRZEWA ROBOCZEGO Z NIEZATWIERDZONYMI ZMIANAMI — NIC NIE USUNIĘTO !!!");
+  expect(blocked.text).toContain("Pliki bez kopii w punkcie kontrolnym (ignorowane i z poświadczeniami, do kosza sesji): 3");
+  expect(existsSync(join(tree, ".env"))).toBe(true);
+  const done = await fixture.call("GitBranch", { action: "worktree_remove", plan_id: planId(preview.text), intended: [tree] });
+  expect(done.text).toBe(["usunięto drzewo robocze " + tree + " | gałąź lokalna zostaje", "punkt kontrolny cp-1 (pliki 1)", "kosz sesji: pliki 3 bez kopii w punkcie kontrolnym (op-1)",
+    "przywrócenie: GitBranch action=worktree_add, potem GitCheckpoint action=restore checkpoint_id=cp-1 w nowym drzewie, potem Undo action=operation operation_id=op-1"].join("\n"));
+  expect(existsSync(tree)).toBe(false);
+  expect(sh(fixture.repo, "show", "refs/danaco/checkpoints/cp-1:notatka.txt")).toBe("praca\n");
+  const safety = openSafety({ session: new SessionStore({ DANACO_SESSION: fixture.harness.sessionDir }), clock: systemClock });
+  sh(fixture.repo, "worktree", "add", "-q", tree, "lokalna");
+  safety.changes.undo({ kind: "operation", id: "op-1" });
+  expect(readFileSync(join(tree, ".env"), "utf8")).toBe("KLUCZ=lokalny\n");
+  expect(readFileSync(join(tree, "build/out.js"), "utf8")).toBe("wynik\n");
+  expect(readFileSync(join(tree, "credentials.json"), "utf8")).toBe("{}\n");
+});
+
+test("GitBranch worktree_remove: katalog o nazwie od „..” w drzewie nadal chroni katalog roboczy narzędzi", async () => {
+  const tree = join(temporaryDirectory("danaco-git-wt-"), "drzewo");
+  sh(fixture.repo, "worktree", "add", "-q", "-b", "kropki", tree);
+  const cwd = join(tree, "..cache", "x");
+  mkdirSync(cwd, { recursive: true });
+  const harness = createHarness(tools, { program: "git", overrides: { cwd } });
+  try {
+    const receipt = harness.executor.submit("GitBranch", { repo: fixture.repo, action: "worktree_remove", path: tree });
+    const event = await harness.channel.result(receipt.id);
+    expect(event.text).toContain("Katalog roboczy narzędzi leży w drzewie " + tree);
+    expect(existsSync(tree)).toBe(true);
+  } finally {
+    await harness.executor.shutdown();
+    harness.cleanup();
+  }
 });

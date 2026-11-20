@@ -37,7 +37,7 @@ Parametr wyboru: `action`; polecenie domyślne: `list`.
 | `rename` | zmienia nazwę gałęzi i wykazuje pozostawione odwołania do starej nazwy | `name`, `new_name` (wymagane) |
 | `worktree_add` | dodaje drzewo robocze dla gałęzi nowej albo istniejącej | `name`, `path` (wymagane), `start_point` |
 | `worktree_list` | wykaz drzew roboczych | — |
-| `worktree_remove` | usuwa dodatkowe drzewo robocze w dwóch krokach; gałąź zostaje; niezatwierdzone zmiany wstrzymuje alarm, a po potwierdzeniu trafiają do punktu kontrolnego przed `git worktree remove --force`; drzewo główne, zablokowane i zawierające katalog roboczy narzędzi są odrzucane | `path` (podgląd), `plan_id` (wykonanie), `intended` (ścieżka drzewa) |
+| `worktree_remove` | usuwa dodatkowe drzewo robocze w dwóch krokach; gałąź zostaje; niezatwierdzone zmiany, pliki ignorowane i pliki z poświadczeniami wstrzymuje alarm, a po potwierdzeniu zmiany trafiają do punktu kontrolnego, pliki bez kopii w punkcie kontrolnym (ignorowane, z poświadczeniami, chronione) do kosza sesji jedną operacją `op-N` (cofnięcie: `Undo`), potem `git worktree remove --force`; drzewo główne, zablokowane i zawierające katalog roboczy narzędzi są odrzucane | `path` (podgląd), `plan_id` (wykonanie), `intended` (ścieżka drzewa) |
 | `trash_list` | wykaz kosza odwołań: kopie usuniętych gałęzi i wpisów schowka (`stash-<skrót>`) | — |
 | `trash_purge` | usuwa pozycje kosza odwołań w dwóch krokach | `names` (podgląd; domyślnie wszystkie), `plan_id` (wykonanie) |
 

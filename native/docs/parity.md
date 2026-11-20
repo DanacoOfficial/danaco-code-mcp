@@ -2341,7 +2341,7 @@ Ulepszenia (lista kontrolna autora):
 
 - [ ] [bezpieczeństwo] `switch` przy niezapisanych zmianach: alarm z wykazem plików i propozycją `GitCheckpoint`; kontynuacja wymaga `intended`
 - [ ] [funkcja] polecenia `delete` (dwa kroki, tylko gałęzie scalone albo z jawnym potwierdzeniem; gałęzie chronione odrzucane), `rename`, `worktree_add`, `worktree_list`
-- [ ] [bezpieczeństwo] `worktree_remove` w dwóch krokach: drzewo z niezatwierdzonymi zmianami wymaga `intended` ze ścieżką drzewa (alarm), a zmiany trafiają przed usunięciem do punktu kontrolnego; drzewo główne, zablokowane i zawierające katalog roboczy narzędzi są odrzucane; gałąź zostaje
+- [ ] [bezpieczeństwo] `worktree_remove` w dwóch krokach: drzewo z niezatwierdzonymi zmianami wymaga `intended` ze ścieżką drzewa (alarm), a zmiany trafiają przed usunięciem do punktu kontrolnego, pliki ignorowane i z poświadczeniami do kosza sesji (operacja `op-N`, cofnięcie `Undo`); drzewo główne, zablokowane i zawierające katalog roboczy narzędzi są odrzucane; gałąź zostaje
 - [ ] [znaki] `list`: gałąź bieżąca, śledzenie, wiek ostatniej rewizji; gałęzie scalone zwinięte do licznika
 - [ ] [sterowanie] wykaz gałęzi chronionych `DANACO_TOOLS_GIT_PROTECTED_BRANCHES`
 
