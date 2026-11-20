@@ -87,6 +87,7 @@ ERR invalid_argument: Pole get_on_stop wymaga pól ttl_min i target_dir.
 - Sesja startuje z czystego wzorca i znika po zatrzymaniu wraz z danymi; wyniki trzeba pobrać wcześniej.
 - Z `ttl_min` zegar sesji po upływie bezczynności sam zatrzymuje maszynę, pobiera przedtem `get_on_stop` do `target_dir` i doręcza wynik zdarzeniem; nieudane pobranie zostawia maszynę działającą.
 - Jedna sesja Code CLI może mieć naraz najwyżej 4 sesje maszyn (limit Operatora).
+- Forma `local`: pierwszy start na hoście instaluje wzorzec Windows 11 przez dockur (z sieci, do `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S`; postęp i adres podglądu instalacji w notatkach zadania); hasło konta leży w pliku z prawami 0600 w katalogu stanu, a odpowiedź startu podaje adres podglądu w przeglądarce (`podglad`) i serwera VNC (`vnc`).
 
 ## Pułapki i typowe błędy
 

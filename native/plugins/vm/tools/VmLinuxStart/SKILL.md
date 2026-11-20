@@ -87,6 +87,7 @@ ERR invalid_argument: Pole get_on_stop wymaga pól ttl_min i target_dir.
 - Sesja startuje z czystego wzorca i znika po zatrzymaniu wraz z danymi; wyniki trzeba pobrać wcześniej.
 - Z `ttl_min` zegar sesji po upływie bezczynności sam zatrzymuje maszynę, pobiera przedtem `get_on_stop` do `target_dir` i doręcza wynik zdarzeniem; nieudane pobranie zostawia maszynę działającą.
 - Jedna sesja Code CLI może mieć naraz najwyżej 4 sesje maszyn (limit Operatora).
+- Forma `local`: pierwszy start na hoście buduje wzorzec Debiana 13 (obraz chmurowy sprawdzany skrótem SHA-512, cloud-init, zwykle kilka minut; postęp w notatkach zadania); bez wolnego gniazda hosta (`DANACO_VM_LOCAL_SLOTS`) start kończy się błędem z wykazem zajmujących sesji, bez kolejki.
 
 ## Pułapki i typowe błędy
 

@@ -97,6 +97,7 @@ ERR waiting_command: Polecenie czekające (sleep) jest odrzucane. Wynik każdego
 - Polecenia czekające są odrzucane przed uruchomieniem: `sleep`, `wait`, `watch`, `tail -f`, `read -t`, `inotifywait` oraz pętle odpytujące.
 - Narzędzie nie ma podglądu ani cofania: skutków polecenia w maszynie nie przywraca `Undo`. Maszyna jest odizolowana i znika po `VmLinuxStop`.
 - Każde wykonane polecenie przesuwa termin samoczynnego zatrzymania sesji uruchomionej z `ttl_min`.
+- Forma `local`: polecenie działa przez SSH z kluczem hosta Code CLI; po `timeout_s` cała grupa procesów polecenia w maszynie dostaje `KILL`, a wynik ma stan `TIMEOUT`.
 
 ## Pułapki i typowe błędy
 

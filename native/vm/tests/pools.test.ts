@@ -168,21 +168,27 @@ test("studio: render w czterech trybach, podgląd i zmiana profilu", async () =>
   expect((await harness.call("VmDesignStudioProfile", { new_profile: "cad" })).state).toBe("rejected");
 });
 
-test("backendy wbudowane bez gniazda chmury: obie formy zgłaszają niedostępność, a narzędzie nie wykonuje operacji", async () => {
+test("backendy wbudowane: forma lokalna na hoście bez wirtualizacji i chmura bez gniazda zgłaszają niedostępność, a narzędzie nie wykonuje operacji", async () => {
   await harness.executor.shutdown();
   harness.cleanup();
-  harness = createVmHarness({ services: { vm_backends: undefined } });
+  const empty = temporaryDirectory("danaco-vm-empty-path-");
+  harness = createVmHarness({ env: { PATH: empty, DANACO_VM_LOCAL_KVM_DEVICE: join(empty, "kvm") }, services: { vm_backends: undefined } });
+  const runtimes = "środowisko kontenerów docker: brak programu na PATH; środowisko kontenerów podman: brak programu na PATH";
   const info = await harness.call("VmAndroidInfo");
-  expect(info.text).toMatch(/formy pracy: local niedostępna: local backend not built into this revision; cloud niedostępna: brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_ANDROID_ENDPOINT\)\n/);
+  expect(info.text).toContain("formy pracy: local niedostępna: " + runtimes);
+  expect(info.text).toMatch(/; cloud niedostępna: brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_ANDROID_ENDPOINT\)\n/);
   expect(info.text).toContain("forma wywołania: cloud (wartość domyślna)");
   const status = await harness.call("VmAndroidStatus");
-  expect(status.text).toMatch(/^forma cloud niedostępna dla puli android \(wartość domyślna\):\n- brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_ANDROID_ENDPOINT\)\nforma local również niedostępna:\n- local backend not built into this revision$/);
+  expect(status.text).toMatch(/^forma cloud niedostępna dla puli android \(wartość domyślna\):\n- brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_ANDROID_ENDPOINT\)\nforma local również niedostępna:\n- środowisko kontenerów docker: brak programu na PATH\n/);
   expect(status.isError).toBe(true);
   const forced = harness.executor.submit("VmLinuxStatus", { form: "local" });
   const event = await harness.channel.result(forced.id);
   expect(event.exitCode).toBe(69);
-  expect(event.text).toStartWith("forma local niedostępna dla puli linux (pole form):");
-  expect((await harness.call("VmCatalog")).text).toMatch(/formy linux: local niedostępna: local backend not built into this revision; cloud niedostępna: brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_LINUX_ENDPOINT\)/);
+  expect(event.text).toContain("forma local niedostępna dla puli linux (pole form):\n- środowisko kontenerów docker: brak programu na PATH\n");
+  expect(event.text).toContain("- wirtualizacja KVM niedostępna: brak urządzenia " + join(empty, "kvm") + "\n- brak programów hosta na PATH: ssh, ssh-keygen\n");
+  const catalog = (await harness.call("VmCatalog")).text;
+  expect(catalog).toContain("formy linux: local niedostępna: " + runtimes + "; wirtualizacja KVM niedostępna");
+  expect(catalog).toMatch(/formy linux: [^\n]*; cloud niedostępna: brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_LINUX_ENDPOINT\)/);
 });
 
 test("pomoce wyniku: zwięzły zapis JSON i rozmiary", () => {

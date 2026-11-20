@@ -96,6 +96,7 @@ ERR invalid_argument: Akcja click: x=5000 poza ekranem 1280x800.
 - Cała seria jest przesyłana naraz; przy błędzie wynik ma postać `0/N akcji potwierdzonych` i nie wiadomo, ile akcji maszyna wykonała.
 - Narzędzie nie służy do czekania: `pause` dłuższa niż 1 s jest odrzucana.
 - Wymagana jest działająca sesja (`VmWindowsStart`); program z oknem uruchamia `VmWindowsExec` z `desktop: true`.
+- Forma `local`: akcje wysyła klient VNC Code CLI na port 5900 kontenera; `paste` (jedna na wywołanie) przechodzi przez schowek pulpitu i `ctrl-v`.
 
 ## Pułapki i typowe błędy
 

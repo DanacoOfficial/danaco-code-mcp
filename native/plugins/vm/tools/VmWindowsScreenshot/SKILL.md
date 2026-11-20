@@ -82,6 +82,7 @@ zrzut: /projekty/app/ekran.png 100x50 d72473380ffc
 - Obraz nie trafia do kontekstu, dopóki nie ustawisz `attach: true`; do oceny, czy ekran się zmienił, wystarcza `diff_since`.
 - Wymagana jest działająca sesja (`VmWindowsStart`); program z oknem uruchamia `VmWindowsExec` z `desktop: true`.
 - Zrzut przesuwa termin samoczynnego zatrzymania sesji uruchomionej z `ttl_min`.
+- Forma `local`: zrzut pobiera klient VNC Code CLI z portu 5900 kontenera opublikowanego na `127.0.0.1` pod portem efemerycznym.
 
 ## Pułapki i typowe błędy
 
