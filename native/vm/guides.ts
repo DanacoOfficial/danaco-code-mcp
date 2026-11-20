@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ToolError } from "../core/index.ts";
+import type { ToolContext } from "../core/index.ts";
 import { FORMS } from "./backend.ts";
 import type { VmForm } from "./backend.ts";
 import { textOf } from "./call.ts";
@@ -48,11 +49,15 @@ function guideForms(call: Call): VmForm[] {
 }
 
 /** Zapisuje dokumentację środowiska w `$DANACO_SESSION/native/vm/guides/`: `<środowisko>-<forma>.md` albo `<środowisko>.md` dla obu form. */
+function storeGuide(context: ToolContext, settings: VmSettings, environment: Pool, forms: readonly VmForm[]): GuideRecord {
+  const text = forms.map((form) => readGuide(settings, environment, form)).join("\n\n");
+  const name = forms.length === 1 ? environment + "-" + forms[0] : environment;
+  return { environment, forms: [...forms], path: context.session.write(GUIDES_AREA + name + ".md", text), text };
+}
+
+/** Dokumentacja środowiska puli wywołania dla formy z pola `form` albo obu form. */
 function writeGuide(call: Call): GuideRecord {
-  const forms = guideForms(call);
-  const text = forms.map((form) => readGuide(call.settings, call.pool, form)).join("\n\n");
-  const name = forms.length === 1 ? call.pool + "-" + forms[0] : call.pool;
-  return { environment: call.pool, forms, path: call.context.session.write(GUIDES_AREA + name + ".md", text), text };
+  return storeGuide(call.context, call.settings, call.pool, guideForms(call));
 }
 
 function guideLine(guide: GuideRecord): string {
@@ -89,5 +94,5 @@ function guideSection(text: string, wanted: string): string | undefined {
   return lines.slice(start, length < 0 ? undefined : start + 1 + length).join("\n").trim();
 }
 
-export { guidePath, readGuide, writeGuide, guideLine, guideData, guideHeadings, guideSection };
+export { guidePath, readGuide, storeGuide, writeGuide, guideLine, guideData, guideHeadings, guideSection };
 export type { GuideRecord };

@@ -86,7 +86,6 @@ test("start: profil android, wymagania studia, limity Operatora, wysyłka po sta
   const project = temporaryDirectory("danaco-vm-project-");
   writeTree(project, { "a.txt": "alfa" });
   expect((await harness.call("VmDesignStudioStart", { profile: "web" })).text).toBe("ERR invalid_argument: project: wymagane");
-  expect((await harness.call("VmAndroidStart", { ttl_min: 31 })).text).toContain("najwyżej 30");
   expect((await harness.call("VmAndroidStart", { get_on_stop: ["a"] })).text).toContain("get_on_stop wymaga");
   const started = await harness.call("VmAndroidStart", { profile: "tablet", ttl_min: 5, upload_dir: project });
   expect(started.text).toContain("gotowa: android/abcd1234 (local) po 1.2 s, samoczynne zatrzymanie po 5 min bezczynności");
@@ -182,6 +181,21 @@ async function resultStarting(prefix: string): Promise<{ text: string; isError: 
   const event = await harness.channel.next((item) => item.type === "result" && item.text.startsWith(prefix));
   return event as unknown as { text: string; isError: boolean; data: unknown };
 }
+
+test("ttl_min ponad limit Operatora jest obniżany do limitu z uwagą, a limit 0 wyłącza samoczynne zatrzymanie bez utraty wywołania", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_MAX_TTL_MIN: "30", DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const lowered = await harness.call("VmAndroidStart", { ttl_min: 300 });
+  expect(lowered.text).toBe("gotowa: android/abcd1234 (local) po 1.2 s, samoczynne zatrzymanie po 30 min bezczynności\nttl_min: 300 obniżono do limitu Operatora 30");
+  expect(lowered.data).toMatchObject({ ttl_min: 30, limits: ["ttl_min: 300 obniżono do limitu Operatora 30"] });
+  expect((await harness.call("VmAndroidStop", { idle_stop: true })).text).toContain("samoczynne zatrzymanie za 30 min");
+  await harness.executor.shutdown();
+  harness.cleanup();
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_MAX_TTL_MIN: "0", DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const disabled = await harness.call("VmLinuxStart", { ttl_min: 5, get_on_stop: ["out"], target_dir: temporaryDirectory("danaco-vm-target-") });
+  expect(disabled.text).toBe("gotowa: linux/abcd1234 (local) po 1.2 s\nttl_min i get_on_stop: pominięto, samoczynne zatrzymanie wyłączone przez Operatora (limit 0)");
+  expect(disabled.data).toMatchObject({ ttl_min: null });
+  expect((await harness.call("VmLinuxStop", { idle_stop: true })).text).toStartWith("ERR invalid_argument: Pole idle_stop dotyczy wyłącznie sesji uruchomionej z ttl_min.");
+});
 
 test("bezczynna sesja z ttl_min jest zatrzymywana zegarem rdzenia bez kolejnego wywołania, wraz z pobraniem", async () => {
   const clock = new ManualClock();

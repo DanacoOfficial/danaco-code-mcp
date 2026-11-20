@@ -2,14 +2,15 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { ToolError } from "../core/index.ts";
 import type { ToolResult } from "../core/index.ts";
-import { dispatch, flagOf, invalid, numberOf, profileOf, serverPath, textOf } from "./call.ts";
+import { ALARM_MARK, openSafety } from "../safety/index.ts";
+import { dispatch, flagOf, invalid, listOf, numberOf, profileOf, serverPath, textOf } from "./call.ts";
 import type { Call, Input } from "./call.ts";
 import { TOUCH_ACTIONS, VNC_ACTIONS } from "./names.ts";
-import { failure, isRecord, shortHash } from "./output.ts";
+import { failure, isRecord, shortHash, sizeText } from "./output.ts";
 import { decodePng, diffRasters, encodePng, pngSize, transform } from "./png.ts";
 import type { Region } from "./png.ts";
 import type { PointerAction, TouchAction } from "./requests.ts";
@@ -98,12 +99,43 @@ function describeImage(call: Call, path: string, label: string, reference: strin
   return { text: label + ": " + path + " " + (size === null ? "?" : size.width + "x" + size.height) + " " + shortHash(final) + difference + note, data };
 }
 
-/** Zrzut ekranu maszyny do pliku w katalogu sesji albo pod wskazaną ścieżką. */
+/** Alarm przed nadpisaniem istniejącego pliku z pola `path`; `null`, gdy agent wymienił plik w `intended`. */
+function overwriteAlarm(call: Call, given: string, path: string, bytes: number): ToolResult | null {
+  const intended = listOf(call.input, "intended");
+  if (intended.includes(path) || intended.includes(given)) return null;
+  const lines = [
+    ALARM_MARK + ": zrzut nadpisałby istniejący plik " + path + " (" + sizeText(bytes) + "); zapis wstrzymany, nic nie zmieniono.",
+    "Kontynuacja: to samo wywołanie z intended: " + JSON.stringify([path]) + " (poprzednia treść trafi do migawki sesji; cofnięcie narzędziem Undo).",
+  ];
+  return { text: lines.join("\n"), isError: true, data: { alarm: true, path } };
+}
+
+/** Zrzut zapisany najpierw w katalogu sesji trafia na miejsce istniejącego pliku transakcją z migawką poprzedniej treści. */
+function replaceImage(call: Call, staged: string, path: string, described: ToolResult): ToolResult {
+  const transaction = openSafety(call.context).changes.begin({ summary: "zrzut ekranu maszyny " + call.pool + "/" + call.vmSession + " do " + path, tool: call.tool });
+  transaction.write(path, readFileSync(staged));
+  const operation = transaction.commit()?.id ?? "";
+  const note = operation === "" ? "; treść pliku bez zmian" : "; nadpisano (" + operation + ", cofnięcie: Undo)";
+  const data = { ...(isRecord(described.data) ? described.data : {}), path, ...(operation === "" ? {} : { operation }) };
+  return { text: described.text.replace(staged, path) + note, data };
+}
+
+/**
+ * Zrzut ekranu maszyny do pliku w katalogu sesji albo pod wskazaną ścieżką. Istniejący plik pod `path` jest nadpisywany
+ * dopiero po potwierdzeniu w `intended`, przez migawkę cofaną narzędziem Undo.
+ */
 async function captureScreen(call: Call, reference = referencePath(call)): Promise<ToolResult> {
   const given = textOf(call.input, "path");
   const path = given === "" ? sessionImagePath(call, "ekran") : serverPath(call.context, "write", given, "path");
-  const result = await dispatch(call, { op: "screenshot", targetFile: path }, call.settings.numbers.SHORT_TIMEOUT_S);
-  return result.code !== 0 ? failure(result) : describeImage(call, path, "zrzut", reference);
+  const present = given === "" ? undefined : statSync(path, { throwIfNoEntry: false });
+  const existing = present?.isFile() === true;
+  const alarm = existing ? overwriteAlarm(call, given, path, present?.size ?? 0) : null;
+  if (alarm !== null) return alarm;
+  const target = existing ? sessionImagePath(call, "ekran") : path;
+  const result = await dispatch(call, { op: "screenshot", targetFile: target }, call.settings.numbers.SHORT_TIMEOUT_S);
+  if (result.code !== 0) return failure(result);
+  const described = describeImage(call, target, "zrzut", reference);
+  return existing && described.isError !== true ? replaceImage(call, target, path, described) : described;
 }
 
 function actionOf(item: unknown): Input {

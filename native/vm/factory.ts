@@ -76,7 +76,7 @@ function sessionProperties(pool: Pool): Properties {
 function startProperties(pool: Pool): Properties {
   const properties: Properties = {
     upload_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog na serwerze wysyłany do maszyny od razu po starcie. Domyślnie brak." },
-    ttl_min: { type: "integer", minimum: 1, maximum: 1440, description: "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem; wartość ponad limit Operatora (zmienna DANACO_TOOLS_VM_MAX_TTL_MIN, domyślnie 240) jest odrzucana. Domyślnie brak (bez samoczynnego zatrzymania)." },
+    ttl_min: { type: "integer", minimum: 1, description: "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem; wartość ponad limit Operatora (zmienna DANACO_TOOLS_VM_MAX_TTL_MIN, domyślnie 240) jest obniżana do limitu z uwagą w wyniku, a limit 0 wyłącza samoczynne zatrzymanie. Domyślnie brak (bez samoczynnego zatrzymania)." },
     get_on_stop: { type: "array", items: GLOBS, maxItems: 100, description: "Ścieżki " + REMOTE_PATHS[pool] + " pobierane do target_dir przed samoczynnym zatrzymaniem; wymaga ttl_min. Domyślnie brak." },
     target_dir: { type: "string", minLength: 1, maxLength: 4096, description: "Katalog docelowy na serwerze dla get_on_stop. Domyślnie brak." },
   };
@@ -215,8 +215,12 @@ const SPECS: Record<Operation, OperationSpec> = {
   },
   screenshot: {
     sideEffects: "write",
-    describe: (pool) => "Zapisuje zrzut ekranu maszyny " + pool + " do pliku PNG w katalogu sesji i zwraca ścieżkę, wymiary i skrót; diff_since ocenia zmianę ekranu bez oglądania obrazu. NIE należy używać do sterowania maszyną; służy do tego " + toolName(pool, "input") + ".",
-    properties: () => ({ path: { type: "string", minLength: 1, maxLength: 4096, description: "Plik PNG do zapisu. Domyślnie plik w katalogu sesji." }, ...IMAGE }),
+    describe: (pool) => "Zapisuje zrzut ekranu maszyny " + pool + " do pliku PNG w katalogu sesji i zwraca ścieżkę, wymiary i skrót; diff_since ocenia zmianę ekranu bez oglądania obrazu. Istniejący plik pod path jest nadpisywany po potwierdzeniu w intended, z migawką dla Undo. NIE należy używać do sterowania maszyną; służy do tego " + toolName(pool, "input") + ".",
+    properties: () => ({
+      path: { type: "string", minLength: 1, maxLength: 4096, description: "Plik PNG do zapisu; istniejący plik wymaga potwierdzenia w intended. Domyślnie plik w katalogu sesji." },
+      intended: { type: "array", items: { type: "string", minLength: 1, maxLength: 4096 }, maxItems: 10, description: "Pliki z alarmu nadpisania potwierdzone jako zamierzone; poprzednia treść trafia do migawki sesji (cofnięcie: Undo). Domyślnie brak." },
+      ...IMAGE,
+    }),
     run: captureScreen,
   },
   input: {

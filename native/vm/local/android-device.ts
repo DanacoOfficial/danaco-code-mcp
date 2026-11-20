@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { SpawnOutcome } from "../../core/index.ts";
 import type { AndroidSettings } from "./android-settings.ts";
@@ -23,6 +23,9 @@ class AndroidTimeout extends Error {}
 /** Podpolecenie adb wykonujące polecenie powłoki urządzenia z jego kodem wyjścia. */
 const DEVICE_COMMAND = "shell";
 const AVD_NAME = "danaco";
+/** Programy urządzenia w obrazie stosu: wrapper `curl` (DNS over HTTPS) i statyczny curl, który wrapper uruchamia. */
+const DEVICE_CURL = "curl";
+const DEVICE_CURL_BINARY = "curl-statyczny";
 
 /** Jedno wykonanie operacji stosu: kontekst formy lokalnej, ustawienia i termin całej operacji na zegarze monotonicznym. */
 interface AndroidRun {
@@ -102,8 +105,14 @@ async function inContainer(run: AndroidRun, name: string, argv: readonly string[
 
 /** Stan kontenera z limitem kroku przyciętym do terminu operacji (`containerRunning` rdzenia nie zna terminu stosu). */
 async function isRunning(run: AndroidRun, name: string): Promise<boolean> {
+  return (await stoppedReason(run, name)) === "";
+}
+
+/** Powód, dla którego kontener nie działa (zatrzymany albo usunięty); pusty, gdy kontener działa. */
+async function stoppedReason(run: AndroidRun, name: string): Promise<string> {
   const outcome = await containerRun(run, ["inspect", "-f", "{{.State.Running}}", name], run.settings.STEP_TIMEOUT_S);
-  return outcome.exitCode === 0 && outcome.stdout.trim() === "true";
+  if (outcome.exitCode !== 0) return "kontener usunięty";
+  return outcome.stdout.trim() === "true" ? "" : "kontener zatrzymany";
 }
 
 /**
@@ -245,11 +254,28 @@ async function connectNetwork(run: AndroidRun, name: string): Promise<NetworkSta
   return { internet: false, interfejs: "wlan0", przyczyna: errorText(run, wifi.text.split(/\s+/).join(" ")) };
 }
 
-/** Narzędzia urządzenia z podkatalogu `bin` katalogu `DEVICE_TOOLS_DIR` hosta; brak podkatalogu daje pustą listę. */
+/** Pliki podkatalogu `bin` katalogu `DEVICE_TOOLS_DIR` hosta; pusta wartość albo brak podkatalogu daje pustą listę. */
+function hostTools(settings: AndroidSettings): string[] {
+  if (settings.DEVICE_TOOLS_DIR === "") return [];
+  try {
+    return readdirSync(join(settings.DEVICE_TOOLS_DIR, "bin"), { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Narzędzia urządzenia: curl z wrapperem DNS over HTTPS z obrazu stosu, a po nim programy z podkatalogu `bin` katalogu
+ * `DEVICE_TOOLS_DIR` hosta (ta sama nazwa zastępuje program z obrazu). Zwraca programy w katalogu urządzenia.
+ */
 async function uploadDeviceTools(run: AndroidRun, name: string): Promise<string[]> {
   const settings = run.settings;
-  if (settings.DEVICE_TOOLS_DIR === "" || statSync(join(settings.DEVICE_TOOLS_DIR, "bin"), { throwIfNoEntry: false })?.isDirectory() !== true) return [];
-  const pushed = await adb(run, name, ["push", settings.MOUNT_DEVICE_TOOLS + "/bin", settings.DEVICE_BIN_DIR]);
+  const sources = [
+    ...[DEVICE_CURL, DEVICE_CURL_BINARY].map((tool) => settings.CONTAINER_DEVICE_TOOLS + "/bin/" + tool),
+    ...hostTools(settings).map((tool) => settings.MOUNT_DEVICE_TOOLS + "/bin/" + tool),
+  ];
+  await onDevice(run, name, "mkdir -p " + settings.DEVICE_BIN_DIR);
+  const pushed = await adb(run, name, ["push", ...sources, settings.DEVICE_BIN_DIR + "/"]);
   if (pushed.code !== 0) return [];
   await onDevice(run, name, "chmod 755 " + settings.DEVICE_BIN_DIR + "/*");
   const listed = await onDevice(run, name, "ls " + settings.DEVICE_BIN_DIR);
@@ -267,6 +293,8 @@ export {
   AndroidTimeout,
   AVD_NAME,
   DEVICE_COMMAND,
+  DEVICE_CURL,
+  DEVICE_CURL_BINARY,
   errorText,
   identityArgs,
   now,
@@ -280,6 +308,7 @@ export {
   onDevice,
   inContainer,
   isRunning,
+  stoppedReason,
   slotContainerName,
   removeContainers,
   startEmulator,

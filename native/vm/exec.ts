@@ -9,6 +9,7 @@ import type { VmResult } from "./backend.ts";
 import { dispatch, flagOf, invalid, listOf, numberOf, textOf } from "./call.ts";
 import type { Call } from "./call.ts";
 import { isRecord, statusLine } from "./output.ts";
+import { AREA } from "./state.ts";
 
 /** Znacznik końca danych wejściowych w dokumencie osadzonym. */
 const STDIN_MARK = "DANACO_STDIN_END";
@@ -108,6 +109,16 @@ function shapeOutput(result: VmResult, shaping: Shaping): string {
     .join("\n");
 }
 
+/**
+ * Wymaganie pełnego wyniku w pliku sesji: gdy tryb `output`, filtr albo `quiet_on_success` pominął część wyjścia, całe
+ * wyjście bez filtra trafia do pliku obszaru programu, a wynik podaje jego ścieżkę; pusty napis, gdy niczego nie pominięto.
+ */
+function keepFullOutput(call: Call, result: VmResult, body: string, number: number): string {
+  const full = mergedOutput(result);
+  if (full === "" || body === full) return "";
+  return call.context.session.write(AREA + "/output/" + call.context.call.id + "-" + number + ".txt", full + "\n");
+}
+
 /** Notatka postępu z wierszy wyjścia: ostatnia wartość pierwszej grupy wyrażenia jako procent. */
 function progressWatcher(call: Call): ((line: string) => void) | undefined {
   const pattern = compileFilter(textOf(call.input, "progress_regex"), "progress_regex");
@@ -144,17 +155,22 @@ async function toolExec(call: Call): Promise<ToolResult> {
   const wrap = call.pool === "windows" ? wrapWindows : wrapUnix;
   const blocks: string[] = [];
   const codes: number[] = [];
+  const files: string[] = [];
   for (const [index, command] of commands.entries()) {
     const result = await runCommand(call, wrap(command, cwd, env, stdin), timeoutS, watcher);
     const body = shapeOutput(result, shaping);
+    const full = keepFullOutput(call, result, body, index + 1);
     const label = commands.length > 1 ? "[" + (index + 1) + "/" + commands.length + "] " : "";
-    blocks.push(label + statusLine(result) + (body === "" ? "" : "\n" + body));
+    const pointer = full === "" ? "" : "\npełne wyjście bez filtra (wierszy: " + mergedOutput(result).split("\n").length + "): " + full;
+    // Wskazanie pliku stoi po stronie wyniku, którą rdzeń zachowuje przy ucięciu (`keep`).
+    blocks.push(label + statusLine(result) + (mode === "head" ? pointer : "") + (body === "" ? "" : "\n" + body) + (mode === "head" ? "" : pointer));
     codes.push(result.code);
+    if (full !== "") files.push(full);
     if (result.code !== 0) break;
   }
   const failed = codes.at(-1) !== 0;
   if (failed && codes.length < commands.length) blocks.push("pominięto " + (commands.length - codes.length) + " kolejnych poleceń");
-  return { text: blocks.join("\n"), isError: failed, keep: mode === "head" ? "head" : "tail", exitCode: codes.at(-1) ?? null, data: { exit_codes: codes } };
+  return { text: blocks.join("\n"), isError: failed, keep: mode === "head" ? "head" : "tail", exitCode: codes.at(-1) ?? null, data: { exit_codes: codes, ...(files.length === 0 ? {} : { output_files: files }) } };
 }
 
 export { unixQuote, powershellQuote, wrapUnix, wrapWindows, runCommand, shapeOutput, toolExec };
