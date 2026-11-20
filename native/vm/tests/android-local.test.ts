@@ -8,8 +8,8 @@ import { join } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
 import type { BackendCall, VmBackend } from "../backend.ts";
 import { ANDROID_STACK } from "../local/android.ts";
-import { containerName } from "../local/android-device.ts";
-import { readAndroidSettings } from "../local/android-settings.ts";
+import { slotContainerName } from "../local/android-device.ts";
+import { readLocalSettings } from "../local/settings.ts";
 import type { ContainerRuntime, HostResources } from "../local/stack.ts";
 import { createVmHarness, FIXTURES, StubBackend, temporaryDirectory, writeTree } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
@@ -45,7 +45,7 @@ function fakeDocker(): Fake {
 
 /** Nazwa kontenera stosu dla katalogu stanu mocka. */
 function container(fake: Fake, suffix = "1"): string {
-  return containerName(readAndroidSettings({}), fake.stateDir, suffix);
+  return slotContainerName(readLocalSettings({}), fake.stateDir, suffix);
 }
 
 function runtimeOf(context: ToolContext): ContainerRuntime {
@@ -133,9 +133,9 @@ test("pierwszy start buduje obraz z wejścia, wzorzec AVD i sesję z czystego wz
   const config = readFileSync(join(session, "config.ini"), "utf8");
   expect(config).toContain("hw.lcd.width=1600\n");
   expect(config).toContain("hw.lcd.density=320\n");
-  expect(container(fake)).toMatch(/^danaco-vm-local-android-[0-9a-f]{8}-1$/);
+  expect(container(fake)).toMatch(/^danaco-vm-android-[0-9a-f]{8}-1$/);
   const run = calls.find((args) => args[0] === "run" && args.includes(container(fake))) ?? [];
-  expect(run).toEqual(expect.arrayContaining(["--device", "/dev/kvm", "--cap-drop", "ALL", "--label", "danaco.vm.session=abcd1234", "--label", "danaco.vm.form=local", IMAGE, "/sdk/emulator/emulator", "-no-window", "-no-snapshot"]));
+  expect(run).toEqual(expect.arrayContaining(["--device", "/dev/kvm", "--cap-drop", "ALL", "--label", "pl.danaco.vm.session=abcd1234", "--label", "pl.danaco.vm.form=local", "--label", "pl.danaco.vm.kind=session", "--label", "pl.danaco.vm.profile=tablet", "--user", IMAGE, "/sdk/emulator/emulator", "-no-window", "-no-snapshot"]));
   expect(run).toContain(join(fake.stateDir, "template") + ":/wzorzec:ro");
   expect(run).toContain(fake.tools + ":/urzadzenie:ro");
   expect(run).not.toContain("-p");

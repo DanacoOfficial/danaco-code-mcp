@@ -3,14 +3,13 @@
 // Version: 1.1.0
 
 import { join } from "node:path";
-import { checked, ensureDirectory, fill, runtime, shortHash } from "./studio-host.ts";
+import { BUILD_STEP, shortHash } from "./containers.ts";
+import { filled } from "./settings.ts";
+import { checked, ensureDirectory, runtime } from "./studio-host.ts";
 import type { StudioRun } from "./studio-host.ts";
 import { COMPOSITION_WRAPPER, STUDIO_PROGRAM } from "./studio-program.ts";
 import type { StudioSettings } from "./studio-settings.ts";
 import { words } from "./studio-settings.ts";
-
-/** Wiersze postępu budowy obrazu (Docker klasyczny, BuildKit, Podman). */
-const BUILD_STEP = /^(Step \d+\/\d+|#\d+ \[|STEP \d+\/\d+)/;
 
 function installFile(path: string, content: string): string {
   return "RUN echo " + Buffer.from(content, "utf8").toString("base64") + " | base64 -d > " + path + " && chmod 0755 " + path;
@@ -30,10 +29,10 @@ function dockerfile(settings: StudioSettings, uid: number, gid: number): string 
   const lines = [
     "FROM " + settings.BASE_IMAGE,
     "ENV DEBIAN_FRONTEND=noninteractive LANG=" + settings.LANG,
-    "RUN " + fill(settings.PACKAGE_INSTALL, { packages: words(settings.PACKAGES).join(" ") }),
-    ...(npm.length === 0 ? [] : ["RUN " + fill(settings.NPM_INSTALL, { packages: npm.join(" ") })]),
+    "RUN " + filled(settings.PACKAGE_INSTALL, { packages: words(settings.PACKAGES).join(" ") }),
+    ...(npm.length === 0 ? [] : ["RUN " + filled(settings.NPM_INSTALL, { packages: npm.join(" ") })]),
     "RUN mkdir -p " + directories + " && chmod 1777 " + directories + " && touch " + settings.RENDER_ORDER_FILE,
-    ...(uid === 0 ? [] : ["RUN " + fill(settings.USER_SETUP, { uid, gid, home: settings.HOME_DIR })]),
+    ...(uid === 0 ? [] : ["RUN " + filled(settings.USER_SETUP, { uid, gid, home: settings.HOME_DIR })]),
     installFile(settings.PROGRAM_PATH, STUDIO_PROGRAM),
     installFile(settings.COMPOSITION_TOOL_PATH, COMPOSITION_WRAPPER),
   ];

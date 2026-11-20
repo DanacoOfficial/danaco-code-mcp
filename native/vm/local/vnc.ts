@@ -130,6 +130,12 @@ function planActions(actions: readonly PointerAction[], settings: VncSettings): 
   return steps;
 }
 
+/** Powód odrzucenia serii akcji tekstem brokera albo `null`; stos sprawdza serię przed przygotowaniem maszyny (np. schowka). */
+function actionsProblem(actions: readonly PointerAction[], settings: VncSettings): string | null {
+  const plan = planActions(actions, settings);
+  return typeof plan === "string" ? plan : null;
+}
+
 async function withSession<T>(target: VncTarget, settings: VncSettings, work: (session: RfbSession, limit: Limit) => Promise<T>): Promise<T> {
   const limit = new Limit(target.clock, target.timeoutMs, target.signal);
   let stream: RfbStream | null = null;
@@ -175,5 +181,5 @@ async function vncInput(target: VncTarget, actions: readonly PointerAction[]): P
   }
 }
 
-export { VNC, readVncSettings, vncScreenshot, vncInput };
+export { VNC, readVncSettings, actionsProblem, vncScreenshot, vncInput };
 export type { VncTarget, VncCapture, VncReplay, VncSettings };

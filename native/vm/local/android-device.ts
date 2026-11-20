@@ -2,14 +2,19 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { createHash } from "node:crypto";
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { SpawnOutcome } from "../../core/index.ts";
 import type { AndroidSettings } from "./android-settings.ts";
+import { labelArguments, labelMap, removeContainer, shortHash } from "./containers.ts";
+import type { LabelKey } from "./containers.ts";
+import { pause as machinePause } from "./machine.ts";
+import { hostIdentity, kvmArguments, tail } from "./runtime.ts";
+import { settingsOf, signalOf } from "./settings.ts";
+import type { LocalSettings } from "./settings.ts";
 import type { LocalContext, RuntimeOptions } from "./stack.ts";
 
-/** Błąd operacji opisany dla agenta; stos zwraca go jako wynik z kodem 1. */
+/** Błąd operacji opisany dla agenta; stos zwraca go jako wynik z kodem `DANACO_VM_LOCAL_ERROR_CODE`. */
 class AndroidError extends Error {}
 
 /** Upływ limitu całej operacji (`timeoutS` żądania). */
@@ -17,8 +22,6 @@ class AndroidTimeout extends Error {}
 
 /** Podpolecenie adb wykonujące polecenie powłoki urządzenia z jego kodem wyjścia. */
 const DEVICE_COMMAND = "shell";
-const LABEL_PREFIX = "danaco.vm.";
-const ERROR_TAIL = 300;
 const AVD_NAME = "danaco";
 const STATE_HASH_CHARS = 8;
 
@@ -34,13 +37,9 @@ interface StepResult {
   text: string;
 }
 
-/** Napis w apostrofach powłoki POSIX (także powłoki urządzenia). */
-function quoted(value: string): string {
-  return "'" + value.replaceAll("'", "'\\''") + "'";
-}
-
-function tail(text: string, chars = ERROR_TAIL): string {
-  return text.trim().slice(-chars);
+/** Koniec komunikatu procesu w opisie błędu, długości `ERROR_TAIL_CHARS` rdzenia formy lokalnej. */
+function errorText(run: AndroidRun, text: string): string {
+  return tail(text, settingsOf(run.local).ERROR_TAIL_CHARS);
 }
 
 function now(run: AndroidRun): number {
@@ -56,7 +55,7 @@ function remainingMs(run: AndroidRun): number {
 /** Proces środowiska kontenerów z limitem kroku przyciętym do terminu operacji. */
 async function containerRun(run: AndroidRun, args: readonly string[], stepS: number, options: RuntimeOptions = {}): Promise<SpawnOutcome> {
   const timeoutMs = Math.min(stepS * 1000, remainingMs(run));
-  const outcome = await run.local.runtime.run(args, { ...options, timeoutMs, signal: run.local.call.context.signal });
+  const outcome = await run.local.runtime.run(args, { ...options, timeoutMs, signal: signalOf(run.local) });
   if (outcome.timedOut && run.deadline <= now(run)) throw new AndroidTimeout("przekroczony limit czasu operacji (" + run.local.call.request.timeoutS + " s)");
   return outcome;
 }
@@ -65,23 +64,9 @@ function stepOf(outcome: SpawnOutcome): StepResult {
   return { code: outcome.timedOut ? -1 : (outcome.exitCode ?? -1), text: [outcome.stdout, outcome.stderr].filter((part) => part !== "").join("\n") };
 }
 
-/** Pauza na zegarze kontekstu; zatrzymanie zadania i termin operacji kończą ją wcześniej. */
+/** Pauza rdzenia (`pause` z `machine.ts`) przycięta do terminu operacji; przerwanie operacji kończy ją błędem. */
 function pause(run: AndroidRun, ms: number): Promise<void> {
-  const context = run.local.call.context;
-  const wait = Math.min(ms, remainingMs(run));
-  return new Promise((resolve) => {
-    if (context.signal.aborted || wait <= 0) {
-      resolve();
-      return;
-    }
-    const finish = (): void => {
-      cancel();
-      context.signal.removeEventListener("abort", finish);
-      resolve();
-    };
-    const cancel = context.clock.setTimeout(finish, wait);
-    context.signal.addEventListener("abort", finish, { once: true });
-  });
+  return machinePause(run.local, Math.min(ms, remainingMs(run)));
 }
 
 function sessionHome(settings: AndroidSettings): string {
@@ -116,26 +101,28 @@ async function inContainer(run: AndroidRun, name: string, argv: readonly string[
   return stepOf(await containerRun(run, ["exec", "-e", "HOME=" + home, "-e", "JAVA_TOOL_OPTIONS=-Djava.io.tmpdir=" + tmp, name, ...argv], stepS));
 }
 
+/** Stan kontenera z limitem kroku przyciętym do terminu operacji (`containerRunning` rdzenia nie zna terminu stosu). */
 async function isRunning(run: AndroidRun, name: string): Promise<boolean> {
   const outcome = await containerRun(run, ["inspect", "-f", "{{.State.Running}}", name], run.settings.STEP_TIMEOUT_S);
   return outcome.exitCode === 0 && outcome.stdout.trim() === "true";
 }
 
 /**
- * Nazwa kontenera stosu: przedrostek, skrót katalogu stanu i przyrostek (`<gniazdo>`, `template`). Skrót rozdziela
+ * Nazwa kontenera gniazda: `<CONTAINER_PREFIX>-android-<skrót katalogu stanu>-<gniazdo|template>`. Skrót rozdziela
  * kontenery różnych katalogów stanu (kont, hostów) na wspólnym środowisku kontenerów.
  */
-function containerName(settings: AndroidSettings, stateDir: string, suffix: string): string {
-  return settings.CONTAINER_PREFIX + "-" + createHash("sha256").update(stateDir).digest("hex").slice(0, STATE_HASH_CHARS) + "-" + suffix;
+function slotContainerName(settings: LocalSettings, stateDir: string, suffix: string): string {
+  return [settings.CONTAINER_PREFIX, "android", shortHash(stateDir, STATE_HASH_CHARS), suffix].join("-");
 }
 
+/** Usunięcie kontenera rdzeniem formy lokalnej także po przerwaniu operacji; niepowodzenie nie przerywa sprzątania. */
 async function removeContainers(run: AndroidRun, names: readonly string[]): Promise<void> {
-  await run.local.runtime.run(["rm", "-f", ...names], { timeoutMs: run.settings.STEP_TIMEOUT_S * 1000 });
+  for (const name of names) await removeContainer(run.local, name, new AbortController().signal).catch(() => undefined);
 }
 
 interface ContainerSpec {
   name: string;
-  labels: Record<string, string>;
+  labels: Partial<Record<LabelKey, string>>;
   template: string;
   templateWritable: boolean;
   session: string;
@@ -144,18 +131,15 @@ interface ContainerSpec {
   publishPort: number;
 }
 
-/** Tożsamość procesu kontenera: konto i grupa pliku urządzenia KVM (docker) albo przestrzeń nazw konta (podman). */
-function identityArgs(local: LocalContext, settings: AndroidSettings): string[] {
-  if (local.runtime.kind === "podman") return ["--userns=keep-id", "--group-add", "keep-groups"];
-  const kvmGroup = statSync(settings.KVM_DEVICE, { throwIfNoEntry: false })?.gid;
-  const user = String(process.getuid?.() ?? 0) + ":" + String(process.getgid?.() ?? 0);
-  return ["--user", user, ...(kvmGroup === undefined ? [] : ["--group-add", String(kvmGroup)])];
+/** Konto procesów kontenera, pod którym pliki w katalogach hosta należą do konta Code CLI (`DOCKER_HOST_ID`, `PODMAN_HOST_ID`). */
+function identityArgs(local: LocalContext): string[] {
+  return ["--user", hostIdentity(local.runtime, settingsOf(local))];
 }
 
 /** Argumenty startu emulatora bez okna z KVM, według kontenera maszyn Danaco. */
 function emulatorRunArgs(local: LocalContext, settings: AndroidSettings, spec: ContainerSpec): string[] {
   const sdk = settings.CONTAINER_SDK_DIR;
-  const labels = Object.entries(spec.labels).flatMap(([key, value]) => ["--label", LABEL_PREFIX + key + "=" + value]);
+  const labels = labelArguments(labelMap(settingsOf(local), spec.labels));
   const mounts = [
     ...(settings.SDK_DIR === "" ? [] : ["-v", settings.SDK_DIR + ":" + sdk + ":ro"]),
     "-v", spec.template + ":" + settings.MOUNT_TEMPLATE + (spec.templateWritable ? "" : ":ro"),
@@ -176,9 +160,9 @@ function emulatorRunArgs(local: LocalContext, settings: AndroidSettings, spec: C
   };
   return [
     "run", "-d", "--name", spec.name, "--hostname", "android", ...labels,
-    "--device", settings.KVM_DEVICE, ...identityArgs(local, settings),
+    ...identityArgs(local), ...kvmArguments(local.runtime, settingsOf(local)),
     "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", String(settings.PIDS_LIMIT),
-    ...(spec.publishPort > 0 ? ["-p", "127.0.0.1:" + spec.publishPort + ":" + settings.ADB_SERVER_PORT] : []),
+    ...(spec.publishPort > 0 ? ["-p", settingsOf(local).BIND_ADDRESS + ":" + spec.publishPort + ":" + settings.ADB_SERVER_PORT] : []),
     ...Object.entries(variables).flatMap(([key, value]) => ["-e", key + "=" + value]),
     ...mounts,
     settings.IMAGE,
@@ -190,7 +174,7 @@ function emulatorRunArgs(local: LocalContext, settings: AndroidSettings, spec: C
 async function startEmulator(run: AndroidRun, spec: ContainerSpec): Promise<void> {
   await removeContainers(run, [spec.name]);
   const outcome = await containerRun(run, emulatorRunArgs(run.local, run.settings, spec), run.settings.RUN_TIMEOUT_S);
-  if (outcome.exitCode !== 0) throw new AndroidError("start emulatora nie powiódł się: " + tail(outcome.stdout + "\n" + outcome.stderr));
+  if (outcome.exitCode !== 0) throw new AndroidError("start emulatora nie powiódł się: " + errorText(run, outcome.stdout + "\n" + outcome.stderr));
 }
 
 /** Czeka na pełny start systemu: `sys.boot_completed`, menedżer pakietów i ekran; koniec kontenera przerywa oczekiwanie. */
@@ -200,8 +184,8 @@ async function waitForSystem(run: AndroidRun, name: string, limitS: number): Pro
   await containerRun(run, ["exec", "-d", "-e", "HOME=" + sessionHome(settings), name, adbProgram(settings), "-a", "-P", String(settings.ADB_SERVER_PORT), "server", "nodaemon"], settings.STEP_TIMEOUT_S);
   while (now(run) < until) {
     if (!(await isRunning(run, name))) {
-      const log = await containerRun(run, ["logs", "--tail", "15", name], settings.STEP_TIMEOUT_S);
-      throw new AndroidError("emulator zakończył pracę przy starcie: " + tail(log.stdout + "\n" + log.stderr, 400));
+      const log = await containerRun(run, ["logs", "--tail", String(settings.LOG_LINES), name], settings.STEP_TIMEOUT_S);
+      throw new AndroidError("emulator zakończył pracę przy starcie: " + errorText(run, log.stdout + "\n" + log.stderr));
     }
     const probe = await onDevice(run, name, "getprop sys.boot_completed; pm path android >/dev/null && wm size >/dev/null && echo GOTOWE", settings.PROBE_TIMEOUT_S);
     if (probe.code === 0 && probe.text.includes("GOTOWE")) return;
@@ -260,7 +244,7 @@ async function connectNetwork(run: AndroidRun, name: string): Promise<NetworkSta
     await pause(run, settings.POLL_MS);
   }
   const wifi = await onDevice(run, name, "cmd wifi status | head -4", settings.PROBE_TIMEOUT_S);
-  return { internet: false, interfejs: "wlan0", przyczyna: tail(wifi.text.split(/\s+/).join(" ")) };
+  return { internet: false, interfejs: "wlan0", przyczyna: errorText(run, wifi.text.split(/\s+/).join(" ")) };
 }
 
 /** Narzędzia urządzenia z podkatalogu `bin` katalogu `DEVICE_TOOLS_DIR` hosta; brak podkatalogu daje pustą listę. */
@@ -285,8 +269,7 @@ export {
   AndroidTimeout,
   AVD_NAME,
   DEVICE_COMMAND,
-  quoted,
-  tail,
+  errorText,
   identityArgs,
   now,
   remainingMs,
@@ -299,7 +282,7 @@ export {
   onDevice,
   inContainer,
   isRunning,
-  containerName,
+  slotContainerName,
   removeContainers,
   startEmulator,
   waitForSystem,

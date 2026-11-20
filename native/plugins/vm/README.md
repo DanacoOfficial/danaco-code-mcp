@@ -181,7 +181,6 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_ANDROID_CONTAINER_BUNDLETOOL` | /opt/bundletool/bundletool.jar | bundletool w kontenerze | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_CONTAINER_JAVA` | java | program Java w kontenerze (bundletool) | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_CONTAINER_KEYTOOL` | keytool | program `keytool` w kontenerze (klucz debug) | `vm/README.md` |
-| `DANACO_VM_LOCAL_ANDROID_CONTAINER_PREFIX` | danaco-vm-local-android | przedrostek nazw kontenerów `<przedrostek>-<skrót katalogu stanu>-<gniazdo>` i `<przedrostek>-<skrót katalogu stanu>-template` | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_CONTAINER_SDK_DIR` | /sdk | katalog Android SDK w kontenerze | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_CONVERT_TIMEOUT_S` | 1800 | limit spłaszczenia jednego obrazu dysku | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_CPUS` | 4 | procesory emulatora (`hw.cpu.ncore`) i wymaganie wobec hosta | `vm/README.md` |
@@ -193,16 +192,16 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` | /danaco-nexus/danaco-programs/code/android-emulator/urzadzenie | katalog hosta z podkatalogiem `bin` narzędzi urządzenia; brak podkatalogu pomija krok | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DISK_GB` | 24 | wolny dysk wymagany na obraz, wzorzec i sesje | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_MATCHES` | 200 | najwyższa liczba trafień wzorca jednej ścieżki | `vm/README.md` |
-| `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_PATHS` | 50 | najwyższa liczba ścieżek pobrania | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_PREFIXES` | /sdcard/ /storage/emulated/0/ /data/local/tmp/ | katalogi urządzenia dozwolone dla pobrania, rozdzielone odstępami | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_EXEC_KILL_MARGIN_S` | 5 | margines `timeout -s KILL` ponad limit polecenia | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_GPU_MODE` | swiftshader_indirect | tryb grafiki emulatora | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_HEAP_MB` | 512 | sterta maszyny wirtualnej Androida (`vm.heapSize`) | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_IMAGE` | danaco/vm-local-android:1 | obraz stosu budowany lokalnie przy pierwszym starcie | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_JAVA_PACKAGE` | openjdk-17-jre-headless | Java dla `sdkmanager`, `apkanalyzer`, `keytool` i bundletool | `vm/README.md` |
-| `DANACO_VM_LOCAL_ANDROID_KVM_DEVICE` | /dev/kvm | urządzenie KVM przekazywane do kontenera | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_LAUNCHER_WAIT_S` | 60 | najdłuższe oczekiwanie na pulpit po starcie systemu | `vm/README.md` |
+| `DANACO_VM_LOCAL_ANDROID_LISTED_MAX` | 50 | najwięcej pozycji wykazów w odpowiedzi `upload` i `get` (pakiety, ścieżki, pominięte pliki) | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_LOCALE` | pl-PL | język urządzenia we wzorcu i w specyfikacji AAB | `vm/README.md` |
+| `DANACO_VM_LOCAL_ANDROID_LOG_LINES` | 15 | liczba wierszy końca dziennika kontenera w błędzie startu emulatora | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_LOG_MAX_CHARS` | 400000 | limit znaków dziennika w wyniku | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES` | 500 | liczba wierszy dziennika bez pola `lines` | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES_MAX` | 5000 | największa liczba wierszy dziennika | `vm/README.md` |
@@ -234,7 +233,6 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_ANDROID_TABLET_SCREEN` | 1600x2560@320 | ekran profilu `tablet` | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_TEMPLATE_BOOT_TIMEOUT_S` | 300 | limit startu systemu przy budowie wzorca | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_TIMEZONE` | Europe/Warsaw | strefa czasu urządzenia we wzorcu | `vm/README.md` |
-| `DANACO_VM_LOCAL_ANDROID_TRANSFER_MAX_MB` | 2048 | limit wielkości wysyłki i pobrania | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_UI_MAX_ELEMENTS` | 300 | najwyższa liczba elementów drzewa interfejsu | `vm/README.md` |
 | `DANACO_VM_LOCAL_ARCHIVE_MAX_FILES` | 20000 | najwyższa liczba plików jednego przesyłu | `vm/README.md` |
@@ -318,7 +316,6 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_SSH_PROGRAM` | ssh | program SSH hosta | `vm/README.md` |
 | `DANACO_VM_LOCAL_STORAGE_DIR` | puste | katalog stanu; puste oznacza `$XDG_DATA_HOME/danaco-code/vm` (bez `XDG_DATA_HOME`: `$HOME/.local/share/danaco-code/vm`) | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_BASE_IMAGE` | debian:13 | obraz bazowy pliku budowy | `vm/README.md` |
-| `DANACO_VM_LOCAL_STUDIO_BIND_ADDRESS` | 127.0.0.1 | adres IPv4 hosta, na którym są publikowane porty VNC i noVNC | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_BROWSER` | chromium | przeglądarka narzędzia kompozycji i zrzutów stron arkusza | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_BUILD_TIMEOUT_S` | 7200 | limit czasu budowy obrazu w sekundach | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_COMPOSITION_COPY_MAX_MB` | 1024 | największa kompozycja kopiowana z projektu w MB | `vm/README.md` |
@@ -327,7 +324,6 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_STUDIO_COMPOSITION_TOOL_PATH` | /usr/local/bin/hyperframes-studio | ścieżka narzędzia kompozycji w obrazie | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_CPUS` | 0 | limit procesorów kontenera sesji (0 bez limitu) | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_DISPLAY` | :1 | numer ekranu X sesji | `vm/README.md` |
-| `DANACO_VM_LOCAL_STUDIO_ERROR_CODE` | 1 | kod wyniku operacji odrzuconej przez stos (brak sesji, błąd środowiska kontenerów) | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_EXCHANGE_DIR` | /run/wymiana | katalog wymiany archiwów i obrazów z hostem | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_EXEC_INTERPRETER` | bash -lc | interpreter polecenia `exec` | `vm/README.md` |
 | `DANACO_VM_LOCAL_STUDIO_EXEC_KILL_AFTER_S` | 10 | czas od sygnału TERM do KILL po limicie polecenia w sekundach | `vm/README.md` |
@@ -441,7 +437,6 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_WINDOWS_DISK_FILE` | data.qcow2 | plik dysku wzorca i warstwy sesji | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_ENV` | VERSION=11e REGION=pl-PL KEYBOARD=pl-PL RAM_CHECK=N DISK_FMT=qcow2 USER_PORTS=22 BALLOONING=Y BALLOONING_RAM_THRESHOLD=70 BALLOONING_RAM_THRESHOLD_HARD=85 | zmienne dockur rozdzielone odstępem | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_IMAGE` | docker.io/dockurr/windows:latest | obraz dockur z Windows i `qemu-img` | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_MAX_ACTIONS` | 100 | najwyższa liczba akcji jednego `Input` | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_MAX_CPUS` | 16 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_MAX_MEMORY_MB` | 32768 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_MIN_CPUS` | 2 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
@@ -450,13 +445,10 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_WINDOWS_OEM_MOUNT` | /oem | punkt podpięcia skryptu pierwszego logowania | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_OUTPUT_WIDTH` | 4096 | szerokość wierszy wyjścia PowerShell | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_PASSWORD_BYTES` | 18 | liczba losowych bajtów hasła konta | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_PASTE_MAX_CHARS` | 20000 | najdłuższy tekst akcji `type` i `paste` | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_PAUSE_MAX_S` | 30 | najdłuższa akcja `pause` przyjmowana przez stos | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_RDP_PORT` | 3389 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_RESOURCE_ENV` | RAM_SIZE={memory_gb}G CPU_CORES={cpus} BALLOONING_MIN_MEM={balloon_gb}G | zmienne dockur z przydziału zasobów | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_RUN_ARGS` | --device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 120 | dodatkowe argumenty kontenera | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_SCREEN_MAX_PX` | 8192 | największa współrzędna akcji ekranu | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_SHARE` | \\host.lan\Data | udział katalogu wymiany widziany w Windows | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_SHARED_MOUNT` | /shared | punkt podpięcia katalogu wymiany | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_SSH_PORT` | 22 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
@@ -467,7 +459,6 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_MOUNT` | /wzorzec | punkt podpięcia wzorca | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_POLL_S` | 30 | odstęp sprawdzania końca instalacji i notatek postępu | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S` | 7200 | najdłuższa instalacja wzorca | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` i `paste` | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_USER` | danaco | konto Windows (pole `USERNAME` pliku konta i konto SSH) | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_PORT` | 5900 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S` | 60 | limit czasu połączenia VNC | `vm/README.md` |

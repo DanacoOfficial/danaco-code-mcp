@@ -10,22 +10,23 @@ import {
   AndroidError,
   AVD_NAME,
   connectNetwork,
-  containerName,
   containerRun,
+  errorText,
   identityArgs,
   inContainer,
   now,
   onDevice,
   pause,
   removeContainers,
+  slotContainerName,
   startEmulator,
-  tail,
   waitForExit,
   waitForSystem,
 } from "./android-device.ts";
 import type { AndroidRun } from "./android-device.ts";
 import { screenOf } from "./android-settings.ts";
 import type { AndroidSettings } from "./android-settings.ts";
+import { settingsOf } from "./settings.ts";
 
 /** Płaskie obrazy dysków AVD wzorca; sesja dostaje do nich dowiązania, a zapisy trafiają do warstw qcow2 sesji. */
 const IMAGES = ["userdata-qemu.img", "encryptionkey.img", "cache.img"] as const;
@@ -177,9 +178,9 @@ async function flattenImages(run: AndroidRun, fresh: string): Promise<void> {
   const sdkMount = settings.SDK_DIR === "" ? [] : ["-v", settings.SDK_DIR + ":" + settings.CONTAINER_SDK_DIR + ":ro"];
   for (const name of IMAGES) {
     if (!existsSync(join(avd, name + ".qcow2"))) continue;
-    const args = ["run", "--rm", ...identityArgs(run.local, settings), "-v", fresh + ":" + settings.MOUNT_TEMPLATE, ...sdkMount, settings.IMAGE];
+    const args = ["run", "--rm", ...identityArgs(run.local), "-v", fresh + ":" + settings.MOUNT_TEMPLATE, ...sdkMount, settings.IMAGE];
     const converted = await containerRun(run, [...args, settings.CONTAINER_SDK_DIR + "/emulator/qemu-img", "convert", "-O", "raw", inside + name + ".qcow2", inside + name + ".flat"], settings.CONVERT_TIMEOUT_S);
-    if (converted.exitCode !== 0) throw new AndroidError("qemu-img convert " + name + ": " + tail(converted.stdout + "\n" + converted.stderr));
+    if (converted.exitCode !== 0) throw new AndroidError("qemu-img convert " + name + ": " + errorText(run, converted.stdout + "\n" + converted.stderr));
     renameSync(join(avd, name + ".flat"), join(avd, name));
     rmSync(join(avd, name + ".qcow2"), { force: true });
   }
@@ -198,11 +199,11 @@ interface TemplateFacts {
 async function firstBoot(run: AndroidRun, fresh: string, working: string): Promise<TemplateFacts> {
   const settings = run.settings;
   const progress = run.local.call.progress;
-  const container = containerName(settings, run.local.stateDir, "template");
+  const container = slotContainerName(settingsOf(run.local), run.local.stateDir, "template");
   const image = systemImageParts(settings);
   try {
     progress("Pierwszy start Androida (zimny) do budowy wzorca AVD");
-    const labels = { form: "local", environment: "android", role: "template" };
+    const labels = { form: "local", environment: "android", kind: "template" };
     await startEmulator(run, { name: container, labels, template: fresh, templateWritable: true, session: working, exchange: null, avdHome: settings.MOUNT_TEMPLATE + "/avd", publishPort: 0 });
     await waitForSystem(run, container, settings.TEMPLATE_BOOT_TIMEOUT_S);
     progress("Ustawienia urządzenia (język, strefa czasu, animacje)");

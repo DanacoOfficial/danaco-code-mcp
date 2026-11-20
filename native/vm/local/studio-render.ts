@@ -8,11 +8,12 @@ import { basename, dirname, extname, join } from "node:path";
 import { ArchiveError, packDirectory, relativeParts } from "../archive.ts";
 import { RENDER_FORMATS, RENDER_QUALITY } from "../names.ts";
 import type { RenderOptions, RenderRequest } from "../requests.ts";
-import { fetchArchive, MEGABYTE, unpackInto } from "./studio-files.ts";
+import { MEGABYTE } from "./settings.ts";
+import { fetchArchive, unpackInto } from "./studio-files.ts";
 import { checked, discard, ensureDirectory, mountSpec, readExchange, readJson, runtime, StudioError, userArguments, writeJson } from "./studio-host.ts";
 import type { StudioRun } from "./studio-host.ts";
 import { imageTag } from "./studio-image.ts";
-import { brokerProfile } from "./studio-session.ts";
+import { brokerProfile, removeContainer } from "./studio-session.ts";
 import type { Session } from "./studio-session.ts";
 import { words } from "./studio-settings.ts";
 
@@ -432,7 +433,7 @@ async function refreshRenders(run: StudioRun): Promise<void> {
         continue;
       } else {
         await finish(run, entry, found.status);
-        await runtime(run, ["rm", "-f", entry.kontener]);
+        await removeContainer(run, entry.kontener);
       }
       saveEntry(run, entry);
       await discard(run, join(rendersDirectory(run), entry.id, "wejscie"), image);
@@ -499,7 +500,7 @@ async function cancelRender(run: StudioRun, id: string): Promise<Record<string, 
   const entry = findEntry(run, id);
   if (isFinal(entry)) return describe(run, entry, loadEntries(run));
   const waiting = entry.stan === "w kolejce";
-  await runtime(run, ["rm", "-f", entry.kontener]);
+  await removeContainer(run, entry.kontener);
   Object.assign(entry, { stan: "anulowane", komunikat: waiting ? "anulowane w kolejce" : "anulowane podczas renderu", koniec: nowSeconds(run) });
   saveEntry(run, entry);
   const image = imageTag(run.settings);

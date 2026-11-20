@@ -16,7 +16,7 @@ import { argumentsOf, readLocalSettings, settingsOf, signalOf, transferLimits } 
 import { powershellQuote, sshAnswers, sshRun } from "./ssh.ts";
 import type { SshTarget } from "./ssh.ts";
 import type { LocalContext, LocalStack } from "./stack.ts";
-import { vncInput, vncScreenshot } from "./vnc.ts";
+import { actionsProblem, readVncSettings, vncInput, vncScreenshot } from "./vnc.ts";
 import type { VncCapture, VncReplay, VncTarget } from "./vnc.ts";
 import { accountFile, encodedScript, environmentArguments, oemDir, readWindowsSettings, windowsAllocation, windowsTemplateDir } from "./windows-settings.ts";
 import type { WindowsSettings } from "./windows-settings.ts";
@@ -30,7 +30,6 @@ interface VncClient {
 
 const READY_TEXT = "gotowe";
 const HELPER_DIRECTORY = ".srodowisko";
-const KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+){0,3}$/;
 const DOWNLOAD_PATTERN = /^[^<>:"|\\\x00-\x1f]+$/;
 const DIRECTORY_MODE = 0o777;
 const FILE_MODE = 0o666;
@@ -241,26 +240,23 @@ async function windowsDownload(local: LocalContext, windows: WindowsSettings, op
 }
 
 function vncTarget(local: LocalContext, windows: WindowsSettings, active: ActiveSession): VncTarget {
-  return { host: settingsOf(local).BIND_ADDRESS, port: sessionPort(active, String(windows.VNC_PORT)), password: "", timeoutMs: windows.VNC_TIMEOUT_S * 1000, clock: local.call.context.clock, signal: signalOf(local) };
+  return {
+    host: settingsOf(local).BIND_ADDRESS,
+    port: sessionPort(active, String(windows.VNC_PORT)),
+    password: "",
+    timeoutMs: windows.VNC_TIMEOUT_S * 1000,
+    clock: local.call.context.clock,
+    signal: signalOf(local),
+    settings: readVncSettings(local.call.context.env),
+  };
 }
 
 async function windowsScreenshot(local: LocalContext, windows: WindowsSettings, vnc: VncClient, operation: OperationOf<"screenshot">): Promise<VmResult> {
   const capture = await vnc.screenshot(vncTarget(local, windows, activeSession(local)));
-  if (!capture.ok) throw new StackError("zrzut ekranu nie powiódł się: " + capture.reason);
+  if (!capture.ok) throw new StackError(capture.reason);
   mkdirSync(dirname(operation.targetFile), { recursive: true });
   writeFileSync(operation.targetFile, capture.png);
   return jsonResult({ bajtow: capture.png.byteLength, szerokosc: capture.width, wysokosc: capture.height });
-}
-
-function checkAction(windows: WindowsSettings, action: PointerAction): void {
-  const inside = (value: number): boolean => Number.isInteger(value) && value >= 0 && value <= windows.SCREEN_MAX_PX;
-  if ((action.action === "move" || action.action === "click") && !(inside(action.x) && inside(action.y))) throw new StackError("współrzędne podaje się w pikselach ekranu od 0 do " + windows.SCREEN_MAX_PX);
-  if (action.action === "type" && (action.text === "" || action.text.length > windows.TYPE_MAX_CHARS || [...action.text].some((character) => character.charCodeAt(0) < 32))) {
-    throw new StackError("type: tekst od 1 do " + windows.TYPE_MAX_CHARS + " znaków, bez znaków sterujących");
-  }
-  if (action.action === "paste" && (action.text === "" || action.text.length > windows.PASTE_MAX_CHARS)) throw new StackError("paste: tekst od 1 do " + windows.PASTE_MAX_CHARS + " znaków");
-  if (action.action === "key" && !KEY_PATTERN.test(action.key.toLowerCase())) throw new StackError("niedozwolony klawisz: " + JSON.stringify(action.key) + " (np. enter, tab, esc, ctrl-a, alt-f4)");
-  if (action.action === "pause" && !(action.seconds > 0 && action.seconds <= windows.PAUSE_MAX_S)) throw new StackError("pause: od 0 do " + windows.PAUSE_MAX_S + " s");
 }
 
 /** Schowek pulpitu przez zadanie harmonogramu w sesji interaktywnej, bo wpisywanie przez VNC gubi znaki. */
@@ -281,19 +277,21 @@ async function toClipboard(local: LocalContext, windows: WindowsSettings, target
   ].join("; "), "nie udało się przygotować schowka");
 }
 
-/** Akcje ekranu przez VNC; tekst `paste` (jedna akcja na wywołanie) idzie przez schowek pulpitu i `ctrl-v`. */
+/**
+ * Akcje ekranu przez VNC; tekst `paste` (jedna akcja na wywołanie) idzie przez schowek pulpitu i `ctrl-v`. Serię sprawdza
+ * klient VNC (`DANACO_VM_LOCAL_VNC_*`) przed przygotowaniem schowka, więc błędna seria nie zmienia maszyny.
+ */
 async function windowsPointer(local: LocalContext, windows: WindowsSettings, vnc: VncClient, operation: OperationOf<"pointer">): Promise<VmResult> {
   const actions = operation.actions;
-  if (actions.length === 0 || actions.length > windows.MAX_ACTIONS) throw new StackError("podaj od 1 do " + windows.MAX_ACTIONS + " akcji");
-  for (const action of actions) checkAction(windows, action);
+  const problem = actionsProblem(actions, readVncSettings(local.call.context.env));
+  if (problem !== null) throw new StackError(problem);
   const pasted = actions.filter((action): action is Extract<PointerAction, { action: "paste" }> => action.action === "paste");
-  if (pasted.length > 1) throw new StackError("jedna akcja paste na wywołanie");
   const { active, target } = activeTarget(local, windows);
   if (pasted[0] !== undefined) await toClipboard(local, windows, target, pasted[0].text);
   const replayed = actions.map((action): PointerAction => (action.action === "paste" ? { action: "key", key: "ctrl-v" } : action));
   try {
     const replay = await vnc.input(vncTarget(local, windows, active), replayed);
-    if (!replay.ok) throw new StackError("sterowanie nie powiodło się po " + replay.done + " z " + actions.length + " akcji: " + replay.reason);
+    if (!replay.ok) throw new StackError(replay.reason + " (wykonano " + replay.done + " z " + actions.length + " akcji)");
   } finally {
     if (pasted[0] !== undefined) await toClipboard(local, windows, target, " ").catch(() => undefined);
   }
@@ -344,5 +342,5 @@ function createWindowsStack(vnc: VncClient = { screenshot: vncScreenshot, input:
 
 const WINDOWS_STACK = createWindowsStack();
 
-export { WINDOWS_STACK, createWindowsStack, checkDownloadPaths, checkAction };
+export { WINDOWS_STACK, createWindowsStack, checkDownloadPaths };
 export type { VncClient };

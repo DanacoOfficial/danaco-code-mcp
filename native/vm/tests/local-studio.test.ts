@@ -99,7 +99,7 @@ function openStudio(env: Record<string, string> = {}): Studio {
     async input(target, actions) {
       screen.targets.push({ host: target.host, port: target.port, password: target.password });
       screen.actions.push([...actions]);
-      return actions.length > 2 ? { ok: false, done: 2, reason: "połączenie VNC zamknięte" } : { ok: true, done: actions.length };
+      return actions.length > 2 ? { ok: false, done: 2, reason: "sterowanie nie powiodło się: połączenie VNC zamknięte" } : { ok: true, done: actions.length };
     },
   };
   const stack = createStudioStack(fakeScreen);
@@ -323,7 +323,7 @@ test("ekran, sterowanie i podgląd przez klienta VNC z hasłem sesji i portem ho
   expect(studio.screen.actions[0]).toEqual([{ action: "move", x: 10, y: 20 }, { action: "key", key: "ctrl-s" }]);
   const broken = await studio.call("VmDesignStudioInput", { actions: [{ action: "move", x: 1, y: 1 }, { action: "type", text: "abc" }, { action: "key", key: "Return" }] });
   expect(broken.isError).toBe(true);
-  expect(broken.text).toContain("sterowanie przerwane po 2 z 3 akcji: połączenie VNC zamknięte");
+  expect(broken.text).toContain("sterowanie nie powiodło się: połączenie VNC zamknięte (wykonano 2 z 3 akcji)");
   const preview = await studio.call("VmDesignStudioPreview", {});
   expect(preview.text).toBe("adres: http://127.0.0.1:46080/vnc.html?autoconnect=1&resize=scale&password=" + encodeURIComponent(password));
 });

@@ -55,7 +55,7 @@ Akcje puli `design-studio` (pole `action`):
 
 Współrzędne `x` i `y` to liczby całkowite od 0 do 10000 w pikselach ekranu. Schemat elementu `actions` zawiera wyłącznie pola używane przez akcje tej puli: `action`, `x`, `y`, `button`, `text`, `key`, `keys`, `seconds`.
 
-Forma `local`: akcje wysyła klient VNC Code CLI na port x11vnc sandboxa opublikowany na `DANACO_VM_LOCAL_STUDIO_BIND_ADDRESS`, z hasłem sesji; `pause` odmierza zegar Code CLI. Błąd `sterowanie przerwane po N z M akcji: …` oznacza, że klient VNC potwierdził N akcji; zrób zrzut przed powtórzeniem reszty.
+Forma `local`: akcje wysyła klient VNC Code CLI na port x11vnc sandboxa opublikowany na `DANACO_VM_LOCAL_BIND_ADDRESS`, z hasłem sesji; `pause` odmierza zegar Code CLI. Klawisze łączy się `-` albo `+` (`ctrl-s`, `ctrl+s`), polskie znaki w `type` są wysyłane wprost, a `paste` jest wpisywane znak po znaku. Błąd `sterowanie nie powiodło się: … (wykonano N z M akcji)` oznacza, że serwer przyjął N akcji; zrób zrzut przed powtórzeniem reszty.
 
 ## Przykłady
 

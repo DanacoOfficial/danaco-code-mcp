@@ -30,9 +30,9 @@ import { describePool, describeSession, findOwn, finishStart, releaseSlot, slotC
 import type { Slot } from "./android-slots.ts";
 import { ensureTemplate, prepareSessionAvd, PROFILES, templateDir } from "./android-template.ts";
 import type { DeviceProfile } from "./android-template.ts";
+import { settingsOf } from "./settings.ts";
 import type { LocalContext, LocalStack } from "./stack.ts";
 
-const ERROR_CODE = 1;
 
 function deviceProfile(device: string): DeviceProfile {
   if (device === "") return "telefon";
@@ -71,7 +71,7 @@ async function bootSession(run: AndroidRun, slot: Slot, profile: DeviceProfile, 
   for (const name of ["wejscie", "wyjscie"]) mkdirSync(join(exchange, name), { recursive: true });
   prepareSessionAvd(settings, run.local.stateDir, session, profile);
   call.progress("Start emulatora");
-  const labels = { form: "local", environment: "android", slot: String(slot.number), session: record.zadanie };
+  const labels = { form: "local", environment: "android", kind: "session", slot: String(slot.number), session: record.zadanie, profile };
   const publishPort = settings.ADB_PUBLISH_PORT > 0 ? settings.ADB_PUBLISH_PORT + slot.number - 1 : 0;
   await startEmulator(run, { name: record.kontener, labels, template: templateDir(run.local.stateDir), templateWritable: false, session, exchange, avdHome: settings.MOUNT_SESSION + "/avd", publishPort });
   call.progress("Czekam na system Android");
@@ -182,7 +182,7 @@ async function perform(run: AndroidRun): Promise<Outcome> {
   }
 }
 
-/** Wykonuje żądanie; błędy operacji wracają jako wynik z kodem 1, upływ limitu jako `timedOut` z kodem limitu. */
+/** Wykonuje żądanie; błędy operacji wracają jako wynik z kodem `DANACO_VM_LOCAL_ERROR_CODE`, upływ limitu jako `timedOut` z kodem limitu. */
 async function executeAndroid(local: LocalContext): Promise<VmResult> {
   const clock = local.call.context.clock;
   const started = clock.monotonicNow();
@@ -194,7 +194,7 @@ async function executeAndroid(local: LocalContext): Promise<VmResult> {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (error instanceof AndroidTimeout) return finish({ code: local.call.settings.numbers.TIMEOUT_CODE, stdout: "", stderr: message, timedOut: true });
-    return finish({ code: ERROR_CODE, stdout: "", stderr: message, timedOut: false });
+    return finish({ code: settingsOf(local).ERROR_CODE, stdout: "", stderr: message, timedOut: false });
   }
 }
 
