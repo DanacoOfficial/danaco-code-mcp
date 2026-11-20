@@ -5,15 +5,16 @@
 import { cleanOutput, errorText, formatDuration, ToolError } from "../core/index.ts";
 import type { ToolResult } from "../core/index.ts";
 import { openSafety } from "../safety/index.ts";
-import { clientValue, flagOf, invalid, listOf, numberOf, profileOf, runClient, studioProfile, textOf } from "./call.ts";
-import type { Call } from "./call.ts";
+import { mergedOutput } from "./backend.ts";
+import type { VmResult } from "./backend.ts";
+import { dispatch, flagOf, invalid, listOf, numberOf, profileOf, requestValue, textOf } from "./call.ts";
+import type { Call, CallBase } from "./call.ts";
 import { describePools, syncCatalog } from "./catalog.ts";
-import { mergedOutput } from "./client.ts";
-import type { ClientResult } from "./client.ts";
 import { powershellQuote, runCommand, unixQuote } from "./exec.ts";
+import { formsReport, recordSession, releaseSession } from "./forms.ts";
 import { idleLeftMs, idleStop } from "./idle.ts";
-import { ANDROID_PROFILES, CLIENT_FLAGS, CLIENT_OPERATIONS, POOL_SKILLS, STUDIO_PROFILES, toolName } from "./names.ts";
-import { clientOutcome, failure, isRecord, parseJson, shortHash, sizeText } from "./output.ts";
+import { ANDROID_PROFILES, POOL_SKILLS, STUDIO_PROFILES, toolName } from "./names.ts";
+import { operationOutcome, failure, isRecord, parseJson, shortHash, sizeText } from "./output.ts";
 import type { Json } from "./output.ts";
 import { findMachine, forgetMachine, loadState, machineKey, newMachine, updateState } from "./state.ts";
 import { fetchPaths, uploadDirectory, uploadSource } from "./transfer.ts";
@@ -28,13 +29,18 @@ const HASH_TIMEOUT_S = 120;
 /** Wiersz wyniku polecenia skrótów: 64 znaki szesnastkowe, odstęp, ścieżka. */
 const HASH_LINE = /^\\?([0-9a-f]{64})[ \t]+\*?(.+)$/i;
 
+/** Opis puli z katalogu wzorców i stan obu form; z `section` wyłącznie sekcja skilla. */
 async function toolInfo(call: Call): Promise<ToolResult> {
   await syncCatalog(call.context, call.settings);
-  return describePools(call.context, call.settings, [call.pool], { includeSkill: flagOf(call.input, "include_skill", true), section: textOf(call.input, "section") });
+  const section = textOf(call.input, "section");
+  const described = describePools(call.context, call.settings, [call.pool], { includeSkill: flagOf(call.input, "include_skill", true), section });
+  if (section !== "") return described;
+  const forms = await formsReport(call);
+  return { text: described.text + "\n" + forms.text, data: { ...(isRecord(described.data) ? described.data : {}), ...forms.data } };
 }
 
 /** Odmawia operacji wymagającej znajomości maszyny, gdy skill puli nie został odczytany w tej sesji. */
-function requireSkill(call: Call): void {
+function requireSkill(call: CallBase): void {
   if (!call.settings.skillGuard || loadState(call.context).skills[POOL_SKILLS[call.pool]] !== undefined) return;
   throw new ToolError("skill_required", "Skill maszyny " + POOL_SKILLS[call.pool] + " nie został odczytany w tej sesji.", "Najpierw wywołaj " + toolName(call.pool, "info") + ".");
 }
@@ -83,26 +89,25 @@ function statusView(call: Call, state: Record<string, Json>): { text: string; et
 }
 
 async function toolStatus(call: Call): Promise<ToolResult> {
-  const result = await runClient(call, [CLIENT_OPERATIONS.status, ...studioProfile(call)], call.settings.numbers.STATUS_TIMEOUT_S);
+  const result = await dispatch(call, { op: "status" }, call.settings.numbers.STATUS_TIMEOUT_S);
   const json = result.code === 0 ? parseJson(result.stdout) : undefined;
-  if (!isRecord(json)) return clientOutcome(result);
+  if (!isRecord(json)) return operationOutcome(result);
   const view = statusView(call, json);
   if (textOf(call.input, "unchanged_since") === view.etag) return { text: "bez zmian [etag " + view.etag + "]", data: { etag: view.etag, unchanged: true } };
-  return { text: view.text, data: { etag: view.etag, pool: call.pool, vm_session: call.vmSession, response: json } };
+  return { text: view.text, data: { etag: view.etag, pool: call.pool, vm_session: call.vmSession, form: call.form, response: json } };
 }
 
-/** Argumenty profilu startu: urządzenie android albo profil i projekt sandboxa studia (oba wymagane). */
-function startProfile(call: Call): string[] {
+/** Pola startu: urządzenie android albo projekt sandboxa studia (profil i projekt wymagane); w pozostałych pulach puste. */
+function startFields(call: Call): { device: string; project: string } {
   const profile = textOf(call.input, "profile");
   if (call.pool === "android") {
-    const value = ANDROID_PROFILES[profile];
-    if (profile !== "" && value === undefined) throw invalid("Pole profile puli android przyjmuje: " + Object.keys(ANDROID_PROFILES).join(", ") + ".");
-    return value === undefined ? [] : [CLIENT_FLAGS.profile, value];
+    if (profile !== "" && ANDROID_PROFILES[profile] === undefined) throw invalid("Pole profile puli android przyjmuje: " + Object.keys(ANDROID_PROFILES).join(", ") + ".");
+    return { device: profile, project: "" };
   }
-  if (call.pool !== "design-studio") return [];
+  if (call.pool !== "design-studio") return { device: "", project: "" };
   const project = textOf(call.input, "project");
   if (profile === "" || project === "") throw invalid("Start sandboxa studia wymaga pól profile i project.");
-  return [...studioProfile(call), CLIENT_FLAGS.project, call.context.guard.check("read", clientValue(project, "project"), call.context.cwd)];
+  return { device: "", project: call.context.guard.check("read", requestValue(project, "project"), call.context.cwd) };
 }
 
 /** Sprawdza limity Operatora: liczbę sesji maszyn tej sesji Code CLI i najdłuższy czas bezczynności. */
@@ -122,8 +127,8 @@ interface StartReport {
   slot: Json | null;
 }
 
-/** Wiersze wyniku startu: z odpowiedzi JSON klienta gniazdo i katalog pracy, a z tekstu koniec dziennika. */
-function startReport(result: ClientResult): StartReport {
+/** Wiersze wyniku startu: z odpowiedzi JSON gniazdo i katalog pracy, a z tekstu koniec dziennika. */
+function startReport(result: VmResult): StartReport {
   const tail = (text: string): string[] => text.split("\n").filter((line) => line.trim() !== "").slice(-START_LOG_LINES);
   const json = parseJson(result.stdout);
   if (!isRecord(json)) return { lines: tail(mergedOutput(result)), resumed: false, slot: null };
@@ -181,14 +186,15 @@ async function toolStart(call: Call): Promise<ToolResult> {
   const upload = textOf(call.input, "upload_dir");
   if (upload !== "") uploadSource(call, upload, "upload_dir");
   const { START_QUEUE_S, START_TIMEOUT_S } = call.settings.numbers;
-  const operation = [CLIENT_OPERATIONS.start, CLIENT_FLAGS.queue, String(START_QUEUE_S), ...startProfile(call)];
-  call.context.emit("start sesji " + call.pool + "/" + call.vmSession + ": oczekiwanie na gniazdo");
-  const result = await runClient(call, operation, START_QUEUE_S + START_TIMEOUT_S);
+  const fields = startFields(call);
+  call.context.emit("start sesji " + call.pool + "/" + call.vmSession + " (" + call.form + "): oczekiwanie na gniazdo");
+  const result = await dispatch(call, { op: "start", queueS: START_QUEUE_S, ...fields }, START_QUEUE_S + START_TIMEOUT_S);
   if (result.code !== 0) return failure(result);
   const report = startReport(result);
   const kept = recordStart(call, ttl, report.resumed);
-  const lines = ["gotowa: " + call.pool + "/" + call.vmSession + " po " + formatDuration(result.durationMs) + idleNote(ttl, kept), ...report.lines];
-  const data: Record<string, unknown> = { pool: call.pool, vm_session: call.vmSession, state: "running", ...(report.slot === null ? {} : { slot: report.slot }), ...(report.resumed ? { resumed: true } : {}) };
+  recordSession(call);
+  const lines = ["gotowa: " + call.pool + "/" + call.vmSession + " (" + call.form + ") po " + formatDuration(result.durationMs) + idleNote(ttl, kept), ...report.lines];
+  const data: Record<string, unknown> = { pool: call.pool, vm_session: call.vmSession, form: call.form, state: "running", ...(report.slot === null ? {} : { slot: report.slot }), ...(report.resumed ? { resumed: true } : {}) };
   if (upload === "") return { text: lines.join("\n"), data };
   const sent = await uploadAfterStart(call, upload);
   return { text: [...lines, sent.text].join("\n"), data: { ...data, upload: sent.data }, ...(sent.isError === true ? { isError: true } : {}) };
@@ -318,14 +324,14 @@ async function applyStop(call: Call, planId: string): Promise<ToolResult> {
     lines.push(fetched.text.split("\n")[0] ?? "");
   }
   const worked = workedText(call);
-  const result = await runClient(call, [CLIENT_OPERATIONS.stop, ...studioProfile(call)], call.settings.numbers.STOP_TIMEOUT_S);
+  const result = await dispatch(call, { op: "stop" }, call.settings.numbers.STOP_TIMEOUT_S);
   if (result.code !== 0) {
     const failed = failure(result);
     return { ...failed, text: [failed.text, ...lines, "maszyna NIE została zatrzymana; plan " + planId + " pozostaje ważny"].join("\n") };
   }
   consumePlan(safety, planId);
-  forgetMachine(call.context, call.pool, call.vmSession, profileOf(call));
-  return { text: ["zatrzymano " + call.pool + "/" + call.vmSession + worked, ...lines].join("\n"), data: { pool: call.pool, vm_session: call.vmSession, state: "stopped" } };
+  if (releaseSession(call)) forgetMachine(call.context, call.pool, call.vmSession, profileOf(call));
+  return { text: ["zatrzymano " + call.pool + "/" + call.vmSession + worked, ...lines].join("\n"), data: { pool: call.pool, vm_session: call.vmSession, form: call.form, state: "stopped" } };
 }
 
 async function toolStop(call: Call): Promise<ToolResult> {

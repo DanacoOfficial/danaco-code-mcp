@@ -31,6 +31,7 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 
 | Parametr | Typ | Wymagany | Opis i wartość domyślna |
 |---|---|---|---|
+| `form` | string | nie | Forma pracy podana w wierszu `forma wywołania`: `local` albo `cloud`. Wynik zawsze podaje stan obu form (wiersz `formy pracy` z powodami niedostępności albo szczegółami hosta lub połączenia) i nie jest błędem przy formie niedostępnej. Bez pola: forma sesji z rejestru sesji, a bez niej wartość `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`). Domyślnie brak. |
 | `include_skill` | boolean | nie | Zapisuje pełny opis i skill maszyny w pliku sesji i oznacza skill jako odczytany. Wartość `false` zwraca skrót opisu zakończony wierszem `skill maszyna-windows: pominięty (include_skill=false)` i nie zdejmuje wymogu odczytu skilla. Domyślnie `true`. |
 | `section` | string | nie | Fragment nagłówka sekcji skilla (bez rozróżniania wielkości liter), 1–120 znaków; wynik to treść tej sekcji zamiast opisu puli, a odczyt skilla zostaje zapisany. Domyślnie brak. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście (od 0); pełny wynik zawsze w pliku sesji. Domyślnie 1000. |

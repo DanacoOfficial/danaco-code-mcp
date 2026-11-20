@@ -103,7 +103,7 @@ Dane próbne powstają przy każdym uruchomieniu w `$TMPDIR/danaco-bench-*` raze
 
 | Zakres | Sposób | Plik |
 |---|---|---|
-| narzędzia `Vm*` (42 narzędzia pul i `VmCatalog`) | obie strony uruchamiają polecenie `danaco-vm` z `PATH`; pomiar dopisuje na początku `PATH` katalog z zamiennikiem klienta (`mcp-bin`, `native-bin`) i ustawia `DANACO_TOOLS_VM_CLIENT=danaco-vm`; zamiennik odpowiada stałą treścią w układzie klienta: stan puli i wykaz pul jako JSON, dziennik startu, wykaz plików katalogu pracy, plik `wynik.txt` przy pobraniu, obraz PNG 320x240 przy zrzucie, drzewo interfejsu, dziennik urządzenia, stan arkusza, adres podglądu | `local.ts` (`writeVmClient`) |
+| narzędzia `Vm*` (42 narzędzia pul i `VmCatalog`) | strona MCP uruchamia polecenie `danaco-vm` z `PATH`: pomiar dopisuje na początku `PATH` katalog z zamiennikiem klienta (`mcp-bin`) i ustawia `DANACO_TOOLS_VM_CLIENT=danaco-vm`; strona natywna dostaje interfejs `vm_backends` z backendami pomiaru obu form (`native-bin`), które odpowiadają z tych samych plików i dopisują każde wykonanie do `calls.log`; odpowiedzi mają stałą treść w układzie klienta: stan puli i wykaz pul jako JSON, dziennik startu, wykaz plików katalogu pracy, plik `wynik.txt` przy pobraniu, obraz PNG 320x240 przy zrzucie, drzewo interfejsu, dziennik urządzenia, stan arkusza, adres podglądu | `local.ts` (`writeVmClient`), `vm-backends.ts` (`benchVmBackends`) |
 | `Fetch`, `SearchWeb` | serwer stron w osobnym procesie na `127.0.0.1` z portem przydzielonym przez system; obie strony dostają `DANACO_TOOLS_WEB_LOCAL_ALLOWED=1` i `DANACO_TOOLS_WEB_SEARCH_URL=<adres>/search` | `web-server.ts`, `local.ts` (`startWebServer`) |
 | `AgentStart` | niemierzone: strona MCP uruchamia agenta wyłącznie przez launcher Code CLI z kontem modelu i nie przyjmuje zamiennika; przyczyna jest w polu `unmeasured` | `scenarios.json` |
 
@@ -139,5 +139,6 @@ Strona natywna importuje moduł wskazany przez `--native-module`. Gdy moduł eks
 | `measure.ts` | powtórzenia, mediany, ilorazy |
 | `report.ts` | raport Markdown i JSON; zapis bez ścieżek katalogu tymczasowego (`{tmp}`) |
 | `local.ts` | zamiennik klienta maszyn i uruchomienie lokalnego serwera stron |
+| `vm-backends.ts` | backendy pomiaru obu form maszyn strony natywnej (interfejs `vm_backends`) |
 | `web-server.ts` | lokalny serwer stron próbnych i wyników wyszukiwania |
 | `tests/bench.test.ts`, `tests/steps.test.ts`, `tests/local.test.ts`, `tests/fake-mcp-server.ts` | testy i zastępczy serwer MCP |

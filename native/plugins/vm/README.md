@@ -43,6 +43,7 @@ Sesje odizolowanych maszyn wirtualnych Linux, Windows, Android i sandboxa projek
 8. Parametr vm_session wskazuje sesję maszyny; domyślnie jest to 8 pierwszych znaków identyfikatora sesji Code CLI, a inna wartość oznacza osobną maszynę. Jedna sesja Code CLI ma naraz najwyżej 4 sesje maszyn.
 9. Start z ttl_min ustawia samoczynne zatrzymanie po bezczynności; bez niego sesja zajmuje gniazdo do wywołania Stop.
 10. Przydział maszyn profilu ogranicza wykaz i narzędzia; pula spoza przydziału zwraca pool_not_assigned.
+11. Każde środowisko działa w dwóch formach: local (maszyna budowana z wzorca na hoście Code CLI z jego zasobów) i cloud (gotowa maszyna w chmurze maszyn wirtualnych). Pole form wybiera formę wywołania; bez niego obowiązuje forma, w której wystartowała sesja z tym samym vm_session, a potem DANACO_TOOLS_VM_FORM_DEFAULT (auto: local, gdy host obsłuży środowisko). Forma niedostępna zwraca powody i stan drugiej formy bez wykonania operacji; Info i VmCatalog podają stan obu form.
 
 ## Narzędzia
 
@@ -98,35 +99,39 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 
 | Zmienna | Domyślnie | Znaczenie | Źródło |
 |---|---|---|---|
-| `DANACO_TOOLS_VM_CAPTURE_CHARS` | 2000000 | długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu | `vm/README.md` |
-| `DANACO_TOOLS_VM_CATALOG_DIR` | katalog nexusa | położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień | `vm/README.md` |
-| `DANACO_TOOLS_VM_CATALOG_MODE` | katalog nexusa | położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień | `vm/README.md` |
-| `DANACO_TOOLS_VM_CLIENT` | danaco-vm | polecenie klienta maszyn | `vm/README.md` |
-| `DANACO_TOOLS_VM_CLIENT_MARGIN_S` | 60 | limity poleceń | `vm/README.md` |
-| `DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S` | 1800 | limity poleceń | `vm/README.md` |
-| `DANACO_TOOLS_VM_EXEC_TIMEOUT_MAX_S` | 7200 | limity poleceń | `vm/README.md` |
+| `DANACO_TOOLS_VM_CAPTURE_CHARS` | 2000000 | długość domyślnej sesji maszyny, bufor wyjścia operacji | `vm/README.md` |
+| `DANACO_TOOLS_VM_CLIENT_MARGIN_S` | 60 | limity poleceń i margines limitu operacji ponad limit polecenia | `vm/README.md` |
+| `DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S` | 1800 | limity poleceń i margines limitu operacji ponad limit polecenia | `vm/README.md` |
+| `DANACO_TOOLS_VM_EXEC_TIMEOUT_MAX_S` | 7200 | limity poleceń i margines limitu operacji ponad limit polecenia | `vm/README.md` |
+| `DANACO_TOOLS_VM_FORM_DEFAULT` | auto | forma wywołania bez pola `form` i bez sesji w rejestrze: `auto`, `local` albo `cloud`; inna wartość działa jak `auto` | `vm/README.md` |
 | `DANACO_TOOLS_VM_IMAGE_LIMIT_BYTES` | 3000000 | największy obraz dołączany przy `attach=true` | `vm/README.md` |
 | `DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S` | 1 | najdłuższa akcja `pause` | `vm/README.md` |
-| `DANACO_TOOLS_VM_INSTALL_TIMEOUT_S` | 900 | limity czasu klienta w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_INSTALL_TIMEOUT_S` | 900 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
 | `DANACO_TOOLS_VM_LISTING_MAX_FILES` | 5000 | limity liczby plików wysyłki i wykazu planu zatrzymania | `vm/README.md` |
 | `DANACO_TOOLS_VM_MAX_SESSIONS` | 4 | najwyższa liczba sesji maszyn jednej sesji Code CLI | `vm/README.md` |
 | `DANACO_TOOLS_VM_MAX_TTL_MIN` | 240 | górna granica `ttl_min` | `vm/README.md` |
-| `DANACO_TOOLS_VM_NEXUS_CATALOG` | katalog nexusa | położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień | `vm/README.md` |
-| `DANACO_TOOLS_VM_NEXUS_HOST` | katalog nexusa | położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień | `vm/README.md` |
-| `DANACO_TOOLS_VM_RENDER_TIMEOUT_S` | 600 | limity czasu klienta w sekundach | `vm/README.md` |
-| `DANACO_TOOLS_VM_RUN_TIMEOUT_S` | 300 | limity czasu klienta w sekundach | `vm/README.md` |
-| `DANACO_TOOLS_VM_SESSION_CHARS` | 8 | długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu | `vm/README.md` |
-| `DANACO_TOOLS_VM_SHEET_TIMEOUT_S` | 210 | limity czasu klienta w sekundach | `vm/README.md` |
-| `DANACO_TOOLS_VM_SHORT_TIMEOUT_S` | 120 | limity czasu klienta w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_RENDER_TIMEOUT_S` | 600 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_RUN_TIMEOUT_S` | 300 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_SESSION_CHARS` | 8 | długość domyślnej sesji maszyny, bufor wyjścia operacji | `vm/README.md` |
+| `DANACO_TOOLS_VM_SESSIONS_FILE` | sessions.json | plik rejestru sesji form w `$DANACO_SESSION/native/vm/` | `vm/README.md` |
+| `DANACO_TOOLS_VM_SHEET_TIMEOUT_S` | 210 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_SHORT_TIMEOUT_S` | 120 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
 | `DANACO_TOOLS_VM_SKILL_GUARD` | włączona | wymóg odczytu skilla przed `Start` i `Exec` | `vm/README.md` |
 | `DANACO_TOOLS_VM_START_QUEUE_S` | 21600 | czas w kolejce i margines startu | `vm/README.md` |
 | `DANACO_TOOLS_VM_START_TIMEOUT_S` | 300 | czas w kolejce i margines startu | `vm/README.md` |
-| `DANACO_TOOLS_VM_STATUS_TIMEOUT_S` | 60 | limity czasu klienta w sekundach | `vm/README.md` |
-| `DANACO_TOOLS_VM_STOP_TIMEOUT_S` | 120 | limity czasu klienta w sekundach | `vm/README.md` |
-| `DANACO_TOOLS_VM_SYNC_INTERVAL_S` | 600 | długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu | `vm/README.md` |
-| `DANACO_TOOLS_VM_SYNC_TIMEOUT_S` | 300 | długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu | `vm/README.md` |
-| `DANACO_TOOLS_VM_TOUCH_TIMEOUT_S` | 60 | limity czasu klienta w sekundach | `vm/README.md` |
-| `DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S` | 1800 | limity czasu klienta w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_STATUS_TIMEOUT_S` | 60 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_STOP_TIMEOUT_S` | 120 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_TIMEOUT_CODE` | 124 | kod wyjścia operacji przerwanej po limicie czasu przez backend | `vm/README.md` |
+| `DANACO_TOOLS_VM_TOUCH_TIMEOUT_S` | 60 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S` | 1800 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_UNAVAILABLE_CODE` | 69 | kod wyjścia wyniku formy niedostępnej i operacji odrzuconej przez backend bez zdolności | `vm/README.md` |
 | `DANACO_TOOLS_VM_UPLOAD_MAX_FILES` | 20000 | limity liczby plików wysyłki i wykazu planu zatrzymania | `vm/README.md` |
+| `DANACO_VM_LOCAL_CATALOG_CACHE_DIR` | puste | katalog kopii; puste oznacza `$XDG_CACHE_HOME/danaco-programs/catalog` (bez `XDG_CACHE_HOME`: `$HOME/.cache/danaco-programs/catalog`) | `vm/README.md` |
+| `DANACO_VM_LOCAL_CATALOG_DIR` | /danaco-nexus/danaco-programs/catalog | katalog wzorców na hoście katalogu (i na hoście Code CLI, gdy tam leży) | `vm/README.md` |
+| `DANACO_VM_LOCAL_CATALOG_HOST` | danaco-nexus | host, z którego kopiowany jest katalog leżący poza hostem Code CLI | `vm/README.md` |
+| `DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S` | 600 | najkrótszy odstęp między kopiami w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_CATALOG_SYNC_PROGRAM` | rsync | program kopii uruchamiany przez `context.spawn` | `vm/README.md` |
+| `DANACO_VM_LOCAL_CATALOG_SYNC_SHELL` | ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 | powłoka zdalna programu kopii (opcja `-e`) | `vm/README.md` |
+| `DANACO_VM_LOCAL_CATALOG_SYNC_TIMEOUT_S` | 300 | limit czasu kopii w sekundach | `vm/README.md` |
 
 Plik generowany poleceniem `bun core/scripts/plugins.ts`; zmiany wprowadza się w `plugin.source.json`, `tool.json` i `SKILL.md`.

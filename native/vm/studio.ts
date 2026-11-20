@@ -3,27 +3,40 @@
 // Version: 1.1.0
 
 import type { ToolResult } from "../core/index.ts";
-import { clientValue, flagOf, invalid, numberOf, profileOf, runClient, serverPath, studioProfile, textOf } from "./call.ts";
+import { dispatch, flagOf, invalid, numberOf, profileOf, requestValue, serverPath, textOf } from "./call.ts";
 import type { Call } from "./call.ts";
-import { CLIENT_FLAGS, CLIENT_OPERATIONS, STUDIO_PROFILES } from "./names.ts";
-import { clientOutcome, compact, failure, isRecord, parseJson } from "./output.ts";
+import { moveSession } from "./forms.ts";
+import { STUDIO_PROFILES } from "./names.ts";
+import { operationOutcome, compact, failure, isRecord, parseJson } from "./output.ts";
 import type { Json } from "./output.ts";
 import { idleName } from "./idle.ts";
+import type { RenderOptions, RenderRequest } from "./requests.ts";
 import { describeImage, sessionImagePath } from "./screen.ts";
 import { moveSandbox } from "./state.ts";
 
-/** Opcje renderu pliku `.blend`, HyperFrames i `.kdenlive` jako pary flaga–wartość. */
-function renderOptions(call: Call): string[] {
-  const pairs: [string, number | string | null][] = [
-    [CLIENT_FLAGS.samples, numberOf(call.input, "samples")],
-    [CLIENT_FLAGS.resolution, textOf(call.input, "resolution")],
-    [CLIENT_FLAGS.frames, textOf(call.input, "frames")],
-    [CLIENT_FLAGS.format, textOf(call.input, "format")],
-    [CLIENT_FLAGS.quality, textOf(call.input, "quality")],
-    [CLIENT_FLAGS.fps, numberOf(call.input, "fps")],
-    [CLIENT_FLAGS.crf, numberOf(call.input, "crf")],
-  ];
-  return pairs.flatMap(([flag, value]) => (value === null || value === "" ? [] : [flag, clientValue(String(value), flag)]));
+function optionText(call: Call, name: string): string {
+  const value = textOf(call.input, name);
+  return value === "" ? "" : requestValue(value, name);
+}
+
+/** Opcje renderu pliku `.blend`, HyperFrames i `.kdenlive`; pole puste albo `null` zostawia wartość projektu. */
+function renderOptions(call: Call): RenderOptions {
+  return {
+    samples: numberOf(call.input, "samples"),
+    resolution: optionText(call, "resolution"),
+    frames: optionText(call, "frames"),
+    format: optionText(call, "format"),
+    quality: optionText(call, "quality"),
+    fps: numberOf(call.input, "fps"),
+    crf: numberOf(call.input, "crf"),
+  };
+}
+
+function renderRequest(call: Call, listing: boolean, cancel: string, fetch: string): RenderRequest {
+  if (listing) return { mode: "list", all: flagOf(call.input, "all") };
+  if (cancel !== "") return { mode: "cancel", id: requestValue(cancel, "cancel_id") };
+  if (fetch !== "") return { mode: "fetch", id: requestValue(fetch, "fetch_id"), targetDir: serverPath(call.context, "write", textOf(call.input, "target_dir"), "target_dir") };
+  return { mode: "order", path: requestValue(textOf(call.input, "path"), "path"), options: renderOptions(call) };
 }
 
 /** Render finalny poza gniazdem: dokładnie jeden tryb — zlecenie, wykaz, anulowanie albo odbiór. */
@@ -33,13 +46,8 @@ async function toolRender(call: Call): Promise<ToolResult> {
   const fetch = textOf(call.input, "fetch_id");
   const listing = flagOf(call.input, "list");
   if ([path !== "", cancel !== "", fetch !== "", listing].filter(Boolean).length !== 1) throw invalid("Podaj dokładnie jedno z pól: path (zlecenie renderu), list, cancel_id, fetch_id.");
-  const operation: string[] = [CLIENT_OPERATIONS.render];
-  if (listing) operation.push(CLIENT_FLAGS.list, ...(flagOf(call.input, "all") ? [CLIENT_FLAGS.all] : []));
-  else if (cancel !== "") operation.push(CLIENT_FLAGS.cancel, clientValue(cancel, "cancel_id"));
-  else if (fetch !== "") operation.push(CLIENT_FLAGS.fetch, clientValue(fetch, "fetch_id"), CLIENT_FLAGS.target, serverPath(call.context, "write", textOf(call.input, "target_dir"), "target_dir"));
-  else operation.push(clientValue(path, "path"), ...renderOptions(call));
-  operation.push(...studioProfile(call));
-  return clientOutcome(await runClient(call, operation, call.settings.numbers.RENDER_TIMEOUT_S), listing ? "brak renderów" : "OK");
+  const render = renderRequest(call, listing, cancel, fetch);
+  return operationOutcome(await dispatch(call, { op: "render", render }, call.settings.numbers.RENDER_TIMEOUT_S), listing ? "brak renderów" : "OK");
 }
 
 function sheetLine(response: Json | undefined): string {
@@ -59,24 +67,14 @@ function sheetImage(call: Call): string {
   return target === "" ? sessionImagePath(call, "arkusz") : serverPath(call.context, "write", target, "target");
 }
 
-function sheetOperation(call: Call, image: string): string[] {
-  const file = textOf(call.input, "file");
-  return [
-    CLIENT_OPERATIONS.sheet,
-    ...(image === "" ? [CLIENT_FLAGS.state] : [CLIENT_FLAGS.target, image]),
-    ...(file === "" ? [] : [CLIENT_FLAGS.file, clientValue(file, "file")]),
-    ...studioProfile(call),
-  ];
-}
-
 /** Bieżący arkusz podglądu: domyślnie sam stan; obraz PNG przy `target`, `attach=true` albo `diff_since`. */
 async function toolSheet(call: Call): Promise<ToolResult> {
   const image = sheetImage(call);
-  const operation = sheetOperation(call, image);
-  const result = await runClient(call, operation, call.settings.numbers.SHEET_TIMEOUT_S);
+  const file = textOf(call.input, "file");
+  const result = await dispatch(call, { op: "sheet", targetFile: image, file: file === "" ? "" : requestValue(file, "file") }, call.settings.numbers.SHEET_TIMEOUT_S);
   if (result.code !== 0) return failure(result);
   const response = parseJson(result.stdout);
-  const head = sheetLine(response) || clientOutcome(result).text;
+  const head = sheetLine(response) || operationOutcome(result).text;
   if (image === "") return { text: head, data: { response } };
   const saved = isRecord(response) && typeof response["plik"] === "string" ? response["plik"] : image;
   const described = describeImage(call, saved, "plik");
@@ -85,9 +83,9 @@ async function toolSheet(call: Call): Promise<ToolResult> {
 
 /** Tunel i adres podglądu sandboxa w dwóch wierszach. */
 async function toolPreview(call: Call): Promise<ToolResult> {
-  const result = await runClient(call, [CLIENT_OPERATIONS.preview, ...studioProfile(call)], call.settings.numbers.SHORT_TIMEOUT_S);
+  const result = await dispatch(call, { op: "preview" }, call.settings.numbers.SHORT_TIMEOUT_S);
   const response = result.code === 0 ? parseJson(result.stdout) : undefined;
-  if (!isRecord(response)) return clientOutcome(result);
+  if (!isRecord(response)) return operationOutcome(result);
   const links = Object.entries(response).filter(([, value]) => typeof value === "string" && /^ssh |https?:\/\//.test(value));
   return { text: links.length === 0 ? compact(response) : links.map(([key, value]) => key + ": " + String(value)).join("\n"), data: { response } };
 }
@@ -97,6 +95,7 @@ async function toolPreview(call: Call): Promise<ToolResult> {
  * Wejście wywołania wskazuje odtąd nowy profil, więc koniec operacji ustawia zegar bezczynności nowego klucza.
  */
 function followProfile(call: Call, next: string): void {
+  moveSession(call, next);
   const previous = moveSandbox(call.context, call.vmSession, profileOf(call), next);
   if (previous === undefined) return;
   call.context.deferred.cancel(idleName(call.pool, call.vmSession, previous));
@@ -108,10 +107,10 @@ async function toolProfile(call: Call): Promise<ToolResult> {
   const next = textOf(call.input, "new_profile");
   const value = STUDIO_PROFILES[next];
   if (value === undefined) throw invalid("Pole new_profile przyjmuje: " + Object.keys(STUDIO_PROFILES).join(", ") + ".");
-  const result = await runClient(call, [CLIENT_OPERATIONS.changeProfile, value, ...studioProfile(call)], call.settings.numbers.RUN_TIMEOUT_S);
+  const result = await dispatch(call, { op: "profile", next }, call.settings.numbers.RUN_TIMEOUT_S);
   if (result.code !== 0) return failure(result);
   followProfile(call, next);
-  const status = await runClient({ ...call, input: { profile: next } }, [CLIENT_OPERATIONS.status, CLIENT_FLAGS.profile, value], call.settings.numbers.STATUS_TIMEOUT_S);
+  const status = await dispatch({ ...call, input: { profile: next } }, { op: "status" }, call.settings.numbers.STATUS_TIMEOUT_S);
   const state = status.code === 0 ? parseJson(status.stdout) : undefined;
   const sessions = isRecord(state) && Array.isArray(state["sesje"]) ? state["sesje"].filter(isRecord) : [];
   const own = sessions.find((item) => item["zadanie"] === call.vmSession);

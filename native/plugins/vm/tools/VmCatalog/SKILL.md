@@ -12,7 +12,7 @@ metadata:
 
 ## Do czego służy
 
-`VmCatalog` czyta wykaz pul maszyn wirtualnych dostępnych dla profilu. Bez wskazania puli zwraca wiersz zasad wspólnych i po jednym wierszu na pulę: nazwa, system, liczba gniazd, nazwa skilla maszyny ze znacznikiem `(odczytany)` i grupa pul. Ze wskazaniem puli zwraca jej skrócony opis (zasoby, limity, role, katalog pracy), a pełny opis ze skillem maszyny zapisuje w pliku sesji. Narzędzie niczego nie uruchamia.
+`VmCatalog` czyta wykaz pul maszyn wirtualnych dostępnych dla profilu. Bez wskazania puli zwraca wiersz zasad wspólnych i po jednym wierszu na pulę: nazwa, system, liczba gniazd, nazwa skilla maszyny ze znacznikiem `(odczytany)` i grupa pul. Ze wskazaniem puli zwraca jej skrócony opis (zasoby, limity, role, katalog pracy), a pełny opis ze skillem maszyny zapisuje w pliku sesji. Bez `section` wynik kończą wiersze `formy <środowisko>: local …; cloud …` ze stanem obu form pracy każdego środowiska z wykazu: `dostępna` ze szczegółami hosta albo połączenia albo `niedostępna` z powodami. Z `occupancy: true` liczby gniazd i kolejki są podane osobno dla każdej dostępnej formy, na przykład `gniazda wolne 1/2, kolejka 0 (local); wolne 3/4, kolejka 1 (cloud)`. Narzędzie niczego nie uruchamia.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
