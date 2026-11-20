@@ -19,7 +19,7 @@ Forma niedostępna na tym hoście (brak środowiska kontenerów, `/dev/kvm`, CPU
 
 Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie zastępuje wpis rejestru; zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy.
 
-W tej rewizji backendy obu form, stosy formy lokalnej i klient VNC zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie dostarczają kolejne rewizje gałęzi `danacotools-vm`.
+W tej rewizji backendy obu form, stosy formy lokalnej linux, windows i android oraz klient VNC zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie dostarczają kolejne rewizje gałęzi `danacotools-vm`. Stos design-studio formy lokalnej jest zbudowany (sekcja „Stos design-studio formy lokalnej”).
 
 ## Narzędzia
 
@@ -95,7 +95,131 @@ Katalog wzorców (`vms.json` i skille maszyn) jest parametrem formy lokalnej, a 
 | `DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S` | 600 | najkrótszy odstęp między kopiami w sekundach |
 | `DANACO_VM_LOCAL_CATALOG_SYNC_TIMEOUT_S` | 300 | limit czasu kopii w sekundach |
 
-Ustawienia środowiska kontenerów, zasobów i stosów formy lokalnej oraz punktów połączenia chmur (`DANACO_VM_CLOUD_*`) wprowadzają backendy tych form; w tej rewizji backendy zgłaszają niedostępność, więc nie czytają innych zmiennych.
+Ustawienia środowiska kontenerów, zasobów i stosów formy lokalnej oraz punktów połączenia chmur (`DANACO_VM_CLOUD_*`) wprowadzają backendy tych form; stos design-studio czyta gałąź `DANACO_VM_LOCAL_STUDIO_*` opisaną niżej.
+
+### Stos design-studio formy lokalnej (`DANACO_VM_LOCAL_STUDIO_*`)
+
+Plik `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/studio.ts` (`STUDIO_STACK`, `createStudioStack(screen)`) z modułami `studio-settings.ts`, `studio-host.ts`, `studio-image.ts`, `studio-program.ts`, `studio-session.ts`, `studio-files.ts` i `studio-render.ts` w tym samym katalogu. Semantyka odpowiada sandboxowi studia maszyn Danaco (`vm_broker/pool_studio.py`, `studio_executor.py`, `studio_preview.py`, `studio_render.py`), wykonanie należy do środowiska kontenerów hosta Code CLI (`ContainerRuntime` backendu lokalnego: Docker albo Podman, wyłącznie przez `context.spawn`).
+
+- **Obraz.** Obraz `<IMAGE>:<12 znaków skrótu SHA-256 pliku budowy>` powstaje lokalnie poleceniem `build -t <obraz> -f - <katalog stanu>/design-studio/build` z plikiem budowy na standardowym wejściu: system `BASE_IMAGE` (domyślnie Debian 13), pakiety `PACKAGES` instalowane poleceniem `PACKAGE_INSTALL` (Xvfb, openbox, x11vnc, websockify i noVNC, programy profili graphics, web, 3d, animation, video i narzędzia arkusza: Pillow, ImageMagick, librsvg, poppler, ffmpeg), pakiety `NPM_PACKAGES` (HyperFrames), konto sesji o uid i gid procesu Code CLI (`USER_SETUP`), program sesji `studio-sesja` (`PROGRAM_PATH`, Python 3) i narzędzie kompozycji `hyperframes-studio` (`COMPOSITION_TOOL_PATH`). Zmiana pakietów albo programu daje nowy znacznik i nową budowę przy najbliższym starcie; etapy budowy trafiają do zdarzeń stanu.
+- **Rodzaje i gniazda.** `KINDS` dzieli profile publiczne na trzy rodzaje sandboxa jak w maszynach Danaco: `graphics` (graphics, web), `3d` (3d, animation), `video` (video); strefa w odpowiedziach nosi nazwę `design-studio-<rodzaj>`. Jedna sesja `vm_session` ma najwyżej jeden sandbox każdego rodzaju, a rodzaj ma `SLOTS` gniazd na hoście. Kolejki nie ma: brak wolnego gniazda daje od razu błąd z wykazem sesji rodzaju.
+- **Kontener sesji.** `run -d` z etykietami `<LABEL>.stan` (skrót katalogu stanu), `<LABEL>.rola=sesja`, `<LABEL>.rodzaj`; `--init`, system tylko do odczytu (`READ_ONLY`), `TMP_DIR` i `HOME_DIR` w tmpfs (`TMPFS_MB`), `/dev/shm` `SHM_MB`, limity `CPUS` i `MEMORY_MB` (0 bez limitu), sieć `NETWORK` (puste: sieć domyślna środowiska kontenerów; `none`: bez sieci, ale też bez ekranu i podglądu). Projekt jest montowany tylko do odczytu w `PROJECT_DIR`, katalog pracy sesji w `WORK_DIR` (jedyne miejsce zapisu na dysku), katalog wymiany w `EXCHANGE_DIR`, ustawienia i hasło VNC (plik o prawach 0600) tylko do odczytu w `SETTINGS_DIR`. Porty VNC (`VNC_PORT`) i noVNC (`PREVIEW_PORT`) są publikowane wyłącznie na `BIND_ADDRESS` hosta z portem przydzielonym przez środowisko kontenerów. Użytkownik procesów: `USER`, a puste — uid:gid Code CLI; Podman bez uprawnień administratora dostaje `--userns=<PODMAN_USERNS>`, a Docker bez uprawnień administratora (`info` z `rootless`) pracuje jako `0:0` kontenera, czyli konto Code CLI na hoście.
+- **Program sesji.** `studio-sesja start` stawia magistralę D-Bus, Xvfb (`DISPLAY`, `RESOLUTION`), menedżer okien (`WINDOW_MANAGER`), x11vnc z hasłem sesji, websockify z noVNC (`NOVNC_DIR`) i narzędzie główne profilu (`TOOL_<PROFIL>`; Blender i Kdenlive wczytują najnowszy plik `WORK_EXTENSIONS` z projektu, HyperFrames Studio kopię kompozycji do `COMPOSITION_COPY_MAX_MB`). Gotowość potwierdza `studio-sesja gotowosc <START_S>`; nieudany rozruch usuwa kontener i pliki sesji, a błąd zawiera koniec dziennika kontenera (`LOG_LINES` wierszy).
+- **Operacje.** `exec`: `exec -w <WORK_DIR> -e DANACO_STUDIO_PROFIL=<profil> <kontener> <EXEC_TIMEOUT_PROGRAM> --kill-after=<EXEC_KILL_AFTER_S> <limit> <EXEC_INTERPRETER> <polecenie>`; kod `EXEC_TIMEOUT_EXIT` po upływie limitu daje `timedOut` i kod `DANACO_TOOLS_VM_TIMEOUT_CODE`. `upload`: archiwum tar.gz z `packDirectory` zapisane w katalogu wymiany (plik o losowej nazwie, flaga `wx`) i rozpakowane przez `studio-sesja przeslij` w katalogu pracy (zwykłe pliki i katalogi; `replace` czyści katalog pracy poza `.podglad`). `download`: `studio-sesja pobierz` pakuje w sandboxie wskazane ścieżki bez dowiązań, plików specjalnych, `__pycache__` i `*.pyc`; host czyta archiwum z `O_NOFOLLOW` i `O_NONBLOCK`, wyłącznie zwykły plik do `RESULTS_MAX_MB`, i rozpakowuje je `unpackArchive`. `screenshot` i `pointer`: klient VNC formy lokalnej (`local/vnc.ts`) na `BIND_ADDRESS` i port VNC hosta z hasłem sesji. `preview`: adres `PREVIEW_URL` (`{host}`, `{port}`, `{password}`) prowadzi wprost do noVNC sandboxa. `profile`: `studio-sesja narzedzie` zamyka narzędzie poprzedniego profilu i uruchamia narzędzie nowego w obrębie rodzaju. `sheet`: `studio-sesja arkusz` buduje arkusz pliku `file` albo najnowszego pliku bieżącej pracy właściwego dla profilu (do `SHEET_DEPTH` poziomów, po ustabilizowaniu pliku przez `SHEET_SETTLE_S`, najdłużej `SHEET_SETTLE_MAX_S`): miniatury obrazu, SVG, PDF (`SHEET_DOCUMENT_PAGES`), strony w szerokościach `SHEET_PAGE_SIZES`, klatek wideo (`SHEET_VIDEO_FRAMES`), sceny `.blend` w Workbench (`SHEET_BLEND_PERCENT`), klatek montażu melt (`SHEET_EDIT_FRAMES`); PNG i opis JSON w `<WORK_DIR>/.podglad` (ostatnie `SHEET_KEEP`), niezmieniony plik daje ten sam `arkusz_id`. Pole `uzupelnienie` jest puste (bez Lighthouse i oceny estetyki).
+- **Render.** Wejście z katalogu pracy (pakowane jak `download`, do `RENDER_INPUT_MAX_MB`) trafia do rejestru `<katalog stanu>/design-studio/renders/<id>`; rodzaj, punkt wejścia i ustawienia (`probki`, `rozdzielczosc`, `klatki`, `format`, `jakosc`, `fps`, `crf` w zakresach `RENDER_*_MAX`) rozpoznaje host jak maszyny Danaco. Render wykonuje osobny kontener (`<LABEL>.rola=render`, bez sieci, `--cpu-shares RENDER_CPU_SHARES`, `RENDER_CPUS`, prefiks `RENDER_PRIORITY`, limit `RENDER_MAX_S`), a blokada pliku w katalogu `.blokada` rejestru pozwala na jeden render naraz na hoście; aktywnych renderów jest najwyżej `RENDER_MAX_ACTIVE`. Blender (`-t RENDER_THREADS`) z sekwencji PNG składa MP4 (`RENDER_FPS`, `RENDER_VIDEO_CRF`), HyperFrames renderuje kompozycję (`RENDER_COMPOSITION_WORKERS`), melt projekt `.kdenlive` albo `.mlt` (`RENDER_MELT_CRF`). Każde wywołanie `Render` i `Status` odświeża rejestr: postęp z końca dziennika kontenera, a po końcu kopia wyników do `<projekt>/<RENDER_DIRECTORY>/render-<id>` (kontrola zapisu strażnicy Code CLI); gdy zapis się nie uda, wyniki czekają na odbiór `fetch_id` przez `RENDER_KEEP_S`. Zakończone wpisy znikają z wykazu po `RENDER_HIDE_S`, z rejestru po `RENDER_RETENTION_S`.
+- **Pliki hosta.** `<katalog stanu formy lokalnej>/design-studio/`: `sessions/<rodzaj>-<sesja>-<skrót>/` (`sesja.json` 0600, `praca/`, `wymiana/`, `studio/`), `renders/<id>/` (`zadanie.json`, `zlecenie.json`, `wejscie/`, `wyniki/`, `stan/`), `build/` (pusty kontekst budowy), `trash/`. Zatrzymanie i porządek przenoszą katalogi do `trash/`, a opróżnia go kontener porządkowy obrazu studia (`run --rm --network none … rm -rf`), bo pliki należą do użytkownika kontenera.
+
+Wartość `-` ustawienia listowego (`NPM_PACKAGES`, `HOST_PROGRAMS`, `WINDOW_MANAGER`, `RENDER_PRIORITY`, `PODMAN_USERNS`) oznacza listę pustą; wartość pusta daje wartość domyślną.
+
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `DANACO_VM_LOCAL_STUDIO_MIN_CPUS` | 2 | wymaganie stosu: najmniejsza liczba procesorów hosta |
+| `DANACO_VM_LOCAL_STUDIO_MIN_MEMORY_MB` | 4096 | wymaganie stosu: najmniejsza pamięć hosta w MB |
+| `DANACO_VM_LOCAL_STUDIO_MIN_DISK_GB` | 20 | wymaganie stosu: najmniejsze wolne miejsce katalogu stanu w GB |
+| `DANACO_VM_LOCAL_STUDIO_HOST_PROGRAMS` | puste | programy hosta wymagane poza środowiskiem kontenerów (lista) |
+| `DANACO_VM_LOCAL_STUDIO_BASE_IMAGE` | debian:13 | obraz bazowy pliku budowy |
+| `DANACO_VM_LOCAL_STUDIO_PACKAGES` | xvfb openbox x11vnc novnc websockify dbus python3 python3-pil xdotool x11-utils imagemagick librsvg2-bin poppler-utils ffmpeg inkscape chromium blender kdenlive melt nodejs npm fonts-dejavu-core fonts-noto-core ca-certificates procps util-linux coreutils tar gzip | pakiety systemowe obrazu (ekran, programy profili, narzędzia arkusza) |
+| `DANACO_VM_LOCAL_STUDIO_NPM_PACKAGES` | hyperframes | pakiety npm instalowane globalnie w obrazie (lista; `-` bez npm) |
+| `DANACO_VM_LOCAL_STUDIO_PACKAGE_INSTALL` | `apt-get update && apt-get install -y --no-install-recommends {packages} && apt-get clean && rm -rf /var/lib/apt/lists/*` | polecenie instalacji pakietów systemowych (`{packages}`) |
+| `DANACO_VM_LOCAL_STUDIO_NPM_INSTALL` | `npm install -g {packages}` | polecenie instalacji pakietów npm (`{packages}`) |
+| `DANACO_VM_LOCAL_STUDIO_USER_SETUP` | `(getent group {gid} \|\| groupadd -g {gid} studio) && (getent passwd {uid} \|\| useradd -M -N -u {uid} -g {gid} -d {home} studio)` | polecenie zakładające konto sesji w obrazie (`{uid}`, `{gid}`, `{home}`); pomijane, gdy Code CLI działa jako root |
+| `DANACO_VM_LOCAL_STUDIO_IMAGE` | danaco-vm-studio | nazwa obrazu sandboxa (znacznik: skrót pliku budowy) |
+| `DANACO_VM_LOCAL_STUDIO_BUILD_TIMEOUT_S` | 7200 | limit czasu budowy obrazu w sekundach |
+| `DANACO_VM_LOCAL_STUDIO_RUNTIME_TIMEOUT_S` | 120 | limit czasu krótkiego polecenia środowiska kontenerów (stan, porty, usunięcie) |
+| `DANACO_VM_LOCAL_STUDIO_NAME_PREFIX` | danaco-studio | przedrostek nazw kontenerów sesji i renderów |
+| `DANACO_VM_LOCAL_STUDIO_LABEL` | danaco.vm.studio | przedrostek etykiet kontenerów (`.stan`, `.rola`, `.rodzaj`, `.render`) |
+| `DANACO_VM_LOCAL_STUDIO_USER` | puste | użytkownik procesów kontenera `uid:gid`; puste — uid:gid Code CLI (Docker bez uprawnień administratora: `0:0`) |
+| `DANACO_VM_LOCAL_STUDIO_PODMAN_USERNS` | keep-id | tryb przestrzeni użytkowników Podmana bez uprawnień administratora (`-` bez opcji) |
+| `DANACO_VM_LOCAL_STUDIO_INIT` | włączona | proces init kontenera (`--init`) zbierający procesy narzędzi |
+| `DANACO_VM_LOCAL_STUDIO_READ_ONLY` | włączona | system kontenera tylko do odczytu (`--read-only`) |
+| `DANACO_VM_LOCAL_STUDIO_NETWORK` | puste | sieć kontenera sesji; puste — sieć domyślna środowiska kontenerów, `none` — bez sieci, ekranu i podglądu |
+| `DANACO_VM_LOCAL_STUDIO_BIND_ADDRESS` | 127.0.0.1 | adres IPv4 hosta, na którym są publikowane porty VNC i noVNC |
+| `DANACO_VM_LOCAL_STUDIO_CPUS` | 0 | limit procesorów kontenera sesji (0 bez limitu) |
+| `DANACO_VM_LOCAL_STUDIO_MEMORY_MB` | 0 | limit pamięci kontenerów sesji i renderu w MB (0 bez limitu) |
+| `DANACO_VM_LOCAL_STUDIO_SHM_MB` | 2048 | rozmiar `/dev/shm` kontenera sesji w MB (przeglądarka) |
+| `DANACO_VM_LOCAL_STUDIO_TMPFS_MB` | 8192 | rozmiar tmpfs katalogu tymczasowego i domowego w MB |
+| `DANACO_VM_LOCAL_STUDIO_SLOTS` | 2 | liczba gniazd każdego rodzaju sandboxa na hoście |
+| `DANACO_VM_LOCAL_STUDIO_KINDS` | graphics=graphics,web;3d=3d,animation;video=video | rodzaje sandboxa i ich profile publiczne |
+| `DANACO_VM_LOCAL_STUDIO_TOOL_GRAPHICS` | inkscape | narzędzie główne profilu graphics (polecenie i argumenty) |
+| `DANACO_VM_LOCAL_STUDIO_TOOL_WEB` | chromium --no-sandbox --no-first-run --no-default-browser-check --user-data-dir=/home/studio/.chromium about:blank | narzędzie główne profilu web |
+| `DANACO_VM_LOCAL_STUDIO_TOOL_3D` | blender | narzędzie główne profilu 3d |
+| `DANACO_VM_LOCAL_STUDIO_TOOL_ANIMATION` | hyperframes-studio --no-sandbox --no-first-run --no-default-browser-check --user-data-dir=/home/studio/.chromium | narzędzie główne profilu animation (przeglądarka z HyperFrames Studio) |
+| `DANACO_VM_LOCAL_STUDIO_TOOL_VIDEO` | kdenlive | narzędzie główne profilu video |
+| `DANACO_VM_LOCAL_STUDIO_WORK_EXTENSIONS` | blender=.blend;kdenlive=.kdenlive | narzędzie → rozszerzenie pliku projektu wczytywanego do katalogu pracy przy starcie narzędzia |
+| `DANACO_VM_LOCAL_STUDIO_COMPOSITION_TOOL` | hyperframes-studio | narzędzie, dla którego kompozycja HyperFrames projektu jest kopiowana do katalogu pracy |
+| `DANACO_VM_LOCAL_STUDIO_COMPOSITION_PORT` | 3002 | port podglądu `hyperframes preview` w kontenerze |
+| `DANACO_VM_LOCAL_STUDIO_COMPOSITION_COPY_MAX_MB` | 1024 | największa kompozycja kopiowana z projektu w MB |
+| `DANACO_VM_LOCAL_STUDIO_BROWSER` | chromium | przeglądarka narzędzia kompozycji i zrzutów stron arkusza |
+| `DANACO_VM_LOCAL_STUDIO_RESOLUTION` | 1920x1080x24 | rozdzielczość ekranu Xvfb |
+| `DANACO_VM_LOCAL_STUDIO_DISPLAY` | :1 | numer ekranu X sesji |
+| `DANACO_VM_LOCAL_STUDIO_WINDOW_MANAGER` | openbox --sm-disable | menedżer okien ekranu (`-` bez menedżera) |
+| `DANACO_VM_LOCAL_STUDIO_VNC_PORT` | 5900 | port x11vnc w kontenerze |
+| `DANACO_VM_LOCAL_STUDIO_PREVIEW_PORT` | 6080 | port websockify z noVNC w kontenerze |
+| `DANACO_VM_LOCAL_STUDIO_NOVNC_DIR` | /usr/share/novnc | katalog stron noVNC w obrazie |
+| `DANACO_VM_LOCAL_STUDIO_VNC_PASSWORD_CHARS` | 8 | długość losowego hasła VNC sesji |
+| `DANACO_VM_LOCAL_STUDIO_PREVIEW_URL` | `http://{host}:{port}/vnc.html?autoconnect=1&resize=scale&password={password}` | wzorzec adresu podglądu |
+| `DANACO_VM_LOCAL_STUDIO_START_S` | 90 | limit gotowości ekranu i narzędzia po starcie kontenera w sekundach |
+| `DANACO_VM_LOCAL_STUDIO_LOG_LINES` | 40 | liczba wierszy końca dziennika kontenera w błędzie startu, renderu i postępie |
+| `DANACO_VM_LOCAL_STUDIO_TMP_DIR` | /tmp | katalog tymczasowy kontenerów (tmpfs) |
+| `DANACO_VM_LOCAL_STUDIO_EXEC_TIMEOUT_EXIT` | 124 | kod wyjścia programu limitu oznaczający przekroczenie czasu polecenia |
+| `DANACO_VM_LOCAL_STUDIO_WORK_DIR` | /praca | katalog pracy w kontenerze (jedyne miejsce zapisu) |
+| `DANACO_VM_LOCAL_STUDIO_PROJECT_DIR` | /projekt | katalog projektu tylko do odczytu w kontenerze |
+| `DANACO_VM_LOCAL_STUDIO_HOME_DIR` | /home/studio | katalog domowy konta sesji (tmpfs) |
+| `DANACO_VM_LOCAL_STUDIO_SETTINGS_DIR` | /run/studio | katalog ustawień i hasła VNC sesji (tylko do odczytu) |
+| `DANACO_VM_LOCAL_STUDIO_EXCHANGE_DIR` | /run/wymiana | katalog wymiany archiwów i obrazów z hostem |
+| `DANACO_VM_LOCAL_STUDIO_RUN_STATE_DIR` | /tmp/studio | katalog stanu programu sesji (dzienniki, D-Bus, gotowość) |
+| `DANACO_VM_LOCAL_STUDIO_PROGRAM_PATH` | /usr/local/bin/studio-sesja | ścieżka programu sesji w obrazie |
+| `DANACO_VM_LOCAL_STUDIO_COMPOSITION_TOOL_PATH` | /usr/local/bin/hyperframes-studio | ścieżka narzędzia kompozycji w obrazie |
+| `DANACO_VM_LOCAL_STUDIO_LANG` | C.UTF-8 | język i kodowanie procesów kontenera |
+| `DANACO_VM_LOCAL_STUDIO_EXEC_TIMEOUT_PROGRAM` | timeout | program limitu czasu polecenia w kontenerze |
+| `DANACO_VM_LOCAL_STUDIO_EXEC_KILL_AFTER_S` | 10 | czas od sygnału TERM do KILL po limicie polecenia w sekundach |
+| `DANACO_VM_LOCAL_STUDIO_EXEC_INTERPRETER` | bash -lc | interpreter polecenia `exec` |
+| `DANACO_VM_LOCAL_STUDIO_ERROR_CODE` | 1 | kod wyniku operacji odrzuconej przez stos (brak sesji, błąd środowiska kontenerów) |
+| `DANACO_VM_LOCAL_STUDIO_UPLOAD_MAX_MB` | 4096 | limit wysyłki do katalogu pracy w MB |
+| `DANACO_VM_LOCAL_STUDIO_RESULTS_MAX_MB` | 16384 | limit pobrania wyników w MB |
+| `DANACO_VM_LOCAL_STUDIO_RESULTS_MAX_FILES` | 200000 | limit liczby plików pobrania i wyników renderu |
+| `DANACO_VM_LOCAL_STUDIO_PATHS_MAX` | 50 | największa liczba ścieżek jednego pobrania |
+| `DANACO_VM_LOCAL_STUDIO_SKIPPED_MAX` | 50 | liczba pozycji wykazu pominiętych plików w odpowiedzi |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_SETTLE_S` | 0.7 | czas bez zmiany pliku, po którym arkusz powstaje |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_SETTLE_MAX_S` | 120 | najdłuższe oczekiwanie na ustabilizowanie pliku arkusza w sekundach |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_MAX_MB` | 32 | największy obraz arkusza przyjmowany przez hosta w MB |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_TILE` | 480x300 | rozmiar miniatury arkusza |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_COLUMNS` | 3 | liczba kolumn arkusza |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_PAGE_SIZES` | 1440x900,768x1024,390x844 | rozmiary okna przeglądarki dla stron i kompozycji |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_VIDEO_FRAMES` | 4 | liczba klatek wideo w arkuszu |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_DOCUMENT_PAGES` | 4 | liczba stron PDF w arkuszu |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_EDIT_FRAMES` | 0,50,100,200 | klatki projektu montażu renderowane przez melt do arkusza |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_BLEND_PERCENT` | 25 | procent rozdzielczości podglądu sceny `.blend` (Workbench) |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_KEEP` | 15 | liczba arkuszy zachowywanych w katalogu `.podglad` |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_DEPTH` | 8 | głębokość szukania bieżącej pracy w katalogu pracy |
+| `DANACO_VM_LOCAL_STUDIO_SHEET_TOOL_TIMEOUT_S` | 120 | limit czasu jednego programu miniatury w sekundach |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_DIRECTORY` | renders | katalog wyników renderu w projekcie |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_INPUT_DIR` | /wejscie | katalog wejścia renderu w kontenerze (tylko do odczytu) |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_OUTPUT_DIR` | /wyniki | katalog wyników renderu w kontenerze |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_STATE_DIR` | /stan | katalog stanu renderu w kontenerze |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_ORDER_FILE` | /zlecenie.json | plik zlecenia renderu w kontenerze (tylko do odczytu) |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_LOCK_DIR` | /run/blokada | katalog blokady jednego renderu naraz w kontenerze |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_THREADS` | 8 | limit wątków renderu (Blender, melt, ffmpeg) |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_MAX_ACTIVE` | 4 | najwięcej renderów w kolejce i w toku na hoście |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_MAX_S` | 28800 | limit czasu jednego renderu w sekundach |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_INPUT_MAX_MB` | 8192 | limit wejścia renderu w MB |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_RESULTS_MAX_MB` | 32768 | limit wyników renderu w MB |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_HIDE_S` | 3600 | czas widoczności zakończonego renderu w wykazie bez `all` |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_KEEP_S` | 259200 | czas przechowania wyników czekających na odbiór |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_RETENTION_S` | 172800 | czas przechowania wpisu zakończonego renderu w rejestrze |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_PRIORITY` | nice -n 19 ionice -c 3 | prefiks polecenia renderu obniżający priorytet procesora i dysku (`-` bez prefiksu) |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_CPU_SHARES` | 2 | udział procesora kontenera renderu (`--cpu-shares`) |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_CPUS` | 0 | limit procesorów kontenera renderu (0 bez limitu) |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_FPS` | 24 | klatki na sekundę składania MP4, gdy scena ich nie podaje |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_VIDEO_CRF` | 16 | CRF składania MP4 z sekwencji Blendera |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_MELT_CRF` | 18 | CRF renderu melt bez ustawienia `crf` |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_SAMPLES_MAX` | 8192 | największa liczba próbek renderu |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_SIZE_MIN` | 16 | najmniejszy wymiar rozdzielczości renderu |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_SIZE_MAX` | 8192 | największy wymiar rozdzielczości renderu |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_FRAME_MAX` | 1000000 | największy numer klatki zakresu renderu |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_FPS_MAX` | 240 | największa liczba klatek na sekundę renderu |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_CRF_MAX` | 51 | największy CRF renderu |
+| `DANACO_VM_LOCAL_STUDIO_RENDER_COMPOSITION_WORKERS` | 4 | najwięcej procesów renderu HyperFrames (nie więcej niż `RENDER_THREADS`) |
 
 Przydział maszyn profilu (`DANACO_ASSIGNMENT`, sekcja `vms`) ogranicza wykaz i narzędzia; pula spoza przydziału daje `ERR pool_not_assigned`.
 

@@ -1,0 +1,234 @@
+#!/usr/bin/env bun
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+/**
+ * Zastępcze środowisko kontenerów do testów stosu design-studio formy lokalnej. Nie uruchamia kontenerów: stan obrazów
+ * i kontenerów trzyma w pliku DANACO_TEST_RUNTIME_STATE, ścieżki kontenera tłumaczy przez zapisane montowania,
+ * polecenia `timeout … bash -lc` wykonuje w katalogu pracy na hoście, a render zapisuje gotowe wyniki od razu.
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { encodePng } from "../../png.ts";
+
+interface Mount {
+  source: string;
+  target: string;
+  readonly: boolean;
+}
+
+interface Container {
+  name: string;
+  image: string;
+  args: string[];
+  labels: Record<string, string>;
+  mounts: Mount[];
+  env: Record<string, string>;
+  state: string;
+  code: number;
+  logs: string;
+}
+
+interface State {
+  images: string[];
+  dockerfile: string;
+  containers: Record<string, Container>;
+  calls: string[][];
+  options: Record<string, boolean | string>;
+}
+
+const statePath = process.env["DANACO_TEST_RUNTIME_STATE"] ?? "";
+const state: State = existsSync(statePath) ? JSON.parse(readFileSync(statePath, "utf8")) : { images: [], dockerfile: "", containers: {}, calls: [], options: {} };
+const args = process.argv.slice(2);
+state.calls.push(args);
+
+const VALUE_FLAGS = new Set(["--name", "--label", "--mount", "-e", "-p", "--network", "--user", "--tmpfs", "--shm-size", "--cpus", "--memory", "--cpu-shares", "-w", "--format", "--filter", "--tail", "-t", "-f"]);
+
+function save(): void {
+  writeFileSync(statePath, JSON.stringify(state));
+}
+
+function finish(code: number, stdout = "", stderr = ""): never {
+  save();
+  if (stdout !== "") process.stdout.write(stdout.endsWith("\n") ? stdout : stdout + "\n");
+  if (stderr !== "") process.stderr.write(stderr.endsWith("\n") ? stderr : stderr + "\n");
+  process.exit(code);
+}
+
+/** Opcje do pierwszego argumentu pozycyjnego; zwraca opcje z wartościami i resztę wiersza. */
+function split(list: string[]): { flags: [string, string][]; rest: string[] } {
+  const flags: [string, string][] = [];
+  let index = 0;
+  while (index < list.length && (list[index] ?? "").startsWith("-")) {
+    const flag = list[index] ?? "";
+    if (VALUE_FLAGS.has(flag)) {
+      flags.push([flag, list[index + 1] ?? ""]);
+      index += 2;
+    } else {
+      flags.push([flag, ""]);
+      index += 1;
+    }
+  }
+  return { flags, rest: list.slice(index) };
+}
+
+function mountOf(spec: string): Mount {
+  const fields = Object.fromEntries(spec.split(",").map((part) => [part.split("=")[0] ?? "", part.split("=").slice(1).join("=")]));
+  return { source: fields["source"] ?? "", target: fields["target"] ?? "", readonly: "readonly" in fields };
+}
+
+function hostPath(container: Container, path: string): string {
+  const mount = container.mounts.filter((item) => path === item.target || path.startsWith(item.target + "/")).sort((left, right) => right.target.length - left.target.length)[0];
+  if (mount === undefined) finish(1, "", "brak montowania dla " + path);
+  return mount.source + path.slice(mount.target.length);
+}
+
+function filesUnder(root: string, prefix: string, found: Record<string, Uint8Array>): void {
+  const stat = statSync(join(root, prefix));
+  if (stat.isFile()) {
+    found[prefix] = readFileSync(join(root, prefix));
+    return;
+  }
+  for (const name of readdirSync(join(root, prefix))) filesUnder(root, prefix + "/" + name, found);
+}
+
+async function studioCommand(container: Container, command: string[], env: Record<string, string>): Promise<never> {
+  const [name = "", ...rest] = command;
+  if (name === "gotowosc") return state.options["notReady"] === true ? finish(1, "", "sandbox nie wystartował: Xvfb") : finish(0, JSON.stringify({ gotowe: true }));
+  if (name === "narzedzie") return finish(0, JSON.stringify({ profil: rest[0], narzedzie: "chromium", zamkniete_narzedzie: "inkscape", uwaga: "narzędzie inkscape zostało zamknięte", profil_srodowiska: env["DANACO_STUDIO_PROFIL"] ?? "" }));
+  const work = hostPath(container, container.env["STUDIO_PRACA"] ?? "");
+  if (name === "przeslij") {
+    const archive = hostPath(container, rest[0] ?? "");
+    const files = await new Bun.Archive(readFileSync(archive)).files();
+    if (rest[1] === "1") for (const entry of readdirSync(work)) rmSync(join(work, entry), { recursive: true, force: true });
+    for (const [path, file] of files) {
+      mkdirSync(dirname(join(work, path)), { recursive: true });
+      writeFileSync(join(work, path), new Uint8Array(await file.arrayBuffer()));
+    }
+    rmSync(archive);
+    return finish(0, JSON.stringify({ plikow: files.size, katalog: container.env["STUDIO_PRACA"] }));
+  }
+  if (name === "pobierz") {
+    const archive = hostPath(container, rest[0] ?? "");
+    if (state.options["exchangeLink"] === true) {
+      symlinkSync(statePath, archive);
+      return finish(0, JSON.stringify({ pominiete: [] }));
+    }
+    const found: Record<string, Uint8Array> = {};
+    for (const path of rest.slice(1)) {
+      if (!existsSync(join(work, path))) continue;
+      filesUnder(work, path, found);
+    }
+    if (Object.keys(found).length === 0) return finish(1, "", "nie znaleziono żadnej ze wskazanych ścieżek");
+    writeFileSync(archive, await new Bun.Archive(found, { compress: "gzip" }).bytes());
+    return finish(0, JSON.stringify({ pominiete: ["dowiazanie"], pamiec_podreczna: 2 }));
+  }
+  if (name === "arkusz") {
+    const order = JSON.parse(rest[0] ?? "{}") as Record<string, unknown>;
+    if (typeof order["wyjscie"] === "string" && order["wyjscie"] !== "") {
+      writeFileSync(hostPath(container, order["wyjscie"]), encodePng({ width: 4, height: 3, pixels: new Uint8Array(48).fill(200) }));
+    }
+    const description = { arkusz_id: "20261120-101010-abcdef", czas: 1, profil: order["profil"], zrodlo: order["plik"] || "scena.blend", ocena: { typ: "scena", kafelki: 1 }, uzupelnienie: {}, pliki_dodatkowe: {}, czas_generowania_s: 0.5 };
+    return finish(0, JSON.stringify(description));
+  }
+  return finish(2, "", "nieznane polecenie studio-sesja " + name);
+}
+
+function bashCommand(container: Container, command: string[], env: Record<string, string>): never {
+  const script = command[command.length - 1] ?? "";
+  const work = hostPath(container, container.env["STUDIO_PRACA"] ?? "");
+  const done = Bun.spawnSync(["bash", "-c", script], { cwd: work, env: { ...process.env, ...container.env, ...env }, stdout: "pipe", stderr: "pipe" });
+  return finish(done.exitCode ?? 1, done.stdout.toString().replace(/\n$/, ""), done.stderr.toString().replace(/\n$/, ""));
+}
+
+async function exec(list: string[]): Promise<never> {
+  const { flags, rest } = split(list);
+  const [name = "", ...command] = rest;
+  const container = state.containers[name];
+  if (container === undefined || container.state !== "running") return finish(1, "", "Error response from daemon: container " + name + " is not running");
+  const env = Object.fromEntries(flags.filter(([flag]) => flag === "-e").map(([, value]) => [value.split("=")[0] ?? "", value.split("=").slice(1).join("=")]));
+  if ((command[0] ?? "").endsWith("studio-sesja")) return studioCommand(container, command.slice(1), env);
+  if (command[0] === "rm") {
+    for (const path of command.slice(3)) rmSync(hostPath(container, path), { force: true });
+    return finish(0);
+  }
+  return bashCommand(container, command, env);
+}
+
+function renderNow(container: Container): void {
+  const order = JSON.parse(readFileSync(hostPath(container, container.args[container.args.length - 1] ?? ""), "utf8")) as Record<string, unknown>;
+  const output = hostPath(container, String(order["wyniki"]));
+  const stateFile = join(hostPath(container, String(order["stan"])), "stan.json");
+  if (state.options["renderStays"] === true) {
+    writeFileSync(stateFile, JSON.stringify({ stan: "trwa", start: Date.now() / 1000 }));
+    container.logs = "ZAKRES 1 4\nFra:2 Mem:10M\n";
+    return;
+  }
+  if (typeof order["katalog"] === "string" && order["katalog"] !== "") {
+    const frames = hostPath(container, order["katalog"]);
+    mkdirSync(frames, { recursive: true });
+    writeFileSync(join(frames, "klatka_0001.png"), "png");
+    writeFileSync(join(frames, "klatka_0002.png"), "png");
+  }
+  writeFileSync(join(output, String(order["nazwa"]) + ".mp4"), "mp4");
+  writeFileSync(stateFile, JSON.stringify({ stan: "gotowe", kod: 0, start: Date.now() / 1000 - 2, koniec: Date.now() / 1000, komunikat: "" }));
+  container.state = "exited";
+  container.code = 0;
+  container.logs = "ZAKRES 1 2\nSaved: 'klatka_0002.png'\n";
+}
+
+function run(list: string[]): never {
+  const { flags, rest } = split(list);
+  const [image = "", ...command] = rest;
+  const mounts = flags.filter(([flag]) => flag === "--mount").map(([, value]) => mountOf(value));
+  if (flags.some(([flag]) => flag === "--rm") && command[0] === "rm") {
+    for (const path of command.slice(3)) {
+      const mount = mounts.find((item) => path.startsWith(item.target + "/"));
+      if (mount !== undefined) rmSync(mount.source + path.slice(mount.target.length), { recursive: true, force: true });
+    }
+    return finish(0);
+  }
+  const name = flags.find(([flag]) => flag === "--name")?.[1] ?? "";
+  if (state.containers[name] !== undefined) return finish(125, "", "Conflict. The container name " + name + " is already in use");
+  const labels = Object.fromEntries(flags.filter(([flag]) => flag === "--label").map(([, value]) => [value.split("=")[0] ?? "", value.split("=").slice(1).join("=")]));
+  const env = Object.fromEntries(flags.filter(([flag]) => flag === "-e").map(([, value]) => [value.split("=")[0] ?? "", value.split("=").slice(1).join("=")]));
+  const container: Container = { name, image, args: list, labels, mounts, env, state: "running", code: 0, logs: "sesja uruchomiona\n" };
+  state.containers[name] = container;
+  if (Object.entries(labels).some(([key, value]) => key.endsWith(".rola") && value === "render")) renderNow(container);
+  return finish(0, "c0ffee" + Object.keys(state.containers).length);
+}
+
+function ps(list: string[]): never {
+  const { flags } = split(list);
+  const wanted = flags.filter(([flag]) => flag === "--filter").map(([, value]) => value.replace(/^label=/, ""));
+  const lines = Object.values(state.containers)
+    .filter((container) => wanted.every((filter) => container.labels[filter.split("=")[0] ?? ""] === filter.split("=").slice(1).join("=")))
+    .map((container) => container.name + "\t" + container.state + "\t" + (container.state === "running" ? "Up 5 seconds" : "Exited (" + container.code + ") 1 second ago"));
+  return finish(0, lines.join("\n"));
+}
+
+async function main(): Promise<never> {
+  const [command = "", ...rest] = args;
+  if (command === "image") return state.images.includes(rest[rest.length - 1] ?? "") ? finish(0, "sha256:obraz") : finish(1, "", "Error: No such image");
+  if (command === "build") {
+    state.dockerfile = await Bun.stdin.text();
+    state.images.push(rest[rest.indexOf("-t") + 1] ?? "");
+    return finish(0, "Step 1/8 : FROM debian:13\nSuccessfully built");
+  }
+  if (command === "info") return finish(0, state.options["rootless"] === true ? '["name=seccomp","name=rootless"]' : '["name=seccomp"]');
+  if (command === "run") return run(rest);
+  if (command === "exec") return exec(rest);
+  if (command === "port") return finish(0, "127.0.0.1:4" + (rest[1] ?? "").replace("/tcp", "") + "\n[::1]:4" + (rest[1] ?? "").replace("/tcp", ""));
+  if (command === "ps") return ps(rest);
+  if (command === "logs") return finish(0, state.containers[rest[rest.length - 1] ?? ""]?.logs ?? "");
+  if (command === "rm") {
+    const name = rest[rest.length - 1] ?? "";
+    if (state.containers[name] === undefined) return finish(1, "", "Error: No such container: " + name);
+    delete state.containers[name];
+    return finish(0, name);
+  }
+  return finish(2, "", "nieznane polecenie " + command + " (" + relative(".", statePath) + ")");
+}
+
+await main();

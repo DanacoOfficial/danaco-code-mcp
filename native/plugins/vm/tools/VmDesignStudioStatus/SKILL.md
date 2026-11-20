@@ -83,6 +83,7 @@ bez zmian [etag 146d00f2]
 - Dopisek `samoczynne zatrzymanie za …` pojawia się tylko dla sesji uruchomionej z `ttl_min`; dopisek `bezczynna …` podaje bezczynność zgłoszoną przez pulę, gdy wynosi co najmniej minutę.
 - Jak każde narzędzie maszyn poza `VmDesignStudioInfo`, wywołanie zatrzymuje inne sesje maszyn tej sesji Code CLI, które przekroczyły `ttl_min` bez ustawionego zatrzymania na zegarze; wynik dostaje wtedy na początku wiersz `samoczynnie zatrzymano <pula>/<sesja> (bezczynność ponad N min)`.
 - Gotowość po `VmDesignStudioStart` przychodzi sama zdarzeniem wyniku startu; odpytywanie stanu w oczekiwaniu na start jest zbędne.
+- Forma `local`: stan pochodzi z rejestru sesji na hoście Code CLI i ze środowiska kontenerów; kolejka jest zawsze pusta, gniazda liczy rodzaj sandboxa wskazany profilem, a odpowiedź zawiera też rendery tego hosta (wywołanie odświeża ich stan).
 
 ## Pułapki i typowe błędy
 
