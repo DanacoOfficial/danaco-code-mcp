@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { createVmHarness } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
@@ -46,11 +47,24 @@ test("tryby wyjścia, filtr, cisza po powodzeniu i postęp", async () => {
     call.progress("rozruch powłoki");
     return { stdout: "krok 1\nerror: brak pliku\nkrok 2\n", stderr: "ostrzeżenie\n" };
   });
-  expect((await harness.call("VmLinuxExec", { command: "x", output: "none" })).text).toBe("OK 0 1.2 s");
-  expect((await harness.call("VmLinuxExec", { command: "x", quiet_on_success: true })).text).toBe("OK 0 1.2 s");
-  expect((await harness.call("VmLinuxExec", { command: "x", output: "errors" })).text).toBe("OK 0 1.2 s\nerror: brak pliku");
-  expect((await harness.call("VmLinuxExec", { command: "x", output: "stderr" })).text).toBe("OK 0 1.2 s\nostrzeżenie");
-  expect((await harness.call("VmLinuxExec", { command: "x", output: "head", output_filter: "^krok" })).text).toBe("OK 0 1.2 s\nkrok 1\nkrok 2");
+  const full = "krok 1\nerror: brak pliku\nkrok 2\nostrzeżenie\n";
+  const pointer = (id: number): string => "pełne wyjście bez filtra (wierszy: 4): " + harness.sessionDir + "/native/vm/output/work-" + id + "-1.txt";
+  const shaped: ReadonlyArray<[Record<string, unknown>, string]> = [
+    [{ output: "none" }, "OK 0 1.2 s\n" + pointer(1)],
+    [{ quiet_on_success: true }, "OK 0 1.2 s\n" + pointer(2)],
+    [{ output: "errors" }, "OK 0 1.2 s\nerror: brak pliku\n" + pointer(3)],
+    [{ output: "stderr" }, "OK 0 1.2 s\nostrzeżenie\n" + pointer(4)],
+    [{ output: "head", output_filter: "^krok" }, "OK 0 1.2 s\n" + pointer(5) + "\nkrok 1\nkrok 2"],
+  ];
+  for (const [input, expected] of shaped) {
+    const result = await harness.call("VmLinuxExec", { command: "x", ...input });
+    expect(result.text).toBe(expected);
+    const [path = ""] = (result.data as { output_files: string[] }).output_files;
+    expect(readFileSync(path, "utf8")).toBe(full);
+  }
+  const whole = await harness.call("VmLinuxExec", { command: "x", output_filter: "krok|error|ostrzeżenie" });
+  expect(whole.text).toBe("OK 0 1.2 s\n" + full.trim());
+  expect(whole.data).toEqual({ exit_codes: [0] });
   expect((await harness.call("VmLinuxExec", { command: "x", progress_regex: "(\\d+)%" })).isError).toBe(false);
   expect((await harness.call("VmLinuxExec", { command: "x", output_filter: "(" })).text).toStartWith("ERR invalid_argument: Pole output_filter");
   expect((await harness.call("VmLinuxExec", {})).text).toStartWith("ERR invalid_argument: Podaj dokładnie jedno");

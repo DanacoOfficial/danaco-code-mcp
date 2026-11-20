@@ -561,6 +561,15 @@ describe("kontrola pluginów", () => {
     expect(checkPlugins(root, locate(root)).structure).toEqual([]);
   });
 
+  test("pole spoza standardu w plugin.source.json jest brakiem treści", () => {
+    const { root, plugins } = tree();
+    complete(root);
+    const added = "files/plugin.source.json: pole _danaco spoza standardu";
+    expect(checkPlugins(root, locate(root)).content).not.toContain(added);
+    editJson(join(plugins, "files", "plugin.source.json"), (value) => Object.assign(value, { _danaco: { agent: "dopisek hooka" } }));
+    expect(checkPlugins(root, locate(root)).content).toContain(added);
+  });
+
   test("wykrywa każdy rodzaj rozjazdu z kodem i układem", () => {
     const { root, plugins, located } = tree();
     const structure = (): string[] => checkPlugins(root, located).structure;

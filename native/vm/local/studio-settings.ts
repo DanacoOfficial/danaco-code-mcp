@@ -15,7 +15,7 @@ const STUDIO = {
   MIN_MEMORY_MB: 4096,
   MIN_DISK_GB: 20,
   HOST_PROGRAMS: "",
-  BASE_IMAGE: "debian:13",
+  BASE_IMAGE: "docker.io/library/debian:13@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6",
   PACKAGES:
     "xvfb openbox x11vnc novnc websockify dbus python3 python3-pil xdotool x11-utils imagemagick librsvg2-bin poppler-utils ffmpeg " +
     "inkscape chromium blender kdenlive melt nodejs npm fonts-dejavu-core fonts-noto-core ca-certificates procps util-linux coreutils tar gzip",

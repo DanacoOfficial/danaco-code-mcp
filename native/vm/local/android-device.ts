@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { statSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { SpawnOutcome } from "../../core/index.ts";
 import type { AndroidSettings } from "./android-settings.ts";
@@ -23,6 +23,11 @@ class AndroidTimeout extends Error {}
 /** Podpolecenie adb wykonujące polecenie powłoki urządzenia z jego kodem wyjścia. */
 const DEVICE_COMMAND = "shell";
 const AVD_NAME = "danaco";
+/** Programy urządzenia w obrazie stosu: wrapper `curl` (DNS over HTTPS) i statyczny curl, który wrapper uruchamia. */
+const DEVICE_CURL = "curl";
+const DEVICE_CURL_BINARY = "curl-statyczny";
+/** Komunikat docker i podman o braku kontenera w `inspect`. */
+const MISSING_CONTAINER = /no such (object|container)/i;
 
 /** Jedno wykonanie operacji stosu: kontekst formy lokalnej, ustawienia i termin całej operacji na zegarze monotonicznym. */
 interface AndroidRun {
@@ -102,8 +107,22 @@ async function inContainer(run: AndroidRun, name: string, argv: readonly string[
 
 /** Stan kontenera z limitem kroku przyciętym do terminu operacji (`containerRunning` rdzenia nie zna terminu stosu). */
 async function isRunning(run: AndroidRun, name: string): Promise<boolean> {
+  return (await stoppedReason(run, name)) === "";
+}
+
+/**
+ * Powód, dla którego kontener nie działa (zatrzymany albo usunięty); pusty, gdy kontener działa. Usunięcie potwierdza
+ * wyłącznie komunikat środowiska kontenerów o braku obiektu: niedostępny demon, brak uprawnień do gniazda albo
+ * przekroczony limit kroku kończą się błędem, bo zwolnienie gniazda po takiej odpowiedzi usunęłoby działający emulator.
+ */
+async function stoppedReason(run: AndroidRun, name: string): Promise<string> {
   const outcome = await containerRun(run, ["inspect", "-f", "{{.State.Running}}", name], run.settings.STEP_TIMEOUT_S);
-  return outcome.exitCode === 0 && outcome.stdout.trim() === "true";
+  if (outcome.timedOut) throw new AndroidError("stan kontenera " + name + " nieznany: przekroczony limit kroku (" + String(run.settings.STEP_TIMEOUT_S) + " s)");
+  if (outcome.exitCode !== 0) {
+    if (MISSING_CONTAINER.test(outcome.stderr)) return "kontener usunięty";
+    throw new AndroidError("stan kontenera " + name + " nieznany: " + errorText(run, outcome.stderr + "\n" + outcome.stdout).trim());
+  }
+  return outcome.stdout.trim() === "true" ? "" : "kontener zatrzymany";
 }
 
 /**
@@ -245,15 +264,36 @@ async function connectNetwork(run: AndroidRun, name: string): Promise<NetworkSta
   return { internet: false, interfejs: "wlan0", przyczyna: errorText(run, wifi.text.split(/\s+/).join(" ")) };
 }
 
-/** Narzędzia urządzenia z podkatalogu `bin` katalogu `DEVICE_TOOLS_DIR` hosta; brak podkatalogu daje pustą listę. */
-async function uploadDeviceTools(run: AndroidRun, name: string): Promise<string[]> {
+/** Pliki podkatalogu `bin` katalogu `DEVICE_TOOLS_DIR` hosta; pusta wartość albo brak podkatalogu daje pustą listę. */
+function hostTools(settings: AndroidSettings): string[] {
+  if (settings.DEVICE_TOOLS_DIR === "") return [];
+  try {
+    return readdirSync(join(settings.DEVICE_TOOLS_DIR, "bin"), { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Narzędzia urządzenia: curl z wrapperem DNS over HTTPS z obrazu stosu, a po nim programy z podkatalogu `bin` katalogu
+ * `DEVICE_TOOLS_DIR` hosta (ta sama nazwa zastępuje program z obrazu). Pliki obrazu i hosta idą osobnymi `adb push`:
+ * obraz Operatora bez katalogu narzędzi nie odbiera urządzeniu programów hosta. Zwraca programy w katalogu urządzenia
+ * i uwagi do wyniku startu.
+ */
+async function uploadDeviceTools(run: AndroidRun, name: string): Promise<{ tools: string[]; notes: string[] }> {
   const settings = run.settings;
-  if (settings.DEVICE_TOOLS_DIR === "" || statSync(join(settings.DEVICE_TOOLS_DIR, "bin"), { throwIfNoEntry: false })?.isDirectory() !== true) return [];
-  const pushed = await adb(run, name, ["push", settings.MOUNT_DEVICE_TOOLS + "/bin", settings.DEVICE_BIN_DIR]);
-  if (pushed.code !== 0) return [];
+  const target = settings.DEVICE_BIN_DIR + "/";
+  const notes: string[] = [];
+  await onDevice(run, name, "mkdir -p " + settings.DEVICE_BIN_DIR);
+  const image = await adb(run, name, ["push", ...[DEVICE_CURL, DEVICE_CURL_BINARY].map((tool) => settings.CONTAINER_DEVICE_TOOLS + "/bin/" + tool), target]);
+  if (image.code !== 0) notes.push("curl z wrapperem DNS over HTTPS niedostępny: obraz " + settings.IMAGE + " nie ma " + settings.CONTAINER_DEVICE_TOOLS + "/bin (" + errorText(run, image.text).trim() + ")");
+  const host = hostTools(settings);
+  const hosted = host.length === 0 ? null : await adb(run, name, ["push", ...host.map((tool) => settings.MOUNT_DEVICE_TOOLS + "/bin/" + tool), target]);
+  if (hosted !== null && hosted.code !== 0) notes.push("narzędzia hosta z " + settings.DEVICE_TOOLS_DIR + "/bin niewgrane: " + errorText(run, hosted.text).trim());
+  if (image.code !== 0 && hosted?.code !== 0) return { tools: [], notes };
   await onDevice(run, name, "chmod 755 " + settings.DEVICE_BIN_DIR + "/*");
   const listed = await onDevice(run, name, "ls " + settings.DEVICE_BIN_DIR);
-  return listed.text.split("\n").map((line) => line.trim()).filter((line) => line !== "").sort();
+  return { tools: listed.text.split("\n").map((line) => line.trim()).filter((line) => line !== "").sort(), notes };
 }
 
 /** Czeka na koniec pracy kontenera po wyłączeniu systemu. */
@@ -267,6 +307,8 @@ export {
   AndroidTimeout,
   AVD_NAME,
   DEVICE_COMMAND,
+  DEVICE_CURL,
+  DEVICE_CURL_BINARY,
   errorText,
   identityArgs,
   now,
@@ -280,6 +322,7 @@ export {
   onDevice,
   inContainer,
   isRunning,
+  stoppedReason,
   slotContainerName,
   removeContainers,
   startEmulator,

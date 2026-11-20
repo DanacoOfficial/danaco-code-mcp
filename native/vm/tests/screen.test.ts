@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { decodePng, diffRasters, encodePng, pngSize, transform } from "../png.ts";
@@ -50,6 +50,26 @@ test("diff_since ocenia zmianę ekranu, attach dołącza obraz, region i scale z
   const reduced = await harness.call("VmWindowsScreenshot", { path: custom, region: { x: 8, y: 4, width: 16, height: 8 }, scale: 0.5 });
   expect(reduced.text).toContain(custom + " 8x4 ");
   expect(pngSize(readFileSync(custom))).toEqual({ width: 8, height: 4 });
+});
+
+test("zrzut na istniejący plik z path: alarm bez zapisu i bez operacji maszyny, potwierdzenie w intended nadpisuje z migawką dla Undo", async () => {
+  serveScreens(samplePng(40, 20));
+  const target = join(temporaryDirectory("danaco-vm-shot-"), "grafika.png");
+  writeFileSync(target, "grafika projektu");
+  const blocked = await harness.call("VmWindowsScreenshot", { path: target });
+  expect(blocked.text).toBe("!!! ALARM: zrzut nadpisałby istniejący plik " + target + " (16 B); zapis wstrzymany, nic nie zmieniono.\nKontynuacja: to samo wywołanie z intended: " + JSON.stringify([target]) + " (poprzednia treść trafi do migawki sesji; cofnięcie narzędziem Undo).");
+  expect(blocked.isError).toBe(true);
+  expect(readFileSync(target, "utf8")).toBe("grafika projektu");
+  expect(harness.backend.of("screenshot")).toHaveLength(0);
+  const replaced = await harness.call("VmWindowsScreenshot", { path: target, intended: [target] });
+  expect(replaced.text).toMatch(new RegExp("^zrzut: " + target + " 40x20 [0-9a-f]{12}; nadpisano \\(op-1, cofnięcie: Undo\\)$"));
+  expect(replaced.data).toMatchObject({ path: target, operation: "op-1" });
+  expect(pngSize(readFileSync(target))).toEqual({ width: 40, height: 20 });
+  const operation = join(harness.sessionDir, "native", "safety", "operations", "op-1");
+  const snapshot = readdirSync(operation).find((name) => name.startsWith("before-")) ?? "";
+  expect(readFileSync(join(operation, snapshot), "utf8")).toBe("grafika projektu");
+  const fresh = join(temporaryDirectory("danaco-vm-shot-"), "nowy.png");
+  expect((await harness.call("VmWindowsScreenshot", { path: fresh })).text).toMatch(new RegExp("^zrzut: " + fresh + " 40x20 [0-9a-f]{12}$"));
 });
 
 test("zrzut: błąd klienta, brak pliku, nieobsługiwany obraz, limit załącznika, ścieżka chroniona", async () => {

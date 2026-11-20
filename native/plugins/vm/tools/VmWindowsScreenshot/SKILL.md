@@ -34,6 +34,7 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 | `form` | string | nie | Forma pracy: `local` — maszyna budowana z wzorca na hoście Code CLI z jego zasobów (środowisko kontenerów, `/dev/kvm`, CPU, pamięć, dysk), `cloud` — gotowa maszyna w chmurze maszyn wirtualnych. Bez pola: forma, w której wystartowała sesja z tym samym `vm_session` (rejestr sesji), a bez niej wartość `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko, inaczej `cloud`). Forma niedostępna daje wynik błędu z powodami i stanem drugiej formy, bez wykonania operacji (kod `DANACO_TOOLS_VM_UNAVAILABLE_CODE`, domyślnie 69). Domyślnie brak. |
 | `vm_session` | string | nie | Identyfikator sesji maszyny: 1–100 znaków spośród liter, cyfr, `.`, `_`, `@`, `-`. Inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI, więc wywołania bez tego pola trafiają do tej samej maszyny. |
 | `path` | string | nie | Plik PNG do zapisu na serwerze (do 4096 znaków). Domyślnie `$DANACO_SESSION/native/vm/screens/windows-<sesja>-ekran-<N>.png`. |
+| `intended` | array<string> | nie | Do 10 ścieżek z alarmu nadpisania potwierdzonych jako zamierzone; plik istniejący pod `path` jest wtedy nadpisywany transakcją z migawką poprzedniej treści (`op-N`, cofnięcie `Undo`). Domyślnie brak. |
 | `attach` | boolean | nie | Dołącza obraz PNG do danych wyniku, o ile plik ma najwyżej 3 000 000 bajtów; większy daje uwagę `obraz ponad limit załącznika`. Bez tego wynik podaje samą ścieżkę, wymiary i skrót. Domyślnie `false`. |
 | `diff_since` | string | nie | Porównanie z poprzednim obrazem: `last` (ostatni pełny zrzut tej sesji maszyny, bez `region` i `scale`) albo ścieżka pliku PNG na serwerze; wynik dostaje dopisek `zmiana N% w x,y szer.xwys.` albo `zmiana 0%`. Domyślnie brak. |
 | `region` | object | nie | Prostokąt obrazu do zachowania: `width` i `height` (wymagane, od 1) oraz `x` i `y` (od 0, domyślnie 0), w pikselach. Domyślnie cały obraz. |
@@ -42,13 +43,15 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 
 Kolejność przetwarzania: zapis pełnego zrzutu, porównanie `diff_since` na pełnym obrazie, potem wycięcie `region` i zmniejszenie `scale` zapisane w tym samym pliku. Wymiary i skrót w wyniku dotyczą pliku po zmniejszeniu. Wymiary ostatniego zapisanego zrzutu służą narzędziu `VmWindowsInput` do kontroli współrzędnych.
 
+Zrzut bez cichego nadpisania: `path` wskazujący istniejący plik daje alarm `!!! ALARM: zrzut nadpisałby istniejący plik <ścieżka> (<rozmiar>); zapis wstrzymany, nic nie zmieniono.` bez operacji na maszynie. Ponowienie z tą ścieżką w `intended` zapisuje zrzut najpierw w katalogu sesji, a potem pod `path` transakcją `native/safety`; wynik kończy dopisek `nadpisano (op-N, cofnięcie: Undo)`. Domyślna ścieżka w katalogu sesji zawsze jest nowym plikiem i nie wymaga potwierdzenia.
+
 ## Formy pracy
 
 Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `windows`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmWindowsInfo` w `$DANACO_SESSION/native/vm/guides/windows.md`.
 
 ### Forma lokalna (`local`)
 
-- Zrzut: klient VNC Code CLI (RFB 3.3, 3.7, 3.8) łączy się z portem VNC kontenera dockur (5900) opublikowanym na `127.0.0.1` (`DANACO_VM_LOCAL_BIND_ADDRESS`), bez hasła, limit 60 s (`DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S`); obraz to PNG 8-bitowy RGBA, bok ekranu do 8192 px (`DANACO_VM_LOCAL_VNC_SCREEN_SIDE_MAX`).
+- Zrzut: klient VNC Code CLI (RFB 3.3, 3.7, 3.8) łączy się z portem VNC kontenera dockur (5900) opublikowanym na `127.0.0.1` (`DANACO_VM_LOCAL_BIND_ADDRESS`), z hasłem VNC sesji, gdy jest włączone (plik `vnc.secret` katalogu dysku sesji, `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS`, domyślnie 0 — bez hasła), limit 60 s (`DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S`); obraz to PNG 8-bitowy RGBA, bok ekranu do 8192 px (`DANACO_VM_LOCAL_VNC_SCREEN_SIDE_MAX`).
 - Błąd połączenia daje `zrzut ekranu nie powiódł się: <powód>` (na przykład `brak połączenia z 127.0.0.1:<port> (ECONNREFUSED)`) i kod 1. Limit operacji 120 s.
 - Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 4096 MB pamięci, 64 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
 
@@ -118,7 +121,7 @@ forma cloud dostępna: wywołaj VmWindowsScreenshot ponownie z form="cloud"
 
 - Wywołanie działa w tle: potwierdzenie `work-N` wraca od razu, a wynik przychodzi zdarzeniem `result`; narzędzie nie ma parametru oczekiwania.
 - Do kontekstu trafia najwyżej 1000 znaków wyniku (zmiana: `max_chars`); pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`.
-- Narzędzie zapisuje plik PNG na serwerze i nie zmienia maszyny. Zapis pod własną ścieżką `path` nadpisuje istniejący plik bez podglądu i bez migawki; ścieżka domyślna w katalogu sesji jest zawsze nowa.
+- Narzędzie zapisuje plik PNG na serwerze i nie zmienia maszyny. Istniejący plik pod `path` jest nadpisywany dopiero po potwierdzeniu w `intended`, z migawką dla `Undo`; ścieżka domyślna w katalogu sesji jest zawsze nowa.
 - Obraz nie trafia do kontekstu, dopóki nie ustawisz `attach: true`; do oceny, czy ekran się zmienił, wystarcza `diff_since`.
 - Wymagana jest działająca sesja (`VmWindowsStart`); program z oknem uruchamia `VmWindowsExec` z `desktop: true`.
 - Zrzut przesuwa termin samoczynnego zatrzymania sesji uruchomionej z `ttl_min`.
@@ -126,6 +129,7 @@ forma cloud dostępna: wywołaj VmWindowsScreenshot ponownie z form="cloud"
 
 ## Pułapki i typowe błędy
 
+- `!!! ALARM: zrzut nadpisałby …` — inna `path` albo ścieżka w `intended`.
 - `EXIT 1 …` z komunikatem klienta maszyn — zrzut nieudany, np. sesja nie działa; sprawdź `VmWindowsStatus`.
 - `zrzut: klient nie zapisał pliku <ścieżka>` — maszyna nie zwróciła obrazu; wynik jest błędem, ponów po chwili.
 - `ERR unsupported_image: Pola region i scale wymagają obrazu PNG 8-bitowego bez przeplotu.` — zrzut został zapisany bez zmian pod podaną ścieżką; pomiń `region` i `scale`.

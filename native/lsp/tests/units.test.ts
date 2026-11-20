@@ -343,6 +343,39 @@ test("serwer języka pracuje we własnym TMPDIR usuwanym po zakończeniu procesu
   rmSync(temp, { recursive: true, force: true });
 });
 
+test("bez katalogu TMPDIR sesji katalog roboczy serwera powstaje w katalogu tymczasowym systemu, a bez obu serwer startuje bez niego", async () => {
+  const directory = temporarySession("danaco-native-lsp-process-");
+  const system = temporarySession("danaco-native-lsp-system-tmp-");
+  const missing = join(system, "brak");
+  const harness = createHarness([probe], { program: "lsp" });
+  const host = { processes: await coreProcesses(harness), idleMs: 60_000 };
+  const saved = process.env["TMPDIR"];
+  process.env["TMPDIR"] = system;
+  try {
+    const transport = processLauncher([process.execPath, "-e", LEFTOVER + SERVER_CODE], directory, { TMPDIR: missing }, host);
+    const exited = new Promise<unknown>((resolve) => transport.onExit(resolve));
+    const client = new LspClient(transport, systemClock, "probe");
+    await client.initialize(directory, 10_000);
+    const scratch = readdirSync(system);
+    expect(scratch).toEqual([expect.stringMatching(/^danaco-lsp-/)]);
+    expect(readdirSync(join(system, scratch[0] ?? ""))).toEqual([expect.stringMatching(/^pozostalosc-/)]);
+    client.close();
+    await exited;
+    expect(readdirSync(system)).toEqual([]);
+    process.env["TMPDIR"] = missing;
+    const bare = processLauncher([process.execPath, "-e", "process.exit(3)"], directory, { TMPDIR: missing }, host);
+    await new Promise<unknown>((resolve) => bare.onExit(resolve));
+    expect(readdirSync(system)).toEqual([]);
+  } finally {
+    if (saved === undefined) delete process.env["TMPDIR"];
+    else process.env["TMPDIR"] = saved;
+  }
+  await harness.executor.shutdown();
+  harness.cleanup();
+  rmSync(directory, { recursive: true, force: true });
+  rmSync(system, { recursive: true, force: true });
+});
+
 test("koniec procesu serwera przekazuje ostatni wiersz wyjścia błędów, a zatrzymanie zadania anuluje żądanie", async () => {
   const directory = temporarySession("danaco-native-lsp-process-");
   const harness = createHarness([probe], { program: "lsp" });

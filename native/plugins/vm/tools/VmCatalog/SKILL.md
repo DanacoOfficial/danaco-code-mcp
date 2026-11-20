@@ -40,6 +40,12 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 
 Wiersz opisu `role (gniazda×sesja/bezczynność)` podaje dla każdej roli najwyższą liczbę gniazd, najdłuższy czas sesji i limit bezczynności tej roli. Plik pełnego opisu: `$DANACO_SESSION/native/vm/pools/<pula>.md`. Dla grupy pul o wspólnym skillu parametr `section` zwraca sekcję jeden raz.
 
+Host bez katalogu wzorców (laptop, serwer klienta): wynik zaczyna wiersz `katalog wzorców niedostępny: …`, a dalej idzie wykaz wbudowany czterech środowisk (`linux`, `windows`, `android`, `design-studio`: system, skill, stan obu form, z `occupancy` zajętość). Z `pool` narzędzie zapisuje dokumentację środowiska obu form w `$DANACO_SESSION/native/vm/guides/<środowisko>.md` i uznaje ją za odczyt skilla (jak `Vm<Pula>Info`), a `section` zwraca rozdział tej dokumentacji.
+
+Nieudana kopia katalogu albo odmowa zgody na sieć zapisuje znacznik porażki: do upływu odstępu kopii (`DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S`, 600 s) kolejne wywołania nie proszą o zgodę, a powód trafia do wiersza `katalog wzorców niedostępny`.
+
+Wiersz `katalog wzorców niedostępny: …` nie jest błędem: opis maszyny i zasady pracy podaje dokumentacja środowiska (`pool` albo `Vm<Pula>Info`), a Start i Exec działają po jej odczycie.
+
 ## Formy pracy
 
 `VmCatalog` nie ma pola `form` i nie odmawia: wiersz `formy <środowisko>` podaje stan obu form każdego środowiska z wykazu, a dane wyniku `forms` mają wpis `{form, environment, available, reasons, details}` na parę środowisko i forma. Pełną dokumentację obu form środowiska zapisuje `Vm<Pula>Info` w `$DANACO_SESSION/native/vm/guides/<środowisko>.md`.
@@ -136,7 +142,7 @@ Uwaga na dane.
 - `ERR invalid_argument: Pole section wymaga pola pool albo pools.` — `section` bez wskazania puli; dodaj `pool`.
 - `ERR invalid_argument: Nieznana pula „macos”. Pule: linux, windows, …` — nazwa spoza wykazu; komunikat wymienia dozwolone pule i grupy.
 - `ERR not_found: Skill … nie ma sekcji „…”. Sekcje: …` — fragment nie pasuje do żadnego nagłówka; komunikat podaje nagłówki.
-- `ERR catalog_unavailable: Wykaz maszyn … jest nieczytelny albo przydział profilu nie obejmuje żadnej puli.` — brak dostępu do maszyn w tym profilu; zgłoś to użytkownikowi.
+- `ERR catalog_unavailable: Wykaz maszyn … jest nieczytelny albo przydział profilu nie obejmuje żadnej puli.` — przydział profilu nie obejmuje żadnej puli; zgłoś to użytkownikowi.
 - `occupancy` działa wyłącznie w wykazie; z `pool` albo `pools` jest pomijane. Stan jednej puli podaje jej narzędzie Status.
 - `include_skill: false` nie zdejmuje wymogu odczytu skilla: Start i Exec nadal zwrócą `skill_required`.
 - Wiersz `skill …: plik nieczytelny (ścieżka)` oznacza brak pliku skilla; odczyt nie został zapisany.

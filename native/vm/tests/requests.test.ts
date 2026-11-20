@@ -236,7 +236,6 @@ const REFUSED: ReadonlyArray<[string, (base: string) => Input, string]> = [
   ["VmLinuxStart", () => ({ vm_session: "-x" }), "ERR invalid_argument: Pole vm_session: wartość nie może zaczynać się od „-”."],
   ["VmLinuxStart", (base) => ({ upload_dir: join(base, "brak") }), "ERR invalid_argument: Katalog do wysłania nie istnieje albo nie jest katalogiem: "],
   ["VmLinuxStart", (base) => ({ upload_dir: join(base, "dowiazanie") }), "ERR protected_path"],
-  ["VmLinuxStart", () => ({ ttl_min: 241 }), "ERR invalid_argument: Pole ttl_min może wynosić najwyżej 240 (limit Operatora)."],
   ["VmLinuxStart", () => ({ ttl_min: 5, get_on_stop: ["a"] }), "ERR invalid_argument: Pole get_on_stop wymaga pól ttl_min i target_dir."],
   ["VmDesignStudioStart", (base) => ({ profile: "web", project: join(base, ".ssh") }), "ERR protected_path"],
   ["VmDesignStudioStart", () => ({ profile: "web", project: "-p" }), "ERR invalid_argument: Pole project: wartość nie może zaczynać się od „-”."],

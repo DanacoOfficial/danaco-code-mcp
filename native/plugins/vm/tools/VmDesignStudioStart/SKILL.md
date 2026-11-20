@@ -37,7 +37,7 @@ Narzędzie nie ma poleceń.
 | `profile` | `graphics`, `web`, `3d`, `animation`, `video` | tak | Profil sandboxa: wyznacza narzędzie główne na ekranie i rodzaj sandboxa. Domyślnie brak. |
 | `project` | string | tak | Katalog projektu na serwerze udostępniany sandboxowi; ścieżka przechodzi kontrolę odczytu. Domyślnie brak. |
 | `upload_dir` | string | nie | Katalog na serwerze wysyłany do `/praca` od razu po starcie, tak jak `VmDesignStudioUpload`; wynik dostaje wiersz wysyłki. Domyślnie brak. |
-| `ttl_min` | integer | nie | Minuty bezczynności (bez operacji innych niż `VmDesignStudioInfo` i `VmDesignStudioStatus`), po których sesja zatrzymuje się sama. Schemat przyjmuje od 1 do 1440, limit Operatora to 240 (`DANACO_TOOLS_VM_MAX_TTL_MIN`). Domyślnie brak: bez samoczynnego zatrzymania po stronie narzędzia, a przy sesji, która już działała, obowiązuje limit (z `get_on_stop` i `target_dir`) z poprzedniego startu. |
+| `ttl_min` | integer | nie | Minuty bezczynności (bez operacji innych niż `VmDesignStudioInfo` i `VmDesignStudioStatus`), po których sesja zatrzymuje się sama. Wartość ponad limit Operatora (`DANACO_TOOLS_VM_MAX_TTL_MIN`, domyślnie 240) jest obniżana do limitu z wierszem `ttl_min: N obniżono do limitu Operatora M`, a limit 0 wyłącza samoczynne zatrzymanie (`ttl_min` i `get_on_stop` są wtedy pomijane z uwagą). Domyślnie brak: bez samoczynnego zatrzymania po stronie narzędzia, a przy sesji, która już działała, obowiązuje limit (z `get_on_stop` i `target_dir`) z poprzedniego startu. |
 | `get_on_stop` | array<string> | nie | Ścieżki w maszynie pobierane do `target_dir` przed samoczynnym zatrzymaniem, do 100 pozycji; wymaga `ttl_min` i `target_dir`. Domyślnie brak. |
 | `target_dir` | string | nie | Katalog docelowy na serwerze dla `get_on_stop`. Domyślnie brak. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
@@ -56,6 +56,7 @@ Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESS
 ### Forma lokalna (`local`)
 
 - Pierwszy start buduje obraz `DANACO_VM_LOCAL_STUDIO_IMAGE` ze znacznikiem skrótu pliku budowy (Xvfb, x11vnc, noVNC, Inkscape, Chromium, Blender, Kdenlive, HyperFrames; do 7200 s). `project` jest montowany tylko do odczytu w `/projekt`, praca leży w `/praca`; profil wybiera rodzaj sandboxa (`graphics` i `web` → `graphics`, `3d` i `animation` → `3d`, `video` → `video`), 2 gniazda na rodzaj; gotowość `studio-sesja gotowosc` do 90 s.
+- Gniazdo gotowego sandboxa z martwym kontenerem start zwalnia przed wyborem gniazda i dopisuje wiersz `gniazdo <n> puli design-studio-<rodzaj> zwolnione: maszyna sesji <vm_session> nie działa (<powód>); katalog sesji zostaje do Stop albo ponownego Start tej sesji`; start sandboxa utraconego usuwa jego kontener i katalog i zaczyna od nowa. Obraz bazowy `docker.io/library/debian:13` jest przypięty skrótem indeksu (`DANACO_VM_LOCAL_STUDIO_BASE_IMAGE`).
 - Brak wolnego gniazda rodzaju daje od razu błąd `brak wolnego gniazda rodzaju <rodzaj>: zajęte N/2 (sesje: …) — zatrzymaj sesję albo zmień DANACO_VM_LOCAL_STUDIO_SLOTS`; forma lokalna studia nie ma kolejki. Ponowny start działającego sandboxa zwraca `juz_trwala` bez ponownego startu.
 - Nieudany albo przerwany start usuwa kontener i pliki sesji; wpis rejestru sesji powstaje wyłącznie po udanym starcie. Wymagania hosta Code CLI: `docker` albo `podman` (bez KVM), co najmniej 2 wątki procesora, 4096 MB pamięci i 20 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
 
@@ -135,7 +136,7 @@ forma cloud dostępna: wywołaj VmDesignStudioStart ponownie z form="cloud"
 
 - `ERR skill_required: Skill maszyny vm-design-studio nie został odczytany w tej sesji.` — najpierw `VmDesignStudioInfo`.
 - `ERR invalid_argument: project: wymagane` albo `profile: wymagane` — podaj oba pola.
-- `ERR invalid_argument: Pole ttl_min może wynosić najwyżej 240 (limit Operatora).` — schemat dopuszcza 1440, limit Operatora jest niższy.
+- `ttl_min: N obniżono do limitu Operatora M` i `ttl_min: pominięto` (limit 0) to uwagi, nie błędy.
 - `ERR invalid_argument: Pole get_on_stop wymaga pól ttl_min i target_dir.` — podaj wszystkie trzy pola.
 - `ERR session_limit: Limit Operatora: najwyżej 4 sesji maszyn naraz; działają: ….` — zatrzymaj zbędną sesję.
 - `EXIT 1 …` z komunikatem klienta — start odrzucony przez usługę maszyn; sesja nie powstała.

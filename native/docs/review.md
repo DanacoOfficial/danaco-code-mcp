@@ -219,18 +219,18 @@ Wszystkie ustalenia R1–R16 z sekcji 2 zamyka rewizja `670b01e`; testy wymienio
 | O11 | otwarta — inna | `tasks.update` ma jedną postać (`a2ec18b`), centrala zmian stanu agentów usunięta (`25b3864`, `a2ec18b`). Pozostaje `agents.describe` rozróżniane typem argumentu w `native/services.ts` oraz deklaracja `AgentsPort` w dwóch plikach (`native/agents/orchestration/ports.ts`, `native/tasks/dispatch/ports.ts`); usunięcie wymaga wspólnego modułu typów dla programów, które nie importują się wzajemnie. |
 | O12 | zamknięta | `6a10877`: znaczniki `[ZAMASKOWANO: rodzaj]`, także w notatce postępu. |
 | O13 | otwarta — inna | `646da71` obsłużyła przypadki wymienione w ustaleniu; granice elementów nadal wyznacza heurystyka bez parsera języka (zakres w `native/safety/README.md`). |
-| O14 | otwarta — decyzja Operatora | Wykaz decyzji w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/acceptance.md`, sekcja 8. Ponowną zgodę uruchomień terminowych włącza `DANACO_TOOLS_CRON_CONSENT_EACH_RUN=1` (`1258e0e`); do decyzji pozostaje wartość domyślna. |
-| O15 | otwarta — decyzja Operatora | 43 z 66 rewizji scalających gałęzi `danacotools-integration` nie ma wiersza `Signed-off-by` (25 nie ma wiersza `Co-Authored-By`); uzupełnienie wymaga przepisania historii. Rewizje scalające etapu poprawek mają oba wiersze. |
+| O14 | otwarta — decyzja Operatora | Wykaz decyzji z numerami kart w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/open-issues.md`. Ponowną zgodę uruchomień terminowych włącza `DANACO_TOOLS_CRON_CONSENT_EACH_RUN=1` (`1258e0e`); do decyzji pozostaje wartość domyślna (karta NT-10). |
+| O15 | zamknięta (karta NT-16) | W gałęzi głównej (`5a703b5`) jest 100 rewizji scalających: 0 bez wiersza `Co-Authored-By`, 18 bez wiersza `Signed-off-by` (1 z 6.11.2026 i 17 z 8.11.2026: scalenia serwera MCP sprzed narzędzi natywnych, opublikowane w `origin/main`). Historia gałęzi narzędzi natywnych została uzupełniona przy przepisaniu; opublikowanej historii nie przepisywano. |
 
 ### 10.3. Rundy weryfikacji niezależnej
 
 | Runda | Rewizja | Test odtwarzający | Pozostaje otwarte |
 |---|---|---|---|
 | 1 | `439751b` | `native/core/tests/waiting-closure.test.ts`, `native/tests/closure.test.ts` | granica oceny statycznej poleceń (wymaga Code CLI: sandbox albo inne konto systemowe, limit czasu Operatora) |
-| 2 | `51b13bb` | `native/tests/round2.test.ts` | ta sama granica; próg długości maskowanej wartości w wyniku jest ustawieniem Operatora |
-| 3 | `17d85aa` | `native/tests/round3.test.ts` | ustalenie 6: proces odłączony bez znacznika zadania (wymaga Code CLI: grupa kontrolna albo proces nadrzędny przejmujący osierocone procesy); ustalenie 26: rozmiar definicji narzędzi względem MCP (decyzja Operatora: ładowanie definicji na żądanie w Code CLI albo ograniczenie parametrów) |
+| 2 | `51b13bb` | `native/tests/round2.test.ts` | ta sama granica; próg długości maskowanej wartości w wyniku jest ustawieniem Operatora (decyzja otwarta, karta NT-18) |
+| 3 | `17d85aa` | `native/tests/round3.test.ts` | ustalenie 6: proces odłączony bez znacznika zadania (wymaga Code CLI: grupa kontrolna albo proces nadrzędny przejmujący osierocone procesy). Ustalenie 26 (rozmiar definicji narzędzi względem MCP) jest zamknięte: Code CLI ładuje definicje na żądanie (karta NT-15) |
 
-Ustalenie 27 rundy 3 (pomiar) jest zamknięte pomiarem końcowym z `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/benchmark.md`. Jedynym narzędziem wolniejszym od MCP jest `Edit` pliku z serwerem języka: po zapisie narzędzie czeka na diagnostykę serwera języka, która uczestniczy w samoczynnym wycofaniu (1,86 s w pomiarze wobec 2,1 ms w MCP; sterowanie wraca po 0,25 ms). Sposób doręczania tej diagnostyki jest decyzją Operatora. Niepowodzenie testu trwałej sesji PowerShell z ustaleń 10 i 19 rundy 3 nie wystąpiło w pełnym `bun test` przebiegu końcowego.
+Ustalenie 27 rundy 3 (pomiar) jest zamknięte pomiarem końcowym z `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/benchmark.md`. Jedynym narzędziem wolniejszym od MCP jest `Edit` pliku z serwerem języka: po zapisie narzędzie czeka na diagnostykę serwera języka, która uczestniczy w samoczynnym wycofaniu (1,86 s w pomiarze wobec 2,1 ms w MCP; sterowanie wraca po 0,25 ms). Sposób doręczania tej diagnostyki jest decyzją Operatora (karta NT-14). Niepowodzenie testu trwałej sesji PowerShell z ustaleń 10 i 19 rundy 3 nie wystąpiło w pełnym `bun test` przebiegu końcowego.
 
 ### 10.4. Polecenia przebiegu końcowego
 

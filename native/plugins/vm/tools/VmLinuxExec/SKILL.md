@@ -42,11 +42,13 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 | `stdin` | string | nie | Tekst przekazany na standardowe wejście każdego polecenia, do 1 000 000 znaków; nie może zawierać wiersza `DANACO_STDIN_END`. Domyślnie brak. |
 | `output` | `auto`, `head`, `tail`, `stderr`, `errors`, `none` | nie | Część wyjścia w wyniku: `auto` i `tail` zachowują koniec, `head` początek, `stderr` sam strumień błędów, `errors` wiersze zawierające `error`, `błąd`, `blad`, `fail`, `exception`, `traceback`, `fatal` albo `denied`, `none` sam wiersz stanu. Domyślnie `auto`. |
 | `output_filter` | string | nie | Wyrażenie regularne (do 500 znaków); wynik zawiera tylko pasujące wiersze. Pomijane przy `output: "errors"`. Domyślnie brak. |
-| `quiet_on_success` | boolean | nie | Przy kodzie wyjścia 0 zwraca sam wiersz stanu. Domyślnie `false`. |
+| `quiet_on_success` | boolean | nie | Przy kodzie wyjścia 0 zwraca sam wiersz stanu z wierszem pliku pełnego wyjścia. Domyślnie `false`. |
 | `progress_regex` | string | nie | Wyrażenie regularne z grupą 1 liczbową (do 200 znaków); trafienie w wierszu wyjścia standardowego (nie błędów) daje wpis `postęp N%` w zdarzeniach stanu. Domyślnie brak. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście (od 0); pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
 Wymagane jest dokładnie jedno z pól `command` i `commands`. Pola `cwd`, `env`, `stdin`, `timeout_s` i ustawienia wyjścia dotyczą każdego polecenia serii.
+
+Pełne wyjście w pliku: gdy `output` (`errors`, `stderr`, `none`), `output_filter` albo `quiet_on_success` pomija część wyjścia, blok polecenia kończy wiersz `pełne wyjście bez filtra (wierszy: N): $DANACO_SESSION/native/vm/output/work-<N>-<k>.txt` (przy `output: "head"` zaraz po wierszu stanu), a dane wyniku mają pole `output_files`; pominięte wiersze czyta się z pliku bez powtarzania polecenia w maszynie.
 
 ## Formy pracy
 

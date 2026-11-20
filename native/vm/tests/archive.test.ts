@@ -6,7 +6,7 @@ import { afterEach, expect, test } from "bun:test";
 import { linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ArchiveError, archiveNames, copyLimited, copyTree, packToFile, relativeParts, unpackArchive, unpackFile } from "../archive.ts";
-import { packBytes, temporaryDirectory, writeTree } from "./helpers.ts";
+import { packBytes, removeTemporary, temporaryDirectory, writeTree } from "./helpers.ts";
 
 const LIMITS = { maxBytes: 1024 * 1024, maxFiles: 100 };
 const created: string[] = [];
@@ -19,6 +19,7 @@ function directory(prefix: string): string {
 
 afterEach(() => {
   for (const path of created.splice(0)) rmSync(path, { recursive: true, force: true });
+  removeTemporary();
 });
 
 /** Wpis tar w formacie ustar z poprawną sumą kontrolną; typ `2` dostaje cel dowiązania. */

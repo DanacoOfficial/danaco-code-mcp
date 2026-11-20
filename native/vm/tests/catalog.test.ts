@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { checkNames } from "../../core/index.ts";
@@ -102,7 +102,7 @@ test("pools opisuje kilka pul, a wspólna nazwa obejmuje pule grupy", async () =
 
 test("brak wykazu, brak skilla i przydział profilu", async () => {
   harness = createVmHarness({ env: { DANACO_VM_LOCAL_CATALOG_DIR: "/nie/ma" } });
-  expect((await harness.call("VmCatalog")).text).toStartWith("ERR catalog_unavailable");
+  expect((await harness.call("VmCatalog")).text).toStartWith("katalog wzorców niedostępny: wykaz maszyn ");
   expect((await harness.call("VmLinuxInfo")).text).toStartWith("katalog wzorców niedostępny: Wykaz maszyn ");
   await harness.executor.shutdown();
   harness.cleanup();
@@ -166,7 +166,7 @@ test("pomoce wykazu: sekcje, zajętość, ustawienia gałęzi wspólnej i lokaln
   expect(readVmSettings({ DANACO_TOOLS_VM_SKILL_GUARD: "może" }).skillGuard).toBe(true);
 });
 
-test("katalog spoza hosta: kopia wymaga zgody, bez niej katalogu brak", async () => {
+test("katalog spoza hosta: kopia wymaga zgody, bez niej wykaz wbudowany, a prośba o zgodę nie wraca przed upływem odstępu kopii", async () => {
   const cache = temporaryDirectory("danaco-vm-cache-");
   const asked: string[] = [];
   harness = createVmHarness({
@@ -178,9 +178,36 @@ test("katalog spoza hosta: kopia wymaga zgody, bez niej katalogu brak", async ()
       },
     },
   });
-  expect((await harness.call("VmCatalog")).text).toStartWith("ERR catalog_unavailable");
+  const listing = await harness.call("VmCatalog");
+  const directory = join(cache, "danaco-programs", "catalog");
+  expect(listing.text).toStartWith("katalog wzorców niedostępny: wykaz maszyn " + join(directory, "vms.json") + " jest nieczytelny (ostatnia kopia z katalog.example:/katalog-zdalny-testu/ bez zgody bramki uprawnień); wykaz wbudowany środowisk");
+  expect(listing.text).toContain("\nlinux — Debian 13, skill maszyna-linux\nwindows — Windows 11, skill maszyna-windows\nandroid — Android 15, skill android-emulator\ndesign-studio — sandbox projektowy, skill vm-design-studio\nformy linux: ");
+  expect((await harness.call("VmLinuxInfo")).text).toStartWith("katalog wzorców niedostępny: ");
+  expect((await harness.call("VmCatalog")).isError).toBe(false);
   expect(asked).toEqual(["katalog.example:/katalog-zdalny-testu/"]);
-  expect(existsSync(join(cache, "danaco-programs", "catalog"))).toBe(true);
+  const old = new Date(Date.now() - 601_000);
+  utimesSync(join(directory, ".synced-vm-failed"), old, old);
+  await harness.call("VmCatalog");
+  expect(asked).toEqual(["katalog.example:/katalog-zdalny-testu/", "katalog.example:/katalog-zdalny-testu/"]);
+});
+
+test("host bez katalogu wzorców: VmCatalog z pool zapisuje dokumentację środowiska i odblokowuje Start, section podaje rozdział, occupancy sumuje pule środowiska", async () => {
+  harness = createVmHarness({ env: { DANACO_VM_LOCAL_CATALOG_DIR: "/nie/ma" } });
+  expect((await harness.call("VmLinuxStart")).text).toStartWith("ERR skill_required");
+  const described = await harness.call("VmCatalog", { pool: "linux" });
+  const guide = join(harness.sessionDir, "native", "vm", "guides", "linux.md");
+  expect(described.text).toMatch(new RegExp("^katalog wzorców niedostępny: .+\\nlinux — Debian 13; dokumentacja środowiska linux \\(local, cloud\\): " + guide + " \\(\\d+ zn\\.\\)\\nformy linux: local dostępna"));
+  expect(readFileSync(guide, "utf8")).toContain("### 2.5 Zmienne stosu linux");
+  expect((await harness.call("VmLinuxStart")).isError).toBe(false);
+  const section = await harness.call("VmCatalog", { pool: "windows", section: "Zmienne stosu windows" });
+  expect(section.text).toStartWith("### 2.5 Zmienne stosu windows");
+  expect((await harness.call("VmWindowsStart")).isError).toBe(false);
+  expect((await harness.call("VmCatalog", { pool: "android", section: "brak takiego rozdziału" })).text).toStartWith("ERR not_found: Dokumentacja środowiska nie ma rozdziału „brak takiego rozdziału”. Rozdziały: 1. Przeznaczenie;");
+  expect((await harness.call("VmCatalog", { pool: "solaris" })).text).toBe("ERR invalid_argument: Nieznana pula „solaris”. Pule wykazu wbudowanego: linux, windows, android, design-studio.");
+  harness.local.on("pools", { stdout: JSON.stringify({ "design-studio-graphics": { strefa: "design-studio-graphics", gniazda: 2, sesje: [{}], kolejka: [] }, "design-studio-3d": { strefa: "design-studio-3d", gniazda: 2, sesje: [], kolejka: [] } }) });
+  const occupancy = await harness.call("VmCatalog", { occupancy: true });
+  expect(occupancy.text).toContain("\nlinux — Debian 13, skill maszyna-linux (odczytany)\nwindows — Windows 11, skill maszyna-windows (odczytany)\n");
+  expect(occupancy.text).toContain("\ndesign-studio — sandbox projektowy, skill vm-design-studio, gniazda wolne 3/4, kolejka 0 (local)\n");
 });
 
 test("katalog spoza hosta: udana kopia trafia do CATALOG_CACHE_DIR i nie powtarza się przed upływem odstępu", async () => {
@@ -235,6 +262,6 @@ test("katalog wzorców: o odczycie wprost decyduje obecność vms.json, nie nazw
   });
   expect(isLocal(readVmSettings({ DANACO_VM_LOCAL_CATALOG_DIR: empty, DANACO_VM_LOCAL_CATALOG_HOST: hostname() }))).toBe(false);
   expect(catalogDir(readVmSettings({ DANACO_VM_LOCAL_CATALOG_DIR: empty, DANACO_VM_LOCAL_CATALOG_CACHE_DIR: cache }), {})).toBe(cache);
-  expect((await harness.call("VmCatalog")).text).toStartWith("ERR catalog_unavailable: Wykaz maszyn " + join(cache, "vms.json"));
+  expect((await harness.call("VmCatalog")).text).toStartWith("katalog wzorców niedostępny: wykaz maszyn " + join(cache, "vms.json"));
   expect(asked).toEqual([hostname() + ":" + empty + "/"]);
 });

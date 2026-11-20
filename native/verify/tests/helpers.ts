@@ -61,11 +61,15 @@ function runtimeEnv(): EnvSource {
   return env;
 }
 
-/** Wykonawca z narzędziami programu `verify`, katalogiem roboczym w projekcie i kanałem w pamięci. */
+/**
+ * Wykonawca z narzędziami programu `verify`, katalogiem roboczym w projekcie i kanałem w pamięci.
+ * Programy projektu dostają własny `TMPDIR` usuwany w `close()`: `prettier` (Node z `module.enableCompileCache()`) zakłada w nim `node-compile-cache`.
+ */
 function makeBench(cwd: string, options: { env?: EnvSource; services?: Record<string, unknown>; overrides?: Partial<ExecutorOptions> } = {}): Bench {
+  const scratch = realpathSync(mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), "danaco-verify-tmp-")));
   const harness = createHarness(tools, {
     program: "verify",
-    env: { ...runtimeEnv(), ...options.env },
+    env: { ...runtimeEnv(), TMPDIR: scratch, ...options.env },
     overrides: { cwd, ...options.overrides },
     ...(options.services === undefined ? {} : { services: options.services }),
   });
@@ -79,6 +83,7 @@ function makeBench(cwd: string, options: { env?: EnvSource; services?: Record<st
     async close() {
       await harness.executor.shutdown();
       harness.cleanup();
+      rmSync(scratch, { recursive: true, force: true });
     },
   };
 }
