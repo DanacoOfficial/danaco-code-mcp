@@ -153,8 +153,8 @@ describe("złożoność i duplikacja", () => {
 
   test("porządkuje ustalenia według wagi i usuwa powtórzenia", () => {
     const base: Finding = { severity: "warning", check: "lint", tool: "eslint", file: "b.ts", line: 3, column: 2, rule: "no-x", message: "m" };
-    const ordered = orderFindings([base, { ...base }, { ...base, severity: "error", tool: "biome" }, { ...base, file: "a.ts", check: "format", rule: "format", line: 0 }, { ...base, file: "", line: 0, check: "duplication", severity: "error", rule: "duplication-total", tool: "danaco" }, { ...base, file: "a.ts", severity: "info" }]);
-    expect(ordered.map(describeFinding)).toEqual(["E b.ts:3:2 [biome no-x] m", "E (projekt) [danaco duplication-total] m", "W a.ts [eslint] m", "I a.ts:3:2 [eslint no-x] m"]);
+    const ordered = orderFindings([base, { ...base }, { ...base, severity: "error", tool: "biome" }, { ...base, file: "a.ts", check: "format", rule: "format", line: 0 }, { ...base, file: "", line: 0, check: "duplication", severity: "error", rule: "duplication-total", tool: "builtin" }, { ...base, file: "a.ts", severity: "info" }]);
+    expect(ordered.map(describeFinding)).toEqual(["E b.ts:3:2 [biome no-x] m", "E (projekt) [builtin duplication-total] m", "W a.ts [eslint] m", "I a.ts:3:2 [eslint no-x] m"]);
   });
 });
 

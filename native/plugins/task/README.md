@@ -50,7 +50,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_TASKS_DEDUPE` | wyłączone | domyślna wartość `dedupe` | `tasks/README.md` |
 | `DANACO_TOOLS_TASKS_DISPATCH_BUDGET_TOTAL_USD` | 0 (brak) | górna granica budżetu łącznego i budżet łączny domyślny | `tasks/dispatch/README.md` |
 | `DANACO_TOOLS_TASKS_DISPATCH_BUDGET_USD_MAX` | 0 (brak) | górna granica budżetu jednego zadania i budżet domyślny | `tasks/dispatch/README.md` |
-| `DANACO_TOOLS_TASKS_DISPATCH_MAX_AGENTS` | 4 | górna granica `max_agents` | `tasks/dispatch/README.md` |
+| `DANACO_TOOLS_TASKS_DISPATCH_MAX_AGENTS` | 4 | górna granica `max_agents`; 0 oznacza brak limitu | `tasks/dispatch/README.md` |
 | `DANACO_TOOLS_TASKS_DISPATCH_MAX_WAVES` | 5 | górna granica `waves` | `tasks/dispatch/README.md` |
 | `DANACO_TOOLS_TASKS_HISTORY_KEEP` | 50 | liczba wpisów historii zadania | `tasks/README.md` |
 | `DANACO_TOOLS_TASKS_LIST_DONE_DAYS` | 7 | po ilu dniach zadania zamknięte znikają z widoków | `tasks/README.md` |

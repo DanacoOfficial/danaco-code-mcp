@@ -31,7 +31,7 @@
   "rules": [
     "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
     "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
-    "W SearchFile i SearchContent wynik ponad limit jest stronicowany; dalszą część zwraca kursor z ostatniego wiersza wyniku.",
+    "W SearchFile i SearchContent wynik ponad limit jest stronicowany; dalszą część zwraca cursor podany w pierwszym wierszu wyniku.",
     "SearchFile i SearchContent pomijają ścieżki chronione i podają ich liczbę."
   ]
 }

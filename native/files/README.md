@@ -99,7 +99,7 @@ Pierwszy wiersz: `<wspólny katalog> · <trafienia> w <pliki> [· wzorzec: liczb
 | `scope` | string | `code`, `comments`, `strings` | brak |
 | `include_hidden` | boolean | pliki i katalogi z kropką w nazwie | false |
 
-Kody błędów: `invalid_pattern` (z komunikatem ripgrep), `protected_path`, `invalid_argument`.
+Kody błędów: `invalid_pattern` (z komunikatem ripgrep o wzorcu), `not_found` (nieistniejąca ścieżka wyszukiwania, sprawdzana przed uruchomieniem ripgrep), `search_failed` (inny błąd ripgrep), `protected_path`, `invalid_argument`.
 
 Liczba wątków ripgrep: drzewo do 400 wpisów (licznik przerywany po przekroczeniu progu) jest przeszukiwane jednym wątkiem (`-j 1`), bo uruchomienie puli wątków trwa tam dłużej niż samo przeszukanie; przy większym drzewie liczbę wątków wybiera ripgrep.
 

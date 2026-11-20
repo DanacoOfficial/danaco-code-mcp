@@ -154,6 +154,13 @@ describe("SearchContent: odmowy i ochrona", () => {
     expect(out.text).toContain("fixed_strings=true");
   });
 
+  test("nieistniejąca ścieżka wyszukiwania jest błędem not_found ze ścieżką, nie błędem wzorca", async () => {
+    const out = await bench.call("SearchContent", { pattern: "loadConfig", path: "brak" });
+    expect(out.text).toStartWith("ERR not_found: Ścieżka wyszukiwania nie istnieje: ");
+    expect(out.text).toContain("brak");
+    expect(out.text).not.toContain("fixed_strings");
+  });
+
   test("ścieżki chronione nie trafiają do wyniku, pliki ukryte wymagają include_hidden", async () => {
     const hidden = await bench.call("SearchContent", { pattern: "total|TOKEN", include_hidden: true, sort: "path" });
     expect(hidden.text).toContain(".hidden/inner.txt");

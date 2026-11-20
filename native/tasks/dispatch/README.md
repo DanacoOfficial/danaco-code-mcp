@@ -98,7 +98,7 @@ Stan przekazania: `planned`, `running`, `done` (każda pozycja `completed` albo 
 
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|
-| `DANACO_TOOLS_TASKS_DISPATCH_MAX_AGENTS` | górna granica `max_agents` | 4 |
+| `DANACO_TOOLS_TASKS_DISPATCH_MAX_AGENTS` | górna granica `max_agents`; 0 oznacza brak limitu | 4 |
 | `DANACO_TOOLS_TASKS_DISPATCH_BUDGET_USD_MAX` | górna granica budżetu jednego zadania i budżet domyślny | 0 (brak) |
 | `DANACO_TOOLS_TASKS_DISPATCH_BUDGET_TOTAL_USD` | górna granica budżetu łącznego i budżet łączny domyślny | 0 (brak) |
 | `DANACO_TOOLS_TASKS_DISPATCH_MAX_WAVES` | górna granica `waves` | 5 |

@@ -25,7 +25,7 @@ Wyszukiwanie dobierane według przedmiotu pytania: SearchFile znajduje pliki po 
 
 1. Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.
 2. Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.
-3. W SearchFile i SearchContent wynik ponad limit jest stronicowany; dalszą część zwraca kursor z ostatniego wiersza wyniku.
+3. W SearchFile i SearchContent wynik ponad limit jest stronicowany; dalszą część zwraca cursor podany w pierwszym wierszu wyniku.
 4. SearchFile i SearchContent pomijają ścieżki chronione i podają ich liczbę.
 
 ## Narzędzia

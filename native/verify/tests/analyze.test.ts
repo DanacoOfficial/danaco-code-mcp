@@ -48,10 +48,10 @@ describe("CodeAnalyze check", () => {
     const lines = event.text.split("\n");
     expect(lines[0]).toMatch(/^FAIL an-\d+: błędy 3, ostrzeżenia \d+, informacje 0 \| pliki 7 \| typy tsc 1, format prettier \d+, złożoność max 17 \(próg 15, funkcji 3\), duplikacja [0-9.]+% \(próg 5\) \| [0-9.]+s \| odcisk [0-9a-f]{16}$/);
     expect(lines[1]).toBe("E src/typy.ts:1:14 [tsc TS2322] Type 'string' is not assignable to type 'number'.");
-    expect(event.text).toContain("E src/trudna.ts:1 [danaco complexity] trudna: złożoność cyklomatyczna 17 > 15");
-    expect(event.text).toMatch(/E \(projekt\) \[danaco duplication-total\] duplikacja [0-9.]+% > 5%/);
+    expect(event.text).toContain("E src/trudna.ts:1 [builtin complexity] trudna: złożoność cyklomatyczna 17 > 15");
+    expect(event.text).toMatch(/E \(projekt\) \[builtin duplication-total\] duplikacja [0-9.]+% > 5%/);
     expect(event.text).toContain("W src/brzydki.ts [prettier] plik wymaga formatowania");
-    expect(event.text).toMatch(/W src\/kopia2\.ts:2 \[danaco duplication\] powtórzony blok 1[0-9] wierszy kodu; pierwowzór src\/kopia1\.ts:2-1[0-9]/);
+    expect(event.text).toMatch(/W src\/kopia2\.ts:2 \[builtin duplication\] powtórzony blok 1[0-9] wierszy kodu; pierwowzór src\/kopia1\.ts:2-1[0-9]/);
     expect(event.text).toContain("uwaga: lint: projekt nie ma skonfigurowanego narzędzia");
     const errorsFirst = lines.slice(1).map((line) => line.charAt(0)).filter((mark) => mark === "E" || mark === "W").join("");
     expect(errorsFirst).toMatch(/^E+W+$/);

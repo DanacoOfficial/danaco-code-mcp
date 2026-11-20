@@ -198,7 +198,7 @@ class WorkflowRunner {
     const spent = spentOf(this.#record);
     const available = total - spent - reserved;
     if (available < 0.0001) return null;
-    const waiting = this.#record.nodes.filter((node) => node.kind === "agent" && node.state === "pending").length;
+    const waiting = this.#record.nodes.filter((node) => node.kind === "agent" && node.state === "pending" && !this.#reserved.has(node.id)).length;
     const amount = Math.floor(Math.min(own ?? available / Math.max(waiting, 1), available) * 10000) / 10000;
     this.#reserved.set(spec.id, amount);
     return amount;

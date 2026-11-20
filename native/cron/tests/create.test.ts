@@ -61,6 +61,14 @@ test("akcja i harmonogram: dokładnie jedno pole z każdej pary", async () => {
   expect((await cron.call("CronList")).text).toBe("brak zadań");
 });
 
+test("nieznane pole fields jest błędem przed zapisaniem zadania", async () => {
+  const cron = open();
+  const failed = await cron.call("CronCreate", { schedule: "every 1h", message: "x", fields: ["bogus"] });
+  expect(failed.text).toStartWith("ERR invalid_argument: fields: nieznane pola bogus.");
+  expect((await cron.call("CronList")).text).toBe("brak zadań");
+  expect((await cron.call("CronCreate", { schedule: "every 1h", message: "x", fields: ["id", "state"] })).text).toBe("id=cron-1 state=active");
+});
+
 test("polecenie wymaga zgody, a polecenia czekające są odrzucane", async () => {
   const cron = open();
   const unconfirmed = await cron.call("CronCreate", { schedule: "every 10m", command: "date" });

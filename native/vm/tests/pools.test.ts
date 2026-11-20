@@ -97,7 +97,9 @@ test("android: elementy interfejsu zwięźle, pełne drzewo w pliku sesji", asyn
   expect((await harness.call("VmAndroidUi", { find: "login|hasło" })).text.split("\n").slice(1)).toEqual(["Zaloguj|pl.app:id/login 540,1200", "Hasło|pl.app:id/pass 540,900"]);
   harness.client.on("ui", { stdout: "Przycisk OK 10,20\nPole 30,40\n" });
   expect((await harness.call("VmAndroidUi", { find: "pole" })).text.split("\n")[1]).toBe("Pole 30,40");
-  expect((await harness.call("VmAndroidUi", { find: "(" })).text).toStartWith("ERR invalid_argument: Pole find");
+  const asked = harness.client.of("ui").length;
+  expect((await harness.call("VmAndroidUi", { find: "(" })).text).toBe("ERR invalid_argument: Pole find nie jest poprawnym wyrażeniem regularnym.");
+  expect(harness.client.of("ui")).toHaveLength(asked);
   harness.client.on("ui", { code: 1, stderr: "x" });
   expect((await harness.call("VmAndroidUi")).isError).toBe(true);
   expect(elementLine({ opis: "Menu", x: 1, y: 2, clickable: true })).toBe("Menu| 1,2");

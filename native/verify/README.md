@@ -238,7 +238,7 @@ Werdykt `FAIL` dają błędy, a przy `fail_on: "warning"` (albo polityce `ANALYZ
 ```
 FAIL an-30: błędy 2, ostrzeżenia 4, informacje 0 | pliki 58 | typy tsc 1, format prettier 3, złożoność max 19 (próg 15, funkcji 310), duplikacja 1.2% (próg 5) | 2.4s | odcisk 5f0c1d2a9b3e4f60
 E src/a.ts:10:5 [tsc TS2322] Type 'string' is not assignable to type 'number'.
-E src/b.ts:40 [danaco complexity] Klasa.metoda: złożoność cyklomatyczna 19 > 15
+E src/b.ts:40 [builtin complexity] Klasa.metoda: złożoność cyklomatyczna 19 > 15
 W src/c.ts [prettier] plik wymaga formatowania
 ```
 

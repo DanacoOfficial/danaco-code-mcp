@@ -90,7 +90,12 @@ test("wejście VNC: jedno polecenie z tokenami, potwierdzenie bez echa, zrzut po
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "paste", text: "a" }, { action: "paste", text: "b" }] })).text).toStartWith("ERR invalid_argument: Seria akcji może zawierać jedną akcję paste.");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "type", text: "x".repeat(501) }] })).text).toStartWith("ERR invalid_argument: Akcja type przyjmuje do 500 znaków");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "type", text: "a\nb" }] })).text).toContain("wyślij akcją paste");
-  expect((await harness.call("VmWindowsInput", { actions: [{ action: "pause", seconds: 0 }] })).text).toStartWith("ERR invalid_argument: Akcja pause wymaga pola seconds większego od 0.");
+  const zeroPause = await harness.call("VmWindowsInput", { actions: [{ action: "pause", seconds: 0 }] });
+  expect(zeroPause.state).toBe("rejected");
+  expect(zeroPause.text).toContain("więcej niż 0");
+  const oneAxis = "ERR invalid_argument: Akcja click wymaga obu pól x i y albo żadnego z nich.";
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "move", x: 10, y: 10 }, { action: "click", x: 50 }] })).text).toBe(oneAxis);
+  expect((await harness.call("VmWindowsInput", { actions: [{ action: "click", y: 5 }] })).text).toBe(oneAxis);
   expect(harness.client.of("vnc")).toHaveLength(1);
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "move", x: 100, y: 5 }] })).text).toBe("ERR invalid_argument: Akcja move: x=100 poza ekranem 100x50.");
   expect((await harness.call("VmWindowsInput", { actions: [{ action: "pause", seconds: 30 }] })).text).toStartWith("ERR waiting_command: Akcja pause może trwać najwyżej 1 s.");
