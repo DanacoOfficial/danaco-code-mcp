@@ -11,7 +11,7 @@ import { operationOutcome, compact, failure, isRecord, parseJson } from "./outpu
 import type { Json } from "./output.ts";
 import { idleName } from "./idle.ts";
 import type { RenderOptions, RenderRequest } from "./requests.ts";
-import { describeImage, sessionImagePath } from "./screen.ts";
+import { describeImage, referencePath, sessionImagePath } from "./screen.ts";
 import { moveSandbox } from "./state.ts";
 
 function optionText(call: Call, name: string): string {
@@ -70,6 +70,7 @@ function sheetImage(call: Call): string {
 /** Bieżący arkusz podglądu: domyślnie sam stan; obraz PNG przy `target`, `attach=true` albo `diff_since`. */
 async function toolSheet(call: Call): Promise<ToolResult> {
   const image = sheetImage(call);
+  const reference = image === "" ? "" : referencePath(call);
   const file = textOf(call.input, "file");
   const result = await dispatch(call, { op: "sheet", targetFile: image, file: file === "" ? "" : requestValue(file, "file") }, call.settings.numbers.SHEET_TIMEOUT_S);
   if (result.code !== 0) return failure(result);
@@ -77,7 +78,7 @@ async function toolSheet(call: Call): Promise<ToolResult> {
   const head = sheetLine(response) || operationOutcome(result).text;
   if (image === "") return { text: head, data: { response } };
   const saved = isRecord(response) && typeof response["plik"] === "string" ? response["plik"] : image;
-  const described = describeImage(call, saved, "plik");
+  const described = describeImage(call, saved, "plik", reference);
   return { text: head + "\n" + described.text, data: { response, ...(isRecord(described.data) ? described.data : {}) }, ...(described.isError === true ? { isError: true } : {}) };
 }
 

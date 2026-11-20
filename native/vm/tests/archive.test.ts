@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ArchiveError, packDirectory, relativeParts, unpackArchive } from "../archive.ts";
 import { temporaryDirectory, writeTree } from "./helpers.ts";
@@ -108,4 +108,59 @@ test("rozpakowanie: limity, dowiązanie na ścieżce i zastępowanie wyłącznie
 test("ścieżki względne: korzeń, dysk, wyjście poza katalog i nazwy niedozwolone w Windows", () => {
   expect(relativeParts("./a\\b/./c.txt")).toEqual(["a", "b", "c.txt"]);
   for (const bad of ["", "/etc/passwd", "C:plik", "a/../../b", "a/b:c", "a/nazwa.", "a/spacja /b", "x".repeat(201)]) expect(() => relativeParts(bad)).toThrow(ArchiveError);
+});
+
+test("rozpakowanie odrzuca ścieżkę bezwzględną, dyskową, wyjście poza katalog i znaki niedozwolone, zanim zapisze jakikolwiek plik", async () => {
+  const refused = ["/bezwzgledna.txt", "C:/dysk.txt", "a/../../poza.txt", "..", "zly?.txt", "zly|.txt", "zly<.txt", 'zly".txt', "tab\tulator.txt", "kropka./a.txt", "spacja /a.txt"];
+  for (const name of refused) {
+    const target = directory("danaco-vm-unpack-");
+    await expect(unpackArchive(tarOf(tarEntry("ok.txt", "0", "x"), tarEntry(name, "0", "y")), target, LIMITS, false)).rejects.toBeInstanceOf(ArchiveError);
+    expect({ name, files: readdirSync(target) }).toEqual({ name, files: [] });
+  }
+});
+
+test("rozpakowanie: ukośnik wsteczny jest separatorem katalogów jak w archives.py, a ./ i // są pomijane", async () => {
+  const target = directory("danaco-vm-unpack-");
+  expect(await unpackArchive(tarOf(tarEntry("katalog\\plik.txt", "0", "w"), tarEntry("./a//b.txt", "0", "b")), target, LIMITS, false)).toEqual({ files: 2, size: 2 });
+  expect(readFileSync(join(target, "katalog", "plik.txt"), "utf8")).toBe("w");
+  expect(readFileSync(join(target, "a", "b.txt"), "utf8")).toBe("b");
+});
+
+test("zastępowanie obejmuje wyłącznie zwykłe pliki: dowiązanie i katalog w miejscu pliku zostają, cel dowiązania bez zmian", async () => {
+  const outside = join(directory("danaco-vm-outside-"), "cel.txt");
+  writeFileSync(outside, "poza");
+  const target = directory("danaco-vm-unpack-");
+  symlinkSync(outside, join(target, "a.txt"));
+  await expect(unpackArchive(tarOf(tarEntry("a.txt", "0", "nowa")), target, LIMITS, true)).rejects.toThrow();
+  expect(readFileSync(outside, "utf8")).toBe("poza");
+  expect(lstatSync(join(target, "a.txt")).isSymbolicLink()).toBe(true);
+  mkdirSync(join(target, "katalog"));
+  await expect(unpackArchive(tarOf(tarEntry("katalog", "0", "x")), target, LIMITS, true)).rejects.toThrow();
+  expect(lstatSync(join(target, "katalog")).isDirectory()).toBe(true);
+  writeFileSync(join(target, "b.txt"), "stara");
+  await expect(unpackArchive(tarOf(tarEntry("b.txt", "0", "nowa")), target, LIMITS, false)).rejects.toThrow();
+  expect(readFileSync(join(target, "b.txt"), "utf8")).toBe("stara");
+  expect(await unpackArchive(tarOf(tarEntry("b.txt", "0", "nowa")), target, LIMITS, true)).toEqual({ files: 1, size: 4 });
+  expect(readFileSync(join(target, "b.txt"), "utf8")).toBe("nowa");
+  expect(readdirSync(target).sort()).toEqual(["a.txt", "b.txt", "katalog"]);
+});
+
+test("limity równe rozmiarowi i liczbie plików przepuszczają archiwum w obie strony", async () => {
+  const source = directory("danaco-vm-pack-");
+  writeTree(source, { "a.txt": "1234", "b.txt": "56" });
+  const exact = { maxBytes: 6, maxFiles: 2 };
+  const packed = await packDirectory(source, exact);
+  expect(packed).toMatchObject({ files: 2, size: 6, skipped: [] });
+  expect(await unpackArchive(packed.bytes, directory("danaco-vm-unpack-"), exact, false)).toEqual({ files: 2, size: 6 });
+});
+
+test("pakowanie pomija gniazdo uniksowe jako plik specjalny", async () => {
+  const source = directory("danaco-vm-pack-");
+  writeTree(source, { "a.txt": "alfa" });
+  const server = Bun.listen({ unix: join(source, "gniazdo.sock"), socket: { data: () => undefined } });
+  try {
+    expect(await packDirectory(source, LIMITS)).toMatchObject({ files: 1, size: 4, skipped: ["gniazdo.sock"] });
+  } finally {
+    server.stop(true);
+  }
 });

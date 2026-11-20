@@ -78,6 +78,17 @@ function sessionForm(access: RegistryAccess, pool: Pool, vmSession: string, prof
   return registry[registryKey(registry, pool, vmSession, profile)]?.form;
 }
 
+/** Formy wpisów rejestru wywołania w kolejności `FORMS`: wpis maszyny, a w puli studia bez profilu wszystkie sandboxy sesji. */
+function sessionForms(access: RegistryAccess, pool: Pool, vmSession: string, profile: string): VmForm[] {
+  const registry = readRegistry(access);
+  if (pool !== "design-studio" || profile !== "") {
+    const form = registry[machineKey(pool, vmSession, profile)]?.form;
+    return form === undefined ? [] : [form];
+  }
+  const found = new Set(Object.values(registry).filter((entry) => entry.pool === pool && entry.vmSession === vmSession).map((entry) => entry.form));
+  return FORMS.filter((form) => found.has(form));
+}
+
 /** Zapis udanego startu; nowy start tej samej maszyny w innej formie zastępuje wpis. */
 function recordSession(call: Call): void {
   const registry = readRegistry(call);
@@ -134,8 +145,13 @@ async function chooseForm(base: CallBase): Promise<FormChoice> {
     if (!isForm(requested)) throw invalid("Pole form przyjmuje: " + FORMS.join(", ") + ".");
     return { form: requested, source: "input" };
   }
-  const registered = sessionForm(base, base.pool, base.vmSession, profileOf(base));
-  if (registered !== undefined) return { form: registered, source: "session" };
+  const registered = sessionForms(base, base.pool, base.vmSession, profileOf(base));
+  const [single] = registered;
+  if (registered.length === 1 && single !== undefined) return { form: single, source: "session" };
+  // Info nie działa na maszynie i nie ma pola profile, więc przy sandboxach w obu formach podaje formę domyślną.
+  if (registered.length > 1 && base.operation !== "info") {
+    throw invalid("Sesja maszyny " + base.pool + "/" + base.vmSession + " ma sandboxy w obu formach pracy (" + registered.join(", ") + ").", "Podaj pole form (" + FORMS.join(" albo ") + ") albo profile wskazujący sandbox.");
+  }
   if (isForm(base.settings.formDefault)) return { form: base.settings.formDefault, source: "default" };
   const local = await probe(base, "local");
   return local.available ? { form: "local", source: "default", capability: local } : { form: "cloud", source: "default" };
@@ -151,8 +167,9 @@ function capabilityText(capability: FormCapability): string {
   return capability.form + " dostępna" + (details.length === 0 ? "" : " (" + details.join(", ") + ")");
 }
 
+/** Dane stanu formy; `environment` rozróżnia wpisy wykazu VmCatalog, który podaje formy kilku środowisk naraz. */
 function capabilityData(capability: FormCapability): Record<string, unknown> {
-  return { form: capability.form, available: capability.available, reasons: capability.reasons, details: capability.details };
+  return { form: capability.form, environment: capability.environment, available: capability.available, reasons: capability.reasons, details: capability.details };
 }
 
 /** Wynik formy niedostępnej: powody, stan drugiej formy i kod niedostępności; backend nie wykonuje operacji. */
