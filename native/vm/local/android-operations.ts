@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
-import { ArchiveError, packDirectory, relativeParts, unpackArchive } from "../archive.ts";
+import { ArchiveError, copyTree, relativeParts } from "../archive.ts";
 import type { VmResult } from "../backend.ts";
 import type { OperationOf } from "../requests.ts";
 import { adb, adbProgram, AndroidError, containerRun, DEVICE_COMMAND, errorText, inContainer, onDevice, remainingMs, serialOf, sessionHome } from "./android-device.ts";
@@ -89,9 +89,8 @@ async function upload(run: AndroidRun, slot: Slot, operation: OperationOf<"uploa
   mkdirSync(input, { recursive: true });
   try {
     const limits = transferLimits(settingsOf(run.local), "upload");
-    const packed = await packDirectory(operation.sourceDir, limits);
-    const unpacked = await unpackArchive(packed.bytes, input, limits, true);
-    return json({ plikow: unpacked.files, bajtow: unpacked.size, pakiety_do_instalacji: packagesIn(input).slice(0, run.settings.LISTED_MAX), katalog: "wejscie", pominiete: packed.skipped.slice(0, run.settings.LISTED_MAX) });
+    const copied = copyTree(operation.sourceDir, input, limits, true);
+    return json({ plikow: copied.files, bajtow: copied.size, pakiety_do_instalacji: packagesIn(input).slice(0, run.settings.LISTED_MAX), katalog: "wejscie", pominiete: copied.skipped.slice(0, run.settings.LISTED_MAX) });
   } catch (error) {
     if (error instanceof ArchiveError) throw new AndroidError("archiwum odrzucone: " + error.message);
     throw error;
@@ -136,9 +135,8 @@ async function download(run: AndroidRun, slot: Slot, operation: OperationOf<"dow
     }
     if (downloaded.length === 0) throw new AndroidError("nie znaleziono żadnej ze wskazanych ścieżek w urządzeniu");
     const limits = transferLimits(settingsOf(run.local), "results");
-    const packed = await packDirectory(output, limits);
-    const unpacked = await unpackArchive(packed.bytes, operation.targetDir, limits, true);
-    return json({ plikow: unpacked.files, bajtow: unpacked.size, sciezki: downloaded.slice(0, run.settings.LISTED_MAX), pominiete: packed.skipped.slice(0, run.settings.LISTED_MAX) });
+    const copied = copyTree(output, operation.targetDir, limits, true);
+    return json({ plikow: copied.files, bajtow: copied.size, sciezki: downloaded.slice(0, run.settings.LISTED_MAX), pominiete: copied.skipped.slice(0, run.settings.LISTED_MAX) });
   } catch (error) {
     if (error instanceof ArchiveError) throw new AndroidError(error.message);
     throw error;

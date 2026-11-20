@@ -195,7 +195,7 @@ Katalog wzorców (`vms.json` i skille maszyn) obowiązuje obie formy: `VmLinuxIn
 | `DANACO_VM_CLOUD_AUTH_TIMEOUT_S` | liczba | `15` | liczba całkowita ≥ 0 | limit odpowiedzi na wiersz uwierzytelnienia w sekundach |
 | `DANACO_VM_CLOUD_CONNECT_RETRIES` | liczba | `2` | liczba całkowita ≥ 0 | liczba ponowień nieudanego nawiązania połączenia dla operacji tylko do odczytu |
 | `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS` | liczba | `1000` | liczba całkowita ≥ 0 | odstęp ponowień w milisekundach |
-| `DANACO_VM_CLOUD_HEADER_MAX_BYTES` | liczba | `65536` | liczba całkowita ≥ 0 | największy wiersz nagłówka żądania (limit usługi maszyn Danaco) |
+| `DANACO_VM_CLOUD_HEADER_MAX_BYTES` | liczba | `1048576` | liczba całkowita ≥ 0 | największy wiersz nagłówka żądania wysyłany przez Code CLI; wartość domyślna jest równa limitowi strumienia usługi maszyn Danaco (1 MiB) |
 | `DANACO_VM_CLOUD_FRAME_MAX_BYTES` | liczba | `16777216` | liczba całkowita ≥ 0 | największy wiersz ramki odpowiedzi |
 | `DANACO_VM_CLOUD_UPLOAD_MAX_MB` | liczba | `2048` | liczba całkowita ≥ 0 | największa wysyłka katalogu |
 | `DANACO_VM_CLOUD_PROJECT_MAX_MB` | liczba | `2048` | liczba całkowita ≥ 0 | największe archiwum projektu sandboxa dla punktu zdalnego |
@@ -252,7 +252,7 @@ Pola `klient` i `wersja` pochodzą z `DANACO_VM_CLOUD_CLIENT_NAME` i `DANACO_VM_
 
 ### 3.2 Protokół
 
-Każde żądanie otwiera nowe połączenie (limit nawiązania `DANACO_VM_CLOUD_CONNECT_TIMEOUT_S`, 15 s, z uzgodnieniem TLS). Żądanie to jeden wiersz JSON nagłówka (najwyżej `DANACO_VM_CLOUD_HEADER_MAX_BYTES`, 65536 bajtów) z polami `op`, `strefa`, `zadanie` (`vm_session`) i polami operacji; gdy nagłówek ma pole `rozmiar`, zaraz po nim idzie tyle bajtów archiwum tar.gz. Odpowiedź to ramki:
+Każde żądanie otwiera nowe połączenie (limit nawiązania `DANACO_VM_CLOUD_CONNECT_TIMEOUT_S`, 15 s, z uzgodnieniem TLS). Żądanie to jeden wiersz JSON nagłówka (najwyżej `DANACO_VM_CLOUD_HEADER_MAX_BYTES`, 1048576 bajtów) z polami `op`, `strefa`, `zadanie` (`vm_session`) i polami operacji; gdy nagłówek ma pole `rozmiar`, zaraz po nim idzie tyle bajtów archiwum tar.gz. Odpowiedź to ramki:
 
 | Ramka | Pola | Skutek w Code CLI |
 |---|---|---|

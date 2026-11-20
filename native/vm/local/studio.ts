@@ -11,7 +11,7 @@ import { checked, interpreter, openRun, remainingMs, runtime, StudioError, Studi
 import type { StudioRun } from "./studio-host.ts";
 import { listRenders, refreshRenders, renderLoad, renderOperation } from "./studio-render.ts";
 import {
-  activeSession, brokerProfile, containerStates, kindState, loadSessions, previewDescription, requireKind, saveSession, startSession, statusKinds, stopSession, zoneName,
+  activeSession, brokerProfile, containerStates, kindState, loadSessions, previewDescription, requireKind, saveSession, startSession, statusKinds, stopSession, poolName,
 } from "./studio-session.ts";
 import type { Session } from "./studio-session.ts";
 import { readStudioSettings, studioKinds, words } from "./studio-settings.ts";
@@ -44,17 +44,17 @@ async function statusOutcome(run: StudioRun): Promise<Outcome> {
   const extra = { rendery_obciazenie: renderLoad(run), rendery: listRenders(run, false) };
   const first = kinds[0];
   if (kinds.length === 1 && first !== undefined) return json(kindState(run, first, sessions, states, extra));
-  const zones = kinds.map((kind) => kindState(run, kind, sessions, states, {}));
-  const all = zones.flatMap((zone) => (Array.isArray(zone["sesje"]) ? zone["sesje"] : []));
-  return json({ strefa: "design-studio", katalog: run.root, wolne_gb: zones[0]?.["wolne_gb"] ?? null, gniazda: run.settings.SLOTS * kinds.length, sesje: all, sesja: all[0] ?? null, kolejka: [], strefy: zones.map((zone) => zone["strefa"]), ...extra });
+  const pools = kinds.map((kind) => kindState(run, kind, sessions, states, {}));
+  const all = pools.flatMap((pool) => (Array.isArray(pool["sesje"]) ? pool["sesje"] : []));
+  return json({ strefa: "design-studio", katalog: run.root, wolne_gb: pools[0]?.["wolne_gb"] ?? null, gniazda: run.settings.SLOTS * kinds.length, sesje: all, sesja: all[0] ?? null, kolejka: [], strefy: pools.map((pool) => pool["strefa"]), ...extra });
 }
 
 async function poolsOutcome(run: StudioRun): Promise<Outcome> {
   const sessions = loadSessions(run);
   const states = await containerStates(run, "sesja");
-  const zones: Record<string, unknown> = {};
-  for (const kind of studioKinds(run.settings)) zones[zoneName(kind.name)] = kindState(run, kind, sessions, states, {});
-  return json(zones);
+  const pools: Record<string, unknown> = {};
+  for (const kind of studioKinds(run.settings)) pools[poolName(kind.name)] = kindState(run, kind, sessions, states, {});
+  return json(pools);
 }
 
 /** Polecenie bash w katalogu pracy sandboxa; limit polecenia pilnuje program `timeout` w kontenerze. */

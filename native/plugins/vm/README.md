@@ -147,7 +147,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_CLOUD_DOWNLOAD_MAX_MB` | 4096 | największe archiwum pobrania | `vm/README.md` |
 | `DANACO_VM_CLOUD_FAILURE_CODE` | 1 | kod wyjścia odmowy chmury i błędu strony klienta | `vm/README.md` |
 | `DANACO_VM_CLOUD_FRAME_MAX_BYTES` | 16777216 | największy wiersz ramki odpowiedzi | `vm/README.md` |
-| `DANACO_VM_CLOUD_HEADER_MAX_BYTES` | 65536 | największy wiersz nagłówka żądania (limit usługi maszyn Danaco) | `vm/README.md` |
+| `DANACO_VM_CLOUD_HEADER_MAX_BYTES` | 1048576 | największy wiersz nagłówka żądania wysyłany przez Code CLI; wartość domyślna jest równa limitowi strumienia usługi maszyn Danaco (1 MiB) | `vm/README.md` |
 | `DANACO_VM_CLOUD_IMAGE_MAX_MB` | 64 | największy obraz ekranu albo arkusza | `vm/README.md` |
 | `DANACO_VM_CLOUD_LINUX_ENDPOINT` | unix:///run/danaco-vm-broker/api.sock | punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port` | `vm/README.md` |
 | `DANACO_VM_CLOUD_LINUX_TLS_CA_FILE` | puste | plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE` | `vm/README.md` |
@@ -260,6 +260,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_LABEL_PREFIX` | pl.danaco.vm | przedrostek etykiet kontenerów | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_COMMAND_MAX_CHARS` | 64000 | najdłuższe polecenie `VmLinuxExec` w znakach | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_CONSOLE_FILE` | konsola.log | plik konsoli szeregowej maszyny w katalogu sesji | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_DESCRIBE_COMMAND` | . /etc/os-release; echo "$PRETTY_NAME"; nproc; free -g \| awk '/Mem/{print $2}' | polecenie opisu systemu po starcie (nazwa, wątki, pamięć w GB) | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_DISK_FILE` | dysk.qcow2 | plik dysku wzorca i warstwy sesji maszyny linux | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_DISK_GB` | 40 | rozmiar dysku wzorca (cienki) | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_DOWNLOAD_TIMEOUT_S` | 3600 | limit czasu pobrania pliku sum i obrazu | `vm/README.md` |
@@ -294,6 +295,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_LINUX_TEMPLATE_POLL_S` | 5 | odstęp sprawdzania końca cloud-init | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_TEMPLATE_TIMEOUT_S` | 1800 | najdłuższa budowa wzorca | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_TIMEZONE` | Europe/Warsaw | strefa czasowa maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_TRANSFER_FILE` | /tmp/.danaco-transfer-{id}.tar.gz | plik tymczasowy archiwum przesyłu w maszynie (wysyłka i pobranie przez scp) | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_USER` | danaco | konto w maszynie | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_WORK_DIR` | /home/danaco/praca | katalog pracy maszyny linux | `vm/README.md` |
 | `DANACO_VM_LOCAL_MEMORY_SHARE_PCT` | 50 | udział pamięci hosta przydzielany maszynie, w procentach | `vm/README.md` |
@@ -308,6 +310,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_RUNTIME_ORDER` | docker podman | kolejność prób przy `auto`, rodzaje rozdzielone odstępem | `vm/README.md` |
 | `DANACO_VM_LOCAL_RUNTIME_PROBE_TIMEOUT_S` | 15 | limit czasu próby `<program> info` w sekundach | `vm/README.md` |
 | `DANACO_VM_LOCAL_RUNTIME_PROBE_TTL_S` | 300 | czas ważności udanej próby `info` w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_SCP_PROGRAM` | scp | program kopii plików między hostem a maszyną linux (archiwum przesyłu z pliku do pliku) | `vm/README.md` |
 | `DANACO_VM_LOCAL_SLOTS` | 2 | najwyższa liczba działających sesji jednego środowiska na hoście | `vm/README.md` |
 | `DANACO_VM_LOCAL_SSH_ALIVE_INTERVAL_S` | 30 | `ServerAliveInterval` SSH w sekundach | `vm/README.md` |
 | `DANACO_VM_LOCAL_SSH_CONNECT_TIMEOUT_S` | 10 | `ConnectTimeout` SSH w sekundach | `vm/README.md` |

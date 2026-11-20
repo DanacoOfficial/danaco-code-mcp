@@ -87,18 +87,24 @@ test("rejestr sesji: start zapisuje formę, wywołania bez pola form trafiają d
   expect(harness.local.of("exec").map((request) => request.operation.command)).toEqual(["po"]);
 });
 
-test("start w drugiej formie zastępuje wpis rejestru, a zatrzymanie w formie spoza rejestru nie usuwa stanu maszyny", async () => {
+test("start tej samej maszyny w drugiej formie jest odrzucany bez wywołania backendu, a zatrzymanie w formie spoza rejestru nie usuwa stanu maszyny", async () => {
   harness = createVmHarness({ env: QUIET });
-  await harness.call("VmLinuxStart");
+  await harness.call("VmLinuxStart", { ttl_min: 30 });
   expect(registry()["linux/abcd1234"]?.form).toBe("local");
-  await harness.call("VmLinuxStart", { form: "cloud" });
-  expect(registry()["linux/abcd1234"]?.form).toBe("cloud");
-  await stopAll("VmLinuxStop", { form: "local" });
-  expect(harness.local.of("stop")).toHaveLength(1);
-  expect(registry()["linux/abcd1234"]?.form).toBe("cloud");
-  expect(Object.keys(loadState({ session: { area: () => join(harness.sessionDir, "native", "vm") } } as never).machines)).toEqual(["linux/abcd1234"]);
+  const refused = await harness.call("VmLinuxStart", { form: "cloud" });
+  expect(refused.text).toBe('ERR form_conflict: Maszyna linux/abcd1234 działa w formie local. Zatrzymaj ją narzędziem VmLinuxStop z form="local" albo podaj inną vm_session.');
+  expect(harness.cloud.of("start")).toHaveLength(0);
+  expect(registry()["linux/abcd1234"]?.form).toBe("local");
+  expect(loadState({ session: { area: () => join(harness.sessionDir, "native", "vm") } } as never).machines["linux/abcd1234"]?.ttlMin).toBe(30);
+  await harness.call("VmLinuxStart", { form: "cloud", vm_session: "druga" });
+  expect(registry()["linux/druga"]?.form).toBe("cloud");
+  expect(Object.keys(loadState({ session: { area: () => join(harness.sessionDir, "native", "vm") } } as never).machines).sort()).toEqual(["linux/abcd1234", "linux/druga"]);
+  await stopAll("VmLinuxStop", { form: "cloud" });
+  expect(harness.cloud.of("stop")).toHaveLength(1);
+  expect(registry()["linux/abcd1234"]?.form).toBe("local");
+  expect(Object.keys(loadState({ session: { area: () => join(harness.sessionDir, "native", "vm") } } as never).machines).sort()).toEqual(["linux/abcd1234", "linux/druga"]);
   await harness.call("VmLinuxExec", { command: "ls" });
-  expect(harness.cloud.of("exec")).toHaveLength(1);
+  expect(harness.local.of("exec")).toHaveLength(1);
 });
 
 test("forma niedostępna: powody, stan drugiej formy i kod niedostępności bez wywołania backendu", async () => {

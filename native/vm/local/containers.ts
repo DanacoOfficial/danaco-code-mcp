@@ -28,7 +28,10 @@ interface ContainerRecord {
 /** Wiersze dziennika budowy obrazu oznaczające kolejny krok (Docker klasyczny, BuildKit, Podman). */
 const BUILD_STEP = /^(Step \d+\/\d+|#\d+ \[|STEP \d+\/\d+)/;
 
-type LabelKey = "form" | "environment" | "session" | "profile" | "slot" | "started" | "account" | "kind" | "state";
+type LabelKey = "form" | "environment" | "session" | "profile" | "slot" | "started" | "account" | "kind" | "state" | "root";
+
+/** Skrót katalogu stanu w nazwach rozdziela konta i hosty na wspólnym środowisku kontenerów. */
+const STATE_HASH_CHARS = 8;
 type ContainerKind = "session" | "template";
 
 function identityOf(request: VmRequest): Identity {
@@ -55,16 +58,16 @@ function namePart(text: string, max: number): string {
   return (part === "" ? "" : part + "-") + shortHash(text, 6);
 }
 
-/** `<CONTAINER_PREFIX>-<środowisko>-<sesja>[-<profil>]`. */
-function containerName(settings: LocalSettings, identity: Identity): string {
-  const parts = [settings.CONTAINER_PREFIX, identity.environment, namePart(identity.vmSession, settings.NAME_MAX_CHARS)];
+/** `<CONTAINER_PREFIX>-<środowisko>-<skrót katalogu stanu>-<sesja>[-<profil>]`. */
+function containerName(settings: LocalSettings, identity: Identity, stateDir: string): string {
+  const parts = [settings.CONTAINER_PREFIX, identity.environment, shortHash(stateDir, STATE_HASH_CHARS), namePart(identity.vmSession, settings.NAME_MAX_CHARS)];
   if (identity.profile !== "") parts.push(namePart(identity.profile, settings.NAME_MAX_CHARS));
   return parts.join("-");
 }
 
-/** Nazwa kontenera budowy wzorca środowiska. */
-function templateName(settings: LocalSettings, environment: Pool): string {
-  return [settings.CONTAINER_PREFIX, environment, "template"].join("-");
+/** Nazwa kontenera budowy wzorca środowiska: `<CONTAINER_PREFIX>-<środowisko>-<skrót katalogu stanu>-template`. */
+function templateName(settings: LocalSettings, environment: Pool, stateDir: string): string {
+  return [settings.CONTAINER_PREFIX, environment, shortHash(stateDir, STATE_HASH_CHARS), "template"].join("-");
 }
 
 function labelKey(settings: LocalSettings, key: LabelKey): string {
@@ -97,11 +100,12 @@ function recordOf(item: unknown): ContainerRecord | null {
   return { name: value.Name.replace(/^\//, ""), labels, running: value.State?.Running === true, startedAt: Number.isFinite(started) ? started : 0 };
 }
 
-/** Kontenery formy lokalnej środowiska rozpoznane po etykietach (także zatrzymane). */
+/** Kontenery formy lokalnej środowiska tego katalogu stanu rozpoznane po etykietach (także zatrzymane); cudze konta są pomijane. */
 async function listContainers(local: LocalContext, environment: Pool): Promise<ContainerRecord[]> {
   const runtime = local.runtime;
   const settings = settingsOf(local);
-  const listed = await runChecked(runtime, settings, "wykaz kontenerów", ["ps", "-a", "-q", "--filter", "label=" + labelKey(settings, "environment") + "=" + environment]);
+  const filters = ["--filter", "label=" + labelKey(settings, "environment") + "=" + environment, "--filter", "label=" + labelKey(settings, "root") + "=" + local.stateDir];
+  const listed = await runChecked(runtime, settings, "wykaz kontenerów", ["ps", "-a", "-q", ...filters]);
   const ids = listed.stdout.split("\n").map((line) => line.trim()).filter((line) => line !== "");
   if (ids.length === 0) return [];
   // Kontener usunięty między wykazem a odczytem daje kod błędu, ale pozostałe opisy są na wyjściu.
@@ -139,18 +143,25 @@ function execInContainer(local: LocalContext, name: string, command: readonly st
   return local.runtime.run(["exec", ...(options.stdin === undefined ? [] : ["-i"]), name, ...command], options);
 }
 
+/** Zgoda bramki uprawnień na sieć: pusty napis albo powód odmowy. */
+async function networkRefusal(local: LocalContext, target: string): Promise<string> {
+  const context = local.call.context;
+  const decision = await context.permission({ tool: context.call.tool, sideEffects: "network", input: {}, target });
+  return decision.behavior === "allow" ? "" : "odrzucone przez bramkę uprawnień" + (decision.reason === undefined ? "" : ": " + decision.reason);
+}
+
 /** Obraz kontenera na hoście; brakujący pobiera po zgodzie bramki uprawnień (`sideEffects: network`). */
 async function ensureImage(local: LocalContext, image: string): Promise<void> {
   const { runtime, call } = local;
   const settings = settingsOf(local);
   if (succeeded(await runtime.run(["image", "inspect", image]))) return;
-  const decision = await call.context.permission({ tool: call.context.call.tool, sideEffects: "network", input: {}, target: image });
-  if (decision.behavior !== "allow") throw new StackError("pobranie obrazu " + image + " odrzucone przez bramkę uprawnień" + (decision.reason === undefined ? "" : ": " + decision.reason));
+  const refused = await networkRefusal(local, image);
+  if (refused !== "") throw new StackError("pobranie obrazu " + image + " " + refused);
   call.progress("Pobieranie obrazu " + image);
   await runChecked(runtime, settings, "pobranie obrazu " + image, ["pull", image], { timeoutMs: settings.PULL_TIMEOUT_S * 1000 });
 }
 
 export {
-  BUILD_STEP, identityOf, shortHash, slug, containerName, templateName, labelKey, labelMap, labelArguments, labelOf, publishArguments, listContainers, publishedPort, containerRunning, removeContainer, execInContainer, ensureImage,
+  BUILD_STEP, STATE_HASH_CHARS, identityOf, shortHash, slug, containerName, templateName, labelKey, labelMap, labelArguments, labelOf, publishArguments, listContainers, publishedPort, containerRunning, removeContainer, execInContainer, networkRefusal, ensureImage,
 };
 export type { Identity, ContainerRecord, LabelKey, ContainerKind };

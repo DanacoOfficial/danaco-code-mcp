@@ -3,14 +3,17 @@
 // Version: 1.1.0
 
 import type { Socket, SocketHandler } from "bun";
+import { closeSync, constants, createReadStream, openSync, writeSync } from "node:fs";
 import type { Clock } from "../../core/index.ts";
+import { CHUNK } from "../archive.ts";
 import type { Target } from "./endpoint.ts";
 
 /**
- * Etap błędu: `connect` (nawiązanie połączenia, wolno ponowić), `auth` (odmowa uwierzytelnienia), `timeout` i `aborted`
- * (limit czasu operacji, zatrzymanie zadania), `refused` (odmowa chmury), `protocol`, `limit`, `archive`.
+ * Etap błędu: `connect` (nawiązanie połączenia, wolno ponowić), `tls` (odrzucony certyfikat, bez ponowienia), `auth`
+ * (odmowa uwierzytelnienia), `timeout` i `aborted` (limit czasu operacji, zatrzymanie zadania), `refused` (odmowa
+ * chmury), `protocol`, `limit`, `archive`.
  */
-type Stage = "connect" | "auth" | "timeout" | "aborted" | "refused" | "protocol" | "limit" | "archive";
+type Stage = "connect" | "tls" | "auth" | "timeout" | "aborted" | "refused" | "protocol" | "limit" | "archive";
 
 class CloudError extends Error {
   readonly stage: Stage;
@@ -22,6 +25,7 @@ class CloudError extends Error {
 }
 
 const NEWLINE = 10;
+const DATA_MODE = 0o600;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -110,10 +114,12 @@ class ByteQueue {
     return out;
   }
 
-  /** Następny wiersz bez znaku końca; `null` po zamknięciu bez danych. Wiersz dłuższy niż `max` jest błędem protokołu. */
+  /**
+   * Następny wiersz bez znaku końca; `null` po zamknięciu bez danych. Wiersz dłuższy niż `max` jest błędem protokołu.
+   * Ramki odebrane przed zerwaniem połączenia są oddawane przed błędem, żeby odmowa chmury nie ginęła za błędem zapisu.
+   */
   async line(max: number): Promise<string | null> {
     for (;;) {
-      if (this.#failure !== null) throw this.#failure;
       const end = this.#newline();
       if (end >= 0) {
         if (end > max) throw new CloudError("limit", "wiersz odpowiedzi przekracza " + max + " bajtów");
@@ -121,6 +127,7 @@ class ByteQueue {
         return decoder.decode(line.subarray(0, end));
       }
       if (this.#size > max) throw new CloudError("limit", "wiersz odpowiedzi przekracza " + max + " bajtów");
+      if (this.#failure !== null) throw this.#failure;
       if (this.#ended) {
         if (this.#size === 0) return null;
         throw new CloudError("protocol", "urwany wiersz odpowiedzi");
@@ -131,8 +138,25 @@ class ByteQueue {
 
   async bytes(count: number): Promise<Uint8Array> {
     for (;;) {
-      if (this.#failure !== null) throw this.#failure;
       if (this.#size >= count) return this.#take(count);
+      if (this.#failure !== null) throw this.#failure;
+      if (this.#ended) throw new CloudError("protocol", "urwane dane odpowiedzi");
+      await this.#wait();
+    }
+  }
+
+  /** Przekazuje `count` bajtów porcjami w kolejności odbioru, bez sklejania ich w pamięci. */
+  async pipe(count: number, write: (chunk: Uint8Array) => void): Promise<void> {
+    let left = count;
+    while (left > 0) {
+      const first = this.#chunks[0];
+      if (first !== undefined) {
+        const part = this.#take(Math.min(first.byteLength, left));
+        write(part);
+        left -= part.byteLength;
+        continue;
+      }
+      if (this.#failure !== null) throw this.#failure;
       if (this.#ended) throw new CloudError("protocol", "urwane dane odpowiedzi");
       await this.#wait();
     }
@@ -196,12 +220,21 @@ class BrokerConnection {
     this.sent += bytes.byteLength;
   }
 
+  /** Wysyła plik porcjami z obsługą przeciwciśnienia gniazda; pamięć nie zależy od rozmiaru pliku. */
+  async writeFile(path: string): Promise<void> {
+    for await (const chunk of createReadStream(path, { highWaterMark: CHUNK })) await this.write(chunk as Uint8Array);
+  }
+
   line(max: number): Promise<string | null> {
     return this.#queue.line(max);
   }
 
   bytes(count: number): Promise<Uint8Array> {
     return this.#queue.bytes(count);
+  }
+
+  pipe(count: number, write: (chunk: Uint8Array) => void): Promise<void> {
+    return this.#queue.pipe(count, write);
   }
 
   close(): void {
@@ -266,7 +299,7 @@ function connect(options: ConnectOptions): Promise<BrokerConnection> {
         ? {
             handshake: (_socket: Socket<undefined>, success: boolean, failure: Error | null) => {
               if (success && failure === null) opened();
-              else finish(new CloudError("connect", "certyfikat chmury odrzucony: " + (failure?.message ?? "brak zaufania")));
+              else finish(new CloudError("tls", "certyfikat chmury odrzucony: " + (failure?.message ?? "brak zaufania")));
             },
           }
         : {}),
@@ -340,8 +373,16 @@ async function authenticate(connection: BrokerConnection, request: AuthRequest):
   throw new CloudError("auth", "nieoczekiwana odpowiedź na uwierzytelnienie");
 }
 
+/** Plik wysyłany po nagłówku jako dane żądania (pole `rozmiar`). */
+interface Upload {
+  path: string;
+  size: number;
+}
+
 interface ExchangeOptions {
-  data?: Uint8Array;
+  upload?: Upload;
+  /** Ścieżka nowego pliku na dane `n`-tej ramki `dane` odpowiedzi. */
+  spool(index: number): string;
   headerMax: number;
   frameMax: number;
   dataMax: number;
@@ -349,26 +390,40 @@ interface ExchangeOptions {
   output(text: string): void;
 }
 
+/** Odpowiedź: `data` to pliki z danymi kolejnych ramek `dane`; usuwa je łącze po zakończeniu operacji. */
 interface Reply {
   ok: boolean;
   result: unknown;
   error: string;
-  data: Uint8Array[];
+  data: string[];
 }
 
-/** Żądanie (wiersz JSON i opcjonalne dane) oraz ramki odpowiedzi do ramki `koniec`. */
+/** Dane ramki zapisywane porcjami do nowego pliku z prawami 0600. */
+async function receiveData(connection: BrokerConnection, size: number, path: string): Promise<void> {
+  const descriptor = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, DATA_MODE);
+  try {
+    await connection.pipe(size, (chunk) => {
+      let offset = 0;
+      while (offset < chunk.byteLength) offset += writeSync(descriptor, chunk, offset);
+    });
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+/** Żądanie (wiersz JSON i opcjonalne dane z pliku) oraz ramki odpowiedzi do ramki `koniec`; dane odpowiedzi trafiają do plików. */
 async function exchange(connection: BrokerConnection, header: Record<string, unknown>, options: ExchangeOptions): Promise<Reply> {
-  const line = encodeLine(options.data === undefined ? header : { ...header, rozmiar: options.data.byteLength });
-  if (line.byteLength > options.headerMax) throw new CloudError("limit", "nagłówek żądania ma " + line.byteLength + " bajtów, limit " + options.headerMax);
+  const line = encodeLine(options.upload === undefined ? header : { ...header, rozmiar: options.upload.size });
+  if (line.byteLength > options.headerMax) throw new CloudError("limit", "nagłówek żądania ma " + line.byteLength + " bajtów, limit " + options.headerMax + " (DANACO_VM_CLOUD_HEADER_MAX_BYTES)");
   await connection.write(line);
   let unsent: CloudError | null = null;
   try {
-    if (options.data !== undefined) await connection.write(options.data);
+    if (options.upload !== undefined) await connection.writeFile(options.upload.path);
   } catch (error) {
     if (!(error instanceof CloudError) || error.stage !== "protocol") throw error;
     unsent = error;
   }
-  const data: Uint8Array[] = [];
+  const data: string[] = [];
   let total = 0;
   for (;;) {
     const row = await connection.line(options.frameMax);
@@ -382,10 +437,12 @@ async function exchange(connection: BrokerConnection, header: Record<string, unk
       if (!Number.isInteger(size) || size < 0) throw new CloudError("protocol", "niepoprawny rozmiar danych odpowiedzi");
       total += size;
       if (total > options.dataMax) throw new CloudError("limit", "dane odpowiedzi przekraczają limit " + Math.floor(options.dataMax / (1024 * 1024)) + " MB");
-      data.push(await connection.bytes(size));
+      const path = options.spool(data.length);
+      data.push(path);
+      await receiveData(connection, size, path);
     }
   }
 }
 
 export { CloudError, ByteQueue, BrokerConnection, abortReason, connect, authenticate, exchange, encodeLine, parseFrame };
-export type { Stage, ConnectOptions, AuthRequest, ExchangeOptions, Reply };
+export type { Stage, ConnectOptions, AuthRequest, ExchangeOptions, Reply, Upload };

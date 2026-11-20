@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { containerRunning, ensureImage, labelArguments, labelMap, publishArguments, publishedPort, removeContainer, templateName } from "./containers.ts";
 import { purgeDirectory, readTemplateMeta, reclaimDirectory, TEMPLATE_META, waitUntil } from "./machine.ts";
 import { runChecked, StackError } from "./runtime.ts";
-import { argumentsOf, settingsOf } from "./settings.ts";
+import { argumentsOf, settingsOf, STATE_MODE } from "./settings.ts";
 import { ensureSshKey, KEY_MODE, sshAnswers } from "./ssh.ts";
 import type { LocalContext } from "./stack.ts";
 import { accountFile, encodedScript, environmentArguments, oemDir, windowsTemplateDir } from "./windows-settings.ts";
@@ -55,7 +55,7 @@ function ensureAccount(local: LocalContext, windows: WindowsSettings): string {
 
 function writeOem(local: LocalContext, windows: WindowsSettings, key: string): string {
   const directory = oemDir(local);
-  mkdirSync(directory, { recursive: true });
+  mkdirSync(directory, { recursive: true, mode: STATE_MODE });
   writeFileSync(join(directory, OEM_SCRIPT), oemScript(windows, key));
   return directory;
 }
@@ -66,14 +66,14 @@ async function claimBuild(local: LocalContext, windows: WindowsSettings, contain
     if (await containerRunning(local, container)) throw new StackError("wzorzec windows jest właśnie budowany przez inną sesję; ponów start po zakończeniu instalacji");
     await purgeDirectory(local, working, windows.IMAGE);
   }
-  mkdirSync(working, { recursive: true });
+  mkdirSync(working, { recursive: true, mode: STATE_MODE });
   return working;
 }
 
 /** Instalacja dockur do katalogu budowy; gotowość wzorca to odpowiedź SSH po skrypcie OEM, potem zamknięcie ACPI. */
 async function installTemplate(local: LocalContext, windows: WindowsSettings, working: string, container: string, key: string): Promise<void> {
   const oem = writeOem(local, windows, key);
-  const labels = labelArguments(labelMap(settingsOf(local), { form: "local", environment: "windows", kind: "template", state: working }));
+  const labels = labelArguments(labelMap(settingsOf(local), { form: "local", environment: "windows", kind: "template", state: working, root: local.stateDir }));
   const ports = publishArguments(settingsOf(local), [String(windows.SSH_PORT), String(windows.WEB_PORT)]);
   const volumes = ["-v", working + ":" + windows.STORAGE_MOUNT, "-v", oem + ":" + windows.OEM_MOUNT + ":ro"];
   await runChecked(local.runtime, settingsOf(local), "start instalacji Windows", [
@@ -101,7 +101,7 @@ async function buildTemplate(local: LocalContext, windows: WindowsSettings, key:
   const decision = await local.call.context.permission({ tool: local.call.context.call.tool, sideEffects: "network", input: {}, target: windows.IMAGE });
   if (decision.behavior !== "allow") throw new StackError("instalacja Windows z sieci odrzucona przez bramkę uprawnień" + (decision.reason === undefined ? "" : ": " + decision.reason));
   local.call.progress("Budowa wzorca Windows 11 na tym hoście (pierwszy start formy lokalnej, do " + Math.round(windows.TEMPLATE_TIMEOUT_S / 60) + " min)");
-  const container = templateName(settingsOf(local), "windows");
+  const container = templateName(settingsOf(local), "windows", local.stateDir);
   const working = await claimBuild(local, windows, container);
   try {
     await removeContainer(local, container);

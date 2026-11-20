@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { VmResult } from "../backend.ts";
-import { packDirectory, unpackArchive } from "../archive.ts";
+import { copyTree } from "../archive.ts";
 import type { OperationOf, PointerAction } from "../requests.ts";
 import { containerRunning, listContainers } from "./containers.ts";
 import { activeSession, jsonResult, poolDescription, purgeDirectory, runHelper, sessionPort, startMachine, stopMachine, waitUntil } from "./machine.ts";
@@ -181,11 +181,9 @@ async function windowsUpload(local: LocalContext, windows: WindowsSettings, oper
   const input = join(sharedOf(active.place.dir), "wejscie");
   await purgeDirectory(local, input, windows.IMAGE);
   cleanExchange(input);
-  const limits = transferLimits(settingsOf(local), "upload");
-  const packed = await packDirectory(operation.sourceDir, limits);
-  await unpackArchive(packed.bytes, input, limits, true);
+  const copied = copyTree(operation.sourceDir, input, transferLimits(settingsOf(local), "upload"), true);
   openTree(input);
-  local.call.progress("Kopiowanie " + packed.files + " plików do " + windows.WORK_DIR);
+  local.call.progress("Kopiowanie " + copied.files + " plików do " + windows.WORK_DIR);
   const mode = operation.replace ? "/MIR" : "/E";
   try {
     await script(local, target,
@@ -196,7 +194,7 @@ async function windowsUpload(local: LocalContext, windows: WindowsSettings, oper
     await purgeDirectory(local, input, windows.IMAGE);
     cleanExchange(input);
   }
-  return jsonResult({ plikow: packed.files, bajtow: packed.size, katalog_pracy: windows.WORK_DIR, zastapiono: operation.replace, pominiete: packed.skipped });
+  return jsonResult({ plikow: copied.files, bajtow: copied.size, katalog_pracy: windows.WORK_DIR, zastapiono: operation.replace, pominiete: copied.skipped });
 }
 
 function checkDownloadPaths(local: LocalContext, paths: readonly string[]): void {
@@ -229,10 +227,8 @@ async function windowsDownload(local: LocalContext, windows: WindowsSettings, op
     const outcome = await sshRun(local, target, encodedScript(content), { timeoutMs: local.call.request.timeoutS * 1000 });
     if (outcome.exitCode === 3) throw new StackError("nie znaleziono żadnej ze wskazanych ścieżek w katalogu pracy (" + windows.WORK_DIR + ")");
     if (outcome.exitCode !== 0) throw new StackError("kopiowanie wyników nie powiodło się: " + outcomeText(outcome, settingsOf(local)));
-    const limits = transferLimits(settingsOf(local), "results");
-    const packed = await packDirectory(output, limits);
-    const unpacked = await unpackArchive(packed.bytes, operation.targetDir, limits, true);
-    return jsonResult({ plikow: unpacked.files, bajtow: unpacked.size, pominiete: packed.skipped });
+    const copied = copyTree(output, operation.targetDir, transferLimits(settingsOf(local), "results"), true);
+    return jsonResult({ plikow: copied.files, bajtow: copied.size, pominiete: copied.skipped });
   } finally {
     await purgeDirectory(local, output, windows.IMAGE);
     cleanExchange(output);

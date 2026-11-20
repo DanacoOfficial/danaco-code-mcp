@@ -117,19 +117,6 @@ function writeJson(path: string, value: unknown, mode = 0o600): void {
   writeText(path, JSON.stringify(value, null, 1), mode);
 }
 
-/** Nowy plik o losowej nazwie w katalogu wymiany; flaga `wx` odrzuca dowiązanie podstawione przez kontener. */
-function writeExchange(directory: string, extension: string, data: Uint8Array): string {
-  const name = randomUUID() + extension;
-  const descriptor = openSync(join(directory, name), "wx", 0o640);
-  try {
-    let offset = 0;
-    while (offset < data.byteLength) offset += writeSync(descriptor, data, offset);
-  } finally {
-    closeSync(descriptor);
-  }
-  return name;
-}
-
 /**
  * Odczyt pliku zapisanego przez kontener: bez podążania za dowiązaniem, bez blokady na potoku, wyłącznie zwykły plik
  * i najwyżej `maxBytes` bajtów, także gdy kontener dopisuje do pliku w trakcie odczytu.
@@ -199,6 +186,6 @@ function interpreter(settings: StudioSettings): string[] {
 
 export {
   StudioError, StudioTimeout, openRun, remainingMs, processText, runtime, checked, userArguments, readJson, writeText, writeJson,
-  writeExchange, readExchange, ensureDirectory, discard, purgeTrash, mountSpec, interpreter,
+  readExchange, ensureDirectory, discard, purgeTrash, mountSpec, interpreter,
 };
 export type { StudioRun, RunOptions };

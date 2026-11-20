@@ -943,8 +943,8 @@
     },
     {
       "name": "DANACO_VM_CLOUD_HEADER_MAX_BYTES",
-      "default": "65536",
-      "description": "największy wiersz nagłówka żądania (limit usługi maszyn Danaco)",
+      "default": "1048576",
+      "description": "największy wiersz nagłówka żądania wysyłany przez Code CLI; wartość domyślna jest równa limitowi strumienia usługi maszyn Danaco (1 MiB)",
       "source": "vm/README.md"
     },
     {
@@ -1620,6 +1620,12 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_LINUX_DESCRIBE_COMMAND",
+      "default": ". /etc/os-release; echo \"$PRETTY_NAME\"; nproc; free -g | awk '/Mem/{print $2}'",
+      "description": "polecenie opisu systemu po starcie (nazwa, wątki, pamięć w GB)",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_LINUX_DISK_FILE",
       "default": "dysk.qcow2",
       "description": "plik dysku wzorca i warstwy sesji maszyny linux",
@@ -1824,6 +1830,12 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_LINUX_TRANSFER_FILE",
+      "default": "/tmp/.danaco-transfer-{id}.tar.gz",
+      "description": "plik tymczasowy archiwum przesyłu w maszynie (wysyłka i pobranie przez scp)",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_LINUX_USER",
       "default": "danaco",
       "description": "konto w maszynie",
@@ -1905,6 +1917,12 @@
       "name": "DANACO_VM_LOCAL_RUNTIME_PROBE_TTL_S",
       "default": "300",
       "description": "czas ważności udanej próby `info` w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_SCP_PROGRAM",
+      "default": "scp",
+      "description": "program kopii plików między hostem a maszyną linux (archiwum przesyłu z pliku do pliku)",
       "source": "vm/README.md"
     },
     {

@@ -107,8 +107,8 @@ Formy nakładają się bez ograniczeń: jedna sesja Code CLI prowadzi jednocześ
 | `VmLinuxStart` | wzorzec przy pierwszym starcie, warstwa sesji, kontener-maszyna, gotowość po odpowiedzi SSH w czasie `DANACO_VM_LOCAL_LINUX_START_S` |
 | `VmLinuxStop` | plan z wykazem niepobranych plików (skróty SHA-256 przez `sha256sum` w maszynie), potem `rm -f` kontenera i usunięcie katalogu sesji |
 | `VmLinuxExec` | `bash -lc` przez SSH w `/home/danaco/praca`, `setsid` i `timeout -s KILL` (limit polecenia plus `DANACO_VM_LOCAL_LINUX_KILL_MARGIN_S`) |
-| `VmLinuxUpload` | archiwum tar.gz w Base64 przez SSH, rozpakowane `base64 -d \| tar -xzf -` w katalogu pracy |
-| `VmLinuxGet` | archiwum `tar --hard-dereference -chzf - \| base64 -w 0` z maszyny przez SSH, rozpakowane w katalogu docelowym hosta |
+| `VmLinuxUpload` | archiwum tar.gz pakowane do pliku w katalogu sesji maszyny na hoście, kopiowane `scp` do pliku `DANACO_VM_LOCAL_LINUX_TRANSFER_FILE` w maszynie i rozpakowane `tar -xzf` w katalogu pracy |
+| `VmLinuxGet` | archiwum `tar --hard-dereference -chzf` do pliku `DANACO_VM_LOCAL_LINUX_TRANSFER_FILE` w maszynie; rozmiar sprawdzany z limitem przed kopią `scp` na host, rozpakowanie strumieniowe w katalogu docelowym hosta |
 
 Opis parametrów i wyników każdego narzędzia zawiera jego skill w pluginie `vm` Code CLI (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/vm/tools/<Narzędzie>/SKILL.md`). Funkcje narzędzi: `VmLinuxInfo` — opis puli z katalogu wzorców, skill maszyny, ten dokument i stan obu form; `VmLinuxStatus` — gniazda, kolejka i stan własnej sesji; `VmLinuxStart` — start sesji maszyny z wzorca; `VmLinuxStop` — zatrzymanie w dwóch krokach: plan, potem `plan_id`; `VmLinuxExec` — polecenie albo seria poleceń w maszynie; `VmLinuxUpload` — wysyłka katalogu hosta do maszyny; `VmLinuxGet` — pobranie plików z maszyny na host.
 
@@ -202,6 +202,7 @@ Katalog wzorców (`vms.json` i skille maszyn) obowiązuje obie formy: `VmLinuxIn
 | `DANACO_VM_LOCAL_ERROR_TAIL_CHARS` | liczba | `300` | liczba całkowita ≥ 0 | długość końca komunikatu procesu w opisie błędu |
 | `DANACO_VM_LOCAL_SSH_PROGRAM` | tekst | `ssh` | tekst | program SSH hosta |
 | `DANACO_VM_LOCAL_SSH_KEYGEN_PROGRAM` | tekst | `ssh-keygen` | tekst | program tworzący klucz hosta |
+| `DANACO_VM_LOCAL_SCP_PROGRAM` | tekst | `scp` | tekst | program kopii plików między hostem a maszyną linux; archiwum przesyłu idzie z pliku do pliku, bez kopii w pamięci Code CLI |
 | `DANACO_VM_LOCAL_SSH_KEY_FILE` | tekst | `ssh/id_ed25519` | ścieżka | plik klucza hosta względem katalogu stanu |
 | `DANACO_VM_LOCAL_SSH_KEY_COMMENT` | tekst | `danaco-code@{host}` | tekst | komentarz klucza; `{host}` to nazwa hosta |
 | `DANACO_VM_LOCAL_SSH_CONNECT_TIMEOUT_S` | liczba | `10` | liczba całkowita ≥ 0 | `ConnectTimeout` SSH w sekundach |
@@ -231,6 +232,8 @@ Katalog wzorców (`vms.json` i skille maszyn) obowiązuje obie formy: `VmLinuxIn
 | `DANACO_VM_LOCAL_LINUX_WORK_DIR` | tekst | `/home/danaco/praca` | ścieżka | katalog pracy maszyny linux |
 | `DANACO_VM_LOCAL_LINUX_PROGRAMS_DIR` | tekst | `/home/danaco/programy` | ścieżka | katalog programów maszyny |
 | `DANACO_VM_LOCAL_LINUX_PID_FILE` | tekst | `/tmp/.danaco-exec-{id}.pid` | ścieżka | plik numeru grupy procesów polecenia w maszynie |
+| `DANACO_VM_LOCAL_LINUX_TRANSFER_FILE` | tekst | `/tmp/.danaco-transfer-{id}.tar.gz` | ścieżka | plik tymczasowy archiwum przesyłu w maszynie (wysyłka i pobranie przez scp); usuwany po operacji |
+| `DANACO_VM_LOCAL_LINUX_DESCRIBE_COMMAND` | tekst | `. /etc/os-release; echo "$PRETTY_NAME"; nproc; free -g \| awk '/Mem/{print $2}'` | polecenie powłoki | polecenie opisu systemu po starcie: nazwa systemu, liczba wątków i pamięć w GB w kolejnych wierszach |
 | `DANACO_VM_LOCAL_LINUX_KILL_MARGIN_S` | liczba | `5` | liczba całkowita ≥ 0 | zapas `timeout -s KILL` w maszynie ponad limit polecenia |
 | `DANACO_VM_LOCAL_LINUX_START_S` | liczba | `180` | liczba całkowita ≥ 0 | najdłuższy czas do odpowiedzi SSH maszyny linux po starcie w sekundach |
 | `DANACO_VM_LOCAL_LINUX_MIN_CPUS` | liczba | `2` | liczba całkowita ≥ 0 | wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU |
@@ -281,7 +284,7 @@ Wymagania i zasoby stosu `linux`:
 | wątki procesora hosta | co najmniej 2 | `DANACO_VM_LOCAL_LINUX_MIN_CPUS` |
 | pamięć hosta | co najmniej 2048 MB | `DANACO_VM_LOCAL_LINUX_MIN_MEMORY_MB` |
 | wolne miejsce katalogu stanu | co najmniej 20 GB | `DANACO_VM_LOCAL_LINUX_MIN_DISK_GB` |
-| programy hosta | `ssh`, `ssh-keygen` | `DANACO_VM_LOCAL_SSH_PROGRAM`, `DANACO_VM_LOCAL_SSH_KEYGEN_PROGRAM` |
+| programy hosta | `ssh`, `ssh-keygen`, `scp` | `DANACO_VM_LOCAL_SSH_PROGRAM`, `DANACO_VM_LOCAL_SSH_KEYGEN_PROGRAM`, `DANACO_VM_LOCAL_SCP_PROGRAM` |
 | przydział maszyny | 75 % wątków (2–16 vCPU), 50 % pamięci (2048–16384 MB), dysk wzorca 40 GB (cienki) | `DANACO_VM_LOCAL_CPU_SHARE_PCT`, `DANACO_VM_LOCAL_MEMORY_SHARE_PCT`, `DANACO_VM_LOCAL_LINUX_MAX_CPUS`, `DANACO_VM_LOCAL_LINUX_MAX_MEMORY_MB`, `DANACO_VM_LOCAL_LINUX_DISK_GB` |
 | gniazda | 2 działające sesje środowiska na hoście (0 działa jak 1), bez kolejki | `DANACO_VM_LOCAL_SLOTS` |
 
@@ -311,7 +314,7 @@ Maszyna: QEMU/KVM w kontenerze z obrazu `DANACO_VM_LOCAL_LINUX_IMAGE` (`docker.i
 | wzorzec | przy pierwszym starcie albo po zmianie klucza SSH hosta: plik sum `SHA512SUMS` i obraz `debian-13-genericcloud-amd64.qcow2` spod `https://cloud.debian.org/images/cloud/trixie/latest/` (po zgodzie kontroli uprawnień, cel: ten adres) w `<katalog stanu>/linux/installed-software/`; obraz z niezgodnym skrótem SHA-512 jest usuwany; kopia powiększona do 40 GB, pierwszy start z cloud-init (dane NoCloud z serwera `python3 -m http.server 8123 --bind 127.0.0.1` w kontenerze budowy, wpis SMBIOS `type=1,serial=ds=nocloud;s=http://10.0.2.2:8123/`): konto z kluczem hosta, pakiety `DANACO_VM_LOCAL_LINUX_PACKAGES`, strefa `Europe/Warsaw`, język `pl_PL.UTF-8`, katalogi pracy, wyłączenie; zapis `qemu-img convert` do `<katalog stanu>/linux/template/dysk.qcow2` z opisem `WZORZEC.json`; limit budowy 1800 s; konsola maszyny bez śladu cloud-init przerywa budowę; minuty cloud-init trafiają do notatek zadania |
 | sesja | warstwa `<katalog stanu>/linux/sessions/<nazwa kontenera>/dysk.qcow2` (`qemu-img create -b /wzorzec/dysk.qcow2`), kontener z kontem procesów rdzenia, dostępem do KVM, argumentami `--cap-drop ALL --security-opt no-new-privileges --pids-limit 512` i portem 2222 przekierowanym do SSH maszyny; gotowość: odpowiedź `echo gotowe` przez SSH w czasie 180 s; odpowiedź startu: `system`, `vcpu`, `ram_gb`, `katalog_pracy`, `programy`, `przydzial` |
 | polecenie | `bash -lc` w `/home/danaco/praca` przez `setsid` i `timeout -s KILL` (limit polecenia plus 5 s); po limicie cała grupa procesów polecenia w maszynie dostaje `KILL`, wynik ma `timedOut: true` i kod 124; polecenie ma od 1 do 64000 znaków |
-| przesył | tar.gz w Base64 przez SSH; `replace=true` czyści katalog pracy przed wysyłką; ścieżki pobrania (najwyżej 50) bez `..`, bez ścieżek bezwzględnych i bez znaków powłoki; archiwum bez dowiązań, do 2048 MB i 20000 plików w każdą stronę |
+| przesył | tar.gz z pliku do pliku przez `scp` (pamięć Code CLI nie zależy od rozmiaru przesyłu); `replace=true` czyści katalog pracy przed wysyłką; ścieżki pobrania (najwyżej 50) bez `..`, bez ścieżek bezwzględnych i bez znaków powłoki; archiwum bez dowiązań, do 2048 MB i 20000 plików w każdą stronę |
 | zatrzymanie | `rm -f` kontenera i usunięcie katalogu sesji; pliki zapisane przez konto `root` usuwa jednorazowy kontener z poleceniem `find {mount} -mindepth 1 -delete` (`DANACO_VM_LOCAL_PURGE_COMMAND`) |
 
 Porty:

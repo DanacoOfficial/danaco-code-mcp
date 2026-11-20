@@ -2,6 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { defineTool } from "../../core/index.ts";
@@ -16,7 +17,7 @@ import type { VmOperation, VmRequest } from "../requests.ts";
 import { readVmSettings } from "../settings.ts";
 import { FIXTURES, temporaryDirectory } from "./helpers.ts";
 
-const SUBSTITUTES = ["docker", "podman", "ssh", "ssh-keygen", "qemu-img"] as const;
+const SUBSTITUTES = ["docker", "podman", "ssh", "scp", "ssh-keygen", "qemu-img"] as const;
 
 /** Wynik backendu z notatkami postępu i wierszami wyjścia polecenia. */
 interface Reply extends VmResult {
@@ -40,6 +41,8 @@ interface LocalHarness {
   calls(): { kind: string; args: string[] }[];
   scripts(): { port: number; user: string; script: string }[];
   mark(name: string, content?: string): void;
+  /** Nazwa kontenera formy lokalnej: `danaco-vm-<środowisko>-<skrót katalogu stanu>-<końcówka>`. */
+  name(environment: Pool, suffix: string): string;
   /** Katalog roboczy testu pod korzeniem wykonawcy, usuwany razem z nim. */
   directory(name: string): string;
   close(): Promise<void>;
@@ -62,7 +65,7 @@ function jsonLines<T>(path: string): T[] {
 
 /**
  * Wykonawca z narzędziem testowym wywołującym backend formy lokalnej z prawdziwym kontekstem (procesy przez
- * `context.spawn`) i programami zastępczymi docker, podman, ssh, ssh-keygen i qemu-img na początku `PATH`.
+ * `context.spawn`) i programami zastępczymi docker, podman, ssh, scp, ssh-keygen i qemu-img na początku `PATH`.
  */
 function localHarness(options: LocalHarnessOptions = {}): LocalHarness {
   const root = temporaryDirectory("danaco-vm-local-");
@@ -134,6 +137,7 @@ function localHarness(options: LocalHarnessOptions = {}): LocalHarness {
     calls: () => jsonLines(join(root, "calls.jsonl")),
     scripts: () => jsonLines(join(root, "ssh.jsonl")),
     mark: (name, content = "") => writeFileSync(join(root, name), content),
+    name: (environment, suffix) => "danaco-vm-" + environment + "-" + createHash("sha256").update(join(storage, environment)).digest("hex").slice(0, 8) + "-" + suffix,
     directory: (name) => {
       mkdirSync(join(root, "work", name), { recursive: true });
       return join(root, "work", name);

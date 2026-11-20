@@ -2,16 +2,15 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
 import type { BackendCall, FormCapability, VmBackend, VmResult } from "../backend.ts";
 import type { Pool } from "../names.ts";
 import { hostDetails, measureHost, requirementReasons } from "./host.ts";
 import type { HostMeasure } from "./host.ts";
-import { chooseRuntime, createRuntime } from "./runtime.ts";
+import { chooseRuntime, createRuntime, runtimeOrder } from "./runtime.ts";
 import type { RuntimeChoice } from "./runtime.ts";
-import { readLocalSettings, settingsOf, storageRoot } from "./settings.ts";
+import { privateDirectory, readLocalSettings, settingsOf, storageRoot } from "./settings.ts";
 import type { LocalSettings } from "./settings.ts";
 import type { LocalContext, LocalStack } from "./stack.ts";
 import { LOCAL_STACKS } from "./stacks.ts";
@@ -35,8 +34,9 @@ async function assess(stacks: LocalStacks, environment: Pool, context: ToolConte
   const settings = readLocalSettings(context.env);
   const stateDir = join(storageRoot(context.env, settings), environment);
   const requirements = stacks[environment].requirements(context.env);
-  const measure = measureHost(context.env, settings, stateDir, requirements.programs);
   const choice = await chooseRuntime(context, settings);
+  const kind = choice.available ? choice.kind : (runtimeOrder(settings)[0] ?? "");
+  const measure = measureHost(context.env, settings, stateDir, requirements.programs, kind !== "docker");
   const reasons = [...(choice.available ? [] : choice.reasons), ...requirementReasons(requirements, measure, stateDir)];
   const available = reasons.length === 0;
   const details = available ? hostDetails(measure.host, choice.kind + " (" + choice.program + ")", stateDir) : {};
@@ -69,7 +69,8 @@ async function runLimited(call: BackendCall, stack: LocalStack, assessment: Asse
       resolve(failed(settings.numbers.TIMEOUT_CODE, "przekroczony limit operacji " + request.timeoutS + " s", true));
     }, request.timeoutS * 1000);
   });
-  mkdirSync(assessment.stateDir, { recursive: true });
+  privateDirectory(storageRoot(context.env, assessment.settings));
+  privateDirectory(assessment.stateDir);
   const runtime = createRuntime(context, assessment.choice, assessment.settings, controller.signal);
   const local: LocalContext = { call, runtime, host: assessment.measure.host, stateDir: assessment.stateDir, signal: controller.signal, settings: assessment.settings };
   try {

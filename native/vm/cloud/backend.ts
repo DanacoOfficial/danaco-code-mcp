@@ -35,14 +35,14 @@ async function cloudCapability(environment: Pool, context: ToolContext): Promise
   return { form: "cloud", environment, available: true, reasons: [], details: { połączenie: endpoint.text, ...(endpoint.kind === "unix" ? {} : { uwierzytelnienie: "token" }) } };
 }
 
-/** Błąd wymiany: limit czasu z kodem limitu, brak połączenia i odmowa uwierzytelnienia z kodem niedostępności, reszta z kodem błędu. */
+/** Błąd wymiany: limit czasu z kodem limitu, brak połączenia, odrzucony certyfikat i odmowa uwierzytelnienia z kodem niedostępności, reszta z kodem błędu. */
 function errorOutcome(error: unknown, link: CloudLink, call: BackendCall): Outcome {
   link.output.finish();
   const stdout = link.output.text;
   const numbers = call.settings.numbers;
   if (!(error instanceof CloudError)) return { code: link.settings.common.FAILURE_CODE, stdout, stderr: "błąd formy chmury: " + errorText(error) };
   if (error.stage === "timeout") return { code: numbers.TIMEOUT_CODE, stdout, stderr: error.message, timedOut: true };
-  if (error.stage === "connect") return { code: numbers.UNAVAILABLE_CODE, stdout, stderr: "chmura " + link.settings.environment + " nieosiągalna (" + link.target.endpoint.text + "): " + error.message };
+  if (error.stage === "connect" || error.stage === "tls") return { code: numbers.UNAVAILABLE_CODE, stdout, stderr: "chmura " + link.settings.environment + " nieosiągalna (" + link.target.endpoint.text + "): " + error.message };
   if (error.stage === "auth") return { code: numbers.UNAVAILABLE_CODE, stdout, stderr: error.message };
   return { code: link.settings.common.FAILURE_CODE, stdout, stderr: error.message };
 }
@@ -74,6 +74,7 @@ async function runLinked(call: BackendCall, settings: CloudSettings, target: Tar
   } finally {
     cancelTimer();
     call.context.signal.removeEventListener("abort", onStop);
+    link.cleanup();
   }
   const dropped = link.output.dropped > 0 ? "pominięto " + link.output.dropped + " początkowych znaków wyjścia" : "";
   const result: VmResult = { code: outcome.code, stdout: link.mask(outcome.stdout), stderr: link.mask(joined(outcome.stderr, dropped)), timedOut: outcome.timedOut ?? false, durationMs: clock.monotonicNow() - started };

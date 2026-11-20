@@ -6,6 +6,7 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, copyFileSync, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
+import type { HarnessOptions } from "../../core/testing.ts";
 import type { BackendCall, VmBackend } from "../backend.ts";
 import { ANDROID_STACK } from "../local/android.ts";
 import { slotContainerName } from "../local/android-device.ts";
@@ -61,8 +62,9 @@ function androidBackend(stateDir: string): VmBackend {
   };
 }
 
-function androidHarness(fake: Fake, env: Record<string, string> = {}): VmHarness {
+function androidHarness(fake: Fake, env: Record<string, string> = {}, overrides: HarnessOptions["overrides"] = {}): VmHarness {
   harness = createVmHarness({
+    overrides,
     env: {
       PATH: fake.bin + ":" + (process.env["PATH"] ?? ""),
       DANACO_TEST_DOCKER_STATE: fake.state,
@@ -246,6 +248,25 @@ test("pula zajęta po czasie kolejki, SDK hosta tylko do odczytu i port adb na p
   expect(busy.isError).toBe(true);
   expect(busy.text).toContain("pula android formy lokalnej jest zajęta (gniazda: 1)");
   expect(readdirSync(join(fake.stateDir, "queue"))).toEqual([]);
+});
+
+test("budowa obrazu android z sieci wymaga zgody bramki uprawnień; odmowa kończy start bez budowy i zostawia wolne gniazdo", async () => {
+  const fake = fakeDocker();
+  const asked: string[] = [];
+  const vm = androidHarness(fake, {}, {
+    permission: async (request) => {
+      if (request.sideEffects !== "network") return { behavior: "allow" };
+      asked.push(String(request.target ?? ""));
+      return { behavior: "deny", reason: "bez sieci" };
+    },
+  });
+  await vm.call("VmAndroidInfo");
+  const refused = await vm.call("VmAndroidStart", { form: "local" });
+  expect(refused.text).toContain("budowa obrazu " + IMAGE + " z sieci odrzucone przez bramkę uprawnień: bez sieci");
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toContain("https://dl.google.com/android/repository/");
+  expect(dockerCalls(fake).some((args) => args[0] === "build")).toBe(false);
+  expect(readdirSync(join(fake.stateDir, "slots"))).toEqual([]);
 });
 
 test("nieudany start: odrzucona budowa obrazu i emulator kończący pracę zostawiają wolne gniazdo", async () => {

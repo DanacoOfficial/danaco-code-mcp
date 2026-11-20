@@ -49,10 +49,15 @@ function diskSpace(path: string): { freeGb: number; totalGb: number } {
   }
 }
 
-/** Problem dostępu do urządzenia KVM do odczytu i zapisu; pusty, gdy dostęp jest. */
-function kvmProblem(device: string): string {
+/**
+ * Problem urządzenia KVM; pusty, gdy go nie ma. Docker z demonem administratora otwiera urządzenie sam (`--device`,
+ * `--group-add`), więc wtedy wystarcza istnienie urządzenia; Podman bez uprawnień administratora wymaga odczytu
+ * i zapisu przez konto Code CLI.
+ */
+function kvmProblem(device: string, accountAccess = true): string {
   try {
-    accessSync(device, constants.R_OK | constants.W_OK);
+    if (accountAccess) accessSync(device, constants.R_OK | constants.W_OK);
+    else accessSync(device, constants.F_OK);
     return "";
   } catch (error) {
     const code = error instanceof Error && "code" in error ? String(error.code) : "";
@@ -61,8 +66,8 @@ function kvmProblem(device: string): string {
 }
 
 /** Zasoby hosta Code CLI: wątki, pamięć, wolne miejsce katalogu stanu, KVM i programy z `PATH` wywołania. */
-function measureHost(env: EnvSource, settings: LocalSettings, stateDir: string, programs: readonly string[]): HostMeasure {
-  const problem = kvmProblem(settings.KVM_DEVICE);
+function measureHost(env: EnvSource, settings: LocalSettings, stateDir: string, programs: readonly string[], kvmAccount = true): HostMeasure {
+  const problem = kvmProblem(settings.KVM_DEVICE, kvmAccount);
   const found: Record<string, string> = {};
   const missing: string[] = [];
   for (const name of programs) {

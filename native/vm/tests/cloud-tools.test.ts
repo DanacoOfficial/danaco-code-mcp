@@ -6,10 +6,9 @@ import { afterEach, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { packDirectory } from "../archive.ts";
 import { createCloudBackend } from "../cloud/backend.ts";
 import { cloudDirectory, CloudServer, removeCloudDirectories } from "./cloud-server.ts";
-import { createVmHarness, samplePng, StubBackend, writeTree } from "./helpers.ts";
+import { createVmHarness, packBytes, samplePng, StubBackend, writeTree } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 let harness: VmHarness | undefined;
@@ -54,8 +53,8 @@ test("cykl pracy linux w formie cloud przez narzędzia: start, polecenie, stan, 
   linux.on("przeslij", { wynik: { plikow: 1 } });
   const results = cloudDirectory();
   writeTree(results, { "wynik.txt": "gotowe" });
-  const archive = await packDirectory(results, { maxBytes: 1000, maxFiles: 10 });
-  linux.on("pobierz", { data: [archive.bytes], wynik: { plikow: 1, bajtow: 6 } });
+  const archive = await packBytes(results, { maxBytes: 1000, maxFiles: 10 });
+  linux.on("pobierz", { data: [archive.data], wynik: { plikow: 1, bajtow: 6 } });
   linux.on("koniec", { wynik: { zakonczono: true, gniazdo: 1 } });
   await call("VmLinuxInfo");
   const started = await call("VmLinuxStart", { form: "cloud" });

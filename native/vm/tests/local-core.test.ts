@@ -3,10 +3,11 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { chmodSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
-import { containerName, execInContainer, labelArguments, labelMap, publishArguments } from "../local/containers.ts";
+import { containerName, execInContainer, labelArguments, labelMap, publishArguments, templateName } from "../local/containers.ts";
 import { jsonResult, waitUntil } from "../local/machine.ts";
 import { allocate, requirementReasons } from "../local/host.ts";
 import type { HostMeasure } from "../local/host.ts";
@@ -58,11 +59,15 @@ test("kolejność środowisk kontenerów: auto według RUNTIME_ORDER, wskazany r
 });
 
 test("nazwy kontenerów, etykiety pl.danaco.vm.* i porty efemeryczne wyłącznie na adresie pętli zwrotnej", () => {
-  expect(containerName(settings, { environment: "linux", vmSession: "abcd1234", profile: "" })).toBe("danaco-vm-linux-abcd1234");
-  expect(containerName(settings, { environment: "design-studio", vmSession: "s1", profile: "3d" })).toBe("danaco-vm-design-studio-s1-3d");
-  expect(containerName(settings, { environment: "linux", vmSession: "Budowa_1", profile: "" })).toMatch(/^danaco-vm-linux-budowa-1-[0-9a-f]{6}$/);
-  expect(containerName(settings, { environment: "linux", vmSession: "Budowa_1", profile: "" })).not.toBe(containerName(settings, { environment: "linux", vmSession: "budowa-1", profile: "" }));
-  expect(containerName(settings, { environment: "linux", vmSession: "ąę", profile: "" })).toMatch(/^danaco-vm-linux-[0-9a-f]{6}$/);
+  const state = "/home/ala/.local/share/danaco-code/vm/linux";
+  const hash = createHash("sha256").update(state).digest("hex").slice(0, 8);
+  expect(containerName(settings, { environment: "linux", vmSession: "abcd1234", profile: "" }, state)).toBe("danaco-vm-linux-" + hash + "-abcd1234");
+  expect(containerName(settings, { environment: "design-studio", vmSession: "s1", profile: "3d" }, state)).toBe("danaco-vm-design-studio-" + hash + "-s1-3d");
+  expect(containerName(settings, { environment: "linux", vmSession: "Budowa_1", profile: "" }, state)).toMatch(new RegExp("^danaco-vm-linux-" + hash + "-budowa-1-[0-9a-f]{6}$"));
+  expect(containerName(settings, { environment: "linux", vmSession: "Budowa_1", profile: "" }, state)).not.toBe(containerName(settings, { environment: "linux", vmSession: "budowa-1", profile: "" }, state));
+  expect(containerName(settings, { environment: "linux", vmSession: "ąę", profile: "" }, state)).toMatch(new RegExp("^danaco-vm-linux-" + hash + "-[0-9a-f]{6}$"));
+  expect(containerName(settings, { environment: "linux", vmSession: "build", profile: "" }, "/home/ola/.local/share/danaco-code/vm/linux")).not.toBe(containerName(settings, { environment: "linux", vmSession: "build", profile: "" }, state));
+  expect(templateName(settings, "windows", state)).toBe("danaco-vm-windows-" + hash + "-template");
   expect(labelArguments(labelMap(settings, { form: "local", session: "s1" }))).toEqual(["--label", "pl.danaco.vm.form=local", "--label", "pl.danaco.vm.session=s1"]);
   expect(publishArguments(settings, ["22", "3389/udp"])).toEqual(["-p", "127.0.0.1::22", "-p", "127.0.0.1::3389/udp"]);
 });
@@ -109,7 +114,7 @@ test("zdolność: host bez wirtualizacji podaje wszystkie powody, a wykonanie zw
     "za mało wątków procesora: host " + availableParallelism() + ", wymagane 100000",
     expect.stringMatching(/^za mało pamięci: host \d+ MB, wymagane 999999999 MB$/),
     expect.stringMatching(new RegExp("^za mało wolnego miejsca w " + join(local.storage, "linux") + ": [0-9.]+ GB, wymagane 999999999 GB$")),
-    "brak programów hosta na PATH: ssh, ssh-keygen",
+    "brak programów hosta na PATH: ssh, ssh-keygen, scp",
   ]);
   const result = await local.run("linux", { op: "status" });
   expect(result.code).toBe(69);
@@ -121,12 +126,16 @@ test("zdolność: niedziałające środowisko kontenerów, KVM bez prawa zapisu 
   local.mark("info-fail");
   chmodSync(local.kvm, 0o400);
   const broken = await local.capability("windows");
-  expect(broken.reasons).toEqual([
-    "środowisko kontenerów docker (" + join(local.root, "bin", "docker") + " info): Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
-    "wirtualizacja KVM niedostępna: brak dostępu do " + local.kvm + " (odczyt i zapis, EACCES)",
-  ]);
+  expect(broken.reasons).toEqual(["środowisko kontenerów docker (" + join(local.root, "bin", "docker") + " info): Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"]);
   await local.close();
-  local = current = localHarness({ programs: ["podman", "ssh", "ssh-keygen"] });
+  local = current = localHarness({ programs: ["docker", "ssh", "scp", "ssh-keygen"] });
+  chmodSync(local.kvm, 0o400);
+  expect((await local.capability("linux")).reasons).toEqual([]);
+  await local.close();
+  local = current = localHarness({ programs: ["podman", "ssh", "scp", "ssh-keygen"] });
+  chmodSync(local.kvm, 0o400);
+  expect((await local.capability("linux")).reasons).toEqual(["wirtualizacja KVM niedostępna: brak dostępu do " + local.kvm + " (odczyt i zapis, EACCES)"]);
+  chmodSync(local.kvm, 0o660);
   expect((await local.capability("linux")).details["runtime"]).toBe("podman (" + join(local.root, "bin", "podman") + ")");
 });
 
@@ -174,7 +183,7 @@ test("pula bez sesji: stan z etykiet kontenerów, wolne miejsce katalogu stanu i
   const status = JSON.parse((await local.run("windows", { op: "status" })).stdout) as Record<string, unknown>;
   expect(status).toMatchObject({ strefa: "windows", forma: "local", gniazda: 1, sesje: [], sesja: null, kolejka: [], maszyny: {}, wzorzec: { jest: false } });
   expect(typeof status["wolne_gb"]).toBe("number");
-  expect(local.calls().find((call) => call.args[0] === "ps")?.args).toEqual(["ps", "-a", "-q", "--filter", "label=pl.danaco.vm.environment=windows"]);
+  expect(local.calls().find((call) => call.args[0] === "ps")?.args).toEqual(["ps", "-a", "-q", "--filter", "label=pl.danaco.vm.environment=windows", "--filter", "label=pl.danaco.vm.root=" + join(local.storage, "windows")]);
 });
 
 test("forma auto: host bez wirtualizacji wybiera chmurę, Info podaje powody formy lokalnej, a form=local odmawia z podpowiedzią", async () => {

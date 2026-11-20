@@ -28,11 +28,6 @@ interface SshOptions {
   signal?: AbortSignal;
 }
 
-interface ReceivedArchive {
-  outcome: SpawnOutcome;
-  data: Uint8Array;
-}
-
 /** Klucz ed25519 hosta Code CLI, którym host loguje się do maszyn formy lokalnej. */
 function keyFile(local: LocalContext): string {
   return join(storageRoot(local.call.context.env, settingsOf(local)), settingsOf(local).SSH_KEY_FILE);
@@ -67,14 +62,22 @@ async function ensureSshKey(local: LocalContext): Promise<string> {
   return readFileSync(file + ".pub", "utf8").trim();
 }
 
-function sshArguments(local: LocalContext, target: SshTarget, remote: string): string[] {
+/** Opcje wspólne ssh i scp: klucz hosta, tryb wsadowy, znane klucze sesji i limity połączenia. */
+function connectionOptions(local: LocalContext, target: SshTarget): string[] {
   const settings = settingsOf(local);
   return [
-    programPath(local, settings.SSH_PROGRAM), "-T", "-i", keyFile(local), "-p", String(target.port),
-    "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=" + target.knownHosts,
+    "-i", keyFile(local), "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=" + target.knownHosts,
     "-o", "ConnectTimeout=" + settings.SSH_CONNECT_TIMEOUT_S, "-o", "ServerAliveInterval=" + settings.SSH_ALIVE_INTERVAL_S, "-o", "LogLevel=ERROR",
-    target.user + "@" + target.host, remote,
   ];
+}
+
+function sshArguments(local: LocalContext, target: SshTarget, remote: string): string[] {
+  return [programPath(local, settingsOf(local).SSH_PROGRAM), "-T", "-p", String(target.port), ...connectionOptions(local, target), target.user + "@" + target.host, remote];
+}
+
+/** Plik maszyny w zapisie scp; adres IPv6 trafia w nawiasy kwadratowe. */
+function remoteFile(target: SshTarget, path: string): string {
+  return target.user + "@" + (target.host.includes(":") ? "[" + target.host + "]" : target.host) + ":" + path;
 }
 
 /** Polecenie w maszynie z limitem czasu; wyjście trafia też wierszami do `onLine`. */
@@ -96,19 +99,18 @@ async function sshAnswers(local: LocalContext, target: SshTarget, remote: string
 }
 
 /**
- * Wysyła archiwum tar.gz na wejście polecenia w maszynie. Wejście procesu potomnego jest tekstem, więc archiwum
- * idzie w Base64, a `remote` zaczyna się od dekodera maszyny.
+ * Kopia pliku między hostem a maszyną programem `SCP_PROGRAM` z tymi samymi opcjami połączenia co SSH. Bajty pliku
+ * idą bezpośrednio między procesem scp a plikiem, więc pamięć Code CLI nie zależy od rozmiaru przesyłu.
  */
-function sendArchive(local: LocalContext, target: SshTarget, archive: Uint8Array, remote: string, timeoutMs: number): Promise<SpawnOutcome> {
-  return sshRun(local, target, remote, { timeoutMs, stdin: Buffer.from(archive).toString("base64") });
+async function copyFile(local: LocalContext, target: SshTarget, direction: "to" | "from", hostPath: string, machinePath: string, timeoutMs: number): Promise<void> {
+  const [from, to] = direction === "to" ? [hostPath, remoteFile(target, machinePath)] : [remoteFile(target, machinePath), hostPath];
+  const outcome = await local.call.context.spawn({
+    argv: [programPath(local, settingsOf(local).SCP_PROGRAM), "-q", "-P", String(target.port), ...connectionOptions(local, target), from, to],
+    timeoutMs,
+    signal: signalOf(local),
+  });
+  if (outcome.exitCode !== 0 || outcome.timedOut) throw new StackError("kopia pliku " + (direction === "to" ? "do maszyny" : "z maszyny") + ": " + outcomeText(outcome, settingsOf(local)));
 }
 
-/** Odbiera archiwum wypisane przez polecenie w Base64; pełne wyjście czyta z pliku procesu w katalogu sesji. */
-async function receiveArchive(local: LocalContext, target: SshTarget, remote: string, timeoutMs: number): Promise<ReceivedArchive> {
-  const outcome = await sshRun(local, target, remote, { timeoutMs });
-  const text = outcome.stdoutPath !== "" && existsSync(outcome.stdoutPath) ? readFileSync(outcome.stdoutPath, "utf8") : outcome.stdout;
-  return { outcome, data: new Uint8Array(Buffer.from(text.trim(), "base64")) };
-}
-
-export { KEY_MODE, keyFile, unixQuote, powershellQuote, programPath, ensureSshKey, sshArguments, sshRun, sshAnswers, sendArchive, receiveArchive };
-export type { SshTarget, SshOptions, ReceivedArchive };
+export { KEY_MODE, keyFile, unixQuote, powershellQuote, programPath, ensureSshKey, sshArguments, sshRun, sshAnswers, copyFile };
+export type { SshTarget, SshOptions };

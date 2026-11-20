@@ -5,8 +5,8 @@
 import { afterEach, expect, test } from "bun:test";
 import { linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ArchiveError, packDirectory, relativeParts, unpackArchive } from "../archive.ts";
-import { temporaryDirectory, writeTree } from "./helpers.ts";
+import { ArchiveError, archiveNames, copyLimited, copyTree, packToFile, relativeParts, unpackArchive, unpackFile } from "../archive.ts";
+import { packBytes, temporaryDirectory, writeTree } from "./helpers.ts";
 
 const LIMITS = { maxBytes: 1024 * 1024, maxFiles: 100 };
 const created: string[] = [];
@@ -53,24 +53,24 @@ test("pakowanie i rozpakowanie: zwykłe pliki w obie strony, dowiązania pomini�
   writeTree(source, { "a.txt": "alfa", "src/b/c.bin": new Uint8Array([0, 1, 2, 255]), "pusty.txt": "" });
   symlinkSync(join(source, "a.txt"), join(source, "dowiazanie.txt"));
   symlinkSync(join(source, "src"), join(source, "katalog-dowiazany"));
-  const packed = await packDirectory(source, LIMITS);
+  const packed = await packBytes(source, LIMITS);
   expect(packed).toMatchObject({ files: 3, size: 8, skipped: ["dowiazanie.txt", "katalog-dowiazany"] });
-  expect([...packed.bytes.subarray(0, 2)]).toEqual([0x1f, 0x8b]);
+  expect([...packed.data.subarray(0, 2)]).toEqual([0x1f, 0x8b]);
   const target = directory("danaco-vm-unpack-");
-  expect(await unpackArchive(packed.bytes, target, LIMITS, false)).toEqual({ files: 3, size: 8 });
+  expect(await unpackArchive(packed.data, target, LIMITS, false)).toEqual({ files: 3, size: 8 });
   expect(readFileSync(join(target, "a.txt"), "utf8")).toBe("alfa");
   expect([...readFileSync(join(target, "src/b/c.bin"))]).toEqual([0, 1, 2, 255]);
-  const plain = await packDirectory(source, LIMITS, false);
-  expect([...plain.bytes.subarray(0, 2)]).not.toEqual([0x1f, 0x8b]);
+  const plain = await packBytes(source, LIMITS, false);
+  expect([...plain.data.subarray(0, 2)]).not.toEqual([0x1f, 0x8b]);
   const second = directory("danaco-vm-unpack-");
-  expect((await unpackArchive(plain.bytes, second, LIMITS, false)).files).toBe(3);
+  expect((await unpackArchive(plain.data, second, LIMITS, false)).files).toBe(3);
 });
 
 test("pakowanie: limity bajtów i liczby plików", async () => {
   const source = directory("danaco-vm-pack-");
   writeTree(source, { "a.txt": "1234", "b.txt": "5678" });
-  await expect(packDirectory(source, { maxBytes: 7, maxFiles: 10 })).rejects.toThrow("pliki przekraczają limit 0 MB");
-  await expect(packDirectory(source, { maxBytes: 100, maxFiles: 1 })).rejects.toThrow("za dużo plików (ponad 1)");
+  await expect(packBytes(source, { maxBytes: 7, maxFiles: 10 })).rejects.toThrow("pliki przekraczają limit 0 MB");
+  await expect(packBytes(source, { maxBytes: 100, maxFiles: 1 })).rejects.toThrow("za dużo plików (ponad 1)");
 });
 
 test("rozpakowanie odrzuca całe archiwum z dowiązaniem, plikiem specjalnym albo ścieżką poza katalog", async () => {
@@ -149,9 +149,9 @@ test("limity równe rozmiarowi i liczbie plików przepuszczają archiwum w obie 
   const source = directory("danaco-vm-pack-");
   writeTree(source, { "a.txt": "1234", "b.txt": "56" });
   const exact = { maxBytes: 6, maxFiles: 2 };
-  const packed = await packDirectory(source, exact);
+  const packed = await packBytes(source, exact);
   expect(packed).toMatchObject({ files: 2, size: 6, skipped: [] });
-  expect(await unpackArchive(packed.bytes, directory("danaco-vm-unpack-"), exact, false)).toEqual({ files: 2, size: 6 });
+  expect(await unpackArchive(packed.data, directory("danaco-vm-unpack-"), exact, false)).toEqual({ files: 2, size: 6 });
 });
 
 test("pakowanie pomija gniazdo uniksowe jako plik specjalny", async () => {
@@ -159,8 +159,73 @@ test("pakowanie pomija gniazdo uniksowe jako plik specjalny", async () => {
   writeTree(source, { "a.txt": "alfa" });
   const server = Bun.listen({ unix: join(source, "gniazdo.sock"), socket: { data: () => undefined } });
   try {
-    expect(await packDirectory(source, LIMITS)).toMatchObject({ files: 1, size: 4, skipped: ["gniazdo.sock"] });
+    expect(await packBytes(source, LIMITS)).toMatchObject({ files: 1, size: 4, skipped: ["gniazdo.sock"] });
   } finally {
     server.stop(true);
   }
+});
+
+test("archiwum w pliku: długa nazwa przez rekord PAX, wykaz nazw i rozpakowanie strumieniowe z pliku", async () => {
+  const long = "katalog-" + "d".repeat(90) + "/" + "plik-" + "n".repeat(90) + ".txt";
+  const source = directory("danaco-vm-pack-");
+  writeTree(source, { [long]: "długi", "krotki.txt": "k" });
+  const file = join(directory("danaco-vm-file-"), "a.tar.gz");
+  const packed = await packToFile(source, file, LIMITS);
+  expect(packed).toMatchObject({ path: file, files: 2, size: 7, skipped: [] });
+  expect(packed.bytes).toBe(readFileSync(file).byteLength);
+  expect(lstatSync(file).mode & 0o777).toBe(0o600);
+  await expect(packToFile(source, file, LIMITS)).rejects.toThrow();
+  expect(await archiveNames(file, LIMITS)).toEqual([long, "krotki.txt"]);
+  const target = directory("danaco-vm-unpack-");
+  expect(await unpackFile(file, target, LIMITS, false)).toEqual({ files: 2, size: 7 });
+  expect(readFileSync(join(target, long), "utf8")).toBe("długi");
+});
+
+test("bomba gzip: limit sumy rozmiarów z nagłówków zatrzymuje rozpakowanie przed zapisem pliku", async () => {
+  const source = directory("danaco-vm-pack-");
+  writeTree(source, { "zera.bin": new Uint8Array(8 * 1024 * 1024), "b.txt": "b" });
+  const file = join(directory("danaco-vm-file-"), "bomba.tar.gz");
+  const packed = await packToFile(source, file, { maxBytes: 64 * 1024 * 1024, maxFiles: 10 });
+  expect(packed.bytes).toBeLessThan(64 * 1024);
+  const target = directory("danaco-vm-unpack-");
+  await expect(unpackFile(file, target, { maxBytes: 1024 * 1024, maxFiles: 10 }, false)).rejects.toThrow("archiwum przekracza limit 1 MB");
+  expect(readdirSync(target)).toEqual([]);
+});
+
+test("archiwum urwane i z błędną sumą kontrolną nagłówka jest odrzucane bez zapisu", async () => {
+  const whole = tarOf(tarEntry("a.txt", "0", "alfa".repeat(300)));
+  const target = directory("danaco-vm-unpack-");
+  await expect(unpackArchive(whole.subarray(0, 700), target, LIMITS, false)).rejects.toThrow("urwane dane archiwum");
+  const damaged = new Uint8Array(whole);
+  damaged[0] = "b".charCodeAt(0);
+  await expect(unpackArchive(damaged, target, LIMITS, false)).rejects.toThrow("uszkodzony nagłówek archiwum");
+  expect(readdirSync(target)).toEqual([]);
+});
+
+test("kopia drzewa: zwykłe pliki z limitami i zastępowaniem, dowiązania pominięte, nazwa niedozwolona przed zapisem", () => {
+  const source = directory("danaco-vm-copy-");
+  writeTree(source, { "a.txt": "alfa", "d/b.txt": "beta" });
+  symlinkSync(join(source, "a.txt"), join(source, "link.txt"));
+  const target = directory("danaco-vm-copy-target-");
+  writeFileSync(join(target, "a.txt"), "stara");
+  expect(() => copyTree(source, target, LIMITS, false)).toThrow();
+  expect(copyTree(source, target, LIMITS, true)).toEqual({ files: 2, size: 8, skipped: ["link.txt"] });
+  expect(readFileSync(join(target, "a.txt"), "utf8")).toBe("alfa");
+  expect(() => copyTree(source, directory("danaco-vm-copy-target-"), { maxBytes: 7, maxFiles: 10 }, false)).toThrow("pliki przekraczają limit 0 MB");
+  writeTree(source, { "zly?.txt": "x" });
+  const clean = directory("danaco-vm-copy-target-");
+  expect(() => copyTree(source, clean, LIMITS, false)).toThrow(ArchiveError);
+  expect(readdirSync(clean)).toEqual([]);
+});
+
+test("kopia pliku maszyny: limit bajtów, odmowa dowiązania i prawa 0600", () => {
+  const source = directory("danaco-vm-limited-");
+  writeTree(source, { "wynik.bin": new Uint8Array(2048) });
+  symlinkSync(join(source, "wynik.bin"), join(source, "link.bin"));
+  const target = directory("danaco-vm-limited-target-");
+  expect(copyLimited(join(source, "wynik.bin"), join(target, "kopia.bin"), 2048)).toBe(2048);
+  expect(lstatSync(join(target, "kopia.bin")).mode & 0o777).toBe(0o600);
+  expect(() => copyLimited(join(source, "wynik.bin"), join(target, "duza.bin"), 1024)).toThrow("plik przekracza limit");
+  expect(() => copyLimited(join(source, "link.bin"), join(target, "link.bin"), 4096)).toThrow();
+  expect(readdirSync(target)).toEqual(["kopia.bin"]);
 });

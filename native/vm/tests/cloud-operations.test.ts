@@ -5,14 +5,13 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { packDirectory } from "../archive.ts";
 import { createCloudBackend } from "../cloud/backend.ts";
 import { environmentPrefix } from "../cloud/settings.ts";
 import { POOLS } from "../names.ts";
 import type { Pool } from "../names.ts";
 import type { VmRequest } from "../requests.ts";
 import { backendCall, cloudContext, cloudDirectory, CloudServer, removeCloudDirectories, vmRequest } from "./cloud-server.ts";
-import { samplePng, writeTree } from "./helpers.ts";
+import { packBytes, samplePng, writeTree } from "./helpers.ts";
 
 const servers: CloudServer[] = [];
 
@@ -114,8 +113,8 @@ test("wysyłka pakuje katalog do tar.gz z polem rozmiar, pobranie rozpakowuje ar
   expect([...files.keys()].sort()).toEqual(["a.txt", "dir/b.txt"]);
   const results = cloudDirectory();
   writeTree(results, { "wynik.txt": "gotowe", "logi/run.log": "ok" });
-  const archive = await packDirectory(results, { maxBytes: 1_000_000, maxFiles: 10 });
-  clouds.windows.on("pobierz", { data: [archive.bytes], wynik: { plikow: 2, bajtow: 8, pominiete: [] } });
+  const archive = await packBytes(results, { maxBytes: 1_000_000, maxFiles: 10 });
+  clouds.windows.on("pobierz", { data: [archive.data], wynik: { plikow: 2, bajtow: 8, pominiete: [] } });
   const target = join(cloudDirectory(), "cel");
   const fetched = await run(env, vmRequest("windows", { op: "download", paths: ["wynik.txt", "logi"], targetDir: target }));
   expect(fetched.code).toBe(0);
@@ -261,8 +260,8 @@ test("render: zlecenie z ustawieniami, wykaz i anulowanie we wszystkich strefach
   expect(JSON.parse((await run(env, vmRequest("design-studio", { op: "render", render: { mode: "cancel", id: "0123456789ab" } }))).stdout)).toEqual({ anulowano: true });
   const results = cloudDirectory();
   writeTree(results, { "film.mp4": "mp4" });
-  const archive = await packDirectory(results, { maxBytes: 1000, maxFiles: 5 }, false);
-  studio.on("render-pobierz", (header) => (header["strefa"] === "design-studio-3d" ? { data: [archive.bytes], wynik: { plikow: 1 } } : { blad: "nie ma renderu 0123456789ab w tej strefie" }));
+  const archive = await packBytes(results, { maxBytes: 1000, maxFiles: 5 }, false);
+  studio.on("render-pobierz", (header) => (header["strefa"] === "design-studio-3d" ? { data: [archive.data], wynik: { plikow: 1 } } : { blad: "nie ma renderu 0123456789ab w tej strefie" }));
   const target = cloudDirectory();
   const fetched = JSON.parse((await run(env, vmRequest("design-studio", { op: "render", render: { mode: "fetch", id: "0123456789ab", targetDir: target } }))).stdout);
   expect(fetched).toEqual({ render: "0123456789ab", strefa: "design-studio-3d", katalog: join(target, "render-0123456789ab"), plikow: 1, bajtow: 3 });
@@ -314,11 +313,11 @@ test("polecenie, wysyłka, pobranie, ekran i sterowanie mają nagłówek klienta
   writeTree(source, { "x.txt": "x" });
   const results = cloudDirectory();
   writeTree(results, { "y.txt": "y" });
-  const archive = await packDirectory(results, { maxBytes: 100, maxFiles: 5 });
+  const archive = await packBytes(results, { maxBytes: 100, maxFiles: 5 });
   const png = samplePng(2, 2);
   for (const pool of POOLS) {
     const server = clouds[pool];
-    server.on("pobierz", { data: [archive.bytes], wynik: { plikow: 1 } }).on("ekran", { data: [png], wynik: { bajtow: png.byteLength } });
+    server.on("pobierz", { data: [archive.data], wynik: { plikow: 1 } }).on("ekran", { data: [png], wynik: { bajtow: png.byteLength } });
     const studio = pool === "design-studio";
     const extra = studio ? { profile: "graphics" } : {};
     const base = { strefa: studio ? "design-studio-graphics" : pool, zadanie: SESSION };

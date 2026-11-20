@@ -2,9 +2,9 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { ArchiveError, unpackArchive } from "../archive.ts";
+import { ArchiveError, unpackFile } from "../archive.ts";
 import type { ArchiveLimits, UnpackResult } from "../archive.ts";
 import type { VmRequest } from "../requests.ts";
 import { CloudError } from "./connection.ts";
@@ -35,21 +35,21 @@ function poolHeader(pool: string, request: VmRequest, op: string, fields: Fields
   return { strefa: pool, ...(request.vmSession === "" ? {} : { zadanie: request.vmSession }), op, ...fields };
 }
 
-function writeFile(path: string, data: Uint8Array): void {
+function placeFile(path: string, data: string): void {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, data);
+  copyFileSync(data, path);
 }
 
-/** Rozpakowuje archiwum odpowiedzi z zastąpieniem zwykłych plików; archiwum odrzucone jest błędem bez zapisu. */
-async function unpackInto(data: Uint8Array | undefined, directory: string, limits: ArchiveLimits, what: string): Promise<UnpackResult> {
+/** Rozpakowuje archiwum odpowiedzi z pliku z zastąpieniem zwykłych plików; odrzucone jest błędem bez zapisu. */
+async function unpackInto(data: string | undefined, directory: string, limits: ArchiveLimits, what: string): Promise<UnpackResult> {
   if (data === undefined) throw refusal("usługa nie przesłała archiwum " + what);
   try {
-    return await unpackArchive(data, directory, limits, true);
+    return await unpackFile(data, directory, limits, true);
   } catch (error) {
     if (error instanceof ArchiveError) throw new CloudError("archive", "pobrane wyniki odrzucone: " + error.message);
     throw error;
   }
 }
 
-export { isFields, success, refusal, poolHeader, writeFile, unpackInto };
+export { isFields, success, refusal, poolHeader, placeFile, unpackInto };
 export type { Outcome, Fields };

@@ -2,10 +2,12 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
+import { packToFile } from "../archive.ts";
+import type { ArchiveLimits, PackResult } from "../archive.ts";
 import { createHarness } from "../../core/testing.ts";
 import type { HarnessOptions, TestHarness } from "../../core/testing.ts";
 import type { BackendCall, FormCapability, VmBackend, VmForm, VmResult } from "../backend.ts";
@@ -81,6 +83,12 @@ function temporaryDirectory(prefix: string): string {
   const directory = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), prefix));
   created.push(directory);
   return directory;
+}
+
+/** Archiwum katalogu w pamięci testu: pakowanie do pliku w katalogu tymczasowym i odczyt bajtów. */
+async function packBytes(source: string, limits: ArchiveLimits, compress = true): Promise<PackResult & { data: Uint8Array }> {
+  const packed = await packToFile(source, join(temporaryDirectory("danaco-vm-packed-"), "archiwum.tar.gz"), limits, compress);
+  return { ...packed, data: new Uint8Array(readFileSync(packed.path)) };
 }
 
 function writeTree(root: string, files: Record<string, string | Uint8Array>): void {
@@ -191,5 +199,5 @@ function samplePng(width: number, height: number, mark?: { x: number; y: number;
   return encodePng({ width, height, pixels });
 }
 
-export { StubBackend, FIXTURES, hostPath, commandOf, temporaryDirectory, writeTree, createCatalog, createVmHarness, samplePng, SKILL };
+export { StubBackend, FIXTURES, hostPath, commandOf, temporaryDirectory, packBytes, writeTree, createCatalog, createVmHarness, samplePng, SKILL };
 export type { VmHarness, RequestOf };

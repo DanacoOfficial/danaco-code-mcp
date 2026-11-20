@@ -3,19 +3,21 @@
 // Version: 1.1.0
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ArchiveError, packDirectory, unpackArchive } from "../archive.ts";
-import type { ArchiveLimits } from "../archive.ts";
+import { ArchiveError, copyLimited, packToFile, unpackFile } from "../archive.ts";
+import type { ArchiveLimits, PackResult } from "../archive.ts";
 import { isPng } from "../png.ts";
 import type { OperationOf } from "../requests.ts";
 import { MEGABYTE } from "./settings.ts";
-import { checked, readExchange, remainingMs, runtime, StudioError, writeExchange } from "./studio-host.ts";
+import { checked, ensureDirectory, readExchange, remainingMs, runtime, StudioError } from "./studio-host.ts";
 import type { StudioRun } from "./studio-host.ts";
 import { brokerProfile } from "./studio-session.ts";
 import type { Session } from "./studio-session.ts";
 
 const SHEET_ID = /^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$/;
+/** Prawa archiwum wysyłanego do sandboxa: odczyt dla grupy użytkownika kontenera. */
+const EXCHANGE_MODE = 0o640;
 
 function parseResponse(text: string, what: string): Record<string, unknown> {
   try {
@@ -41,40 +43,56 @@ async function dropExchange(run: StudioRun, session: Session, name: string): Pro
   if (outcome.exitCode !== 0) run.warnings.push("plik wymiany " + name + " nie został usunięty z sandboxa");
 }
 
-/** Pliki z katalogu pracy spakowane w sandboxie (bez dowiązań i pamięci podręcznej Pythona) i odczytane bezpiecznie przez hosta. */
-async function fetchArchive(run: StudioRun, session: Session, paths: readonly string[], maxMb: number): Promise<{ data: Uint8Array; response: Record<string, unknown> }> {
+/** Plik przesyłu w prywatnym katalogu stanu studia (0700); wywołujący usuwa go po użyciu. */
+function transferFile(run: StudioRun, suffix: string): string {
+  return join(ensureDirectory(join(run.root, "transfer")), randomUUID() + suffix);
+}
+
+/**
+ * Pliki z katalogu pracy spakowane w sandboxie (bez dowiązań i pamięci podręcznej Pythona) i skopiowane porcjami
+ * do prywatnego pliku hosta w limicie `maxMb`; archiwum w katalogu wymiany jest usuwane.
+ */
+async function fetchArchive(run: StudioRun, session: Session, paths: readonly string[], maxMb: number): Promise<{ file: string; response: Record<string, unknown> }> {
   const name = randomUUID() + ".tar.gz";
   const outcome = await checked(run, ["exec", session.record.kontener, run.settings.PROGRAM_PATH, "pobierz", inContainer(run, name), ...paths], "pakowanie wyników w sandboxie", {
     timeoutS: run.local.call.settings.numbers.TRANSFER_TIMEOUT_S,
   });
   const response = parseResponse(outcome.stdout, "pakowanie wyników");
+  const file = transferFile(run, ".tar.gz");
   try {
-    return { data: readExchange(join(exchangeDirectory(session), name), maxMb * MEGABYTE), response };
+    copyLimited(join(exchangeDirectory(session), name), file, maxMb * MEGABYTE);
+    return { file, response };
+  } catch (error) {
+    if (error instanceof ArchiveError) throw new StudioError("plik wymiany odrzucony: " + error.message);
+    throw new StudioError("plik wymiany niedostępny: " + (error instanceof Error ? error.message : String(error)));
   } finally {
     await dropExchange(run, session, name);
   }
 }
 
-async function unpackInto(data: Uint8Array, target: string, limits: ArchiveLimits, overwrite: boolean, what: string): Promise<{ files: number; size: number }> {
+/** Rozpakowanie archiwum z pliku przesyłu; plik jest usuwany także po odrzuceniu archiwum. */
+async function unpackInto(file: string, target: string, limits: ArchiveLimits, overwrite: boolean, what: string): Promise<{ files: number; size: number }> {
   try {
     mkdirSync(target, { recursive: true });
-    return await unpackArchive(data, target, limits, overwrite);
+    return await unpackFile(file, target, limits, overwrite);
   } catch (error) {
     if (error instanceof ArchiveError) throw new StudioError(what + " odrzucone: " + error.message);
     throw error;
+  } finally {
+    rmSync(file, { force: true });
   }
 }
 
 async function uploadFiles(run: StudioRun, session: Session): Promise<Record<string, unknown>> {
   const operation = run.local.call.request.operation as OperationOf<"upload">;
-  let packed: Awaited<ReturnType<typeof packDirectory>>;
+  const name = randomUUID() + ".tar.gz";
+  let packed: PackResult;
   try {
-    packed = await packDirectory(operation.sourceDir, { maxBytes: run.settings.UPLOAD_MAX_MB * MEGABYTE, maxFiles: run.local.call.settings.numbers.UPLOAD_MAX_FILES });
+    packed = await packToFile(operation.sourceDir, join(exchangeDirectory(session), name), { maxBytes: run.settings.UPLOAD_MAX_MB * MEGABYTE, maxFiles: run.local.call.settings.numbers.UPLOAD_MAX_FILES }, true, EXCHANGE_MODE);
   } catch (error) {
     if (error instanceof ArchiveError) throw new StudioError("archiwum odrzucone: " + error.message);
     throw error;
   }
-  const name = writeExchange(exchangeDirectory(session), ".tar.gz", packed.bytes);
   run.local.call.progress("kopiowanie " + packed.files + " plików do " + run.settings.WORK_DIR);
   await checked(run, ["exec", session.record.kontener, run.settings.PROGRAM_PATH, "przeslij", inContainer(run, name), operation.replace ? "1" : "0"], "przesłanie plików", {
     timeoutS: run.local.call.settings.numbers.TRANSFER_TIMEOUT_S,
@@ -91,8 +109,8 @@ async function uploadFiles(run: StudioRun, session: Session): Promise<Record<str
 async function downloadFiles(run: StudioRun, session: Session): Promise<Record<string, unknown>> {
   const operation = run.local.call.request.operation as OperationOf<"download">;
   if (operation.paths.length === 0 || operation.paths.length > run.settings.PATHS_MAX) throw new StudioError("podaj od 1 do " + run.settings.PATHS_MAX + " ścieżek wyników względem " + run.settings.WORK_DIR);
-  const { data, response } = await fetchArchive(run, session, operation.paths, run.settings.RESULTS_MAX_MB);
-  const unpacked = await unpackInto(data, operation.targetDir, { maxBytes: run.settings.RESULTS_MAX_MB * MEGABYTE, maxFiles: run.settings.RESULTS_MAX_FILES }, true, "wyniki");
+  const { file, response } = await fetchArchive(run, session, operation.paths, run.settings.RESULTS_MAX_MB);
+  const unpacked = await unpackInto(file, operation.targetDir, { maxBytes: run.settings.RESULTS_MAX_MB * MEGABYTE, maxFiles: run.settings.RESULTS_MAX_FILES }, true, "wyniki");
   const skipped = Array.isArray(response["pominiete"]) ? response["pominiete"].map(String) : [];
   const cache = typeof response["pamiec_podreczna"] === "number" ? response["pamiec_podreczna"] : 0;
   return { plikow: unpacked.files, bajtow: unpacked.size, pominiete: skipped.slice(0, run.settings.SKIPPED_MAX), ...(cache > 0 ? { pominieta_pamiec_podreczna: cache } : {}) };

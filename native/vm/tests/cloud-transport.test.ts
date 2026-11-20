@@ -3,18 +3,19 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "../../core/testing.ts";
 import { createCloudBackend } from "../cloud/backend.ts";
-import { ByteQueue } from "../cloud/connection.ts";
+import { ByteQueue, CloudError } from "../cloud/connection.ts";
 import { isLoopback, parseEndpoint } from "../cloud/endpoint.ts";
 import { OutputCollector } from "../cloud/link.ts";
 import { CLOUD, readCloudSettings } from "../cloud/settings.ts";
 import type { VmRequest } from "../requests.ts";
 import { backendCall, cloudContext, cloudDirectory, CloudServer, removeCloudDirectories, vmRequest } from "./cloud-server.ts";
 import type { ServerOptions } from "./cloud-server.ts";
-import { writeTree } from "./helpers.ts";
+import { packBytes, writeTree } from "./helpers.ts";
 
 const servers: CloudServer[] = [];
 const TOKEN = "token-testowy-7f3a";
@@ -151,9 +152,10 @@ test.skipIf(pair === null)("tls na 127.0.0.1: certyfikat z zaufanego CA przechod
   expect(trusted.result).toMatchObject({ code: 0, stdout: JSON.stringify({ elementy: [] }, null, 2) });
   expect(trusted.context.asked).toEqual([server.endpoint]);
   expect(server.received[0]?.auth).toMatchObject({ token: TOKEN, srodowisko: "android" });
-  const untrusted = await execute({ ...env, DANACO_VM_CLOUD_ANDROID_TLS_CA_FILE: "", DANACO_VM_CLOUD_CONNECT_RETRIES: "0" }, vmRequest("android", { op: "ui" }));
+  const untrusted = await execute({ ...env, DANACO_VM_CLOUD_ANDROID_TLS_CA_FILE: "", DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS: "1" }, vmRequest("android", { op: "ui" }));
   expect(untrusted.result.code).toBe(69);
   expect(untrusted.result.stderr).toContain("certyfikat chmury odrzucony");
+  expect(untrusted.progress.filter((note) => note.startsWith("ponowienie połączenia"))).toEqual([]);
   const renamed = await execute({ ...env, DANACO_VM_CLOUD_ANDROID_TLS_SERVER_NAME: "inny.example", DANACO_VM_CLOUD_CONNECT_RETRIES: "0" }, vmRequest("android", { op: "ui" }));
   expect(renamed.result.stderr).toContain("certyfikat chmury odrzucony");
   const denied = await execute(env, vmRequest("android", { op: "ui" }), { allow: false });
@@ -200,10 +202,14 @@ test("limit czasu operacji na zegarze rdzenia przerywa połączenie, zachowuje w
 
 test("limity: nagłówek ponad limit brokera, dane odpowiedzi i wysyłka ponad limit, wiersz odpowiedzi ponad limit", async () => {
   const { server, env } = unixCloud();
-  const long = await execute(env, vmRequest("linux", { op: "exec", command: "x".repeat(70_000), commandTimeoutS: 5, desktop: false }));
+  server.on("polecenie", { wynik: { kod: 0 } });
+  const accepted = await execute(env, vmRequest("linux", { op: "exec", command: "x".repeat(100_000), commandTimeoutS: 5, desktop: false }));
+  expect(accepted.result.code).toBe(0);
+  expect(server.received).toHaveLength(1);
+  const long = await execute(env, vmRequest("linux", { op: "exec", command: "x".repeat(1_100_000), commandTimeoutS: 5, desktop: false }));
   expect(long.result.code).toBe(1);
-  expect(long.result.stderr).toMatch(/^nagłówek żądania ma \d+ bajtów, limit 65536$/);
-  expect(server.received).toHaveLength(0);
+  expect(long.result.stderr).toMatch(/^nagłówek żądania ma \d+ bajtów, limit 1048576 \(DANACO_VM_CLOUD_HEADER_MAX_BYTES\)$/);
+  expect(server.received).toHaveLength(1);
   server.on("pobierz", { data: [new Uint8Array(10)], wynik: {} });
   const big = await execute({ ...env, DANACO_VM_CLOUD_DOWNLOAD_MAX_MB: "0" }, vmRequest("linux", { op: "download", paths: ["a"], targetDir: cloudDirectory() }));
   expect(big.result).toMatchObject({ code: 1, stderr: "dane odpowiedzi przekraczają limit 0 MB" });
@@ -288,4 +294,52 @@ test("kolejka bajtów i zbieracz wyjścia: wiersze przez granice porcji, ogon w 
   expect(lines).toEqual(["ab", "cdef", "g"]);
   expect(collector.text).toBe("def\ng");
   expect(collector.dropped).toBe(4);
+});
+
+test("przesył strumieniowy: dane odpowiedzi trafiają do pliku przesyłu w katalogu sesji i znikają po operacji, wysyłka idzie z pliku archiwum", async () => {
+  const { server, env } = unixCloud();
+  const source = cloudDirectory();
+  const payload = randomBytes(3 * 1024 * 1024);
+  writeTree(source, { "dane.bin": payload, "a/b.txt": "b" });
+  const archive = await packBytes(source, { maxBytes: 16 * 1024 * 1024, maxFiles: 10 });
+  server.on("pobierz", { data: [archive.data], wynik: { plikow: 2 } });
+  const target = cloudDirectory();
+  const fetched = await execute(env, vmRequest("linux", { op: "download", paths: ["dane.bin", "a"], targetDir: target }));
+  expect(fetched.result).toMatchObject({ code: 0, stderr: "" });
+  expect(Buffer.compare(readFileSync(join(target, "dane.bin")), payload)).toBe(0);
+  expect(readdirSync(join(fetched.context.session.dir, "native", "vm", "cloud-transfer"))).toEqual([]);
+  server.on("przeslij", { wynik: { plikow: 2 } });
+  const sent = await execute(env, vmRequest("linux", { op: "upload", sourceDir: source, replace: false }));
+  expect(sent.result).toMatchObject({ code: 0, stderr: "" });
+  const received = server.of("przeslij")[0];
+  expect(received?.header["rozmiar"]).toBe(received?.data?.byteLength);
+  expect([...(received?.data ?? new Uint8Array()).subarray(0, 2)]).toEqual([0x1f, 0x8b]);
+  expect(readdirSync(join(sent.context.session.dir, "native", "vm", "cloud-transfer"))).toEqual([]);
+});
+
+test("odmowa chmury wysłana przed przeczytaniem danych dociera do wyniku mimo zerwania połączenia w trakcie wysyłki", async () => {
+  const server = serve({ unix: join(cloudDirectory(), "api.sock") }, { uploadLimit: 1024 });
+  const source = cloudDirectory();
+  writeTree(source, { "duzy.bin": randomBytes(8 * 1024 * 1024) });
+  const sent = await execute({ DANACO_VM_CLOUD_LINUX_ENDPOINT: server.endpoint }, vmRequest("linux", { op: "upload", sourceDir: source, replace: false }));
+  expect(sent.result).toMatchObject({ code: 1, stderr: "archiwum: od 1 bajta do 1024 bajtów" });
+  expect(server.of("przeslij")).toHaveLength(1);
+});
+
+test("kolejka bajtów: ramki odebrane przed błędem połączenia są oddawane przed błędem, dane idą porcjami bez sklejania", async () => {
+  const queue = new ByteQueue();
+  queue.push(new TextEncoder().encode('{"typ":"koniec","ok":false}\nab'));
+  queue.end(new CloudError("protocol", "błąd połączenia z chmurą: EPIPE"));
+  expect(await queue.line(100)).toBe('{"typ":"koniec","ok":false}');
+  const parts: string[] = [];
+  await expect(queue.pipe(3, (chunk) => parts.push(new TextDecoder().decode(chunk)))).rejects.toThrow("EPIPE");
+  expect(parts).toEqual(["ab"]);
+  const streaming = new ByteQueue();
+  const collected: number[] = [];
+  const piping = streaming.pipe(5, (chunk) => collected.push(chunk.byteLength));
+  streaming.push(new Uint8Array(2));
+  streaming.push(new Uint8Array(4));
+  await piping;
+  expect(collected).toEqual([2, 3]);
+  expect(await streaming.bytes(1)).toEqual(new Uint8Array(1));
 });

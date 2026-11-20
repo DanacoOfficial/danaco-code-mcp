@@ -3,13 +3,13 @@
 // Version: 1.1.0
 
 import { basename } from "node:path";
-import { ArchiveError, packDirectory } from "../archive.ts";
+import { ArchiveError, packToFile } from "../archive.ts";
 import type { ArchiveLimits, PackResult } from "../archive.ts";
 import { ANDROID_PROFILES } from "../names.ts";
 import type { OperationName, OperationOf, PointerAction, TouchAction, VmRequest } from "../requests.ts";
 import { CloudError } from "./connection.ts";
 import type { CloudLink } from "./link.ts";
-import { isFields, poolHeader, refusal, success, unpackInto, writeFile } from "./outcome.ts";
+import { isFields, placeFile, poolHeader, refusal, success, unpackInto } from "./outcome.ts";
 import type { Fields, Outcome } from "./outcome.ts";
 import { megabytes } from "./settings.ts";
 import { brokerProfile, profileOperation, projectTransfer, renderOperation, sheetOperation, studioStatus, targetPool } from "./studio.ts";
@@ -29,9 +29,10 @@ async function simple(link: CloudLink, request: VmRequest, op: string, fields: F
   return success(reply.result);
 }
 
-async function packed(source: string, limits: ArchiveLimits): Promise<PackResult> {
+/** Archiwum katalogu w pliku przesyłu łącza; plik znika po zakończeniu operacji. */
+async function packed(link: CloudLink, source: string, limits: ArchiveLimits): Promise<PackResult> {
   try {
-    return await packDirectory(source, limits);
+    return await packToFile(source, link.transferFile(".tar.gz"), limits);
   } catch (error) {
     if (error instanceof ArchiveError) throw new CloudError("archive", error.message);
     throw error;
@@ -43,12 +44,12 @@ function skippedNote(skipped: readonly string[]): string {
 }
 
 /** Projekt sandboxa: ścieżka hosta, gdy chmura widzi system plików hosta, inaczej archiwum z polem `projekt_archiwum`. */
-async function projectFields(link: CloudLink, project: string): Promise<{ fields: Fields; data?: Uint8Array }> {
+async function projectFields(link: CloudLink, project: string): Promise<{ fields: Fields; upload?: string }> {
   if (project === "") return { fields: {} };
   if (projectTransfer(link) === "path") return { fields: { projekt: project } };
   const common = link.settings.common;
-  const archive = await packed(project, { maxBytes: megabytes(common.PROJECT_MAX_MB), maxFiles: common.ARCHIVE_MAX_FILES });
-  return { fields: { projekt: basename(project), projekt_archiwum: true }, data: archive.bytes };
+  const archive = await packed(link, project, { maxBytes: megabytes(common.PROJECT_MAX_MB), maxFiles: common.ARCHIVE_MAX_FILES });
+  return { fields: { projekt: basename(project), projekt_archiwum: true }, upload: archive.path };
 }
 
 const start: Handler<"start"> = async (link, request) => {
@@ -58,7 +59,7 @@ const start: Handler<"start"> = async (link, request) => {
   const pool = await targetPool(link, request);
   const transfer = await projectFields(link, project);
   const header = poolHeader(pool, request, "start", { tryb: "praca", czekaj_s: queueS, profil: profile, ...transfer.fields });
-  const reply = await link.send(header, { readOnly: false, ...(transfer.data === undefined ? {} : { data: transfer.data }) });
+  const reply = await link.send(header, { readOnly: false, ...(transfer.upload === undefined ? {} : { upload: transfer.upload }) });
   if (!reply.ok) throw refusal(reply.error);
   return success(reply.result);
 };
@@ -81,9 +82,9 @@ const exec: Handler<"exec"> = async (link, request) => {
 
 const upload: Handler<"upload"> = async (link, request) => {
   const common = link.settings.common;
-  const archive = await packed(request.operation.sourceDir, { maxBytes: megabytes(common.UPLOAD_MAX_MB), maxFiles: common.ARCHIVE_MAX_FILES });
+  const archive = await packed(link, request.operation.sourceDir, { maxBytes: megabytes(common.UPLOAD_MAX_MB), maxFiles: common.ARCHIVE_MAX_FILES });
   const pool = await targetPool(link, request);
-  const reply = await link.send(poolHeader(pool, request, "przeslij", { zastap: request.operation.replace }), { readOnly: false, data: archive.bytes });
+  const reply = await link.send(poolHeader(pool, request, "przeslij", { zastap: request.operation.replace }), { readOnly: false, upload: archive.path });
   if (!reply.ok) throw refusal(reply.error);
   return success(reply.result, skippedNote(archive.skipped));
 };
@@ -104,7 +105,7 @@ const screenshot: Handler<"screenshot"> = async (link, request) => {
   if (!reply.ok) throw refusal(reply.error);
   const image = reply.data[0];
   if (image === undefined) throw refusal("usługa nie przesłała obrazu ekranu");
-  writeFile(request.operation.targetFile, image);
+  placeFile(request.operation.targetFile, image);
   return success(reply.result);
 };
 

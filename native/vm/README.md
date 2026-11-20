@@ -130,7 +130,7 @@ Backend `local` (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/
 | procesor | liczba wątków hosta wobec `<STOS>_MIN_CPUS` | `za mało wątków procesora: host 2, wymagane 4` |
 | pamięć | pamięć całkowita hosta wobec `<STOS>_MIN_MEMORY_MB` | `za mało pamięci: host 2048 MB, wymagane 4096 MB` |
 | dysk | wolne miejsce systemu plików katalogu stanu wobec `<STOS>_MIN_DISK_GB` | `za mało wolnego miejsca w /home/a/.local/share/danaco-code/vm/windows: 12.5 GB, wymagane 64 GB` |
-| programy hosta | `DANACO_VM_LOCAL_SSH_PROGRAM` i `DANACO_VM_LOCAL_SSH_KEYGEN_PROGRAM` na `PATH` wywołania | `brak programów hosta na PATH: ssh, ssh-keygen` |
+| programy hosta | `DANACO_VM_LOCAL_SSH_PROGRAM`, `DANACO_VM_LOCAL_SSH_KEYGEN_PROGRAM` i (linux) `DANACO_VM_LOCAL_SCP_PROGRAM` na `PATH` wywołania | `brak programów hosta na PATH: ssh, ssh-keygen, scp` |
 
 Udana próba `info` obowiązuje przez `DANACO_VM_LOCAL_RUNTIME_PROBE_TTL_S` sekund i jest wspólna dla równoległych sprawdzeń; nieudana jest powtarzana przy następnym sprawdzeniu. Host bez zdolności nie wykonuje operacji: wynik ma kod `DANACO_TOOLS_VM_UNAVAILABLE_CODE`, powody i stan formy `cloud`, a przy `DANACO_TOOLS_VM_FORM_DEFAULT=auto` wywołanie bez pola `form` trafia do chmury. Pole `details` dostępnej formy: `host`, `runtime` (rodzaj i ścieżka programu), `cpus`, `memory_mb`, `disk_free_gb`, `state_dir`.
 
@@ -159,7 +159,7 @@ Odpowiednik maszyny Linux Danaco: QEMU/KVM w kontenerze z obrazu `DANACO_VM_LOCA
 1. Wzorzec przy pierwszym starcie albo po zmianie klucza SSH hosta: plik sum `SOURCE_CHECKSUMS` i obraz chmurowy `SOURCE_IMAGE` spod `SOURCE_URL` w `installed-software/` (obraz z niezgodnym skrótem SHA-512 jest usuwany), kopia powiększona do `DISK_GB` GB (dysk cienki), pierwszy start z cloud-init (dane NoCloud z serwera `SEED_COMMAND` w kontenerze, adres w `SEED_SMBIOS`: konto z kluczem hosta, pakiety `PACKAGES`, `TIMEZONE`, `LOCALE`, katalogi pracy, wyłączenie), zapis `qemu-img convert` do `template/dysk.qcow2` z `WZORZEC.json`. Konsola maszyny bez śladu cloud-init przerywa budowę; postęp (minuty cloud-init) trafia do notatek zadania.
 2. Sesja: warstwa `sessions/<nazwa>/dysk.qcow2` (`qemu-img create -b /wzorzec/dysk.qcow2`), kontener na koncie z `DANACO_VM_LOCAL_DOCKER_HOST_ID` albo `DANACO_VM_LOCAL_PODMAN_HOST_ID`, z dostępem do KVM i argumentami `RUN_ARGS`, port `FORWARD_PORT` kontenera przekierowany do SSH maszyny; gotowość to odpowiedź `echo gotowe` przez SSH w czasie `START_S`, po niej odpowiedź startu z polami `system`, `vcpu`, `ram_gb`, `katalog_pracy`, `programy`.
 3. `Exec`: `bash -lc` w katalogu pracy przez `setsid` i `timeout -s KILL` (limit polecenia plus `KILL_MARGIN_S`); po przekroczeniu limitu polecenia cała grupa procesów w maszynie dostaje `KILL`, wynik ma `timedOut: true` i kod `DANACO_TOOLS_VM_TIMEOUT_CODE`. Polecenie ma od 1 do `COMMAND_MAX_CHARS` znaków.
-4. `Upload` i `Get`: tar.gz w Base64 przez SSH (`base64 -d | tar -xzf -` w maszynie; `tar --hard-dereference -chzf - | base64 -w 0` z maszyny); `replace=true` czyści katalog pracy przed wysyłką; ścieżki pobrania (najwyżej `DANACO_VM_LOCAL_DOWNLOAD_MAX_PATHS`) bez `..`, bez ścieżek bezwzględnych i bez znaków powłoki; archiwum sprawdza `archive.ts` (bez dowiązań, limity `DANACO_VM_LOCAL_UPLOAD_MAX_MB`, `DANACO_VM_LOCAL_RESULTS_MAX_MB`, `DANACO_VM_LOCAL_ARCHIVE_MAX_FILES`).
+4. `Upload` i `Get`: tar.gz z pliku do pliku przez `scp` (`DANACO_VM_LOCAL_SCP_PROGRAM`) i plik tymczasowy maszyny `DANACO_VM_LOCAL_LINUX_TRANSFER_FILE` (`tar -xzf` w maszynie; `tar --hard-dereference -chzf` z maszyny, rozmiar archiwum sprawdzany przed kopią); pamięć Code CLI nie zależy od rozmiaru przesyłu; `replace=true` czyści katalog pracy przed wysyłką; ścieżki pobrania (najwyżej `DANACO_VM_LOCAL_DOWNLOAD_MAX_PATHS`) bez `..`, bez ścieżek bezwzględnych i bez znaków powłoki; archiwum sprawdza `archive.ts` (bez dowiązań, limity `DANACO_VM_LOCAL_UPLOAD_MAX_MB`, `DANACO_VM_LOCAL_RESULTS_MAX_MB`, `DANACO_VM_LOCAL_ARCHIVE_MAX_FILES`).
 
 ### Stos windows
 
@@ -202,6 +202,7 @@ Odpowiednik maszyny Windows Danaco (`dockurr/windows`, QEMU/KVM): Windows 11 z k
 | `DANACO_VM_LOCAL_ERROR_TAIL_CHARS` | 300 | długość końca komunikatu procesu w opisie błędu |
 | `DANACO_VM_LOCAL_SSH_PROGRAM` | ssh | program SSH hosta |
 | `DANACO_VM_LOCAL_SSH_KEYGEN_PROGRAM` | ssh-keygen | program tworzący klucz hosta |
+| `DANACO_VM_LOCAL_SCP_PROGRAM` | scp | program kopii plików między hostem a maszyną linux (archiwum przesyłu z pliku do pliku) |
 | `DANACO_VM_LOCAL_SSH_KEY_FILE` | ssh/id_ed25519 | plik klucza hosta względem katalogu stanu |
 | `DANACO_VM_LOCAL_SSH_KEY_COMMENT` | danaco-code@{host} | komentarz klucza; `{host}` to nazwa hosta |
 | `DANACO_VM_LOCAL_SSH_CONNECT_TIMEOUT_S` | 10 | `ConnectTimeout` SSH w sekundach |
@@ -231,6 +232,8 @@ Odpowiednik maszyny Windows Danaco (`dockurr/windows`, QEMU/KVM): Windows 11 z k
 | `DANACO_VM_LOCAL_LINUX_WORK_DIR` | /home/danaco/praca | katalog pracy maszyny linux |
 | `DANACO_VM_LOCAL_LINUX_PROGRAMS_DIR` | /home/danaco/programy | katalog programów maszyny |
 | `DANACO_VM_LOCAL_LINUX_PID_FILE` | /tmp/.danaco-exec-{id}.pid | plik numeru grupy procesów polecenia w maszynie |
+| `DANACO_VM_LOCAL_LINUX_TRANSFER_FILE` | /tmp/.danaco-transfer-{id}.tar.gz | plik tymczasowy archiwum przesyłu w maszynie (wysyłka i pobranie przez scp) |
+| `DANACO_VM_LOCAL_LINUX_DESCRIBE_COMMAND` | `. /etc/os-release; echo "$PRETTY_NAME"; nproc; free -g \| awk '/Mem/{print $2}'` | polecenie opisu systemu po starcie (nazwa, wątki, pamięć w GB) |
 | `DANACO_VM_LOCAL_LINUX_KILL_MARGIN_S` | 5 | zapas `timeout -s KILL` w maszynie ponad limit polecenia |
 | `DANACO_VM_LOCAL_LINUX_START_S` | 180 | najdłuższy czas do odpowiedzi SSH maszyny linux po starcie w sekundach |
 | `DANACO_VM_LOCAL_LINUX_MIN_CPUS` | 2 | wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU |
@@ -589,7 +592,7 @@ Każde wywołanie backendu, które nawiązało łącze, dopisuje wiersz JSONL do
 | `DANACO_VM_CLOUD_AUTH_TIMEOUT_S` | 15 | limit odpowiedzi na wiersz uwierzytelnienia w sekundach |
 | `DANACO_VM_CLOUD_CONNECT_RETRIES` | 2 | liczba ponowień nieudanego nawiązania połączenia dla operacji tylko do odczytu |
 | `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS` | 1000 | odstęp ponowień w milisekundach |
-| `DANACO_VM_CLOUD_HEADER_MAX_BYTES` | 65536 | największy wiersz nagłówka żądania (limit usługi maszyn Danaco) |
+| `DANACO_VM_CLOUD_HEADER_MAX_BYTES` | 1048576 | największy wiersz nagłówka żądania wysyłany przez Code CLI; wartość domyślna jest równa limitowi strumienia usługi maszyn Danaco (1 MiB) |
 | `DANACO_VM_CLOUD_FRAME_MAX_BYTES` | 16777216 | największy wiersz ramki odpowiedzi |
 | `DANACO_VM_CLOUD_UPLOAD_MAX_MB` | 2048 | największa wysyłka katalogu |
 | `DANACO_VM_CLOUD_PROJECT_MAX_MB` | 2048 | największe archiwum projektu sandboxa dla punktu zdalnego |
