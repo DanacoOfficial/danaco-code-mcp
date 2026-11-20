@@ -268,6 +268,17 @@ describe("kolejka, priorytety i zatrzymanie", () => {
     await h.executor.shutdown();
     expect(h.executor.works().map((item) => item.state)).toEqual(["stopped", "stopped"]);
   });
+
+  test("po zamknięciu wywołanie jest odrzucane kodem session_closed bez zapisu w usuniętym katalogu sesji", async () => {
+    const h = harness();
+    await h.executor.shutdown();
+    rmSync(h.sessionDir, { recursive: true, force: true });
+    const receipt = h.executor.submit("TestSample", { action: "echo", text: "po zamknięciu" });
+    expect(receipt).toMatchObject({ accepted: false, id: null, state: "rejected", error: { code: "session_closed" } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(existsSync(h.sessionDir)).toBe(false);
+    expect(h.channel.events).toEqual([]);
+  });
 });
 
 async function waitForPid(h: TestHarness, id: string): Promise<void> {

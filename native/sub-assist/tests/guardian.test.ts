@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { Executor, SessionStore, ToolError, ToolRegistry, verifyAudit } from "../../core/index.ts";
 import type { EnvSource, Receipt } from "../../core/index.ts";
@@ -142,6 +142,35 @@ describe("sterownik asystenta nadzorującego", () => {
     await d.guardian.settled();
     expect(messages()).toHaveLength(2);
     expect(d.clock.pending).toBe(0);
+  });
+
+  test("zatrzymanie odbioru porzuca czekające ponowienie i nie zleca kolejnych ocen; usunięty katalog sesji nie powstaje ponownie", async () => {
+    const d = direct("subver");
+    const dir = d.env["DANACO_SESSION"] ?? "";
+    const errors = (): unknown[] => d.audited.filter((row) => row["event"] === "sub_assist_guard_error").map((row) => row["kind"]);
+    d.sim.startTurn("zadanie");
+    d.sim.endTurn("Raport 1.");
+    d.sim.startTurn("zadanie 2");
+    d.sim.endTurn("Raport 2.");
+    await tick();
+    expect(d.launched).toEqual([{ action: "assess", ticket: "ticket-1" }]);
+    expect(d.guardian.port.claim("ticket-1")).toMatchObject({ turn: 1 });
+    d.guardian.port.settle("ticket-1", "sesja zamknięta");
+    await tick();
+    expect(errors()).toEqual(["assess_retry"]);
+    expect(d.clock.pending).toBe(1);
+    expect(d.guardian.port.status()).toEqual({ busy: true, pending: 1 });
+    await d.guardian.stop();
+    await d.guardian.settled();
+    expect(d.clock.pending).toBe(0);
+    await Bun.sleep(20);
+    rmSync(dir, { recursive: true, force: true });
+    d.clock.advance(60_000);
+    await tick();
+    await Bun.sleep(20);
+    expect(d.launched).toHaveLength(1);
+    expect(errors()).toEqual(["assess_retry"]);
+    expect(existsSync(dir)).toBe(false);
   });
 
   test("dodatkowe reguły asystenta działają na każdym zdarzeniu; zatrzymanie odbioru kończy reakcje", async () => {
