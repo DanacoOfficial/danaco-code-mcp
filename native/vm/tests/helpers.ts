@@ -76,13 +76,17 @@ function commandOf(request: VmRequest): string {
   return request.operation.op === "exec" ? request.operation.command : "";
 }
 
-/** Katalogi tymczasowe utworzone przez testy; usuwa je `cleanup` wykonawcy testowego. */
+/** Katalogi tymczasowe utworzone przez testy; usuwa je `cleanup` wykonawcy testowego albo `removeTemporary` w plikach testów bez wykonawcy. */
 const created: string[] = [];
 
 function temporaryDirectory(prefix: string): string {
   const directory = mkdtempSync(join(process.env["TMPDIR"] ?? tmpdir(), prefix));
   created.push(directory);
   return directory;
+}
+
+function removeTemporary(): void {
+  for (const directory of created.splice(0)) rmSync(directory, { recursive: true, force: true });
 }
 
 /** Archiwum katalogu w pamięci testu: pakowanie do pliku w katalogu tymczasowym i odczyt bajtów. */
@@ -179,7 +183,7 @@ function createVmHarness(options: HarnessOptions = {}): VmHarness {
     catalog,
     cleanup() {
       harness.cleanup();
-      for (const directory of created.splice(0)) rmSync(directory, { recursive: true, force: true });
+      removeTemporary();
     },
     async call(tool, input = {}) {
       const receipt = harness.executor.submit(tool, input);
@@ -199,5 +203,5 @@ function samplePng(width: number, height: number, mark?: { x: number; y: number;
   return encodePng({ width, height, pixels });
 }
 
-export { StubBackend, FIXTURES, hostPath, commandOf, temporaryDirectory, packBytes, writeTree, createCatalog, createVmHarness, samplePng, SKILL };
+export { StubBackend, FIXTURES, hostPath, commandOf, temporaryDirectory, removeTemporary, packBytes, writeTree, createCatalog, createVmHarness, samplePng, SKILL };
 export type { VmHarness, RequestOf };

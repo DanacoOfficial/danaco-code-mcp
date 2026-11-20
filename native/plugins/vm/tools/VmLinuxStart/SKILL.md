@@ -36,7 +36,7 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 | `form` | string | nie | Forma pracy: `local` — maszyna budowana z wzorca na hoście Code CLI z jego zasobów (środowisko kontenerów, `/dev/kvm`, CPU, pamięć, dysk), `cloud` — gotowa maszyna w chmurze maszyn wirtualnych. Bez pola: forma, w której wystartowała sesja z tym samym `vm_session` (rejestr sesji), a bez niej wartość `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko, inaczej `cloud`). Forma niedostępna daje wynik błędu z powodami i stanem drugiej formy, bez wykonania operacji (kod `DANACO_TOOLS_VM_UNAVAILABLE_CODE`, domyślnie 69). Domyślnie brak. |
 | `vm_session` | string | nie | Identyfikator sesji maszyny: 1–100 znaków spośród liter, cyfr, `.`, `_`, `@`, `-`. Inna wartość oznacza osobną maszynę. Domyślnie 8 pierwszych znaków identyfikatora sesji Code CLI, więc wywołania bez tego pola trafiają do tej samej maszyny. |
 | `upload_dir` | string | nie | Katalog na serwerze (do 4096 znaków) wysyłany do katalogu pracy maszyny od razu po starcie; wysyłka pomija pliki chronione. Domyślnie brak. |
-| `ttl_min` | integer | nie | Minuty bezczynności, po których sesja jest zatrzymywana samoczynnie; schemat przyjmuje 1–1440, limit Operatora wynosi domyślnie 240. Bezczynność przerywa każda operacja na maszynie poza odczytem opisu i stanu. Domyślnie brak: bez samoczynnego zatrzymania. |
+| `ttl_min` | integer | nie | Minuty bezczynności, po których sesja jest zatrzymywana samoczynnie; wartość ponad limit Operatora (`DANACO_TOOLS_VM_MAX_TTL_MIN`, domyślnie 240) jest obniżana do limitu z wierszem `ttl_min: N obniżono do limitu Operatora M`, a limit 0 wyłącza samoczynne zatrzymanie (`ttl_min` i `get_on_stop` są wtedy pomijane z uwagą). Bezczynność przerywa każda operacja na maszynie poza odczytem opisu i stanu. Domyślnie brak: bez samoczynnego zatrzymania. |
 | `get_on_stop` | array<string> | nie | Do 100 ścieżek względem katalogu pracy maszyny pobieranych do `target_dir` przed samoczynnym zatrzymaniem; wymaga `ttl_min` i `target_dir`. Domyślnie brak. |
 | `target_dir` | string | nie | Katalog docelowy na serwerze dla `get_on_stop`. Domyślnie brak. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście (od 0); pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
@@ -138,7 +138,7 @@ forma cloud dostępna: wywołaj VmLinuxStart ponownie z form="cloud"
 
 - `ERR skill_required: Skill maszyny maszyna-linux nie został odczytany w tej sesji. Najpierw wywołaj VmLinuxInfo.` — wykonaj `VmLinuxInfo` i ponów.
 - `ERR session_limit: Limit Operatora: najwyżej 4 sesji maszyn naraz; działają: …` — zatrzymaj zbędną sesję narzędziem Stop jej puli.
-- `ERR invalid_argument: Pole ttl_min może wynosić najwyżej 240 (limit Operatora).` — schemat dopuszcza 1440, limit Operatora jest niższy.
+- `ttl_min: N obniżono do limitu Operatora M` i `ttl_min: pominięto` (limit 0) to uwagi, nie błędy.
 - `ERR invalid_argument: Pole get_on_stop wymaga pól ttl_min i target_dir.` — podaj wszystkie trzy pola.
 - `EXIT 1 1.2 s` z komunikatem klienta maszyn — start nieudany; sesja nie powstała.
 - Ponowny start działającej sesji bez `ttl_min` nie zmienia jej samoczynnego zatrzymania. Ponowny start z `ttl_min` zastępuje także `get_on_stop` i `target_dir`: podaj je ponownie, gdy pobranie przed zatrzymaniem ma zostać.

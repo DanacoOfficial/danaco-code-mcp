@@ -61,7 +61,7 @@ Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESS
 
 ### Forma lokalna (`local`)
 
-- Seria akcji jest wysyłana zdarzeniami RFB klienta VNC Code CLI (port VNC kontenera dockur, bez hasła); `paste` przechodzi przez schowek pulpitu Windows (do 10 s, `DANACO_VM_LOCAL_WINDOWS_CLIPBOARD_WAIT_S`); `key_combo` to klawisz łączony `ctrl-s`, polskie znaki mają keysymy Unicode.
+- Seria akcji jest wysyłana zdarzeniami RFB klienta VNC Code CLI (port VNC kontenera dockur, z hasłem VNC sesji, gdy `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS` jest większe od 0); `paste` przechodzi przez schowek pulpitu Windows (do 10 s, `DANACO_VM_LOCAL_WINDOWS_CLIPBOARD_WAIT_S`); `key_combo` to klawisz łączony `ctrl-s`, polskie znaki mają keysymy Unicode.
 - Klient VNC sprawdza serię przed połączeniem: najwyżej 100 akcji (`DANACO_VM_LOCAL_VNC_MAX_ACTIONS`), współrzędne 0–8192, `type` do 500 znaków, `paste` do 20000 znaków, jeden `paste` na serię, `pause` do 30 s (próg narzędzia `DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S` = 1 s), do 4 członów klawisza; błędna akcja odrzuca całą serię bez wysyłania.
 - Przerwana seria daje `sterowanie nie powiodło się: <powód> (wykonano N z M akcji)` i kod 1. Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 4096 MB pamięci, 64 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
 

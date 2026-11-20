@@ -2,8 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { randomUUID } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { randomBytes, randomUUID } from "node:crypto";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { VmResult } from "../backend.ts";
 import { copyTree } from "../archive.ts";
@@ -12,7 +12,7 @@ import { containerRunning } from "./containers.ts";
 import { activeSession, jsonResult, poolResult, purgeDirectory, runHelper, sessionPort, startMachine, stopMachine, waitUntil } from "./machine.ts";
 import type { ActiveSession, SessionFile, SessionPlace } from "./machine.ts";
 import { outcomeText, StackError } from "./runtime.ts";
-import { argumentsOf, readLocalSettings, settingsOf, signalOf, transferLimits } from "./settings.ts";
+import { argumentsOf, filled, readLocalSettings, settingsOf, signalOf, transferLimits } from "./settings.ts";
 import { powershellQuote, sshAnswers, sshRun } from "./ssh.ts";
 import type { SshTarget } from "./ssh.ts";
 import type { LocalContext, LocalStack } from "./stack.ts";
@@ -34,6 +34,7 @@ const DOWNLOAD_PATTERN = /^[^<>:"|\\\x00-\x1f]+$/;
 const DIRECTORY_MODE = 0o777;
 const FILE_MODE = 0o666;
 const STATE_FILE_MODE = 0o644;
+const SECRET_MODE = 0o600;
 
 function storageOf(dir: string): string {
   return join(dir, "storage");
@@ -41,6 +42,24 @@ function storageOf(dir: string): string {
 
 function sharedOf(dir: string): string {
   return join(dir, "shared");
+}
+
+/** Hasło VNC sesji z pliku sekretu w katalogu dysku sesji; pusty napis, gdy sesja nie ma hasła (`VNC_PASSWORD_CHARS` 0). */
+function vncPassword(windows: WindowsSettings, dir: string): string {
+  try {
+    return readFileSync(join(storageOf(dir), windows.VNC_SECRET_FILE), "utf8");
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Zmienne dockur włączające hasło VNC: własny ekran QEMU (`DISPLAY`) z tym samym gniazdem WebSocket podglądu w przeglądarce
+ * i obiekt `secret` czytany z pliku w `/storage` (`ARGUMENTS`); hasła wymagają wtedy port VNC i strona podglądu.
+ */
+function vncArguments(windows: WindowsSettings, password: string): string[] {
+  if (password === "") return [];
+  return ["-e", "DISPLAY=" + windows.VNC_DISPLAY, "-e", "ARGUMENTS=" + filled(windows.VNC_ARGUMENTS, { file: windows.STORAGE_MOUNT + "/" + windows.VNC_SECRET_FILE })];
 }
 
 function targetOf(local: LocalContext, windows: WindowsSettings, dir: string, file: SessionFile): SshTarget {
@@ -76,11 +95,12 @@ function openTree(directory: string): void {
   }
 }
 
-async function prepareSession(local: LocalContext, windows: WindowsSettings, place: SessionPlace): Promise<void> {
+async function prepareSession(local: LocalContext, windows: WindowsSettings, place: SessionPlace, password: string): Promise<void> {
   const template = await ensureWindowsTemplate(local, windows);
   local.call.progress("Przygotowanie warstwy różnicowej nad wzorcem");
   const storage = storageOf(place.dir);
   mkdirSync(storage, { recursive: true });
+  if (password !== "") writeFileSync(join(storage, windows.VNC_SECRET_FILE), password, { mode: SECRET_MODE });
   for (const name of ["wejscie", "wyjscie"]) cleanExchange(join(sharedOf(place.dir), name));
   chmodSync(sharedOf(place.dir), DIRECTORY_MODE);
   for (const name of argumentsOf(windows.STATE_FILES)) {
@@ -109,9 +129,12 @@ async function windowsReady(local: LocalContext, windows: WindowsSettings, place
   await script(local, target, "New-Item -ItemType Directory -Force " + powershellQuote(windows.WORK_DIR) + ", " + powershellQuote(windows.WORK_DIR + "\\" + HELPER_DIRECTORY) + " | Out-Null; 'ok'", "katalog pracy");
   const allocation = windowsAllocation(local, windows);
   const port = (name: number): number | null => file.ports[String(name)] ?? null;
+  const host = settingsOf(local).BIND_ADDRESS;
+  const password = vncPassword(windows, place.dir);
+  const preview = password === "" ? "http://" + host + ":" + port(windows.WEB_PORT) : filled(windows.PREVIEW_URL, { host, port: port(windows.WEB_PORT) ?? "", password: encodeURIComponent(password) });
   return {
     start_s: Math.round((local.call.context.clock.now() - file.startedAt) / 100) / 10, katalog_pracy: windows.WORK_DIR, tryb: "praca", gniazdo: file.slot,
-    podglad: "http://" + settingsOf(local).BIND_ADDRESS + ":" + port(windows.WEB_PORT), vnc: settingsOf(local).BIND_ADDRESS + ":" + port(windows.VNC_PORT),
+    podglad: preview, vnc: host + ":" + port(windows.VNC_PORT), ...(password === "" ? {} : { haslo_vnc: password }),
     przydzial: { vcpu: allocation.cpus, ram_mb: allocation.memoryMb },
   };
 }
@@ -119,13 +142,15 @@ async function windowsReady(local: LocalContext, windows: WindowsSettings, place
 function windowsStart(local: LocalContext, windows: WindowsSettings): Promise<VmResult> {
   const rdp = String(windows.RDP_PORT);
   const visible = [String(windows.SSH_PORT), String(windows.VNC_PORT), String(windows.WEB_PORT)];
+  const chars = Math.max(windows.VNC_PASSWORD_CHARS, 0);
+  const password = randomBytes(chars).toString("base64url").slice(0, chars);
   return startMachine(local, {
     image: windows.IMAGE,
     ports: [...visible, rdp + "/tcp", rdp + "/udp"],
     resolve: visible,
-    prepare: (place) => prepareSession(local, windows, place),
+    prepare: (place) => prepareSession(local, windows, place, password),
     runArguments: (place) => [
-      ...environmentArguments(local, windows), "--env-file", accountFile(local), "--device", settingsOf(local).KVM_DEVICE, ...argumentsOf(windows.RUN_ARGS),
+      ...environmentArguments(local, windows), ...vncArguments(windows, password), "--env-file", accountFile(local), "--device", settingsOf(local).KVM_DEVICE, ...argumentsOf(windows.RUN_ARGS),
       "-v", storageOf(place.dir) + ":" + windows.STORAGE_MOUNT, "-v", windowsTemplateDir(local) + ":" + windows.TEMPLATE_MOUNT + ":ro",
       "-v", oemDir(local) + ":" + windows.OEM_MOUNT + ":ro", "-v", sharedOf(place.dir) + ":" + windows.SHARED_MOUNT, windows.IMAGE,
     ],
@@ -239,7 +264,7 @@ function vncTarget(local: LocalContext, windows: WindowsSettings, active: Active
   return {
     host: settingsOf(local).BIND_ADDRESS,
     port: sessionPort(active, String(windows.VNC_PORT)),
-    password: "",
+    password: vncPassword(windows, active.place.dir),
     timeoutMs: windows.VNC_TIMEOUT_S * 1000,
     clock: local.call.context.clock,
     signal: signalOf(local),

@@ -11,13 +11,14 @@ import { POOLS } from "../names.ts";
 import type { Pool } from "../names.ts";
 import type { VmRequest } from "../requests.ts";
 import { backendCall, cloudContext, cloudDirectory, CloudServer, removeCloudDirectories, vmRequest } from "./cloud-server.ts";
-import { packBytes, samplePng, writeTree } from "./helpers.ts";
+import { packBytes, removeTemporary, samplePng, writeTree } from "./helpers.ts";
 
 const servers: CloudServer[] = [];
 
 afterEach(() => {
   for (const server of servers.splice(0)) server.stop();
   removeCloudDirectories();
+  removeTemporary();
 });
 
 const SESSION = "abcd1234";
