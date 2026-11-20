@@ -168,6 +168,8 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_CLOUD_WINDOWS_TLS_CA_FILE` | puste | plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE` | `vm/README.md` |
 | `DANACO_VM_CLOUD_WINDOWS_TLS_SERVER_NAME` | puste | nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu | `vm/README.md` |
 | `DANACO_VM_CLOUD_WINDOWS_TOKEN_FILE` | puste | plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE` | `vm/README.md` |
+| `DANACO_VM_LOCAL_ARCHIVE_MAX_FILES` | 20000 | najwyższa liczba plików jednego przesyłu | `vm/README.md` |
+| `DANACO_VM_LOCAL_BIND_ADDRESS` | 127.0.0.1 | adres hosta publikowanych portów | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_CACHE_DIR` | puste | katalog kopii; puste oznacza `$XDG_CACHE_HOME/danaco-programs/catalog` (bez `XDG_CACHE_HOME`: `$HOME/.cache/danaco-programs/catalog`) | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_DIR` | /danaco-nexus/danaco-programs/catalog | katalog wzorców na hoście katalogu (i na hoście Code CLI, gdy tam leży) | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_HOST` | danaco-nexus | host, z którego kopiowany jest katalog leżący poza hostem Code CLI | `vm/README.md` |
@@ -175,6 +177,78 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_CATALOG_SYNC_PROGRAM` | rsync | program kopii uruchamiany przez `context.spawn` | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_SYNC_SHELL` | ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 | powłoka zdalna programu kopii (opcja `-e`) | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_SYNC_TIMEOUT_S` | 300 | limit czasu kopii w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_CHOWN_COMMAND` | chown -R {id} {mount} | polecenie kontenera pomocniczego oddające pliki kontu Code CLI | `vm/README.md` |
+| `DANACO_VM_LOCAL_COMMAND_TIMEOUT_S` | 60 | limit czasu krótkich poleceń środowiska kontenerów i SSH w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_CONTAINER_PREFIX` | danaco-vm | przedrostek nazw kontenerów | `vm/README.md` |
+| `DANACO_VM_LOCAL_CPU_SHARE_PCT` | 75 | udział wątków hosta przydzielany maszynie, w procentach | `vm/README.md` |
+| `DANACO_VM_LOCAL_DOCKER_HOST_ID` | {uid}:{gid} | konto procesów kontenera linux i kontenerów pomocniczych w docker, pod którym pliki w katalogach hosta należą do konta Code CLI | `vm/README.md` |
+| `DANACO_VM_LOCAL_DOCKER_KVM_ARGS` | --group-add {kvm_gid} | argumenty dostępu do KVM w docker; `{kvm_gid}` to grupa urządzenia KVM | `vm/README.md` |
+| `DANACO_VM_LOCAL_DOWNLOAD_MAX_PATHS` | 50 | najwyższa liczba ścieżek jednego `Get` | `vm/README.md` |
+| `DANACO_VM_LOCAL_ERROR_CODE` | 1 | kod wyjścia operacji odrzuconej przez stos | `vm/README.md` |
+| `DANACO_VM_LOCAL_ERROR_TAIL_CHARS` | 300 | długość końca komunikatu procesu w opisie błędu | `vm/README.md` |
+| `DANACO_VM_LOCAL_HELPER_MOUNT` | /cel | punkt podpięcia katalogu hosta w kontenerach pomocniczych | `vm/README.md` |
+| `DANACO_VM_LOCAL_KVM_DEVICE` | /dev/kvm | urządzenie KVM sprawdzane do odczytu i zapisu i przekazywane kontenerom | `vm/README.md` |
+| `DANACO_VM_LOCAL_LABEL_PREFIX` | pl.danaco.vm | przedrostek etykiet kontenerów | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_COMMAND_MAX_CHARS` | 64000 | najdłuższe polecenie `Exec` | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_CONSOLE_FILE` | konsola.log | plik konsoli szeregowej maszyny w katalogu sesji | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_DISK_FILE` | dysk.qcow2 | plik dysku wzorca i warstwy sesji | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_DISK_GB` | 40 | rozmiar dysku wzorca (cienki) | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_DOWNLOAD_TIMEOUT_S` | 3600 | limit czasu pobrania pliku sum i obrazu | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_FORWARD_PORT` | 2222 | port kontenera przekierowany do SSH maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_GUEST_SSH_PORT` | 22 | port SSH w maszynie | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_HOSTNAME` | srodowisko-linux | nazwa hosta maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_IMAGE` | docker.io/dockurr/windows:latest | obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco) | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_KILL_MARGIN_S` | 5 | zapas `timeout -s KILL` w maszynie ponad limit polecenia | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_LOCALE` | pl_PL.UTF-8 | ustawienia regionalne maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MAX_CPUS` | 16 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MAX_MEMORY_MB` | 16384 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MIN_CPUS` | 2 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MIN_DISK_GB` | 20 | wymagane wolne miejsce katalogu stanu | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MIN_MEMORY_MB` | 2048 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_PACKAGES` | build-essential git curl wget ca-certificates python3 python3-venv python3-pip pipx unzip zip xz-utils zstd file rsync pkg-config cmake ninja-build jq patch quilt devscripts debhelper fakeroot strace gdb locales clang libgtk-3-dev libgtk-4-dev libglib2.0-dev qt6-base-dev qt6-base-dev-tools desktop-file-utils librsvg2-bin imagemagick dh-make lintian flatpak flatpak-builder appstream podman buildah uidmap slirp4netns fuse-overlayfs fuse3 libfuse2t64 libssl-dev zlib1g-dev sqlite3 libsqlite3-dev nodejs npm rustc cargo openjdk-21-jdk-headless maven golang-go | pakiety wzorca rozdzielone odstępem: narzędzia budowy, biblioteki GTK i Qt, pakowanie deb i Flatpak, kontenery bez demona, Node, Rust, JDK, Go | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_PID_FILE` | /tmp/.danaco-exec-{id}.pid | plik numeru grupy procesów polecenia w maszynie | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_POWEROFF_TIMEOUT_S` | 120 | limit wyłączenia maszyny wzorca po cloud-init | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_PROGRAMS_DIR` | /home/danaco/programy | katalog programów maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_QEMU_ARGS` | -machine q35,accel=kvm -cpu host -smp {cpus} -m {memory_mb}M -device virtio-balloon-pci,free-page-reporting=on -drive file={disk},if=virtio,discard=unmap,detect-zeroes=unmap -nic user,model=virtio-net-pci{network} -object rng-random,id=los,filename=/dev/urandom -device virtio-rng-pci,rng=los -display none -monitor none -serial file:{console} | argumenty QEMU; pola: przydział, dysk, przekierowanie SSH, plik konsoli | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_QEMU_PROGRAM` | qemu-system-x86_64 | program QEMU w obrazie | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_RUN_ARGS` | --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 | dodatkowe argumenty kontenera maszyny i budowy wzorca | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_SEED_COMMAND` | python3 -m http.server {port} --bind 127.0.0.1 | serwer danych cloud-init NoCloud w kontenerze budowy | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_SEED_PORT` | 8123 | port serwera danych cloud-init | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_SEED_SMBIOS` | type=1,serial=ds=nocloud;s=http://10.0.2.2:{port}/ | wpis SMBIOS wskazujący dane cloud-init | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_SESSION_MOUNT` | /sesja | punkt podpięcia katalogu sesji w kontenerze | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_SOURCE_CHECKSUMS` | SHA512SUMS | plik sum SHA-512 obrazów | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_SOURCE_IMAGE` | debian-13-genericcloud-amd64.qcow2 | plik obrazu chmurowego | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_SOURCE_URL` | https://cloud.debian.org/images/cloud/trixie/latest/ | adres obrazów chmurowych Debiana 13 | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_START_S` | 180 | najdłuższy czas do odpowiedzi SSH po starcie | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_TEMPLATE_MOUNT` | /wzorzec | punkt podpięcia wzorca w kontenerze | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_TEMPLATE_POLL_S` | 5 | odstęp sprawdzania końca cloud-init | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_TEMPLATE_TIMEOUT_S` | 1800 | najdłuższa budowa wzorca | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_TIMEZONE` | Europe/Warsaw | strefa czasowa maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_USER` | danaco | konto w maszynie | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_WORK_DIR` | /home/danaco/praca | katalog pracy maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_MEMORY_SHARE_PCT` | 50 | udział pamięci hosta przydzielany maszynie, w procentach | `vm/README.md` |
+| `DANACO_VM_LOCAL_NAME_MAX_CHARS` | 40 | najdłuższa część nazwy kontenera z sesji i z profilu | `vm/README.md` |
+| `DANACO_VM_LOCAL_PODMAN_HOST_ID` | 0:0 | to samo dla podman bez uprawnień administratora (konto `root` kontenera to konto Code CLI) | `vm/README.md` |
+| `DANACO_VM_LOCAL_PODMAN_KVM_ARGS` | --group-add keep-groups | argumenty dostępu do KVM w podman | `vm/README.md` |
+| `DANACO_VM_LOCAL_PULL_TIMEOUT_S` | 1800 | limit czasu pobrania obrazu kontenera w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_PURGE_COMMAND` | find {mount} -mindepth 1 -delete | polecenie kontenera pomocniczego usuwające pliki zapisane przez konto `root` | `vm/README.md` |
+| `DANACO_VM_LOCAL_READY_INTERVAL_S` | 2 | odstęp prób gotowości maszyny w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_RESULTS_MAX_MB` | 2048 | największy łączny rozmiar plików `Get` | `vm/README.md` |
+| `DANACO_VM_LOCAL_RUNTIME` | auto | środowisko kontenerów: `auto`, `docker` albo `podman`; inna wartość działa jak `auto` | `vm/README.md` |
+| `DANACO_VM_LOCAL_RUNTIME_ORDER` | docker podman | kolejność prób przy `auto`, rodzaje rozdzielone odstępem | `vm/README.md` |
+| `DANACO_VM_LOCAL_RUNTIME_PROBE_TIMEOUT_S` | 15 | limit czasu próby `<program> info` w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_RUNTIME_PROBE_TTL_S` | 300 | czas ważności udanej próby `info` w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_SLOTS` | 2 | najwyższa liczba działających sesji jednego środowiska na hoście | `vm/README.md` |
+| `DANACO_VM_LOCAL_SSH_ALIVE_INTERVAL_S` | 30 | `ServerAliveInterval` SSH w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_SSH_CONNECT_TIMEOUT_S` | 10 | `ConnectTimeout` SSH w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_SSH_KEY_COMMENT` | danaco-code@{host} | komentarz klucza; `{host}` to nazwa hosta | `vm/README.md` |
+| `DANACO_VM_LOCAL_SSH_KEY_FILE` | ssh/id_ed25519 | plik klucza hosta względem katalogu stanu | `vm/README.md` |
+| `DANACO_VM_LOCAL_SSH_KEYGEN_PROGRAM` | ssh-keygen | program tworzący klucz hosta | `vm/README.md` |
+| `DANACO_VM_LOCAL_SSH_PROBE_TIMEOUT_S` | 15 | limit jednej próby gotowości SSH w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_SSH_PROGRAM` | ssh | program SSH hosta | `vm/README.md` |
+| `DANACO_VM_LOCAL_STORAGE_DIR` | puste | katalog stanu; puste oznacza `$XDG_DATA_HOME/danaco-code/vm` (bez `XDG_DATA_HOME`: `$HOME/.local/share/danaco-code/vm`) | `vm/README.md` |
+| `DANACO_VM_LOCAL_UPLOAD_MAX_MB` | 2048 | największy łączny rozmiar plików `Upload` | `vm/README.md` |
 | `DANACO_VM_LOCAL_VNC_COORDINATE_MAX` | 8192 | najwyższa współrzędna akcji `move` i `click` (najwyżej 65535) | `vm/README.md` |
 | `DANACO_VM_LOCAL_VNC_KEY_PARTS_MAX` | 4 | najwyższa liczba członów kombinacji klawiszy | `vm/README.md` |
 | `DANACO_VM_LOCAL_VNC_MAX_ACTIONS` | 100 | najwyższa liczba akcji jednej serii `vncInput` | `vm/README.md` |
@@ -184,5 +258,44 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_VNC_SERVER_TEXT_MAX_BYTES` | 200 | najdłuższy tekst serwera (powód odmowy, nazwa ekranu) przenoszony do wyniku w bajtach; nadwyżka jest pomijana | `vm/README.md` |
 | `DANACO_VM_LOCAL_VNC_SHARED` | włączona | flaga współdzielenia w `ClientInit`: włączona zostawia połączenia innych widzów (podgląd noVNC), wyłączona prosi serwer o ich rozłączenie | `vm/README.md` |
 | `DANACO_VM_LOCAL_VNC_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` w znakach | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_BALLOON_MIN_MB` | 4096 | najmniejsza pamięć Windows przy ściskaniu balonem | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_CLIPBOARD_WAIT_S` | 10 | najdłuższe oczekiwanie na schowek pulpitu przed wklejeniem | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_COMMAND_MAX_CHARS` | 16000 | najdłuższe polecenie `Exec` | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_DESKTOP_WAIT_S` | 90 | najdłuższe oczekiwanie na pulpit po odpowiedzi SSH | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_DISK_FILE` | data.qcow2 | plik dysku wzorca i warstwy sesji | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_ENV` | VERSION=11e REGION=pl-PL KEYBOARD=pl-PL RAM_CHECK=N DISK_FMT=qcow2 USER_PORTS=22 BALLOONING=Y BALLOONING_RAM_THRESHOLD=70 BALLOONING_RAM_THRESHOLD_HARD=85 | zmienne dockur rozdzielone odstępem | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_IMAGE` | docker.io/dockurr/windows:latest | obraz dockur z Windows i `qemu-img` | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MAX_ACTIONS` | 100 | najwyższa liczba akcji jednego `Input` | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MAX_CPUS` | 16 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MAX_MEMORY_MB` | 32768 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_CPUS` | 2 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB` | 64 | wymagane wolne miejsce katalogu stanu | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_MEMORY_MB` | 4096 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_OEM_MOUNT` | /oem | punkt podpięcia skryptu pierwszego logowania | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_OUTPUT_WIDTH` | 4096 | szerokość wierszy wyjścia PowerShell | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_PASSWORD_BYTES` | 18 | liczba losowych bajtów hasła konta | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_PASTE_MAX_CHARS` | 20000 | najdłuższy tekst akcji `type` i `paste` | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_PAUSE_MAX_S` | 30 | najdłuższa akcja `pause` przyjmowana przez stos | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_RDP_PORT` | 3389 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_RESOURCE_ENV` | RAM_SIZE={memory_gb}G CPU_CORES={cpus} BALLOONING_MIN_MEM={balloon_gb}G | zmienne dockur z przydziału zasobów | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_RUN_ARGS` | --device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 120 | dodatkowe argumenty kontenera | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_SCREEN_MAX_PX` | 8192 | największa współrzędna akcji ekranu | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_SHARE` | \\host.lan\Data | udział katalogu wymiany widziany w Windows | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_SHARED_MOUNT` | /shared | punkt podpięcia katalogu wymiany | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_SSH_PORT` | 22 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_START_S` | 300 | najdłuższy czas do odpowiedzi SSH po starcie | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_STATE_FILES` | windows.base windows.boot windows.mac windows.rom windows.vars windows.ver | pliki stanu dockur kopiowane z wzorca do sesji | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_STOP_GRACE_S` | 180 | czas zamknięcia ACPI po instalacji wzorca | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_STORAGE_MOUNT` | /storage | punkt podpięcia dysku sesji w kontenerze dockur | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_MOUNT` | /wzorzec | punkt podpięcia wzorca | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_POLL_S` | 30 | odstęp sprawdzania końca instalacji i notatek postępu | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S` | 7200 | najdłuższa instalacja wzorca | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` i `paste` | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_USER` | danaco | konto Windows (pole `USERNAME` pliku konta i konto SSH) | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_VNC_PORT` | 5900 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S` | 60 | limit czasu połączenia VNC | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_WEB_PORT` | 8006 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_WORK_DIR` | C:\praca | katalog pracy maszyny | `vm/README.md` |
 
 Plik generowany poleceniem `bun core/scripts/plugins.ts`; zmiany wprowadza się w `plugin.source.json`, `tool.json` i `SKILL.md`.

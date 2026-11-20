@@ -97,6 +97,7 @@ pobrano 0 plików (0 B) do /projekty/app/wyniki; bez zmian od poprzedniego pobra
 - Pliki nowe są zapisywane bez migawki; plików identycznych narzędzie nie zapisuje.
 - Ścieżki chronione nie są zapisywane: plik docelowy objęty ochroną jest pomijany i liczony w `chronione pominięte N`.
 - Wymagana jest działająca sesja; po `VmLinuxStop` dane maszyny nie istnieją.
+- Forma `local`: wyniki przechodzą jako tar.gz przez SSH (dowiązania rozwinięte; archiwum z dowiązaniem, plikiem specjalnym albo ścieżką poza katalog jest odrzucane w całości); limit `DANACO_VM_LOCAL_RESULTS_MAX_MB`, najwyżej `DANACO_VM_LOCAL_DOWNLOAD_MAX_PATHS` ścieżek.
 
 ## Pułapki i typowe błędy
 

@@ -9,6 +9,7 @@ import type { BackendCall } from "../backend.ts";
 import { COMMON_PREFIX, CLOUD_PREFIX, LOCAL_PREFIX, readBranch } from "../branches.ts";
 import { LOCAL_STACKS } from "../local/stacks.ts";
 import type { ContainerRuntime } from "../local/stack.ts";
+import { readLocalSettings } from "../local/settings.ts";
 import { POOLS } from "../names.ts";
 import { readVmSettings } from "../settings.ts";
 
@@ -35,22 +36,21 @@ test("formy: wykaz, rozpoznanie i forma przeciwna", () => {
   expect(otherForm("cloud")).toBe("local");
 });
 
-test("backend lokalny tej rewizji zgłasza niedostępność z kodem niedostępności, a backend chmury jest wbudowany", async () => {
+test("backendy wbudowane: każda forma ma własny backend", () => {
   const backends = createBackends();
   expect(FORMS.map((form) => backends[form].form)).toEqual(["local", "cloud"]);
-  expect(await backends.local.capability("linux", context, settings)).toEqual({ form: "local", environment: "linux", available: false, reasons: ["local backend not built into this revision"], details: {} });
-  expect(await backends.local.execute(backendCall("linux"))).toEqual({ code: 69, stdout: "", stderr: "local backend not built into this revision", timedOut: false, durationMs: 0 });
 });
 
-test("stosy formy lokalnej obejmują cztery środowiska, a szkielety zwracają niedostępność", async () => {
+test("stosy formy lokalnej obejmują cztery środowiska; linux i windows wymagają KVM i programów SSH hosta", async () => {
   expect(Object.keys(LOCAL_STACKS)).toEqual([...POOLS]);
+  for (const pool of POOLS) expect(LOCAL_STACKS[pool].environment).toBe(pool);
+  expect(LOCAL_STACKS.linux.requirements({})).toEqual({ kvm: true, cpus: 2, memoryMb: 2048, diskGb: 20, programs: ["ssh", "ssh-keygen"] });
+  expect(LOCAL_STACKS.windows.requirements({ DANACO_VM_LOCAL_SSH_PROGRAM: "/opt/ssh", DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB: "90" })).toEqual({ kvm: true, cpus: 2, memoryMb: 4096, diskGb: 90, programs: ["/opt/ssh", "ssh-keygen"] });
   const runtime: ContainerRuntime = { kind: "docker", program: "/usr/bin/docker", run: () => Promise.reject(new Error("bez procesów w teście")) as Promise<SpawnOutcome> };
   const host = { cpus: 4, memoryMb: 8192, diskFreeGb: 100, kvm: true, programs: {} };
-  for (const pool of POOLS) {
-    const stack = LOCAL_STACKS[pool];
-    expect(stack.environment).toBe(pool);
-    expect(stack.requirements({})).toEqual({ kvm: false, cpus: 0, memoryMb: 0, diskGb: 0, programs: [] });
-    const result = await stack.execute({ call: backendCall(pool), runtime, host, stateDir: "/nie/ma" });
+  for (const pool of ["android", "design-studio"] as const) {
+    const local = { call: backendCall(pool), runtime, host, stateDir: "/nie/ma", signal: new AbortController().signal, settings: readLocalSettings({}) };
+    const result = await LOCAL_STACKS[pool].execute(local);
     expect(result.code).toBe(69);
     expect(result.stderr).toBe(pool + " local stack not built into this revision");
   }
