@@ -97,3 +97,11 @@ test("EvidenceVerify opisuje parametr name jako filtr, a EvidenceRecord jako naz
   expect(description("EvidenceVerify", "name")).toBe("Zawęża dowody do nazwy nadanej przy zapisie. Domyślnie wszystkie dowody.");
   expect(description("EvidenceRecord", "name")).toContain("nowszy dowód tej nazwy zastępuje starszy");
 });
+
+test("opisy narzędzi mówią o punkcie kontrolnym i przywróceniu (rollback), bez frazy zakazanej słownikiem i bez mieszanki z „rollback”", () => {
+  const texts = JSON.stringify(native.registry.list().map((tool) => [tool.description, tool.inputSchema, tool.commands ?? null]));
+  expect(texts).not.toMatch(/punkt\S* powrotu|punkt\S* rollback/i);
+  expect(native.registry.get("GitCheckpoint")?.description).toContain("Służy do przywrócenia (rollback) stanu sprzed ryzykownej zmiany.");
+  expect(native.registry.get("GitStage")?.description).toContain("punkt kontrolny do przywrócenia (rollback) GitCheckpoint");
+  expect(native.registry.get("SessionWorkspace")?.commands?.entries["checkpoint"]?.description).toBe("tworzy wspólny punkt kontrolny wszystkich korzeni");
+});

@@ -100,6 +100,7 @@ Integrator podłącza `api` z `index.ts` jako `services.lsp`; program korzystaj�
 | `DANACO_TOOLS_LSP_TIMEOUT_MAX_S` | 120 | górna granica `timeout_s` |
 | `DANACO_TOOLS_LSP_INDEX_MAX_FILES` | 20000 | limit plików indeksu |
 | `DANACO_TOOLS_LSP_FILE_BYTES_MAX` | 1048576 | limit rozmiaru pliku |
+| `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS` | 1500 | cisza serwera bez prac w toku (ms, co najmniej 50), po której obowiązuje ostatnia publikacja diagnostyki dokumentu; skraca czas kontroli po zapisie `Edit`, `Write` i `NotebookEdit` dla szybkich serwerów języka |
 
 ## Testy
 

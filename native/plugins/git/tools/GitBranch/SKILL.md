@@ -1,6 +1,6 @@
 ---
 name: git-branch
-description: "Gałęzie lokalne i drzewa robocze repozytorium git: wykaz, tworzenie, przełączanie z ochroną niezapisanych zmian, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań, dodawanie drzewa roboczego oraz przegląd i opróżnianie kosza odwołań. Używaj, gdy pada „utwórz gałąź”, „przełącz na gałąź”, „jakie są gałęzie”, „usuń gałąź”, „zmień nazwę gałęzi”, „dodaj worktree”, „przywróć usuniętą gałąź”, oraz gdy bieżąca gałąź jest chroniona i trzeba założyć gałąź roboczą."
+description: "Gałęzie lokalne i drzewa robocze repozytorium git: wykaz, tworzenie, przełączanie z ochroną niezapisanych zmian, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań, dodawanie i usuwanie drzewa roboczego oraz przegląd i opróżnianie kosza odwołań. Używaj, gdy pada „utwórz gałąź”, „przełącz na gałąź”, „jakie są gałęzie”, „usuń gałąź”, „zmień nazwę gałęzi”, „dodaj worktree”, „usuń worktree”, „przywróć usuniętą gałąź”, oraz gdy bieżąca gałąź jest chroniona i trzeba założyć gałąź roboczą."
 license: "Plik LICENSE pluginu git"
 metadata:
   tool: GitBranch
@@ -12,7 +12,7 @@ metadata:
 
 ## Do czego służy
 
-`GitBranch` zarządza gałęziami lokalnymi repozytorium git i jego drzewami roboczymi. Polecenie wybiera parametr `action`: wykaz gałęzi (`list`, domyślne), tworzenie (`create`), przełączanie (`switch`), usuwanie w dwóch krokach (`delete`), zmiana nazwy (`rename`), drzewa robocze (`worktree_add`, `worktree_list`) oraz kosz odwołań z kopiami usuniętych gałęzi i wpisów schowka (`trash_list`, `trash_purge`). Wynik to wykaz albo jeden wiersz potwierdzenia, np. `utworzono feature/x z ed97dec | bieżąca: feature/x`. Narzędzie nie scala gałęzi, nie zmienia gałęzi zdalnych i niczego nie wysyła.
+`GitBranch` zarządza gałęziami lokalnymi repozytorium git i jego drzewami roboczymi. Polecenie wybiera parametr `action`: wykaz gałęzi (`list`, domyślne), tworzenie (`create`), przełączanie (`switch`), usuwanie w dwóch krokach (`delete`), zmiana nazwy (`rename`), drzewa robocze (`worktree_add`, `worktree_list`, `worktree_remove` w dwóch krokach) oraz kosz odwołań z kopiami usuniętych gałęzi i wpisów schowka (`trash_list`, `trash_purge`). Wynik to wykaz albo jeden wiersz potwierdzenia, np. `utworzono feature/x z ed97dec | bieżąca: feature/x`. Narzędzie nie scala gałęzi, nie zmienia gałęzi zdalnych i niczego nie wysyła.
 
 ## Kiedy używać, a kiedy innego narzędzia
 
@@ -22,6 +22,7 @@ metadata:
 | nowa gałąź robocza, przełączenie gałęzi | `GitBranch` (`create`, `switch`) |
 | usunięcie albo zmiana nazwy gałęzi | `GitBranch` (`delete`, `rename`) |
 | osobny katalog roboczy dla gałęzi | `GitBranch` (`worktree_add`) |
+| usunięcie drzewa roboczego po zakończeniu pracy | `GitBranch` (`worktree_remove`) |
 | odzyskanie usuniętej gałęzi | `GitBranch` (`trash_list`, potem `create` ze `start_point`) |
 | sama nazwa bieżącej gałęzi razem ze stanem zmian | `GitStatus` |
 | rewizje gałęzi, porównanie gałęzi | `GitLog` z `range`, `GitDiff` z `base` i `target` |
@@ -41,6 +42,7 @@ Polecenie wybiera parametr `action`; wartość domyślna to `list`.
 | `rename` | zmienia nazwę gałęzi lokalnej | `name`, `new_name` | — |
 | `worktree_add` | dodaje drzewo robocze dla gałęzi nowej albo istniejącej | `name`, `path` | `start_point` |
 | `worktree_list` | wykaz drzew roboczych: `ścieżka gałąź skrót` | — | — |
+| `worktree_remove` | usuwa drzewo robocze (gałąź zostaje): z `path` podgląd, z `plan_id` wykonanie | — | `path`, `plan_id`, `intended` |
 | `trash_list` | wykaz kosza odwołań: `nazwa skrót data temat` | — | — |
 | `trash_purge` | usuwa pozycje kosza: bez `plan_id` podgląd, z `plan_id` wykonanie | — | `names`, `plan_id` |
 
@@ -52,10 +54,10 @@ Polecenie wybiera parametr `action`; wartość domyślna to `list`.
 | `start_point` | string | `create`, `worktree_add` | Rewizja początkowa nowej gałęzi: skrót, gałąź albo znacznik. Domyślnie HEAD. |
 | `switch` | boolean | `create` | Przełącza na nową gałąź od razu. Domyślnie `false`. |
 | `checkpoint` | boolean | `switch` | Przy niezapisanych zmianach tworzy przed przełączeniem punkt kontrolny i pomija alarm. Domyślnie `false`. |
-| `intended` | array<string> | `switch`, `delete` | Elementy z alarmu potwierdzone jako zamierzone: dla `switch` ścieżki zmienionych plików, dla `delete` nazwa gałęzi niescalonej; najwyżej 500. Domyślnie brak. |
-| `plan_id` | string | `delete`, `trash_purge` | Identyfikator `plan-N` z podglądu; wykonuje zaplanowaną operację. Domyślnie brak (podgląd). |
+| `intended` | array<string> | `switch`, `delete`, `worktree_remove` | Elementy z alarmu potwierdzone jako zamierzone: dla `switch` ścieżki zmienionych plików, dla `delete` nazwa gałęzi niescalonej, dla `worktree_remove` ścieżka drzewa z niezatwierdzonymi zmianami; najwyżej 500. Domyślnie brak. |
+| `plan_id` | string | `delete`, `worktree_remove`, `trash_purge` | Identyfikator `plan-N` z podglądu; wykonuje zaplanowaną operację. Domyślnie brak (podgląd). |
 | `new_name` | string | `rename` | Nowa nazwa gałęzi, do 200 znaków. Wymagany. |
-| `path` | string | `worktree_add` | Katalog nowego drzewa roboczego; nie może istnieć. Wymagany. |
+| `path` | string | `worktree_add`, `worktree_remove` | Katalog drzewa roboczego: w `worktree_add` nowy (nie może istnieć, wymagany), w `worktree_remove` istniejące drzewo z wykazu `worktree_list` (wymagany w podglądzie). |
 | `names` | array<string> | `trash_purge` | Nazwy pozycji kosza do usunięcia, najwyżej 200. Domyślnie wszystkie. |
 | `verbosity` | `quiet`, `normal`, `verbose` | wszystkie | W `list`: `quiet` zwraca same nazwy, `verbose` rozwija gałęzie scalone i dopisuje wiersz `chronione: …`. Domyślnie `normal`. |
 | `format` | `text`, `json` | wszystkie | `json` zwraca dane strukturalne. Domyślnie `text`. |
@@ -145,11 +147,34 @@ Nowe drzewo robocze z nową gałęzią:
 drzewo robocze /repo/projekt-wt | gałąź eksperyment (nowa)
 ```
 
+Usunięcie drzewa roboczego z niezatwierdzonymi zmianami: podgląd, potem wykonanie z potwierdzeniem:
+
+```json
+{ "repo": "/repo/projekt", "action": "worktree_remove", "path": "/repo/projekt-wt" }
+```
+
+```text
+plan-8 usunięcie drzewa roboczego /repo/projekt-wt (gałąź eksperyment): NIEZATWIERDZONE ZMIANY: pliki 1; wykonanie wymaga intended=["/repo/projekt-wt"] i zapisze je w punkcie kontrolnym
+wykonanie: GitBranch action=worktree_remove plan_id=plan-8
+  - notatki.txt
+gałąź eksperyment zostaje; usunięcie gałęzi: GitBranch action=delete
+```
+
+```json
+{ "action": "worktree_remove", "plan_id": "plan-8", "intended": ["/repo/projekt-wt"] }
+```
+
+```text
+usunięto drzewo robocze /repo/projekt-wt | gałąź eksperyment zostaje
+punkt kontrolny cp-5 (pliki 1) | przywrócenie: GitBranch action=worktree_add, potem GitCheckpoint action=restore checkpoint_id=cp-5 w nowym drzewie
+```
+
 ## Zasady działania
 
 - Wywołanie działa w tle: potwierdzenie `work-N` wraca natychmiast, wynik przychodzi zdarzeniem `result`. Do kontekstu trafia najwyżej 1000 znaków (zmiana przez `max_chars`); pełny wynik: `$DANACO_SESSION/native/results/work-N.txt`.
-- Dwa kroki: `delete` i `trash_purge` najpierw zwracają podgląd z `plan-N`, a wykonują po wywołaniu z `plan_id`. Plan jest jednorazowy i ważny 900 s.
-- Alarm przed wykonaniem (`!!! ALARM`): `switch` przy niezapisanych zmianach oraz `delete` gałęzi niescalonej z HEAD niczego nie zmieniają, dopóki wywołanie nie zostanie powtórzone z `checkpoint: true` albo z `intended` o wartościach podanych w alarmie.
+- Dwa kroki: `delete`, `worktree_remove` i `trash_purge` najpierw zwracają podgląd z `plan-N`, a wykonują po wywołaniu z `plan_id`. Plan jest jednorazowy i ważny 900 s.
+- Alarm przed wykonaniem (`!!! ALARM`): `switch` przy niezapisanych zmianach, `delete` gałęzi niescalonej z HEAD i `worktree_remove` drzewa z niezatwierdzonymi zmianami (także plikami nieśledzonymi) niczego nie zmieniają, dopóki wywołanie nie zostanie powtórzone z `checkpoint: true` albo z `intended` o wartościach podanych w alarmie.
+- `worktree_remove` zapisuje niezatwierdzone zmiany w punkcie kontrolnym `cp-N` przed usunięciem; gałąź zostaje.
 - Usunięta gałąź zostaje w koszu odwołań pod `refs/danaco/trash/<nazwa>`; odzyskuje ją `create` ze `start_point` równym skrótowi z wyniku albo z `trash_list`. Opróżnienia kosza (`trash_purge`) nie da się cofnąć.
 - Kontrola kompletności: `delete` i `rename` wykazują pozostawione odwołania do starej nazwy w plikach śledzonych (`plik:wiersz`).
 - Gałęzi chronionych (`main`, `master`, `release/*`) nie można usunąć ani przemianować; przełączenie na nie jest dozwolone.
@@ -175,11 +200,15 @@ Komunikaty rzadziej spotykane; każdy kończy wywołanie bez zmian w repozytoriu
 - `ERR not_found: Nie ma w koszu odwołań: x. Wykaz: GitBranch action=trash_list.` — `names` w `trash_purge` wskazuje pozycję spoza kosza.
 - `ERR permission_denied: Brak zgody na usunięcie gałęzi.` — bramka uprawnień odrzuciła wykonanie `delete` (dla `trash_purge`: `Brak zgody na opróżnienie kosza odwołań.`).
 - `ERR invalid_argument: Ścieżka drzewa roboczego już istnieje: …` — `worktree_add` wymaga nieistniejącego katalogu.
+- `ERR not_found: Nie ma drzewa roboczego … Wykaz: GitBranch action=worktree_list.` — `worktree_remove` przyjmuje ścieżkę z wykazu drzew.
+- `ERR invalid_argument: Główne drzewo robocze repozytorium nie może zostać usunięte.`, `ERR permission: Drzewo robocze … jest zablokowane (git worktree lock).` — `worktree_remove` usuwa wyłącznie dodatkowe, niezablokowane drzewa.
+- `ERR plan_stale: Drzewo robocze … zmieniło się po podglądzie; plan utracił ważność.` — HEAD drzewa albo jego niezatwierdzone pliki zmieniły się; powtórz podgląd `worktree_remove`.
+- `ERR invalid_argument: Katalog roboczy narzędzi leży w drzewie …` — drzewa zawierającego katalog roboczy narzędzi nie da się usunąć. Pliki z poświadczeniami nie trafiają do punktu kontrolnego; wynik wymienia je w wierszu `pominięte w punkcie kontrolnym`.
 
 ## Narzędzia powiązane
 
 - `GitStatus` — bieżąca gałąź ze stanem zmian; pokazuje, czy przełączenie wywoła alarm.
 - `GitCommit` — rewizja na gałęzi roboczej utworzonej przez `create`.
-- `GitCheckpoint` — punkt kontrolny tworzony przez `switch` z `checkpoint: true`; pozwala wrócić do stanu plików sprzed przełączenia.
+- `GitCheckpoint` — punkt kontrolny tworzony przez `switch` z `checkpoint: true` i przez `worktree_remove` drzewa z niezatwierdzonymi zmianami; pozwala przywrócić (rollback) stan plików.
 - `GitStage` — schowek jako inny sposób odłożenia zmian przed przełączeniem; usunięte wpisy schowka trafiają do tego samego kosza odwołań.
 - `GitLog` — rewizje gałęzi (`range`) przed jej usunięciem.

@@ -9,7 +9,8 @@ Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/write` zawie
 | `OK /ścieżka:120-134 +3 -2 sha=ab12cd34ef56 op=op-8` | zapisano; `op-N` przyjmuje `Undo` | zmienione |
 | `OK /ścieżka bez zmian` | treść już zgodna | nietknięte |
 | `PODGLĄD /ścieżka …` | `dry_run=true` | nietknięte |
-| `plan-N: plików 4, zmian 12 (+12 -12); nic nie zapisano — wykonanie: action=apply plan_id=plan-N` | podgląd operacji dwukrokowej | nietknięte |
+| `plan-N: plików 4, zmian 12 (+12 -12); nic nie zapisano — wykonanie: action=apply plan_id=plan-N` | podgląd operacji dwukrokowej `Edit` | nietknięte |
+| `plan-N: plików 3, w tym zmienianych istniejących 2 (+5 -3); nic nie zapisano — wykonanie: action=apply plan_id=plan-N` | podgląd wsadu `Write` zmieniającego istniejące pliki | nietknięte |
 | `!!! ALARM: ZMIANA WYKRACZA POZA WSKAZANY CEL — ZAPIS WSTRZYMANY !!!` | zmiana narusza elementy poza celem; ponowienie z `intended=[…]` | nietknięte |
 | `WYCOFANO op-N: …` z wierszami `plik:wiersz:kolumna komunikat [kontroler]` | zapis wprowadził nowy błąd | przywrócone |
 | `PLAN ODRZUCONY: …`, `ODRZUCONO przed zapisem: …` | błąd składni wykryty przed zapisem | nietknięte |
@@ -18,6 +19,8 @@ Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/write` zawie
 Po wierszu rozstrzygającym: pozostawione odwołania (`Kontrola kompletności: …`), najwyżej 6 wierszy różnicy (`-12 stara`, `+12 nowa`), noty dopasowania. Pełna różnica operacji leży w `$DANACO_SESSION/native/safety/operations/op-N/change.diff`. Pole `data` wyniku niesie `status`, `operation`, `path`, `sha256`, `added`, `removed`, `plan_id`.
 
 ## 2. `Write`
+
+Polecenia: `write` (domyślne), `plan`, `apply`.
 
 | Parametr | Znaczenie | Domyślnie |
 |---|---|---|
@@ -28,12 +31,14 @@ Po wierszu rozstrzygającym: pozostawione odwołania (`Kontrola kompletności: �
 | `mkdir_parents`, `mode_octal` | katalogi nadrzędne, prawa pliku | `false`, prawa pliku |
 | `expect_sha256` | oczekiwany skrót pliku | brak |
 | `target` | zapis strukturalny: `{key}`, `{section}`, `{symbol}` — `content` zastępuje wartość klucza albo element | brak |
-| `files` | wsad plików jako jedna transakcja; pozycja ma pola jak pojedynczy zapis | brak |
+| `files` | wsad do 100 plików jako jedna transakcja; pozycja ma pola jak pojedynczy zapis | brak |
 | `intended` | elementy z alarmu potwierdzone jako zamierzone | brak |
 | `validate` | `off`, `warn`, `reject` | `reject` |
 | `diff`, `dry_run`, `skip_if_identical`, `verbosity` | jak w MCP | `stat`, `false`, `true`, `normal` |
 
 Nadpisanie istniejącego pliku: elementy zmienione są celem zapisu, elementy znikające (funkcje, klucze, sekcje) wstrzymują zapis alarmem. Zachowywane są: BOM, końce wierszy, końcowy znak nowego wiersza, prawa pliku.
+
+Wsad `files` (wymaganie W7.5): same nowe pliki `write` zapisuje jednym krokiem. Wsad, w którym choć jedna pozycja zmienia treść istniejącego pliku (`overwrite`, `append`, `prepend`, `target`), niczego nie zapisuje i zwraca podgląd z planem: wiersz `plan-N`, wykaz plików z licznikami i rodzajem (`nowy`, `zmiana`, `bez zmian`) oraz próbkę różnic plików zmienianych. `plan` daje taki podgląd dla dowolnego wsadu, także samych nowych plików. `apply` z `plan_id` zapisuje wszystkie pliki jedną transakcją (jedna operacja `op-N`) z treścią z chwili podglądu, także dla pozycji z `content_from`. Alarm, brak odczytu i nowy błąd składni są zgłaszane już w podglądzie (`PLAN ODRZUCONY: …`), a plan wtedy nie powstaje. Plan jest jednorazowy, ważny 900 s i traci ważność po zmianie któregokolwiek pliku wsadu, także po pojawieniu się pliku planowanego jako nowy (`ERR plan_stale` z nazwą pliku).
 
 ## 3. `Edit`
 
@@ -78,7 +83,7 @@ Polecenia i tryb wykonania opisuje `native/files/write/PROGRAM.md`. Parametry: `
 | Zmiana nazwy i usunięcie | brak kontroli | wykaz pozostawionych odwołań w podglądzie i w wyniku |
 | Cofanie | pojedyncza edycja | każda operacja, także wieloplikowa, przez `Undo` |
 | Wynik | nagłówek agenta, odnośniki, pełna różnica | jeden wiersz rozstrzygający i najwyżej 6 wierszy różnicy |
-| `Write` | jeden plik, cała treść | wsad `files`, zapis strukturalny `target` |
+| `Write` | jeden plik, cała treść | wsad `files` z planem, gdy zmienia istniejące pliki; zapis strukturalny `target` |
 
 Pomiar na pliku 400 wierszy (mediana z 6 wywołań, stanowisko testowe z kanałem w pamięci): `Edit` 4,8 ms od przyjęcia do doręczenia i 180 znaków wyniku, `Write` 1,1 ms i 125 znaków. Scenariuszy `Edit`, `Write` i `NotebookEdit` nie ma w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/bench/scenarios.json`, więc porównanie z MCP narzędziem pomiarowym nie zostało wykonane.
 
@@ -91,7 +96,7 @@ Zmienne `DANACO_TOOLS_FILES_WRITE_<NAZWA>`; agent nie ma parametru, który je zn
 | `SCOPE` | korzenie zapisu rozdzielone dwukropkiem; zapis poza nimi trafia do `context.permission` z polem `outside_scope=true` i wymaga odpowiedzi `allow` | brak ograniczenia |
 | `SCOPE_MODE` | `deny`: zapis poza korzeniami `SCOPE` jest odrzucany (`ERR outside_scope`) bez pytania o zgodę, o ile wywołanie nie ma roli Operatora; każda inna wartość zostawia decyzję bramce zgody | pytanie o zgodę |
 | `VALIDATE` | najniższy poziom kontroli po zapisie (`off`, `warn`, `reject`); niższa wartość parametru `validate` jest podnoszona | `off` |
-| `REQUIRE_READ` | wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`); obejmuje `Write`, `NotebookEdit` oraz polecenia `edit`, `plan` i `apply` narzędzia `Edit` | `1` |
+| `REQUIRE_READ` | wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`); obejmuje `NotebookEdit` oraz polecenia `write`, `plan` i `apply` narzędzia `Write` i polecenia `edit`, `plan` i `apply` narzędzia `Edit` | `1` |
 | `PYTHON_SERVICE` | `0` wyłącza trwały proces kontroli składni Pythona; kontrola startuje wtedy interpreter przy każdej zmianie | `1` |
 | `PYTHON_IDLE_S` | czas bezczynności, po którym proces kontroli składni Pythona jest zatrzymywany | 300 |
 | `MAX_BYTES` | największy plik dopuszczony do zmiany | 8388608 |
@@ -99,6 +104,7 @@ Zmienne `DANACO_TOOLS_FILES_WRITE_<NAZWA>`; agent nie ma parametru, który je zn
 | `MASS_MAX_FILES` | największa liczba plików planu | 500 |
 | `MASS_ELEMENTS` | liczba elementów, powyżej której `replace_all` jednym krokiem bez celu wymaga potwierdzenia elementów w `intended` albo planu | 3 |
 | `DIFF_LINES` | liczba wierszy różnicy w wyniku | 6 |
+| `DIAGNOSTICS_TIMEOUT_S` | ile sekund kontrola po zapisie czeka na diagnostykę serwera języka (usługa `lsp`); ciszę serwera ustawia `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS` | 5 |
 
 ## 7. Usługi wstrzykiwane (`context.service`)
 
@@ -147,12 +153,11 @@ Plik `tests/sidecontent.test.ts` sprawdza dla każdego trybu, że alarm powstaje
 | Narzędzie | Tryby objęte testem |
 |---|---|
 | `Edit` | `old_string` przez granicę funkcji, `regex`, `line_range`, `insert_after`, `insert_before` z `at_line`, `target` z treścią połykającą sąsiada, seria `edits`, `occurrence`, `replace_all` z celem, `in_lines`, pusty `old_string` na istniejącym pliku, `undo` po późniejszej zmianie, `plan` wielu plików, kontrola kompletności w `plan` i `apply` |
-| `Write` | `content_from`, `dry_run`, wsad `files`, `append`, `prepend`, `create`, `target` |
+| `Write` | `content_from`, `dry_run`, wsad `files` (alarm w podglądzie planu), `append`, `prepend`, `create`, `target` |
 | `NotebookEdit` | `replace`, `replace` z `find`, `clear_outputs`, `insert`, `copy`, `move`, rozbieżne `cell_id` i `index`, `delete`, `ops`, zamiana w wielu komórkach, `normalize` |
 
 ### 9.5 Ograniczenia pozostawione świadomie
 
 - `mode_octal` ustawia prawa po transakcji, poza dziennikiem operacji: `FileEdit` warstwy `native/safety` nie przyjmuje praw pliku.
 - Nowa treść zaczynająca się znacznikiem BOM w pliku bez znacznika jest zapisywana bez kontroli po zapisie (błąd składni jest odrzucany przed zapisem).
-- Wsad `files` narzędzia `Write` jest jednokrokowy (transakcja bez planu) — do decyzji Operatora.
 - Czas `Edit` wyznaczają kroki warstwy `native/safety` i rdzenia (migawka, dziennik, zapis atomowy, numer operacji); w `native/files/write` nie ma kroku do skrócenia bez utraty ochrony.

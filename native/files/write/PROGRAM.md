@@ -13,9 +13,19 @@
 
 | Narzędzie | Nazwa MCP | Polecenia | Licencja | Status |
 |---|---|---|---|---|
-| `Write` | `Write` (`danaco_write`) | — | `LICENSE` | zbudowane |
+| `Write` | `Write` (`danaco_write`) | `write`, `plan`, `apply` | `LICENSE` | zbudowane |
 | `Edit` | `Edit` (`danaco_edit`) | `edit`, `plan`, `apply` | `LICENSE` | zbudowane |
 | `NotebookEdit` | `NotebookEdit` (`danaco_notebook_edit`) | `read`, `replace`, `insert`, `delete`, `move`, `copy`, `clear_outputs`, `normalize`, `export`, `ops`, `apply` | `LICENSE` | zbudowane |
+
+## Polecenia narzędzia `Write`
+
+Parametr wyboru: `action`; polecenie domyślne: `write` (wywołanie bez `action` odpowiada wywołaniu MCP).
+
+| Polecenie | Skutek | Parametry |
+|---|---|---|
+| `write` | zapis jednego pliku albo wsadu `files` jedną transakcją; wsad, którego pozycja zmienia istniejący plik, zwraca podgląd z `plan-N` zamiast zapisu (W7.5) | `file_path`, `content`, `content_from`, `mode`, `expect_sha256`, `mkdir_parents`, `mode_octal`, `eol`, `target`, `files`, `skip_if_identical`, `diff`, `validate`, `dry_run`, `intended`, `verbosity` |
+| `plan` | podgląd wsadu `files` z planem, także samych nowych plików; niczego nie zapisuje; alarm, brak odczytu i nowy błąd składni są zgłaszane przed utworzeniem planu | `files` (wymagany), `validate`, `intended`, `verbosity` |
+| `apply` | wykonanie planu jedną transakcją z treścią z chwili podglądu; plan traci ważność po zmianie któregokolwiek pliku wsadu | `plan_id` (wymagany), `verbosity` |
 
 ## Polecenia narzędzia `Edit`
 
@@ -57,6 +67,7 @@ Parametr wyboru: `action` (wymagany, jak w MCP).
 | `NotebookEdit` `delete`, `ops`, `clear_outputs` wszystkich komórek | dwa kroki: podgląd z `plan_id`, potem `apply` |
 | `format` (`markdown`, `compact`) | `text` i `json` |
 | `Edit` bez wymogu odczytu dla zmian wielu plików (MCP nie ma planu) | `plan` i `apply` wymagają odczytu albo sumy każdego zmienianego pliku |
+| `Write` zapisuje każdy plik osobnym wywołaniem bez podglądu | wsad `files` jedną transakcją; wsad zmieniający istniejące pliki w dwóch krokach (`write` albo `plan`, potem `apply`) |
 | `NotebookEdit` `read`: pierwszy wiersz ze ścieżką | pierwszy wiersz bez ścieżki z wywołania (`komórek N etag=…`; wersja nbformat w `data.nbformat`) |
 | `skip_if_identical=false` (`Write`) wymusza zapis identycznej treści | treść identyczna nie tworzy operacji (magazyn operacji pomija brak różnic); parametr jest przyjmowany dla zgodności |
 | `mode_octal` w dzienniku zmian | prawa ustawiane po transakcji, poza dziennikiem operacji (ograniczenie `native/safety`) |
@@ -68,4 +79,4 @@ Parametr wyboru: `action` (wymagany, jak w MCP).
 - Wynik zaczyna się wierszem rozstrzygającym (`OK …`, `plan-N: …`, `!!! ALARM …`, `WYCOFANO …`, `ERR …`); ucinanie i plik pełnego wyniku należą do rdzenia.
 - Usługi wstrzykiwane przez integratora: `reads` (rejestr odczytów narzędzia `Read`) i `lsp` (diagnostyka pliku); brak usługi nie zatrzymuje narzędzia.
 - Proces usługowy rdzenia `files-python-check` (`context.processes`): trwała kontrola składni Pythona; wyłącza go `DANACO_TOOLS_FILES_WRITE_PYTHON_SERVICE=0`.
-- Sterowanie Operatora dodane po przeglądzie: `SCOPE_MODE=deny` (twarda odmowa zapisu poza korzeniami), `PYTHON_SERVICE`, `PYTHON_IDLE_S`; opis w `README.md`, sekcje 6 i 9.
+- Sterowanie Operatora dodane po przeglądzie: `SCOPE_MODE=deny` (twarda odmowa zapisu poza korzeniami), `PYTHON_SERVICE`, `PYTHON_IDLE_S`, `DIAGNOSTICS_TIMEOUT_S` (czas oczekiwania na diagnostykę serwera języka po zapisie); opis w `README.md`, sekcje 6 i 9.

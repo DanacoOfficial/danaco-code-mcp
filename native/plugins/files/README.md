@@ -40,7 +40,7 @@ Praca na plikach projektu: Read czyta treść i jej fragmenty, Stat podaje metad
 | `NotebookEdit` | `files` | `read`, `replace`, `insert`, `delete`, `move`, `copy`, `clear_outputs`, `normalize`, `export`, `ops`, `apply` | Czyta i zmienia notatnik Jupyter na poziomie komórek: zarys, źródła, zamiana treści, wstawienie, usunięcie, przeniesienie, kopia, czyszczenie wyjść, eksport do skryptu albo Markdown. Użyj do zmian pliku .ipynb zamiast Edit i Write, bo nietknięte komórki wracają znak w znak; zmiany wielu komórek i usunięcia mają podgląd, a operacje cofa Undo. |
 | `Read` | `files` | — | Czyta plik tekstowy, obraz, PDF albo notatnik i zwraca treść z numerami wierszy i skrótem sha256; zakres wskazują wiersze, symbol kodu, sekcja Markdown, klucz konfiguracji albo komórka, także w wielu plikach. Użyj do odczytu znanego pliku i przed jego zmianą; nieznaną ścieżkę znajdzie SearchFile, miejsce w treści SearchContent, a metadane Stat. |
 | `Stat` | `files` | — | Zwraca metadane wielu ścieżek jednym wywołaniem: istnienie, typ, rozmiar, czas zmiany, prawa, skrót sha256, liczbę wierszy i stan git, bez czytania treści do kontekstu. Użyj, aby sprawdzić, czy plik istnieje i jak jest duży przed odczytem albo czy zmienił się od ostatniego odczytu. |
-| `Write` | `files` | — | Zapisuje całą treść pliku: tworzy nowy, nadpisuje istniejący, dopisuje na początku albo końcu, zastępuje wartość klucza, sekcję albo symbol, a kilka plików zapisuje jedną transakcją. Użyj do nowych plików i wymiany całej treści; fragment zmienia Edit, a notatnik NotebookEdit. Zapis usuwający elementy pliku wstrzymuje alarm, a operacje cofa Undo. |
+| `Write` | `files` | `write`, `plan`, `apply` | Zapisuje całą treść pliku: tworzy nowy, nadpisuje istniejący, dopisuje na początku albo końcu, zastępuje wartość klucza, sekcję albo symbol, a wsad plików jedną transakcją, zmianę istniejących po podglądzie z planem. Użyj do nowych plików i wymiany całej treści; fragment zmienia Edit. Usunięcie elementów pliku wstrzymuje alarm; operacje cofa Undo. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 
@@ -69,6 +69,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_FILES_SEARCH_STRUCTURE_MAX_BYTES` | 1000000 | największy plik analizowany dla `scope` i `enclosing` | `files/README.md` |
 | `DANACO_TOOLS_FILES_SEARCH_TIMEOUT_S` | 30 | limit czasu `rg` i `git ls-files` | `files/README.md` |
 | `DANACO_TOOLS_FILES_STAT_MAX_PATHS` | 200 | największa liczba ścieżek po rozwinięciu wzorców | `files/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_DIAGNOSTICS_TIMEOUT_S` | 5 | ile sekund kontrola po zapisie czeka na diagnostykę serwera języka (usługa `lsp`); ciszę serwera ustawia `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS` | `files/write/README.md` |
 | `DANACO_TOOLS_FILES_WRITE_DIFF_LINES` | 6 | liczba wierszy różnicy w wyniku | `files/write/README.md` |
 | `DANACO_TOOLS_FILES_WRITE_MASS_ELEMENTS` | 3 | liczba elementów, powyżej której `replace_all` jednym krokiem bez celu wymaga potwierdzenia elementów w `intended` albo planu | `files/write/README.md` |
 | `DANACO_TOOLS_FILES_WRITE_MASS_MAX_FILES` | 500 | największa liczba plików planu | `files/write/README.md` |
@@ -76,7 +77,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_FILES_WRITE_MAX_EDITS` | 200 | największa liczba pozycji `edits` | `files/write/README.md` |
 | `DANACO_TOOLS_FILES_WRITE_PYTHON_IDLE_S` | 300 | czas bezczynności, po którym proces kontroli składni Pythona jest zatrzymywany | `files/write/README.md` |
 | `DANACO_TOOLS_FILES_WRITE_PYTHON_SERVICE` | 1 | `0` wyłącza trwały proces kontroli składni Pythona; kontrola startuje wtedy interpreter przy każdej zmianie | `files/write/README.md` |
-| `DANACO_TOOLS_FILES_WRITE_REQUIRE_READ` | 1 | wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`); obejmuje `Write`, `NotebookEdit` oraz polecenia `edit`, `plan` i `apply` narzędzia `Edit` | `files/write/README.md` |
+| `DANACO_TOOLS_FILES_WRITE_REQUIRE_READ` | 1 | wymóg odczytu pliku w sesji przed zmianą (działa z usługą `reads`); obejmuje `NotebookEdit` oraz polecenia `write`, `plan` i `apply` narzędzia `Write` i polecenia `edit`, `plan` i `apply` narzędzia `Edit` | `files/write/README.md` |
 | `DANACO_TOOLS_FILES_WRITE_SCOPE` | brak ograniczenia | korzenie zapisu rozdzielone dwukropkiem; zapis poza nimi trafia do `context.permission` z polem `outside_scope=true` i wymaga odpowiedzi `allow` | `files/write/README.md` |
 | `DANACO_TOOLS_FILES_WRITE_SCOPE_MODE` | pytanie o zgodę | `deny`: zapis poza korzeniami `SCOPE` jest odrzucany (`ERR outside_scope`) bez pytania o zgodę, o ile wywołanie nie ma roli Operatora; każda inna wartość zostawia decyzję bramce zgody | `files/write/README.md` |
 | `DANACO_TOOLS_FILES_WRITE_VALIDATE` | off | najniższy poziom kontroli po zapisie (`off`, `warn`, `reject`); niższa wartość parametru `validate` jest podnoszona | `files/write/README.md` |

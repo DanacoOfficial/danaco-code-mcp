@@ -18,8 +18,8 @@
 | `GitDiff` | `GitDiff` (pakiet `danaco_git`) | — | `LICENSE` | zbudowane |
 | `GitLog` | `GitLog` (pakiet `danaco_git`) | — | `LICENSE` | zbudowane |
 | `GitShow` | `GitShow` (pakiet `danaco_git`) | — | `LICENSE` | zbudowane |
-| `GitBranch` | `GitBranch` (pakiet `danaco_git`) | `list`, `create`, `switch`, `delete`, `rename`, `worktree_add`, `worktree_list`, `trash_list`, `trash_purge` | `LICENSE` | zbudowane |
-| `GitCommit` | `GitCommit` (pakiet `danaco_git`) | — (dwa kroki przez `plan_id`) | `LICENSE` | zbudowane |
+| `GitBranch` | `GitBranch` (pakiet `danaco_git`) | `list`, `create`, `switch`, `delete`, `rename`, `worktree_add`, `worktree_list`, `worktree_remove`, `trash_list`, `trash_purge` | `LICENSE` | zbudowane |
+| `GitCommit` | `GitCommit` (pakiet `danaco_git`) | — (tryby `files`, `all`, `staged`; dwa kroki przez `plan_id`) | `LICENSE` | zbudowane |
 | `GitCheckpoint` | brak (narzędzie nowe) | `create`, `list`, `compare`, `restore`, `delete` | `LICENSE` | zbudowane |
 | `GitStage` | brak (narzędzie nowe) | `list`, `add`, `unstage`, `stash_push`, `stash_list`, `stash_apply`, `stash_drop`, `restore` | `LICENSE` | zbudowane |
 | `GitReview` | brak (narzędzie nowe) | — | `LICENSE` | zbudowane |
@@ -37,6 +37,7 @@ Parametr wyboru: `action`; polecenie domyślne: `list`.
 | `rename` | zmienia nazwę gałęzi i wykazuje pozostawione odwołania do starej nazwy | `name`, `new_name` (wymagane) |
 | `worktree_add` | dodaje drzewo robocze dla gałęzi nowej albo istniejącej | `name`, `path` (wymagane), `start_point` |
 | `worktree_list` | wykaz drzew roboczych | — |
+| `worktree_remove` | usuwa dodatkowe drzewo robocze w dwóch krokach; gałąź zostaje; niezatwierdzone zmiany wstrzymuje alarm, a po potwierdzeniu trafiają do punktu kontrolnego przed `git worktree remove --force`; drzewo główne, zablokowane i zawierające katalog roboczy narzędzi są odrzucane | `path` (podgląd), `plan_id` (wykonanie), `intended` (ścieżka drzewa) |
 | `trash_list` | wykaz kosza odwołań: kopie usuniętych gałęzi i wpisów schowka (`stash-<skrót>`) | — |
 | `trash_purge` | usuwa pozycje kosza odwołań w dwóch krokach | `names` (podgląd; domyślnie wszystkie), `plan_id` (wykonanie) |
 
@@ -76,8 +77,8 @@ Nazwy sześciu narzędzi MCP i wszystkie ich parametry pozostają bez zmian. Ró
 | parametr `save_to` | usunięty | pełny wynik każdego wywołania jest zawsze w `$DANACO_SESSION/native/results/work-N.txt`, a pełna różnica w `$DANACO_SESSION/native/git/diffs/` (pole `diff_path`); zapis poza katalog sesji jest zabroniony wymaganiem Operatora |
 | parametr `fields` | zachowany we wszystkich dziewięciu narzędziach | podanie pól samo wybiera wynik `json` zawężony do tych pól (w MCP pola zawężały dane strukturalne) |
 | podgląd Operatora (panel git, `diff_ref`) | dane strukturalne w `data` oraz plik różnicy `diff_path`; pole `view` wyniku nie jest wypełniane | model podglądu (`ViewModel`) jest częścią Code CLI (`/danaco-nexus/danaco-projects/danaco-code/src/view`) i nie należy do interfejsu rdzenia natywnego; wypełnienie wymaga integracji po stronie Code CLI |
-| `GitBranch`: brak usuwania | dodane `delete`, `rename`, `worktree_add`, `worktree_list`, `trash_list`, `trash_purge` | usunięcie dwukrokowe z kopią odwołania; wysyłanie i wymuszenia nadal niedostępne |
-| `GitCommit`: `files` albo `all` | zachowane; `all=true` w dwóch krokach, dodatkowo `amend`, `signoff`, `intended`, `plan_id` | wymaganie dwóch kroków dla operacji masowych |
+| `GitBranch`: brak usuwania | dodane `delete`, `rename`, `worktree_add`, `worktree_list`, `worktree_remove`, `trash_list`, `trash_purge` | usunięcie dwukrokowe z kopią odwołania; wysyłanie i wymuszenia nadal niedostępne |
+| `GitCommit`: `files` albo `all` | zachowane; `all=true` w dwóch krokach, dodatkowo `staged` (rewizja dokładnie z indeksu, bez `git add` i bez `--only`; przy MERGE_HEAD dokończenie scalenia w dwóch krokach), `amend`, `signoff`, `intended`, `plan_id` | wymaganie dwóch kroków dla operacji masowych; indeks selektywny `GitStage` trafia do rewizji bez utraty fragmentów |
 
 Narzędzia `GitCheckpoint`, `GitStage` i `GitReview` nie mają odpowiednika MCP.
 
@@ -89,7 +90,7 @@ Narzędzia `GitCheckpoint`, `GitStage` i `GitReview` nie mają odpowiednika MCP.
 | `GitLog symbol` | historia wierszy elementu przez `git log -L`; granice z pliku w rewizji końcowej zakresu; wyklucza `follow` i `stat` (git nie łączy `-L` z zestawieniem liczbowym) |
 | `GitDiff ignore_moved` | własne wykrywanie bloków (co najmniej 3 wiersze identyczne po obcięciu białych znaków), ponieważ `git diff --color-moved` oznacza przeniesienia wyłącznie kolorem, a wynik narzędzia jest bez kolorów |
 | `GitDiff word_diff` | wiersz sumy ma jednostkę `słowa` (liczba zmienionych segmentów słów), a dane pole `unit` (`words` albo `lines`) |
-| `GitStage` przy odłączonym HEAD i w trakcie operacji git | polecenia indeksu nie są odrzucane, bo dodanie do indeksu służy rozwiązywaniu konfliktów; odrzucane są gałęzie chronione, a rewizję w tych stanach odrzuca `GitCommit` |
+| `GitStage` przy odłączonym HEAD i w trakcie operacji git | polecenia indeksu nie są odrzucane, bo dodanie do indeksu służy rozwiązywaniu konfliktów; odrzucane są gałęzie chronione, a rewizję w tych stanach odrzuca `GitCommit` (poza dokończeniem scalenia przez `staged=true`, gdy indeks nie ma niescalonych wpisów) |
 | wybór wierszy w `GitStage` | dotyczy plików zmienionych; plik nowy albo usuwany wskazuje się całym fragmentem; w bloku zmian wiersze usunięte i dodane są łączone w pary według kolejności |
 | filtry repozytorium (np. LFS) | odczyt, punkty kontrolne i operacje indeksu działają z wyłączonymi sterownikami filtrów; filtry wykonuje wyłącznie zapis w trybie pełnym (`GitCommit`, `GitBranch switch`, `stash`, `worktree_add`). Punkt kontrolny przechowuje więc treść pliku roboczego, a przywrócenie zapisuje treść obiektu bez filtra `smudge` |
 | punkt kontrolny bez indeksu | punkt utworzony przy konfliktach w indeksie albo przed wprowadzeniem zapisu indeksu nie niesie stanu indeksu; `restore index=true` zgłasza wtedy `ERR invalid_argument` |

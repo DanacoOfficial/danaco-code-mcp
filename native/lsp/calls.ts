@@ -148,7 +148,7 @@ async function codeActions(bench: Workbench, target: Target, endLine: number, li
   const last = Math.max(first, endLine - 1);
   const served = await bench.withServer(target.language, target.root, async (client) => {
     bench.open(client, target.path);
-    const known = ((await client.diagnostics(target.path, Math.min(bench.remainingMs(), 2000), bench.context.signal)) ?? []).filter((item) => overlaps(item, first, last));
+    const known = ((await client.diagnostics(target.path, Math.min(bench.remainingMs(), 2000), bench.context.signal, bench.settings.diagnosticsQuietMs)) ?? []).filter((item) => overlaps(item, first, last));
     const range = { start: { line: first, character: 0 }, end: { line: last, character: bench.lineText(target.path, last + 1).length } };
     const raw = (await bench.ask(client, "textDocument/codeAction", { textDocument: { uri: fileUri(target.path) }, range, context: { diagnostics: known } })) as RawAction[] | null;
     return { actions: raw ?? [], server: client.name };

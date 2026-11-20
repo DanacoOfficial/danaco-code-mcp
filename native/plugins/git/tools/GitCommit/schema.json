@@ -20,11 +20,15 @@
           "minLength": 1
         },
         "maxItems": 500,
-        "description": "Jawna lista plików i katalogów rewizji; wyklucza all. Domyślnie brak."
+        "description": "Jawna lista plików i katalogów rewizji; zatwierdza pełną treść roboczą plików; wyklucza all i staged. Domyślnie brak."
       },
       "all": {
         "type": "boolean",
-        "description": "Rewizja wszystkich zmian (także plików nieśledzonych) w dwóch krokach; wyklucza files. Domyślnie false."
+        "description": "Rewizja wszystkich zmian (także plików nieśledzonych) w dwóch krokach; wyklucza files i staged. Domyślnie false."
+      },
+      "staged": {
+        "type": "boolean",
+        "description": "Rewizja dokładnie z indeksu (także fragmentów dodanych przez GitStage), bez dodawania plików; przy scaleniu w toku dokańcza je w dwóch krokach; wyklucza files i all. Domyślnie false."
       },
       "amend": {
         "type": "boolean",

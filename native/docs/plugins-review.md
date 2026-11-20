@@ -127,7 +127,7 @@ Pozycje z powodem zaczynającym się od „ZAMKNIĘTE” zostały naprawione po 
 
 | Uwaga | Powód |
 |---|---|
-| `GitCommit` nie tworzy rewizji z samego indeksu; scalenia z konfliktem nie da się dokończyć narzędziami. | wymaga decyzji o nowym trybie rewizji |
+| `GitCommit` nie tworzy rewizji z samego indeksu; scalenia z konfliktem nie da się dokończyć narzędziami. | ZAMKNIĘTE: `staged=true` zatwierdza dokładnie indeks (bez `git add` i bez `--only`) z samokontrolą różnicy indeksu, a w trakcie scalenia bez niescalonych wpisów dokańcza je w dwóch krokach z planem wiązanym z HEAD, MERGE_HEAD i drzewem indeksu (`native/git/commit.ts`, testy `git/tests/write.test.ts`) |
 | `VmExec` z `output_filter` albo `output=errors` zapisuje do pliku pełnego wyniku wyjście przefiltrowane. | wymaga decyzji względem wymagania o pełnym wyniku w katalogu sesji |
 | Zrzut ekranu z własnym `path` nadpisuje istniejący plik bez alarmu. | wymaga decyzji względem wymagania o alarmie przed zapisem |
 | Ponowny `Start` działającej sesji bez `ttl_min` wyłącza samoczynne zatrzymanie; plan zatrzymania uznaje plik za pobrany po rozmiarze. | ZAMKNIĘTE: ponowny `Start` bez `ttl_min` zachowuje limit bezczynności z `get_on_stop` i `target_dir`; plan porównuje rozmiar i skrót treści SHA-256 policzony w maszynie, a czas modyfikacji wchodzi do kontroli aktualności planu (`native/vm/operations.ts`, test `vm/tests/lifecycle.test.ts`) |

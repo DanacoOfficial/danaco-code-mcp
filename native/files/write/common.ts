@@ -27,6 +27,8 @@ interface WriteSettings {
   /** Liczba elementów, powyżej której `replace_all` jednym krokiem bez celu wymaga potwierdzenia elementów. */
   massElements: number;
   diffLines: number;
+  /** Ile sekund kontrola po zapisie czeka na diagnostykę serwera języka (usługa `lsp`). */
+  diagnosticsTimeoutS: number;
 }
 
 /** Plik wczytany jednym odczytem: treść bez znacznika BOM oraz cechy stylu potrzebne do zachowania przy zapisie. */
@@ -107,6 +109,7 @@ function readWriteSettings(env: EnvSource): WriteSettings {
     massMaxFiles: positive(env, "MASS_MAX_FILES", 500),
     massElements: positive(env, "MASS_ELEMENTS", 3),
     diffLines: positive(env, "DIFF_LINES", 6),
+    diagnosticsTimeoutS: positive(env, "DIAGNOSTICS_TIMEOUT_S", 5),
   };
 }
 

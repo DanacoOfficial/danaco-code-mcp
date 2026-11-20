@@ -4,6 +4,7 @@
 import type { EnvSource } from "../core/index.ts";
 
 const PREFIX = "DANACO_TOOLS_LSP_";
+const DIAGNOSTICS_QUIET_MS = 1500;
 
 /** Ustawienia Operatora programu `lsp`; agent nie ma parametru, który je zmienia. */
 interface LspSettings {
@@ -21,6 +22,8 @@ interface LspSettings {
   initOptions: Readonly<Record<string, unknown>>;
   /** Czas, przez który serwer z nieudanym uruchomieniem nie jest uruchamiany ponownie. */
   retryMs: number;
+  /** Cisza serwera bez prac w toku, po której obowiązuje ostatnia publikacja diagnostyki dokumentu. */
+  diagnosticsQuietMs: number;
 }
 
 function numberSetting(env: EnvSource, name: string, fallback: number, minimum: number): number {
@@ -74,8 +77,9 @@ function readLspSettings(env: EnvSource): LspSettings {
     commands: serverCommands(env),
     initOptions: initOptions(env),
     retryMs: numberSetting(env, "RETRY_S", 300, 0) * 1000,
+    diagnosticsQuietMs: numberSetting(env, "DIAGNOSTICS_QUIET_MS", DIAGNOSTICS_QUIET_MS, 50),
   };
 }
 
-export { readLspSettings };
+export { DIAGNOSTICS_QUIET_MS, readLspSettings };
 export type { LspSettings };

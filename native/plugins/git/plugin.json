@@ -12,7 +12,7 @@
   "tools": [
     {
       "name": "GitBranch",
-      "short": "Zarządza gałęziami lokalnymi i drzewami roboczymi: wykaz, tworzenie, przełączanie, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań oraz dodawanie drzewa roboczego. Użyj, aby rozpocząć pracę na gałęzi roboczej, gdy bieżąca jest chroniona, albo uporządkować gałęzie. Nie scala gałęzi i niczego nie wysyła do repozytorium zdalnego.",
+      "short": "Zarządza gałęziami lokalnymi i drzewami roboczymi: wykaz, tworzenie, przełączanie, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań oraz dodawanie i usuwanie drzew roboczych. Użyj, aby zacząć pracę na gałęzi roboczej, gdy bieżąca jest chroniona, albo uporządkować gałęzie. Nie scala gałęzi i niczego nie wysyła do repozytorium zdalnego.",
       "program": "git",
       "path": "tools/GitBranch",
       "side_effects": "write",
@@ -25,6 +25,7 @@
         "rename",
         "worktree_add",
         "worktree_list",
+        "worktree_remove",
         "trash_list",
         "trash_purge"
       ]
@@ -46,7 +47,7 @@
     },
     {
       "name": "GitCommit",
-      "short": "Tworzy rewizję ze wskazanych plików albo dwuetapowo ze wszystkich zmian, z komunikatem Conventional Commits, podpisem i stopką autorstwa; alarm wstrzymuje ją przy sekrecie, pliku poza zakresem zapisu albo znaczniku konfliktu. Użyj po spójnej zmianie na gałęzi roboczej; nie wysyła do repozytorium zdalnego, a poprawia tylko ostatnią rewizję sesji.",
+      "short": "Tworzy rewizję z plików, dokładnie z indeksu albo dwuetapowo ze wszystkich zmian i przy dokończeniu scalenia; komunikat Conventional Commits, podpis i stopka autorstwa, alarm przy sekrecie, pliku poza zakresem zapisu albo znaczniku konfliktu. Użyj po spójnej zmianie na gałęzi roboczej; niczego nie wysyła, poprawia tylko ostatnią rewizję sesji.",
       "program": "git",
       "path": "tools/GitCommit",
       "side_effects": "write",
@@ -122,7 +123,7 @@
       "name": "git-branch",
       "tool": "GitBranch",
       "path": "tools/GitBranch/SKILL.md",
-      "description": "Gałęzie lokalne i drzewa robocze repozytorium git: wykaz, tworzenie, przełączanie z ochroną niezapisanych zmian, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań, dodawanie drzewa roboczego oraz przegląd i opróżnianie kosza odwołań. Używaj, gdy pada „utwórz gałąź”, „przełącz na gałąź”, „jakie są gałęzie”, „usuń gałąź”, „zmień nazwę gałęzi”, „dodaj worktree”, „przywróć usuniętą gałąź”, oraz gdy bieżąca gałąź jest chroniona i trzeba założyć gałąź roboczą."
+      "description": "Gałęzie lokalne i drzewa robocze repozytorium git: wykaz, tworzenie, przełączanie z ochroną niezapisanych zmian, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań, dodawanie i usuwanie drzewa roboczego oraz przegląd i opróżnianie kosza odwołań. Używaj, gdy pada „utwórz gałąź”, „przełącz na gałąź”, „jakie są gałęzie”, „usuń gałąź”, „zmień nazwę gałęzi”, „dodaj worktree”, „usuń worktree”, „przywróć usuniętą gałąź”, oraz gdy bieżąca gałąź jest chroniona i trzeba założyć gałąź roboczą."
     },
     {
       "name": "git-checkpoint",
@@ -134,7 +135,7 @@
       "name": "git-commit",
       "tool": "GitCommit",
       "path": "tools/GitCommit/SKILL.md",
-      "description": "Rewizja w repozytorium git z jawnej listy plików albo, w dwóch krokach, ze wszystkich zmian: komunikat Conventional Commits, podpis Signed-off-by, stopka autorstwa, samokontrola przed zapisem (sekret, plik poza zakresem zapisu, znacznik konfliktu wstrzymują rewizję alarmem) i poprawienie ostatniej rewizji sesji. Używaj, gdy pada „zrób commit”, „zatwierdź zmiany”, „zapisz rewizję”, „popraw komunikat ostatniej rewizji”, „zatwierdź wszystko”."
+      "description": "Rewizja w repozytorium git z jawnej listy plików, dokładnie z indeksu przygotowanego przez GitStage albo, w dwóch krokach, ze wszystkich zmian i przy dokańczaniu scalenia: komunikat Conventional Commits, podpis Signed-off-by, stopka autorstwa, samokontrola przed zapisem (sekret, plik poza zakresem zapisu, znacznik konfliktu wstrzymują rewizję alarmem) i poprawienie ostatniej rewizji sesji. Używaj, gdy pada „zrób commit”, „zatwierdź zmiany”, „zapisz rewizję”, „zatwierdź to, co w indeksie”, „dokończ scalenie”, „popraw komunikat ostatniej rewizji”, „zatwierdź wszystko”."
     },
     {
       "name": "git-diff",
