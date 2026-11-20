@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { PermissionDecision, ResultEvent } from "../../../core/index.ts";
 import { createHarness, temporarySession } from "../../../core/testing.ts";
@@ -309,4 +309,24 @@ test("wynik domyślny mieści się w limicie 1000 znaków, a pełny trafia do pl
   expect(preview.text).toContain("Wykonanie: Delete action=apply plan_id=plan-1");
   expect(preview.resultPath.startsWith(join(bench.harness.sessionDir, "native", "results"))).toBe(true);
   expect(readFileSync(preview.resultPath, "utf8")).toContain("PODGLĄD plan-1");
+});
+
+test("przywrócenie odtwarza bajty pliku ze znacznikiem BOM i końcami CRLF, prawa pliku oraz dowiązanie", async () => {
+  const bench = createBench();
+  const bytes = Buffer.concat([Buffer.from("\uFEFFa\r\nb\r\n", "utf8"), Buffer.from([0x00, 0xff, 0xfe])]);
+  const path = join(bench.root, "data", "a.bin");
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, bytes);
+  chmodSync(path, 0o751);
+  const target = bench.file("data/real.txt", "dane\r\n");
+  const link = join(bench.root, "data", "link.txt");
+  symlinkSync(target, link);
+  const plan = await bench.planId({ paths: ["data"], recursive: true, check_references: false });
+  expect((await bench.call({ action: "apply", plan_id: plan })).isError).toBe(false);
+  expect(existsSync(path)).toBe(false);
+  expect((await bench.call({ action: "restore", operation_id: "op-1" })).text).toContain("przywrócono z kosza sesji");
+  expect(readFileSync(path).equals(bytes)).toBe(true);
+  expect(statSync(path).mode & 0o777).toBe(0o751);
+  expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  expect(readFileSync(link, "utf8")).toBe("dane\r\n");
 });
