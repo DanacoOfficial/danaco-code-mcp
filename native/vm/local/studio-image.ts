@@ -3,9 +3,9 @@
 // Version: 1.1.0
 
 import { join } from "node:path";
-import { BUILD_STEP, shortHash } from "./containers.ts";
+import { BUILD_STEP, networkRefusal, shortHash } from "./containers.ts";
 import { filled } from "./settings.ts";
-import { checked, ensureDirectory, runtime } from "./studio-host.ts";
+import { checked, ensureDirectory, runtime, StudioError } from "./studio-host.ts";
 import type { StudioRun } from "./studio-host.ts";
 import { COMPOSITION_WRAPPER, STUDIO_PROGRAM } from "./studio-program.ts";
 import type { StudioSettings } from "./studio-settings.ts";
@@ -44,11 +44,13 @@ function imageTag(settings: StudioSettings): string {
   return settings.IMAGE + ":" + shortHash(dockerfile(settings, process.getuid?.() ?? 0, process.getgid?.() ?? 0), 12);
 }
 
-/** Obraz sandboxa: istniejący lokalnie albo zbudowany ze strumienia wejścia (bez kontekstu budowy). */
+/** Obraz sandboxa: istniejący lokalnie albo zbudowany po zgodzie bramki sieci ze strumienia wejścia (bez kontekstu budowy). */
 async function ensureImage(run: StudioRun): Promise<string> {
   const tag = imageTag(run.settings);
   const present = await runtime(run, ["image", "inspect", "--format", "{{.Id}}", tag]);
   if (present.exitCode === 0) return tag;
+  const refused = await networkRefusal(run.local, run.settings.BASE_IMAGE);
+  if (refused !== "") throw new StudioError("budowa obrazu sandboxa " + tag + " z sieci (obraz bazowy, pakiety systemu i npm) " + refused);
   const progress = run.local.call.progress;
   progress("budowa obrazu sandboxa " + tag + " (" + run.local.runtime.kind + ")");
   const context = ensureDirectory(join(run.root, "build"));

@@ -3,9 +3,10 @@
 // Version: 1.1.0
 
 import { randomUUID } from "node:crypto";
+import { rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { VmResult } from "../backend.ts";
-import { packDirectory, unpackArchive } from "../archive.ts";
+import { packToFile, unpackFile } from "../archive.ts";
 import type { OperationOf } from "../requests.ts";
 import { containerRunning, listContainers } from "./containers.ts";
 import { ensureLinuxTemplate, templateState } from "./linux-template.ts";
@@ -14,8 +15,8 @@ import type { LinuxSettings } from "./linux-settings.ts";
 import { activeSession, jsonResult, poolDescription, startMachine, stopMachine, waitUntil } from "./machine.ts";
 import type { ActiveSession, SessionFile, SessionPlace } from "./machine.ts";
 import { hostIdentity, kvmArguments, outcomeText, StackError } from "./runtime.ts";
-import { argumentsOf, filled, readLocalSettings, settingsOf, transferLimits } from "./settings.ts";
-import { receiveArchive, sendArchive, sshAnswers, sshRun, unixQuote } from "./ssh.ts";
+import { argumentsOf, filled, MEGABYTE, readLocalSettings, settingsOf, transferLimits } from "./settings.ts";
+import { copyFile, sshAnswers, sshRun, unixQuote } from "./ssh.ts";
 import type { SshTarget } from "./ssh.ts";
 import type { LocalContext, LocalStack } from "./stack.ts";
 
@@ -57,7 +58,7 @@ async function linuxReady(local: LocalContext, linux: LinuxSettings, place: Sess
   });
   if (!ready) throw new StackError("Linux nie odpowiedział w wyznaczonym czasie (" + linux.START_S + " s)");
   await checkedSsh(local, target, "mkdir -p " + unixQuote(linux.WORK_DIR) + " " + unixQuote(linux.PROGRAMS_DIR), "katalogi pracy");
-  const described = (await sshRun(local, target, ". /etc/os-release; echo \"$PRETTY_NAME\"; nproc; free -g | awk '/Mem/{print $2}'")).stdout;
+  const described = (await sshRun(local, target, linux.DESCRIBE_COMMAND)).stdout;
   const [system = null, vcpu = null, ram = null] = described.split("\n").map((line) => line.trim()).filter((line) => line !== "");
   const allocation = linuxAllocation(local, linux);
   return {
@@ -109,15 +110,39 @@ async function linuxExec(local: LocalContext, linux: LinuxSettings, operation: O
   return { code: local.call.settings.numbers.TIMEOUT_CODE, stdout: outcome.stdout, stderr: "przekroczony czas polecenia (" + limit + " s)", timedOut: true, durationMs: 0 };
 }
 
+/** Plik przesyłu hosta w katalogu sesji maszyny (prawa 0700); usuwany po operacji. */
+function transferArchive(active: ActiveSession): string {
+  return join(active.place.dir, "transfer-" + randomUUID() + ".tar.gz");
+}
+
+async function removeMachineFile(local: LocalContext, target: SshTarget, path: string): Promise<void> {
+  await sshRun(local, target, "rm -f " + unixQuote(path), { signal: new AbortController().signal }).catch(() => undefined);
+}
+
+/** Archiwum projektu w pliku hosta, kopia scp do pliku tymczasowego maszyny i rozpakowanie w katalogu pracy. */
 async function linuxUpload(local: LocalContext, linux: LinuxSettings, operation: OperationOf<"upload">): Promise<VmResult> {
-  const { target } = activeTarget(local, linux);
-  const packed = await packDirectory(operation.sourceDir, transferLimits(settingsOf(local), "upload"));
-  const work = unixQuote(linux.WORK_DIR);
-  if (operation.replace) await checkedSsh(local, target, "find " + work + " -mindepth 1 -delete", "wyczyszczenie katalogu pracy");
-  local.call.progress("Kopiowanie " + packed.files + " plików do " + linux.WORK_DIR);
-  const outcome = await sendArchive(local, target, packed.bytes, "set -o pipefail; mkdir -p " + work + " && base64 -d | tar -xzf - --no-same-owner -C " + work, local.call.request.timeoutS * 1000);
-  if (outcome.exitCode !== 0) throw new StackError("kopiowanie projektu do maszyny nie powiodło się: " + outcomeText(outcome, settingsOf(local)));
-  return jsonResult({ plikow: packed.files, bajtow: packed.size, katalog_pracy: linux.WORK_DIR, zastapiono: operation.replace, pominiete: packed.skipped });
+  const { active, target } = activeTarget(local, linux);
+  const archive = transferArchive(active);
+  const remote = filled(linux.TRANSFER_FILE, { id: randomUUID() });
+  const timeoutMs = local.call.request.timeoutS * 1000;
+  try {
+    const packed = await packToFile(operation.sourceDir, archive, transferLimits(settingsOf(local), "upload"));
+    const work = unixQuote(linux.WORK_DIR);
+    if (operation.replace) await checkedSsh(local, target, "find " + work + " -mindepth 1 -delete", "wyczyszczenie katalogu pracy");
+    local.call.progress("Kopiowanie " + packed.files + " plików do " + linux.WORK_DIR);
+    try {
+      await copyFile(local, target, "to", archive, remote, timeoutMs);
+    } catch (error) {
+      await removeMachineFile(local, target, remote);
+      throw error;
+    }
+    const unpack = "mkdir -p " + work + " && tar -xzf " + unixQuote(remote) + " --no-same-owner -C " + work + "; kod=$?; rm -f " + unixQuote(remote) + "; exit $kod";
+    const outcome = await sshRun(local, target, unpack, { timeoutMs });
+    if (outcome.exitCode !== 0) throw new StackError("kopiowanie projektu do maszyny nie powiodło się: " + outcomeText(outcome, settingsOf(local)));
+    return jsonResult({ plikow: packed.files, bajtow: packed.size, katalog_pracy: linux.WORK_DIR, zastapiono: operation.replace, pominiete: packed.skipped });
+  } finally {
+    rmSync(archive, { force: true });
+  }
 }
 
 function checkDownloadPaths(local: LocalContext, linux: LinuxSettings, paths: readonly string[]): void {
@@ -127,18 +152,35 @@ function checkDownloadPaths(local: LocalContext, linux: LinuxSettings, paths: re
   }
 }
 
-/** Pliki katalogu pracy jako tar.gz (dowiązania rozwinięte) rozpakowane do `targetDir` z kontrolą archiwów maszyn Danaco. */
+/**
+ * Pliki katalogu pracy jako tar.gz (dowiązania rozwinięte) w pliku tymczasowym maszyny; rozmiar archiwum jest
+ * sprawdzany przed kopią scp, a rozpakowanie do `targetDir` idzie strumieniowo z kontrolą archiwów maszyn Danaco.
+ */
 async function linuxDownload(local: LocalContext, linux: LinuxSettings, operation: OperationOf<"download">): Promise<VmResult> {
   checkDownloadPaths(local, linux, operation.paths);
-  const { target } = activeTarget(local, linux);
+  const { active, target } = activeTarget(local, linux);
+  const limits = transferLimits(settingsOf(local), "results");
+  const remote = filled(linux.TRANSFER_FILE, { id: randomUUID() });
   const found = operation.paths.map((path) => "$(ls -d " + path + " 2>/dev/null)").join(" ");
-  const remote = "cd " + unixQuote(linux.WORK_DIR) + " && set -- " + found + "; [ $# -gt 0 ] || exit 3; set -o pipefail; tar --hard-dereference -chzf - \"$@\" | base64 -w 0";
+  const pack = "cd " + unixQuote(linux.WORK_DIR) + " && set -- " + found + "; [ $# -gt 0 ] || exit 3; tar --hard-dereference -chzf " + unixQuote(remote) + ' "$@"; kod=$?; [ $kod -le 1 ] || exit $kod; stat -c %s ' + unixQuote(remote);
+  const timeoutMs = local.call.request.timeoutS * 1000;
   local.call.progress("Kopiowanie wyników z maszyny");
-  const { outcome, data } = await receiveArchive(local, target, remote, local.call.request.timeoutS * 1000);
-  if (outcome.exitCode === 3) throw new StackError("nie znaleziono żadnej ze wskazanych ścieżek w " + linux.WORK_DIR);
-  if (outcome.exitCode !== 0 && outcome.exitCode !== 1) throw new StackError("kopiowanie wyników nie powiodło się: " + outcomeText(outcome, settingsOf(local)));
-  const unpacked = await unpackArchive(data, operation.targetDir, transferLimits(settingsOf(local), "results"), true);
-  return jsonResult({ plikow: unpacked.files, bajtow: unpacked.size, pominiete: [] });
+  const archive = transferArchive(active);
+  try {
+    const outcome = await sshRun(local, target, pack, { timeoutMs });
+    if (outcome.exitCode === 3) throw new StackError("nie znaleziono żadnej ze wskazanych ścieżek w " + linux.WORK_DIR);
+    if (outcome.exitCode !== 0) throw new StackError("kopiowanie wyników nie powiodło się: " + outcomeText(outcome, settingsOf(local)));
+    const size = Number(outcome.stdout.trim().split("\n").pop());
+    if (!Number.isInteger(size) || size < 0) throw new StackError("rozmiar archiwum wyników nieczytelny");
+    if (size > limits.maxBytes) throw new StackError("archiwum wyników ma " + Math.ceil(size / MEGABYTE) + " MB, limit " + Math.floor(limits.maxBytes / MEGABYTE) + " MB");
+    await copyFile(local, target, "from", archive, remote, timeoutMs);
+    if (statSync(archive).size > limits.maxBytes) throw new StackError("archiwum wyników przekracza limit " + Math.floor(limits.maxBytes / MEGABYTE) + " MB");
+    const unpacked = await unpackFile(archive, operation.targetDir, limits, true);
+    return jsonResult({ plikow: unpacked.files, bajtow: unpacked.size, pominiete: [] });
+  } finally {
+    rmSync(archive, { force: true });
+    await removeMachineFile(local, target, remote);
+  }
 }
 
 async function linuxPool(local: LocalContext, linux: LinuxSettings): Promise<Record<string, unknown>> {
@@ -172,7 +214,7 @@ const LINUX_STACK: LocalStack = {
   requirements(env) {
     const linux = readLinuxSettings(env);
     const local = readLocalSettings(env);
-    return { kvm: true, cpus: linux.MIN_CPUS, memoryMb: linux.MIN_MEMORY_MB, diskGb: linux.MIN_DISK_GB, programs: [local.SSH_PROGRAM, local.SSH_KEYGEN_PROGRAM] };
+    return { kvm: true, cpus: linux.MIN_CPUS, memoryMb: linux.MIN_MEMORY_MB, diskGb: linux.MIN_DISK_GB, programs: [local.SSH_PROGRAM, local.SSH_KEYGEN_PROGRAM, local.SCP_PROGRAM] };
   },
   execute: (local) => linuxOperation(local, readLinuxSettings(local.call.context.env)),
 };

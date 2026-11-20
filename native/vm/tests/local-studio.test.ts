@@ -5,6 +5,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { HarnessOptions } from "../../core/testing.ts";
 import type { BackendCall, VmBackend, VmResult } from "../backend.ts";
 import type { LocalStack } from "../local/stack.ts";
 import { STUDIO_STACK, createStudioStack } from "../local/studio.ts";
@@ -84,7 +85,7 @@ function localBackend(stack: LocalStack, stateDir: string, program: string, resu
   };
 }
 
-function openStudio(env: Record<string, string> = {}): Studio {
+function openStudio(env: Record<string, string> = {}, overrides: HarnessOptions["overrides"] = {}): Studio {
   const runtime = fakeRuntime();
   const results: VmResult[] = [];
   const stateDir = temporaryDirectory("danaco-studio-state-");
@@ -104,6 +105,7 @@ function openStudio(env: Record<string, string> = {}): Studio {
   };
   const stack = createStudioStack(fakeScreen);
   const harness = createVmHarness({
+    overrides,
     env: { PATH: runtime.bin + ":" + (process.env["PATH"] ?? ""), DANACO_TEST_RUNTIME_STATE: runtime.statePath, DANACO_TOOLS_VM_SKILL_GUARD: "0", ...env },
     services: { vm_backends: { local: localBackend(stack, stateDir, runtime.program, results), cloud: new StubBackend("cloud") } },
   });
@@ -142,6 +144,22 @@ function sessionDirectory(studio: Studio): string {
   const sessions = join(studio.stateDir, "design-studio", "sessions");
   return join(sessions, readdirSync(sessions)[0] ?? "");
 }
+
+test("budowa obrazu sandboxa z sieci wymaga zgody bramki uprawnień; odmowa kończy start bez budowy", async () => {
+  const asked: string[] = [];
+  const studio = openStudio({}, {
+    permission: async (request) => {
+      if (request.sideEffects !== "network") return { behavior: "allow" };
+      asked.push(String(request.target ?? ""));
+      return { behavior: "deny", reason: "bez sieci" };
+    },
+  });
+  const refused = await studio.call("VmDesignStudioStart", { profile: "graphics", project: studio.project });
+  expect(refused.text).toContain("z sieci (obraz bazowy, pakiety systemu i npm) odrzucone przez bramkę uprawnień: bez sieci");
+  expect(asked).toEqual([readStudioSettings({}).BASE_IMAGE]);
+  expect(existsSync(join(studio.stateDir, "design-studio", "sessions")) ? readdirSync(join(studio.stateDir, "design-studio", "sessions")) : []).toEqual([]);
+  expect(studio.read().calls.some((args) => args[0] === "build")).toBe(false);
+});
 
 test("wymagania stosu i ustawienia gałęzi DANACO_VM_LOCAL_STUDIO_*", () => {
   expect(STUDIO_STACK.environment).toBe("design-studio");

@@ -49,7 +49,7 @@ function brokerProfile(profile: string): string {
   return STUDIO_PROFILES[profile] ?? profile;
 }
 
-function zoneName(kind: string): string {
+function poolName(kind: string): string {
   return "design-studio-" + kind;
 }
 
@@ -114,7 +114,7 @@ function locateSession(run: StudioRun): Session | undefined {
     const kind = requireKind(run, request.profile);
     return own.find((session) => session.record.rodzaj === kind.name);
   }
-  if (own.length > 1) throw new StudioError("trwa kilka sandboxów tej sesji (" + own.map((session) => zoneName(session.record.rodzaj)).join(", ") + ") — wskaż profile");
+  if (own.length > 1) throw new StudioError("trwa kilka sandboxów tej sesji (" + own.map((session) => poolName(session.record.rodzaj)).join(", ") + ") — wskaż profile");
   return own[0];
 }
 
@@ -152,7 +152,7 @@ function kindState(run: StudioRun, kind: StudioKind, sessions: readonly Session[
   const own = sessions.filter((session) => session.record.rodzaj === kind.name).sort((left, right) => left.record.gniazdo - right.record.gniazdo);
   const described = own.map((session) => describeSession(run, session, states.get(session.record.kontener)?.state === "running"));
   return {
-    strefa: zoneName(kind.name),
+    strefa: poolName(kind.name),
     katalog: run.root,
     wolne_gb: Math.round(run.local.host.diskFreeGb * 10) / 10,
     gniazda: run.settings.SLOTS,
@@ -335,7 +335,7 @@ async function startSession(run: StudioRun): Promise<Record<string, unknown>> {
   const states = await containerStates(run, "sesja");
   const existing = sessions.find((session) => session.key === key);
   if (existing !== undefined && states.get(existing.record.kontener)?.state === "running") {
-    if (existing.record.projekt !== project) throw new StudioError("sesja " + request.vmSession + " w strefie " + zoneName(kind.name) + " trwa dla projektu " + existing.record.projekt + " — zakończ ją (Stop) albo otwórz osobną sesję (vm_session)");
+    if (existing.record.projekt !== project) throw new StudioError("sesja " + request.vmSession + " w strefie " + poolName(kind.name) + " trwa dla projektu " + existing.record.projekt + " — zakończ ją (Stop) albo otwórz osobną sesję (vm_session)");
     touch(run, existing);
     return { ...startResult(run, existing, kind, {}), juz_trwala: true };
   }
@@ -398,7 +398,7 @@ function statusKinds(run: StudioRun, sessions: readonly Session[]): StudioKind[]
 }
 
 export {
-  brokerProfile, zoneName, loadSessions, saveSession, touch, containerStates, requireKind, locateSession, activeSession, describeSession, kindState,
+  brokerProfile, poolName, loadSessions, saveSession, touch, containerStates, requireKind, locateSession, activeSession, describeSession, kindState,
   startSession, stopSession, previewAddress, previewDescription, statusKinds, removeContainer, sessionKey, containerName, published,
 };
 export type { Session, SessionRecord, Ports };

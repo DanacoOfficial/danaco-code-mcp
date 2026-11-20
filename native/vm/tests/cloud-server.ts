@@ -51,6 +51,8 @@ interface ServerOptions {
   tls?: { cert: string; key: string };
   /** Liczba pierwszych połączeń zamykanych od razu po przyjęciu (próba ponowienia nawiązania połączenia). */
   drop?: number;
+  /** Limit danych żądania: większe dane dostają odmowę zaraz po nagłówku i zamknięcie bez czytania danych, jak w brokerze. */
+  uploadLimit?: number;
 }
 
 interface Peer {
@@ -60,6 +62,8 @@ interface Peer {
   header: Fields;
   need: number;
   pending: Uint8Array[];
+  /** Zamknięcie po wysłaniu całej odpowiedzi: dane czekające na `drain` nie mogą przepaść. */
+  closing: boolean;
 }
 
 const encoder = new TextEncoder();
@@ -79,6 +83,12 @@ function flush(socket: Socket<Peer>): void {
     }
     peer.pending.shift();
   }
+  if (peer.closing) socket.end();
+}
+
+function finish(socket: Socket<Peer>): void {
+  socket.data.closing = true;
+  if (socket.data.pending.length === 0) socket.end();
 }
 
 /** Serwer zastępczy chmury maszyn Danaco na gnieździe uniksowym, 127.0.0.1 albo TLS na 127.0.0.1. */
@@ -95,7 +105,7 @@ class CloudServer {
     const socket: SocketHandler<Peer> = {
       open: (client) => {
         this.connections += 1;
-        client.data = { buffer: Buffer.alloc(0), stage: options.token === undefined ? "header" : "auth", auth: null, header: {}, need: 0, pending: [] };
+        client.data = { buffer: Buffer.alloc(0), stage: options.token === undefined ? "header" : "auth", auth: null, header: {}, need: 0, pending: [], closing: false };
         if (this.connections <= (options.drop ?? 0)) client.end();
       },
       data: (client, chunk) => {
@@ -162,6 +172,14 @@ class CloudServer {
       peer.header = header;
       peer.need = Number(header["rozmiar"] ?? 0);
       peer.stage = "data";
+      const limit = this.#options.uploadLimit;
+      if (limit !== undefined && peer.need > limit) {
+        peer.stage = "answered";
+        this.received.push({ auth: peer.auth, header, data: null });
+        this.#send(client, line({ typ: "koniec", ok: false, blad: "archiwum: od 1 bajta do " + limit + " bajtów" }));
+        finish(client);
+        return;
+      }
     }
     if (peer.stage !== "data" || peer.buffer.byteLength < peer.need) return;
     peer.stage = "answered";
@@ -181,7 +199,7 @@ class CloudServer {
     }
     const ok = answer.ok ?? answer.blad === undefined;
     this.#send(client, line(ok ? { typ: "koniec", ok: true, wynik: answer.wynik ?? null } : { typ: "koniec", ok: false, blad: answer.blad ?? "" }));
-    client.end();
+    finish(client);
   }
 }
 

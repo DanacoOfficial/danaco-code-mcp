@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { environmentOf, STUDIO_PROFILES } from "../names.ts";
 import type { OperationOf, RenderOptions, VmRequest } from "../requests.ts";
 import type { CloudLink } from "./link.ts";
-import { isFields, poolHeader, refusal, success, unpackInto, writeFile } from "./outcome.ts";
+import { isFields, placeFile, poolHeader, refusal, success, unpackInto } from "./outcome.ts";
 import type { Fields, Outcome } from "./outcome.ts";
 import { megabytes } from "./settings.ts";
 
@@ -207,7 +207,7 @@ async function sheetOperation(link: CloudLink, request: RequestOf<"sheet">): Pro
     const image = reply.data[0];
     if (image === undefined) throw refusal("usługa nie przesłała obrazu arkusza");
     answer["plik"] = sheetPath(targetFile, id);
-    writeFile(String(answer["plik"]), image);
+    placeFile(String(answer["plik"]), image);
   }
   for (const key of SHEET_EXTRAS) if (key in result) answer[key] = result[key];
   return success({ ...answer, uzupelnienie: result["uzupelnienie"] ?? null, pliki_dodatkowe: result["pliki_dodatkowe"] ?? null });

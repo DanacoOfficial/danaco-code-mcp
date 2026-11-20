@@ -2,6 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { chmodSync, mkdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { EnvSource } from "../../core/index.ts";
@@ -48,6 +49,7 @@ const LOCAL = {
   ERROR_TAIL_CHARS: 300,
   SSH_PROGRAM: "ssh",
   SSH_KEYGEN_PROGRAM: "ssh-keygen",
+  SCP_PROGRAM: "scp",
   SSH_KEY_FILE: "ssh/id_ed25519",
   SSH_KEY_COMMENT: "danaco-code@{host}",
   SSH_CONNECT_TIMEOUT_S: 10,
@@ -63,6 +65,7 @@ type CatalogSettings = Branch<typeof CATALOG>;
 type LocalSettings = Branch<typeof LOCAL>;
 
 const MEGABYTE = 1024 * 1024;
+const STATE_MODE = 0o700;
 
 function readCatalogSettings(env: EnvSource): CatalogSettings {
   return readBranch(env, LOCAL_PREFIX, CATALOG);
@@ -89,6 +92,14 @@ function storageRoot(env: EnvSource, settings: LocalSettings): string {
   return join(data, "danaco-code", "vm");
 }
 
+/** Katalog tylko dla konta Code CLI (0700); istniejący katalog tego konta z szerszymi prawami dostaje 0700. */
+function privateDirectory(path: string): string {
+  mkdirSync(path, { recursive: true, mode: STATE_MODE });
+  const stat = statSync(path);
+  if ((stat.mode & 0o077) !== 0 && stat.uid === process.getuid?.()) chmodSync(path, STATE_MODE);
+  return path;
+}
+
 /** Limity archiwów przesyłu formy lokalnej. */
 function transferLimits(settings: LocalSettings, kind: "upload" | "results"): { maxBytes: number; maxFiles: number } {
   return { maxBytes: (kind === "upload" ? settings.UPLOAD_MAX_MB : settings.RESULTS_MAX_MB) * MEGABYTE, maxFiles: settings.ARCHIVE_MAX_FILES };
@@ -106,5 +117,5 @@ function argumentsOf(template: string, values: Readonly<Record<string, string | 
     .filter((word) => word !== "");
 }
 
-export { CATALOG, LOCAL, MEGABYTE, readCatalogSettings, readLocalSettings, settingsOf, signalOf, storageRoot, transferLimits, filled, argumentsOf };
+export { CATALOG, LOCAL, MEGABYTE, STATE_MODE, readCatalogSettings, readLocalSettings, settingsOf, signalOf, storageRoot, privateDirectory, transferLimits, filled, argumentsOf };
 export type { CatalogSettings, LocalSettings };

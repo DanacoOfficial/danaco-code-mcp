@@ -32,7 +32,7 @@ test("backendy wbudowane: każda forma ma własny backend", () => {
 test("stosy formy lokalnej obejmują cztery środowiska, a wymagania wobec hosta pochodzą z ustawień stosu", () => {
   expect(Object.keys(LOCAL_STACKS)).toEqual([...POOLS]);
   for (const pool of POOLS) expect(LOCAL_STACKS[pool].environment).toBe(pool);
-  expect(LOCAL_STACKS.linux.requirements({})).toEqual({ kvm: true, cpus: 2, memoryMb: 2048, diskGb: 20, programs: ["ssh", "ssh-keygen"] });
+  expect(LOCAL_STACKS.linux.requirements({})).toEqual({ kvm: true, cpus: 2, memoryMb: 2048, diskGb: 20, programs: ["ssh", "ssh-keygen", "scp"] });
   expect(LOCAL_STACKS.windows.requirements({ DANACO_VM_LOCAL_SSH_PROGRAM: "/opt/ssh", DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB: "90" })).toEqual({ kvm: true, cpus: 2, memoryMb: 4096, diskGb: 90, programs: ["/opt/ssh", "ssh-keygen"] });
   expect(LOCAL_STACKS.android.requirements({})).toEqual({ kvm: true, cpus: 4, memoryMb: 4096, diskGb: 24, programs: [] });
   expect(LOCAL_STACKS["design-studio"].requirements({})).toEqual({ kvm: false, cpus: 2, memoryMb: 4096, diskGb: 20, programs: [] });

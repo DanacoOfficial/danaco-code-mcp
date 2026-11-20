@@ -2,6 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import { cleanOutput, errorText, formatDuration, ToolError } from "../core/index.ts";
 import type { ToolResult } from "../core/index.ts";
 import { openSafety } from "../safety/index.ts";
@@ -11,7 +13,7 @@ import { dispatch, flagOf, invalid, listOf, numberOf, profileOf, requestValue, s
 import type { Call, CallBase } from "./call.ts";
 import { describePools, syncCatalog } from "./catalog.ts";
 import { powershellQuote, runCommand, unixQuote } from "./exec.ts";
-import { formsReport, recordSession, releaseSession } from "./forms.ts";
+import { formsReport, recordSession, releaseSession, sessionForm } from "./forms.ts";
 import { guideData, guideHeadings, guideLine, guideSection, writeGuide } from "./guides.ts";
 import type { GuideRecord } from "./guides.ts";
 import { idleLeftMs, idleStop } from "./idle.ts";
@@ -19,6 +21,7 @@ import { ANDROID_PROFILES, POOL_SKILLS, STUDIO_PROFILES, toolName } from "./name
 import { operationOutcome, failure, isRecord, parseJson, shortHash, sizeText } from "./output.ts";
 import type { Json } from "./output.ts";
 import { findMachine, forgetMachine, loadState, machineKey, newMachine, updateState } from "./state.ts";
+import { walkFiles } from "./files.ts";
 import { fetchPaths, uploadDirectory, uploadSource } from "./transfer.ts";
 
 /** Liczba wierszy dziennika startu zachowywanych w wyniku. */
@@ -34,6 +37,17 @@ const HASH_LINE = /^\\?([0-9a-f]{64})[ \t]+\*?(.+)$/i;
 /** Błędy odczytu skilla, po których `section` szuka rozdziału w dokumentacji środowiska. */
 const GUIDE_FALLBACK: readonly string[] = ["not_found", "catalog_unavailable"];
 
+/**
+ * Odczyt wbudowanej dokumentacji środowiska spełnia wymóg odczytu skilla maszyny, gdy katalogu wzorców nie ma na
+ * hoście Code CLI (laptop, serwer klienta): bez tego Start i Exec formy lokalnej byłyby tam niedostępne.
+ */
+function markGuideRead(call: Call): void {
+  if (!flagOf(call.input, "include_skill", true)) return;
+  updateState(call.context, (state) => {
+    state.skills[POOL_SKILLS[call.pool]] = call.context.clock.now();
+  });
+}
+
 /** Sekcja skilla albo rozdział dokumentacji środowiska; brak obu podaje nagłówki dokumentacji. */
 function infoSection(call: Call, guide: GuideRecord, section: string): ToolResult {
   try {
@@ -41,6 +55,7 @@ function infoSection(call: Call, guide: GuideRecord, section: string): ToolResul
   } catch (error) {
     if (!(error instanceof ToolError) || !GUIDE_FALLBACK.includes(error.code)) throw error;
     const body = guideSection(guide.text, section);
+    if (body !== undefined && error.code === "catalog_unavailable") markGuideRead(call);
     if (body !== undefined) return { text: body, data: { pools: [call.pool], guide: guideData(guide) } };
     throw new ToolError(error.code, error.message, (error.hint + " Rozdziały dokumentacji środowiska: " + guideHeadings(guide.text).join("; ") + ".").trim());
   }
@@ -56,8 +71,9 @@ async function toolInfo(call: Call): Promise<ToolResult> {
   try {
     described = describePools(call.context, call.settings, [call.pool], { includeSkill: flagOf(call.input, "include_skill", true), section });
   } catch (error) {
-    if (error instanceof ToolError && error.code === "catalog_unavailable") throw new ToolError(error.code, error.message, (error.hint + " " + guideLine(guide)).trim());
-    throw error;
+    if (!(error instanceof ToolError) || error.code !== "catalog_unavailable") throw error;
+    markGuideRead(call);
+    described = { text: "katalog wzorców niedostępny: " + error.message + " Opis maszyny i zasady pracy podaje dokumentacja środowiska.", data: { pools: [call.pool], catalog: "unavailable" } };
   }
   const forms = await formsReport(call);
   const data = { ...(isRecord(described.data) ? described.data : {}), guide: guideData(guide), ...forms.data };
@@ -122,6 +138,21 @@ async function toolStatus(call: Call): Promise<ToolResult> {
   return { text: view.text, data: { etag: view.etag, pool: call.pool, vm_session: call.vmSession, form: call.form, response: json } };
 }
 
+/**
+ * Sandbox studia widzi cały katalog projektu (montowanie albo archiwum dla chmury), więc projekt z plikami chronionymi
+ * strażnicy jest odrzucany przed startem: polecenie w sandboxie nie może odczytać tego, czego nie przepuszcza Read.
+ */
+function refuseProtectedProject(call: Call, project: string): void {
+  const found: string[] = [];
+  walkFiles(project, call.settings.numbers.UPLOAD_MAX_FILES, (path) => {
+    if (call.context.guard.isProtected(join(project, path))) found.push(path);
+    return false;
+  });
+  if (found.length === 0) return;
+  const listed = found.sort().slice(0, PLAN_SAMPLE).join(", ") + (found.length > PLAN_SAMPLE ? ", …" : "");
+  throw new ToolError("protected_path", "Projekt " + project + " zawiera pliki chronione (" + listed + "), które sandbox widziałby w katalogu projektu.", "Przenieś pliki chronione poza katalog projektu albo wskaż katalog bez nich.");
+}
+
 /** Pola startu: urządzenie android albo projekt sandboxa studia (profil i projekt wymagane); w pozostałych pulach puste. */
 function startFields(call: Call): { device: string; project: string } {
   const profile = textOf(call.input, "profile");
@@ -132,7 +163,9 @@ function startFields(call: Call): { device: string; project: string } {
   if (call.pool !== "design-studio") return { device: "", project: "" };
   const project = textOf(call.input, "project");
   if (profile === "" || project === "") throw invalid("Start sandboxa studia wymaga pól profile i project.");
-  return { device: "", project: call.context.guard.check("read", requestValue(project, "project"), call.context.cwd) };
+  const path = call.context.guard.check("read", requestValue(project, "project"), call.context.cwd);
+  if (statSync(path, { throwIfNoEntry: false })?.isDirectory() === true) refuseProtectedProject(call, path);
+  return { device: "", project: path };
 }
 
 /** Sprawdza limity Operatora: liczbę sesji maszyn tej sesji Code CLI i najdłuższy czas bezczynności. */
@@ -205,8 +238,16 @@ async function uploadAfterStart(call: Call, upload: string): Promise<ToolResult>
   }
 }
 
+/** Maszyna tej nazwy działająca w drugiej formie blokuje start: rejestr sesji i stan maszyn mają jeden wpis na maszynę. */
+function refuseOtherForm(call: Call): void {
+  const known = sessionForm(call, call.pool, call.vmSession, profileOf(call));
+  if (known === undefined || known === call.form) return;
+  throw new ToolError("form_conflict", "Maszyna " + call.pool + "/" + call.vmSession + " działa w formie " + known + ".", "Zatrzymaj ją narzędziem " + toolName(call.pool, "stop") + " z form=\"" + known + "\" albo podaj inną vm_session.");
+}
+
 /** Start sesji z czystego wzorca; etapy kolejki i rozruchu trafiają do notatki zadania, gotowość do wyniku. */
 async function toolStart(call: Call): Promise<ToolResult> {
+  refuseOtherForm(call);
   const ttl = checkStartLimits(call);
   const upload = textOf(call.input, "upload_dir");
   if (upload !== "") uploadSource(call, upload, "upload_dir");

@@ -7,7 +7,7 @@ import { join, posix } from "node:path";
 import { AndroidError, containerRun, errorText } from "./android-device.ts";
 import type { AndroidRun } from "./android-device.ts";
 import type { AndroidSettings } from "./android-settings.ts";
-import { BUILD_STEP } from "./containers.ts";
+import { BUILD_STEP, networkRefusal } from "./containers.ts";
 import { argumentsOf } from "./settings.ts";
 import { unixQuote } from "./ssh.ts";
 
@@ -43,11 +43,13 @@ function androidDockerfile(settings: AndroidSettings): string {
   ].join("\n");
 }
 
-/** Buduje obraz stosu, gdy środowisko kontenerów go nie zna; przepis trafia na wejście `build -f -`. Zwraca `true` po budowie. */
+/** Buduje obraz stosu po zgodzie bramki sieci, gdy środowisko kontenerów go nie zna; przepis idzie na wejście `build -f -`. */
 async function ensureImage(run: AndroidRun): Promise<boolean> {
   const settings = run.settings;
   const present = await containerRun(run, ["image", "inspect", settings.IMAGE], settings.STEP_TIMEOUT_S);
   if (present.exitCode === 0) return false;
+  const refused = await networkRefusal(run.local, [settings.BASE_IMAGE, settings.CMDLINE_TOOLS_URL, settings.BUNDLETOOL_URL].join(" "));
+  if (refused !== "") throw new AndroidError("budowa obrazu " + settings.IMAGE + " z sieci " + refused);
   const call = run.local.call;
   call.progress("Budowa obrazu " + settings.IMAGE + " (jednorazowo: Android SDK, emulator, obraz systemu, Java, bundletool)");
   const context = join(run.local.stateDir, "image-context");

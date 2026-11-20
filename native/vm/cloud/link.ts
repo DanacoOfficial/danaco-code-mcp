@@ -2,7 +2,11 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { randomUUID } from "node:crypto";
+import { mkdirSync, rmSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { BackendCall } from "../backend.ts";
+import { AREA } from "../state.ts";
 import { abortReason, authenticate, CloudError, connect, exchange } from "./connection.ts";
 import type { BrokerConnection, Reply } from "./connection.ts";
 import type { Target } from "./endpoint.ts";
@@ -10,9 +14,13 @@ import type { CloudSettings } from "./settings.ts";
 
 interface SendOptions {
   readOnly: boolean;
-  data?: Uint8Array;
+  /** Plik wysyłany jako dane żądania (archiwum tar.gz). */
+  upload?: string;
   dataMax?: number;
 }
+
+/** Katalog plików przesyłu formy chmury w obszarze programu sesji Code CLI. */
+const TRANSFER_DIRECTORY = "cloud-transfer";
 
 /** Wyjście polecenia: ogon w limicie znaków i pełne wiersze przekazywane na bieżąco. */
 class OutputCollector {
@@ -65,6 +73,7 @@ class CloudLink {
   readonly operations: string[] = [];
   readonly pools: string[] = [];
   readonly accounting: unknown[] = [];
+  readonly #files: string[] = [];
   sent = 0;
   received = 0;
 
@@ -74,6 +83,19 @@ class CloudLink {
     this.target = target;
     this.signal = signal;
     this.output = new OutputCollector(call.settings.numbers.CAPTURE_CHARS, call.output === undefined ? undefined : (text) => call.output?.(this.mask(text)));
+  }
+
+  /** Nowa ścieżka pliku przesyłu wywołania; plik usuwa `cleanup` po zakończeniu operacji. */
+  transferFile(suffix: string): string {
+    const directory = join(this.call.context.session.area(AREA), TRANSFER_DIRECTORY);
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const path = join(directory, this.call.context.call.id + "-" + randomUUID() + suffix);
+    this.#files.push(path);
+    return path;
+  }
+
+  cleanup(): void {
+    for (const path of this.#files.splice(0)) rmSync(path, { force: true });
   }
 
   /** Token nie trafia do wyniku, notatki ani dziennika, także gdy chmura powtórzy go w komunikacie. */
@@ -137,7 +159,8 @@ class CloudLink {
     const connection = await this.#open(options.readOnly);
     try {
       const reply = await exchange(connection, header, {
-        ...(options.data === undefined ? {} : { data: options.data }),
+        ...(options.upload === undefined ? {} : { upload: { path: options.upload, size: statSync(options.upload).size } }),
+        spool: () => this.transferFile(".bin"),
         headerMax: this.settings.common.HEADER_MAX_BYTES,
         frameMax: this.settings.common.FRAME_MAX_BYTES,
         dataMax: options.dataMax ?? 0,

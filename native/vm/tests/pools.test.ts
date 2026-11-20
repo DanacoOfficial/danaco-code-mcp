@@ -185,7 +185,7 @@ test("backendy wbudowane: forma lokalna na hoście bez wirtualizacji i chmura be
   const event = await harness.channel.result(forced.id);
   expect(event.exitCode).toBe(69);
   expect(event.text).toContain("forma local niedostępna dla puli linux (pole form):\n- środowisko kontenerów docker: brak programu na PATH\n");
-  expect(event.text).toContain("- wirtualizacja KVM niedostępna: brak urządzenia " + join(empty, "kvm") + "\n- brak programów hosta na PATH: ssh, ssh-keygen\n");
+  expect(event.text).toContain("- wirtualizacja KVM niedostępna: brak urządzenia " + join(empty, "kvm") + "\n- brak programów hosta na PATH: ssh, ssh-keygen, scp\n");
   const catalog = (await harness.call("VmCatalog")).text;
   expect(catalog).toContain("formy linux: local niedostępna: " + runtimes + "; wirtualizacja KVM niedostępna");
   expect(catalog).toMatch(/formy linux: [^\n]*; cloud niedostępna: brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_LINUX_ENDPOINT\)/);

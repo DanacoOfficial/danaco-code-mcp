@@ -11,7 +11,7 @@ import { containerName, identityOf, labelArguments, labelMap, labelOf, listConta
 import type { ContainerRecord, Identity } from "./containers.ts";
 import { diskSpace } from "./host.ts";
 import { hostIdentity, runChecked, StackError } from "./runtime.ts";
-import { argumentsOf, settingsOf, signalOf } from "./settings.ts";
+import { argumentsOf, settingsOf, signalOf, STATE_MODE } from "./settings.ts";
 import type { LocalContext } from "./stack.ts";
 
 const SESSIONS_DIRECTORY = "sessions";
@@ -103,7 +103,7 @@ function now(local: LocalContext): number {
 
 function placeOf(local: LocalContext): SessionPlace {
   const identity = identityOf(local.call.request);
-  const name = containerName(settingsOf(local), identity);
+  const name = containerName(settingsOf(local), identity, local.stateDir);
   return { identity, name, dir: join(local.stateDir, SESSIONS_DIRECTORY, name) };
 }
 
@@ -267,13 +267,13 @@ async function startMachine(local: LocalContext, plan: StartPlan): Promise<VmRes
     const busy = sessionRecords(local, records).filter((record) => record.running).map((record) => labelOf(settings, record, "session"));
     throw new StackError("brak wolnego gniazda puli " + place.identity.environment + " na tym hoście (zajęte " + busy.length + "/" + Math.max(settings.SLOTS, 1) + ": " + busy.join(", ") + ")");
   }
-  mkdirSync(place.dir, { recursive: true });
+  mkdirSync(place.dir, { recursive: true, mode: STATE_MODE });
   const startedAt = now(local);
   try {
     await plan.prepare(place);
     const labels = labelMap(settings, {
       form: "local", environment: place.identity.environment, session: place.identity.vmSession, profile: place.identity.profile, slot: String(slot),
-      started: String(startedAt), account: userInfo().username, kind: "session", state: place.dir,
+      started: String(startedAt), account: userInfo().username, kind: "session", state: place.dir, root: local.stateDir,
     });
     await runChecked(local.runtime, settings, "start maszyny", ["run", "-d", "--name", place.name, ...labelArguments(labels), ...publishArguments(settings, plan.ports), ...plan.runArguments(place)]);
     const ports: Record<string, number> = {};

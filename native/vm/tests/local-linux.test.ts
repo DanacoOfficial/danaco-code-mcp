@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { localHarness, responseOf } from "./local-helpers.ts";
 import type { LocalHarness } from "./local-helpers.ts";
@@ -50,7 +50,7 @@ test("linux: pierwszy start buduje wzorzec Debiana 13 z obrazu sprawdzonego SHA-
   const response = responseOf(started);
   expect(response["katalog_pracy"]).toBe("/home/danaco/praca");
   expect(response["gniazdo"]).toBe(1);
-  expect(response["sesja"]).toMatchObject({ zadanie: "s1", gniazdo: 1, gotowa: true, rola: "local", id: "danaco-vm-linux-s1" });
+  expect(response["sesja"]).toMatchObject({ zadanie: "s1", gniazdo: 1, gotowa: true, rola: "local", id: local.name("linux", "s1") });
   expect(started.progress).toContain("Pobieranie obrazu chmurowego Debiana 13");
   expect(started.progress.some((note) => note.startsWith("cloud-init"))).toBe(true);
   const stateDir = join(local.storage, "linux");
@@ -60,12 +60,13 @@ test("linux: pierwszy start buduje wzorzec Debiana 13 z obrazu sprawdzonego SHA-
   expect(String(meta["klucz"])).toStartWith("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5TEST danaco-code@");
   expect(existsSync(join(stateDir, "template-build"))).toBe(false);
   expect(statSync(join(local.storage, "ssh", "id_ed25519")).mode & 0o777).toBe(0o600);
+  for (const directory of [local.storage, stateDir, join(stateDir, "sessions"), join(stateDir, "sessions", local.name("linux", "s1")), join(stateDir, "template")]) expect({ directory, mode: statSync(directory).mode & 0o777 }).toEqual({ directory, mode: 0o700 });
   const calls = local.calls();
-  const templateRun = calls.find((call) => call.args[0] === "run" && call.args.includes("danaco-vm-linux-template"));
+  const templateRun = calls.find((call) => call.args[0] === "run" && call.args.includes(local.name("linux", "template")));
   const script = templateRun?.args.at(-1) ?? "";
   expect(script).toContain("python3 -m http.server 8123 --bind 127.0.0.1");
   expect(script).toContain("'-smbios' 'type=1,serial=ds=nocloud;s=http://10.0.2.2:8123/'");
-  const sessionRun = calls.find((call) => call.args[0] === "run" && call.args.includes("danaco-vm-linux-s1"))?.args ?? [];
+  const sessionRun = calls.find((call) => call.args[0] === "run" && call.args.includes(local.name("linux", "s1")))?.args ?? [];
   expect(sessionRun).toContain("pl.danaco.vm.environment=linux");
   expect(sessionRun).toContain("pl.danaco.vm.session=s1");
   expect(sessionRun).toContain("pl.danaco.vm.form=local");
@@ -73,7 +74,7 @@ test("linux: pierwszy start buduje wzorzec Debiana 13 z obrazu sprawdzonego SHA-
   expect(sessionRun).toContain("--device");
   expect(sessionRun.join(" ")).toContain("--cap-drop ALL --security-opt no-new-privileges");
   expect(sessionRun.join(" ")).toContain("-nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22");
-  const overlay = readFileSync(join(stateDir, "sessions", "danaco-vm-linux-s1", "dysk.qcow2"), "utf8");
+  const overlay = readFileSync(join(stateDir, "sessions", local.name("linux", "s1"), "dysk.qcow2"), "utf8");
   expect(overlay).toContain("/wzorzec/dysk.qcow2");
   expect(meta["pakiety"]).toContain("build-essential");
 
@@ -88,7 +89,7 @@ test("linux: pierwszy start buduje wzorzec Debiana 13 z obrazu sprawdzonego SHA-
 
   const stopped = await local.run("linux", { op: "stop" });
   expect(responseOf(stopped)).toEqual({ zakonczono: true, gniazdo: 1 });
-  expect(existsSync(join(stateDir, "sessions", "danaco-vm-linux-s1"))).toBe(false);
+  expect(existsSync(join(stateDir, "sessions", local.name("linux", "s1")))).toBe(false);
   expect(responseOf(await local.run("linux", { op: "stop" }))).toEqual({ sesja: null });
 });
 
@@ -110,7 +111,7 @@ test("linux: polecenie, kod wyjścia, wiersze wyjścia, limit czasu z zatrzymani
   writeFileSync(join(source, "README"), "projekt\n");
   const uploaded = await local.run("linux", { op: "upload", sourceDir: source, replace: true });
   expect(responseOf(uploaded)).toEqual({ plikow: 2, bajtow: 37, katalog_pracy: "/home/danaco/praca", zastapiono: true, pominiete: [] });
-  const work = join(local.root, "vm", "danaco-vm-linux-s1", "home", "danaco", "praca");
+  const work = join(local.root, "vm", local.name("linux", "s1"), "home", "danaco", "praca");
   expect(readFileSync(join(work, "src", "main.c"), "utf8")).toBe("int main(void) { return 0; }\n");
   expect(local.scripts().some((entry) => entry.script.includes("-mindepth 1 -delete"))).toBe(true);
 
@@ -118,12 +119,32 @@ test("linux: polecenie, kod wyjścia, wiersze wyjścia, limit czasu z zatrzymani
   const fetched = await local.run("linux", { op: "download", paths: ["src", "README"], targetDir: target });
   expect(responseOf(fetched)).toEqual({ plikow: 2, bajtow: 37, pominiete: [] });
   expect(readFileSync(join(target, "src", "main.c"), "utf8")).toBe("int main(void) { return 0; }\n");
+  const copies = readFileSync(join(local.root, "scp.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line) as { from: string; to: string });
+  expect(copies.map((copy) => [copy.from.startsWith("danaco@127.0.0.1:/tmp/.danaco-transfer-"), copy.to.startsWith("danaco@127.0.0.1:/tmp/.danaco-transfer-")])).toEqual([[false, true], [true, false]]);
+  expect(readdirSync(join(local.root, "vm", local.name("linux", "s1"), "tmp")).filter((name) => name.startsWith(".danaco-transfer-"))).toEqual([]);
+  expect(readdirSync(join(local.storage, "linux", "sessions", local.name("linux", "s1"))).filter((name) => name.startsWith("transfer-"))).toEqual([]);
+
   const missing = await local.run("linux", { op: "download", paths: ["brak"], targetDir: target });
   expect(missing).toMatchObject({ code: 1, stderr: "nie znaleziono żadnej ze wskazanych ścieżek w /home/danaco/praca" });
   expect((await local.run("linux", { op: "download", paths: ["a;rm"], targetDir: target })).stderr).toBe('niedozwolona ścieżka wyników: "a;rm"');
   expect((await local.run("linux", { op: "download", paths: [], targetDir: target })).stderr).toBe("podaj od 1 do 50 ścieżek wyników względem /home/danaco/praca");
   expect((await local.run("linux", { op: "screenshot", targetFile: join(target, "ekran.png") })).stderr).toStartWith("pula linux to maszyna bez ekranu");
   expect((await local.run("linux", { op: "exec", command: "true", commandTimeoutS: 5, desktop: false }, { vmSession: "inna" })).stderr).toBe("brak Twojej sesji w strefie linux — zacznij od operacji start");
+});
+
+test("linux: archiwum wyników ponad limit jest odrzucane przed kopią scp, a plik tymczasowy maszyny znika", async () => {
+  const local = linuxHarness({ DANACO_VM_LOCAL_RESULTS_MAX_MB: "0" });
+  expect((await local.run("linux", { op: "start", queueS: 60, device: "", project: "" })).code).toBe(0);
+  const source = local.directory("source");
+  writeFileSync(join(source, "wynik.txt"), "wynik\n");
+  expect((await local.run("linux", { op: "upload", sourceDir: source, replace: false })).code).toBe(0);
+  const target = local.directory("target");
+  const refused = await local.run("linux", { op: "download", paths: ["wynik.txt"], targetDir: target });
+  expect(refused).toMatchObject({ code: 1, stderr: "archiwum wyników ma 1 MB, limit 0 MB" });
+  const copies = readFileSync(join(local.root, "scp.jsonl"), "utf8").trim().split("\n");
+  expect(copies).toHaveLength(1);
+  expect(readdirSync(target)).toEqual([]);
+  expect(readdirSync(join(local.root, "vm", local.name("linux", "s1"), "tmp")).filter((name) => name.startsWith(".danaco-transfer-"))).toEqual([]);
 });
 
 test("linux: limit gniazd hosta, sesja o nazwie spoza zapisu nazw kontenerów i podman z kontem hosta 0:0", async () => {
@@ -133,7 +154,7 @@ test("linux: limit gniazd hosta, sesja o nazwie spoza zapisu nazw kontenerów i 
   expect(busy.stderr).toBe("brak wolnego gniazda puli linux na tym hoście (zajęte 1/1: Zadanie_1)");
   const runs = local.calls().filter((call) => call.args[0] === "run");
   expect(runs.every((call) => call.kind === "podman")).toBe(true);
-  const session = runs.find((call) => call.args.includes("-d") && call.args.some((arg) => arg.startsWith("danaco-vm-linux-zadanie-1-")))?.args ?? [];
+  const session = runs.find((call) => call.args.includes("-d") && call.args.some((arg) => arg.startsWith(local.name("linux", "zadanie-1-"))))?.args ?? [];
   expect(session.join(" ")).toContain("--user 0:0 --device " + local.kvm + " --group-add keep-groups");
   expect(session).toContain("pl.danaco.vm.session=Zadanie_1");
   expect(responseOf(await local.run("linux", { op: "stop" }, { vmSession: "Zadanie_1" }))).toEqual({ zakonczono: true, gniazdo: 1 });
@@ -145,7 +166,7 @@ test("linux: zły skrót obrazu, brak cloud-init, odmowa bramki uprawnień i mas
   const mismatch = await local.run("linux", { op: "start", queueS: 60, device: "", project: "" });
   expect(mismatch).toMatchObject({ code: 1, stderr: "skrót SHA-512 obrazu Debiana się nie zgadza — obraz usunięty" });
   expect(existsSync(join(local.storage, "linux", "installed-software", "debian-13-genericcloud-amd64.qcow2"))).toBe(false);
-  expect(existsSync(join(local.storage, "linux", "sessions", "danaco-vm-linux-s1"))).toBe(false);
+  expect(existsSync(join(local.storage, "linux", "sessions", local.name("linux", "s1")))).toBe(false);
   await local.close();
 
   sums = IMAGE_SHA + "  debian-13-genericcloud-amd64.qcow2\n";
@@ -167,5 +188,5 @@ test("linux: zły skrót obrazu, brak cloud-init, odmowa bramki uprawnień i mas
   expect((await local.run("linux", { op: "stop" })).code).toBe(0);
   local.mark("dies");
   expect((await local.run("linux", { op: "start", queueS: 60, device: "", project: "" })).stderr).toBe("maszyna zakończyła pracę przy starcie");
-  expect(local.calls().filter((call) => call.args[0] === "run" && call.args.includes("danaco-vm-linux-template"))).toHaveLength(1);
+  expect(local.calls().filter((call) => call.args[0] === "run" && call.args.includes(local.name("linux", "template")))).toHaveLength(1);
 });

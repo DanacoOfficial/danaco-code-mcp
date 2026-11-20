@@ -6,7 +6,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { SpawnOutcome } from "../../core/index.ts";
 import type { AndroidSettings } from "./android-settings.ts";
-import { labelArguments, labelMap, removeContainer, shortHash } from "./containers.ts";
+import { labelArguments, labelMap, removeContainer, shortHash, STATE_HASH_CHARS } from "./containers.ts";
 import type { LabelKey } from "./containers.ts";
 import { pause as machinePause } from "./machine.ts";
 import { hostIdentity, kvmArguments, tail } from "./runtime.ts";
@@ -23,7 +23,6 @@ class AndroidTimeout extends Error {}
 /** Podpolecenie adb wykonujące polecenie powłoki urządzenia z jego kodem wyjścia. */
 const DEVICE_COMMAND = "shell";
 const AVD_NAME = "danaco";
-const STATE_HASH_CHARS = 8;
 
 /** Jedno wykonanie operacji stosu: kontekst formy lokalnej, ustawienia i termin całej operacji na zegarze monotonicznym. */
 interface AndroidRun {

@@ -52,7 +52,7 @@ test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, ha
   const started = await local.run("windows", START);
   expect(started.stderr).toBe("");
   const response = responseOf(started);
-  expect(response).toMatchObject({ katalog_pracy: "C:\\praca", tryb: "praca", gniazdo: 1, sesja: { zadanie: "s1", gotowa: true, id: "danaco-vm-windows-s1" } });
+  expect(response).toMatchObject({ katalog_pracy: "C:\\praca", tryb: "praca", gniazdo: 1, sesja: { zadanie: "s1", gotowa: true, id: local.name("windows", "s1") } });
   expect(String(response["podglad"])).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
   expect(started.progress.some((note) => note.startsWith("Instalacja Windows 11 do wzorca trwa"))).toBe(true);
   expect(started.progress).toContain("Zamykanie Windows (ACPI) przed zapisem wzorca");
@@ -64,9 +64,9 @@ test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, ha
   expect(oem).toContain("echo ssh-ed25519 AAAAC3NzaC1lZDI1NTE5TEST danaco-code@");
   expect(oem).toContain("\r\n");
   expect(JSON.parse(readFileSync(join(stateDir, "template", "WZORZEC.json"), "utf8"))).toMatchObject({ system: "Windows 11", zrodlo: "docker.io/dockurr/windows:latest" });
-  expect(readFileSync(join(stateDir, "sessions", "danaco-vm-windows-s1", "storage", "windows.vars"), "utf8")).toBe("zainstalowany windows.vars");
+  expect(readFileSync(join(stateDir, "sessions", local.name("windows", "s1"), "storage", "windows.vars"), "utf8")).toBe("zainstalowany windows.vars");
   const runs = local.calls().filter((call) => call.args[0] === "run" && call.args.includes("-d"));
-  expect(runs.map((call) => call.args[call.args.indexOf("--name") + 1])).toEqual(["danaco-vm-windows-template", "danaco-vm-windows-s1"]);
+  expect(runs.map((call) => call.args[call.args.indexOf("--name") + 1])).toEqual([local.name("windows", "template"), local.name("windows", "s1")]);
   const session = runs[1]?.args ?? [];
   expect(session).toContain("--env-file");
   expect(session.join(" ")).not.toContain("PASSWORD");
@@ -81,7 +81,7 @@ test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, ha
   const status = responseOf(await local.run("windows", { op: "status" }));
   expect(status).toMatchObject({ strefa: "windows", wzorzec: { jest: true, system: "Windows 11" }, sesje: [{ zadanie: "s1", gotowa: true }] });
   expect(responseOf(await local.run("windows", { op: "stop" }))).toEqual({ zakonczono: true, gniazdo: 1 });
-  expect(existsSync(join(stateDir, "sessions", "danaco-vm-windows-s1"))).toBe(false);
+  expect(existsSync(join(stateDir, "sessions", local.name("windows", "s1")))).toBe(false);
 });
 
 test("windows: PowerShell z kodem wyjścia, program na pulpicie, limit czasu z zakończeniem procesów i przesył przez katalog wymiany", async () => {
@@ -104,10 +104,10 @@ test("windows: PowerShell z kodem wyjścia, program na pulpicie, limit czasu z z
   writeFileSync(join(source, "app", "Program.cs"), "class P {}\n");
   const uploaded = await local.run("windows", { op: "upload", sourceDir: source, replace: false });
   expect(responseOf(uploaded)).toEqual({ plikow: 1, bajtow: 11, katalog_pracy: "C:\\praca", zastapiono: false, pominiete: [] });
-  const machine = join(local.root, "vm", "danaco-vm-windows-s1", "praca");
+  const machine = join(local.root, "vm", local.name("windows", "s1"), "praca");
   expect(readFileSync(join(machine, "app", "Program.cs"), "utf8")).toBe("class P {}\n");
   expect(local.scripts().at(-1)?.script).toContain(" /E /XD .srodowisko");
-  const exchange = join(local.storage, "windows", "sessions", "danaco-vm-windows-s1", "shared");
+  const exchange = join(local.storage, "windows", "sessions", local.name("windows", "s1"), "shared");
   expect(statSync(join(exchange, "wejscie")).mode & 0o777).toBe(0o777);
 
   writeFileSync(join(machine, "wynik.txt"), "zbudowano\n");
@@ -162,7 +162,7 @@ test("windows: wzorzec z innym kluczem SSH hosta jest instalowany ponownie, a in
   const meta = join(local.storage, "windows", "template", "WZORZEC.json");
   writeFileSync(meta, JSON.stringify({ system: "Windows 11", klucz: "ssh-ed25519 INNY" }));
   expect((await local.run("windows", START)).code).toBe(0);
-  expect(local.calls().filter((call) => call.args.includes("danaco-vm-windows-template") && call.args[0] === "run")).toHaveLength(2);
+  expect(local.calls().filter((call) => call.args.includes(local.name("windows", "template")) && call.args[0] === "run")).toHaveLength(2);
   await local.close();
 
   local = windowsHarness(fakeVnc());

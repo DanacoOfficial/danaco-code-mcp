@@ -5,7 +5,8 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, lstatSync, openSync, readdirSync, readSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
-import { ArchiveError, packDirectory, relativeParts } from "../archive.ts";
+import { ArchiveError, copyTree, listTree, relativeParts } from "../archive.ts";
+import type { ArchiveLimits, CopyResult } from "../archive.ts";
 import { RENDER_FORMATS, RENDER_QUALITY } from "../names.ts";
 import type { RenderOptions, RenderRequest } from "../requests.ts";
 import { MEGABYTE } from "./settings.ts";
@@ -272,8 +273,8 @@ async function orderRender(run: StudioRun, session: Session, request: Extract<Re
   let entry: RenderEntry;
   try {
     run.local.call.progress("pakowanie wejścia renderu w sandboxie");
-    const { data } = await fetchArchive(run, session, [path], s.RENDER_INPUT_MAX_MB);
-    await unpackInto(data, join(directory, "wejscie"), limits, false, "wejście renderu");
+    const { file } = await fetchArchive(run, session, [path], s.RENDER_INPUT_MAX_MB);
+    await unpackInto(file, join(directory, "wejscie"), limits, false, "wejście renderu");
     const [kind, point] = recognizeInput(join(directory, "wejscie"), path);
     const settings = checkSettings(run, kind, request.options);
     const name = outputName(point);
@@ -352,30 +353,40 @@ function exitCodeOf(status: string): number | null {
   return match === null ? null : Number(match[1]);
 }
 
+/** Kopia wyników renderu plik po pliku z kontrolą nazw i limitów; odrzucenie jest błędem studia. */
+function copyResults(source: string, target: string, limits: ArchiveLimits, overwrite: boolean): CopyResult {
+  try {
+    return copyTree(source, target, limits, overwrite);
+  } catch (error) {
+    if (error instanceof ArchiveError) throw new StudioError("wyniki renderu odrzucone: " + error.message);
+    throw error;
+  }
+}
+
 /** Wyniki zakończonego renderu: do `<projekt>/<RENDER_DIRECTORY>/render-<id>` albo zostają w rejestrze do odbioru. */
 async function deliver(run: StudioRun, entry: RenderEntry): Promise<void> {
   const s = run.settings;
   const results = join(rendersDirectory(run), entry.id, "wyniki");
   const limits = { maxBytes: s.RENDER_RESULTS_MAX_MB * MEGABYTE, maxFiles: s.RESULTS_MAX_FILES };
-  let packed: Awaited<ReturnType<typeof packDirectory>>;
+  let listed: ReturnType<typeof listTree>;
   try {
-    packed = await packDirectory(results, limits);
+    listed = listTree(results, limits);
   } catch (error) {
     entry.stan = "blad";
     entry.komunikat = "wyniki odrzucone: " + (error instanceof ArchiveError ? error.message : String(error));
     return;
   }
-  if (packed.files === 0) {
+  if (listed.files === 0) {
     entry.stan = "blad";
     entry.komunikat = "render zakończył się, ale nie zostawił żadnych plików";
     return;
   }
-  const names = [...(await new Bun.Archive(packed.bytes).files()).keys()].sort();
+  const names = [...listed.names].sort();
   const target = deliveryTarget(run, entry);
   let reason = target === null ? "zapis w projekcie niedozwolony" : "";
   if (target !== null) {
     try {
-      await unpackInto(packed.bytes, target, limits, false, "wyniki renderu");
+      copyResults(results, target, limits, false);
     } catch (error) {
       reason = error instanceof Error ? error.message : String(error);
     }
@@ -515,15 +526,9 @@ async function fetchRender(run: StudioRun, id: string, targetDir: string): Promi
   const entry = findEntry(run, id);
   if (!entry.do_pobrania) throw new StudioError(entry.stan === "gotowe" ? "wyniki renderu " + id + " są już w projekcie: " + (entry.wyniki[0] ?? "") : "render " + id + " nie ma wyników do odbioru (stan: " + entry.stan + ")");
   const limits = { maxBytes: run.settings.RENDER_RESULTS_MAX_MB * MEGABYTE, maxFiles: run.settings.RESULTS_MAX_FILES };
-  let packed: Awaited<ReturnType<typeof packDirectory>>;
-  try {
-    packed = await packDirectory(join(rendersDirectory(run), entry.id, "wyniki"), limits);
-  } catch (error) {
-    throw new StudioError("nie udało się spakować wyników renderu: " + (error instanceof Error ? error.message : String(error)));
-  }
   const target = join(targetDir, "render-" + id);
-  const unpacked = await unpackInto(packed.bytes, target, limits, true, "wyniki renderu");
-  return { render: id, plikow: unpacked.files, bajtow: unpacked.size, katalog: target, pominiete: packed.skipped.slice(0, run.settings.SKIPPED_MAX) };
+  const copied = copyResults(join(rendersDirectory(run), entry.id, "wyniki"), target, limits, true);
+  return { render: id, plikow: copied.files, bajtow: copied.size, katalog: target, pominiete: copied.skipped.slice(0, run.settings.SKIPPED_MAX) };
 }
 
 /** Render w czterech trybach: zlecenie z sesji, wykaz, anulowanie i odbiór (trzy ostatnie bez sesji). */

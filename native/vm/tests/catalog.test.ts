@@ -103,7 +103,7 @@ test("pools opisuje kilka pul, a wspólna nazwa obejmuje pule grupy", async () =
 test("brak wykazu, brak skilla i przydział profilu", async () => {
   harness = createVmHarness({ env: { DANACO_VM_LOCAL_CATALOG_DIR: "/nie/ma" } });
   expect((await harness.call("VmCatalog")).text).toStartWith("ERR catalog_unavailable");
-  expect((await harness.call("VmLinuxInfo")).text).toStartWith("ERR catalog_unavailable");
+  expect((await harness.call("VmLinuxInfo")).text).toStartWith("katalog wzorców niedostępny: Wykaz maszyn ");
   await harness.executor.shutdown();
   harness.cleanup();
   const assignment = join(temporaryDirectory("danaco-vm-assign-"), "assignment.json");

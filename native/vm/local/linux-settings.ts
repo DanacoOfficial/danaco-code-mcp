@@ -30,6 +30,8 @@ const LINUX = {
   WORK_DIR: "/home/danaco/praca",
   PROGRAMS_DIR: "/home/danaco/programy",
   PID_FILE: "/tmp/.danaco-exec-{id}.pid",
+  TRANSFER_FILE: "/tmp/.danaco-transfer-{id}.tar.gz",
+  DESCRIBE_COMMAND: ". /etc/os-release; echo \"$PRETTY_NAME\"; nproc; free -g | awk '/Mem/{print $2}'",
   KILL_MARGIN_S: 5,
   START_S: 180,
   MIN_CPUS: 2,

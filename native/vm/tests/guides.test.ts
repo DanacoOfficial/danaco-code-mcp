@@ -75,11 +75,13 @@ test("section: sekcja skilla ma pierwszeństwo, rozdział dokumentacji formy wyw
   expect(missing.text).not.toContain("Spis treści");
 });
 
-test("katalog wzorców nieczytelny: błąd wskazuje dokumentację środowiska, a section czyta jej rozdział", async () => {
+test("katalog wzorców nieczytelny: Info podaje dokumentację środowiska zamiast skilla, a section czyta jej rozdział", async () => {
   harness = createVmHarness({ env: { DANACO_VM_LOCAL_CATALOG_DIR: "/nie/ma" } });
-  const refused = await harness.call("VmDesignStudioInfo", { form: "local" });
-  expect(refused.text).toStartWith("ERR catalog_unavailable");
-  expect(refused.text).toContain("dokumentacja środowiska design-studio (local): " + join(harness.sessionDir, "native", "vm", "guides", "design-studio-local.md"));
+  const described = await harness.call("VmDesignStudioInfo", { form: "local" });
+  expect(described.isError).toBe(false);
+  expect(described.text).toStartWith("katalog wzorców niedostępny: Wykaz maszyn ");
+  expect(described.text).toContain("dokumentacja środowiska design-studio (local): " + join(harness.sessionDir, "native", "vm", "guides", "design-studio-local.md"));
+  expect(described.data).toMatchObject({ catalog: "unavailable", form: "local" });
   const section = await harness.call("VmDesignStudioInfo", { form: "cloud", section: "Rejestr sesji" });
   expect(section.text).toStartWith("### 1.3 Rejestr sesji i nakładanie się form\n");
   expect((await harness.call("VmDesignStudioInfo", { section: "nie ma" })).text).toStartWith("ERR catalog_unavailable");

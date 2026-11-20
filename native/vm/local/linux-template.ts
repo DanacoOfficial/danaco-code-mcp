@@ -9,7 +9,7 @@ import { purgeDirectory, readTemplateMeta, TEMPLATE_META, waitUntil } from "./ma
 import { linuxAllocation, qemuArguments, qemuImg, templateDir } from "./linux-settings.ts";
 import type { LinuxSettings } from "./linux-settings.ts";
 import { hostIdentity, kvmArguments, runChecked, StackError, tail } from "./runtime.ts";
-import { argumentsOf, filled, settingsOf, signalOf } from "./settings.ts";
+import { argumentsOf, filled, settingsOf, signalOf, STATE_MODE } from "./settings.ts";
 import { ensureSshKey, unixQuote } from "./ssh.ts";
 import type { LocalContext } from "./stack.ts";
 
@@ -54,7 +54,7 @@ async function sourceImage(local: LocalContext, linux: LinuxSettings): Promise<s
   const expected = sums.split("\n").find((line) => line.trim().endsWith(" " + linux.SOURCE_IMAGE))?.trim().split(/\s+/)[0] ?? "";
   if (expected === "") throw new StackError("plik sum " + linux.SOURCE_CHECKSUMS + " nie zawiera obrazu " + linux.SOURCE_IMAGE);
   const directory = join(local.stateDir, SOFTWARE_DIRECTORY);
-  mkdirSync(directory, { recursive: true });
+  mkdirSync(directory, { recursive: true, mode: STATE_MODE });
   const image = join(directory, linux.SOURCE_IMAGE);
   if (existsSync(image) && (await sha512(image)) === expected) return image;
   local.call.progress("Pobieranie obrazu chmurowego Debiana 13");
@@ -97,7 +97,7 @@ async function claimBuild(local: LocalContext, linux: LinuxSettings, container: 
     if (await containerRunning(local, container)) throw new StackError("wzorzec linux jest właśnie budowany przez inną sesję; ponów start po zakończeniu budowy");
     await purgeDirectory(local, working, linux.IMAGE);
   }
-  mkdirSync(join(working, "seed"), { recursive: true });
+  mkdirSync(join(working, "seed"), { recursive: true, mode: STATE_MODE });
   return working;
 }
 
@@ -105,7 +105,7 @@ async function bootTemplate(local: LocalContext, linux: LinuxSettings, working: 
   const disk = linux.SESSION_MOUNT + "/" + BASE_DISK;
   const qemu = [linux.QEMU_PROGRAM, ...qemuArguments(linux, linuxAllocation(local, linux), disk, ""), "-smbios", filled(linux.SEED_SMBIOS, { port: linux.SEED_PORT })];
   const script = "cd " + unixQuote(linux.SESSION_MOUNT + "/seed") + " && " + filled(linux.SEED_COMMAND, { port: linux.SEED_PORT }) + " >/dev/null 2>&1 & exec " + qemu.map(unixQuote).join(" ");
-  const labels = labelArguments(labelMap(settingsOf(local), { form: "local", environment: "linux", kind: "template", state: working }));
+  const labels = labelArguments(labelMap(settingsOf(local), { form: "local", environment: "linux", kind: "template", state: working, root: local.stateDir }));
   const identity = ["--user", hostIdentity(local.runtime, settingsOf(local)), ...kvmArguments(local.runtime, settingsOf(local))];
   await runChecked(local.runtime, settingsOf(local), "start maszyny wzorca", ["run", "-d", "--name", container, ...labels, ...identity, ...argumentsOf(linux.RUN_ARGS), "-v", working + ":" + linux.SESSION_MOUNT, "--entrypoint", "sh", linux.IMAGE, "-c", script]);
   local.call.progress("cloud-init: konto, narzędzia budowy (apt), wyłączenie — do kilku minut");
@@ -126,7 +126,7 @@ async function storeTemplate(local: LocalContext, linux: LinuxSettings, working:
   local.call.progress("Zapis wzorca (qemu-img convert, kompresja zer)");
   const fresh = join(local.stateDir, FRESH_DIRECTORY);
   await purgeDirectory(local, fresh, linux.IMAGE);
-  mkdirSync(fresh, { recursive: true });
+  mkdirSync(fresh, { recursive: true, mode: STATE_MODE });
   const convert = ["convert", "-O", "qcow2", linux.SESSION_MOUNT + "/" + BASE_DISK, linux.TEMPLATE_MOUNT + "/" + linux.DISK_FILE];
   await qemuImg(local, linux, [[working, linux.SESSION_MOUNT, true], [fresh, linux.TEMPLATE_MOUNT, false]], convert, linux.TEMPLATE_TIMEOUT_S * 1000);
   const meta = { zbudowany: new Date(local.call.context.clock.now()).toISOString(), system: "Debian 13 (trixie)", zrodlo: linux.SOURCE_URL + linux.SOURCE_IMAGE, pakiety: argumentsOf(linux.PACKAGES), dysk_gb: linux.DISK_GB, klucz: key };
@@ -140,7 +140,7 @@ async function storeTemplate(local: LocalContext, linux: LinuxSettings, working:
 
 async function buildTemplate(local: LocalContext, linux: LinuxSettings, key: string): Promise<void> {
   local.call.progress("Budowa wzorca Debiana 13 na tym hoście (pierwszy start formy lokalnej)");
-  const container = templateName(settingsOf(local), "linux");
+  const container = templateName(settingsOf(local), "linux", local.stateDir);
   const working = await claimBuild(local, linux, container);
   try {
     const image = await sourceImage(local, linux);

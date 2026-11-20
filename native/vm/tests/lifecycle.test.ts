@@ -31,6 +31,32 @@ test("start bez odczytanego skilla jest odrzucany, po Info przechodzi", async ()
   expect(harness.backend.of("start")[0]).toEqual({ environment: "linux", vmSession: "abcd1234", profile: "", timeoutS: 21900, operation: { op: "start", queueS: 21600, device: "", project: "" } });
 });
 
+test("projekt sandboxa studia z plikami chronionymi jest odrzucany przed startem w obu formach, bez wywołania backendu", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const project = temporaryDirectory("danaco-vm-project-");
+  writeTree(project, { "scena.blend": "BLENDER", ".env": "SEKRET=1\n", "konfiguracja/.env": "SEKRET=2\n" });
+  for (const form of ["local", "cloud"]) {
+    const refused = await harness.call("VmDesignStudioStart", { form, profile: "graphics", project });
+    expect(refused.text).toBe("ERR protected_path: Projekt " + project + " zawiera pliki chronione (.env, konfiguracja/.env), które sandbox widziałby w katalogu projektu. Przenieś pliki chronione poza katalog projektu albo wskaż katalog bez nich.");
+  }
+  expect(harness.local.requests).toHaveLength(0);
+  expect(harness.cloud.requests).toHaveLength(0);
+});
+
+test("host bez katalogu wzorców: Info z dokumentacją środowiska spełnia wymóg skilla, a Start i Exec formy lokalnej docierają do backendu", async () => {
+  harness = createVmHarness({ env: { DANACO_VM_LOCAL_CATALOG_DIR: "/nie/ma", DANACO_VM_LOCAL_CATALOG_HOST: "host-bez-katalogu" } });
+  expect((await harness.call("VmLinuxStart", { form: "local" })).text).toStartWith("ERR skill_required");
+  const skipped = await harness.call("VmLinuxInfo", { form: "local", include_skill: false });
+  expect(skipped.text).toStartWith("katalog wzorców niedostępny: ");
+  expect((await harness.call("VmLinuxStart", { form: "local" })).text).toStartWith("ERR skill_required");
+  expect((await harness.call("VmLinuxInfo", { form: "local" })).text).toContain("dokumentacja środowiska linux (local): ");
+  harness.backend.on("start", { stdout: "maszyna gotowa\n" });
+  expect((await harness.call("VmLinuxStart", { form: "local" })).text).toStartWith("gotowa: linux/abcd1234 (local)");
+  await harness.call("VmLinuxExec", { command: "uname -a" });
+  expect(harness.backend.of("start")).toHaveLength(1);
+  expect(harness.backend.of("exec")).toHaveLength(1);
+});
+
 test("gotowość maszyny jest doręczana zdarzeniem, a długi start rejestruje timer i postęp", async () => {
   const clock = new ManualClock();
   harness = createVmHarness({ clock });
