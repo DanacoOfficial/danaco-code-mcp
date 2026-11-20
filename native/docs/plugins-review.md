@@ -104,7 +104,7 @@ Każda poprawka ma test; schematy zostały zregenerowane (`bun core/scripts/plug
 | `vm` | `VmDesignStudioStart` wymaga w schemacie pól `profile` i `project`. | `vm/tests/screen.test.ts`, `vm/tests/lifecycle.test.ts` |
 | `vm` | Zrzut z `region` albo `scale` zachowuje rozdzielczość pełnego ekranu jako granicę współrzędnych i nie zastępuje obrazu odniesienia `diff_since: "last"`. | `vm/tests/screen.test.ts` |
 | `vm` | Zatrzymanie z `get_paths`: plan jest zużywany dopiero po udanym pobraniu; brak `target_dir` i błąd pobrania zostawiają plan ważny. | `vm/tests/lifecycle.test.ts` |
-| `vm` | Pobranie bez trafień zwraca wynik „pobrano 0 plików” zamiast błędu `internal`. | zmiana jednowierszowa w `vm/transfer.ts`; bez osobnego testu |
+| `vm` | Pobranie bez trafień zwraca wynik „pobrano 0 plików” zamiast błędu `internal`. | `vm/tests/transfer.test.ts` |
 | `vm` | Opisy parametrów: `ttl_min` i `seconds` podają limit Operatora, `paths`, `get_paths` i `get_on_stop` w puli `android` mówią o ścieżkach urządzenia, `diff_since` o ostatnim zrzucie pełnym. | `ttl_min` i `paths`: `vm/tests/screen.test.ts`; pozostałe opisy bez osobnego testu |
 | `programs` | `ProgramsCatalog` odrzuca `subcategory` bez `category`; kategoria bez podziału podaje to w podpowiedzi; opisy `subcategory`, `section`, `query`, `unchanged_since` podają zależności. | `tests/plugin-fixes.test.ts` |
 | `agents` | Opisy `task` (granice długości), `run_id` (wymagany w `stop`), podpowiedź wskazania agenta (`all` w `AgentStop`), etykieta źródła scalenia dla katalogu `worktree`. | opisy parametrów: `tests/plugin-fixes.test.ts`; podpowiedź i etykieta bez osobnego testu |
@@ -123,24 +123,26 @@ Każda poprawka ma test; schematy zostały zregenerowane (`bun core/scripts/plug
 
 ## 6. Uwagi autorów pozostawione bez zmiany w kodzie
 
+Pozycje z powodem zaczynającym się od „ZAMKNIĘTE” zostały naprawione po przeglądzie; wiersz podaje miejsce poprawki i test.
+
 | Uwaga | Powód |
 |---|---|
 | `GitCommit` nie tworzy rewizji z samego indeksu; scalenia z konfliktem nie da się dokończyć narzędziami. | wymaga decyzji o nowym trybie rewizji |
 | `VmExec` z `output_filter` albo `output=errors` zapisuje do pliku pełnego wyniku wyjście przefiltrowane. | wymaga decyzji względem wymagania o pełnym wyniku w katalogu sesji |
 | Zrzut ekranu z własnym `path` nadpisuje istniejący plik bez alarmu. | wymaga decyzji względem wymagania o alarmie przed zapisem |
-| Ponowny `Start` działającej sesji bez `ttl_min` wyłącza samoczynne zatrzymanie; plan zatrzymania uznaje plik za pobrany po rozmiarze. | zachowanie opisane w skillach jako pułapka |
+| Ponowny `Start` działającej sesji bez `ttl_min` wyłącza samoczynne zatrzymanie; plan zatrzymania uznaje plik za pobrany po rozmiarze. | ZAMKNIĘTE: ponowny `Start` bez `ttl_min` zachowuje limit bezczynności z `get_on_stop` i `target_dir`; plan porównuje rozmiar i skrót treści SHA-256 policzony w maszynie, a czas modyfikacji wchodzi do kontroli aktualności planu (`native/vm/operations.ts`, test `vm/tests/lifecycle.test.ts`) |
 | `NotebookEdit clear_outputs`: fałszywy alarm dla komórki zapisanej w jednym wierszu JSON. | usterka do naprawy w `native/files/write/notebook.ts` |
 | `Edit` z `target {symbol}` bez `old_string` nie zachowuje wcięcia pierwszego wiersza; alarm przy `insert_before` przed funkcją z komentarzem. | usterka i zachowanie do oceny |
 | Kody odmowy zgody: `permission` w narzędziach zapisu, `permission_denied` w `Delete` i `Undo`. | ujednolicenie zmienia kody widoczne dla Code CLI |
-| `PowerShell`: reguły edycji w miejscu nie obejmują programów zewnętrznych, pętla z samym napisem jest odrzucana jako czekająca, treść błędu ujawnia nazwę zmiennej wewnętrznej. | usterki strażnicy do naprawy w `native/terminal` i `native/core/waitrules.ts` |
+| `PowerShell`: reguły edycji w miejscu nie obejmują programów zewnętrznych, pętla z samym napisem jest odrzucana jako czekająca, treść błędu ujawnia nazwę zmiennej wewnętrznej. | ZAMKNIĘTE: reguły programów zewnętrznych obowiązują w obu powłokach, dodana reguła `tee-object` (`native/safety/commands.ts`); reguła pustej treści pętli sprawdza treść w źródle polecenia (`native/core/waitrules.ts`); błąd składni i `Write-Error` są podawane bez wiersza kodu prowadzącego (`native/terminal/session.ts`, `native/terminal/persistent.ts`); test `terminal/tests/defects.test.ts` |
 | `TaskUpdate` podaje w wyniku pole `assignee`, a parametr nosi nazwę `owner`. | zmiana nazwy parametru wymaga decyzji |
 | `SessionPolicy` nie ocenia trybu korzeni przestrzeni roboczej; `SessionWorkspace checkpoint` zawodzi dla korzenia z `write_scope`. | ZAMKNIĘTE: warstwa `przestrzeń robocza` w prognozie oraz w `paths` i `rules`; punkt kontrolny korzenia z zakresem zapisu; test `session/tests/defects.test.ts` |
-| Granice schematu wyższe od limitów Operatora w `Status`, `Report` i `ttl_min`. | ZAMKNIĘTE dla `Status` i `Report`: wartość ponad limit Operatora jest obniżana do limitu z notą w wyniku (`session/tests/defects.test.ts`); `ttl_min` poza zakresem tego przebiegu |
+| Granice schematu wyższe od limitów Operatora w `Status`, `Report` i `ttl_min`. | ZAMKNIĘTE dla `Status` i `Report`: wartość ponad limit Operatora jest obniżana do limitu z notą w wyniku (`session/tests/status.test.ts`, `session/tests/report.test.ts`); `ttl_min` poza zakresem tego przebiegu |
 | `SessionCost budget` ma w schemacie filtry wspólne, których nie stosuje; parametry wspólne bez działania w części poleceń `TestRun`, `TestGate`, `CodeAnalyze`, `Lsp`. | ZAMKNIĘTE: parametry bez działania usunięte ze schematów poleceń; `Report` przyjmuje `scope` i `since` tylko w poleceniach czytających dane zakresu; `GitCommit` stosuje `verbosity` (`git/tests/fixes.test.ts`) |
 | `AgentHandback expect` nie sprawdza istnienia agenta; `AgentSend` i `AgentStop` sumują wskazania `number`, `numbers`, `work_id`. | ZAMKNIĘTE: `expect` odrzuca nieznany numer kodem `agent_not_found`; sumowanie wskazań w `AgentSend` i `AgentStop` jest spójne i opisane w obu skillach, podpowiedź braku wskazania wymienia wyłącznie parametry wywołanego narzędzia; testy `agents/review/tests/handback.test.ts`, `agents/tests/control.test.ts`, etykieta źródła scalenia w `agents/review/tests/merge.test.ts` |
 | Klucz kategorii programów własnych i opisy programów w rejestrze katalogu zawierają słowa zakazane w skillach. | dane spoza `native/` |
 | Wiersze README programu `agents` grupujące kilka zmiennych dają ten sam opis każdej zmiennej w README pluginu. | ZAMKNIĘTE: każda zmienna ma własny wiersz w `native/agents/README.md` (także w `native/session/README.md`) |
-| Opis strażnicy nadpisań w `native/terminal/README.md` (`cp` na istniejący plik) różni się od zachowania zgłoszonego przez autora skilla. | niesprawdzone w tym przebiegu |
+| Opis strażnicy nadpisań w `native/terminal/README.md` (`cp` na istniejący plik) różni się od zachowania zgłoszonego przez autora skilla. | ZAMKNIĘTE: odtworzone poza katalogiem sesji — `cp` na istniejący plik daje alarm do potwierdzenia w `intended`, zgodnie ze skillem; poprawiony opis w `native/terminal/README.md`, test `terminal/tests/defects.test.ts` |
 
 ## 7. Ograniczenia przykładów
 

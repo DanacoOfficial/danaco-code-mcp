@@ -130,3 +130,17 @@ test("pobranie: newer_only pomija pliki niezmienione, błędy klienta i argument
   expect((await harness.call("VmLinuxGet", { paths: ["x"], target_dir: "/etc/danaco/secrets/x" })).text).toStartWith("ERR protected_path");
   expect((await harness.call("VmLinuxGet", { paths: [], target_dir: target })).state).toBe("rejected");
 });
+
+test("pobranie bez trafień: klient nie tworzy katalogu, wynik podaje 0 plików bez błędu", async () => {
+  harness.client.on("pobierz", { stdout: '{"plikow": 0}' });
+  const result = await harness.call("VmLinuxGet", { paths: ["brak/*.log"], target_dir: target });
+  expect(result.text).toBe("pobrano 0 plików (0 B) do " + target);
+  expect(result.isError).toBe(false);
+  expect(result.data).toMatchObject({ target, files: [], operation: "" });
+  const staging = harness.client.of("pobierz")[0]?.operation.at(-1) ?? "";
+  expect(staging).toStartWith(join(harness.sessionDir, "native", "vm", "incoming"));
+  expect(existsSync(staging)).toBe(false);
+  expect(readdirSync(target)).toEqual([]);
+  const skipped = await harness.call("VmLinuxGet", { paths: ["wielki.iso"], target_dir: target });
+  expect(skipped.text).toBe("pobrano 0 plików (0 B) do " + target);
+});
