@@ -137,7 +137,7 @@ Kontrola składni plików `.py`, `.pyi` i komórek notebooka idzie do trwałego 
 - Cel `symbol` bez `old_string` (`Edit`, `Write`): zamiennik dostaje wcięcie elementu, wcięcia względne przechodzą w jednostkę wcięcia pliku, zamiennik z wcięciem pliku w kolejnych wierszach dostaje wcięcie wyłącznie w pierwszym wierszu. Komentarz nad elementem zostaje, gdy zamiennik nie zaczyna się komentarzem. Zamiana całego elementu zachowuje jego końcowe puste wiersze.
 - Cel `key` w JSON: wielowierszowa wartość dostaje wcięcie wiersza klucza.
 - Wstawienie (`insert_after`, `insert_before`, `at_line`) na końcu pliku bez końcowego znaku nowego wiersza nie dopisuje go. Wiersz wstawiony na początku elementu (przed funkcją albo jej komentarzem) ma ten element za cel.
-- `NotebookEdit`: w zmienianej komórce pola nieobjęte zmianą wracają do pliku znak w znak (układ wiersza, zapis liczb); całą komórkę zapisuje na nowo wyłącznie zmiana zestawu pól (zmiana typu, `normalize`), w jednym wierszu, gdy tak była zapisana.
+- `NotebookEdit`: w zmienianej komórce pola nieobjęte zmianą wracają do pliku znak w znak (układ wiersza, zapis liczb); całą komórkę zapisuje na nowo wyłącznie zmiana zestawu pól (zmiana typu, `normalize`), w jednym wierszu, gdy tak była zapisana. Nowa komórka w pliku o komórkach jednowierszowych zajmuje jeden wiersz z separatorami pliku (`, ` i `: ` albo zwartymi), kopia komórki powtarza zapis oryginału.
 - Odmowa zgody Code CLI ma kod `permission_denied` we wszystkich narzędziach zapisu.
 
 ### 9.4 Macierz scenariuszy psucia treści pobocznej
