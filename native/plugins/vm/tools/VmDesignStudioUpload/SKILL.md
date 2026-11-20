@@ -40,6 +40,8 @@ Narzędzie nie ma poleceń.
 | `gitignore` | boolean | nie | Pomija pliki pasujące do `.gitignore` z katalogu `source_dir` (reguły negacji są ignorowane) oraz katalog `.git`; katalog `.git` jest pomijany także bez pliku `.gitignore`. Domyślnie `false`. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+Forma `local`: wybrane pliki przechodzą jako archiwum tar.gz przez katalog wymiany sesji na hoście; sandbox rozpakowuje w `/praca` wyłącznie zwykłe pliki i katalogi (limit `DANACO_VM_LOCAL_STUDIO_UPLOAD_MAX_MB`, domyślnie 4096 MB), a `replace=true` czyści `/praca` poza katalogiem `.podglad`. Błąd `archiwum odrzucone: pliki przekraczają limit …` wymaga zawężenia wysyłki polami `include` i `exclude`.
+
 ## Przykłady
 
 Pierwsza wysyłka katalogu; plik chroniony `.env` zostaje na serwerze (odpowiedź klienta z testów programu):

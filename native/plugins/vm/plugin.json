@@ -1968,6 +1968,648 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_STUDIO_BASE_IMAGE",
+      "default": "debian:13",
+      "description": "obraz bazowy pliku budowy",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_BIND_ADDRESS",
+      "default": "127.0.0.1",
+      "description": "adres IPv4 hosta, na którym są publikowane porty VNC i noVNC",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_BROWSER",
+      "default": "chromium",
+      "description": "przeglądarka narzędzia kompozycji i zrzutów stron arkusza",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_BUILD_TIMEOUT_S",
+      "default": "7200",
+      "description": "limit czasu budowy obrazu w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_COMPOSITION_COPY_MAX_MB",
+      "default": "1024",
+      "description": "największa kompozycja kopiowana z projektu w MB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_COMPOSITION_PORT",
+      "default": "3002",
+      "description": "port podglądu `hyperframes preview` w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_COMPOSITION_TOOL",
+      "default": "hyperframes-studio",
+      "description": "narzędzie, dla którego kompozycja HyperFrames projektu jest kopiowana do katalogu pracy",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_COMPOSITION_TOOL_PATH",
+      "default": "/usr/local/bin/hyperframes-studio",
+      "description": "ścieżka narzędzia kompozycji w obrazie",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_CPUS",
+      "default": "0",
+      "description": "limit procesorów kontenera sesji (0 bez limitu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_DISPLAY",
+      "default": ":1",
+      "description": "numer ekranu X sesji",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_ERROR_CODE",
+      "default": "1",
+      "description": "kod wyniku operacji odrzuconej przez stos (brak sesji, błąd środowiska kontenerów)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_EXCHANGE_DIR",
+      "default": "/run/wymiana",
+      "description": "katalog wymiany archiwów i obrazów z hostem",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_EXEC_INTERPRETER",
+      "default": "bash -lc",
+      "description": "interpreter polecenia `exec`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_EXEC_KILL_AFTER_S",
+      "default": "10",
+      "description": "czas od sygnału TERM do KILL po limicie polecenia w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_EXEC_TIMEOUT_EXIT",
+      "default": "124",
+      "description": "kod wyjścia programu limitu oznaczający przekroczenie czasu polecenia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_EXEC_TIMEOUT_PROGRAM",
+      "default": "timeout",
+      "description": "program limitu czasu polecenia w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_HOME_DIR",
+      "default": "/home/studio",
+      "description": "katalog domowy konta sesji (tmpfs)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_HOST_PROGRAMS",
+      "default": "puste",
+      "description": "programy hosta wymagane poza środowiskiem kontenerów (lista)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_IMAGE",
+      "default": "danaco-vm-studio",
+      "description": "nazwa obrazu sandboxa (znacznik: skrót pliku budowy)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_INIT",
+      "default": "włączona",
+      "description": "proces init kontenera (`--init`) zbierający procesy narzędzi",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_KINDS",
+      "default": "graphics=graphics,web;3d=3d,animation;video=video",
+      "description": "rodzaje sandboxa i ich profile publiczne",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_LABEL",
+      "default": "danaco.vm.studio",
+      "description": "przedrostek etykiet kontenerów (`.stan`, `.rola`, `.rodzaj`, `.render`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_LANG",
+      "default": "C.UTF-8",
+      "description": "język i kodowanie procesów kontenera",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_LOG_LINES",
+      "default": "40",
+      "description": "liczba wierszy końca dziennika kontenera w błędzie startu, renderu i postępie",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_MEMORY_MB",
+      "default": "0",
+      "description": "limit pamięci kontenerów sesji i renderu w MB (0 bez limitu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_MIN_CPUS",
+      "default": "2",
+      "description": "wymaganie stosu: najmniejsza liczba procesorów hosta",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_MIN_DISK_GB",
+      "default": "20",
+      "description": "wymaganie stosu: najmniejsze wolne miejsce katalogu stanu w GB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_MIN_MEMORY_MB",
+      "default": "4096",
+      "description": "wymaganie stosu: najmniejsza pamięć hosta w MB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_NAME_PREFIX",
+      "default": "danaco-studio",
+      "description": "przedrostek nazw kontenerów sesji i renderów",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_NETWORK",
+      "default": "puste",
+      "description": "sieć kontenera sesji; puste — sieć domyślna środowiska kontenerów, `none` — bez sieci, ekranu i podglądu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_NOVNC_DIR",
+      "default": "/usr/share/novnc",
+      "description": "katalog stron noVNC w obrazie",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_NPM_INSTALL",
+      "default": "npm install -g {packages}",
+      "description": "polecenie instalacji pakietów npm (`{packages}`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_NPM_PACKAGES",
+      "default": "hyperframes",
+      "description": "pakiety npm instalowane globalnie w obrazie (lista; `-` bez npm)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_PACKAGE_INSTALL",
+      "default": "apt-get update && apt-get install -y --no-install-recommends {packages} && apt-get clean && rm -rf /var/lib/apt/lists/*",
+      "description": "polecenie instalacji pakietów systemowych (`{packages}`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_PACKAGES",
+      "default": "xvfb openbox x11vnc novnc websockify dbus python3 python3-pil xdotool x11-utils imagemagick librsvg2-bin poppler-utils ffmpeg inkscape chromium blender kdenlive melt nodejs npm fonts-dejavu-core fonts-noto-core ca-certificates procps util-linux coreutils tar gzip",
+      "description": "pakiety systemowe obrazu (ekran, programy profili, narzędzia arkusza)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_PATHS_MAX",
+      "default": "50",
+      "description": "największa liczba ścieżek jednego pobrania",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_PODMAN_USERNS",
+      "default": "keep-id",
+      "description": "tryb przestrzeni użytkowników Podmana bez uprawnień administratora (`-` bez opcji)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_PREVIEW_PORT",
+      "default": "6080",
+      "description": "port websockify z noVNC w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_PREVIEW_URL",
+      "default": "http://{host}:{port}/vnc.html?autoconnect=1&resize=scale&password={password}",
+      "description": "wzorzec adresu podglądu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_PROGRAM_PATH",
+      "default": "/usr/local/bin/studio-sesja",
+      "description": "ścieżka programu sesji w obrazie",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_PROJECT_DIR",
+      "default": "/projekt",
+      "description": "katalog projektu tylko do odczytu w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_READ_ONLY",
+      "default": "włączona",
+      "description": "system kontenera tylko do odczytu (`--read-only`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_COMPOSITION_WORKERS",
+      "default": "4",
+      "description": "najwięcej procesów renderu HyperFrames (nie więcej niż `RENDER_THREADS`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_CPU_SHARES",
+      "default": "2",
+      "description": "udział procesora kontenera renderu (`--cpu-shares`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_CPUS",
+      "default": "0",
+      "description": "limit procesorów kontenera renderu (0 bez limitu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_CRF_MAX",
+      "default": "51",
+      "description": "największy CRF renderu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_DIRECTORY",
+      "default": "renders",
+      "description": "katalog wyników renderu w projekcie",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_FPS",
+      "default": "24",
+      "description": "klatki na sekundę składania MP4, gdy scena ich nie podaje",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_FPS_MAX",
+      "default": "240",
+      "description": "największa liczba klatek na sekundę renderu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_FRAME_MAX",
+      "default": "1000000",
+      "description": "największy numer klatki zakresu renderu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_HIDE_S",
+      "default": "3600",
+      "description": "czas widoczności zakończonego renderu w wykazie bez `all`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_INPUT_DIR",
+      "default": "/wejscie",
+      "description": "katalog wejścia renderu w kontenerze (tylko do odczytu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_INPUT_MAX_MB",
+      "default": "8192",
+      "description": "limit wejścia renderu w MB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_KEEP_S",
+      "default": "259200",
+      "description": "czas przechowania wyników czekających na odbiór",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_LOCK_DIR",
+      "default": "/run/blokada",
+      "description": "katalog blokady jednego renderu naraz w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_MAX_ACTIVE",
+      "default": "4",
+      "description": "najwięcej renderów w kolejce i w toku na hoście",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_MAX_S",
+      "default": "28800",
+      "description": "limit czasu jednego renderu w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_MELT_CRF",
+      "default": "18",
+      "description": "CRF renderu melt bez ustawienia `crf`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_ORDER_FILE",
+      "default": "/zlecenie.json",
+      "description": "plik zlecenia renderu w kontenerze (tylko do odczytu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_OUTPUT_DIR",
+      "default": "/wyniki",
+      "description": "katalog wyników renderu w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_PRIORITY",
+      "default": "nice -n 19 ionice -c 3",
+      "description": "prefiks polecenia renderu obniżający priorytet procesora i dysku (`-` bez prefiksu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_RESULTS_MAX_MB",
+      "default": "32768",
+      "description": "limit wyników renderu w MB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_RETENTION_S",
+      "default": "172800",
+      "description": "czas przechowania wpisu zakończonego renderu w rejestrze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_SAMPLES_MAX",
+      "default": "8192",
+      "description": "największa liczba próbek renderu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_SIZE_MAX",
+      "default": "8192",
+      "description": "największy wymiar rozdzielczości renderu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_SIZE_MIN",
+      "default": "16",
+      "description": "najmniejszy wymiar rozdzielczości renderu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_STATE_DIR",
+      "default": "/stan",
+      "description": "katalog stanu renderu w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_THREADS",
+      "default": "8",
+      "description": "limit wątków renderu (Blender, melt, ffmpeg)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RENDER_VIDEO_CRF",
+      "default": "16",
+      "description": "CRF składania MP4 z sekwencji Blendera",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RESOLUTION",
+      "default": "1920x1080x24",
+      "description": "rozdzielczość ekranu Xvfb",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RESULTS_MAX_FILES",
+      "default": "200000",
+      "description": "limit liczby plików pobrania i wyników renderu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RESULTS_MAX_MB",
+      "default": "16384",
+      "description": "limit pobrania wyników w MB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RUN_STATE_DIR",
+      "default": "/tmp/studio",
+      "description": "katalog stanu programu sesji (dzienniki, D-Bus, gotowość)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_RUNTIME_TIMEOUT_S",
+      "default": "120",
+      "description": "limit czasu krótkiego polecenia środowiska kontenerów (stan, porty, usunięcie)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SETTINGS_DIR",
+      "default": "/run/studio",
+      "description": "katalog ustawień i hasła VNC sesji (tylko do odczytu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_BLEND_PERCENT",
+      "default": "25",
+      "description": "procent rozdzielczości podglądu sceny `.blend` (Workbench)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_COLUMNS",
+      "default": "3",
+      "description": "liczba kolumn arkusza",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_DEPTH",
+      "default": "8",
+      "description": "głębokość szukania bieżącej pracy w katalogu pracy",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_DOCUMENT_PAGES",
+      "default": "4",
+      "description": "liczba stron PDF w arkuszu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_EDIT_FRAMES",
+      "default": "0,50,100,200",
+      "description": "klatki projektu montażu renderowane przez melt do arkusza",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_KEEP",
+      "default": "15",
+      "description": "liczba arkuszy zachowywanych w katalogu `.podglad`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_MAX_MB",
+      "default": "32",
+      "description": "największy obraz arkusza przyjmowany przez hosta w MB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_PAGE_SIZES",
+      "default": "1440x900,768x1024,390x844",
+      "description": "rozmiary okna przeglądarki dla stron i kompozycji",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_SETTLE_MAX_S",
+      "default": "120",
+      "description": "najdłuższe oczekiwanie na ustabilizowanie pliku arkusza w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_SETTLE_S",
+      "default": "0.7",
+      "description": "czas bez zmiany pliku, po którym arkusz powstaje",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_TILE",
+      "default": "480x300",
+      "description": "rozmiar miniatury arkusza",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_TOOL_TIMEOUT_S",
+      "default": "120",
+      "description": "limit czasu jednego programu miniatury w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHEET_VIDEO_FRAMES",
+      "default": "4",
+      "description": "liczba klatek wideo w arkuszu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SHM_MB",
+      "default": "2048",
+      "description": "rozmiar `/dev/shm` kontenera sesji w MB (przeglądarka)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SKIPPED_MAX",
+      "default": "50",
+      "description": "liczba pozycji wykazu pominiętych plików w odpowiedzi",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_SLOTS",
+      "default": "2",
+      "description": "liczba gniazd każdego rodzaju sandboxa na hoście",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_START_S",
+      "default": "90",
+      "description": "limit gotowości ekranu i narzędzia po starcie kontenera w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_TMP_DIR",
+      "default": "/tmp",
+      "description": "katalog tymczasowy kontenerów (tmpfs)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_TMPFS_MB",
+      "default": "8192",
+      "description": "rozmiar tmpfs katalogu tymczasowego i domowego w MB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_TOOL_3D",
+      "default": "blender",
+      "description": "narzędzie główne profilu 3d",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_TOOL_ANIMATION",
+      "default": "hyperframes-studio --no-sandbox --no-first-run --no-default-browser-check --user-data-dir=/home/studio/.chromium",
+      "description": "narzędzie główne profilu animation (przeglądarka z HyperFrames Studio)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_TOOL_GRAPHICS",
+      "default": "inkscape",
+      "description": "narzędzie główne profilu graphics (polecenie i argumenty)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_TOOL_VIDEO",
+      "default": "kdenlive",
+      "description": "narzędzie główne profilu video",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_TOOL_WEB",
+      "default": "chromium --no-sandbox --no-first-run --no-default-browser-check --user-data-dir=/home/studio/.chromium about:blank",
+      "description": "narzędzie główne profilu web",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_UPLOAD_MAX_MB",
+      "default": "4096",
+      "description": "limit wysyłki do katalogu pracy w MB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_USER",
+      "default": "puste",
+      "description": "użytkownik procesów kontenera `uid:gid`; puste — uid:gid Code CLI (Docker bez uprawnień administratora: `0:0`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_USER_SETUP",
+      "default": "(getent group {gid} || groupadd -g {gid} studio) && (getent passwd {uid} || useradd -M -N -u {uid} -g {gid} -d {home} studio)",
+      "description": "polecenie zakładające konto sesji w obrazie (`{uid}`, `{gid}`, `{home}`); pomijane, gdy Code CLI działa jako root",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_VNC_PASSWORD_CHARS",
+      "default": "8",
+      "description": "długość losowego hasła VNC sesji",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_VNC_PORT",
+      "default": "5900",
+      "description": "port x11vnc w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_WINDOW_MANAGER",
+      "default": "openbox --sm-disable",
+      "description": "menedżer okien ekranu (`-` bez menedżera)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_WORK_DIR",
+      "default": "/praca",
+      "description": "katalog pracy w kontenerze (jedyne miejsce zapisu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_STUDIO_WORK_EXTENSIONS",
+      "default": "blender=.blend;kdenlive=.kdenlive",
+      "description": "narzędzie → rozszerzenie pliku projektu wczytywanego do katalogu pracy przy starcie narzędzia",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_UPLOAD_MAX_MB",
       "default": "2048",
       "description": "największy łączny rozmiar plików `Upload`",

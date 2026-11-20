@@ -83,6 +83,7 @@ Najpierw start.
 - Narzędzie wyłącznie czyta: nie uruchamia maszyny, nie zajmuje gniazda i nie przesuwa samoczynnego zatrzymania sesji.
 - Odczyt skilla zapisuje w stanie sesji znacznik, który odblokowuje `VmDesignStudioStart` i `VmDesignStudioExec` do końca sesji Code CLI; wystarcza jedno wywołanie.
 - Pełny opis i skill nie trafiają do kontekstu: wynik podaje ścieżkę pliku, liczbę znaków i nazwy sekcji skilla. Plik czyta `Read`, a pojedynczą sekcję zwraca `section`. Nazwy profili w opisie pul pochodzą z wykazu maszyn (`grafika`, `strony`, `3d`, `animacja`, `wideo`); parametr `profile` pozostałych narzędzi przyjmuje `graphics`, `web`, `3d`, `animation`, `video`.
+- Forma `local` wymaga na hoście środowiska kontenerów oraz zasobów z `DANACO_VM_LOCAL_STUDIO_MIN_CPUS`, `DANACO_VM_LOCAL_STUDIO_MIN_MEMORY_MB` i `DANACO_VM_LOCAL_STUDIO_MIN_DISK_GB` (domyślnie 2 procesory, 4096 MB, 20 GB); `/dev/kvm` nie jest potrzebny. Wiersz `formy pracy` podaje powody niedostępności.
 
 ## Pułapki i typowe błędy
 
