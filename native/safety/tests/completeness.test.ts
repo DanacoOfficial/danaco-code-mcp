@@ -139,7 +139,7 @@ test("wzorce poleceń PowerShell", () => {
   expect(ids("Write-Output `> x", "powershell")).toEqual([]);
   expect(ids("Get-ChildItem . | Select-Object Name", "powershell")).toEqual([]);
   expect(ids("git reset --hard", "powershell")).toEqual(["git-discard"]);
-  expect(ids("sed -i s/a/b/ f", "powershell")).toEqual([]);
+  expect(ids("sed -i s/a/b/ f", "powershell")).toEqual(["sed-in-place"]);
 });
 
 test("alarm polecenia i wykaz wzorców", () => {

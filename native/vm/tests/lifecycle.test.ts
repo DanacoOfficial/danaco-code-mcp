@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "../../core/testing.ts";
@@ -275,4 +276,75 @@ test("kod wyjścia polecenia maszyny trafia do zdarzenia wyniku", async () => {
   const plan = await harness.call("VmLinuxStop");
   const stop = harness.executor.submit("VmLinuxStop", { plan_id: /plan-\d+/.exec(plan.text)?.[0] ?? "" });
   expect((await harness.channel.result(stop.id)).exitCode).toBe(1);
+});
+
+/** Zapis sesji maszyny w pliku stanu programu. */
+function machineState(key: string): Record<string, unknown> {
+  const state = JSON.parse(readFileSync(join(harness.sessionDir, "native", "vm", "state.json"), "utf8")) as { machines: Record<string, Record<string, unknown>> };
+  return state.machines[key] ?? {};
+}
+
+test("ponowny start działającej sesji bez ttl_min zachowuje limit bezczynności i pobranie przed zatrzymaniem", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const target = temporaryDirectory("danaco-vm-target-");
+  await harness.call("VmLinuxStart", { ttl_min: 30, get_on_stop: ["out"], target_dir: target });
+  harness.client.on("start", { stdout: JSON.stringify({ sesja: { gniazdo: 1 }, juz_trwala: true }) });
+  const again = await harness.call("VmLinuxStart");
+  expect(again.text).toBe("gotowa: linux/abcd1234 po 1.2 s, samoczynne zatrzymanie po 30 min bezczynności (limit z poprzedniego startu)\ngniazdo 1, sesja już działała — bez ponownego startu z wzorca");
+  expect(machineState("linux/abcd1234")).toMatchObject({ ttlMin: 30, getOnStop: ["out"], getTarget: target });
+  const changed = await harness.call("VmLinuxStart", { ttl_min: 5 });
+  expect(changed.text).toStartWith("gotowa: linux/abcd1234 po 1.2 s, samoczynne zatrzymanie po 5 min bezczynności\n");
+  expect(machineState("linux/abcd1234")).toMatchObject({ ttlMin: 5, getOnStop: [], getTarget: "" });
+  harness.client.on("start", { stdout: "maszyna gotowa\n" });
+  const fresh = await harness.call("VmLinuxStart");
+  expect(fresh.text).toBe("gotowa: linux/abcd1234 po 1.2 s\nmaszyna gotowa");
+  expect(machineState("linux/abcd1234")["ttlMin"]).toBeNull();
+});
+
+test("stop: plik zmieniony po pobraniu bez zmiany rozmiaru jest niepobrany, a zgodny skrót treści zalicza pobranie", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const target = temporaryDirectory("danaco-vm-target-");
+  const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
+  const remote = { content: "alfa" };
+  await harness.call("VmLinuxStart");
+  harness.client.on("shell", (request) => {
+    const hashing = (request.operation[1] ?? "").startsWith("sha256sum ");
+    return { stdout: hashing ? sha(remote.content) + "  ./wynik/a.txt\n" : "wynik/a.txt\t4\t1700000000.5\nwynik/b.bin\t2048\t1700000001.0\n" };
+  });
+  harness.client.on("pobierz", (request) => {
+    writeTree(request.operation.at(-1) ?? "", { "wynik/a.txt": "alfa" });
+    return { stdout: "{}" };
+  });
+  await harness.call("VmLinuxGet", { paths: ["wynik/a.txt"], target_dir: target });
+  const same = await harness.call("VmLinuxStop");
+  expect(same.text).toContain("niepobrane pliki: 1 z 2 (2.0 KB): wynik/b.bin 2.0 KB");
+  expect(harness.client.of("shell").map((call) => call.operation[1])).toContain("sha256sum -- './wynik/a.txt'");
+  remote.content = "beta";
+  const changed = await harness.call("VmLinuxStop");
+  expect(changed.text).toContain("niepobrane pliki: 2 z 2 (2.0 KB): wynik/a.txt 4 B; wynik/b.bin 2.0 KB");
+  expect(changed.data).toMatchObject({ unfetched: ["wynik/a.txt", "wynik/b.bin"] });
+  harness.client.on("shell", { stdout: "wynik/a.txt\t4\t1700000000.5\n" });
+  expect((await harness.call("VmLinuxStop")).text).toContain("niepobrane pliki: 1 z 1 (4 B): wynik/a.txt 4 B");
+});
+
+test("stop: skrót treści w maszynie Windows i plan nieaktualny po zmianie czasu modyfikacji pliku", async () => {
+  harness = createVmHarness();
+  const target = temporaryDirectory("danaco-vm-target-");
+  const sha = createHash("sha256").update("alfa").digest("hex");
+  const listing = { stamp: "638000000000000000" };
+  harness.client.on("ssh", (request) => {
+    const hashing = (request.operation[1] ?? "").startsWith("Get-FileHash ");
+    return { stdout: hashing ? sha + "\t.\\wynik\\a.txt\r\n" : ".\\wynik\\a.txt\t4\t" + listing.stamp + "\r\n" };
+  });
+  harness.client.on("pobierz", (request) => {
+    writeTree(request.operation.at(-1) ?? "", { "wynik/a.txt": "alfa" });
+    return { stdout: "{}" };
+  });
+  await harness.call("VmWindowsGet", { paths: ["wynik"], target_dir: target });
+  const plan = await harness.call("VmWindowsStop");
+  expect(plan.text).toContain("niepobrane pliki: 0 z 1 (0 B)");
+  expect(harness.client.of("ssh").map((call) => call.operation[1])).toContain("Get-FileHash -Algorithm SHA256 -LiteralPath 'wynik/a.txt' | ForEach-Object { $_.Hash.ToLower() + \"`t\" + (Resolve-Path -Relative -LiteralPath $_.Path) }");
+  listing.stamp = "638000000990000000";
+  expect((await harness.call("VmWindowsStop", { plan_id: "plan-1" })).text).toStartWith("ERR plan_stale");
+  expect(harness.client.of("stop")).toHaveLength(0);
 });
