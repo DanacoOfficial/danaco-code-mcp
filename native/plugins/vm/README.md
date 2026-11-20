@@ -133,5 +133,14 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_CATALOG_SYNC_PROGRAM` | rsync | program kopii uruchamiany przez `context.spawn` | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_SYNC_SHELL` | ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 | powłoka zdalna programu kopii (opcja `-e`) | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_SYNC_TIMEOUT_S` | 300 | limit czasu kopii w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_COORDINATE_MAX` | 8192 | najwyższa współrzędna akcji `move` i `click` (najwyżej 65535) | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_KEY_PARTS_MAX` | 4 | najwyższa liczba członów kombinacji klawiszy | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_MAX_ACTIONS` | 100 | najwyższa liczba akcji jednej serii `vncInput` | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_PASTE_MAX_CHARS` | 20000 | najdłuższy tekst akcji `paste` w znakach | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_PAUSE_MAX_S` | 30 | najdłuższa akcja `pause` w sekundach | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_SCREEN_SIDE_MAX` | 8192 | najdłuższy bok ekranu serwera w pikselach (granica pamięci bufora ekranu) | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_SERVER_TEXT_MAX_BYTES` | 200 | najdłuższy tekst serwera (powód odmowy, nazwa ekranu) przenoszony do wyniku w bajtach; nadwyżka jest pomijana | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_SHARED` | włączona | flaga współdzielenia w `ClientInit`: włączona zostawia połączenia innych widzów (podgląd noVNC), wyłączona prosi serwer o ich rozłączenie | `vm/README.md` |
+| `DANACO_VM_LOCAL_VNC_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` w znakach | `vm/README.md` |
 
 Plik generowany poleceniem `bun core/scripts/plugins.ts`; zmiany wprowadza się w `plugin.source.json`, `tool.json` i `SKILL.md`.

@@ -21,7 +21,7 @@ Pola wejścia i ścieżki hosta (strażnica ścieżek chronionych, także `diff_
 
 Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie zastępuje wpis rejestru; zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy. W puli `design-studio` wywołanie bez `profile` trafia do formy sandboxów sesji; gdy sandboxy tej sesji działają w obu formach, narzędzie zwraca błąd `invalid_argument` z prośbą o pole `form` albo `profile` (`VmDesignStudioInfo` podaje wtedy formę domyślną).
 
-W tej rewizji backendy obu form, stosy formy lokalnej i klient VNC zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie dostarczają kolejne rewizje gałęzi `danacotools-vm`.
+W tej rewizji backendy obu form i stosy formy lokalnej zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie dostarczają kolejne rewizje gałęzi `danacotools-vm`. Klient VNC formy lokalnej (sekcja „Klient VNC formy lokalnej”) jest zbudowany.
 
 ## Narzędzia
 
@@ -125,6 +125,83 @@ Zasady kontraktu:
 4. Ścieżki `sourceDir`, `targetDir`, `targetFile` i `project` leżą na hoście Code CLI: `download` zapisuje pliki w `targetDir`, `screenshot` i `sheet` zapisują PNG w `targetFile` (pusty `targetFile` operacji `sheet` oznacza sam stan), odbiór renderu zapisuje wynik w `targetDir/render-<id>`.
 5. Profile w żądaniu mają nazwy publiczne (`graphics`, `web`, `3d`, `animation`, `video`; urządzenie `phone`, `tablet`); nazwy profili maszyn Danaco podają `STUDIO_PROFILES` i `ANDROID_PROFILES` w `names.ts`.
 
+## Klient VNC formy lokalnej
+
+Klient VNC wykonuje dla stosów formy lokalnej operacje `screenshot` i `pointer` (narzędzia `Vm<Pula>Screenshot` i `Vm<Pula>Input` pul `windows` i `design-studio`) na ekranie VNC kontenera-maszyny, bez programów `vncdo`, `xdotool` i `import` hosta. Łączy się z portem VNC na hoście Code CLI (TCP `host:port`), działa w procesie Code CLI i nie uruchamia procesów.
+
+| Plik | Zawartość |
+|---|---|
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/vnc.ts` | `vncScreenshot(target)`, `vncInput(target, actions)`, ustawienia `VNC` i `readVncSettings(env)`, typy `VncTarget`, `VncCapture`, `VncReplay`, `VncSettings` |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/rfb.ts` | protokół RFB: połączenie `Bun.connect`, granica czasu i przerwania, uzgodnienie, komunikaty klienta, odczyt aktualizacji ekranu |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/cipher.ts` | DES (FIPS 46-3) i odpowiedź `vncAuthResponse` na wyzwanie VNC Authentication |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/local/keysyms.ts` | keysymy znaków i nazw klawiszy, kombinacje klawiszy |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/png.ts` | `encodePng`: PNG 8-bitowy RGBA (IHDR, IDAT przez `node:zlib`, CRC32) |
+
+Wywołanie w stosie środowiska:
+
+```ts
+const target = { host: "127.0.0.1", port, password, timeoutMs: call.request.timeoutS * 1000, clock: call.context.clock, signal: call.context.signal, settings: readVncSettings(call.context.env) };
+const capture = await vncScreenshot(target); // { ok: true, png, width, height } albo { ok: false, reason }
+const replay = await vncInput(target, operation.actions); // { ok: true, done } albo { ok: false, done, reason }
+```
+
+Pole `settings` jest opcjonalne; bez niego obowiązują wartości domyślne z tabeli niżej. `timeoutMs` ogranicza całą operację (połączenie, uzgodnienie, akcje i pauzy); odlicza go `clock.setTimeout`, a `signal` przerywa połączenie natychmiast.
+
+Przebieg połączenia:
+
+1. Wersja: serwer 3.8 i nowszy dostaje odpowiedź `RFB 003.008`, serwer 3.7 odpowiedź `RFB 003.007`, pozostałe wersje 3.x odpowiedź `RFB 003.003`; wersja 2.x i powitanie spoza RFB kończą operację.
+2. Zabezpieczenia: `None` (typ 1), gdy serwer je oferuje, w przeciwnym razie `VNC Authentication` (typ 2): hasło UTF-8 ucięte albo dopełnione zerami do 8 bajtów, z odwróconą kolejnością bitów w każdym bajcie, szyfruje DES dwa bloki 16-bajtowego wyzwania. Wynik zabezpieczeń jest czytany po uwierzytelnieniu VNC zawsze, a po `None` tylko w 3.8; powód odmowy podaje wyłącznie 3.8.
+3. `ClientInit` z flagą współdzielenia (`SHARED`), `ServerInit` (rozmiar ekranu i nazwa), `SetPixelFormat` 32 bpp (głębia 24, little-endian, true colour, R<<16, G<<8, B) i `SetEncodings` Raw (0), CopyRect (1), DesktopSize (-223).
+4. Zrzut: `FramebufferUpdateRequest` bez przyrostu na cały ekran, powtarzany, aż każdy piksel bieżącego rozmiaru przyjdzie od serwera; DesktopSize zmienia rozmiar i wymusza kolejne żądanie. Raw i CopyRect trafiają do bufora RGBA, który `encodePng` zapisuje jako PNG. Komunikaty `Bell`, `SetColourMapEntries` i `ServerCutText` są pomijane.
+5. Wejście: zdarzenia wszystkich akcji powstają przed połączeniem; błędna akcja odrzuca całą serię bez wysyłania. Po ostatniej akcji klient wysyła żądanie 1x1 i czeka na aktualizację: serwer przetwarza komunikaty po kolei, więc odpowiedź potwierdza przyjęcie wszystkich zdarzeń.
+
+| Akcja (`PointerAction`) | Zdarzenia RFB |
+|---|---|
+| `move {x, y}` | `PointerEvent` z maską 0 |
+| `click {x, y, button}` | `PointerEvent` z maską 1 (przycisk 1, lewy) albo 4 (przycisk 3, prawy), potem z maską 0 w tym samym miejscu |
+| `type {text}` | `KeyEvent` wciśnięcia i zwolnienia każdego znaku |
+| `paste {text}` | jak `type`; `\n`, `\r\n` i `\r` to Return, `\t` to Tab |
+| `key {key}` | człony kombinacji wciskane w podanej kolejności, zwalniane w odwrotnej (jak `keyPress` vncdotool) |
+| `pause {seconds}` | przerwa odmierzana zegarem wykonawcy, bez zdarzeń |
+
+Keysymy: znaki Latin-1 (U+0020–U+007E, U+00A0–U+00FF, w tym `ó` i `Ó`) mają keysym równy kodowi znaku; pozostałe znaki, w tym `ą ć ę ł ń ś ź ż` i ich wielkie odpowiedniki, mają keysym Unicode `0x01000000 + kod` (`ą` to `0x01000105`). Klawisz `key` to jeden człon albo kombinacja członów łączonych `-` (zapis vncdotool, `ctrl-alt-del`) albo `+` (zapis xdotool, `ctrl+s`), najwyżej `KEY_PARTS_MAX` członów. Człon to nazwa klawisza (wielkość liter bez znaczenia), `f1`–`f35`, `kp0`–`kp9` albo pojedynczy znak. Nazwy klawiszy: `enter`, `return`, `tab`, `esc`, `escape`, `bsp`, `backspace`, `del`, `delete`, `ins`, `insert`, `home`, `end`, `pgup`, `pageup`, `page_up`, `prior`, `pgdn`, `pagedown`, `page_down`, `next`, `left`, `up`, `right`, `down`, `space`, `menu`, `print`, `sysrq`, `pause`, `scrlk`, `scroll_lock`, `numlk`, `num_lock`, `caplk`, `caps_lock`, `kpenter`, `kp_enter`, `kp_add`, `kp_subtract`, `kp_multiply`, `kp_divide`, `kp_decimal`, `slash`, `bslash`, `backslash`, `minus`, `plus`, `equal`, `comma`, `period`, `semicolon`, `apostrophe`, `grave`, `bracketleft`, `bracketright`; modyfikatory `ctrl`, `control`, `lctrl`, `rctrl`, `control_l`, `control_r`, `shift`, `lshift`, `rshift`, `shift_l`, `shift_r`, `alt`, `lalt`, `ralt`, `alt_l`, `alt_r`, `altgr`, `meta`, `lmeta`, `rmeta`, `meta_l`, `meta_r`, `super`, `lsuper`, `rsuper`, `super_l`, `super_r`, `win`, `windows`, `cmd`, `hyper`, `lhyper`, `rhyper`.
+
+Wynik nieudany niesie powód z tekstami brokera maszyn Danaco. Błąd połączenia albo protokołu zaczyna się od `zrzut ekranu nie powiódł się: ` (zrzut) albo `sterowanie nie powiodło się: ` (wejście), a `done` podaje liczbę akcji wysłanych przed pierwszym błędem; kolejne akcje nie są wysyłane.
+
+| Powód | Przyczyna |
+|---|---|
+| `brak połączenia z <host>:<port> (<kod>)` | port zamknięty albo host nieosiągalny |
+| `przekroczony czas (<czas>)`, `przerwane` | upływ `timeoutMs`, przerwanie sygnałem |
+| `serwer zamknął połączenie`, `połączenie przerwane: …`, `błąd połączenia: …` | zerwane połączenie |
+| `serwer nie przedstawił się protokołem RFB (…)`, `nieobsługiwana wersja RFB <x.y>` | powitanie spoza RFB 3.x |
+| `serwer odrzucił połączenie: <powód serwera>` | serwer bez typów zabezpieczeń albo z odmową |
+| `brak obsługiwanego zabezpieczenia (serwer: …; klient: 1 None, 2 VNC Authentication)` | serwer wymaga innego zabezpieczenia |
+| `uwierzytelnienie VNC odrzucone: <powód serwera>`, `uwierzytelnienie VNC odrzucone (złe hasło)` | złe hasło (3.8 z powodem, 3.3 i 3.7 bez) |
+| `serwer zgłosił pusty ekran …`, `ekran <w>x<h> przekracza limit <n> px boku` | rozmiar ekranu poza zakresem |
+| `nieobsługiwane kodowanie prostokąta: <n>`, `nieobsługiwany komunikat serwera: <n>`, `prostokąt … poza ekranem …`, `źródło CopyRect … poza ekranem` | dane ekranu spoza uzgodnienia |
+| `podaj od 1 do <MAX_ACTIONS> akcji`, `jedna akcja wklej na wywołanie` | liczba akcji, więcej niż jedno `paste` |
+| `współrzędne podaje się jako [x, y] w pikselach ekranu`, `nieznany przycisk myszy: <n> (1 albo 3)` | współrzędna poza 0–`COORDINATE_MAX`, przycisk inny niż 1 i 3 |
+| `pisz: tekst od 1 do <TYPE_MAX_CHARS> znaków, bez znaków sterujących` | `type` pusty, za długi albo ze znakiem sterującym |
+| `wklej: tekst od 1 do <PASTE_MAX_CHARS> znaków`, `wklej: znak sterujący U+<kod> bez odpowiednika klawisza` | `paste` pusty, za długi albo ze znakiem sterującym innym niż koniec wiersza i tabulator |
+| `niedozwolony klawisz: '<klawisz>' (np. enter, tab, esc, ctrl-a, alt-f4)` | nieznana nazwa, pusty człon albo więcej członów niż `KEY_PARTS_MAX` |
+| `czekaj: od 0 do <PAUSE_MAX_S> sekund` | `pause` poza zakresem |
+
+Ustawienia klienta VNC (`DANACO_VM_LOCAL_VNC_<NAZWA>`, odczyt `readVncSettings(context.env)`; wartość pusta albo nieczytelna daje wartość domyślną):
+
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `DANACO_VM_LOCAL_VNC_MAX_ACTIONS` | 100 | najwyższa liczba akcji jednej serii `vncInput` |
+| `DANACO_VM_LOCAL_VNC_COORDINATE_MAX` | 8192 | najwyższa współrzędna akcji `move` i `click` (najwyżej 65535) |
+| `DANACO_VM_LOCAL_VNC_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` w znakach |
+| `DANACO_VM_LOCAL_VNC_PASTE_MAX_CHARS` | 20000 | najdłuższy tekst akcji `paste` w znakach |
+| `DANACO_VM_LOCAL_VNC_PAUSE_MAX_S` | 30 | najdłuższa akcja `pause` w sekundach |
+| `DANACO_VM_LOCAL_VNC_KEY_PARTS_MAX` | 4 | najwyższa liczba członów kombinacji klawiszy |
+| `DANACO_VM_LOCAL_VNC_SCREEN_SIDE_MAX` | 8192 | najdłuższy bok ekranu serwera w pikselach (granica pamięci bufora ekranu) |
+| `DANACO_VM_LOCAL_VNC_SERVER_TEXT_MAX_BYTES` | 200 | najdłuższy tekst serwera (powód odmowy, nazwa ekranu) przenoszony do wyniku w bajtach; nadwyżka jest pomijana |
+| `DANACO_VM_LOCAL_VNC_SHARED` | włączona | flaga współdzielenia w `ClientInit`: włączona zostawia połączenia innych widzów (podgląd noVNC), wyłączona prosi serwer o ich rozłączenie |
+
+Testy klienta: `tests/vnc.test.ts` z serwerem RFB zastępczym w procesie testu (`tests/vnc-server.ts`, `Bun.listen` na `127.0.0.1` i porcie przydzielonym przez system): RFB 3.3, 3.7 i 3.8, `None` i VNC Authentication, złe hasło, odmowa serwera, aktualizacja częściowa, CopyRect, DesktopSize, dekodowanie zapisanego PNG, bajty zdarzeń, keysymy polskich znaków, kombinacje klawiszy, pauza, limit czasu i przerwanie zegarem `ManualClock`, przerwanie serii na pierwszym błędzie, teksty błędów walidacji i ustawienia `DANACO_VM_LOCAL_VNC_*`.
+
 ## Ulepszenia względem MCP
 
 | Obszar | MCP | Natywnie |
@@ -145,7 +222,7 @@ cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun test vm --coverage
 ```
 
-Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, składanie żądań wszystkich operacji czterech środowisk w obu formach oraz kontrolę pól i ścieżek przed backendem `tests/requests.test.ts`, archiwa `tests/archive.test.ts`, szkielety backendów, stosów i klienta VNC `tests/contract.test.ts`, a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`).
+Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, składanie żądań wszystkich operacji czterech środowisk w obu formach oraz kontrolę pól i ścieżek przed backendem `tests/requests.test.ts`, archiwa `tests/archive.test.ts`, szkielety backendów i stosów `tests/contract.test.ts`, klienta VNC `tests/vnc.test.ts` (wyłącznie z serwerem RFB zastępczym w procesie testu na `127.0.0.1`), a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`).
 
 ## Pomiar względem MCP
 
