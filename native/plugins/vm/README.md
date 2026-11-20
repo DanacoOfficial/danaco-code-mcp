@@ -126,6 +126,48 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S` | 1800 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
 | `DANACO_TOOLS_VM_UNAVAILABLE_CODE` | 69 | kod wyjścia wyniku formy niedostępnej i operacji odrzuconej przez backend bez zdolności | `vm/README.md` |
 | `DANACO_TOOLS_VM_UPLOAD_MAX_FILES` | 20000 | limity liczby plików wysyłki i wykazu planu zatrzymania | `vm/README.md` |
+| `DANACO_VM_CLOUD_ANDROID_ENDPOINT` | unix:///run/danaco-vm-broker/api.sock | punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port` | `vm/README.md` |
+| `DANACO_VM_CLOUD_ANDROID_TLS_CA_FILE` | puste | plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE` | `vm/README.md` |
+| `DANACO_VM_CLOUD_ANDROID_TLS_SERVER_NAME` | puste | nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu | `vm/README.md` |
+| `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE` | puste | plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE` | `vm/README.md` |
+| `DANACO_VM_CLOUD_ARCHIVE_MAX_FILES` | 200000 | najwięcej plików archiwum w obie strony | `vm/README.md` |
+| `DANACO_VM_CLOUD_AUTH_TIMEOUT_S` | 15 | limit odpowiedzi na wiersz uwierzytelnienia w sekundach | `vm/README.md` |
+| `DANACO_VM_CLOUD_BILLING_FILE` | cloud-billing.jsonl | plik rozliczenia JSONL w `$DANACO_SESSION/native/vm/` | `vm/README.md` |
+| `DANACO_VM_CLOUD_CLIENT_NAME` | danaco-code | pole `klient` wiersza uwierzytelnienia | `vm/README.md` |
+| `DANACO_VM_CLOUD_CLIENT_VERSION` | 1.1.0 | pole `wersja` wiersza uwierzytelnienia | `vm/README.md` |
+| `DANACO_VM_CLOUD_CONNECT_RETRIES` | 2 | liczba ponowień nieudanego nawiązania połączenia dla operacji tylko do odczytu | `vm/README.md` |
+| `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS` | 1000 | odstęp ponowień w milisekundach | `vm/README.md` |
+| `DANACO_VM_CLOUD_CONNECT_TIMEOUT_S` | 15 | limit nawiązania połączenia (z uzgodnieniem TLS) w sekundach | `vm/README.md` |
+| `DANACO_VM_CLOUD_DESIGN_STUDIO_ENDPOINT` | unix:///run/danaco-vm-broker/api.sock | punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port` | `vm/README.md` |
+| `DANACO_VM_CLOUD_DESIGN_STUDIO_TLS_CA_FILE` | puste | plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE` | `vm/README.md` |
+| `DANACO_VM_CLOUD_DESIGN_STUDIO_TLS_SERVER_NAME` | puste | nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu | `vm/README.md` |
+| `DANACO_VM_CLOUD_DESIGN_STUDIO_TOKEN_FILE` | puste | plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE` | `vm/README.md` |
+| `DANACO_VM_CLOUD_DOWNLOAD_MAX_MB` | 4096 | największe archiwum pobrania | `vm/README.md` |
+| `DANACO_VM_CLOUD_FAILURE_CODE` | 1 | kod wyjścia odmowy chmury i błędu strony klienta | `vm/README.md` |
+| `DANACO_VM_CLOUD_FRAME_MAX_BYTES` | 16777216 | największy wiersz ramki odpowiedzi | `vm/README.md` |
+| `DANACO_VM_CLOUD_HEADER_MAX_BYTES` | 65536 | największy wiersz nagłówka żądania (limit usługi maszyn Danaco) | `vm/README.md` |
+| `DANACO_VM_CLOUD_IMAGE_MAX_MB` | 64 | największy obraz ekranu albo arkusza | `vm/README.md` |
+| `DANACO_VM_CLOUD_LINUX_ENDPOINT` | unix:///run/danaco-vm-broker/api.sock | punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port` | `vm/README.md` |
+| `DANACO_VM_CLOUD_LINUX_TLS_CA_FILE` | puste | plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE` | `vm/README.md` |
+| `DANACO_VM_CLOUD_LINUX_TLS_SERVER_NAME` | puste | nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu | `vm/README.md` |
+| `DANACO_VM_CLOUD_LINUX_TOKEN_FILE` | puste | plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE` | `vm/README.md` |
+| `DANACO_VM_CLOUD_LOGCAT_LINES` | 500 | liczba wierszy dziennika Androida bez pola `lines` | `vm/README.md` |
+| `DANACO_VM_CLOUD_POOLS_CACHE_S` | 300 | czas pamiętania przypisania profili studia do stref | `vm/README.md` |
+| `DANACO_VM_CLOUD_PROJECT_MAX_MB` | 2048 | największe archiwum projektu sandboxa dla punktu zdalnego | `vm/README.md` |
+| `DANACO_VM_CLOUD_PROJECT_TRANSFER` | auto | projekt sandboxa: `auto` (ścieżka dla `unix`, archiwum dla `tls` i `tcp`), `path` albo `archive` | `vm/README.md` |
+| `DANACO_VM_CLOUD_RENDER_DOWNLOAD_MAX_MB` | 32768 | największy wynik renderu | `vm/README.md` |
+| `DANACO_VM_CLOUD_RENDER_FRAMES_LISTED` | 3 | najwięcej plików katalogu wymienianych w wykazie renderów; większy katalog jest liczony | `vm/README.md` |
+| `DANACO_VM_CLOUD_SHEET_FILE_WAIT_S` | 90 | czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan | `vm/README.md` |
+| `DANACO_VM_CLOUD_SHEET_STATE_WAIT_S` | 0 | czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan | `vm/README.md` |
+| `DANACO_VM_CLOUD_SHEET_WAIT_S` | 30 | czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan | `vm/README.md` |
+| `DANACO_VM_CLOUD_SWIPE_MS` | 300 | czas gestu przesunięcia w milisekundach | `vm/README.md` |
+| `DANACO_VM_CLOUD_TLS_CA_FILE` | puste | plik PEM zaufanych CA; puste oznacza CA systemu | `vm/README.md` |
+| `DANACO_VM_CLOUD_TOKEN_FILE` | puste | plik tokenu dla `tls` i `tcp` (treść bez końcowych białych znaków); wymagany, gdy środowisko nie ma własnego | `vm/README.md` |
+| `DANACO_VM_CLOUD_UPLOAD_MAX_MB` | 2048 | największa wysyłka katalogu | `vm/README.md` |
+| `DANACO_VM_CLOUD_WINDOWS_ENDPOINT` | unix:///run/danaco-vm-broker/api.sock | punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port` | `vm/README.md` |
+| `DANACO_VM_CLOUD_WINDOWS_TLS_CA_FILE` | puste | plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE` | `vm/README.md` |
+| `DANACO_VM_CLOUD_WINDOWS_TLS_SERVER_NAME` | puste | nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu | `vm/README.md` |
+| `DANACO_VM_CLOUD_WINDOWS_TOKEN_FILE` | puste | plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE` | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_CACHE_DIR` | puste | katalog kopii; puste oznacza `$XDG_CACHE_HOME/danaco-programs/catalog` (bez `XDG_CACHE_HOME`: `$HOME/.cache/danaco-programs/catalog`) | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_DIR` | /danaco-nexus/danaco-programs/catalog | katalog wzorców na hoście katalogu (i na hoście Code CLI, gdy tam leży) | `vm/README.md` |
 | `DANACO_VM_LOCAL_CATALOG_HOST` | danaco-nexus | host, z którego kopiowany jest katalog leżący poza hostem Code CLI | `vm/README.md` |
