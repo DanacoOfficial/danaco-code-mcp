@@ -212,6 +212,8 @@ test("android: wiersze od startu są wybierane według czasu urządzenia, nie ze
 });
 
 test("odbiór renderu idzie przez katalog sesji: pliki chronione pominięte, nadpisanie z migawką do cofnięcia, katalog docelowy w wyniku", async () => {
+  await harness.executor.shutdown();
+  harness.cleanup();
   harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
   const target = temporaryDirectory("danaco-vm-render-");
   writeTree(target, { "render-0123456789ab/film.mp4": "stary" });

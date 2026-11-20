@@ -15,7 +15,7 @@ import { CLOUD, readCloudSettings } from "../cloud/settings.ts";
 import type { VmRequest } from "../requests.ts";
 import { backendCall, cloudContext, cloudDirectory, CloudServer, removeCloudDirectories, vmRequest } from "./cloud-server.ts";
 import type { ServerOptions } from "./cloud-server.ts";
-import { packBytes, writeTree } from "./helpers.ts";
+import { packBytes, removeTemporary, writeTree } from "./helpers.ts";
 
 const servers: CloudServer[] = [];
 const TOKEN = "token-testowy-7f3a";
@@ -23,6 +23,7 @@ const TOKEN = "token-testowy-7f3a";
 afterEach(() => {
   for (const server of servers.splice(0)) server.stop();
   removeCloudDirectories();
+  removeTemporary();
 });
 
 function serve(target: { unix: string } | { tcp: true }, options: ServerOptions = {}): CloudServer {
