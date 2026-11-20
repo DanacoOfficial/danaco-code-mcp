@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 import { expect, test } from "bun:test";
-import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ToolError, checkHeaders, checkLicenses, defineTool, discoverTools, systemClock, toolProblems } from "../../core/index.ts";
 import type { ServiceProcesses } from "../../core/index.ts";
@@ -289,6 +289,34 @@ test("serwer języka działa jako proces usługowy rdzenia i kończy się z wyko
   expect(harness.executor.services().every((item) => item.state !== "running")).toBe(true);
   harness.cleanup();
   rmSync(directory, { recursive: true, force: true });
+});
+
+const LEFTOVER = 'require("node:fs").mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "pozostalosc-"));';
+
+test("serwer języka pracuje we własnym TMPDIR usuwanym po zakończeniu procesu", async () => {
+  const directory = temporarySession("danaco-native-lsp-process-");
+  const temp = temporarySession("danaco-native-lsp-tmpdir-");
+  const harness = createHarness([probe], { program: "lsp" });
+  const host = { processes: await coreProcesses(harness), idleMs: 60_000 };
+  const transport = processLauncher([process.execPath, "-e", LEFTOVER + SERVER_CODE], directory, { TMPDIR: temp }, host);
+  const exited = new Promise<unknown>((resolve) => transport.onExit(resolve));
+  const client = new LspClient(transport, systemClock, "probe");
+  await client.initialize(directory, 10_000);
+  const scratch = readdirSync(temp);
+  expect(scratch).toEqual([expect.stringMatching(/^danaco-lsp-/)]);
+  expect(readdirSync(join(temp, scratch[0] ?? ""))).toEqual([expect.stringMatching(/^pozostalosc-/)]);
+  client.close();
+  await exited;
+  expect(readdirSync(temp)).toEqual([]);
+  const ended = processLauncher([process.execPath, "-e", LEFTOVER + "process.exit(3)"], directory, { TMPDIR: temp }, host);
+  await new Promise<unknown>((resolve) => ended.onExit(resolve));
+  expect(readdirSync(temp)).toEqual([]);
+  expect(() => processLauncher(["/mock/pyright-langserver"], directory, { TMPDIR: temp }, HOST)).toThrow("serwer w pamięci nie uruchamia procesów");
+  expect(readdirSync(temp)).toEqual([]);
+  await harness.executor.shutdown();
+  harness.cleanup();
+  rmSync(directory, { recursive: true, force: true });
+  rmSync(temp, { recursive: true, force: true });
 });
 
 test("koniec procesu serwera przekazuje ostatni wiersz wyjścia błędów, a zatrzymanie zadania anuluje żądanie", async () => {
