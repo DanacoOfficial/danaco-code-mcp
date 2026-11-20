@@ -1,0 +1,14 @@
+#!/usr/bin/env bun
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+/** Mock klienta maszyn do testu klienta procesowego: wypisuje argumenty jako JSON. */
+const line = process.argv.slice(2).join(" ");
+if (line.includes("uruchom padnij")) {
+  process.stderr.write("danaco-vm: blad\n");
+  process.exit(3);
+}
+process.stderr.write("… krok pierwszy\n");
+process.stdout.write(JSON.stringify({ argumenty: line }) + "\n");
+process.stderr.write("ostrzezenie\n");

@@ -1,0 +1,50 @@
+{
+  "title": "Repozytorium git",
+  "description": "Odczyt stanu, różnic i historii repozytorium git oraz zapis pod polityką: gałęzie i drzewa robocze, indeks do poziomu wiersza, schowek, rewizje z samokontrolą i punkty kontrolne stanu roboczego. Operacje niszczące przebiegają w dwóch krokach z kopią do odzyskania; wysyłanie do repozytorium zdalnego, scalanie i przepisywanie historii nie należą do pluginu.",
+  "version": "1.1.0",
+  "selection": [
+    {
+      "task": "stan repozytorium: gałąź, pliki zmienione, nieśledzone i w konflikcie",
+      "tool": "GitStatus"
+    },
+    {
+      "task": "treść zmian roboczych, zaindeksowanych albo różnica między rewizjami",
+      "tool": "GitDiff"
+    },
+    {
+      "task": "historia rewizji z filtrami i licznikami",
+      "tool": "GitLog"
+    },
+    {
+      "task": "treść wskazanej rewizji albo pliku w stanie z rewizji",
+      "tool": "GitShow"
+    },
+    {
+      "task": "gałęzie lokalne i drzewa robocze: wykaz, tworzenie, przełączanie, usuwanie",
+      "tool": "GitBranch"
+    },
+    {
+      "task": "indeks, fragmenty zmian, schowek i odrzucenie zmian roboczych",
+      "tool": "GitStage"
+    },
+    {
+      "task": "samokontrola zmian przed rewizją: sekrety, zakres zapisu, znaczniki konfliktu",
+      "tool": "GitReview"
+    },
+    {
+      "task": "utworzenie rewizji z komunikatem Conventional Commits",
+      "tool": "GitCommit"
+    },
+    {
+      "task": "zapis stanu plików do przywrócenia (rollback) bez tworzenia rewizji",
+      "tool": "GitCheckpoint"
+    }
+  ],
+  "rules": [
+    "Każde wywołanie działa w tle: potwierdzenie work-N wraca od razu, a wynik przychodzi zdarzeniem; żadne narzędzie nie ma parametru oczekiwania.",
+    "Do kontekstu trafia najwyżej 1000 znaków wyniku (parametr max_chars); pełny wynik leży w $DANACO_SESSION/native/results/work-N.txt.",
+    "Narzędzia rodziny niczego nie wysyłają do repozytorium zdalnego i nie scalają gałęzi.",
+    "Rewizja na gałęzi chronionej jest odrzucana; pracę prowadzi się na gałęzi roboczej utworzonej przez GitBranch.",
+    "Operacje tracące dane (usunięcie gałęzi, odrzucenie zmian, przywrócenie punktu kontrolnego) przebiegają w dwóch krokach: podgląd z planem, potem wykonanie."
+  ]
+}
