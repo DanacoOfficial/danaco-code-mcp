@@ -138,6 +138,12 @@ interface VmHarness extends TestHarness {
   call(tool: string, input?: Record<string, unknown>): Promise<{ text: string; isError: boolean; data: unknown; state: string }>;
 }
 
+/** Adresy czterech chmur na nieistniejącym gnieździe w `$TMPDIR`: wbudowany backend chmury nie sięga w testach gniazda usługi maszyn. */
+function closedClouds(): Record<string, string> {
+  const socket = "unix://" + join(temporaryDirectory("danaco-vm-cloud-"), "brak.sock");
+  return Object.fromEntries(["LINUX", "WINDOWS", "ANDROID", "DESIGN_STUDIO"].map((name) => ["DANACO_VM_CLOUD_" + name + "_ENDPOINT", socket]));
+}
+
 /** Wykonawca z narzędziami programu, backendami zastępczymi obu form i katalogiem wzorców w katalogu tymczasowym. */
 function createVmHarness(options: HarnessOptions = {}): VmHarness {
   const local = new StubBackend("local");
@@ -147,6 +153,7 @@ function createVmHarness(options: HarnessOptions = {}): VmHarness {
     ...options,
     program: "vm",
     env: {
+      ...closedClouds(),
       DANACO_VM_LOCAL_CATALOG_DIR: catalog,
       DANACO_VM_LOCAL_CATALOG_SYNC_PROGRAM: join(FIXTURES, "rsync"),
       XDG_CACHE_HOME: temporaryDirectory("danaco-vm-cache-"),
