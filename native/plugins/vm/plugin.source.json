@@ -78,6 +78,7 @@
     "Polecenia czekające i pauzy dłuższe niż 1 s są odrzucane kodem waiting_command.",
     "Parametr vm_session wskazuje sesję maszyny; domyślnie jest to 8 pierwszych znaków identyfikatora sesji Code CLI, a inna wartość oznacza osobną maszynę. Jedna sesja Code CLI ma naraz najwyżej 4 sesje maszyn.",
     "Start z ttl_min ustawia samoczynne zatrzymanie po bezczynności; bez niego sesja zajmuje gniazdo do wywołania Stop.",
-    "Przydział maszyn profilu ogranicza wykaz i narzędzia; pula spoza przydziału zwraca pool_not_assigned."
+    "Przydział maszyn profilu ogranicza wykaz i narzędzia; pula spoza przydziału zwraca pool_not_assigned.",
+    "Każde środowisko działa w dwóch formach: local (maszyna budowana z wzorca na hoście Code CLI z jego zasobów) i cloud (gotowa maszyna w chmurze maszyn wirtualnych). Pole form wybiera formę wywołania; bez niego obowiązuje forma, w której wystartowała sesja z tym samym vm_session, a potem DANACO_TOOLS_VM_FORM_DEFAULT (auto: local, gdy host obsłuży środowisko). Forma niedostępna zwraca powody i stan drugiej formy bez wykonania operacji; Info i VmCatalog podają stan obu form."
   ]
 }

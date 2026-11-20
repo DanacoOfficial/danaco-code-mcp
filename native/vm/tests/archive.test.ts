@@ -1,0 +1,111 @@
+// (c) 2026 Danaco Official. All rights reserved.
+// Danaco Code
+// Version: 1.1.0
+
+import { afterEach, expect, test } from "bun:test";
+import { linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { ArchiveError, packDirectory, relativeParts, unpackArchive } from "../archive.ts";
+import { temporaryDirectory, writeTree } from "./helpers.ts";
+
+const LIMITS = { maxBytes: 1024 * 1024, maxFiles: 100 };
+const created: string[] = [];
+
+function directory(prefix: string): string {
+  const path = temporaryDirectory(prefix);
+  created.push(path);
+  return path;
+}
+
+afterEach(() => {
+  for (const path of created.splice(0)) rmSync(path, { recursive: true, force: true });
+});
+
+/** Wpis tar w formacie ustar z poprawną sumą kontrolną; typ `2` dostaje cel dowiązania. */
+function tarEntry(name: string, type: string, content = ""): Uint8Array {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(content);
+  const header = new Uint8Array(512);
+  const put = (text: string, offset: number): void => header.set(encoder.encode(text), offset);
+  put(name, 0);
+  put("0000644\0", 100);
+  put("0000000\0", 108);
+  put("0000000\0", 116);
+  put(data.length.toString(8).padStart(11, "0") + "\0", 124);
+  put("00000000000\0", 136);
+  put("        ", 148);
+  put(type, 156);
+  if (type === "2" || type === "1") put("/etc/passwd", 157);
+  put("ustar\0", 257);
+  put("00", 263);
+  put(header.reduce((total, byte) => total + byte, 0).toString(8).padStart(6, "0") + "\0 ", 148);
+  const body = new Uint8Array(Math.ceil(data.length / 512) * 512);
+  body.set(data);
+  return new Uint8Array([...header, ...body]);
+}
+
+function tarOf(...entries: Uint8Array[]): Uint8Array<ArrayBuffer> {
+  return new Uint8Array([...entries.flatMap((entry) => [...entry]), ...new Uint8Array(1024)]);
+}
+
+test("pakowanie i rozpakowanie: zwykłe pliki w obie strony, dowiązania pominięte, gzip i zwykły tar", async () => {
+  const source = directory("danaco-vm-pack-");
+  writeTree(source, { "a.txt": "alfa", "src/b/c.bin": new Uint8Array([0, 1, 2, 255]), "pusty.txt": "" });
+  symlinkSync(join(source, "a.txt"), join(source, "dowiazanie.txt"));
+  symlinkSync(join(source, "src"), join(source, "katalog-dowiazany"));
+  const packed = await packDirectory(source, LIMITS);
+  expect(packed).toMatchObject({ files: 3, size: 8, skipped: ["dowiazanie.txt", "katalog-dowiazany"] });
+  expect([...packed.bytes.subarray(0, 2)]).toEqual([0x1f, 0x8b]);
+  const target = directory("danaco-vm-unpack-");
+  expect(await unpackArchive(packed.bytes, target, LIMITS, false)).toEqual({ files: 3, size: 8 });
+  expect(readFileSync(join(target, "a.txt"), "utf8")).toBe("alfa");
+  expect([...readFileSync(join(target, "src/b/c.bin"))]).toEqual([0, 1, 2, 255]);
+  const plain = await packDirectory(source, LIMITS, false);
+  expect([...plain.bytes.subarray(0, 2)]).not.toEqual([0x1f, 0x8b]);
+  const second = directory("danaco-vm-unpack-");
+  expect((await unpackArchive(plain.bytes, second, LIMITS, false)).files).toBe(3);
+});
+
+test("pakowanie: limity bajtów i liczby plików", async () => {
+  const source = directory("danaco-vm-pack-");
+  writeTree(source, { "a.txt": "1234", "b.txt": "5678" });
+  await expect(packDirectory(source, { maxBytes: 7, maxFiles: 10 })).rejects.toThrow("pliki przekraczają limit 0 MB");
+  await expect(packDirectory(source, { maxBytes: 100, maxFiles: 1 })).rejects.toThrow("za dużo plików (ponad 1)");
+});
+
+test("rozpakowanie odrzuca całe archiwum z dowiązaniem, plikiem specjalnym albo ścieżką poza katalog", async () => {
+  const target = directory("danaco-vm-unpack-");
+  const regular = tarEntry("ok.txt", "0", "dobry");
+  await expect(unpackArchive(tarOf(regular, tarEntry("link", "2")), target, LIMITS, false)).rejects.toThrow('archiwum zawiera dowiązanie albo plik specjalny: "link"');
+  await expect(unpackArchive(Bun.gzipSync(tarOf(regular, tarEntry("twardy", "1"))), target, LIMITS, false)).rejects.toThrow("twardy");
+  await expect(unpackArchive(tarOf(regular, tarEntry("fifo", "6")), target, LIMITS, false)).rejects.toThrow("fifo");
+  await expect(unpackArchive(tarOf(regular, tarEntry("../poza.txt", "0", "x")), target, LIMITS, false)).rejects.toThrow("ścieżka nie może wychodzić poza katalog");
+  expect(() => readFileSync(join(target, "ok.txt"))).toThrow();
+  await expect(unpackArchive(new TextEncoder().encode("to nie jest archiwum"), target, LIMITS, false)).rejects.toBeInstanceOf(ArchiveError);
+});
+
+test("rozpakowanie: limity, dowiązanie na ścieżce i zastępowanie wyłącznie zwykłych plików", async () => {
+  const archive = tarOf(tarEntry("a.txt", "0", "nowa"), tarEntry("d/b.txt", "0", "bbb"));
+  const target = directory("danaco-vm-unpack-");
+  await expect(unpackArchive(archive, target, { maxBytes: 5, maxFiles: 10 }, false)).rejects.toThrow("archiwum przekracza limit 0 MB");
+  await expect(unpackArchive(archive, target, { maxBytes: 100, maxFiles: 1 }, false)).rejects.toThrow("za dużo plików w archiwum (ponad 1)");
+  writeFileSync(join(target, "a.txt"), "stara");
+  await expect(unpackArchive(archive, target, LIMITS, false)).rejects.toThrow();
+  const outside = join(directory("danaco-vm-outside-"), "chroniony.txt");
+  writeFileSync(outside, "poza");
+  rmSync(join(target, "a.txt"));
+  linkSync(outside, join(target, "a.txt"));
+  rmSync(join(target, "d"), { recursive: true, force: true });
+  expect(await unpackArchive(archive, target, LIMITS, true)).toEqual({ files: 2, size: 7 });
+  expect(readFileSync(join(target, "a.txt"), "utf8")).toBe("nowa");
+  expect(readFileSync(outside, "utf8")).toBe("poza");
+  const linked = directory("danaco-vm-unpack-");
+  mkdirSync(join(linked, "prawdziwy"));
+  symlinkSync(join(linked, "prawdziwy"), join(linked, "d"));
+  await expect(unpackArchive(archive, linked, LIMITS, true)).rejects.toThrow("dowiązanie na ścieżce");
+});
+
+test("ścieżki względne: korzeń, dysk, wyjście poza katalog i nazwy niedozwolone w Windows", () => {
+  expect(relativeParts("./a\\b/./c.txt")).toEqual(["a", "b", "c.txt"]);
+  for (const bad of ["", "/etc/passwd", "C:plik", "a/../../b", "a/b:c", "a/nazwa.", "a/spacja /b", "x".repeat(201)]) expect(() => relativeParts(bad)).toThrow(ArchiveError);
+});

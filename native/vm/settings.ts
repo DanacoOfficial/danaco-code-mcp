@@ -3,11 +3,10 @@
 // Version: 1.1.0
 
 import type { EnvSource } from "../core/index.ts";
+import { COMMON_PREFIX, readBranch } from "./branches.ts";
+import { readCatalogSettings } from "./local/settings.ts";
+import type { CatalogSettings } from "./local/settings.ts";
 
-/** Przedrostek zmiennych Operatora programu vm. */
-const PREFIX = "DANACO_TOOLS_VM_";
-
-/** Wartości domyślne ustawień liczbowych: czasy w sekundach, limity znaków, bajtów i liczby pozycji. */
 const NUMBERS = {
   SESSION_CHARS: 8,
   START_QUEUE_S: 21600,
@@ -31,47 +30,38 @@ const NUMBERS = {
   UPLOAD_MAX_FILES: 20000,
   LISTING_MAX_FILES: 5000,
   CAPTURE_CHARS: 2_000_000,
-  SYNC_INTERVAL_S: 600,
-  SYNC_TIMEOUT_S: 300,
+  UNAVAILABLE_CODE: 69,
+  TIMEOUT_CODE: 124,
+} as const;
+
+const COMMON = {
+  FORM_DEFAULT: "auto",
+  SESSIONS_FILE: "sessions.json",
+  SKILL_GUARD: true,
 } as const;
 
 type NumberName = keyof typeof NUMBERS;
 
 interface VmSettings {
   numbers: Record<NumberName, number>;
-  client: string;
-  catalogDir: string;
-  catalogMode: string;
-  nexusHost: string;
-  nexusCatalog: string;
+  /** `auto`, `local` albo `cloud`; inna wartość działa jak `auto`. */
+  formDefault: string;
+  sessionsFile: string;
   skillGuard: boolean;
-}
-
-function numberOf(env: EnvSource, name: NumberName): number {
-  const raw = env[PREFIX + name];
-  const value = raw === undefined || raw.trim() === "" ? Number.NaN : Number(raw);
-  return Number.isFinite(value) && value >= 0 ? value : NUMBERS[name];
-}
-
-function textOf(env: EnvSource, name: string, fallback: string): string {
-  const raw = env[PREFIX + name];
-  return raw === undefined || raw === "" ? fallback : raw;
+  catalog: CatalogSettings;
 }
 
 /** Czyta ustawienia Operatora z przekazanego środowiska; agent nie ma parametru, który je zmienia. */
 function readVmSettings(env: EnvSource): VmSettings {
-  const numbers = {} as Record<NumberName, number>;
-  for (const name of Object.keys(NUMBERS) as NumberName[]) numbers[name] = numberOf(env, name);
+  const common = readBranch(env, COMMON_PREFIX, COMMON);
   return {
-    numbers,
-    client: textOf(env, "CLIENT", "danaco-vm"),
-    catalogDir: textOf(env, "CATALOG_DIR", ""),
-    catalogMode: textOf(env, "CATALOG_MODE", "").toLowerCase(),
-    nexusHost: textOf(env, "NEXUS_HOST", "danaco-nexus"),
-    nexusCatalog: textOf(env, "NEXUS_CATALOG", "/danaco-nexus/danaco-programs/catalog"),
-    skillGuard: !["0", "false", "off"].includes(textOf(env, "SKILL_GUARD", "1").toLowerCase()),
+    numbers: readBranch(env, COMMON_PREFIX, NUMBERS),
+    formDefault: common.FORM_DEFAULT.toLowerCase(),
+    sessionsFile: common.SESSIONS_FILE,
+    skillGuard: common.SKILL_GUARD,
+    catalog: readCatalogSettings(env),
   };
 }
 
-export { PREFIX, NUMBERS, readVmSettings };
+export { NUMBERS, COMMON, readVmSettings };
 export type { VmSettings, NumberName };

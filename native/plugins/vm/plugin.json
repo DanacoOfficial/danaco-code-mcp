@@ -662,43 +662,31 @@
     {
       "name": "DANACO_TOOLS_VM_CAPTURE_CHARS",
       "default": "2000000",
-      "description": "długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_TOOLS_VM_CATALOG_DIR",
-      "default": "katalog nexusa",
-      "description": "położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_TOOLS_VM_CATALOG_MODE",
-      "default": "katalog nexusa",
-      "description": "położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_TOOLS_VM_CLIENT",
-      "default": "danaco-vm",
-      "description": "polecenie klienta maszyn",
+      "description": "długość domyślnej sesji maszyny, bufor wyjścia operacji",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_CLIENT_MARGIN_S",
       "default": "60",
-      "description": "limity poleceń",
+      "description": "limity poleceń i margines limitu operacji ponad limit polecenia",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S",
       "default": "1800",
-      "description": "limity poleceń",
+      "description": "limity poleceń i margines limitu operacji ponad limit polecenia",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_EXEC_TIMEOUT_MAX_S",
       "default": "7200",
-      "description": "limity poleceń",
+      "description": "limity poleceń i margines limitu operacji ponad limit polecenia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_FORM_DEFAULT",
+      "default": "auto",
+      "description": "forma wywołania bez pola `form` i bez sesji w rejestrze: `auto`, `local` albo `cloud`; inna wartość działa jak `auto`",
       "source": "vm/README.md"
     },
     {
@@ -716,7 +704,7 @@
     {
       "name": "DANACO_TOOLS_VM_INSTALL_TIMEOUT_S",
       "default": "900",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
       "source": "vm/README.md"
     },
     {
@@ -738,45 +726,39 @@
       "source": "vm/README.md"
     },
     {
-      "name": "DANACO_TOOLS_VM_NEXUS_CATALOG",
-      "default": "katalog nexusa",
-      "description": "położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_TOOLS_VM_NEXUS_HOST",
-      "default": "katalog nexusa",
-      "description": "położenie `vms.json` i skilli; tryb `remote` odświeża kopię poleceniem `rsync` po zgodzie bramki uprawnień",
-      "source": "vm/README.md"
-    },
-    {
       "name": "DANACO_TOOLS_VM_RENDER_TIMEOUT_S",
       "default": "600",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_RUN_TIMEOUT_S",
       "default": "300",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_SESSION_CHARS",
       "default": "8",
-      "description": "długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu",
+      "description": "długość domyślnej sesji maszyny, bufor wyjścia operacji",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_SESSIONS_FILE",
+      "default": "sessions.json",
+      "description": "plik rejestru sesji form w `$DANACO_SESSION/native/vm/`",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_SHEET_TIMEOUT_S",
       "default": "210",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_SHORT_TIMEOUT_S",
       "default": "120",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
       "source": "vm/README.md"
     },
     {
@@ -800,43 +782,85 @@
     {
       "name": "DANACO_TOOLS_VM_STATUS_TIMEOUT_S",
       "default": "60",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_STOP_TIMEOUT_S",
       "default": "120",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
       "source": "vm/README.md"
     },
     {
-      "name": "DANACO_TOOLS_VM_SYNC_INTERVAL_S",
-      "default": "600",
-      "description": "długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_TOOLS_VM_SYNC_TIMEOUT_S",
-      "default": "300",
-      "description": "długość domyślnej sesji, bufor wyjścia klienta, odświeżanie kopii katalogu",
+      "name": "DANACO_TOOLS_VM_TIMEOUT_CODE",
+      "default": "124",
+      "description": "kod wyjścia operacji przerwanej po limicie czasu przez backend",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_TOUCH_TIMEOUT_S",
       "default": "60",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S",
       "default": "1800",
-      "description": "limity czasu klienta w sekundach",
+      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_UNAVAILABLE_CODE",
+      "default": "69",
+      "description": "kod wyjścia wyniku formy niedostępnej i operacji odrzuconej przez backend bez zdolności",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_UPLOAD_MAX_FILES",
       "default": "20000",
       "description": "limity liczby plików wysyłki i wykazu planu zatrzymania",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_CATALOG_CACHE_DIR",
+      "default": "puste",
+      "description": "katalog kopii; puste oznacza `$XDG_CACHE_HOME/danaco-programs/catalog` (bez `XDG_CACHE_HOME`: `$HOME/.cache/danaco-programs/catalog`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_CATALOG_DIR",
+      "default": "/danaco-nexus/danaco-programs/catalog",
+      "description": "katalog wzorców na hoście katalogu (i na hoście Code CLI, gdy tam leży)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_CATALOG_HOST",
+      "default": "danaco-nexus",
+      "description": "host, z którego kopiowany jest katalog leżący poza hostem Code CLI",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S",
+      "default": "600",
+      "description": "najkrótszy odstęp między kopiami w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_CATALOG_SYNC_PROGRAM",
+      "default": "rsync",
+      "description": "program kopii uruchamiany przez `context.spawn`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_CATALOG_SYNC_SHELL",
+      "default": "ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30",
+      "description": "powłoka zdalna programu kopii (opcja `-e`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_CATALOG_SYNC_TIMEOUT_S",
+      "default": "300",
+      "description": "limit czasu kopii w sekundach",
       "source": "vm/README.md"
     }
   ]

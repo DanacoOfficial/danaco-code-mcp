@@ -14,6 +14,7 @@ import { NativeSide } from "./native-side.ts";
 import { writeReport } from "./report.ts";
 import { loadScenarioFile } from "./scenarios.ts";
 import type { BenchReport, BenchSide, Measurement, Step } from "./types.ts";
+import { benchVmBackends } from "./vm-backends.ts";
 
 type SideChoice = "both" | "mcp" | "native";
 
@@ -57,8 +58,8 @@ function disabledSide(source: string): BenchSide {
 const BENCH_SESSION_ID = "bench000-0000-4000-8000-000000000000";
 const CLIENT_LOG = "calls.log";
 
-/** Środowisko strony pomiaru: własny katalog tymczasowy, zamiennik klienta maszyn na początku `PATH`, lokalny serwer stron. */
-function sideEnvironment(options: BenchOptions, fixture: Fixture, side: string, web: WebServer | null): { env: Record<string, string | undefined>; clientCalls: () => number } {
+/** Środowisko strony pomiaru: własny katalog tymczasowy, zamiennik klienta maszyn na początku `PATH` (strona natywna: backendy pomiaru z tego katalogu), lokalny serwer stron. */
+function sideEnvironment(options: BenchOptions, fixture: Fixture, side: string, web: WebServer | null): { env: Record<string, string | undefined>; bin: string; clientCalls: () => number } {
   const scratch = join(fixture.dir, side + "-tmp");
   mkdirSync(scratch);
   const bin = writeVmClient(join(fixture.dir, side + "-bin"));
@@ -72,7 +73,7 @@ function sideEnvironment(options: BenchOptions, fixture: Fixture, side: string, 
     CLAUDE_CODE_SESSION_ID: BENCH_SESSION_ID,
   };
   if (web !== null) Object.assign(env, { DANACO_TOOLS_WEB_LOCAL_ALLOWED: "1", DANACO_TOOLS_WEB_SEARCH_URL: web.url + "/search" });
-  return { env, clientCalls: () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").length - 1 : 0) };
+  return { env, bin, clientCalls: () => (existsSync(log) ? readFileSync(log, "utf8").split("\n").length - 1 : 0) };
 }
 
 /** Wykonuje pomiar: dane próbne w `$TMPDIR`, obie strony uruchomione raz, scenariusze kolejno, raport w `outDir`. */
@@ -88,7 +89,14 @@ async function runBench(options: BenchOptions): Promise<BenchRun> {
   const native =
     options.sides === "mcp"
       ? disabledSide(options.nativeModule)
-      : await NativeSide.open({ modulePath: options.nativeModule, sessionDir: fixture.nativeSession, cwd: fixture.values["fixture"] ?? fixture.dir, env: nativeLocal.env, timeoutMs: options.timeoutMs });
+      : await NativeSide.open({
+          modulePath: options.nativeModule,
+          sessionDir: fixture.nativeSession,
+          cwd: fixture.values["fixture"] ?? fixture.dir,
+          env: nativeLocal.env,
+          timeoutMs: options.timeoutMs,
+          services: { vm_backends: benchVmBackends(nativeLocal.bin) },
+        });
   const settings = {
     repeat: options.repeat ?? file.defaults.repeat,
     warmup: options.warmup ?? file.defaults.warmup,

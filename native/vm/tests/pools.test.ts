@@ -7,9 +7,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "../../core/testing.ts";
 import { elementLine, shortenTraces, sinceLaunch } from "../android.ts";
-import { clientArgv } from "../client.ts";
 import { compact, parseJson, sizeText } from "../output.ts";
-import { createVmHarness, samplePng, temporaryDirectory } from "./helpers.ts";
+import { createVmHarness, hostPath, samplePng, temporaryDirectory } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 let harness: VmHarness;
@@ -22,29 +21,30 @@ afterEach(async () => {
 });
 
 test("android: instalacja z uruchomieniem jednym wywołaniem", async () => {
-  harness.client.on("instaluj", { stdout: JSON.stringify({ pakiet: "pl.danaco.app", wersja: "1.2", aktywnosc: ".Main" }, null, 2) });
-  harness.client.on("uruchom", { stdout: '{"aktywnosc": "pl.danaco.app/.Main", "pierwszy_plan": true}' });
-  harness.client.on("logcat", { stdout: "I app: start\n" });
+  harness.backend.on("install", { stdout: JSON.stringify({ pakiet: "pl.danaco.app", wersja: "1.2", aktywnosc: ".Main" }, null, 2) });
+  harness.backend.on("launch", { stdout: '{"aktywnosc": "pl.danaco.app/.Main", "pierwszy_plan": true}' });
+  harness.backend.on("logcat", { stdout: "I app: start\n" });
   const result = await harness.call("VmAndroidInstall", { file: "build/app.apk", run: true, logcat_lines: 20 });
   expect(result.text).toBe("pakiet: pl.danaco.app\nwersja: 1.2\naktywnosc: .Main\naktywnosc: pl.danaco.app/.Main\npierwszy_plan: true\n--- dziennik pakietu ---\nI app: start");
-  expect(harness.client.of("uruchom")[0]?.operation).toEqual(["uruchom", "pl.danaco.app"]);
-  expect(harness.client.of("logcat")[0]?.operation).toEqual(["logcat", "pl.danaco.app", "--linie", "20", "--filtr", "*:W"]);
-  harness.client.on("instaluj", { stdout: "" });
+  expect(harness.backend.of("install")[0]).toMatchObject({ environment: "android", timeoutS: 900, operation: { op: "install", file: "build/app.apk" } });
+  expect(harness.backend.of("launch")[0]?.operation).toEqual({ op: "launch", packageName: "pl.danaco.app", activity: "" });
+  expect(harness.backend.of("logcat")[0]?.operation).toEqual({ op: "logcat", packageName: "pl.danaco.app", lines: 20, filter: "*:W" });
+  harness.backend.on("install", { stdout: "" });
   expect((await harness.call("VmAndroidInstall", { file: "a.apk" })).text).toBe("zainstalowano a.apk");
   expect((await harness.call("VmAndroidInstall", { file: "a.apk", run: true })).text).toStartWith("ERR invalid_argument: Instalacja zakończona");
   await harness.call("VmAndroidInstall", { file: "a.apk", run: true, package: "pl.x", activity: ".B" });
-  expect(harness.client.of("uruchom").at(-1)?.operation).toEqual(["uruchom", "pl.x", ".B"]);
-  harness.client.on("instaluj", { code: 1, stderr: "danaco-vm: zły plik" });
+  expect(harness.backend.of("launch").at(-1)?.operation).toEqual({ op: "launch", packageName: "pl.x", activity: ".B" });
+  harness.backend.on("install", { code: 1, stderr: "danaco-vm: zły plik" });
   expect((await harness.call("VmAndroidInstall", { file: "a.apk", run: true })).text).toBe("EXIT 1 1.2 s\ndanaco-vm: zły plik");
 });
 
 test("android: nieudany start dołącza dziennik pakietu, udany potwierdza", async () => {
-  harness.client.on("uruchom", { code: 1, stderr: "danaco-vm: aplikacja padła" });
-  harness.client.on("logcat", { stdout: "E AndroidRuntime: FATAL EXCEPTION\n" });
+  harness.backend.on("launch", { code: 1, stderr: "danaco-vm: aplikacja padła" });
+  harness.backend.on("logcat", { stdout: "E AndroidRuntime: FATAL EXCEPTION\n" });
   const failed = await harness.call("VmAndroidRun", { package: "pl.danaco.app" });
   expect(failed.text).toBe("EXIT 1 1.2 s\ndanaco-vm: aplikacja padła\n--- dziennik pakietu ---\nE AndroidRuntime: FATAL EXCEPTION");
-  expect(harness.client.of("logcat")[0]?.operation).toEqual(["logcat", "pl.danaco.app", "--linie", "30", "--filtr", "*:E"]);
-  harness.client.on("uruchom", {});
+  expect(harness.backend.of("logcat")[0]?.operation).toEqual({ op: "logcat", packageName: "pl.danaco.app", lines: 30, filter: "*:E" });
+  harness.backend.on("launch", {});
   expect((await harness.call("VmAndroidRun", { package: "pl.danaco.app" })).text).toBe("uruchomiono pl.danaco.app");
 });
 
@@ -62,7 +62,7 @@ test("android: dziennik z poziomem, filtrem, skróconym śladem i wierszami od s
     "11-19 15:00:02.000 E AndroidRuntime: \tat java.lang.Thread.run(Thread.java:2)",
     "bez znacznika",
   ].join("\n");
-  harness.client.on("logcat", { stdout: log });
+  harness.backend.on("logcat", { stdout: log });
   const since = await harness.call("VmAndroidLogcat", { package: "pl.danaco.app", since_start: true, level: "E", lines: 100 });
   expect(since.text.split("\n")).toEqual([
     "11-19 15:00:02.000 E AndroidRuntime: java.lang.IllegalStateException",
@@ -70,12 +70,12 @@ test("android: dziennik z poziomem, filtrem, skróconym śladem i wierszami od s
     "  … 2 ramek pominiętych",
     "bez znacznika",
   ]);
-  expect(harness.client.of("logcat")[0]?.operation).toEqual(["logcat", "pl.danaco.app", "--linie", "100", "--filtr", "*:E"]);
+  expect(harness.backend.of("logcat")[0]?.operation).toEqual({ op: "logcat", packageName: "pl.danaco.app", lines: 100, filter: "*:E" });
   await harness.call("VmAndroidLogcat", { filter: "flutter:V *:S" });
-  expect(harness.client.of("logcat")[1]?.operation).toEqual(["logcat", "--filtr", "flutter:V *:S"]);
-  harness.client.on("logcat", { stdout: "" });
+  expect(harness.backend.of("logcat")[1]?.operation).toEqual({ op: "logcat", packageName: "", lines: null, filter: "flutter:V *:S" });
+  harness.backend.on("logcat", { stdout: "" });
   expect((await harness.call("VmAndroidLogcat")).text).toBe("brak wierszy dziennika");
-  harness.client.on("logcat", { code: 1, stderr: "danaco-vm: brak sesji" });
+  harness.backend.on("logcat", { code: 1, stderr: "danaco-vm: brak sesji" });
   expect((await harness.call("VmAndroidLogcat")).isError).toBe(true);
   const frames = Array.from({ length: 8 }, (_unused, index) => "\tat a.B.c" + index + "(B.java:1)");
   expect(shortenTraces(["x", ...frames], "")).toHaveLength(7);
@@ -89,99 +89,100 @@ test("android: elementy interfejsu zwięźle, pełne drzewo w pliku sesji", asyn
     { text: "Hasło", "resource-id": "pl.app:id/pass", x: 540, y: 900 },
     { tekst: "", id: "pl.app:id/menu", srodek: [50, 60], klikalny: true },
   ];
-  harness.client.on("ui", { stdout: JSON.stringify({ elementy: elements }, null, 2) });
+  harness.backend.on("ui", { stdout: JSON.stringify({ elementy: elements }, null, 2) });
   const all = await harness.call("VmAndroidUi");
   const tree = join(harness.sessionDir, "native", "vm", "ui", "work-1.txt");
   expect(all.text).toBe("elementy: 3 z 4; pełne drzewo: " + tree + "\nZaloguj|pl.app:id/login 540,1200\nHasło|pl.app:id/pass 540,900\n|pl.app:id/menu 50,60");
   expect(readFileSync(tree, "utf8")).toContain("pl.app:id/tlo");
   expect((await harness.call("VmAndroidUi", { find: "login|hasło" })).text.split("\n").slice(1)).toEqual(["Zaloguj|pl.app:id/login 540,1200", "Hasło|pl.app:id/pass 540,900"]);
-  harness.client.on("ui", { stdout: "Przycisk OK 10,20\nPole 30,40\n" });
+  harness.backend.on("ui", { stdout: "Przycisk OK 10,20\nPole 30,40\n" });
   expect((await harness.call("VmAndroidUi", { find: "pole" })).text.split("\n")[1]).toBe("Pole 30,40");
-  const asked = harness.client.of("ui").length;
+  const asked = harness.backend.of("ui").length;
   expect((await harness.call("VmAndroidUi", { find: "(" })).text).toBe("ERR invalid_argument: Pole find nie jest poprawnym wyrażeniem regularnym.");
-  expect(harness.client.of("ui")).toHaveLength(asked);
-  harness.client.on("ui", { code: 1, stderr: "x" });
+  expect(harness.backend.of("ui")).toHaveLength(asked);
+  harness.backend.on("ui", { code: 1, stderr: "x" });
   expect((await harness.call("VmAndroidUi")).isError).toBe(true);
   expect(elementLine({ opis: "Menu", x: 1, y: 2, clickable: true })).toBe("Menu| 1,2");
-  harness.client.on("ui", { stdout: JSON.stringify(elements) });
+  harness.backend.on("ui", { stdout: JSON.stringify(elements) });
   expect((await harness.call("VmAndroidUi")).text).toStartWith("elementy: 3 z 4");
 });
 
 test("studio: arkusz jako stan, plik w katalogu sesji albo wskazany cel", async () => {
   const sheet = { arkusz_id: "20261119-150000-abcdef", czas: "15:00", profil: "strony", ocena: { ostrosc: 0.9 }, uzupelnienie: null };
-  harness.client.on("arkusz", (request) => {
-    const index = request.operation.indexOf("--do");
-    if (index < 0) return { stdout: JSON.stringify(sheet, null, 2) };
-    const path = request.operation[index + 1] ?? "";
+  harness.backend.on("sheet", (request) => {
+    const path = hostPath(request);
+    if (path === "") return { stdout: JSON.stringify(sheet, null, 2) };
     writeFileSync(path, samplePng(30, 10));
     return { stdout: JSON.stringify({ ...sheet, plik: path }) };
   });
   const state = await harness.call("VmDesignStudioSheet", { profile: "web" });
   expect(state.text).toBe("arkusz 20261119-150000-abcdef: ocena {ostrosc=0.9}\nczas: 15:00\nprofil: strony");
-  expect(harness.client.of("arkusz")[0]?.operation).toEqual(["arkusz", "--stan", "--profil", "strony"]);
+  expect(harness.backend.of("sheet")[0]).toMatchObject({ profile: "web", operation: { op: "sheet", targetFile: "", file: "" } });
   const attached = await harness.call("VmDesignStudioSheet", { attach: true, file: "index.html" });
   const path = join(harness.sessionDir, "native", "vm", "screens", "design-studio-abcd1234-arkusz-1.png");
   expect(attached.text.split("\n").at(-1)).toMatch(new RegExp("^plik: " + path + " 30x10 [0-9a-f]{12}$"));
-  expect(harness.client.of("arkusz")[1]?.operation).toEqual(["arkusz", "--do", path, "--plik", "index.html"]);
+  expect(harness.backend.of("sheet")[1]).toMatchObject({ profile: "", operation: { op: "sheet", targetFile: path, file: "index.html" } });
   expect((attached.data as { image?: unknown }).image).toBeDefined();
   const target = join(temporaryDirectory("danaco-vm-sheet-"), "arkusz.png");
   expect((await harness.call("VmDesignStudioSheet", { target, diff_since: path })).text).toEndWith("; zmiana 0%");
   expect((await harness.call("VmDesignStudioSheet", { state: true, target })).text).toStartWith("ERR invalid_argument: Pole state=true");
-  harness.client.on("arkusz", { stdout: "arkusz w budowie" });
+  harness.backend.on("sheet", { stdout: "arkusz w budowie" });
   expect((await harness.call("VmDesignStudioSheet", { state: true })).text).toBe("arkusz w budowie");
-  harness.client.on("arkusz", { code: 1, stderr: "danaco-vm: brak sandboxa" });
+  harness.backend.on("sheet", { code: 1, stderr: "danaco-vm: brak sandboxa" });
   expect((await harness.call("VmDesignStudioSheet")).text).toBe("EXIT 1 1.2 s\ndanaco-vm: brak sandboxa");
 });
 
 test("studio: render w czterech trybach, podgląd i zmiana profilu", async () => {
   const target = temporaryDirectory("danaco-vm-render-");
-  harness.client.on("renderuj", { stdout: JSON.stringify({ render: "0123456789ab", stan: "zlecony" }, null, 2) });
+  harness.backend.on("render", { stdout: JSON.stringify({ render: "0123456789ab", stan: "zlecony" }, null, 2) });
   const ordered = await harness.call("VmDesignStudioRender", { path: "scena.blend", samples: 64, resolution: "1920x1080", frames: "1-10", format: "png", quality: "draft", fps: 24, crf: 20, profile: "3d" });
   expect(ordered.text).toBe("render: 0123456789ab\nstan: zlecony");
-  expect(harness.client.of("renderuj")[0]?.operation).toEqual(["renderuj", "scena.blend", "--probki", "64", "--rozdzielczosc", "1920x1080", "--klatki", "1-10", "--format", "png", "--jakosc", "draft", "--fps", "24", "--crf", "20", "--profil", "3d"]);
+  expect(harness.backend.of("render")[0]).toMatchObject({
+    profile: "3d",
+    operation: { op: "render", render: { mode: "order", path: "scena.blend", options: { samples: 64, resolution: "1920x1080", frames: "1-10", format: "png", quality: "draft", fps: 24, crf: 20 } } },
+  });
   await harness.call("VmDesignStudioRender", { list: true, all: true });
   await harness.call("VmDesignStudioRender", { cancel_id: "0123456789ab" });
   await harness.call("VmDesignStudioRender", { fetch_id: "0123456789ab", target_dir: target });
-  expect(harness.client.of("renderuj").slice(1).map((call) => call.operation)).toEqual([["renderuj", "--lista", "--wszystkie"], ["renderuj", "--anuluj", "0123456789ab"], ["renderuj", "--pobierz", "0123456789ab", "--do", target]]);
-  harness.client.on("renderuj", { stdout: "[]" });
+  expect(harness.backend.of("render").slice(1).map((call) => call.operation.render)).toEqual([{ mode: "list", all: true }, { mode: "cancel", id: "0123456789ab" }, { mode: "fetch", id: "0123456789ab", targetDir: target }]);
+  harness.backend.on("render", { stdout: "[]" });
   expect((await harness.call("VmDesignStudioRender", { list: true })).text).toBe("brak renderów");
   expect((await harness.call("VmDesignStudioRender", { list: true, path: "x" })).text).toStartWith("ERR invalid_argument: Podaj dokładnie jedno");
   expect((await harness.call("VmDesignStudioRender", { list: true, wait_s: 10 })).state).toBe("rejected");
-  harness.client.on("podglad", { stdout: JSON.stringify({ tunel: "ssh -L 6080:127.0.0.1:6080 danaco-nexus", adres: "http://127.0.0.1:6080/vnc.html", opis: "długi opis", port: 6080 }, null, 2) });
+  harness.backend.on("preview", { stdout: JSON.stringify({ tunel: "ssh -L 6080:127.0.0.1:6080 danaco-nexus", adres: "http://127.0.0.1:6080/vnc.html", opis: "długi opis", port: 6080 }, null, 2) });
   expect((await harness.call("VmDesignStudioPreview")).text).toBe("tunel: ssh -L 6080:127.0.0.1:6080 danaco-nexus\nadres: http://127.0.0.1:6080/vnc.html");
-  harness.client.on("podglad", { stdout: '{"port": 6080}' });
+  harness.backend.on("preview", { stdout: '{"port": 6080}' });
   expect((await harness.call("VmDesignStudioPreview")).text).toBe("port: 6080");
-  harness.client.on("podglad", { code: 1, stderr: "brak" });
+  harness.backend.on("preview", { code: 1, stderr: "brak" });
   expect((await harness.call("VmDesignStudioPreview")).isError).toBe(true);
-  harness.client.on("stan", { stdout: JSON.stringify({ sesje: [{ zadanie: "abcd1234", gotowa: true }] }) });
+  harness.backend.on("status", { stdout: JSON.stringify({ sesje: [{ zadanie: "abcd1234", gotowa: true }] }) });
   expect((await harness.call("VmDesignStudioProfile", { new_profile: "web", profile: "graphics" })).text).toBe("profil zmieniony na web; sesja gotowa");
-  expect(harness.client.of("zmien-profil")[0]?.operation).toEqual(["zmien-profil", "strony", "--profil", "grafika"]);
-  harness.client.on("stan", { stdout: JSON.stringify({ sesje: [{ zadanie: "abcd1234", gotowa: false }] }) });
+  expect(harness.backend.of("profile")[0]).toMatchObject({ profile: "graphics", operation: { op: "profile", next: "web" } });
+  expect(harness.backend.of("status").at(-1)).toMatchObject({ profile: "web", operation: { op: "status" } });
+  harness.backend.on("status", { stdout: JSON.stringify({ sesje: [{ zadanie: "abcd1234", gotowa: false }] }) });
   expect((await harness.call("VmDesignStudioProfile", { new_profile: "video" })).text).toBe("profil zmieniony na video; sesja jeszcze się przełącza");
-  harness.client.on("stan", { code: 1 });
+  harness.backend.on("status", { code: 1 });
   expect((await harness.call("VmDesignStudioProfile", { new_profile: "video" })).text).toContain("gotowość niepotwierdzona");
-  harness.client.on("zmien-profil", { code: 1, stderr: "danaco-vm: inny rodzaj" });
+  harness.backend.on("profile", { code: 1, stderr: "danaco-vm: inny rodzaj" });
   expect((await harness.call("VmDesignStudioProfile", { new_profile: "3d" })).isError).toBe(true);
   expect((await harness.call("VmDesignStudioProfile", { new_profile: "cad" })).state).toBe("rejected");
 });
 
-test("klient procesowy: wiersz poleceń, postęp z wyjścia błędów, brak polecenia", async () => {
+test("backendy wbudowane tej rewizji: obie formy zgłaszają niedostępność, a narzędzie nie wykonuje operacji", async () => {
   await harness.executor.shutdown();
   harness.cleanup();
-  const fixture = join(import.meta.dir, "fixtures", "danaco-vm");
-  harness = createVmHarness({ env: { DANACO_TOOLS_VM_CLIENT: fixture }, services: { vm_client: undefined } });
-  const started = await harness.call("VmAndroidRun", { vm_session: "s1", package: "pl.app" });
-  expect(started.text).toBe("argumenty: --zadanie s1 android uruchom pl.app\nostrzezenie");
-  const failed = await harness.call("VmAndroidRun", { package: "padnij" });
-  expect(failed.text).toStartWith("EXIT 3 ");
-  expect(failed.text).toContain("danaco-vm: blad");
-  expect((await harness.call("VmCatalog")).text).toContain("linux — Debian 13, gniazda 2");
-  await harness.executor.shutdown();
-  harness.cleanup();
-  harness = createVmHarness({ env: { DANACO_TOOLS_VM_CLIENT: "danaco-vm-nie-ma" }, services: { vm_client: undefined } });
-  const missing = await harness.call("VmLinuxStatus");
-  expect(missing.text).toBe("EXIT 127 0 ms\nBrak polecenia danaco-vm-nie-ma w PATH.");
-  expect(clientArgv("danaco-vm", { pool: "", vmSession: "", operation: ["strefy"], timeoutS: 1 })).toEqual(["danaco-vm", "strefy"]);
+  harness = createVmHarness({ services: { vm_backends: undefined } });
+  const info = await harness.call("VmAndroidInfo");
+  expect(info.text).toContain("formy pracy: local niedostępna: local backend not built into this revision; cloud niedostępna: cloud backend not built into this revision");
+  expect(info.text).toContain("forma wywołania: cloud (wartość domyślna)");
+  const status = await harness.call("VmAndroidStatus");
+  expect(status.text).toBe("forma cloud niedostępna dla puli android (wartość domyślna):\n- cloud backend not built into this revision\nforma local również niedostępna:\n- local backend not built into this revision");
+  expect(status.isError).toBe(true);
+  const forced = harness.executor.submit("VmLinuxStatus", { form: "local" });
+  const event = await harness.channel.result(forced.id);
+  expect(event.exitCode).toBe(69);
+  expect(event.text).toStartWith("forma local niedostępna dla puli linux (pole form):");
+  expect((await harness.call("VmCatalog")).text).toContain("formy linux: local niedostępna: local backend not built into this revision; cloud niedostępna: cloud backend not built into this revision");
 });
 
 test("pomoce wyniku: zwięzły zapis JSON i rozmiary", () => {
@@ -194,10 +195,10 @@ test("pomoce wyniku: zwięzły zapis JSON i rozmiary", () => {
 });
 
 test("android: wiersze od startu są wybierane według czasu urządzenia, nie zegara serwera", async () => {
-  harness.client.on("shell", { stdout: "11-19 10:00:05\n" });
+  harness.backend.on("exec", { stdout: "11-19 10:00:05\n" });
   await harness.call("VmAndroidRun", { package: "pl.danaco.app" });
-  expect(harness.client.of("shell")[0]?.operation.slice(0, 2)).toEqual(["shell", "date '+%m-%d %H:%M:%S'"]);
-  harness.client.on("logcat", { stdout: "11-19 10:00:04.999 E a: stary\n11-19 10:00:05.000 E a: nowy\n--------- beginning of main\n" });
+  expect(harness.backend.of("exec")[0]?.operation.command).toBe("date '+%m-%d %H:%M:%S'");
+  harness.backend.on("logcat", { stdout: "11-19 10:00:04.999 E a: stary\n11-19 10:00:05.000 E a: nowy\n--------- beginning of main\n" });
   const log = await harness.call("VmAndroidLogcat", { since_start: true });
   expect(log.text).toBe("11-19 10:00:05.000 E a: nowy\n--------- beginning of main");
   expect(sinceLaunch(["12-31 23:59:59.000 I a: b", "bez znacznika"], 0, "12-31 23:59:59")).toEqual(["12-31 23:59:59.000 I a: b", "bez znacznika"]);
