@@ -862,6 +862,60 @@
       "default": "300",
       "description": "limit czasu kopii w sekundach",
       "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_COORDINATE_MAX",
+      "default": "8192",
+      "description": "najwyższa współrzędna akcji `move` i `click` (najwyżej 65535)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_KEY_PARTS_MAX",
+      "default": "4",
+      "description": "najwyższa liczba członów kombinacji klawiszy",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_MAX_ACTIONS",
+      "default": "100",
+      "description": "najwyższa liczba akcji jednej serii `vncInput`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_PASTE_MAX_CHARS",
+      "default": "20000",
+      "description": "najdłuższy tekst akcji `paste` w znakach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_PAUSE_MAX_S",
+      "default": "30",
+      "description": "najdłuższa akcja `pause` w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_SCREEN_SIDE_MAX",
+      "default": "8192",
+      "description": "najdłuższy bok ekranu serwera w pikselach (granica pamięci bufora ekranu)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_SERVER_TEXT_MAX_BYTES",
+      "default": "200",
+      "description": "najdłuższy tekst serwera (powód odmowy, nazwa ekranu) przenoszony do wyniku w bajtach; nadwyżka jest pomijana",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_SHARED",
+      "default": "włączona",
+      "description": "flaga współdzielenia w `ClientInit`: włączona zostawia połączenia innych widzów (podgląd noVNC), wyłączona prosi serwer o ich rozłączenie",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_VNC_TYPE_MAX_CHARS",
+      "default": "500",
+      "description": "najdłuższy tekst akcji `type` w znakach",
+      "source": "vm/README.md"
     }
   ]
 }
