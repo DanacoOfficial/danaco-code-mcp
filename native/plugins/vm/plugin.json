@@ -822,6 +822,258 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_CLOUD_ANDROID_ENDPOINT",
+      "default": "unix:///run/danaco-vm-broker/api.sock",
+      "description": "punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_ANDROID_TLS_CA_FILE",
+      "default": "puste",
+      "description": "plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_ANDROID_TLS_SERVER_NAME",
+      "default": "puste",
+      "description": "nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_ANDROID_TOKEN_FILE",
+      "default": "puste",
+      "description": "plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_ARCHIVE_MAX_FILES",
+      "default": "200000",
+      "description": "najwięcej plików archiwum w obie strony",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_AUTH_TIMEOUT_S",
+      "default": "15",
+      "description": "limit odpowiedzi na wiersz uwierzytelnienia w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_BILLING_FILE",
+      "default": "cloud-billing.jsonl",
+      "description": "plik rozliczenia JSONL w `$DANACO_SESSION/native/vm/`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_CLIENT_NAME",
+      "default": "danaco-code",
+      "description": "pole `klient` wiersza uwierzytelnienia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_CLIENT_VERSION",
+      "default": "1.1.0",
+      "description": "pole `wersja` wiersza uwierzytelnienia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_CONNECT_RETRIES",
+      "default": "2",
+      "description": "liczba ponowień nieudanego nawiązania połączenia dla operacji tylko do odczytu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS",
+      "default": "1000",
+      "description": "odstęp ponowień w milisekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_CONNECT_TIMEOUT_S",
+      "default": "15",
+      "description": "limit nawiązania połączenia (z uzgodnieniem TLS) w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_DESIGN_STUDIO_ENDPOINT",
+      "default": "unix:///run/danaco-vm-broker/api.sock",
+      "description": "punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_DESIGN_STUDIO_TLS_CA_FILE",
+      "default": "puste",
+      "description": "plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_DESIGN_STUDIO_TLS_SERVER_NAME",
+      "default": "puste",
+      "description": "nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_DESIGN_STUDIO_TOKEN_FILE",
+      "default": "puste",
+      "description": "plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_DOWNLOAD_MAX_MB",
+      "default": "4096",
+      "description": "największe archiwum pobrania",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_FAILURE_CODE",
+      "default": "1",
+      "description": "kod wyjścia odmowy chmury i błędu strony klienta",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_FRAME_MAX_BYTES",
+      "default": "16777216",
+      "description": "największy wiersz ramki odpowiedzi",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_HEADER_MAX_BYTES",
+      "default": "65536",
+      "description": "największy wiersz nagłówka żądania (limit usługi maszyn Danaco)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_IMAGE_MAX_MB",
+      "default": "64",
+      "description": "największy obraz ekranu albo arkusza",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_LINUX_ENDPOINT",
+      "default": "unix:///run/danaco-vm-broker/api.sock",
+      "description": "punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_LINUX_TLS_CA_FILE",
+      "default": "puste",
+      "description": "plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_LINUX_TLS_SERVER_NAME",
+      "default": "puste",
+      "description": "nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_LINUX_TOKEN_FILE",
+      "default": "puste",
+      "description": "plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_LOGCAT_LINES",
+      "default": "500",
+      "description": "liczba wierszy dziennika Androida bez pola `lines`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_POOLS_CACHE_S",
+      "default": "300",
+      "description": "czas pamiętania przypisania profili studia do stref",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_PROJECT_MAX_MB",
+      "default": "2048",
+      "description": "największe archiwum projektu sandboxa dla punktu zdalnego",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_PROJECT_TRANSFER",
+      "default": "auto",
+      "description": "projekt sandboxa: `auto` (ścieżka dla `unix`, archiwum dla `tls` i `tcp`), `path` albo `archive`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_RENDER_DOWNLOAD_MAX_MB",
+      "default": "32768",
+      "description": "największy wynik renderu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_RENDER_FRAMES_LISTED",
+      "default": "3",
+      "description": "najwięcej plików katalogu wymienianych w wykazie renderów; większy katalog jest liczony",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_SHEET_FILE_WAIT_S",
+      "default": "90",
+      "description": "czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_SHEET_STATE_WAIT_S",
+      "default": "0",
+      "description": "czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_SHEET_WAIT_S",
+      "default": "30",
+      "description": "czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_SWIPE_MS",
+      "default": "300",
+      "description": "czas gestu przesunięcia w milisekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_TLS_CA_FILE",
+      "default": "puste",
+      "description": "plik PEM zaufanych CA; puste oznacza CA systemu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_TOKEN_FILE",
+      "default": "puste",
+      "description": "plik tokenu dla `tls` i `tcp` (treść bez końcowych białych znaków); wymagany, gdy środowisko nie ma własnego",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_UPLOAD_MAX_MB",
+      "default": "2048",
+      "description": "największa wysyłka katalogu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_WINDOWS_ENDPOINT",
+      "default": "unix:///run/danaco-vm-broker/api.sock",
+      "description": "punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_WINDOWS_TLS_CA_FILE",
+      "default": "puste",
+      "description": "plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_WINDOWS_TLS_SERVER_NAME",
+      "default": "puste",
+      "description": "nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_CLOUD_WINDOWS_TOKEN_FILE",
+      "default": "puste",
+      "description": "plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE`",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_CATALOG_CACHE_DIR",
       "default": "puste",
       "description": "katalog kopii; puste oznacza `$XDG_CACHE_HOME/danaco-programs/catalog` (bez `XDG_CACHE_HOME`: `$HOME/.cache/danaco-programs/catalog`)",

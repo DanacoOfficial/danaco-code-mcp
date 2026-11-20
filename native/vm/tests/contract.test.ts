@@ -35,13 +35,11 @@ test("formy: wykaz, rozpoznanie i forma przeciwna", () => {
   expect(otherForm("cloud")).toBe("local");
 });
 
-test("backendy wbudowane tej rewizji zgłaszają niedostępność z kodem niedostępności", async () => {
+test("backend lokalny tej rewizji zgłasza niedostępność z kodem niedostępności, a backend chmury jest wbudowany", async () => {
   const backends = createBackends();
-  for (const form of FORMS) {
-    const capability = await backends[form].capability("linux", context, settings);
-    expect(capability).toEqual({ form, environment: "linux", available: false, reasons: [form + " backend not built into this revision"], details: {} });
-    expect(await backends[form].execute(backendCall("linux"))).toEqual({ code: 69, stdout: "", stderr: form + " backend not built into this revision", timedOut: false, durationMs: 0 });
-  }
+  expect(FORMS.map((form) => backends[form].form)).toEqual(["local", "cloud"]);
+  expect(await backends.local.capability("linux", context, settings)).toEqual({ form: "local", environment: "linux", available: false, reasons: ["local backend not built into this revision"], details: {} });
+  expect(await backends.local.execute(backendCall("linux"))).toEqual({ code: 69, stdout: "", stderr: "local backend not built into this revision", timedOut: false, durationMs: 0 });
 });
 
 test("stosy formy lokalnej obejmują cztery środowiska, a szkielety zwracają niedostępność", async () => {

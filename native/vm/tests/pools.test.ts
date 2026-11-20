@@ -168,21 +168,21 @@ test("studio: render w czterech trybach, podgląd i zmiana profilu", async () =>
   expect((await harness.call("VmDesignStudioProfile", { new_profile: "cad" })).state).toBe("rejected");
 });
 
-test("backendy wbudowane tej rewizji: obie formy zgłaszają niedostępność, a narzędzie nie wykonuje operacji", async () => {
+test("backendy wbudowane bez gniazda chmury: obie formy zgłaszają niedostępność, a narzędzie nie wykonuje operacji", async () => {
   await harness.executor.shutdown();
   harness.cleanup();
   harness = createVmHarness({ services: { vm_backends: undefined } });
   const info = await harness.call("VmAndroidInfo");
-  expect(info.text).toContain("formy pracy: local niedostępna: local backend not built into this revision; cloud niedostępna: cloud backend not built into this revision");
+  expect(info.text).toMatch(/formy pracy: local niedostępna: local backend not built into this revision; cloud niedostępna: brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_ANDROID_ENDPOINT\)\n/);
   expect(info.text).toContain("forma wywołania: cloud (wartość domyślna)");
   const status = await harness.call("VmAndroidStatus");
-  expect(status.text).toBe("forma cloud niedostępna dla puli android (wartość domyślna):\n- cloud backend not built into this revision\nforma local również niedostępna:\n- local backend not built into this revision");
+  expect(status.text).toMatch(/^forma cloud niedostępna dla puli android \(wartość domyślna\):\n- brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_ANDROID_ENDPOINT\)\nforma local również niedostępna:\n- local backend not built into this revision$/);
   expect(status.isError).toBe(true);
   const forced = harness.executor.submit("VmLinuxStatus", { form: "local" });
   const event = await harness.channel.result(forced.id);
   expect(event.exitCode).toBe(69);
   expect(event.text).toStartWith("forma local niedostępna dla puli linux (pole form):");
-  expect((await harness.call("VmCatalog")).text).toContain("formy linux: local niedostępna: local backend not built into this revision; cloud niedostępna: cloud backend not built into this revision");
+  expect((await harness.call("VmCatalog")).text).toMatch(/formy linux: local niedostępna: local backend not built into this revision; cloud niedostępna: brak gniazda \S+brak\.sock \(DANACO_VM_CLOUD_LINUX_ENDPOINT\)/);
 });
 
 test("pomoce wyniku: zwięzły zapis JSON i rozmiary", () => {

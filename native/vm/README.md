@@ -21,7 +21,7 @@ Pola wejścia i ścieżki hosta (strażnica ścieżek chronionych, także `diff_
 
 Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie zastępuje wpis rejestru; zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy. W puli `design-studio` wywołanie bez `profile` trafia do formy sandboxów sesji; gdy sandboxy tej sesji działają w obu formach, narzędzie zwraca błąd `invalid_argument` z prośbą o pole `form` albo `profile` (`VmDesignStudioInfo` podaje wtedy formę domyślną).
 
-W tej rewizji backendy obu form i stosy formy lokalnej zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie dostarczają kolejne rewizje gałęzi `danacotools-vm`. Klient VNC formy lokalnej (sekcja „Klient VNC formy lokalnej”) jest zbudowany.
+Forma chmury jest wbudowana (sekcja „Forma chmury”), podobnie klient VNC formy lokalnej (sekcja „Klient VNC formy lokalnej”). W tej rewizji backend formy lokalnej i jej stosy zgłaszają niedostępność z tekstem `not built into this revision`; pełne wykonanie formy lokalnej dostarczają kolejne rewizje gałęzi `danacotools-vm`.
 
 ## Narzędzia
 
@@ -97,9 +97,98 @@ Katalog wzorców (`vms.json` i skille maszyn) jest parametrem formy lokalnej, a 
 | `DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S` | 600 | najkrótszy odstęp między kopiami w sekundach |
 | `DANACO_VM_LOCAL_CATALOG_SYNC_TIMEOUT_S` | 300 | limit czasu kopii w sekundach |
 
-Ustawienia środowiska kontenerów, zasobów i stosów formy lokalnej oraz punktów połączenia chmur (`DANACO_VM_CLOUD_*`) wprowadzają backendy tych form; w tej rewizji backendy zgłaszają niedostępność, więc nie czytają innych zmiennych.
+Ustawienia środowiska kontenerów, zasobów i stosów formy lokalnej wprowadza backend formy lokalnej; w tej rewizji zgłasza on niedostępność, więc nie czyta innych zmiennych. Ustawienia formy chmury opisuje sekcja „Forma chmury”.
 
 Przydział maszyn profilu (`DANACO_ASSIGNMENT`, sekcja `vms`) ogranicza wykaz i narzędzia; pula spoza przydziału daje `ERR pool_not_assigned`.
+
+## Forma chmury (`DANACO_VM_CLOUD_*`)
+
+Backend `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/cloud/backend.ts` łączy Code CLI z gotowymi maszynami Danaco w czterech osobnych chmurach, po jednej na środowisko. Każde środowisko ma własny punkt połączenia `DANACO_VM_CLOUD_<ŚRODOWISKO>_ENDPOINT` (`LINUX`, `WINDOWS`, `ANDROID`, `DESIGN_STUDIO`); domyślnie wszystkie cztery wskazują gniazdo usługi maszyn Danaco `unix:///run/danaco-vm-broker/api.sock`. Kolejkę, przydział gniazd, limity ról i czas sesji prowadzi chmura; backend przekazuje jej żądania, postęp kolejki i wyniki.
+
+### Transport i uwierzytelnienie
+
+| Zapis punktu połączenia | Transport | Uwierzytelnienie |
+|---|---|---|
+| `unix:///ścieżka.sock` | gniazdo uniksowe na hoście Code CLI | konto procesu odczytane przez usługę z jądra; wymaga dostępu do gniazda (grupa gniazda) |
+| `tls://host:port` | TLS z weryfikacją certyfikatu i nazwy hosta (`rejectUnauthorized`), zaufane CA systemu albo plik `TLS_CA_FILE`, nazwa weryfikacji `TLS_SERVER_NAME` | wiersz uwierzytelnienia z tokenem |
+| `tcp://127.0.0.1:port`, `tcp://[::1]:port` | TCP wyłącznie na pętli zwrotnej (tunel do bramy chmury); inny host jest powodem niedostępności | wiersz uwierzytelnienia z tokenem |
+
+Dla `tls` i `tcp` pierwszy wiersz połączenia to `{"typ":"uwierzytelnienie","token":<treść pliku tokenu>,"klient":<CLIENT_NAME>,"wersja":<CLIENT_VERSION>,"srodowisko":<linux|windows|android|design-studio>}`. Chmura odpowiada `{"typ":"uwierzytelniono"}` albo ramką `{"typ":"koniec","ok":false,"blad":…}`; odmowa daje kod `DANACO_TOOLS_VM_UNAVAILABLE_CODE` z treścią `chmura odrzuciła uwierzytelnienie: <blad>`. Token pochodzi z pliku `DANACO_VM_CLOUD_<ŚRODOWISKO>_TOKEN_FILE`, a gdy ta zmienna jest pusta, z `DANACO_VM_CLOUD_TOKEN_FILE`; treść tokenu nie trafia do środowiska procesów, dziennika, notatek postępu, rozliczenia ani wyniku, a ciąg tokenu powtórzony przez chmurę jest zastępowany przez `[MASKED: token]`. Połączenie `tls` poprzedza prośba do kontroli uprawnień (`sideEffects: network`, cel `tls://host:port`); odmowa daje kod niedostępności.
+
+### Protokół
+
+Każde żądanie otwiera nowe połączenie: jeden wiersz JSON nagłówka (najwyżej `HEADER_MAX_BYTES`), a gdy nagłówek ma pole `rozmiar`, zaraz po nim tyle bajtów archiwum tar.gz (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/archive.ts`). Odpowiedź to wiersze JSON z polem `typ`: `wyjscie` (porcja wyjścia polecenia, przekazywana wierszami do `output`), `postep` (komunikat kolejki i rozruchu do `progress`, notatka zadania), `dane` (po nim `rozmiar` bajtów: archiwum wyników albo PNG) i na końcu `koniec` (`ok`, `wynik`, `blad`). Wiersz odpowiedzi dłuższy niż `FRAME_MAX_BYTES` jest błędem.
+
+| Operacja żądania | Nagłówek (oprócz `strefa`, `zadanie`) | Wynik backendu |
+|---|---|---|
+| `pools` | `{op: "strefy"}` (bez `strefa`) | JSON stref z zajętością |
+| `status` | `{op: "stan"}` | JSON stanu strefy; studio bez profilu: strefa jedynej sesji zadania albo stan zbiorczy stref studia (`gniazda` zsumowane, `sesje`, `kolejka`, `rendery` z polem `strefa`) |
+| `start` | `{op: "start", tryb: "praca", czekaj_s, profil, projekt}` | JSON startu; Android `profil` `telefon`/`tablet`, studio profil maszyn Danaco |
+| `stop` | `{op: "koniec", wymus: false, gniazdo: 0}` | JSON zakończenia |
+| `exec` | `{op: "polecenie", polecenie, czas_s, pulpit}` | tekst wyjścia, kod `wynik.kod`; `przerwanie: "przekroczony czas"` daje `timedOut` i `DANACO_TOOLS_VM_TIMEOUT_CODE`; z `pulpit` także JSON wyniku |
+| `upload` | `{op: "przeslij", zastap, rozmiar}` i archiwum katalogu | JSON wysyłki; pominięte dowiązania w `stderr` |
+| `download` | `{op: "pobierz", sciezki}` | archiwum z ramki `dane` rozpakowane do `targetDir` z zastąpieniem zwykłych plików |
+| `screenshot` | `{op: "ekran"}` | PNG z ramki `dane` w `targetFile` |
+| `pointer` | `{op: "sterowanie", akcje}`: `ruch`, `klik`, `prawy`, `pisz`, `wklej`, `klawisz`, `czekaj` | JSON |
+| `touch` | `{op: "sterowanie", akcje}`: `klik`, `przesun {od, do, ms: SWIPE_MS}`, `pisz`, `klawisz` | JSON |
+| `install`, `launch`, `ui` | `{op: "instaluj", plik}`, `{op: "uruchom", pakiet, aktywnosc}`, `{op: "ui"}` | JSON |
+| `logcat` | `{op: "dziennik", pakiet, linie (LOGCAT_LINES), filtr}` | tekst `dziennik`, po nim `--- bufor awarii ---` i `awarie` |
+| `sheet` | `{op: "arkusz", tylko_stan, czekaj_s, profil, plik}`; `czekaj_s` z `SHEET_FILE_WAIT_S` (z `plik`), `SHEET_STATE_WAIT_S` (sam stan) albo `SHEET_WAIT_S` | JSON pól `arkusz_id`, `czas`, `profil`, `zrodlo`, `ocena`, `plik`, `uzupelnienie`, `pliki_dodatkowe`; PNG w `targetFile` (katalog: `studio-arkusz-<arkusz_id>.png`) |
+| `render` zlecenie | `{op: "renderuj", sciezka, ustawienia}` (`probki`, `rozdzielczosc`, `klatki`, `format`, `jakosc`, `fps`, `crf`) | JSON z `katalog_wynikow: null` i `dostarczenie` (`projekt albo pobranie` dla projektu na hoście, `pobranie` dla archiwum) |
+| `render` wykaz, anulowanie | `{op: "render-lista", wszystkie}`, `{op: "render-anuluj", render}` w każdej strefie studia | lista renderów z polem `strefa` (katalogi ponad `RENDER_FRAMES_LISTED` klatek jako `katalogi_klatek`), odpowiedź pierwszej strefy, która anulowała |
+| `render` odbiór | `{op: "render-pobierz", render}` w kolejnych strefach studia | archiwum rozpakowane do `<targetDir>/render-<id>` |
+| `preview`, `profile` | `{op: "podglad"}`, `{op: "zmien-profil", profil}` (strefa profilu docelowego) | JSON |
+
+Strefę studia (`design-studio-<rodzaj>`) wyznacza profil: backend pyta chmurę operacją `strefy`, której opis każdej strefy podaje listę `profile`, i pamięta przypisanie profili do stref przez `POOLS_CACHE_S`; konfiguracji usługi nie czyta. Bez profilu operacja trafia do jedynej strefy studia z sesją zadania. Start sandboxa przekazuje katalog projektu ścieżką hosta (`projekt`), gdy chmura widzi system plików hosta (gniazdo uniksowe), a punktowi zdalnemu (`tls`, `tcp`) wysyła archiwum katalogu z polami `projekt` (nazwa katalogu), `projekt_archiwum: true` i `rozmiar`; to rozszerzenie protokołu dla bramy chmury, która rozpakowuje archiwum przed startem i podaje sandboxowi jako `/projekt`. Wybór zmienia `PROJECT_TRANSFER` (`auto`, `path`, `archive`).
+
+### Limity, ponowienia i kody wyjścia
+
+- Limit czasu całej operacji to `timeoutS` żądania (ustawienia `DANACO_TOOLS_VM_*_TIMEOUT_S`), liczony zegarem rdzenia; po nim połączenie jest zrywane, wynik ma `timedOut: true`, kod `DANACO_TOOLS_VM_TIMEOUT_CODE` i dotychczasowe wyjście polecenia.
+- Nawiązanie połączenia (z uwierzytelnieniem) ma limit `CONNECT_TIMEOUT_S` i `AUTH_TIMEOUT_S`. Operacje tylko do odczytu (`pools`, `status`, `download`, `screenshot`, `ui`, `logcat`, `sheet`, `preview`, wykaz i odbiór renderu) ponawiają wyłącznie nieudane nawiązanie połączenia, najwyżej `CONNECT_RETRIES` razy co `CONNECT_RETRY_DELAY_MS`; żądanie raz wysłane nie jest powtarzane.
+- Wysyłka katalogu ponad `UPLOAD_MAX_MB`, projekt ponad `PROJECT_MAX_MB`, pobranie ponad `DOWNLOAD_MAX_MB`, wynik renderu ponad `RENDER_DOWNLOAD_MAX_MB`, obraz ponad `IMAGE_MAX_MB` i archiwum ponad `ARCHIVE_MAX_FILES` plików przerywają operację błędem; wyjście polecenia zachowuje ogon `DANACO_TOOLS_VM_CAPTURE_CHARS` znaków.
+- Kody: brak połączenia, odmowa uwierzytelnienia, zły punkt połączenia i brak tokenu — `DANACO_TOOLS_VM_UNAVAILABLE_CODE`; odmowa chmury (`koniec` z `ok: false`), błąd archiwum, limit i błąd protokołu — `FAILURE_CODE` z treścią w `stderr`; polecenie — kod polecenia.
+
+### Rozliczenie
+
+Każde wywołanie backendu, które nawiązało łącze, dopisuje wiersz JSONL do `$DANACO_SESSION/native/vm/<BILLING_FILE>`: `czas`, `forma`, `srodowisko`, `polaczenie`, `operacja`, `zadanie`, `strefy`, `operacje_protokolu`, `kod`, `przekroczono_czas`, `czas_ms`, `wyslano_bajtow`, `odebrano_bajtow` oraz `rozliczenie` (lista pól `wynik.rozliczenie`, gdy chmura je podaje). Wiersz nie zawiera tokenu, treści poleceń ani danych.
+
+### Ustawienia jednej chmury
+
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `DANACO_VM_CLOUD_LINUX_ENDPOINT`, `DANACO_VM_CLOUD_WINDOWS_ENDPOINT`, `DANACO_VM_CLOUD_ANDROID_ENDPOINT`, `DANACO_VM_CLOUD_DESIGN_STUDIO_ENDPOINT` | unix:///run/danaco-vm-broker/api.sock | punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port` |
+| `DANACO_VM_CLOUD_LINUX_TOKEN_FILE`, `DANACO_VM_CLOUD_WINDOWS_TOKEN_FILE`, `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE`, `DANACO_VM_CLOUD_DESIGN_STUDIO_TOKEN_FILE` | puste | plik tokenu chmury środowiska; puste oznacza `DANACO_VM_CLOUD_TOKEN_FILE` |
+| `DANACO_VM_CLOUD_LINUX_TLS_CA_FILE`, `DANACO_VM_CLOUD_WINDOWS_TLS_CA_FILE`, `DANACO_VM_CLOUD_ANDROID_TLS_CA_FILE`, `DANACO_VM_CLOUD_DESIGN_STUDIO_TLS_CA_FILE` | puste | plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE` |
+| `DANACO_VM_CLOUD_LINUX_TLS_SERVER_NAME`, `DANACO_VM_CLOUD_WINDOWS_TLS_SERVER_NAME`, `DANACO_VM_CLOUD_ANDROID_TLS_SERVER_NAME`, `DANACO_VM_CLOUD_DESIGN_STUDIO_TLS_SERVER_NAME` | puste | nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu |
+
+### Ustawienia wspólne czterech chmur
+
+| Zmienna | Domyślnie | Znaczenie |
+|---|---|---|
+| `DANACO_VM_CLOUD_TOKEN_FILE` | puste | plik tokenu dla `tls` i `tcp` (treść bez końcowych białych znaków); wymagany, gdy środowisko nie ma własnego |
+| `DANACO_VM_CLOUD_TLS_CA_FILE` | puste | plik PEM zaufanych CA; puste oznacza CA systemu |
+| `DANACO_VM_CLOUD_CLIENT_NAME` | danaco-code | pole `klient` wiersza uwierzytelnienia |
+| `DANACO_VM_CLOUD_CLIENT_VERSION` | 1.1.0 | pole `wersja` wiersza uwierzytelnienia |
+| `DANACO_VM_CLOUD_CONNECT_TIMEOUT_S` | 15 | limit nawiązania połączenia (z uzgodnieniem TLS) w sekundach |
+| `DANACO_VM_CLOUD_AUTH_TIMEOUT_S` | 15 | limit odpowiedzi na wiersz uwierzytelnienia w sekundach |
+| `DANACO_VM_CLOUD_CONNECT_RETRIES` | 2 | liczba ponowień nieudanego nawiązania połączenia dla operacji tylko do odczytu |
+| `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS` | 1000 | odstęp ponowień w milisekundach |
+| `DANACO_VM_CLOUD_HEADER_MAX_BYTES` | 65536 | największy wiersz nagłówka żądania (limit usługi maszyn Danaco) |
+| `DANACO_VM_CLOUD_FRAME_MAX_BYTES` | 16777216 | największy wiersz ramki odpowiedzi |
+| `DANACO_VM_CLOUD_UPLOAD_MAX_MB` | 2048 | największa wysyłka katalogu |
+| `DANACO_VM_CLOUD_PROJECT_MAX_MB` | 2048 | największe archiwum projektu sandboxa dla punktu zdalnego |
+| `DANACO_VM_CLOUD_DOWNLOAD_MAX_MB` | 4096 | największe archiwum pobrania |
+| `DANACO_VM_CLOUD_RENDER_DOWNLOAD_MAX_MB` | 32768 | największy wynik renderu |
+| `DANACO_VM_CLOUD_IMAGE_MAX_MB` | 64 | największy obraz ekranu albo arkusza |
+| `DANACO_VM_CLOUD_ARCHIVE_MAX_FILES` | 200000 | najwięcej plików archiwum w obie strony |
+| `DANACO_VM_CLOUD_LOGCAT_LINES` | 500 | liczba wierszy dziennika Androida bez pola `lines` |
+| `DANACO_VM_CLOUD_SWIPE_MS` | 300 | czas gestu przesunięcia w milisekundach |
+| `DANACO_VM_CLOUD_SHEET_WAIT_S`, `DANACO_VM_CLOUD_SHEET_FILE_WAIT_S`, `DANACO_VM_CLOUD_SHEET_STATE_WAIT_S` | 30, 90, 0 | czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan |
+| `DANACO_VM_CLOUD_RENDER_FRAMES_LISTED` | 3 | najwięcej plików katalogu wymienianych w wykazie renderów; większy katalog jest liczony |
+| `DANACO_VM_CLOUD_POOLS_CACHE_S` | 300 | czas pamiętania przypisania profili studia do stref |
+| `DANACO_VM_CLOUD_PROJECT_TRANSFER` | auto | projekt sandboxa: `auto` (ścieżka dla `unix`, archiwum dla `tls` i `tcp`), `path` albo `archive` |
+| `DANACO_VM_CLOUD_FAILURE_CODE` | 1 | kod wyjścia odmowy chmury i błędu strony klienta |
+| `DANACO_VM_CLOUD_BILLING_FILE` | cloud-billing.jsonl | plik rozliczenia JSONL w `$DANACO_SESSION/native/vm/` |
 
 ## Kontrakt backendów form
 
@@ -222,7 +311,7 @@ cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun test vm --coverage
 ```
 
-Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, składanie żądań wszystkich operacji czterech środowisk w obu formach oraz kontrolę pól i ścieżek przed backendem `tests/requests.test.ts`, archiwa `tests/archive.test.ts`, szkielety backendów i stosów `tests/contract.test.ts`, klienta VNC `tests/vnc.test.ts` (wyłącznie z serwerem RFB zastępczym w procesie testu na `127.0.0.1`), a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`).
+Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych; `createVmHarness` ustawia adresy czterech chmur na nieistniejące gniazdo w `$TMPDIR`, więc wbudowany backend chmury nie sięga gniazda usługi maszyn. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, składanie żądań wszystkich operacji czterech środowisk w obu formach oraz kontrolę pól i ścieżek przed backendem `tests/requests.test.ts`, archiwa `tests/archive.test.ts`, szkielety backendu lokalnego i stosów `tests/contract.test.ts`, klienta VNC `tests/vnc.test.ts` (wyłącznie z serwerem RFB zastępczym w procesie testu na `127.0.0.1`), a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`). Formę chmury sprawdzają serwery zastępcze protokołu maszyn Danaco (`tests/cloud-server.ts`: `Bun.listen` na gnieździe uniksowym w `$TMPDIR`, TCP i TLS na 127.0.0.1 z uwierzytelnieniem): `tests/cloud-operations.test.ts` (nagłówki każdej operacji czterech środowisk, dane w obie strony, strefy studia), `tests/cloud-transport.test.ts` (zdolność, adresy, uwierzytelnienie, TLS z certyfikatem `openssl` w `$TMPDIR`, ponowienie, limit czasu, limity, rozliczenie, błędy protokołu) i `tests/cloud-tools.test.ts` (narzędzia z `form=cloud` i wyborem `auto`).
 
 ## Pomiar względem MCP
 
@@ -245,4 +334,5 @@ Pomiar dotyczy rewizji sprzed podziału na formy, w której czas `Status` i `VmC
 - `since_start` w `Logcat` porównuje wiersze z czasem urządzenia odczytanym przy `Run`; gdy urządzenie go nie poda, z zegarem serwera.
 - Kształty odpowiedzi klienta (`strefy`, `stan`, `start`, `ui`, `instaluj`, `podglad`, akcje VNC) są zgodne z kodem usługi maszyn i z odpowiedziami `strefy` oraz `stan` działającej usługi; operacje na uruchomionej maszynie mają testy wyłącznie na mocku klienta.
 - `region`, `scale` i `diff_since` obsługują PNG 8-bitowy bez przeplotu.
+- Usługa maszyn Danaco słucha wyłącznie na gnieździe uniksowym; punkty `tls://` i `tcp://` wymagają bramy chmury, która przyjmuje wiersz uwierzytelnienia i pole `projekt_archiwum`, a dalej przekazuje protokół bez zmian. Forma chmury nie nadaje kontu usługi uprawnień ACL do katalogu wyników renderu, więc wynik renderu odbiera się polem `fetch_id`, gdy usługa nie zapisała go w projekcie.
 - Nazwa pakietu po `Install` pochodzi z odpowiedzi klienta (pole `pakiet`); gdy jej brak, `run=true` wymaga pola `package`.
