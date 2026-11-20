@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterEach, expect, test } from "bun:test";
-import { chmodSync, copyFileSync, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToolContext } from "../../core/index.ts";
 import type { HarnessOptions } from "../../core/testing.ts";
@@ -16,7 +16,8 @@ import { createVmHarness, FIXTURES, StubBackend, temporaryDirectory, writeTree }
 import type { VmHarness } from "./helpers.ts";
 
 const HOST: HostResources = { cpus: 16, memoryMb: 32768, diskFreeGb: 120.46, kvm: true, programs: { docker: "docker" } };
-const IMAGE = "danaco/vm-local-android:1";
+const IMAGE = "danaco/vm-local-android:2";
+const ADB = ["/sdk/platform-tools/adb", "-P", "5037", "-s", "emulator-5554"];
 
 interface Fake {
   bin: string;
@@ -113,7 +114,18 @@ test("pierwszy start buduje obraz z wejścia, wzorzec AVD i sesję z czystego wz
 
   const docker = dockerState(fake);
   expect(docker.images).toEqual([IMAGE]);
-  expect(docker.dockerfile).toStartWith("FROM debian:bookworm-slim@sha256:");
+  expect(docker.dockerfile).toStartWith("FROM docker.io/library/debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251\n");
+  expect(docker.dockerfile).toContain(
+    [
+      "RUN mkdir -p /opt/urzadzenie/bin /tmp/curl \\",
+      " && curl -fsSL -o /tmp/curl.tar.xz 'https://github.com/stunnel/static-curl/releases/download/8.23.0/curl-linux-x86_64-musl-8.23.0.tar.xz' \\",
+      " && echo '049f982cb7db34e745cc0be0bdce2246b51fbf7ef17fc95ce37980f711ca91bb  /tmp/curl.tar.xz' | sha256sum -c - \\",
+      " && tar -xJf /tmp/curl.tar.xz -C /tmp/curl \\",
+      ' && install -m 755 "$(find /tmp/curl -type f -name curl | head -n 1)" /opt/urzadzenie/bin/curl-statyczny \\',
+      " && printf '%s\\n' '#!/system/bin/sh' 'exec /data/local/tmp/bin/curl-statyczny --doh-url https://1.1.1.1/dns-query \"$@\"' > /opt/urzadzenie/bin/curl \\",
+    ].join("\n"),
+  );
+  expect(docker.dockerfile).toContain("xz-utils");
   expect(docker.dockerfile).toContain("openjdk-17-jre-headless");
   expect(docker.dockerfile).toContain("sdkmanager --sdk_root=/sdk 'platform-tools' 'emulator' 'system-images;android-35;google_apis;x86_64'");
   expect(docker.dockerfile).toContain("curl -fsSL -o /opt/bundletool/bundletool.jar 'https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar'");
@@ -141,7 +153,9 @@ test("pierwszy start buduje obraz z wejścia, wzorzec AVD i sesję z czystego wz
   expect(run).toContain(join(fake.stateDir, "template") + ":/wzorzec:ro");
   expect(run).toContain(fake.tools + ":/urzadzenie:ro");
   expect(run).not.toContain("-p");
-  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), "/sdk/platform-tools/adb", "-P", "5037", "-s", "emulator-5554", "push", "/urzadzenie/bin", "/data/local/tmp/bin"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "shell", "mkdir -p /data/local/tmp/bin"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/opt/urzadzenie/bin/curl", "/opt/urzadzenie/bin/curl-statyczny", "/data/local/tmp/bin/"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/urzadzenie/bin/curl", "/data/local/tmp/bin/"]);
   expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), "/sdk/platform-tools/adb", "-P", "5037", "-s", "emulator-5554", "root"]);
 
   const again = await vm.call("VmAndroidStart", { form: "local" });
@@ -149,6 +163,28 @@ test("pierwszy start buduje obraz z wejścia, wzorzec AVD i sesję z czystego wz
   expect(dockerCalls(fake).filter((args) => args[0] === "build")).toHaveLength(1);
   const status = await vm.call("VmAndroidStatus", { form: "local" });
   expect(status.text).toMatch(/^gniazda: wolne 1\/2, wolne miejsce 120\.5 GB \[etag [0-9a-f]{8}\]\nkolejka: 0\nsesja abcd1234: gotowa, gniazdo 1, trwa /);
+});
+
+test("bez katalogu narzędzi hosta urządzenie dostaje curl z wrapperem DNS over HTTPS z obrazu stosu", async () => {
+  const fake = fakeDocker();
+  await started(fake, { DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR: "" });
+  const calls = dockerCalls(fake);
+  expect((calls.find((args) => args[0] === "run" && args.includes(container(fake))) ?? []).some((item) => item.endsWith(":/urzadzenie:ro"))).toBe(false);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/opt/urzadzenie/bin/curl", "/opt/urzadzenie/bin/curl-statyczny", "/data/local/tmp/bin/"]);
+  expect(calls.filter((args) => args.includes("push"))).toHaveLength(1);
+});
+
+test("obraz bez katalogu narzędzi urządzenia: programy hosta trafiają do urządzenia, a brak curl w obrazie daje uwagę w wyniku startu", async () => {
+  const fake = fakeDocker();
+  const vm = androidHarness(fake, { DANACO_TEST_DOCKER_MODE: "no-device-tools" });
+  await vm.call("VmAndroidInfo");
+  const start = await vm.call("VmAndroidStart", { form: "local" });
+  expect(start.isError).toBe(false);
+  expect(start.text).toContain("curl z wrapperem DNS over HTTPS niedostępny: obraz " + IMAGE + " nie ma /opt/urzadzenie/bin (adb: error: cannot stat '/opt/urzadzenie/bin/curl': No such file or directory)");
+  const calls = dockerCalls(fake);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "push", "/urzadzenie/bin/curl", "/data/local/tmp/bin/"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "shell", "chmod 755 /data/local/tmp/bin/*"]);
+  expect(calls).toContainEqual(["exec", "-e", "HOME=/sesja/dom", container(fake), ...ADB, "shell", "ls /data/local/tmp/bin"]);
 });
 
 test("polecenia urządzenia: wyjście, kod wyjścia i limit czasu z zabiciem grupy procesów w kontenerze", async () => {
@@ -237,6 +273,57 @@ test("zatrzymanie zwalnia gniazdo i usuwa kontener; operacja bez sesji kończy s
   expect(dockerState(fake).containers[container(fake)]).toBeUndefined();
   const missing = await vm.call("VmAndroidExec", { command: "ls", form: "local" });
   expect(missing.text).toMatch(/^EXIT 1 .+\nbrak Twojej sesji w puli android formy lokalnej — zacznij od operacji start$/);
+});
+
+/** Zmienia stan kontenera w mocku dockera: `false` zatrzymuje, `null` usuwa kontener. */
+function setContainer(fake: Fake, name: string, running: boolean | null): void {
+  const state = dockerState(fake);
+  const current = state.containers[name];
+  if (running === null) delete state.containers[name];
+  else if (current !== undefined) current.running = running;
+  writeFileSync(fake.state, JSON.stringify(state));
+}
+
+test("gniazdo gotowej sesji z martwym kontenerem jest zwalniane z komunikatem w stanie puli i przy starcie, a katalog sesji czeka na Stop albo Start", async () => {
+  const fake = fakeDocker();
+  const vm = await started(fake, { DANACO_VM_LOCAL_ANDROID_SLOTS: "1", DANACO_TOOLS_VM_START_QUEUE_S: "0" });
+  setContainer(fake, container(fake), false);
+  const status = await vm.call("VmAndroidStatus", { form: "local" });
+  expect(status.text).toMatch(/^gniazda: wolne 1\/1, wolne miejsce 120\.5 GB \[etag [0-9a-f]{8}\]\nkolejka: 0\nsesja abcd1234: brak\ngniazdo 1 zwolnione: maszyna sesji abcd1234 nie działa \(kontener zatrzymany\); katalog sesji zostaje do Stop albo ponownego Start tej sesji$/);
+  const lost = readdirSync(join(fake.stateDir, "lost"));
+  expect(lost).toHaveLength(1);
+  expect(JSON.parse(readFileSync(join(fake.stateDir, "lost", lost[0] ?? "", "session.json"), "utf8"))).toMatchObject({ zadanie: "abcd1234", gniazdo: 1, gotowa: false, utrata: "kontener zatrzymany" });
+  expect(existsSync(join(fake.stateDir, "lost", lost[0] ?? "", "sesja", "avd"))).toBe(true);
+  expect((await vm.call("VmAndroidStatus", { form: "local" })).text).not.toContain("zwolnione");
+  const exec = await vm.call("VmAndroidExec", { command: "ls", form: "local" });
+  expect(exec.text).toMatch(/^EXIT 1 .+\nmaszyna sesji abcd1234 nie działa \(kontener zatrzymany\), gniazdo zwolnione — zakończ sesję \(Stop\) albo zacznij od nowa \(Start\)$/);
+
+  const other = await vm.call("VmAndroidStart", { form: "local", vm_session: "druga" });
+  expect(other.isError).toBe(false);
+  expect(other.text).toContain("gniazdo 1");
+  setContainer(fake, container(fake), null);
+  const taken = await vm.call("VmAndroidStart", { form: "local" });
+  expect(taken.isError).toBe(false);
+  expect(taken.text).toContain("gniazdo 1 zwolnione: maszyna sesji druga nie działa (kontener usunięty); katalog sesji zostaje do Stop albo ponownego Start tej sesji");
+  expect(readdirSync(join(fake.stateDir, "lost")).map((name) => (JSON.parse(readFileSync(join(fake.stateDir, "lost", name, "session.json"), "utf8")) as { zadanie: string }).zadanie)).toEqual(["druga"]);
+  const plan = await vm.call("VmAndroidStop", { form: "local", vm_session: "druga" });
+  const stopped = await vm.call("VmAndroidStop", { form: "local", vm_session: "druga", plan_id: /plan-\d+/.exec(plan.text)?.[0] ?? "" });
+  expect(stopped.text).toStartWith("zatrzymano android/druga");
+  expect(readdirSync(join(fake.stateDir, "lost"))).toEqual([]);
+  expect(dockerState(fake).containers[container(fake)]?.running).toBe(true);
+});
+
+test("niedostępny demon przy sprawdzaniu kontenera nie zwalnia gniazda działającej sesji", async () => {
+  const fake = fakeDocker();
+  const vm = await started(fake, { DANACO_VM_LOCAL_ANDROID_SLOTS: "1" });
+  writeFileSync(fake.state + ".mode", "daemon-down");
+  const status = await vm.call("VmAndroidStatus", { form: "local" });
+  expect(status.text).toContain("stan kontenera " + container(fake) + " nieznany: Cannot connect to the Docker daemon");
+  expect(existsSync(join(fake.stateDir, "lost"))).toBe(false);
+  expect(JSON.parse(readFileSync(join(fake.stateDir, "slots", "1", "session.json"), "utf8"))).toMatchObject({ zadanie: "abcd1234", gotowa: true });
+  writeFileSync(fake.state + ".mode", "");
+  expect((await vm.call("VmAndroidStatus", { form: "local" })).text).toContain("sesja abcd1234: gotowa, gniazdo 1");
+  expect(dockerState(fake).containers[container(fake)]?.running).toBe(true);
 });
 
 test("pula zajęta po czasie kolejki, SDK hosta tylko do odczytu i port adb na pętli zwrotnej", async () => {

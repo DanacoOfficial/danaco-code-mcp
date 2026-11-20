@@ -38,8 +38,7 @@
       "ttl_min": {
         "type": "integer",
         "minimum": 1,
-        "maximum": 1440,
-        "description": "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem; wartość ponad limit Operatora (zmienna DANACO_TOOLS_VM_MAX_TTL_MIN, domyślnie 240) jest odrzucana. Domyślnie brak (bez samoczynnego zatrzymania)."
+        "description": "Minuty bezczynności (bez operacji innych niż odczyt stanu), po których sesja jest zatrzymywana samoczynnie, a wynik zatrzymania doręczany zdarzeniem; wartość ponad limit Operatora (zmienna DANACO_TOOLS_VM_MAX_TTL_MIN, domyślnie 240) jest obniżana do limitu z uwagą w wyniku, a limit 0 wyłącza samoczynne zatrzymanie. Domyślnie brak (bez samoczynnego zatrzymania)."
       },
       "get_on_stop": {
         "type": "array",

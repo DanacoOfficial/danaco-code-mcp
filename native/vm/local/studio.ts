@@ -11,7 +11,7 @@ import { checked, interpreter, openRun, remainingMs, runtime, StudioError, Studi
 import type { StudioRun } from "./studio-host.ts";
 import { listRenders, refreshRenders, renderLoad, renderOperation } from "./studio-render.ts";
 import {
-  activeSession, brokerProfile, containerStates, kindState, loadSessions, previewDescription, requireKind, saveSession, startSession, statusKinds, stopSession, poolName,
+  activeSession, brokerProfile, containerStates, kindState, loadSessions, previewDescription, releaseLost, requireKind, saveSession, startSession, statusKinds, stopSession, poolName,
 } from "./studio-session.ts";
 import type { Session } from "./studio-session.ts";
 import { readStudioSettings, studioKinds, words } from "./studio-settings.ts";
@@ -35,11 +35,12 @@ function json(value: unknown): Outcome {
   return { code: 0, stdout: JSON.stringify(value), stderr: "", timedOut: false };
 }
 
-/** Stan rodzajów sandboxa; bez profilu i bez jednoznacznej sesji suma wszystkich rodzajów. */
+/** Stan rodzajów sandboxa po zwolnieniu gniazd sesji utraconych; bez profilu i bez jednoznacznej sesji suma wszystkich rodzajów. */
 async function statusOutcome(run: StudioRun): Promise<Outcome> {
   await refreshRenders(run);
   const sessions = loadSessions(run);
   const states = await containerStates(run, "sesja");
+  releaseLost(run, sessions, states);
   const kinds = statusKinds(run, sessions);
   const extra = { rendery_obciazenie: renderLoad(run), rendery: listRenders(run, false) };
   const first = kinds[0];
@@ -52,6 +53,7 @@ async function statusOutcome(run: StudioRun): Promise<Outcome> {
 async function poolsOutcome(run: StudioRun): Promise<Outcome> {
   const sessions = loadSessions(run);
   const states = await containerStates(run, "sesja");
+  releaseLost(run, sessions, states);
   const pools: Record<string, unknown> = {};
   for (const kind of studioKinds(run.settings)) pools[poolName(kind.name)] = kindState(run, kind, sessions, states, {});
   return json(pools);

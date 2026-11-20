@@ -4,7 +4,7 @@
 
 import { mkdirSync } from "node:fs";
 import { join, posix } from "node:path";
-import { AndroidError, containerRun, errorText } from "./android-device.ts";
+import { AndroidError, containerRun, DEVICE_CURL, DEVICE_CURL_BINARY, errorText } from "./android-device.ts";
 import type { AndroidRun } from "./android-device.ts";
 import type { AndroidSettings } from "./android-settings.ts";
 import { BUILD_STEP, networkRefusal } from "./containers.ts";
@@ -12,8 +12,27 @@ import { argumentsOf } from "./settings.ts";
 import { unixQuote } from "./ssh.ts";
 
 /**
+ * Krok przepisu z narzędziami urządzenia: obraz systemu Androida nie ma curl, a statyczny curl nie korzysta z resolvera
+ * Androida, więc wrapper rozwiązuje nazwy przez DNS over HTTPS. Archiwum jest sprawdzane sumą SHA-256.
+ */
+function deviceToolsStep(settings: AndroidSettings): string[] {
+  const bin = settings.CONTAINER_DEVICE_TOOLS + "/bin";
+  const wrapper = ["#!/system/bin/sh", "exec " + settings.DEVICE_BIN_DIR + "/" + DEVICE_CURL_BINARY + " --doh-url " + settings.DEVICE_DOH_URL + ' "$@"'];
+  return [
+    "RUN mkdir -p " + bin + " /tmp/curl \\",
+    " && curl -fsSL -o /tmp/curl.tar.xz " + unixQuote(settings.DEVICE_CURL_URL) + " \\",
+    " && echo " + unixQuote(settings.DEVICE_CURL_SHA256 + "  /tmp/curl.tar.xz") + " | sha256sum -c - \\",
+    " && tar -xJf /tmp/curl.tar.xz -C /tmp/curl \\",
+    ' && install -m 755 "$(find /tmp/curl -type f -name curl | head -n 1)" ' + bin + "/" + DEVICE_CURL_BINARY + " \\",
+    " && printf '%s\\n' " + wrapper.map(unixQuote).join(" ") + " > " + bin + "/" + DEVICE_CURL + " \\",
+    " && chmod 755 " + bin + "/" + DEVICE_CURL + " \\",
+    " && rm -rf /tmp/curl /tmp/curl.tar.xz",
+  ];
+}
+
+/**
  * Przepis obrazu stosu android według kontenera maszyn Danaco: biblioteki emulatora bez okna, a ponadto (bo forma
- * lokalna nie ma półki programów hosta) Java, Android SDK z emulatorem i obrazem systemu oraz bundletool.
+ * lokalna nie ma półki programów hosta) Java, Android SDK z emulatorem i obrazem systemu, bundletool i curl urządzenia.
  */
 function androidDockerfile(settings: AndroidSettings): string {
   const sdk = settings.CONTAINER_SDK_DIR;
@@ -37,7 +56,8 @@ function androidDockerfile(settings: AndroidSettings): string {
     " && " + sdkmanager + " " + packages,
     "RUN mkdir -p " + bundletoolDir + " \\",
     " && curl -fsSL -o " + settings.CONTAINER_BUNDLETOOL + " " + unixQuote(settings.BUNDLETOOL_URL),
-    "RUN chmod -R a+rX " + sdk + " " + bundletoolDir,
+    ...deviceToolsStep(settings),
+    "RUN chmod -R a+rX " + sdk + " " + bundletoolDir + " " + settings.CONTAINER_DEVICE_TOOLS,
     'LABEL org.opencontainers.image.title="danaco-vm-local-android" org.opencontainers.image.description="Emulator Androida bez okna formy lokalnej maszyn Danaco"',
     "",
   ].join("\n");
@@ -48,10 +68,10 @@ async function ensureImage(run: AndroidRun): Promise<boolean> {
   const settings = run.settings;
   const present = await containerRun(run, ["image", "inspect", settings.IMAGE], settings.STEP_TIMEOUT_S);
   if (present.exitCode === 0) return false;
-  const refused = await networkRefusal(run.local, [settings.BASE_IMAGE, settings.CMDLINE_TOOLS_URL, settings.BUNDLETOOL_URL].join(" "));
+  const refused = await networkRefusal(run.local, [settings.BASE_IMAGE, settings.CMDLINE_TOOLS_URL, settings.BUNDLETOOL_URL, settings.DEVICE_CURL_URL].join(" "));
   if (refused !== "") throw new AndroidError("budowa obrazu " + settings.IMAGE + " z sieci " + refused);
   const call = run.local.call;
-  call.progress("Budowa obrazu " + settings.IMAGE + " (jednorazowo: Android SDK, emulator, obraz systemu, Java, bundletool)");
+  call.progress("Budowa obrazu " + settings.IMAGE + " (jednorazowo: Android SDK, emulator, obraz systemu, Java, bundletool, curl urządzenia)");
   const context = join(run.local.stateDir, "image-context");
   mkdirSync(context, { recursive: true });
   const onLine = (_stream: "stdout" | "stderr", line: string): void => {

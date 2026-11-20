@@ -42,9 +42,11 @@ Narzędzie nie ma poleceń. Wymagane jest dokładnie jedno z pól `command` i `c
 | `stdin` | string | nie | Tekst na standardowe wejście polecenia, do 1 000 000 znaków; w serii dostaje go każde polecenie. Domyślnie brak. |
 | `output` | `auto`, `head`, `tail`, `stderr`, `errors`, `none` | nie | Część wyjścia w wyniku: `auto` i `tail` zachowują koniec, `head` początek, `stderr` sam strumień błędów, `errors` wiersze pasujące do wzorca błędów (`error`, `błąd`, `blad`, `fail`, `exception`, `traceback`, `fatal`, `denied`, bez rozróżniania wielkości liter), `none` sam wiersz stanu. Domyślnie `auto`. |
 | `output_filter` | string | nie | Wyrażenie regularne, do 500 znaków; wynik zawiera tylko pasujące wiersze. W trybie `errors` jest pomijane. Domyślnie brak. |
-| `quiet_on_success` | boolean | nie | Przy kodzie wyjścia 0 zwraca sam wiersz stanu. Domyślnie `false`. |
+| `quiet_on_success` | boolean | nie | Przy kodzie wyjścia 0 zwraca sam wiersz stanu z wierszem pliku pełnego wyjścia. Domyślnie `false`. |
 | `progress_regex` | string | nie | Wyrażenie regularne z pierwszą grupą liczbową, do 200 znaków; trafienie w wierszu wyjścia standardowego (nie błędów) daje zdarzenie stanu `postęp N%`. Domyślnie brak. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
+
+Pełne wyjście w pliku: gdy `output` (`errors`, `stderr`, `none`), `output_filter` albo `quiet_on_success` pomija część wyjścia, blok polecenia kończy wiersz `pełne wyjście bez filtra (wierszy: N): $DANACO_SESSION/native/vm/output/work-<N>-<k>.txt` (przy `output: "head"` zaraz po wierszu stanu), a dane wyniku mają pole `output_files`; pominięte wiersze czyta się z pliku bez powtarzania polecenia w maszynie.
 
 ## Formy pracy
 
@@ -53,6 +55,7 @@ Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESS
 ### Forma lokalna (`local`)
 
 - Polecenie: `setsid sh -c` w kontenerze emulatora i powłoka urządzenia przez adb (`PATH` uzupełniony o `/data/local/tmp/bin`), `timeout -s KILL` (limit polecenia plus 5 s); po limicie grupa procesów dostaje `SIGKILL`, wynik `TIMEOUT 124`. Polecenie ma od 1 do 16000 znaków.
+- Sesja, której gniazdo zwolnił stan albo start po utracie kontenera, daje błąd `maszyna sesji <vm_session> nie działa (<powód>), gniazdo zwolnione — zakończ sesję (Stop) albo zacznij od nowa (Start)`.
 - Wyjście jest zbierane z procesu SSH albo środowiska kontenerów; limit operacji to `timeout_s` plus 60 s (`DANACO_TOOLS_VM_CLIENT_MARGIN_S`).
 - Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 4 wątki procesora, 4096 MB pamięci i 24 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
 
