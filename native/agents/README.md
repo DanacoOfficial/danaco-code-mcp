@@ -83,15 +83,29 @@ Używane, obie opcjonalne (brak daje jednowierszową notę w wyniku):
 | `MAX_PARALLEL` | najwyższa liczba pracujących agentów sesji | 5 |
 | `TOTAL_LIMIT` | najwyższa liczba agentów sesji | 1000 |
 | `BUDGET_USD_TOTAL` | budżet wszystkich agentów sesji; 0 wyłącza | 0 |
-| `MAX_TURNS`, `MAX_BUDGET_USD` | górne granice parametrów `max_turns` i `budget_usd` | 1000, 1000 |
-| `TASK_MIN_CHARS`, `TASK_MAX_CHARS`, `MESSAGE_MAX_CHARS` | granice długości zadania i wiadomości | 20, 100000, 50000 |
-| `SUMMARY_CHARS`, `GOAL_LIMIT`, `STEP_LIMIT` | długość podsumowania, celu i opisu kroku | 600, 120, 160 |
+| `MAX_TURNS` | górna granica parametru `max_turns` | 1000 |
+| `MAX_BUDGET_USD` | górna granica parametru `budget_usd` | 1000 |
+| `TASK_MIN_CHARS` | najmniejsza długość zadania `task` w znakach | 20 |
+| `TASK_MAX_CHARS` | największa długość zadania `task` w znakach | 100000 |
+| `MESSAGE_MAX_CHARS` | największa długość wiadomości `text` narzędzia `AgentSend` w znakach | 50000 |
+| `SUMMARY_CHARS` | długość podsumowania wyniku agenta w znakach | 600 |
+| `GOAL_LIMIT` | długość celu agenta w znakach | 120 |
+| `STEP_LIMIT` | długość opisu kroku agenta w znakach | 160 |
 | `WORK_TIME_S` | najdłuższy czas jednej tury | 14400 |
-| `CLI_COMMAND`, `CLI_ARGS` | program Code CLI i jego argumenty stałe (lista albo tablica JSON) | `danaco-code`, `-p --output-format stream-json --verbose` |
-| `CLI_MODEL_FLAG`, `CLI_TURNS_FLAG`, `CLI_EFFORT_FLAG`, `CLI_BUDGET_FLAG` | flagi modelu, limitu tur, wysiłku i budżetu pozostałego na to uruchomienie; pusta wartość pomija flagę | `--model`, `--max-turns`, `--effort`, `--max-budget-usd` |
+| `CLI_COMMAND` | program Code CLI uruchamiany jako agent | `danaco-code` |
+| `CLI_ARGS` | argumenty stałe programu Code CLI (lista albo tablica JSON) | `-p --output-format stream-json --verbose` |
+| `CLI_MODEL_FLAG` | flaga modelu; pusta wartość pomija flagę | `--model` |
+| `CLI_TURNS_FLAG` | flaga limitu tur; pusta wartość pomija flagę | `--max-turns` |
+| `CLI_EFFORT_FLAG` | flaga wysiłku; pusta wartość pomija flagę | `--effort` |
+| `CLI_BUDGET_FLAG` | flaga budżetu pozostałego na to uruchomienie; pusta wartość pomija flagę | `--max-budget-usd` |
 | `NOTIFY` | wartość domyślna parametru `notify`: `finish`, `error` albo `none` | `finish` |
-| `ROLE_RESEARCHER`, `ROLE_EXECUTOR`, `ROLE_CONTROLLER`, `ROLE_DEBUGGER` | wartości domyślne roli jako obiekt JSON z polami `type`, `worktree`, `model`, `effort`, `max_turns`, `budget_usd`, `write_scope`; pola błędnego typu i błędny JSON są pomijane | wbudowane `type` i `worktree` roli |
-| `MODELS`, `DEFAULT_MODEL`, `DEFAULT_TYPE` | dozwolone modele, model i typ domyślny | brak, brak, `ogolny` |
+| `ROLE_RESEARCHER` | wartości domyślne roli `researcher` jako obiekt JSON z polami `type`, `worktree`, `model`, `effort`, `max_turns`, `budget_usd`, `write_scope`; pola błędnego typu i błędny JSON są pomijane | wbudowane `type` i `worktree` roli |
+| `ROLE_EXECUTOR` | wartości domyślne roli `executor` jako obiekt JSON z polami `type`, `worktree`, `model`, `effort`, `max_turns`, `budget_usd`, `write_scope`; pola błędnego typu i błędny JSON są pomijane | wbudowane `type` i `worktree` roli |
+| `ROLE_CONTROLLER` | wartości domyślne roli `controller` jako obiekt JSON z polami `type`, `worktree`, `model`, `effort`, `max_turns`, `budget_usd`, `write_scope`; pola błędnego typu i błędny JSON są pomijane | wbudowane `type` i `worktree` roli |
+| `ROLE_DEBUGGER` | wartości domyślne roli `debugger` jako obiekt JSON z polami `type`, `worktree`, `model`, `effort`, `max_turns`, `budget_usd`, `write_scope`; pola błędnego typu i błędny JSON są pomijane | wbudowane `type` i `worktree` roli |
+| `MODELS` | dozwolone modele agentów | brak |
+| `DEFAULT_MODEL` | model domyślny agenta | brak |
+| `DEFAULT_TYPE` | typ domyślny agenta | `ogolny` |
 | `PASS_ENV` | nazwy zmiennych przekazywanych procesowi agenta mimo filtra poświadczeń rdzenia | brak |
 
 Proces agenta dostaje zmienne `DANACO_SUBAGENT=1`, `DANACO_SUBAGENT_NUMBER`, `DANACO_WRITE_SCOPE` (lista JSON katalogów zapisu, tylko przy niepustym zakresie; czyta ją hook zakresu zapisu Code CLI), `DANACO_TOOLS_AGENTS_NUMBER` (dla `AgentHandback`) oraz `DANACO_AGENT_NUMBER`, `DANACO_AGENT_TYPE`, `DANACO_AGENT_WRITE_SCOPE`. Wywołanie `AgentStart` w procesie z `DANACO_SUBAGENT=1` jest odrzucane.

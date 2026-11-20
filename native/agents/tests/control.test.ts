@@ -189,3 +189,35 @@ test("odmowa bramki uprawnień zatrzymuje uruchomienie agenta", async () => {
   expect(event.text).toContain("ERR permission_denied: Brak zgody na wywołanie AgentStart: polityka.");
   expect(harness.record(1)).toBeNull();
 });
+
+test("podpowiedź braku wskazania agenta wymienia wyłącznie parametry wywołanego narzędzia", async () => {
+  harness = agentsHarness();
+  const stop = await harness.run("AgentStop", {});
+  expect(stop.text).toContain("ERR invalid_argument: Brak wskazania agenta.");
+  expect(stop.text).toContain("Podaj number, numbers, work_id albo all.");
+  const send = await harness.run("AgentSend", { text: "Podaj stan pracy" });
+  expect(send.text).toContain("ERR invalid_argument: Brak wskazania agenta.");
+  expect(send.text).toContain("Podaj number, numbers albo work_id.");
+  expect(send.text).not.toContain("all");
+  const result = await harness.run("AgentResult", {});
+  expect(result.text).toContain("ERR invalid_argument: Brak wskazania agenta.");
+  expect(result.text).toContain("Podaj number albo work_id.");
+  expect(result.text).not.toContain("numbers");
+});
+
+test("AgentStop i AgentSend sumują wskazania number, numbers i work_id, a AgentResult odrzuca dwóch agentów", async () => {
+  harness = agentsHarness();
+  harness.submit("AgentStart", { task: task("FAKE:hang") });
+  harness.submit("AgentStart", { task: task("FAKE:hang") });
+  const third = harness.submit("AgentStart", { task: task("FAKE:hang") });
+  await harness.working(1);
+  await harness.working(2);
+  await harness.working(3);
+  const single = await harness.run("AgentResult", { number: 1, work_id: third });
+  expect(single.text).toContain("ERR invalid_argument: Wskazania number i work_id dotyczą różnych agentów.");
+  const stopped = await harness.run("AgentStop", { number: 1, numbers: [2], work_id: third });
+  expect(stopped.text.split("\n").filter((line) => /^#\d+ stopped/.test(line))).toHaveLength(3);
+  for (const number of [1, 2, 3]) expect(harness.record(number)?.state).toBe("stopped");
+  const sent = await harness.run("AgentSend", { number: 1, numbers: [2, 1], work_id: third, text: "Dokończ pracę" });
+  for (const number of [1, 2, 3]) expect(sent.text).toContain("#" + String(number) + " finished");
+});

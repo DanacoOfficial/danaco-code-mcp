@@ -41,7 +41,8 @@ function workspace(files: Readonly<Record<string, string>>): Workspace {
     program,
     read: (relative) => readFileSync(join(root, relative), "utf8"),
     async call(tool, input) {
-      const receipt = harness.executor.submit(tool, { ...input, ...(tool === "CodeRename" && input["action"] === "apply" ? {} : { timeout_s: CALL_TIMEOUT_S }) });
+      const untimed = (tool === "CodeRename" && input["action"] === "apply") || (tool === "Lsp" && input["operation"] === "servers");
+      const receipt = harness.executor.submit(tool, { ...input, ...(untimed ? {} : { timeout_s: CALL_TIMEOUT_S }) });
       if (!receipt.accepted) throw new Error(receipt.text);
       return harness.channel.result(receipt.id);
     },
