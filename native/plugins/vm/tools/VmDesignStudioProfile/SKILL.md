@@ -79,9 +79,11 @@ profil 3d należy do innego rodzaju sandboxa
 - Zmiana wymienia narzędzie główne na ekranie i arkusz podglądu; pliki w `/praca` zostają (według skilla maszyny). Zmianę odwraca wyłącznie ponowna zmiana profilu; `Undo` jej nie obejmuje.
 - Gotowość jest potwierdzana jednym odczytem stanu puli zaraz po zmianie; narzędzie nie czeka na koniec przełączania.
 - Limit czasu zmiany to 300 s (`DANACO_TOOLS_VM_RUN_TIMEOUT_S`).
+- Forma `local`: program sesji zamyka narzędzie główne poprzedniego profilu (niezapisana praca w jego oknie przepada, pliki w `/praca` zostają) i uruchamia narzędzie nowego profilu z `DANACO_VM_LOCAL_STUDIO_TOOL_<PROFIL>`; Blender i Kdenlive wczytują najnowszy plik projektu danego rodzaju.
 
 ## Pułapki i typowe błędy
 
+- `profil "…" nie należy do sandboxa …` (forma `local`) — profil innego rodzaju wymaga osobnego `VmDesignStudioStart`.
 - `EXIT 1 …` z komunikatem klienta — profil docelowy należy do innego rodzaju sandboxa albo sandbox nie działa; profil pozostaje bez zmian. Dla innego rodzaju uruchom drugi sandbox przez `VmDesignStudioStart`.
 - `…; sesja jeszcze się przełącza` — zmiana przyjęta, narzędzie główne dopiero się otwiera; gotowość sprawdź przez `VmDesignStudioStatus` z `profile` równym nowemu profilowi.
 - `…; gotowość niepotwierdzona (brak sesji w stanie puli)` — odczyt stanu nie znalazł sesji albo się nie udał; zmiana mogła się powieść, sprawdź `VmDesignStudioStatus`.

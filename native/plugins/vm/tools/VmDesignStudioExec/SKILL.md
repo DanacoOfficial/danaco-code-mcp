@@ -47,6 +47,8 @@ Narzędzie nie ma poleceń. Wymagane jest dokładnie jedno z pól `command` i `c
 | `progress_regex` | string | nie | Wyrażenie regularne z pierwszą grupą liczbową, do 200 znaków; trafienie w wierszu wyjścia standardowego (nie błędów) daje zdarzenie stanu `postęp N%`. Domyślnie brak. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+Forma `local`: polecenie działa jako `bash -lc` w `/praca` kontenera sandboxa; limit `timeout_s` pilnuje program `timeout` w kontenerze (po limicie jeszcze `DANACO_VM_LOCAL_STUDIO_EXEC_KILL_AFTER_S` s na zakończenie), a wynik ma wtedy wiersz `TIMEOUT` i kod 124. Zmienna `DANACO_STUDIO_PROFIL` podaje bieżący profil sandboxa. Błąd `sandbox sesji nie działa — zakończ sesję (Stop) i zacznij od nowa` oznacza, że kontener sesji zakończył pracę; pliki `/praca` zostają w katalogu stanu do `VmDesignStudioStop`.
+
 ## Przykłady
 
 Jedno polecenie (odpowiedź klienta z testów programu):

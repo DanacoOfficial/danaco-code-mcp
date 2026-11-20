@@ -76,9 +76,11 @@ brak sesji
 - Narzędzie wyłącznie czyta: nie otwiera tunelu, nie uruchamia sandboxa i niczego nie zapisuje. Tunel zestawia człowiek poleceniem z wyniku na własnym komputerze.
 - Wywołanie nie jest zaliczane do odczytów stanu: w sesji uruchomionej z `ttl_min` przesuwa termin samoczynnego zatrzymania.
 - Limit czasu odpowiedzi klienta to 120 s (`DANACO_TOOLS_VM_SHORT_TIMEOUT_S`).
+- Forma `local`: wynik to wiersz `adres: http://127.0.0.1:<port>/vnc.html?autoconnect=1&resize=scale&password=<hasło>` prowadzący wprost do noVNC sandboxa na hoście Code CLI, bez tunelu (wzorzec `DANACO_VM_LOCAL_STUDIO_PREVIEW_URL`).
 
 ## Pułapki i typowe błędy
 
+- `podgląd wymaga sieci kontenera` (forma `local`) — sandbox uruchomiony z `DANACO_VM_LOCAL_STUDIO_NETWORK=none` nie ma opublikowanych portów.
 - `EXIT 1 …` z komunikatem klienta — sandbox nie działa albo podgląd jest niedostępny; sprawdź `VmDesignStudioStatus`.
 - Adres `http://127.0.0.1:…` działa dopiero po zestawieniu tunelu na komputerze człowieka; agent nie otworzy go z serwera i nie powinien próbować pobierać go narzędziem sieciowym.
 - Podgląd znika razem z sandboxem: po `VmDesignStudioStop` adres przestaje działać.
