@@ -8,6 +8,7 @@
 | **Odpowiednik MCP** | `vm` (`vm/danaco_vm/pools.py`, `catalog.py`) |
 | **Interfejs wstrzykiwany** | `vm_backends` (`VmBackends` z `index.ts`: backendy form `local` i `cloud`); bez niego backendy wbudowane (`createBackends`) |
 | **Formy pracy** | `local` (kontener-maszyna na hoście Code CLI) i `cloud` (maszyny chmur Danaco), wybór polem `form` w każdym narzędziu poza `VmCatalog` |
+| **Dokumentacja** | `native/vm/guides/<środowisko>-<forma>.md` (osiem trybów, kopia w Code CLI razem z programem; zapis w pliku sesji przez `Vm<Pula>Info`), skille 43 narzędzi z sekcją „Formy pracy” w `native/plugins/vm/tools/<Narzędzie>/SKILL.md` |
 
 ## Narzędzia
 
@@ -65,7 +66,7 @@ Narzędzia nie mają poleceń wewnętrznych: nazwa `Vm<Pula><Operacja>` wskazuje
 |---|---|---|
 | parametr `job` | `vm_session` | zakaz członu `job` w nazwach parametrów |
 | parametr `wait_s` (`Start`, `Sheet`, `Render`) | usunięty | zakaz blokującego oczekiwania; wynik doręcza rdzeń |
-| — | parametr `form` (wszystkie narzędzia poza `VmCatalog`) | nowy: forma pracy `local` albo `cloud`; bez pola forma sesji z rejestru, potem `DANACO_TOOLS_VM_FORM_DEFAULT` |
+| — | parametr `form` (wszystkie narzędzia poza `VmCatalog`) | nowy: forma pracy `local` albo `cloud`; bez pola forma sesji z rejestru, potem `DANACO_TOOLS_VM_FORM_DEFAULT`; w `Vm<Pula>Info` wybiera dokumentację środowiska tej formy (bez pola: obu form) |
 
 ## Zgodność z MCP
 
@@ -74,7 +75,7 @@ Każdy parametr narzędzi MCP `vm` ma odpowiednik o tej samej nazwie, poza dwiem
 | Zachowanie MCP | Natywnie | Uzasadnienie |
 |---|---|---|
 | `VmCatalog` bez `pool`: wykaz statyczny | wykaz statyczny ze stanem obu form; `occupancy=true` dołącza wolne gniazda i kolejkę każdej dostępnej formy | zajętość wymaga zapytania backendu każdej formy, więc jest na żądanie |
-| `Info` i `VmCatalog` zwracają skill w wyniku | skill i pełny opis w pliku sesji, w wyniku skrót, ścieżka i stan form; `section` zwraca jedną sekcję | limit znaków wyniku |
+| `Info` i `VmCatalog` zwracają skill w wyniku | skill i pełny opis w pliku sesji, w wyniku skrót, ścieżka i stan form; `Info` zapisuje też dokumentację środowiska formy z pola `form` (bez pola: obu form); `section` zwraca jedną sekcję skilla albo rozdział tej dokumentacji | limit znaków wyniku |
 | `Stop` zatrzymuje od razu | dwa kroki: plan, potem `plan_id` | wymaganie dwóch kroków dla usunięć; maszyna i dane znikają |
 | `Input` (VNC): `click {button}` klika w miejscu ostatniego `move` | to samo, a `click {x, y}` dostaje własny ruch; `click` bez współrzędnych i bez `move` w serii jest błędem; akcja `click` żądania niesie współrzędne | położenie wskaźnika jest liczone od zera w każdym wywołaniu, więc takie kliknięcie trafiałoby w punkt 0,0 |
 | `Input` (VNC): brak `drag` i `scroll` | brak; `key_combo` jako klawisz łączony `ctrl-s` | ekran VNC maszyn przyjmuje wyłącznie `move`, `click`, `type`, `paste`, `key`, `pause` |
@@ -92,7 +93,9 @@ Każdy parametr narzędzi MCP `vm` ma odpowiednik o tej samej nazwie, poza dwiem
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/index.ts` | eksport `tools`, `BACKENDS_SERVICE`, `FORMS`, `createBackends`, typy kontraktu backendów |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/factory.ts` | schematy, opisy i wspólny przebieg wywołania narzędzi pul z wyborem formy |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/catalog.ts` | `VmCatalog`, wykaz maszyn, katalog wzorców formy lokalnej, skille, przydział profilu, stan form |
-| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/operations.ts` | info, status, start, stop |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/guides.ts` | odczyt dokumentacji trybów (`DANACO_TOOLS_VM_GUIDES_DIR`), zapis w `$DANACO_SESSION/native/vm/guides/`, nagłówki i rozdziały dla `section` |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/guides/` | dokumentacja ośmiu trybów: `linux-local.md`, `linux-cloud.md`, `windows-local.md`, `windows-cloud.md`, `android-local.md`, `android-cloud.md`, `design-studio-local.md`, `design-studio-cloud.md` |
+| `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/operations.ts` | info (opis puli, dokumentacja środowiska, stan form), status, start, stop |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/idle.ts` | samoczynne zatrzymanie po `ttl_min` na zegarze rdzenia, znacznik użycia maszyny |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/exec.ts` | polecenia w maszynie |
 | `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/transfer.ts`, `files.ts` | wysyłka i pobranie plików |

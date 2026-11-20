@@ -40,6 +40,22 @@ Narzędzie nie ma poleceń; krok wyznacza obecność `plan_id`.
 | `idle_stop` | boolean | nie | Zatrzymanie po bezczynności zlecane przez zegar sesji uruchomionej z `ttl_min`: zatrzymuje wyłącznie po upływie limitu, wcześniej podaje pozostały czas; wyklucza `plan_id` i `get_paths`. Agent nie używa go do zwykłego zatrzymania. Domyślnie `false`. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `android`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmAndroidInfo` w `$DANACO_SESSION/native/vm/guides/android.md`.
+
+### Forma lokalna (`local`)
+
+- Plan nie zawiera wykazu niepobranych plików (urządzenie nie ma jednego katalogu pracy).
+- Zatrzymanie: usunięcie kontenera emulatora i katalogu gniazda (warstwy sesji, przesłane i pobierane pliki); gniazdo wraca do puli. Wzorzec AVD zostaje.
+- Wpis rejestru sesji znika, gdy forma zatrzymania jest formą wpisu; zatrzymanie w drugiej formie nie usuwa stanu sesji tamtej formy. Limit operacji 120 s.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"koniec","wymus":false,"gniazdo":0}`; chmura usuwa maszynę i zwalnia gniazdo. Plan i pobranie `get_paths` przed zatrzymaniem idą tą samą chmurą.
+- Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`. Odmowa chmury (ramka `koniec` z `ok: false`) daje kod 1 (`DANACO_VM_CLOUD_FAILURE_CODE`) z treścią pola `blad`.
+- Adres chmury `android`: `DANACO_VM_CLOUD_ANDROID_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Podgląd; pula `android` nie udostępnia wykazu plików (odpowiedź klienta z testów programu):
@@ -73,6 +89,32 @@ Ten sam plan po raz drugi:
 
 ```text
 ERR plan_used: Plan plan-1 został już wykonany. Wykonaj podgląd ponownie.
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud" }
+```
+
+```text
+PLAN plan-1: zatrzymanie android/abcd1234 po 2 min 5 s — maszyna i wszystkie jej dane znikają
+wykaz plików maszyny niedostępny; pobierz wyniki przed wykonaniem
+wykonanie: plan_id=plan-1
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local" }
+```
+
+```text
+forma local niedostępna dla puli android (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmAndroidStop ponownie z form="cloud"
 ```
 
 ## Zasady działania

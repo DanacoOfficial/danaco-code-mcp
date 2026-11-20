@@ -9,7 +9,7 @@
           "local",
           "cloud"
         ],
-        "description": "Forma pracy: local (maszyna budowana z wzorca na hoście Code CLI z jego zasobów) albo cloud (gotowa maszyna w chmurze maszyn wirtualnych). Domyślnie forma trwającej sesji maszyny z rejestru sesji, a bez niej wartość DANACO_TOOLS_VM_FORM_DEFAULT (auto: local, gdy host obsłuży środowisko, inaczej cloud)."
+        "description": "Forma pracy: local (maszyna budowana z wzorca na hoście Code CLI z jego zasobów) albo cloud (gotowa maszyna w chmurze maszyn wirtualnych); wywołanie zapisuje dokumentację środowiska tej formy. Domyślnie dokumentacja obu form, a forma wywołania z rejestru sesji albo z wartości DANACO_TOOLS_VM_FORM_DEFAULT."
       },
       "include_skill": {
         "type": "boolean",
@@ -19,7 +19,7 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 120,
-        "description": "Fragment nagłówka sekcji skilla zwracanej w wyniku zamiast opisu puli. Domyślnie brak."
+        "description": "Fragment nagłówka sekcji skilla, a gdy skill jej nie ma, rozdziału dokumentacji środowiska, zwracanych w wyniku zamiast opisu puli. Domyślnie brak."
       },
       "max_chars": {
         "type": "integer",

@@ -46,6 +46,22 @@ Narzędzie nie ma poleceń. Wymagane jest dokładnie jedno z pól `command` i `c
 | `progress_regex` | string | nie | Wyrażenie regularne z pierwszą grupą liczbową, do 200 znaków; trafienie w wierszu wyjścia standardowego (nie błędów) daje zdarzenie stanu `postęp N%`. Domyślnie brak. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `android`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmAndroidInfo` w `$DANACO_SESSION/native/vm/guides/android.md`.
+
+### Forma lokalna (`local`)
+
+- Polecenie: `setsid sh -c` w kontenerze emulatora i powłoka urządzenia przez adb (`PATH` uzupełniony o `/data/local/tmp/bin`), `timeout -s KILL` (limit polecenia plus 5 s); po limicie grupa procesów dostaje `SIGKILL`, wynik `TIMEOUT 124`. Polecenie ma od 1 do 16000 znaków.
+- Wyjście jest zbierane z procesu SSH albo środowiska kontenerów; limit operacji to `timeout_s` plus 60 s (`DANACO_TOOLS_VM_CLIENT_MARGIN_S`).
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 4 wątki procesora, 4096 MB pamięci i 24 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"polecenie","polecenie":…,"czas_s":<timeout_s>}`; wyjście przychodzi ramkami `wyjscie`, kod z `wynik.kod`, a `wynik.przerwanie` = `przekroczony czas` daje `TIMEOUT 124`.
+- Wynik zachowuje ostatnie 2000000 znaków wyjścia (`DANACO_TOOLS_VM_CAPTURE_CHARS`). Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`.
+- Adres chmury `android`: `DANACO_VM_CLOUD_ANDROID_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Jedno polecenie (odpowiedź klienta z testów programu):
@@ -91,6 +107,31 @@ Polecenie czekające:
 
 ```text
 ERR waiting_command: Polecenie czekające (sleep) jest odrzucane. Wynik każdego zadania w tle jest doręczany samoczynnie; nie odpytuj i nie wstrzymuj pracy.
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "command": "getprop ro.build.version.release" }
+```
+
+```text
+OK 0 1.2 s
+15
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "command": "getprop ro.build.version.release" }
+```
+
+```text
+forma local niedostępna dla puli android (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmAndroidExec ponownie z form="cloud"
 ```
 
 ## Zasady działania

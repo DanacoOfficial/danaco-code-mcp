@@ -38,6 +38,7 @@ const COMMON = {
   FORM_DEFAULT: "auto",
   SESSIONS_FILE: "sessions.json",
   SKILL_GUARD: true,
+  GUIDES_DIR: "",
 } as const;
 
 type NumberName = keyof typeof NUMBERS;
@@ -48,6 +49,8 @@ interface VmSettings {
   formDefault: string;
   sessionsFile: string;
   skillGuard: boolean;
+  /** Katalog dokumentacji środowisk; pusty oznacza katalog `guides` programu. */
+  guidesDir: string;
   catalog: CatalogSettings;
 }
 
@@ -59,6 +62,7 @@ function readVmSettings(env: EnvSource): VmSettings {
     formDefault: common.FORM_DEFAULT.toLowerCase(),
     sessionsFile: common.SESSIONS_FILE,
     skillGuard: common.SKILL_GUARD,
+    guidesDir: common.GUIDES_DIR,
     catalog: readCatalogSettings(env),
   };
 }

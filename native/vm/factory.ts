@@ -40,6 +40,12 @@ interface OperationSpec {
 }
 
 const GLOBS: JsonSchemaProperty = { type: "string", minLength: 1, maxLength: 300 };
+
+const INFO_FORM_FIELD: JsonSchemaProperty = {
+  ...FORM_FIELD,
+  description:
+    "Forma pracy: local (maszyna budowana z wzorca na hoście Code CLI z jego zasobów) albo cloud (gotowa maszyna w chmurze maszyn wirtualnych); wywołanie zapisuje dokumentację środowiska tej formy. Domyślnie dokumentacja obu form, a forma wywołania z rejestru sesji albo z wartości DANACO_TOOLS_VM_FORM_DEFAULT.",
+};
 const REGION: JsonSchemaProperty = {
   type: "object",
   properties: {
@@ -143,10 +149,11 @@ function inputDescription(pool: Pool): string {
 const SPECS: Record<Operation, OperationSpec> = {
   info: {
     sideEffects: "read",
-    describe: (pool) => "Zwraca skrócony opis puli " + pool + " (" + SYSTEMS[pool] + "): zasoby, limity, role i katalog pracy; pełny opis i skill maszyny zapisuje w pliku sesji. Odczyt jest wymagany przed " + toolName(pool, "start") + " i " + toolName(pool, "exec") + ". NIE należy używać do operacji na maszynie.",
+    describe: (pool) =>
+      "Zwraca skrócony opis puli " + pool + " (" + SYSTEMS[pool] + "): zasoby, limity, role i katalog pracy, oraz stan obu form pracy; pełny opis i skill maszyny oraz dokumentację środowiska dla formy z pola form (bez pola: obu form) zapisuje w plikach sesji. Odczyt jest wymagany przed " + toolName(pool, "start") + " i " + toolName(pool, "exec") + ". NIE należy używać do operacji na maszynie.",
     properties: () => ({
       include_skill: { type: "boolean", description: "Zapisuje skill maszyny w pliku sesji i oznacza go jako odczytany. Domyślnie true." },
-      section: { type: "string", minLength: 1, maxLength: 120, description: "Fragment nagłówka sekcji skilla zwracanej w wyniku zamiast opisu puli. Domyślnie brak." },
+      section: { type: "string", minLength: 1, maxLength: 120, description: "Fragment nagłówka sekcji skilla, a gdy skill jej nie ma, rozdziału dokumentacji środowiska, zwracanych w wyniku zamiast opisu puli. Domyślnie brak." },
     }),
     run: toolInfo,
   },
@@ -358,7 +365,7 @@ async function runOperation(pool: Pool, operation: Operation, input: Record<stri
 
 function buildTool(pool: Pool, operation: Operation): ToolDefinition {
   const spec = SPECS[operation];
-  const properties = operation === "info" ? { form: FORM_FIELD, ...spec.properties(pool) } : { ...sessionProperties(pool), ...spec.properties(pool) };
+  const properties = operation === "info" ? { form: INFO_FORM_FIELD, ...spec.properties(pool) } : { ...sessionProperties(pool), ...spec.properties(pool) };
   const required = [...(spec.required ?? []), ...(pool === "design-studio" && operation === "start" ? ["profile", "project"] : [])];
   return defineTool({
     name: toolName(pool, operation),

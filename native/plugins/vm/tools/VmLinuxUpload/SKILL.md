@@ -41,6 +41,22 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 
 Wykaz wysłanych plików (`ścieżka<TAB>rozmiar` w bajtach) leży w `$DANACO_SESSION/native/vm/uploads/work-N.txt`.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `linux`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmLinuxInfo` w `$DANACO_SESSION/native/vm/guides/linux.md`.
+
+### Forma lokalna (`local`)
+
+- Przesył: archiwum tar.gz w Base64 przez SSH, rozpakowane w `/home/danaco/praca`; `replace=true` czyści katalog pracy przed wysyłką.
+- Limity: 2048 MB (`DANACO_VM_LOCAL_UPLOAD_MAX_MB`) i 20000 plików (`DANACO_VM_LOCAL_ARCHIVE_MAX_FILES`, `DANACO_TOOLS_VM_UPLOAD_MAX_FILES`); dowiązania nie są przesyłane. Limit operacji 1800 s.
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 2048 MB pamięci, 20 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"przeslij","zastap":<replace>,"rozmiar":N}`, po nim N bajtów archiwum tar.gz wybranych plików; chmura rozpakowuje je w `/home/danaco/praca`.
+- Limity: 2048 MB (`DANACO_VM_CLOUD_UPLOAD_MAX_MB`) i 200000 plików (`DANACO_VM_CLOUD_ARCHIVE_MAX_FILES`); dowiązania i pliki specjalne są pomijane i wymieniane w strumieniu błędów. Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`.
+- Adres chmury `linux`: `DANACO_VM_CLOUD_LINUX_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_LINUX_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Pierwsze wysłanie katalogu; plik `.env` jest chroniony:
@@ -81,6 +97,30 @@ Kopia lustrzana samego katalogu `src`; katalog pracy maszyny zawiera potem wył�
 
 ```text
 wysłano 1 plików (16 B) w 2.3 s; chronione pominięte 1; wykaz: $DANACO_SESSION/native/vm/uploads/work-37.txt
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "source_dir": "/projekty/app" }
+```
+
+```text
+wysłano 3 plików (37 B) w 2.3 s; chronione pominięte 1; wykaz: $DANACO_SESSION/native/vm/uploads/work-19.txt
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "source_dir": "/projekty/app" }
+```
+
+```text
+forma local niedostępna dla puli linux (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmLinuxUpload ponownie z form="cloud"
 ```
 
 ## Zasady działania

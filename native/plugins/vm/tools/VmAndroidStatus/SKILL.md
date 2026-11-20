@@ -38,6 +38,22 @@ Narzędzie nie ma poleceń.
 
 Znacznik `etag` liczy się z liczby gniazd, liczby sesji, długości kolejki, własnej pozycji w kolejce oraz gotowości i gniazda własnej sesji; upływ czasu go nie zmienia.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `android`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmAndroidInfo` w `$DANACO_SESSION/native/vm/guides/android.md`.
+
+### Forma lokalna (`local`)
+
+- Gniazda `<katalog stanu>/android/slots` (`DANACO_VM_LOCAL_ANDROID_SLOTS`, domyślnie 2, ograniczone do emulatorów mieszczących się w procesorach i pamięci hosta), sesje z plików `session.json`, kolejka z plików `<katalog stanu>/android/queue`; sesja bez działającego kontenera ma stan `startuje`.
+- Limit operacji 60 s (`DANACO_TOOLS_VM_STATUS_TIMEOUT_S`); błąd środowiska kontenerów daje kod 1 (`DANACO_VM_LOCAL_ERROR_CODE`).
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 4 wątki procesora, 4096 MB pamięci i 24 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"stan","strefa":"android","zadanie":"<vm_session>"}`; gniazda, sesje (wszystkich kont puli) i kolejkę prowadzi chmura, `wolne miejsce` podaje usługa maszyn.
+- Nieudane nawiązanie połączenia jest ponawiane najwyżej 2 razy co 1000 ms (`DANACO_VM_CLOUD_CONNECT_RETRIES`, `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS`).
+- Adres chmury `android`: `DANACO_VM_CLOUD_ANDROID_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_ANDROID_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Stan puli z działającą sesją własną (odpowiedź klienta z testów programu):
@@ -72,6 +88,32 @@ Ponowne zapytanie ze znacznikiem poprzedniego wyniku:
 
 ```text
 bez zmian [etag 146d00f2]
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud" }
+```
+
+```text
+gniazda: wolne 1/2, wolne miejsce 120.5 GB [etag 146d00f2]
+kolejka: 1
+sesja abcd1234: gotowa, gniazdo 1, trwa 2 min 5 s
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local" }
+```
+
+```text
+forma local niedostępna dla puli android (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmAndroidStatus ponownie z form="cloud"
 ```
 
 ## Zasady działania

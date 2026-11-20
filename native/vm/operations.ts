@@ -12,6 +12,8 @@ import type { Call, CallBase } from "./call.ts";
 import { describePools, syncCatalog } from "./catalog.ts";
 import { powershellQuote, runCommand, unixQuote } from "./exec.ts";
 import { formsReport, recordSession, releaseSession } from "./forms.ts";
+import { guideData, guideHeadings, guideLine, guideSection, writeGuide } from "./guides.ts";
+import type { GuideRecord } from "./guides.ts";
 import { idleLeftMs, idleStop } from "./idle.ts";
 import { ANDROID_PROFILES, POOL_SKILLS, STUDIO_PROFILES, toolName } from "./names.ts";
 import { operationOutcome, failure, isRecord, parseJson, shortHash, sizeText } from "./output.ts";
@@ -29,14 +31,37 @@ const HASH_TIMEOUT_S = 120;
 /** Wiersz wyniku polecenia skrótów: 64 znaki szesnastkowe, odstęp, ścieżka. */
 const HASH_LINE = /^\\?([0-9a-f]{64})[ \t]+\*?(.+)$/i;
 
-/** Opis puli z katalogu wzorców i stan obu form; z `section` wyłącznie sekcja skilla. */
+/** Błędy odczytu skilla, po których `section` szuka rozdziału w dokumentacji środowiska. */
+const GUIDE_FALLBACK: readonly string[] = ["not_found", "catalog_unavailable"];
+
+/** Sekcja skilla albo rozdział dokumentacji środowiska; brak obu podaje nagłówki dokumentacji. */
+function infoSection(call: Call, guide: GuideRecord, section: string): ToolResult {
+  try {
+    return describePools(call.context, call.settings, [call.pool], { includeSkill: flagOf(call.input, "include_skill", true), section });
+  } catch (error) {
+    if (!(error instanceof ToolError) || !GUIDE_FALLBACK.includes(error.code)) throw error;
+    const body = guideSection(guide.text, section);
+    if (body !== undefined) return { text: body, data: { pools: [call.pool], guide: guideData(guide) } };
+    throw new ToolError(error.code, error.message, (error.hint + " Rozdziały dokumentacji środowiska: " + guideHeadings(guide.text).join("; ") + ".").trim());
+  }
+}
+
+/** Opis puli z katalogu wzorców, dokumentacja środowiska dla formy z pola `form` (bez pola obu form) i stan obu form. */
 async function toolInfo(call: Call): Promise<ToolResult> {
   await syncCatalog(call.context, call.settings);
   const section = textOf(call.input, "section");
-  const described = describePools(call.context, call.settings, [call.pool], { includeSkill: flagOf(call.input, "include_skill", true), section });
-  if (section !== "") return described;
+  const guide = writeGuide(call);
+  if (section !== "") return infoSection(call, guide, section);
+  let described: ToolResult;
+  try {
+    described = describePools(call.context, call.settings, [call.pool], { includeSkill: flagOf(call.input, "include_skill", true), section });
+  } catch (error) {
+    if (error instanceof ToolError && error.code === "catalog_unavailable") throw new ToolError(error.code, error.message, (error.hint + " " + guideLine(guide)).trim());
+    throw error;
+  }
   const forms = await formsReport(call);
-  return { text: described.text + "\n" + forms.text, data: { ...(isRecord(described.data) ? described.data : {}), ...forms.data } };
+  const data = { ...(isRecord(described.data) ? described.data : {}), guide: guideData(guide), ...forms.data };
+  return { text: described.text + "\n" + guideLine(guide) + "\n" + forms.text, data };
 }
 
 /** Odmawia operacji wymagającej znajomości maszyny, gdy skill puli nie został odczytany w tej sesji. */

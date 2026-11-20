@@ -21,6 +21,8 @@ Pola wejścia i ścieżki hosta (strażnica ścieżek chronionych, także `diff_
 
 Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie zastępuje wpis rejestru; zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy. W puli `design-studio` wywołanie bez `profile` trafia do formy sandboxów sesji; gdy sandboxy tej sesji działają w obu formach, narzędzie zwraca błąd `invalid_argument` z prośbą o pole `form` albo `profile` (`VmDesignStudioInfo` podaje wtedy formę domyślną).
 
+Dokumentacja ośmiu trybów (środowisko × forma) leży w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/guides/<środowisko>-<forma>.md` (rozdział „Dokumentacja środowisk”) i trafia do Code CLI razem z kodem programu. `Vm<Pula>Info` zapisuje ją w pliku sesji: dla formy z pola `form`, a bez pola dla obu form.
+
 Obie formy są wbudowane dla czterech środowisk. Forma lokalna (rozdział „Forma lokalna”) ma rdzeń: wykrycie środowiska kontenerów i zasobów hosta, katalog stanu, gniazda, etykiety, porty, SSH i pomocników wspólnych stosów (nazwy, etykiety, konto procesów kontenera, dostęp do KVM, limity przesyłu, kontenery pomocnicze, kroki budowy obrazu). Na tym rdzeniu działają stosy `linux`, `windows`, `android` i `design-studio` oraz klient VNC (sekcja „Klient VNC formy lokalnej”), z którego korzystają ekrany stosów `windows` i `design-studio`. Forma chmury (sekcja „Forma chmury”) łączy się z czterema chmurami maszyn Danaco protokołem `vm_broker`.
 
 ## Narzędzia
@@ -30,7 +32,7 @@ Obie formy są wbudowane dla czterech środowisk. Forma lokalna (rozdział „Fo
 | Operacja | Pule | Parametry (poza `max_chars`, `form` i `vm_session`; `VmCatalog` nie ma `form` ani `vm_session`, `Info` nie ma `vm_session`) | Wynik |
 |---|---|---|---|
 | `VmCatalog` | — | `pool`, `pools`, `include_skill` (true), `section`, `occupancy` (false) | wiersz na pulę: system, liczba gniazd, znacznik odczytu skilla; wiersz `formy <środowisko>` ze stanem obu form; z `occupancy=true` wolne gniazda i kolejka w każdej dostępnej formie; z `pool` skrót opisu i ścieżka pliku z pełnym opisem i skillem |
-| `Info` | wszystkie | `include_skill` (true), `section` | skrót opisu puli; skill w pliku sesji; odczyt zapisany w stanie sesji; wiersze `formy pracy` i `forma wywołania` (bez `section`) |
+| `Info` | wszystkie | `include_skill` (true), `section`; `form` wybiera dokumentację środowiska | skrót opisu puli; skill w pliku sesji; odczyt zapisany w stanie sesji; wiersz `dokumentacja środowiska <pula> (<formy>): <plik> (N zn.)` z dokumentacją formy z pola `form` albo obu form; wiersze `formy pracy` i `forma wywołania` (bez `section`); `section` zwraca sekcję skilla, a gdy skill jej nie ma albo katalog wzorców jest nieczytelny, rozdział dokumentacji środowiska |
 | `Status` | wszystkie | `unchanged_since` | 3 wiersze: gniazda z etagiem, kolejka, sesja własna (stan, gniazdo, czas, bezczynność od minuty, czas do samoczynnego zatrzymania); przy braku własnej nazwy innych sesji konta |
 | `Start` | wszystkie | `upload_dir`, `ttl_min`, `get_on_stop`, `target_dir`; Android: `profile` (phone, tablet); DesignStudio: `profile`, `project` | `gotowa: pula/sesja po czasie`, wiersz z gniazdem i katalogiem pracy z odpowiedzi klienta (sesja już działająca jest oznaczona, zachowuje znaczniki przesyłów, a bez nowego `ttl_min` także dotychczasowy limit bezczynności z `get_on_stop` i `target_dir`), ostrzeżenia klienta |
 | `Stop` | wszystkie | `plan_id`, `get_paths`, `target_dir`, `replace`, `idle_stop` | bez `plan_id` plan z niepobranymi plikami; z `plan_id` potwierdzenie z czasem pracy |
@@ -60,7 +62,7 @@ Akcje `Input`: Windows i DesignStudio — `move {x, y}`, `click {x, y, button}` 
 - **Pobranie bez cichego nadpisania.** `Get` pobiera do katalogu sesji i porównuje z `target_dir`. Istniejący plik o innej treści wstrzymuje cały zapis alarmem `!!! ALARM` z wykazem; `replace=true` nadpisuje transakcją `native/safety` z migawką (`op-N`), którą cofa `Undo`. Pliki chronione nie są zapisywane ani wysyłane.
 - **Wysyłka przyrostowa.** `Upload` pamięta skróty plików wysłanych w sesji maszyny i wysyła tylko zmienione; `replace=true` wysyła wszystkie wybrane pliki jako kopię lustrzaną.
 - **Samoczynne zatrzymanie.** `Start` z `ttl_min` ustawia zadanie odroczone rdzenia (`context.deferred`, nazwa `vm-ttl-<pula>-<skrót sesji>`), które w chwili upływu limitu bezczynności wywołuje `Vm<Pula>Stop` z `idle_stop=true` — bez udziału kolejnego wywołania narzędzia. Każda operacja na maszynie poza `Info` i `Status` przesuwa termin; operacja trwająca dłużej niż limit odracza zatrzymanie o pełny limit. Zatrzymanie poprzedza pobranie `get_on_stop` do `target_dir` (nieudane zostawia maszynę i daje wynik błędu), wynik przychodzi zdarzeniem `result` (`data.reason = "idle"`), a dziennik audytu dostaje zdarzenie `vm_idle_stop`. `idle_stop=true` przed upływem limitu niczego nie zatrzymuje i podaje pozostały czas. Tor zapasowy: gdy zadania odroczonego nie da się ustawić (limit `DANACO_TOOLS_CORE_DEFERRED_MAX`), wynik operacji kończy wiersz uwagi, a sesję po limicie zatrzymuje najbliższe wywołanie narzędzia maszyn.
-- **Pliki.** Stan (`state.json`), rejestr sesji form (`sessions.json`), opisy pul (`pools/`), zrzuty (`screens/`), wykazy wysyłek (`uploads/`), drzewa interfejsu (`ui/`) leżą w `$DANACO_SESSION/native/vm/`.
+- **Pliki.** Stan (`state.json`), rejestr sesji form (`sessions.json`), opisy pul (`pools/`), dokumentacja środowisk zapisana przez `Info` (`guides/`), rozliczenie formy chmury (`cloud-billing.jsonl`), zrzuty (`screens/`), wykazy wysyłek (`uploads/`), drzewa interfejsu (`ui/`) leżą w `$DANACO_SESSION/native/vm/`.
 
 ## Ustawienia Operatora wspólne dla obu form (`DANACO_TOOLS_VM_<NAZWA>`)
 
@@ -73,15 +75,29 @@ Akcje `Input`: Windows i DesignStudio — `move {x, y}`, `click {x, y, button}` 
 | `UNAVAILABLE_CODE` | 69 | kod wyjścia wyniku formy niedostępnej i operacji odrzuconej przez backend bez zdolności |
 | `TIMEOUT_CODE` | 124 | kod wyjścia operacji przerwanej po limicie czasu przez backend |
 | `SKILL_GUARD` | włączona | wymóg odczytu skilla przed `Start` i `Exec` |
-| `MAX_SESSIONS` | 4 | najwyższa liczba sesji maszyn jednej sesji Code CLI |
+| `GUIDES_DIR` | puste | katalog dokumentacji środowisk czytanej przez `Vm<Pula>Info`; pusty oznacza katalog `guides` programu `vm` |
+| `MAX_SESSIONS` | 4 | najwyższa liczba sesji maszyn jednej sesji Code CLI w obu formach łącznie |
 | `MAX_TTL_MIN` | 240 | górna granica `ttl_min` |
 | `INPUT_PAUSE_MAX_S` | 1 | najdłuższa akcja `pause` |
-| `START_QUEUE_S`, `START_TIMEOUT_S` | 21600, 300 | czas w kolejce i margines startu |
-| `EXEC_TIMEOUT_DEFAULT_S`, `EXEC_TIMEOUT_MAX_S`, `CLIENT_MARGIN_S` | 1800, 7200, 60 | limity poleceń i margines limitu operacji ponad limit polecenia |
-| `STATUS_TIMEOUT_S`, `STOP_TIMEOUT_S`, `TRANSFER_TIMEOUT_S`, `INSTALL_TIMEOUT_S`, `RUN_TIMEOUT_S`, `SHORT_TIMEOUT_S`, `TOUCH_TIMEOUT_S`, `RENDER_TIMEOUT_S`, `SHEET_TIMEOUT_S` | 60, 120, 1800, 900, 300, 120, 60, 600, 210 | limity czasu operacji w sekundach (`timeoutS` żądania) |
+| `START_QUEUE_S` | 21600 | najdłuższy czas oczekiwania startu w kolejce puli (pole `czekaj_s` nagłówka startu) w sekundach |
+| `START_TIMEOUT_S` | 300 | zapas limitu operacji startu ponad czas kolejki w sekundach |
+| `EXEC_TIMEOUT_DEFAULT_S` | 1800 | limit jednego polecenia `Exec` bez pola `timeout_s` w sekundach |
+| `EXEC_TIMEOUT_MAX_S` | 7200 | górna granica limitu jednego polecenia `Exec` w sekundach |
+| `CLIENT_MARGIN_S` | 60 | zapas limitu operacji `Exec` ponad limit polecenia w sekundach |
+| `STATUS_TIMEOUT_S` | 60 | limit operacji `Status`, zajętości `VmCatalog` i odczytu stanu po zmianie profilu studia w sekundach |
+| `STOP_TIMEOUT_S` | 120 | limit operacji zatrzymania maszyny w sekundach |
+| `TRANSFER_TIMEOUT_S` | 1800 | limit operacji `Upload` i `Get` w sekundach |
+| `INSTALL_TIMEOUT_S` | 900 | limit operacji `VmAndroidInstall` w sekundach |
+| `RUN_TIMEOUT_S` | 300 | limit operacji `VmAndroidRun`, `VmAndroidLogcat`, serii `Input` ekranu VNC i `VmDesignStudioProfile` w sekundach |
+| `SHORT_TIMEOUT_S` | 120 | limit operacji `Screenshot`, `VmAndroidUi` i `VmDesignStudioPreview` w sekundach |
+| `TOUCH_TIMEOUT_S` | 60 | limit jednego gestu `VmAndroidInput` w sekundach |
+| `RENDER_TIMEOUT_S` | 600 | limit operacji `VmDesignStudioRender` w sekundach |
+| `SHEET_TIMEOUT_S` | 210 | limit operacji `VmDesignStudioSheet` w sekundach |
 | `IMAGE_LIMIT_BYTES` | 3000000 | największy obraz dołączany przy `attach=true` |
-| `UPLOAD_MAX_FILES`, `LISTING_MAX_FILES` | 20000, 5000 | limity liczby plików wysyłki i wykazu planu zatrzymania |
-| `SESSION_CHARS`, `CAPTURE_CHARS` | 8, 2000000 | długość domyślnej sesji maszyny, bufor wyjścia operacji |
+| `UPLOAD_MAX_FILES` | 20000 | najwyższa liczba plików jednej wysyłki `Upload` i jednego pobrania `Get` |
+| `LISTING_MAX_FILES` | 5000 | najwyższa liczba plików wykazu planu zatrzymania |
+| `SESSION_CHARS` | 8 | liczba pierwszych znaków identyfikatora sesji Code CLI w domyślnej wartości `vm_session` |
+| `CAPTURE_CHARS` | 2000000 | długość zachowanego końca wyjścia operacji w znakach |
 
 ## Ustawienia formy lokalnej (`DANACO_VM_LOCAL_*`)
 
@@ -204,24 +220,26 @@ Odpowiednik maszyny Windows Danaco (`dockurr/windows`, QEMU/KVM): Windows 11 z k
 | `DANACO_VM_LOCAL_LINUX_RUN_ARGS` | --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 | dodatkowe argumenty kontenera maszyny i budowy wzorca |
 | `DANACO_VM_LOCAL_LINUX_QEMU_PROGRAM` | qemu-system-x86_64 | program QEMU w obrazie |
 | `DANACO_VM_LOCAL_LINUX_QEMU_ARGS` | -machine q35,accel=kvm -cpu host -smp {cpus} -m {memory_mb}M -device virtio-balloon-pci,free-page-reporting=on -drive file={disk},if=virtio,discard=unmap,detect-zeroes=unmap -nic user,model=virtio-net-pci{network} -object rng-random,id=los,filename=/dev/urandom -device virtio-rng-pci,rng=los -display none -monitor none -serial file:{console} | argumenty QEMU; pola: przydział, dysk, przekierowanie SSH, plik konsoli |
-| `DANACO_VM_LOCAL_LINUX_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie |
+| `DANACO_VM_LOCAL_LINUX_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie stosu linux |
 | `DANACO_VM_LOCAL_LINUX_TEMPLATE_MOUNT` | /wzorzec | punkt podpięcia wzorca w kontenerze |
 | `DANACO_VM_LOCAL_LINUX_SESSION_MOUNT` | /sesja | punkt podpięcia katalogu sesji w kontenerze |
-| `DANACO_VM_LOCAL_LINUX_DISK_FILE` | dysk.qcow2 | plik dysku wzorca i warstwy sesji |
+| `DANACO_VM_LOCAL_LINUX_DISK_FILE` | dysk.qcow2 | plik dysku wzorca i warstwy sesji maszyny linux |
 | `DANACO_VM_LOCAL_LINUX_CONSOLE_FILE` | konsola.log | plik konsoli szeregowej maszyny w katalogu sesji |
 | `DANACO_VM_LOCAL_LINUX_FORWARD_PORT` | 2222 | port kontenera przekierowany do SSH maszyny |
 | `DANACO_VM_LOCAL_LINUX_GUEST_SSH_PORT` | 22 | port SSH w maszynie |
 | `DANACO_VM_LOCAL_LINUX_USER` | danaco | konto w maszynie |
-| `DANACO_VM_LOCAL_LINUX_WORK_DIR` | /home/danaco/praca | katalog pracy maszyny |
+| `DANACO_VM_LOCAL_LINUX_WORK_DIR` | /home/danaco/praca | katalog pracy maszyny linux |
 | `DANACO_VM_LOCAL_LINUX_PROGRAMS_DIR` | /home/danaco/programy | katalog programów maszyny |
 | `DANACO_VM_LOCAL_LINUX_PID_FILE` | /tmp/.danaco-exec-{id}.pid | plik numeru grupy procesów polecenia w maszynie |
 | `DANACO_VM_LOCAL_LINUX_KILL_MARGIN_S` | 5 | zapas `timeout -s KILL` w maszynie ponad limit polecenia |
-| `DANACO_VM_LOCAL_LINUX_START_S` | 180 | najdłuższy czas do odpowiedzi SSH po starcie |
-| `DANACO_VM_LOCAL_LINUX_MIN_CPUS`, `DANACO_VM_LOCAL_LINUX_MAX_CPUS` | 2, 16 | wymagane wątki hosta i sufit vCPU maszyny |
-| `DANACO_VM_LOCAL_LINUX_MIN_MEMORY_MB`, `DANACO_VM_LOCAL_LINUX_MAX_MEMORY_MB` | 2048, 16384 | wymagana pamięć hosta i sufit pamięci maszyny |
-| `DANACO_VM_LOCAL_LINUX_MIN_DISK_GB` | 20 | wymagane wolne miejsce katalogu stanu |
+| `DANACO_VM_LOCAL_LINUX_START_S` | 180 | najdłuższy czas do odpowiedzi SSH maszyny linux po starcie w sekundach |
+| `DANACO_VM_LOCAL_LINUX_MIN_CPUS` | 2 | wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU |
+| `DANACO_VM_LOCAL_LINUX_MAX_CPUS` | 16 | najwyższy przydział vCPU maszyny linux |
+| `DANACO_VM_LOCAL_LINUX_MIN_MEMORY_MB` | 2048 | wymagana pamięć hosta i najmniejszy przydział pamięci maszyny w MB |
+| `DANACO_VM_LOCAL_LINUX_MAX_MEMORY_MB` | 16384 | najwyższy przydział pamięci maszyny linux w MB |
+| `DANACO_VM_LOCAL_LINUX_MIN_DISK_GB` | 20 | wymagane wolne miejsce katalogu stanu w GB |
 | `DANACO_VM_LOCAL_LINUX_DISK_GB` | 40 | rozmiar dysku wzorca (cienki) |
-| `DANACO_VM_LOCAL_LINUX_COMMAND_MAX_CHARS` | 64000 | najdłuższe polecenie `Exec` |
+| `DANACO_VM_LOCAL_LINUX_COMMAND_MAX_CHARS` | 64000 | najdłuższe polecenie `VmLinuxExec` w znakach |
 | `DANACO_VM_LOCAL_LINUX_SOURCE_URL` | https://cloud.debian.org/images/cloud/trixie/latest/ | adres obrazów chmurowych Debiana 13 |
 | `DANACO_VM_LOCAL_LINUX_SOURCE_IMAGE` | debian-13-genericcloud-amd64.qcow2 | plik obrazu chmurowego |
 | `DANACO_VM_LOCAL_LINUX_SOURCE_CHECKSUMS` | SHA512SUMS | plik sum SHA-512 obrazów |
@@ -246,27 +264,32 @@ Odpowiednik maszyny Windows Danaco (`dockurr/windows`, QEMU/KVM): Windows 11 z k
 | `DANACO_VM_LOCAL_WINDOWS_RESOURCE_ENV` | RAM_SIZE={memory_gb}G CPU_CORES={cpus} BALLOONING_MIN_MEM={balloon_gb}G | zmienne dockur z przydziału zasobów |
 | `DANACO_VM_LOCAL_WINDOWS_RUN_ARGS` | --device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 120 | dodatkowe argumenty kontenera |
 | `DANACO_VM_LOCAL_WINDOWS_USER` | danaco | konto Windows (pole `USERNAME` pliku konta i konto SSH) |
-| `DANACO_VM_LOCAL_WINDOWS_WORK_DIR` | C:\praca | katalog pracy maszyny |
+| `DANACO_VM_LOCAL_WINDOWS_WORK_DIR` | C:\praca | katalog pracy maszyny windows |
 | `DANACO_VM_LOCAL_WINDOWS_SHARE` | \\host.lan\Data | udział katalogu wymiany widziany w Windows |
 | `DANACO_VM_LOCAL_WINDOWS_STORAGE_MOUNT` | /storage | punkt podpięcia dysku sesji w kontenerze dockur |
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_MOUNT` | /wzorzec | punkt podpięcia wzorca |
 | `DANACO_VM_LOCAL_WINDOWS_OEM_MOUNT` | /oem | punkt podpięcia skryptu pierwszego logowania |
 | `DANACO_VM_LOCAL_WINDOWS_SHARED_MOUNT` | /shared | punkt podpięcia katalogu wymiany |
-| `DANACO_VM_LOCAL_WINDOWS_DISK_FILE` | data.qcow2 | plik dysku wzorca i warstwy sesji |
+| `DANACO_VM_LOCAL_WINDOWS_DISK_FILE` | data.qcow2 | plik dysku wzorca i warstwy sesji maszyny windows |
 | `DANACO_VM_LOCAL_WINDOWS_STATE_FILES` | windows.base windows.boot windows.mac windows.rom windows.vars windows.ver | pliki stanu dockur kopiowane z wzorca do sesji |
-| `DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie |
-| `DANACO_VM_LOCAL_WINDOWS_SSH_PORT`, `DANACO_VM_LOCAL_WINDOWS_VNC_PORT`, `DANACO_VM_LOCAL_WINDOWS_WEB_PORT`, `DANACO_VM_LOCAL_WINDOWS_RDP_PORT` | 22, 5900, 8006, 3389 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP |
-| `DANACO_VM_LOCAL_WINDOWS_MIN_CPUS`, `DANACO_VM_LOCAL_WINDOWS_MAX_CPUS` | 2, 16 | wymagane wątki hosta i sufit vCPU maszyny |
-| `DANACO_VM_LOCAL_WINDOWS_MIN_MEMORY_MB`, `DANACO_VM_LOCAL_WINDOWS_MAX_MEMORY_MB` | 4096, 32768 | wymagana pamięć hosta i sufit pamięci maszyny |
+| `DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie dockur |
+| `DANACO_VM_LOCAL_WINDOWS_SSH_PORT` | 22 | port SSH kontenera |
+| `DANACO_VM_LOCAL_WINDOWS_VNC_PORT` | 5900 | port ekranu VNC kontenera |
+| `DANACO_VM_LOCAL_WINDOWS_WEB_PORT` | 8006 | port podglądu ekranu w przeglądarce |
+| `DANACO_VM_LOCAL_WINDOWS_RDP_PORT` | 3389 | port RDP kontenera (TCP i UDP) |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_CPUS` | 2 | wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU |
+| `DANACO_VM_LOCAL_WINDOWS_MAX_CPUS` | 16 | najwyższy przydział vCPU maszyny windows |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_MEMORY_MB` | 4096 | wymagana pamięć hosta i najmniejszy przydział pamięci maszyny w MB |
+| `DANACO_VM_LOCAL_WINDOWS_MAX_MEMORY_MB` | 32768 | najwyższy przydział pamięci maszyny windows w MB |
 | `DANACO_VM_LOCAL_WINDOWS_BALLOON_MIN_MB` | 4096 | najmniejsza pamięć Windows przy ściskaniu balonem |
-| `DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB` | 64 | wymagane wolne miejsce katalogu stanu |
-| `DANACO_VM_LOCAL_WINDOWS_START_S` | 300 | najdłuższy czas do odpowiedzi SSH po starcie |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB` | 64 | wymagane wolne miejsce katalogu stanu w GB |
+| `DANACO_VM_LOCAL_WINDOWS_START_S` | 300 | najdłuższy czas do odpowiedzi SSH maszyny windows po starcie w sekundach |
 | `DANACO_VM_LOCAL_WINDOWS_DESKTOP_WAIT_S` | 90 | najdłuższe oczekiwanie na pulpit po odpowiedzi SSH |
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S` | 7200 | najdłuższa instalacja wzorca |
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_POLL_S` | 30 | odstęp sprawdzania końca instalacji i notatek postępu |
 | `DANACO_VM_LOCAL_WINDOWS_STOP_GRACE_S` | 180 | czas zamknięcia ACPI po instalacji wzorca |
 | `DANACO_VM_LOCAL_WINDOWS_PASSWORD_BYTES` | 18 | liczba losowych bajtów hasła konta |
-| `DANACO_VM_LOCAL_WINDOWS_COMMAND_MAX_CHARS` | 16000 | najdłuższe polecenie `Exec` |
+| `DANACO_VM_LOCAL_WINDOWS_COMMAND_MAX_CHARS` | 16000 | najdłuższe polecenie `VmWindowsExec` w znakach |
 | `DANACO_VM_LOCAL_WINDOWS_OUTPUT_WIDTH` | 4096 | szerokość wierszy wyjścia PowerShell |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S` | 60 | limit czasu połączenia VNC |
 | `DANACO_VM_LOCAL_WINDOWS_CLIPBOARD_WAIT_S` | 10 | najdłuższe oczekiwanie na schowek pulpitu przed wklejeniem |
@@ -296,7 +319,7 @@ Stos `ANDROID_STACK` (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/l
 | `ui` | `uiautomator dump`: elementy z tekstem, opisem albo klikalne, ze środkiem (`srodek`) i granicami, najwyżej `UI_MAX_ELEMENTS`. |
 | `logcat` | `logcat -d -v threadtime -t <linie>` (bez `lines` `LOGCAT_LINES`, zakres `LOGCAT_LINES_MIN`–`LOGCAT_LINES_MAX`), proces pakietu (`pidof`), filtr znaczników; po wierszu `--- bufor awarii ---` bufor `crash` (`CRASH_LINES` wierszy); limity tekstu `LOG_MAX_CHARS` i `CRASH_MAX_CHARS`. |
 
-Błąd operacji wraca jako wynik z kodem 1 i opisem po polsku w `stderr`; upływ `timeoutS` żądania daje `timedOut` i kod `DANACO_TOOLS_VM_TIMEOUT_CODE`. Różnice wobec puli android maszyn Danaco: brak przekazania portów hosta (`host_ports`) i trybu `wzorzec` z zatwierdzaniem (wzorzec buduje pierwszy start), Android SDK, Java i bundletool pochodzą z obrazu stosu, a nie z katalogu programów hosta.
+Błąd operacji wraca jako wynik z kodem `DANACO_VM_LOCAL_ERROR_CODE` (domyślnie 1) i opisem po polsku w `stderr`; upływ `timeoutS` żądania daje `timedOut` i kod `DANACO_TOOLS_VM_TIMEOUT_CODE`. Różnice wobec puli android maszyn Danaco: brak przekazania portów hosta (`host_ports`) i trybu `wzorzec` z zatwierdzaniem (wzorzec buduje pierwszy start), Android SDK, Java i bundletool pochodzą z obrazu stosu, a nie z katalogu programów hosta.
 
 | Zmienna | Domyślnie | Znaczenie |
 |---|---|---|
@@ -576,12 +599,28 @@ Każde wywołanie backendu, które nawiązało łącze, dopisuje wiersz JSONL do
 | `DANACO_VM_CLOUD_ARCHIVE_MAX_FILES` | 200000 | najwięcej plików archiwum w obie strony |
 | `DANACO_VM_CLOUD_LOGCAT_LINES` | 500 | liczba wierszy dziennika Androida bez pola `lines` |
 | `DANACO_VM_CLOUD_SWIPE_MS` | 300 | czas gestu przesunięcia w milisekundach |
-| `DANACO_VM_CLOUD_SHEET_WAIT_S`, `DANACO_VM_CLOUD_SHEET_FILE_WAIT_S`, `DANACO_VM_CLOUD_SHEET_STATE_WAIT_S` | 30, 90, 0 | czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan |
+| `DANACO_VM_CLOUD_SHEET_WAIT_S` | 30 | czas, przez który chmura czeka na trwające generowanie arkusza z obrazem, w sekundach |
+| `DANACO_VM_CLOUD_SHEET_FILE_WAIT_S` | 90 | czas, przez który chmura czeka na arkusz pliku z pola `file`, w sekundach |
+| `DANACO_VM_CLOUD_SHEET_STATE_WAIT_S` | 0 | czas, przez który chmura czeka na arkusz przy odczycie samego stanu, w sekundach |
 | `DANACO_VM_CLOUD_RENDER_FRAMES_LISTED` | 3 | najwięcej plików katalogu wymienianych w wykazie renderów; większy katalog jest liczony |
 | `DANACO_VM_CLOUD_POOLS_CACHE_S` | 300 | czas pamiętania przypisania profili studia do stref |
 | `DANACO_VM_CLOUD_PROJECT_TRANSFER` | auto | projekt sandboxa: `auto` (ścieżka dla `unix`, archiwum dla `tls` i `tcp`), `path` albo `archive` |
 | `DANACO_VM_CLOUD_FAILURE_CODE` | 1 | kod wyjścia odmowy chmury i błędu strony klienta |
 | `DANACO_VM_CLOUD_BILLING_FILE` | cloud-billing.jsonl | plik rozliczenia JSONL w `$DANACO_SESSION/native/vm/` |
+
+## Dokumentacja środowisk
+
+Osiem dokumentów trybów (cztery środowiska × dwie formy) w katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/guides/`: `linux-local.md`, `linux-cloud.md`, `windows-local.md`, `windows-cloud.md`, `android-local.md`, `android-cloud.md`, `design-studio-local.md`, `design-studio-cloud.md`. Skrypt `scripts/tools-import.ts` Code CLI kopiuje je razem z kodem programu do `/danaco-nexus/danaco-projects/danaco-code/src/tools/native/vm/guides/`, więc dokumentacja jest wbudowana w Code CLI; katalog zmienia `DANACO_TOOLS_VM_GUIDES_DIR`.
+
+Każdy dokument jest samowystarczalny i ma rozdziały standardu dokumentacji technicznej: 1. Przeznaczenie (definicje, formy pracy i wybór formy, rejestr sesji i nakładanie się form, narzędzia środowiska), 2. Parametry (pola wywołania, zmienne wspólne `DANACO_TOOLS_VM_*`, katalog wzorców, zmienne formy z wartościami domyślnymi z kodu), 3. Zachowanie (forma lokalna: zdolność hosta, rdzeń, stos środowiska z obrazami, wzorcem, portami, katalogiem stanu, wymaganiami i zasobami; forma chmury: adres połączenia, transporty, uwierzytelnienie, ramki protokołu, pole `projekt_archiwum`, limity, ponowienia, rozliczenie, operacje środowiska), 4. Pliki i formaty, 5. Polecenia, 6. Kryteria odbioru.
+
+| Wywołanie | Plik w katalogu sesji | Treść |
+|---|---|---|
+| `Vm<Pula>Info` z `form: "local"` albo `"cloud"` | `$DANACO_SESSION/native/vm/guides/<środowisko>-<forma>.md` | dokument jednego trybu |
+| `Vm<Pula>Info` bez `form` | `$DANACO_SESSION/native/vm/guides/<środowisko>.md` | dokumenty obu form (najpierw `local`) |
+| `Vm<Pula>Info` z `section` | — | sekcja skilla maszyny, a gdy skill jej nie ma albo katalog wzorców jest nieczytelny, rozdział dokumentacji formy wywołania (bez `form`: obu form) o pasującym nagłówku |
+
+Brak pliku dokumentacji daje `ERR guide_unavailable` z jego ścieżką; nieczytelny katalog wzorców daje `ERR catalog_unavailable` z wierszem dokumentacji środowiska w podpowiedzi. Skill każdego z 43 narzędzi (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/vm/tools/<Narzędzie>/SKILL.md`) ma sekcję „Formy pracy” z podsekcjami „Forma lokalna (`local`)” i „Forma chmury (`cloud`)” oraz przykłady wywołań obu form. Kompletność obu warstw (43 narzędzia × 2 formy, 4 środowiska × 2 formy, zmienne z wartościami domyślnymi z kodu) sprawdza `tests/documentation.test.ts`.
 
 ## Kontrakt backendów form
 
@@ -708,7 +747,7 @@ cd /danaco-nexus/danaco-projects/danaco-code-mcp/native
 bun test vm --coverage
 ```
 
-Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych; `createVmHarness` ustawia adresy czterech chmur na nieistniejące gniazdo w `$TMPDIR`, więc wbudowany backend chmury nie sięga gniazda usługi maszyn. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, składanie żądań wszystkich operacji czterech środowisk w obu formach oraz kontrolę pól i ścieżek przed backendem `tests/requests.test.ts`, archiwa `tests/archive.test.ts`, gałęzie konfiguracji, backendy wbudowane obu form i wymagania czterech stosów `tests/contract.test.ts`, klienta VNC `tests/vnc.test.ts` (wyłącznie z serwerem RFB zastępczym w procesie testu na `127.0.0.1`), a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`). Formę chmury sprawdzają serwery zastępcze protokołu maszyn Danaco (`tests/cloud-server.ts`: `Bun.listen` na gnieździe uniksowym w `$TMPDIR`, TCP i TLS na 127.0.0.1 z uwierzytelnieniem): `tests/cloud-operations.test.ts` (nagłówki każdej operacji czterech środowisk, dane w obie strony, strefy studia), `tests/cloud-transport.test.ts` (zdolność, adresy, uwierzytelnienie, TLS z certyfikatem `openssl` w `$TMPDIR`, ponowienie, limit czasu, limity, rozliczenie, błędy protokołu) i `tests/cloud-tools.test.ts` (narzędzia z `form=cloud` i wyborem `auto`). Backend formy lokalnej testują `tests/local-core.test.ts`, `tests/local-linux.test.ts` i `tests/local-windows.test.ts` przez narzędzie testowe z prawdziwym kontekstem wykonawcy (`tests/local-helpers.ts`): programy zastępcze `tests/fixtures/docker` (także jako `podman`; kontenery jako pliki JSON pod `DANACO_TEST_VM_ROOT`), `ssh` (maszyna linux wykonuje polecenia w bash w katalogu maszyny zastępczej, maszyna windows odpowiada na skrypty PowerShell), `ssh-keygen` i `qemu-img` w katalogu tymczasowym na początku `PATH`, urządzenie KVM jako plik, obraz Debiana z serwera `Bun.serve` na 127.0.0.1 i klient VNC zastępczy; host bez wirtualizacji (pusty `PATH`, brak KVM) sprawdza powody i automatyczny wybór chmury. Stos android formy lokalnej sprawdzają `tests/android-local.test.ts` (narzędzia `VmAndroid*` z formy `local` przez stos: budowa obrazu, wzorzec AVD, sesja, polecenia z limitem czasu, przesył, instalacja APK i AAB, gesty, drzewo interfejsu, dziennik, kolejka, nieudany start) i `tests/android-parts.test.ts` (ustawienia, przepis obrazu, konfiguracja AVD, gesty, drzewo interfejsu); mock dockera stosu android `tests/fixtures/android-docker` jest kopiowany jako `docker` do katalogu w `$TMPDIR` na początku `PATH`, trzyma stan w pliku `DANACO_TEST_DOCKER_STATE` (wywołania w `<stan>.log`) i nie uruchamia kontenerów ani emulatora; `DANACO_TEST_DOCKER_MODE` (`crash`, `build-fail`) wywołuje awarię emulatora albo budowy. Stos design-studio sprawdza `tests/local-studio.test.ts` (narzędzia `VmDesignStudio*` z formy `local`: budowa obrazu, sesje i gniazda rodzajów, polecenia, przesył, ekran przez klienta VNC zastępczy, podgląd, profil, arkusz, render); zastępcze środowisko kontenerów `tests/fixtures/studio-runtime` jest uruchamiane skryptem w `$TMPDIR` na początku `PATH`, a program sesji `studio-sesja` sprawdza `python3` w `$TMPDIR`.
+Kompletność dokumentacji sprawdza `tests/documentation.test.ts` (osiem dokumentów trybów z rozdziałami 1–6, każda zmienna gałęzi z wartością domyślną z kodu, sekcja „Formy pracy” i przykłady obu form w skillach 43 narzędzi, limit części zasadniczej skilla i opisów krótkich), a zapis dokumentacji przez `Info`, rozdziały `section` i `DANACO_TOOLS_VM_GUIDES_DIR` — `tests/guides.test.ts`. Testy używają backendów zastępczych obu form (`tests/helpers.ts`, klasa `StubBackend` podłączana jako `vm_backends`) i nie uruchamiają maszyn, kontenerów ani połączeń sieciowych; `createVmHarness` ustawia adresy czterech chmur na nieistniejące gniazdo w `$TMPDIR`, więc wbudowany backend chmury nie sięga gniazda usługi maszyn. Wybór formy, rejestr sesji i ścieżkę formy niedostępnej sprawdza `tests/forms.test.ts`, składanie żądań wszystkich operacji czterech środowisk w obu formach oraz kontrolę pól i ścieżek przed backendem `tests/requests.test.ts`, archiwa `tests/archive.test.ts`, gałęzie konfiguracji, backendy wbudowane obu form i wymagania czterech stosów `tests/contract.test.ts`, klienta VNC `tests/vnc.test.ts` (wyłącznie z serwerem RFB zastępczym w procesie testu na `127.0.0.1`), a udaną kopię katalogu wzorców skrypt `tests/fixtures/rsync` (źródło pod korzeniem `DANACO_TEST_CATALOG_ROOT`). Formę chmury sprawdzają serwery zastępcze protokołu maszyn Danaco (`tests/cloud-server.ts`: `Bun.listen` na gnieździe uniksowym w `$TMPDIR`, TCP i TLS na 127.0.0.1 z uwierzytelnieniem): `tests/cloud-operations.test.ts` (nagłówki każdej operacji czterech środowisk, dane w obie strony, strefy studia), `tests/cloud-transport.test.ts` (zdolność, adresy, uwierzytelnienie, TLS z certyfikatem `openssl` w `$TMPDIR`, ponowienie, limit czasu, limity, rozliczenie, błędy protokołu) i `tests/cloud-tools.test.ts` (narzędzia z `form=cloud` i wyborem `auto`). Backend formy lokalnej testują `tests/local-core.test.ts`, `tests/local-linux.test.ts` i `tests/local-windows.test.ts` przez narzędzie testowe z prawdziwym kontekstem wykonawcy (`tests/local-helpers.ts`): programy zastępcze `tests/fixtures/docker` (także jako `podman`; kontenery jako pliki JSON pod `DANACO_TEST_VM_ROOT`), `ssh` (maszyna linux wykonuje polecenia w bash w katalogu maszyny zastępczej, maszyna windows odpowiada na skrypty PowerShell), `ssh-keygen` i `qemu-img` w katalogu tymczasowym na początku `PATH`, urządzenie KVM jako plik, obraz Debiana z serwera `Bun.serve` na 127.0.0.1 i klient VNC zastępczy; host bez wirtualizacji (pusty `PATH`, brak KVM) sprawdza powody i automatyczny wybór chmury. Stos android formy lokalnej sprawdzają `tests/android-local.test.ts` (narzędzia `VmAndroid*` z formy `local` przez stos: budowa obrazu, wzorzec AVD, sesja, polecenia z limitem czasu, przesył, instalacja APK i AAB, gesty, drzewo interfejsu, dziennik, kolejka, nieudany start) i `tests/android-parts.test.ts` (ustawienia, przepis obrazu, konfiguracja AVD, gesty, drzewo interfejsu); mock dockera stosu android `tests/fixtures/android-docker` jest kopiowany jako `docker` do katalogu w `$TMPDIR` na początku `PATH`, trzyma stan w pliku `DANACO_TEST_DOCKER_STATE` (wywołania w `<stan>.log`) i nie uruchamia kontenerów ani emulatora; `DANACO_TEST_DOCKER_MODE` (`crash`, `build-fail`) wywołuje awarię emulatora albo budowy. Stos design-studio sprawdza `tests/local-studio.test.ts` (narzędzia `VmDesignStudio*` z formy `local`: budowa obrazu, sesje i gniazda rodzajów, polecenia, przesył, ekran przez klienta VNC zastępczy, podgląd, profil, arkusz, render); zastępcze środowisko kontenerów `tests/fixtures/studio-runtime` jest uruchamiane skryptem w `$TMPDIR` na początku `PATH`, a program sesji `studio-sesja` sprawdza `python3` w `$TMPDIR`.
 
 ## Pomiar względem MCP
 
@@ -731,6 +770,7 @@ Pomiar dotyczy rewizji sprzed podziału na formy, w której czas `Status` i `VmC
 - `since_start` w `Logcat` porównuje wiersze z czasem urządzenia odczytanym przy `Run`; gdy urządzenie go nie poda, z zegarem serwera.
 - Kształty odpowiedzi (`strefy`, `stan`, `start`, `ui`, `instaluj`, `podglad`, akcje VNC) są zgodne z kodem usługi maszyn i z odpowiedziami `strefy` oraz `stan` działającej usługi; operacje na uruchomionej maszynie mają testy wyłącznie na serwerach zastępczych protokołu (forma chmury) i programach zastępczych środowiska kontenerów (forma lokalna).
 - `region`, `scale` i `diff_since` obsługują PNG 8-bitowy bez przeplotu.
+- Znaczniki przesyłów i zrzutów w `state.json` mają klucz `<pula>/<vm_session>[/<profil>]` bez formy: wywołanie z jawnym `form` innym niż forma z rejestru korzysta ze znaczników maszyny drugiej formy (`Upload` bez `replace=true` pomija pliki wysłane do tamtej maszyny).
 - Usługa maszyn Danaco słucha wyłącznie na gnieździe uniksowym; punkty `tls://` i `tcp://` wymagają bramy chmury, która przyjmuje wiersz uwierzytelnienia i pole `projekt_archiwum`, a dalej przekazuje protokół bez zmian. Forma chmury nie nadaje kontu usługi uprawnień ACL do katalogu wyników renderu, więc wynik renderu odbiera się polem `fetch_id`, gdy usługa nie zapisała go w projekcie.
 - Stosy `linux`, `windows` i `design-studio` formy lokalnej nie mają kolejki: start bez wolnego gniazda hosta kończy się błędem z wykazem zajmujących sesji; stos `android` czeka w kolejce plików najwyżej `DANACO_TOOLS_VM_START_QUEUE_S`. Pierwszy start środowiska buduje wzorzec na hoście (Debian 13: pobranie obrazu i cloud-init, zwykle kilka minut; Windows 11: instalacja dockur z sieci, do `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S`; Android: obraz z Android SDK i wzorzec AVD; design-studio: obraz Debian 13 z programami profili), dlatego `START_QUEUE_S` i `START_TIMEOUT_S` muszą obejmować czas budowy.
 - Testy formy lokalnej działają na programach zastępczych; prawdziwy przebieg na środowisku kontenerów hosta nie jest częścią testów automatycznych.

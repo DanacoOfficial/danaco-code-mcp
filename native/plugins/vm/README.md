@@ -19,7 +19,7 @@ Sesje odizolowanych maszyn wirtualnych Linux, Windows, Android i sandboxa projek
 | Windows 11: polecenia PowerShell i programy z oknem obsługiwane przez ekran | narzędzia VmWindows… |
 | Android 15: instalacja, uruchomienie i test aplikacji na telefonie albo tablecie | narzędzia VmAndroid… |
 | sandbox projektowy: grafika, strony, modele 3D, animacja i wideo z ekranem i renderem | narzędzia VmDesignStudio… |
-| zasoby, limity, katalog pracy i skill maszyny; odczyt wymagany przed Start i Exec | Vm<Pula>Info |
+| zasoby, limity, katalog pracy i skill maszyny, dokumentacja środowiska w formie lokalnej i chmury; odczyt wymagany przed Start i Exec | Vm<Pula>Info |
 | wolne gniazda, kolejka, stan własnej sesji i czas do samoczynnego zatrzymania | Vm<Pula>Status |
 | uruchomienie sesji z czystego wzorca, opcjonalnie z wysyłką katalogu i limitem bezczynności | Vm<Pula>Start |
 | polecenie albo seria poleceń w maszynie | Vm<Pula>Exec |
@@ -44,6 +44,7 @@ Sesje odizolowanych maszyn wirtualnych Linux, Windows, Android i sandboxa projek
 9. Start z ttl_min ustawia samoczynne zatrzymanie po bezczynności; bez niego sesja zajmuje gniazdo do wywołania Stop.
 10. Przydział maszyn profilu ogranicza wykaz i narzędzia; pula spoza przydziału zwraca pool_not_assigned.
 11. Każde środowisko działa w dwóch formach: local (maszyna budowana z wzorca na hoście Code CLI z jego zasobów) i cloud (gotowa maszyna w chmurze maszyn wirtualnych). Pole form wybiera formę wywołania; bez niego obowiązuje forma, w której wystartowała sesja z tym samym vm_session, a potem DANACO_TOOLS_VM_FORM_DEFAULT (auto: local, gdy host obsłuży środowisko). Forma niedostępna zwraca powody i stan drugiej formy bez wykonania operacji; Info i VmCatalog podają stan obu form.
+12. Skill każdego narzędzia ma sekcję „Formy pracy” z opisem formy lokalnej i chmury. Pełną dokumentację środowiska (wybór formy, rejestr sesji, stos lokalny z obrazami, portami, katalogiem stanu i wymaganiami hosta, adres chmury, protokół, uwierzytelnienie, rozliczenie, limity, kody wyjścia, zmienne z wartościami domyślnymi) zapisuje Vm<Pula>Info w $DANACO_SESSION/native/vm/guides/: dla formy z pola form albo dla obu form.
 
 ## Narzędzia
 
@@ -51,7 +52,7 @@ Sesje odizolowanych maszyn wirtualnych Linux, Windows, Android i sandboxa projek
 |---|---|---|---|
 | `VmAndroidExec` | `vm` | — | Wykonuje polecenie albo serię poleceń w powłoce urządzenia Android i zwraca wiersz stanu z kodem wyjścia i czasem oraz koniec wyjścia. Użyj do poleceń systemu urządzenia, takich jak pm, am, getprop czy dumpsys; aplikację instaluje VmAndroidInstall, uruchamia VmAndroidRun, a dziennik czyta VmAndroidLogcat. Wymaga wcześniejszego VmAndroidInfo. |
 | `VmAndroidGet` | `vm` | — | Pobiera pliki z urządzenia Android do katalogu na serwerze i podaje każdy plik z rozmiarem i skrótem treści. Użyj przed zatrzymaniem sesji, aby zachować nagrania, zrzuty i raporty z testów; istniejący plik o innej treści wstrzymuje zapis alarmem do ponowienia z jawną zgodą na nadpisanie, które cofa Undo. |
-| `VmAndroidInfo` | `vm` | — | Zwraca skrócony opis puli emulatora Android 15 (zasoby, limity, role, katalog pracy) i zapisuje pełny opis ze skillem maszyny w pliku sesji. Użyj raz na początku pracy z emulatorem, bo bez tego odczytu start sesji i polecenia w urządzeniu są odrzucane; bieżącą zajętość gniazd pokazuje VmAndroidStatus. |
+| `VmAndroidInfo` | `vm` | — | Zwraca skrócony opis puli emulatora Android 15 (zasoby, limity, role, katalog pracy, stan formy lokalnej i chmury), a skill maszyny i dokumentację środowiska dla formy z pola form (bez pola: obu form) zapisuje w plikach sesji. Użyj raz na początku pracy z emulatorem, bo bez tego odczytu start sesji i polecenia w urządzeniu są odrzucane; bieżącą zajętość gniazd pokazuje VmAndroidStatus. |
 | `VmAndroidInput` | `vm` | — | Wysyła do urządzenia Android serię gestów i klawiszy: dotknięcie, przesunięcie, przeciągnięcie, przewinięcie, wpisanie tekstu i klawisz, z opcjonalnym zrzutem ekranu po serii. Użyj do obsługi interfejsu aplikacji; współrzędne elementów podaje VmAndroidUi, a polecenia systemowe wykonuje VmAndroidExec. |
 | `VmAndroidInstall` | `vm` | — | Instaluje w urządzeniu Android plik APK albo AAB wysłany wcześniej narzędziem VmAndroidUpload i może od razu uruchomić aplikację oraz dołączyć jej dziennik. Użyj po każdej budowie aplikacji; samo uruchomienie zainstalowanego pakietu wykonuje VmAndroidRun. |
 | `VmAndroidLogcat` | `vm` | — | Zwraca dziennik urządzenia Android: domyślnie ostrzeżenia i błędy, z powtórzeniami zwiniętymi i śladami stosu skróconymi do ramek aplikacji. Użyj do diagnozy awarii i błędów aplikacji, także tylko od ostatniego uruchomienia; elementy ekranu podaje VmAndroidUi, a start aplikacji wykonuje VmAndroidRun. |
@@ -62,10 +63,10 @@ Sesje odizolowanych maszyn wirtualnych Linux, Windows, Android i sandboxa projek
 | `VmAndroidStop` | `vm` | — | Kończy sesję emulatora Android w dwóch krokach: pierwsze wywołanie zwraca plan zatrzymania, drugie z identyfikatorem planu zatrzymuje urządzenie i może wcześniej pobrać wskazane pliki. Użyj po zakończeniu testów, aby zwolnić gniazdo; urządzenie i wszystkie jego dane znikają, więc wyniki pobierz wcześniej narzędziem VmAndroidGet albo w tym samym wywołaniu. |
 | `VmAndroidUi` | `vm` | — | Zwraca elementy interfejsu widoczne na ekranie urządzenia Android, klikalne i z tekstem, w postaci tekst, identyfikator zasobu i współrzędne środka; pełne drzewo zapisuje w pliku sesji. Użyj przed VmAndroidInput, aby dotknąć właściwego miejsca bez zgadywania współrzędnych ze zrzutu, oraz do sprawdzenia, czy oczekiwany napis jest na ekranie. |
 | `VmAndroidUpload` | `vm` | — | Wysyła katalog z serwera do katalogu wejściowego sesji emulatora Android; kolejne wysłania obejmują tylko pliki o zmienionej treści, a pliki chronione są pomijane. Użyj, aby dostarczyć pakiet aplikacji i dane testowe przed VmAndroidInstall; wyniki z urządzenia pobiera VmAndroidGet. |
-| `VmCatalog` | `vm` | — | Zwraca wykaz pul maszyn wirtualnych z systemem, liczbą gniazd i opcjonalnie zajętością, a dla wskazanej puli jej zasoby, limity i skill maszyny. Użyj na początku pracy, aby wybrać maszynę albo porównać zajętość pul jednym wywołaniem; stan puli z własną sesją pokazują narzędzia Status, a operacje na maszynie narzędzia Vm z nazwą puli. |
+| `VmCatalog` | `vm` | — | Zwraca wykaz pul maszyn wirtualnych z systemem, liczbą gniazd, stanem formy lokalnej i chmury każdego środowiska i opcjonalnie zajętością, a dla wskazanej puli jej zasoby, limity i skill maszyny. Użyj na początku pracy, aby wybrać maszynę i formę albo porównać zajętość pul jednym wywołaniem; operacje na maszynie wykonują narzędzia Vm z nazwą puli. |
 | `VmDesignStudioExec` | `vm` | — | Wykonuje polecenie bash albo serię poleceń w katalogu pracy sandboxa projektowego i zwraca wiersz stanu z kodem wyjścia i czasem oraz koniec wyjścia. Użyj do budowy, konwersji i skryptów w sandboxie; pliki przesyłają VmDesignStudioUpload i VmDesignStudioGet, ekran obsługuje VmDesignStudioInput, a render finalny zleca VmDesignStudioRender. Wymaga wcześniejszego VmDesignStudioInfo. |
 | `VmDesignStudioGet` | `vm` | — | Pobiera pliki z katalogu pracy sandboxa projektowego do katalogu na serwerze i podaje każdy plik z rozmiarem i skrótem treści. Użyj przed zatrzymaniem sandboxa, aby zachować wyniki pracy; istniejący plik o innej treści wstrzymuje zapis alarmem do ponowienia z jawną zgodą na nadpisanie, które cofa Undo, a wynik renderu finalnego odbiera VmDesignStudioRender. |
-| `VmDesignStudioInfo` | `vm` | — | Zwraca skrócony opis pul sandboxa projektowego (profile, zasoby, limity, role, katalog pracy) i zapisuje pełny opis ze skillem maszyny w pliku sesji. Użyj raz na początku pracy nad grafiką, stroną, modelem 3D, animacją albo filmem, bo bez tego odczytu start sandboxa i polecenia w nim są odrzucane; bieżącą zajętość gniazd pokazuje VmDesignStudioStatus. |
+| `VmDesignStudioInfo` | `vm` | — | Zwraca skrócony opis pul sandboxa projektowego (profile, zasoby, limity, role, katalog pracy, stan formy lokalnej i chmury), a skill maszyny i dokumentację środowiska dla formy z pola form zapisuje w plikach sesji. Użyj raz na początku pracy nad grafiką, stroną, modelem 3D, animacją albo filmem, bo bez tego odczytu start sandboxa i polecenia w nim są odrzucane; zajętość gniazd pokazuje VmDesignStudioStatus. |
 | `VmDesignStudioInput` | `vm` | — | Wysyła do ekranu sandboxa projektowego serię akcji myszy i klawiatury: ruch wskaźnika, kliknięcie, wpisanie i wklejenie tekstu, klawisz, skrót klawiszowy i krótką pauzę, z opcjonalnym zrzutem ekranu po serii. Użyj do obsługi okna narzędzia głównego, gdy operacji nie da się wykonać poleceniem; polecenia w sandboxie wykonuje VmDesignStudioExec. |
 | `VmDesignStudioPreview` | `vm` | — | Zwraca polecenie tunelu i adres podglądu ekranu sandboxa projektowego w przeglądarce. Użyj, gdy człowiek ma zobaczyć pracę w sandboxie na żywo; obraz dla agenta zapisuje VmDesignStudioScreenshot, a render finalny zleca VmDesignStudioRender. |
 | `VmDesignStudioProfile` | `vm` | — | Zmienia narzędzie główne działającego sandboxa projektowego na inny profil tego samego rodzaju i potwierdza gotowość sesji; pliki w katalogu pracy zostają. Użyj, gdy projekt wymaga innego narzędzia bez utraty pracy; profil innego rodzaju albo inny projekt wymaga nowego VmDesignStudioStart. |
@@ -78,14 +79,14 @@ Sesje odizolowanych maszyn wirtualnych Linux, Windows, Android i sandboxa projek
 | `VmDesignStudioUpload` | `vm` | — | Wysyła katalog z serwera do katalogu pracy sandboxa projektowego; kolejne wysłania obejmują tylko pliki o zmienionej treści, a pliki chronione są pomijane. Użyj, aby dostarczyć do sandboxa materiały i źródła w trakcie sesji; gotowe wyniki pobiera VmDesignStudioGet. |
 | `VmLinuxExec` | `vm` | — | Wykonuje polecenie bash albo serię poleceń w działającej maszynie Linux i zwraca wiersz stanu z kodem wyjścia i czasem oraz koniec wyjścia. Użyj do budowania, instalacji i testów w odizolowanym systemie Debian 13; polecenia na serwerze wykonuje Bash, a pliki między serwerem i maszyną przenoszą VmLinuxUpload i VmLinuxGet. |
 | `VmLinuxGet` | `vm` | — | Pobiera pliki z katalogu pracy maszyny Linux do katalogu na serwerze i zwraca ich wykaz z rozmiarem i skrótem treści; istniejący plik o innej treści wstrzymuje zapis alarmem, a nadpisanie daje się cofnąć. Użyj, aby zabrać wyniki przed zatrzymaniem maszyny, bo po VmLinuxStop danych już nie ma; wysyłkę na maszynę wykonuje VmLinuxUpload. |
-| `VmLinuxInfo` | `vm` | — | Zwraca skrócony opis maszyny Linux (Debian 13): zasoby, limity czasu i przesyłu, role i katalog pracy, a pełny opis ze skillem maszyny zapisuje w pliku sesji. Wywołaj raz przed pierwszym uruchomieniem maszyny i pierwszym poleceniem, bo bez tego odczytu oba są odrzucane; bieżącą zajętość gniazd pokazuje VmLinuxStatus. |
+| `VmLinuxInfo` | `vm` | — | Zwraca skrócony opis maszyny Linux (Debian 13): zasoby, limity, role, katalog pracy i stan formy lokalnej oraz chmury, a skill maszyny i dokumentację środowiska dla formy z pola form (bez pola: obu form) zapisuje w plikach sesji. Wywołaj raz przed pierwszym uruchomieniem maszyny i pierwszym poleceniem, bo bez tego odczytu oba są odrzucane; bieżącą zajętość gniazd pokazuje VmLinuxStatus. |
 | `VmLinuxStart` | `vm` | — | Uruchamia sesję maszyny Linux (Debian 13) z czystego wzorca, opcjonalnie od razu wysyła do niej katalog z serwera i ustawia samoczynne zatrzymanie po bezczynności; gotowość jest doręczana sama, także po kolejce. Użyj, gdy praca wymaga odizolowanego, czystego systemu Linux; sesja zajmuje gniazdo puli do wywołania VmLinuxStop. |
 | `VmLinuxStatus` | `vm` | — | Pokazuje w trzech wierszach stan puli maszyn Linux: wolne gniazda, kolejkę oraz własną sesję z czasem pracy, bezczynnością i czasem do samoczynnego zatrzymania. Użyj, aby sprawdzić, czy sesja działa albo ile gniazd jest wolnych, bez uruchamiania maszyny; zajętość wszystkich pul naraz podaje VmCatalog. |
 | `VmLinuxStop` | `vm` | — | Kończy sesję maszyny Linux w dwóch krokach: pierwsze wywołanie zwraca plan z wykazem plików niepobranych, drugie zatrzymuje maszynę i opcjonalnie pobiera przedtem wskazane pliki. Użyj po zakończeniu pracy, aby zwolnić gniazdo; maszyna i jej dane znikają, więc wyniki pobierz wcześniej narzędziem VmLinuxGet albo w tym samym wywołaniu. |
 | `VmLinuxUpload` | `vm` | — | Wysyła katalog z serwera do katalogu pracy maszyny Linux; kolejne wysłania w tej samej sesji maszyny obejmują tylko pliki o zmienionej treści, a pliki chronione są pomijane. Użyj, aby dostarczyć maszynie kod źródłowy albo dane przed poleceniem; wyniki w drugą stronę pobiera VmLinuxGet. |
 | `VmWindowsExec` | `vm` | — | Wykonuje polecenie PowerShell albo serię poleceń w działającej maszynie Windows i zwraca wiersz stanu z kodem wyjścia i czasem oraz koniec wyjścia. Użyj do budowania, instalacji i testów w odizolowanym systemie Windows 11; polecenia na serwerze wykonuje PowerShell, a pliki między serwerem i maszyną przenoszą VmWindowsUpload i VmWindowsGet. |
 | `VmWindowsGet` | `vm` | — | Pobiera pliki z katalogu pracy maszyny Windows do katalogu na serwerze i zwraca ich wykaz z rozmiarem i skrótem treści; istniejący plik o innej treści wstrzymuje zapis alarmem, a nadpisanie daje się cofnąć. Użyj, aby zabrać wyniki przed zatrzymaniem maszyny, bo po VmWindowsStop danych już nie ma; wysyłkę na maszynę wykonuje VmWindowsUpload. |
-| `VmWindowsInfo` | `vm` | — | Zwraca skrócony opis maszyny Windows (Windows 11): zasoby, limity czasu i przesyłu, role i katalog pracy, a pełny opis ze skillem maszyny zapisuje w pliku sesji. Wywołaj raz przed pierwszym uruchomieniem maszyny i pierwszym poleceniem, bo bez tego odczytu oba są odrzucane; bieżącą zajętość gniazd pokazuje VmWindowsStatus. |
+| `VmWindowsInfo` | `vm` | — | Zwraca skrócony opis maszyny Windows (Windows 11): zasoby, limity, role, katalog pracy i stan formy lokalnej oraz chmury, a skill maszyny i dokumentację środowiska dla formy z pola form (bez pola: obu form) zapisuje w plikach sesji. Wywołaj raz przed pierwszym uruchomieniem maszyny i pierwszym poleceniem, bo bez tego odczytu oba są odrzucane; bieżącą zajętość gniazd pokazuje VmWindowsStatus. |
 | `VmWindowsInput` | `vm` | — | Wysyła do ekranu maszyny Windows serię akcji myszy i klawiatury: ruch, kliknięcie, pisanie, wklejenie, klawisz i skrót klawiszowy, opcjonalnie ze zrzutem ekranu po serii. Użyj do obsługi programu z oknem, którego nie da się sterować poleceniem; polecenia tekstowe wykonuje VmWindowsExec, a sam obraz ekranu daje VmWindowsScreenshot. |
 | `VmWindowsScreenshot` | `vm` | — | Zapisuje zrzut ekranu maszyny Windows do pliku PNG i zwraca ścieżkę, wymiary i skrót, a na żądanie procent i prostokąt zmian względem poprzedniego zrzutu, bez przekazywania obrazu do kontekstu. Użyj, aby sprawdzić stan okna programu albo skutek akcji myszy i klawiatury; akcje wysyła VmWindowsInput, a wynik polecenia tekstowego podaje VmWindowsExec. |
 | `VmWindowsStart` | `vm` | — | Uruchamia sesję maszyny Windows (Windows 11) z czystego wzorca, opcjonalnie od razu wysyła do niej katalog z serwera i ustawia samoczynne zatrzymanie po bezczynności; gotowość jest doręczana sama, także po kolejce. Użyj, gdy praca wymaga odizolowanego, czystego systemu Windows; sesja zajmuje gniazdo puli do wywołania VmWindowsStop. |
@@ -99,33 +100,34 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 
 | Zmienna | Domyślnie | Znaczenie | Źródło |
 |---|---|---|---|
-| `DANACO_TOOLS_VM_CAPTURE_CHARS` | 2000000 | długość domyślnej sesji maszyny, bufor wyjścia operacji | `vm/README.md` |
-| `DANACO_TOOLS_VM_CLIENT_MARGIN_S` | 60 | limity poleceń i margines limitu operacji ponad limit polecenia | `vm/README.md` |
-| `DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S` | 1800 | limity poleceń i margines limitu operacji ponad limit polecenia | `vm/README.md` |
-| `DANACO_TOOLS_VM_EXEC_TIMEOUT_MAX_S` | 7200 | limity poleceń i margines limitu operacji ponad limit polecenia | `vm/README.md` |
+| `DANACO_TOOLS_VM_CAPTURE_CHARS` | 2000000 | długość zachowanego końca wyjścia operacji w znakach | `vm/README.md` |
+| `DANACO_TOOLS_VM_CLIENT_MARGIN_S` | 60 | zapas limitu operacji `Exec` ponad limit polecenia w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S` | 1800 | limit jednego polecenia `Exec` bez pola `timeout_s` w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_EXEC_TIMEOUT_MAX_S` | 7200 | górna granica limitu jednego polecenia `Exec` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_FORM_DEFAULT` | auto | forma wywołania bez pola `form` i bez sesji w rejestrze: `auto`, `local` albo `cloud`; inna wartość działa jak `auto` | `vm/README.md` |
+| `DANACO_TOOLS_VM_GUIDES_DIR` | puste | katalog dokumentacji środowisk czytanej przez `Vm<Pula>Info`; pusty oznacza katalog `guides` programu `vm` | `vm/README.md` |
 | `DANACO_TOOLS_VM_IMAGE_LIMIT_BYTES` | 3000000 | największy obraz dołączany przy `attach=true` | `vm/README.md` |
 | `DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S` | 1 | najdłuższa akcja `pause` | `vm/README.md` |
-| `DANACO_TOOLS_VM_INSTALL_TIMEOUT_S` | 900 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
-| `DANACO_TOOLS_VM_LISTING_MAX_FILES` | 5000 | limity liczby plików wysyłki i wykazu planu zatrzymania | `vm/README.md` |
-| `DANACO_TOOLS_VM_MAX_SESSIONS` | 4 | najwyższa liczba sesji maszyn jednej sesji Code CLI | `vm/README.md` |
+| `DANACO_TOOLS_VM_INSTALL_TIMEOUT_S` | 900 | limit operacji `VmAndroidInstall` w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_LISTING_MAX_FILES` | 5000 | najwyższa liczba plików wykazu planu zatrzymania | `vm/README.md` |
+| `DANACO_TOOLS_VM_MAX_SESSIONS` | 4 | najwyższa liczba sesji maszyn jednej sesji Code CLI w obu formach łącznie | `vm/README.md` |
 | `DANACO_TOOLS_VM_MAX_TTL_MIN` | 240 | górna granica `ttl_min` | `vm/README.md` |
-| `DANACO_TOOLS_VM_RENDER_TIMEOUT_S` | 600 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
-| `DANACO_TOOLS_VM_RUN_TIMEOUT_S` | 300 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
-| `DANACO_TOOLS_VM_SESSION_CHARS` | 8 | długość domyślnej sesji maszyny, bufor wyjścia operacji | `vm/README.md` |
+| `DANACO_TOOLS_VM_RENDER_TIMEOUT_S` | 600 | limit operacji `VmDesignStudioRender` w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_RUN_TIMEOUT_S` | 300 | limit operacji `VmAndroidRun`, `VmAndroidLogcat`, serii `Input` ekranu VNC i `VmDesignStudioProfile` w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_SESSION_CHARS` | 8 | liczba pierwszych znaków identyfikatora sesji Code CLI w domyślnej wartości `vm_session` | `vm/README.md` |
 | `DANACO_TOOLS_VM_SESSIONS_FILE` | sessions.json | plik rejestru sesji form w `$DANACO_SESSION/native/vm/` | `vm/README.md` |
-| `DANACO_TOOLS_VM_SHEET_TIMEOUT_S` | 210 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
-| `DANACO_TOOLS_VM_SHORT_TIMEOUT_S` | 120 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_SHEET_TIMEOUT_S` | 210 | limit operacji `VmDesignStudioSheet` w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_SHORT_TIMEOUT_S` | 120 | limit operacji `Screenshot`, `VmAndroidUi` i `VmDesignStudioPreview` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_SKILL_GUARD` | włączona | wymóg odczytu skilla przed `Start` i `Exec` | `vm/README.md` |
-| `DANACO_TOOLS_VM_START_QUEUE_S` | 21600 | czas w kolejce i margines startu | `vm/README.md` |
-| `DANACO_TOOLS_VM_START_TIMEOUT_S` | 300 | czas w kolejce i margines startu | `vm/README.md` |
-| `DANACO_TOOLS_VM_STATUS_TIMEOUT_S` | 60 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
-| `DANACO_TOOLS_VM_STOP_TIMEOUT_S` | 120 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_START_QUEUE_S` | 21600 | najdłuższy czas oczekiwania startu w kolejce puli (pole `czekaj_s` nagłówka startu) w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_START_TIMEOUT_S` | 300 | zapas limitu operacji startu ponad czas kolejki w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_STATUS_TIMEOUT_S` | 60 | limit operacji `Status`, zajętości `VmCatalog` i odczytu stanu po zmianie profilu studia w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_STOP_TIMEOUT_S` | 120 | limit operacji zatrzymania maszyny w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_TIMEOUT_CODE` | 124 | kod wyjścia operacji przerwanej po limicie czasu przez backend | `vm/README.md` |
-| `DANACO_TOOLS_VM_TOUCH_TIMEOUT_S` | 60 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
-| `DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S` | 1800 | limity czasu operacji w sekundach (`timeoutS` żądania) | `vm/README.md` |
+| `DANACO_TOOLS_VM_TOUCH_TIMEOUT_S` | 60 | limit jednego gestu `VmAndroidInput` w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S` | 1800 | limit operacji `Upload` i `Get` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_UNAVAILABLE_CODE` | 69 | kod wyjścia wyniku formy niedostępnej i operacji odrzuconej przez backend bez zdolności | `vm/README.md` |
-| `DANACO_TOOLS_VM_UPLOAD_MAX_FILES` | 20000 | limity liczby plików wysyłki i wykazu planu zatrzymania | `vm/README.md` |
+| `DANACO_TOOLS_VM_UPLOAD_MAX_FILES` | 20000 | najwyższa liczba plików jednej wysyłki `Upload` i jednego pobrania `Get` | `vm/README.md` |
 | `DANACO_VM_CLOUD_ANDROID_ENDPOINT` | unix:///run/danaco-vm-broker/api.sock | punkt połączenia chmury środowiska: `unix:///ścieżka.sock`, `tls://host:port` albo `tcp://127.0.0.1:port` | `vm/README.md` |
 | `DANACO_VM_CLOUD_ANDROID_TLS_CA_FILE` | puste | plik PEM zaufanych CA dla `tls`; puste oznacza `DANACO_VM_CLOUD_TLS_CA_FILE` | `vm/README.md` |
 | `DANACO_VM_CLOUD_ANDROID_TLS_SERVER_NAME` | puste | nazwa SNI i weryfikacji certyfikatu; puste oznacza host z adresu | `vm/README.md` |
@@ -157,9 +159,9 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_CLOUD_PROJECT_TRANSFER` | auto | projekt sandboxa: `auto` (ścieżka dla `unix`, archiwum dla `tls` i `tcp`), `path` albo `archive` | `vm/README.md` |
 | `DANACO_VM_CLOUD_RENDER_DOWNLOAD_MAX_MB` | 32768 | największy wynik renderu | `vm/README.md` |
 | `DANACO_VM_CLOUD_RENDER_FRAMES_LISTED` | 3 | najwięcej plików katalogu wymienianych w wykazie renderów; większy katalog jest liczony | `vm/README.md` |
-| `DANACO_VM_CLOUD_SHEET_FILE_WAIT_S` | 90 | czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan | `vm/README.md` |
-| `DANACO_VM_CLOUD_SHEET_STATE_WAIT_S` | 0 | czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan | `vm/README.md` |
-| `DANACO_VM_CLOUD_SHEET_WAIT_S` | 30 | czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan | `vm/README.md` |
+| `DANACO_VM_CLOUD_SHEET_FILE_WAIT_S` | 90 | czas, przez który chmura czeka na arkusz pliku z pola `file`, w sekundach | `vm/README.md` |
+| `DANACO_VM_CLOUD_SHEET_STATE_WAIT_S` | 0 | czas, przez który chmura czeka na arkusz przy odczycie samego stanu, w sekundach | `vm/README.md` |
+| `DANACO_VM_CLOUD_SHEET_WAIT_S` | 30 | czas, przez który chmura czeka na trwające generowanie arkusza z obrazem, w sekundach | `vm/README.md` |
 | `DANACO_VM_CLOUD_SWIPE_MS` | 300 | czas gestu przesunięcia w milisekundach | `vm/README.md` |
 | `DANACO_VM_CLOUD_TLS_CA_FILE` | puste | plik PEM zaufanych CA; puste oznacza CA systemu | `vm/README.md` |
 | `DANACO_VM_CLOUD_TOKEN_FILE` | puste | plik tokenu dla `tls` i `tcp` (treść bez końcowych białych znaków); wymagany, gdy środowisko nie ma własnego | `vm/README.md` |
@@ -256,9 +258,9 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_HELPER_MOUNT` | /cel | punkt podpięcia katalogu hosta w kontenerach pomocniczych | `vm/README.md` |
 | `DANACO_VM_LOCAL_KVM_DEVICE` | /dev/kvm | urządzenie KVM sprawdzane do odczytu i zapisu i przekazywane kontenerom | `vm/README.md` |
 | `DANACO_VM_LOCAL_LABEL_PREFIX` | pl.danaco.vm | przedrostek etykiet kontenerów | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_COMMAND_MAX_CHARS` | 64000 | najdłuższe polecenie `Exec` | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_COMMAND_MAX_CHARS` | 64000 | najdłuższe polecenie `VmLinuxExec` w znakach | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_CONSOLE_FILE` | konsola.log | plik konsoli szeregowej maszyny w katalogu sesji | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_DISK_FILE` | dysk.qcow2 | plik dysku wzorca i warstwy sesji | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_DISK_FILE` | dysk.qcow2 | plik dysku wzorca i warstwy sesji maszyny linux | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_DISK_GB` | 40 | rozmiar dysku wzorca (cienki) | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_DOWNLOAD_TIMEOUT_S` | 3600 | limit czasu pobrania pliku sum i obrazu | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_FORWARD_PORT` | 2222 | port kontenera przekierowany do SSH maszyny | `vm/README.md` |
@@ -267,17 +269,17 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_LINUX_IMAGE` | docker.io/dockurr/windows:latest | obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco) | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_KILL_MARGIN_S` | 5 | zapas `timeout -s KILL` w maszynie ponad limit polecenia | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_LOCALE` | pl_PL.UTF-8 | ustawienia regionalne maszyny | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_MAX_CPUS` | 16 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_MAX_MEMORY_MB` | 16384 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_MIN_CPUS` | 2 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_MIN_DISK_GB` | 20 | wymagane wolne miejsce katalogu stanu | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_MIN_MEMORY_MB` | 2048 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MAX_CPUS` | 16 | najwyższy przydział vCPU maszyny linux | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MAX_MEMORY_MB` | 16384 | najwyższy przydział pamięci maszyny linux w MB | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MIN_CPUS` | 2 | wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MIN_DISK_GB` | 20 | wymagane wolne miejsce katalogu stanu w GB | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_MIN_MEMORY_MB` | 2048 | wymagana pamięć hosta i najmniejszy przydział pamięci maszyny w MB | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_PACKAGES` | build-essential git curl wget ca-certificates python3 python3-venv python3-pip pipx unzip zip xz-utils zstd file rsync pkg-config cmake ninja-build jq patch quilt devscripts debhelper fakeroot strace gdb locales clang libgtk-3-dev libgtk-4-dev libglib2.0-dev qt6-base-dev qt6-base-dev-tools desktop-file-utils librsvg2-bin imagemagick dh-make lintian flatpak flatpak-builder appstream podman buildah uidmap slirp4netns fuse-overlayfs fuse3 libfuse2t64 libssl-dev zlib1g-dev sqlite3 libsqlite3-dev nodejs npm rustc cargo openjdk-21-jdk-headless maven golang-go | pakiety wzorca rozdzielone odstępem: narzędzia budowy, biblioteki GTK i Qt, pakowanie deb i Flatpak, kontenery bez demona, Node, Rust, JDK, Go | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_PID_FILE` | /tmp/.danaco-exec-{id}.pid | plik numeru grupy procesów polecenia w maszynie | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_POWEROFF_TIMEOUT_S` | 120 | limit wyłączenia maszyny wzorca po cloud-init | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_PROGRAMS_DIR` | /home/danaco/programy | katalog programów maszyny | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_QEMU_ARGS` | -machine q35,accel=kvm -cpu host -smp {cpus} -m {memory_mb}M -device virtio-balloon-pci,free-page-reporting=on -drive file={disk},if=virtio,discard=unmap,detect-zeroes=unmap -nic user,model=virtio-net-pci{network} -object rng-random,id=los,filename=/dev/urandom -device virtio-rng-pci,rng=los -display none -monitor none -serial file:{console} | argumenty QEMU; pola: przydział, dysk, przekierowanie SSH, plik konsoli | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie stosu linux | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_QEMU_PROGRAM` | qemu-system-x86_64 | program QEMU w obrazie | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_RUN_ARGS` | --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 | dodatkowe argumenty kontenera maszyny i budowy wzorca | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_SEED_COMMAND` | python3 -m http.server {port} --bind 127.0.0.1 | serwer danych cloud-init NoCloud w kontenerze budowy | `vm/README.md` |
@@ -287,13 +289,13 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_LINUX_SOURCE_CHECKSUMS` | SHA512SUMS | plik sum SHA-512 obrazów | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_SOURCE_IMAGE` | debian-13-genericcloud-amd64.qcow2 | plik obrazu chmurowego | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_SOURCE_URL` | https://cloud.debian.org/images/cloud/trixie/latest/ | adres obrazów chmurowych Debiana 13 | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_START_S` | 180 | najdłuższy czas do odpowiedzi SSH po starcie | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_START_S` | 180 | najdłuższy czas do odpowiedzi SSH maszyny linux po starcie w sekundach | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_TEMPLATE_MOUNT` | /wzorzec | punkt podpięcia wzorca w kontenerze | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_TEMPLATE_POLL_S` | 5 | odstęp sprawdzania końca cloud-init | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_TEMPLATE_TIMEOUT_S` | 1800 | najdłuższa budowa wzorca | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_TIMEZONE` | Europe/Warsaw | strefa czasowa maszyny | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_USER` | danaco | konto w maszynie | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_WORK_DIR` | /home/danaco/praca | katalog pracy maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_WORK_DIR` | /home/danaco/praca | katalog pracy maszyny linux | `vm/README.md` |
 | `DANACO_VM_LOCAL_MEMORY_SHARE_PCT` | 50 | udział pamięci hosta przydzielany maszynie, w procentach | `vm/README.md` |
 | `DANACO_VM_LOCAL_NAME_MAX_CHARS` | 40 | najdłuższa część nazwy kontenera z sesji i z profilu | `vm/README.md` |
 | `DANACO_VM_LOCAL_PODMAN_HOST_ID` | 0:0 | to samo dla podman bez uprawnień administratora (konto `root` kontenera to konto Code CLI) | `vm/README.md` |
@@ -432,27 +434,27 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_VNC_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` w znakach | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_BALLOON_MIN_MB` | 4096 | najmniejsza pamięć Windows przy ściskaniu balonem | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_CLIPBOARD_WAIT_S` | 10 | najdłuższe oczekiwanie na schowek pulpitu przed wklejeniem | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_COMMAND_MAX_CHARS` | 16000 | najdłuższe polecenie `Exec` | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_COMMAND_MAX_CHARS` | 16000 | najdłuższe polecenie `VmWindowsExec` w znakach | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_DESKTOP_WAIT_S` | 90 | najdłuższe oczekiwanie na pulpit po odpowiedzi SSH | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_DISK_FILE` | data.qcow2 | plik dysku wzorca i warstwy sesji | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_DISK_FILE` | data.qcow2 | plik dysku wzorca i warstwy sesji maszyny windows | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_ENV` | VERSION=11e REGION=pl-PL KEYBOARD=pl-PL RAM_CHECK=N DISK_FMT=qcow2 USER_PORTS=22 BALLOONING=Y BALLOONING_RAM_THRESHOLD=70 BALLOONING_RAM_THRESHOLD_HARD=85 | zmienne dockur rozdzielone odstępem | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_IMAGE` | docker.io/dockurr/windows:latest | obraz dockur z Windows i `qemu-img` | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_MAX_CPUS` | 16 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_MAX_MEMORY_MB` | 32768 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_MIN_CPUS` | 2 | wymagane wątki hosta i sufit vCPU maszyny | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB` | 64 | wymagane wolne miejsce katalogu stanu | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_MIN_MEMORY_MB` | 4096 | wymagana pamięć hosta i sufit pamięci maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MAX_CPUS` | 16 | najwyższy przydział vCPU maszyny windows | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MAX_MEMORY_MB` | 32768 | najwyższy przydział pamięci maszyny windows w MB | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_CPUS` | 2 | wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB` | 64 | wymagane wolne miejsce katalogu stanu w GB | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_MIN_MEMORY_MB` | 4096 | wymagana pamięć hosta i najmniejszy przydział pamięci maszyny w MB | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_OEM_MOUNT` | /oem | punkt podpięcia skryptu pierwszego logowania | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_OUTPUT_WIDTH` | 4096 | szerokość wierszy wyjścia PowerShell | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_PASSWORD_BYTES` | 18 | liczba losowych bajtów hasła konta | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_RDP_PORT` | 3389 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie dockur | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_RDP_PORT` | 3389 | port RDP kontenera (TCP i UDP) | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_RESOURCE_ENV` | RAM_SIZE={memory_gb}G CPU_CORES={cpus} BALLOONING_MIN_MEM={balloon_gb}G | zmienne dockur z przydziału zasobów | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_RUN_ARGS` | --device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 120 | dodatkowe argumenty kontenera | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_SHARE` | \\host.lan\Data | udział katalogu wymiany widziany w Windows | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_SHARED_MOUNT` | /shared | punkt podpięcia katalogu wymiany | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_SSH_PORT` | 22 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_START_S` | 300 | najdłuższy czas do odpowiedzi SSH po starcie | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_SSH_PORT` | 22 | port SSH kontenera | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_START_S` | 300 | najdłuższy czas do odpowiedzi SSH maszyny windows po starcie w sekundach | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_STATE_FILES` | windows.base windows.boot windows.mac windows.rom windows.vars windows.ver | pliki stanu dockur kopiowane z wzorca do sesji | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_STOP_GRACE_S` | 180 | czas zamknięcia ACPI po instalacji wzorca | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_STORAGE_MOUNT` | /storage | punkt podpięcia dysku sesji w kontenerze dockur | `vm/README.md` |
@@ -460,9 +462,9 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_POLL_S` | 30 | odstęp sprawdzania końca instalacji i notatek postępu | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S` | 7200 | najdłuższa instalacja wzorca | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_USER` | danaco | konto Windows (pole `USERNAME` pliku konta i konto SSH) | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_VNC_PORT` | 5900 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_VNC_PORT` | 5900 | port ekranu VNC kontenera | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S` | 60 | limit czasu połączenia VNC | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_WEB_PORT` | 8006 | porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_WORK_DIR` | C:\praca | katalog pracy maszyny | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_WEB_PORT` | 8006 | port podglądu ekranu w przeglądarce | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_WORK_DIR` | C:\praca | katalog pracy maszyny windows | `vm/README.md` |
 
 Plik generowany poleceniem `bun core/scripts/plugins.ts`; zmiany wprowadza się w `plugin.source.json`, `tool.json` i `SKILL.md`.

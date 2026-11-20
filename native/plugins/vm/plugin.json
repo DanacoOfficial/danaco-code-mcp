@@ -30,7 +30,7 @@
     },
     {
       "name": "VmAndroidInfo",
-      "short": "Zwraca skrócony opis puli emulatora Android 15 (zasoby, limity, role, katalog pracy) i zapisuje pełny opis ze skillem maszyny w pliku sesji. Użyj raz na początku pracy z emulatorem, bo bez tego odczytu start sesji i polecenia w urządzeniu są odrzucane; bieżącą zajętość gniazd pokazuje VmAndroidStatus.",
+      "short": "Zwraca skrócony opis puli emulatora Android 15 (zasoby, limity, role, katalog pracy, stan formy lokalnej i chmury), a skill maszyny i dokumentację środowiska dla formy z pola form (bez pola: obu form) zapisuje w plikach sesji. Użyj raz na początku pracy z emulatorem, bo bez tego odczytu start sesji i polecenia w urządzeniu są odrzucane; bieżącą zajętość gniazd pokazuje VmAndroidStatus.",
       "program": "vm",
       "path": "tools/VmAndroidInfo",
       "side_effects": "read",
@@ -129,7 +129,7 @@
     },
     {
       "name": "VmCatalog",
-      "short": "Zwraca wykaz pul maszyn wirtualnych z systemem, liczbą gniazd i opcjonalnie zajętością, a dla wskazanej puli jej zasoby, limity i skill maszyny. Użyj na początku pracy, aby wybrać maszynę albo porównać zajętość pul jednym wywołaniem; stan puli z własną sesją pokazują narzędzia Status, a operacje na maszynie narzędzia Vm z nazwą puli.",
+      "short": "Zwraca wykaz pul maszyn wirtualnych z systemem, liczbą gniazd, stanem formy lokalnej i chmury każdego środowiska i opcjonalnie zajętością, a dla wskazanej puli jej zasoby, limity i skill maszyny. Użyj na początku pracy, aby wybrać maszynę i formę albo porównać zajętość pul jednym wywołaniem; operacje na maszynie wykonują narzędzia Vm z nazwą puli.",
       "program": "vm",
       "path": "tools/VmCatalog",
       "side_effects": "read",
@@ -156,7 +156,7 @@
     },
     {
       "name": "VmDesignStudioInfo",
-      "short": "Zwraca skrócony opis pul sandboxa projektowego (profile, zasoby, limity, role, katalog pracy) i zapisuje pełny opis ze skillem maszyny w pliku sesji. Użyj raz na początku pracy nad grafiką, stroną, modelem 3D, animacją albo filmem, bo bez tego odczytu start sandboxa i polecenia w nim są odrzucane; bieżącą zajętość gniazd pokazuje VmDesignStudioStatus.",
+      "short": "Zwraca skrócony opis pul sandboxa projektowego (profile, zasoby, limity, role, katalog pracy, stan formy lokalnej i chmury), a skill maszyny i dokumentację środowiska dla formy z pola form zapisuje w plikach sesji. Użyj raz na początku pracy nad grafiką, stroną, modelem 3D, animacją albo filmem, bo bez tego odczytu start sandboxa i polecenia w nim są odrzucane; zajętość gniazd pokazuje VmDesignStudioStatus.",
       "program": "vm",
       "path": "tools/VmDesignStudioInfo",
       "side_effects": "read",
@@ -273,7 +273,7 @@
     },
     {
       "name": "VmLinuxInfo",
-      "short": "Zwraca skrócony opis maszyny Linux (Debian 13): zasoby, limity czasu i przesyłu, role i katalog pracy, a pełny opis ze skillem maszyny zapisuje w pliku sesji. Wywołaj raz przed pierwszym uruchomieniem maszyny i pierwszym poleceniem, bo bez tego odczytu oba są odrzucane; bieżącą zajętość gniazd pokazuje VmLinuxStatus.",
+      "short": "Zwraca skrócony opis maszyny Linux (Debian 13): zasoby, limity, role, katalog pracy i stan formy lokalnej oraz chmury, a skill maszyny i dokumentację środowiska dla formy z pola form (bez pola: obu form) zapisuje w plikach sesji. Wywołaj raz przed pierwszym uruchomieniem maszyny i pierwszym poleceniem, bo bez tego odczytu oba są odrzucane; bieżącą zajętość gniazd pokazuje VmLinuxStatus.",
       "program": "vm",
       "path": "tools/VmLinuxInfo",
       "side_effects": "read",
@@ -336,7 +336,7 @@
     },
     {
       "name": "VmWindowsInfo",
-      "short": "Zwraca skrócony opis maszyny Windows (Windows 11): zasoby, limity czasu i przesyłu, role i katalog pracy, a pełny opis ze skillem maszyny zapisuje w pliku sesji. Wywołaj raz przed pierwszym uruchomieniem maszyny i pierwszym poleceniem, bo bez tego odczytu oba są odrzucane; bieżącą zajętość gniazd pokazuje VmWindowsStatus.",
+      "short": "Zwraca skrócony opis maszyny Windows (Windows 11): zasoby, limity, role, katalog pracy i stan formy lokalnej oraz chmury, a skill maszyny i dokumentację środowiska dla formy z pola form (bez pola: obu form) zapisuje w plikach sesji. Wywołaj raz przed pierwszym uruchomieniem maszyny i pierwszym poleceniem, bo bez tego odczytu oba są odrzucane; bieżącą zajętość gniazd pokazuje VmWindowsStatus.",
       "program": "vm",
       "path": "tools/VmWindowsInfo",
       "side_effects": "read",
@@ -415,7 +415,7 @@
       "name": "vm-android-info",
       "tool": "VmAndroidInfo",
       "path": "tools/VmAndroidInfo/SKILL.md",
-      "description": "Opis puli emulatora Android 15 i odczyt skilla maszyny: zasoby, limity, role, katalog pracy, sekcje skilla. Używaj, gdy pada „przetestuj aplikację na Androidzie”, „jakie limity ma emulator”, „co jest w maszynie Android”, „pokaż pułapki emulatora”, oraz zawsze przed pierwszym `VmAndroidStart` i `VmAndroidExec` w sesji."
+      "description": "Opis puli emulatora Android 15 i odczyt skilla maszyny: zasoby, limity, role, katalog pracy, sekcje skilla. Zapisuje też dokumentację środowiska w formie lokalnej i chmury. Używaj, gdy pada „przetestuj aplikację na Androidzie”, „jakie limity ma emulator”, „co jest w maszynie Android”, „pokaż pułapki emulatora”, „czy ten host uruchomi maszynę lokalnie”, „jak skonfigurować chmurę maszyn”, oraz zawsze przed pierwszym `VmAndroidStart` i `VmAndroidExec` w sesji."
     },
     {
       "name": "vm-android-input",
@@ -499,7 +499,7 @@
       "name": "vm-design-studio-info",
       "tool": "VmDesignStudioInfo",
       "path": "tools/VmDesignStudioInfo/SKILL.md",
-      "description": "Opis pul sandboxa projektowego i odczyt skilla maszyny: profile, zasoby, limity, role, katalog pracy, sekcje skilla. Używaj, gdy pada „otwórz studio projektowe”, „jakie profile ma sandbox”, „jakie limity ma studio”, „pokaż sekcję skilla studia”, oraz zawsze przed pierwszym `VmDesignStudioStart` i `VmDesignStudioExec` w sesji."
+      "description": "Opis pul sandboxa projektowego i odczyt skilla maszyny: profile, zasoby, limity, role, katalog pracy, sekcje skilla. Zapisuje też dokumentację środowiska w formie lokalnej i chmury. Używaj, gdy pada „otwórz studio projektowe”, „jakie profile ma sandbox”, „jakie limity ma studio”, „pokaż sekcję skilla studia”, „czy ten host uruchomi maszynę lokalnie”, „jak skonfigurować chmurę maszyn”, oraz zawsze przed pierwszym `VmDesignStudioStart` i `VmDesignStudioExec` w sesji."
     },
     {
       "name": "vm-design-studio-input",
@@ -577,7 +577,7 @@
       "name": "vm-linux-info",
       "tool": "VmLinuxInfo",
       "path": "tools/VmLinuxInfo/SKILL.md",
-      "description": "Skrócony opis puli maszyn Linux (Debian 13): zasoby, limity, role i katalog pracy, z zapisem pełnego opisu i skilla maszyny w pliku sesji. Używaj, gdy pada „co jest na maszynie Linux”, „jakie limity ma maszyna”, „pokaż skill maszyny Linux”, „gdzie jest katalog pracy”, oraz zawsze raz przed pierwszym VmLinuxStart i VmLinuxExec w sesji."
+      "description": "Skrócony opis puli maszyn Linux (Debian 13): zasoby, limity, role i katalog pracy, z zapisem pełnego opisu i skilla maszyny w pliku sesji. Zapisuje też dokumentację środowiska w formie lokalnej i chmury. Używaj, gdy pada „co jest na maszynie Linux”, „jakie limity ma maszyna”, „pokaż skill maszyny Linux”, „gdzie jest katalog pracy”, „czy ten host uruchomi maszynę lokalnie”, „jak skonfigurować chmurę maszyn”, oraz zawsze raz przed pierwszym VmLinuxStart i VmLinuxExec w sesji."
     },
     {
       "name": "vm-linux-start",
@@ -619,7 +619,7 @@
       "name": "vm-windows-info",
       "tool": "VmWindowsInfo",
       "path": "tools/VmWindowsInfo/SKILL.md",
-      "description": "Skrócony opis puli maszyn Windows (Windows 11): zasoby, limity, role i katalog pracy, z zapisem pełnego opisu i skilla maszyny w pliku sesji. Używaj, gdy pada „co jest na maszynie Windows”, „jakie limity ma maszyna”, „pokaż skill maszyny Windows”, „gdzie jest katalog pracy”, oraz zawsze raz przed pierwszym VmWindowsStart i VmWindowsExec w sesji."
+      "description": "Skrócony opis puli maszyn Windows (Windows 11): zasoby, limity, role i katalog pracy, z zapisem pełnego opisu i skilla maszyny w pliku sesji. Zapisuje też dokumentację środowiska w formie lokalnej i chmury. Używaj, gdy pada „co jest na maszynie Windows”, „jakie limity ma maszyna”, „pokaż skill maszyny Windows”, „gdzie jest katalog pracy”, „czy ten host uruchomi maszynę lokalnie”, „jak skonfigurować chmurę maszyn”, oraz zawsze raz przed pierwszym VmWindowsStart i VmWindowsExec w sesji."
     },
     {
       "name": "vm-windows-input",
@@ -662,31 +662,37 @@
     {
       "name": "DANACO_TOOLS_VM_CAPTURE_CHARS",
       "default": "2000000",
-      "description": "długość domyślnej sesji maszyny, bufor wyjścia operacji",
+      "description": "długość zachowanego końca wyjścia operacji w znakach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_CLIENT_MARGIN_S",
       "default": "60",
-      "description": "limity poleceń i margines limitu operacji ponad limit polecenia",
+      "description": "zapas limitu operacji `Exec` ponad limit polecenia w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S",
       "default": "1800",
-      "description": "limity poleceń i margines limitu operacji ponad limit polecenia",
+      "description": "limit jednego polecenia `Exec` bez pola `timeout_s` w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_EXEC_TIMEOUT_MAX_S",
       "default": "7200",
-      "description": "limity poleceń i margines limitu operacji ponad limit polecenia",
+      "description": "górna granica limitu jednego polecenia `Exec` w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_FORM_DEFAULT",
       "default": "auto",
       "description": "forma wywołania bez pola `form` i bez sesji w rejestrze: `auto`, `local` albo `cloud`; inna wartość działa jak `auto`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_GUIDES_DIR",
+      "default": "puste",
+      "description": "katalog dokumentacji środowisk czytanej przez `Vm<Pula>Info`; pusty oznacza katalog `guides` programu `vm`",
       "source": "vm/README.md"
     },
     {
@@ -704,19 +710,19 @@
     {
       "name": "DANACO_TOOLS_VM_INSTALL_TIMEOUT_S",
       "default": "900",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit operacji `VmAndroidInstall` w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_LISTING_MAX_FILES",
       "default": "5000",
-      "description": "limity liczby plików wysyłki i wykazu planu zatrzymania",
+      "description": "najwyższa liczba plików wykazu planu zatrzymania",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_MAX_SESSIONS",
       "default": "4",
-      "description": "najwyższa liczba sesji maszyn jednej sesji Code CLI",
+      "description": "najwyższa liczba sesji maszyn jednej sesji Code CLI w obu formach łącznie",
       "source": "vm/README.md"
     },
     {
@@ -728,19 +734,19 @@
     {
       "name": "DANACO_TOOLS_VM_RENDER_TIMEOUT_S",
       "default": "600",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit operacji `VmDesignStudioRender` w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_RUN_TIMEOUT_S",
       "default": "300",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit operacji `VmAndroidRun`, `VmAndroidLogcat`, serii `Input` ekranu VNC i `VmDesignStudioProfile` w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_SESSION_CHARS",
       "default": "8",
-      "description": "długość domyślnej sesji maszyny, bufor wyjścia operacji",
+      "description": "liczba pierwszych znaków identyfikatora sesji Code CLI w domyślnej wartości `vm_session`",
       "source": "vm/README.md"
     },
     {
@@ -752,13 +758,13 @@
     {
       "name": "DANACO_TOOLS_VM_SHEET_TIMEOUT_S",
       "default": "210",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit operacji `VmDesignStudioSheet` w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_SHORT_TIMEOUT_S",
       "default": "120",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit operacji `Screenshot`, `VmAndroidUi` i `VmDesignStudioPreview` w sekundach",
       "source": "vm/README.md"
     },
     {
@@ -770,25 +776,25 @@
     {
       "name": "DANACO_TOOLS_VM_START_QUEUE_S",
       "default": "21600",
-      "description": "czas w kolejce i margines startu",
+      "description": "najdłuższy czas oczekiwania startu w kolejce puli (pole `czekaj_s` nagłówka startu) w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_START_TIMEOUT_S",
       "default": "300",
-      "description": "czas w kolejce i margines startu",
+      "description": "zapas limitu operacji startu ponad czas kolejki w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_STATUS_TIMEOUT_S",
       "default": "60",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit operacji `Status`, zajętości `VmCatalog` i odczytu stanu po zmianie profilu studia w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_STOP_TIMEOUT_S",
       "default": "120",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit operacji zatrzymania maszyny w sekundach",
       "source": "vm/README.md"
     },
     {
@@ -800,13 +806,13 @@
     {
       "name": "DANACO_TOOLS_VM_TOUCH_TIMEOUT_S",
       "default": "60",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit jednego gestu `VmAndroidInput` w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_TOOLS_VM_TRANSFER_TIMEOUT_S",
       "default": "1800",
-      "description": "limity czasu operacji w sekundach (`timeoutS` żądania)",
+      "description": "limit operacji `Upload` i `Get` w sekundach",
       "source": "vm/README.md"
     },
     {
@@ -818,7 +824,7 @@
     {
       "name": "DANACO_TOOLS_VM_UPLOAD_MAX_FILES",
       "default": "20000",
-      "description": "limity liczby plików wysyłki i wykazu planu zatrzymania",
+      "description": "najwyższa liczba plików jednej wysyłki `Upload` i jednego pobrania `Get`",
       "source": "vm/README.md"
     },
     {
@@ -1010,19 +1016,19 @@
     {
       "name": "DANACO_VM_CLOUD_SHEET_FILE_WAIT_S",
       "default": "90",
-      "description": "czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan",
+      "description": "czas, przez który chmura czeka na arkusz pliku z pola `file`, w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_CLOUD_SHEET_STATE_WAIT_S",
       "default": "0",
-      "description": "czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan",
+      "description": "czas, przez który chmura czeka na arkusz przy odczycie samego stanu, w sekundach",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_CLOUD_SHEET_WAIT_S",
       "default": "30",
-      "description": "czas, przez który chmura czeka na trwające generowanie arkusza: z obrazem, z polem `file`, sam stan",
+      "description": "czas, przez który chmura czeka na trwające generowanie arkusza z obrazem, w sekundach",
       "source": "vm/README.md"
     },
     {
@@ -1604,7 +1610,7 @@
     {
       "name": "DANACO_VM_LOCAL_LINUX_COMMAND_MAX_CHARS",
       "default": "64000",
-      "description": "najdłuższe polecenie `Exec`",
+      "description": "najdłuższe polecenie `VmLinuxExec` w znakach",
       "source": "vm/README.md"
     },
     {
@@ -1616,7 +1622,7 @@
     {
       "name": "DANACO_VM_LOCAL_LINUX_DISK_FILE",
       "default": "dysk.qcow2",
-      "description": "plik dysku wzorca i warstwy sesji",
+      "description": "plik dysku wzorca i warstwy sesji maszyny linux",
       "source": "vm/README.md"
     },
     {
@@ -1670,31 +1676,31 @@
     {
       "name": "DANACO_VM_LOCAL_LINUX_MAX_CPUS",
       "default": "16",
-      "description": "wymagane wątki hosta i sufit vCPU maszyny",
+      "description": "najwyższy przydział vCPU maszyny linux",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_LINUX_MAX_MEMORY_MB",
       "default": "16384",
-      "description": "wymagana pamięć hosta i sufit pamięci maszyny",
+      "description": "najwyższy przydział pamięci maszyny linux w MB",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_LINUX_MIN_CPUS",
       "default": "2",
-      "description": "wymagane wątki hosta i sufit vCPU maszyny",
+      "description": "wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_LINUX_MIN_DISK_GB",
       "default": "20",
-      "description": "wymagane wolne miejsce katalogu stanu",
+      "description": "wymagane wolne miejsce katalogu stanu w GB",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_LINUX_MIN_MEMORY_MB",
       "default": "2048",
-      "description": "wymagana pamięć hosta i sufit pamięci maszyny",
+      "description": "wymagana pamięć hosta i najmniejszy przydział pamięci maszyny w MB",
       "source": "vm/README.md"
     },
     {
@@ -1730,7 +1736,7 @@
     {
       "name": "DANACO_VM_LOCAL_LINUX_QEMU_IMG_PROGRAM",
       "default": "qemu-img",
-      "description": "program `qemu-img` w obrazie",
+      "description": "program `qemu-img` w obrazie stosu linux",
       "source": "vm/README.md"
     },
     {
@@ -1790,7 +1796,7 @@
     {
       "name": "DANACO_VM_LOCAL_LINUX_START_S",
       "default": "180",
-      "description": "najdłuższy czas do odpowiedzi SSH po starcie",
+      "description": "najdłuższy czas do odpowiedzi SSH maszyny linux po starcie w sekundach",
       "source": "vm/README.md"
     },
     {
@@ -1826,7 +1832,7 @@
     {
       "name": "DANACO_VM_LOCAL_LINUX_WORK_DIR",
       "default": "/home/danaco/praca",
-      "description": "katalog pracy maszyny",
+      "description": "katalog pracy maszyny linux",
       "source": "vm/README.md"
     },
     {
@@ -2660,7 +2666,7 @@
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_COMMAND_MAX_CHARS",
       "default": "16000",
-      "description": "najdłuższe polecenie `Exec`",
+      "description": "najdłuższe polecenie `VmWindowsExec` w znakach",
       "source": "vm/README.md"
     },
     {
@@ -2672,7 +2678,7 @@
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_DISK_FILE",
       "default": "data.qcow2",
-      "description": "plik dysku wzorca i warstwy sesji",
+      "description": "plik dysku wzorca i warstwy sesji maszyny windows",
       "source": "vm/README.md"
     },
     {
@@ -2690,31 +2696,31 @@
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_MAX_CPUS",
       "default": "16",
-      "description": "wymagane wątki hosta i sufit vCPU maszyny",
+      "description": "najwyższy przydział vCPU maszyny windows",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_MAX_MEMORY_MB",
       "default": "32768",
-      "description": "wymagana pamięć hosta i sufit pamięci maszyny",
+      "description": "najwyższy przydział pamięci maszyny windows w MB",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_MIN_CPUS",
       "default": "2",
-      "description": "wymagane wątki hosta i sufit vCPU maszyny",
+      "description": "wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB",
       "default": "64",
-      "description": "wymagane wolne miejsce katalogu stanu",
+      "description": "wymagane wolne miejsce katalogu stanu w GB",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_MIN_MEMORY_MB",
       "default": "4096",
-      "description": "wymagana pamięć hosta i sufit pamięci maszyny",
+      "description": "wymagana pamięć hosta i najmniejszy przydział pamięci maszyny w MB",
       "source": "vm/README.md"
     },
     {
@@ -2738,13 +2744,13 @@
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM",
       "default": "qemu-img",
-      "description": "program `qemu-img` w obrazie",
+      "description": "program `qemu-img` w obrazie dockur",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_RDP_PORT",
       "default": "3389",
-      "description": "porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP",
+      "description": "port RDP kontenera (TCP i UDP)",
       "source": "vm/README.md"
     },
     {
@@ -2774,13 +2780,13 @@
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_SSH_PORT",
       "default": "22",
-      "description": "porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP",
+      "description": "port SSH kontenera",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_START_S",
       "default": "300",
-      "description": "najdłuższy czas do odpowiedzi SSH po starcie",
+      "description": "najdłuższy czas do odpowiedzi SSH maszyny windows po starcie w sekundach",
       "source": "vm/README.md"
     },
     {
@@ -2828,7 +2834,7 @@
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_VNC_PORT",
       "default": "5900",
-      "description": "porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP",
+      "description": "port ekranu VNC kontenera",
       "source": "vm/README.md"
     },
     {
@@ -2840,13 +2846,13 @@
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_WEB_PORT",
       "default": "8006",
-      "description": "porty kontenera: SSH, VNC, podgląd w przeglądarce, RDP",
+      "description": "port podglądu ekranu w przeglądarce",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_WORK_DIR",
       "default": "C:\\praca",
-      "description": "katalog pracy maszyny",
+      "description": "katalog pracy maszyny windows",
       "source": "vm/README.md"
     }
   ]

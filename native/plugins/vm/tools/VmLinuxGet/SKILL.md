@@ -41,6 +41,22 @@ Narzędzie nie ma poleceń; wywołanie opisują parametry.
 
 Uwagi w wierszu podsumowania: `nadpisano N (op-N)`, `identyczne N`, `bez zmian od poprzedniego pobrania N`, `chronione pominięte N`, `pominięte przez maszynę: …`. Skrót to 12 pierwszych znaków sha256 treści.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `linux`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmLinuxInfo` w `$DANACO_SESSION/native/vm/guides/linux.md`.
+
+### Forma lokalna (`local`)
+
+- Pobranie: `tar --hard-dereference -chzf - | base64 -w 0` w maszynie przez SSH; ścieżki względne wobec `/home/danaco/praca`, bez `..`, ścieżek bezwzględnych i znaków powłoki.
+- Najwyżej 50 ścieżek (`DANACO_VM_LOCAL_DOWNLOAD_MAX_PATHS`), wyniki do 2048 MB (`DANACO_VM_LOCAL_RESULTS_MAX_MB`) i 20000 plików. Limit operacji 1800 s.
+- Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 2048 MB pamięci, 20 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"pobierz","sciezki":[…]}`; archiwum przychodzi ramką `dane` i jest rozpakowywane w katalogu sesji przed porównaniem z `target_dir`.
+- Limity: 4096 MB (`DANACO_VM_CLOUD_DOWNLOAD_MAX_MB`) i 200000 plików. Nieudane nawiązanie połączenia jest ponawiane najwyżej 2 razy co 1000 ms (`DANACO_VM_CLOUD_CONNECT_RETRIES`, `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS`).
+- Adres chmury `linux`: `DANACO_VM_CLOUD_LINUX_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_LINUX_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Pierwsze pobranie katalogu `dist`:
@@ -86,6 +102,32 @@ Pobranie przyrostowe bez zmian w maszynie:
 
 ```text
 pobrano 0 plików (0 B) do /projekty/app/wyniki; bez zmian od poprzedniego pobrania 2
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "paths": ["dist"], "target_dir": "/projekty/app/wyniki" }
+```
+
+```text
+pobrano 2 plików (11 B) do /projekty/app/wyniki
+dist/app.js 4 B a405eba78bf2
+dist/raport.txt 7 B 743029077b62
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "paths": ["dist"], "target_dir": "/projekty/app/wyniki" }
+```
+
+```text
+forma local niedostępna dla puli linux (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+- wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm
+forma cloud dostępna: wywołaj VmLinuxGet ponownie z form="cloud"
 ```
 
 ## Zasady działania

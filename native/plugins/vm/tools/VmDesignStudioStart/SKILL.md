@@ -46,6 +46,23 @@ Schemat wymaga `profile` i `project`; wywołanie bez któregokolwiek jest odrzuc
 
 Forma `local`: sandbox to kontener Docker albo Podman na hoście Code CLI z obrazu budowanego lokalnie (Debian 13, Xvfb, openbox, x11vnc z hasłem sesji, websockify i noVNC, programy profili z `DANACO_VM_LOCAL_STUDIO_PACKAGES`); pierwszy start buduje obraz i trwa najdłużej, a etapy budowy przychodzą zdarzeniami stanu. Projekt jest zamontowany tylko do odczytu w `/projekt`, zapis wyłącznie w `/praca`. Każdy rodzaj sandboxa ma na hoście `DANACO_VM_LOCAL_STUDIO_SLOTS` gniazd (domyślnie 2) i nie ma kolejki: `brak wolnego gniazda rodzaju …` wymaga zatrzymania sesji tego rodzaju albo wyższego limitu. Błąd `sandbox nie wystartował: …` z końcem dziennika kontenera oznacza brak programu w obrazie albo za krótki `DANACO_VM_LOCAL_STUDIO_START_S`; kontener i pliki sesji są wtedy usuwane.
 
+## Formy pracy
+
+Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `design-studio`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmDesignStudioInfo` w `$DANACO_SESSION/native/vm/guides/design-studio.md`.
+
+### Forma lokalna (`local`)
+
+- Pierwszy start buduje obraz `DANACO_VM_LOCAL_STUDIO_IMAGE` ze znacznikiem skrótu pliku budowy (Xvfb, x11vnc, noVNC, Inkscape, Chromium, Blender, Kdenlive, HyperFrames; do 7200 s). `project` jest montowany tylko do odczytu w `/projekt`, praca leży w `/praca`; profil wybiera rodzaj sandboxa (`graphics` i `web` → `graphics`, `3d` i `animation` → `3d`, `video` → `video`), 2 gniazda na rodzaj; gotowość `studio-sesja gotowosc` do 90 s.
+- Brak wolnego gniazda rodzaju daje od razu błąd `brak wolnego gniazda rodzaju <rodzaj>: zajęte N/2 (sesje: …) — zatrzymaj sesję albo zmień DANACO_VM_LOCAL_STUDIO_SLOTS`; forma lokalna studia nie ma kolejki. Ponowny start działającego sandboxa zwraca `juz_trwala` bez ponownego startu.
+- Nieudany albo przerwany start usuwa kontener i pliki sesji; wpis rejestru sesji powstaje wyłącznie po udanym starcie. Wymagania hosta Code CLI: `docker` albo `podman` (bez KVM), co najmniej 2 wątki procesora, 4096 MB pamięci i 20 GB wolnego miejsca katalogu stanu; host bez nich zgłasza powody i wskazuje formę `cloud`.
+
+### Forma chmury (`cloud`)
+
+- Nagłówek `{"op":"start","tryb":"praca","czekaj_s":21600,"profil":"grafika","projekt":…}`; chmura stawia maszynę z czystego wzorca albo kolejkuje start, a komunikaty kolejki i rozruchu z ramek `postep` trafiają do zdarzeń stanu. Limit operacji 21600 s + 300 s.
+- Profil jest wysyłany pod nazwą chmury (`grafika`, `strony`, `3d`, `animacja`, `wideo`), a strefę wybiera przypisanie profili ze `strefy`. Projekt: ścieżka hosta dla `unix://`, a dla `tls://` i `tcp://` archiwum tar.gz katalogu z polami `projekt`, `projekt_archiwum: true` i `rozmiar` (do 2048 MB, `DANACO_VM_CLOUD_PROJECT_MAX_MB`); brama chmury podaje je sandboxowi jako `/projekt`.
+- Żądanie zmienia maszynę, więc nie jest ponawiane; brak połączenia daje kod 69 i treść `chmura <środowisko> nieosiągalna (<adres>): <powód>`. Odmowa chmury (ramka `koniec` z `ok: false`) daje kod 1 (`DANACO_VM_CLOUD_FAILURE_CODE`) z treścią pola `blad`.
+- Adres chmury `design-studio`: `DANACO_VM_CLOUD_DESIGN_STUDIO_ENDPOINT` (domyślnie `unix:///run/danaco-vm-broker/api.sock`); `tls://host:port` i `tcp://127.0.0.1:port` wysyłają wiersz uwierzytelnienia z tokenem z pliku `DANACO_VM_CLOUD_DESIGN_STUDIO_TOKEN_FILE` albo `DANACO_VM_CLOUD_TOKEN_FILE`. Każde wywołanie, które nawiązało łącze, dopisuje wiersz rozliczenia do `$DANACO_SESSION/native/vm/cloud-billing.jsonl`.
+
 ## Przykłady
 
 Sandbox profilu `web` z samoczynnym zatrzymaniem po 60 minutach i pobraniem wyników (odpowiedź klienta z testów programu):
@@ -75,6 +92,31 @@ Brak katalogu projektu: wywołanie z samym polem `profile` (wejście `{"profile"
 
 ```text
 ERR invalid_argument: project: wymagane
+```
+
+Ta sama operacja w formie chmury (`form: "cloud"`); wynik ma ten sam kształt co w formie lokalnej:
+
+```json
+{ "form": "cloud", "profile": "web", "project": "/srv/projekt/strona", "ttl_min": 60, "get_on_stop": ["wynik"], "target_dir": "/srv/projekt/wyniki" }
+```
+
+```text
+gotowa: design-studio/abcd1234 po 1.2 s, samoczynne zatrzymanie po 60 min bezczynności
+gniazdo 2, katalog pracy /praca
+uwaga: wzorzec sprzed 30 dni
+```
+
+Forma lokalna na hoście bez środowiska kontenerów (`form: "local"`); wynik błędu z kodem 69, operacja niewykonana:
+
+```json
+{ "form": "local", "profile": "web", "project": "/srv/projekt/strona", "ttl_min": 60, "get_on_stop": ["wynik"], "target_dir": "/srv/projekt/wyniki" }
+```
+
+```text
+forma local niedostępna dla puli design-studio (pole form):
+- środowisko kontenerów docker: brak programu na PATH
+- środowisko kontenerów podman: brak programu na PATH
+forma cloud dostępna: wywołaj VmDesignStudioStart ponownie z form="cloud"
 ```
 
 ## Zasady działania
