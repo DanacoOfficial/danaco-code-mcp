@@ -44,7 +44,7 @@ Narzędzia nie mają poleceń (`action`); wspólny parametr `max_chars` (domyśl
 | `format` | `text`, `json` | `json`: dane strukturalne wyniku z polem `text` | `text` |
 | `fields` | string[] | nazwy pól postaci `json`; nieznana nazwa to błąd z wykazem dostępnych pól | wszystkie |
 
-Postać wyniku: pierwszy wiersz `@ etag=<12 znaków>`, dalej treść. Zarys ma wiersze `tytuł:`, `zn.:`, `sekcje (zn.):` (nagłówki z wcięciem poziomu i liczbą znaków sekcji), `początek:` oraz `pełna treść: <ścieżka bezwzględna>`. Wsad: blok `=== <adres>` na każdy adres; treść ponad udział znaków kończy wiersz `[+N zn.; pełna treść: <ścieżka>]`, błąd adresu to wiersz `ERR kod: komunikat`.
+Postać wyniku: pierwszy wiersz `@ etag=<12 znaków>`, dalej treść. Zarys ma wiersze `tytuł:`, `zn.:`, `sekcje (zn.):` (nagłówki z wcięciem poziomu i liczbą znaków sekcji), `początek:` oraz `pełna treść: <ścieżka bezwzględna>`. Wsad: blok `=== <adres>` na każdy adres; treść ponad udział znaków kończy wiersz `[+N zn.; pełna treść: <ścieżka>]`, wliczany do udziału adresu, ale zajmujący najwyżej jego połowę (dłuższa ścieżka katalogu sesji skraca pokazaną treść zamiast ucinać dalsze adresy), błąd adresu to wiersz `ERR kod: komunikat`.
 
 ## Parametry `SearchWeb`
 
