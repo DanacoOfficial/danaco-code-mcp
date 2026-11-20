@@ -3,7 +3,7 @@
 // Version: 1.1.0
 
 import { afterAll, afterEach, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { localHarness, responseOf } from "./local-helpers.ts";
 import type { LocalHarness } from "./local-helpers.ts";
@@ -181,6 +181,59 @@ test("linux: limit gniazd hosta, sesja o nazwie spoza zapisu nazw kontenerów i 
   expect(session.join(" ")).toContain("--user 0:0 --device " + local.kvm + " --group-add keep-groups");
   expect(session).toContain("pl.danaco.vm.session=Zadanie_1");
   expect(responseOf(await local.run("linux", { op: "stop" }, { vmSession: "Zadanie_1" }))).toEqual({ zakonczono: true, gniazdo: 1 });
+});
+
+test("linux: dwa konta na jednym demonie: ta sama sesja bez kolizji nazw, a wykaz, gniazda i zatrzymanie dotyczą tylko konta", async () => {
+  const first = linuxHarness({ DANACO_VM_LOCAL_SLOTS: "1" });
+  const second = localHarness({ env: { DANACO_VM_LOCAL_LINUX_SOURCE_URL: "http://127.0.0.1:" + server.port + "/", DANACO_TEST_VM_ROOT: first.root, DANACO_VM_LOCAL_SLOTS: "1" } });
+  try {
+    const start = { op: "start", queueS: 60, device: "", project: "" } as const;
+    expect((await first.run("linux", start)).code).toBe(0);
+    const other = await second.run("linux", start);
+    expect(other.stderr).toBe("");
+    expect(responseOf(other)["sesja"]).toMatchObject({ zadanie: "s1", gniazdo: 1, id: second.name("linux", "s1") });
+    expect(second.name("linux", "s1")).not.toBe(first.name("linux", "s1"));
+    expect(readdirSync(join(first.root, "containers")).filter((name) => !name.includes("template")).sort()).toEqual([first.name("linux", "s1") + ".json", second.name("linux", "s1") + ".json"].sort());
+    for (const account of [first, second]) {
+      expect(responseOf(await account.run("linux", { op: "status" }))["sesje"]).toEqual([expect.objectContaining({ zadanie: "s1", id: account.name("linux", "s1"), gotowa: true })]);
+    }
+    expect((await first.run("linux", { op: "stop" })).code).toBe(0);
+    expect(existsSync(join(first.root, "containers", second.name("linux", "s1") + ".json"))).toBe(true);
+    expect((await second.run("linux", { op: "exec", command: "echo drugie", commandTimeoutS: 30, desktop: false })).output).toEqual(["drugie"]);
+  } finally {
+    await second.close();
+  }
+});
+
+test("linux: gniazdo sesji z martwym kontenerem i pozostawionym katalogiem zwalniają stan i start z komunikatem", async () => {
+  const local = linuxHarness({ DANACO_VM_LOCAL_SLOTS: "1" });
+  const stateDir = join(local.storage, "linux");
+  const start = { op: "start", queueS: 60, device: "", project: "" } as const;
+  expect((await local.run("linux", start, { vmSession: "a" })).code).toBe(0);
+  const stored = join(local.root, "containers", local.name("linux", "a") + ".json");
+  writeFileSync(stored, JSON.stringify({ ...(JSON.parse(readFileSync(stored, "utf8")) as Record<string, unknown>), running: false }));
+  const taken = await local.run("linux", start, { vmSession: "b" });
+  expect(taken).toMatchObject({ code: 0, stderr: "gniazdo 1 zwolnione: maszyna sesji a nie działa (kontener zatrzymany); katalog sesji zostaje do Stop albo ponownego Start tej sesji" });
+  expect(existsSync(join(stateDir, "sessions", local.name("linux", "a")))).toBe(true);
+  expect(readFileSync(join(stateDir, "slots", "1", "sesja"), "utf8")).toBe(local.name("linux", "b"));
+  const lost = JSON.parse(readFileSync(join(stateDir, "sessions", local.name("linux", "a"), "session.json"), "utf8")) as Record<string, unknown>;
+  expect(lost).toMatchObject({ session: "a", ready: false, lost: "kontener zatrzymany" });
+  const exec = await local.run("linux", { op: "exec", command: "true", commandTimeoutS: 5, desktop: false }, { vmSession: "a" });
+  expect(exec.stderr).toBe("maszyna sesji a nie działa (kontener zatrzymany), gniazdo zwolnione — zakończ sesję (Stop) albo zacznij od nowa (Start)");
+  expect(responseOf(await local.run("linux", { op: "status" }))["sesje"]).toEqual([expect.objectContaining({ zadanie: "b", gniazdo: 1, gotowa: true })]);
+
+  rmSync(join(local.root, "containers", local.name("linux", "b") + ".json"));
+  const status = await local.run("linux", { op: "status" }, { vmSession: "a" });
+  expect(status.stderr).toBe("gniazdo 1 zwolnione: maszyna sesji b nie działa (kontener usunięty); katalog sesji zostaje do Stop albo ponownego Start tej sesji");
+  expect(responseOf(status)).toMatchObject({ sesje: [], maszyny: {} });
+  expect(existsSync(join(stateDir, "slots", "1"))).toBe(false);
+  expect((await local.run("linux", { op: "status" })).stderr).toBe("");
+  const restarted = await local.run("linux", start, { vmSession: "a" });
+  expect(restarted).toMatchObject({ code: 0, stderr: "" });
+  expect(responseOf(restarted)["gniazdo"]).toBe(1);
+  expect((await local.run("linux", { op: "stop" }, { vmSession: "b" })).code).toBe(0);
+  expect(existsSync(join(stateDir, "sessions", local.name("linux", "b")))).toBe(false);
+  expect(readFileSync(join(stateDir, "slots", "1", "sesja"), "utf8")).toBe(local.name("linux", "a"));
 });
 
 test("linux: zły skrót obrazu, brak cloud-init, odmowa bramki uprawnień i maszyna, która kończy pracę przy starcie", async () => {
