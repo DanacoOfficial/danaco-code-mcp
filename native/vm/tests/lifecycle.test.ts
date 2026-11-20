@@ -119,6 +119,9 @@ test("status: trzy wiersze, etag i wynik bez zmian", async () => {
   const queued = await harness.call("VmLinuxStatus", { unchanged_since: etag });
   expect(queued.text).toContain("kolejka: 1 (pozycja własna 1)");
   expect(queued.text).toContain("sesja abcd1234: brak");
+  const note = "gniazdo 1 zwolnione: maszyna sesji b nie działa (kontener usunięty); katalog sesji zostaje do Stop albo ponownego Start tej sesji";
+  harness.backend.on("status", { stdout: JSON.stringify(STATE), stderr: note });
+  expect((await harness.call("VmLinuxStatus", { unchanged_since: etag })).text).toBe(status.text + "\n" + note);
   harness.backend.on("status", { stdout: "tekst zwykły" });
   expect((await harness.call("VmWindowsStatus")).text).toBe("tekst zwykły");
   harness.backend.on("status", { code: 1, stderr: "danaco-vm: usługa nie działa" });
