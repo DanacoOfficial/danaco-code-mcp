@@ -47,11 +47,6 @@ const WINDOWS = {
   OUTPUT_WIDTH: 4096,
   VNC_TIMEOUT_S: 60,
   CLIPBOARD_WAIT_S: 10,
-  MAX_ACTIONS: 100,
-  TYPE_MAX_CHARS: 500,
-  PASTE_MAX_CHARS: 20000,
-  PAUSE_MAX_S: 30,
-  SCREEN_MAX_PX: 8192,
 } as const;
 
 type WindowsSettings = Branch<typeof WINDOWS>;

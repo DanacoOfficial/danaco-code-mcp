@@ -6,17 +6,17 @@ import { randomUUID } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join } from "node:path";
 import { ArchiveError, packDirectory, relativeParts, unpackArchive } from "../archive.ts";
-import type { ArchiveLimits } from "../archive.ts";
 import type { VmResult } from "../backend.ts";
 import type { OperationOf } from "../requests.ts";
-import { adb, adbProgram, AndroidError, containerRun, DEVICE_COMMAND, inContainer, onDevice, quoted, remainingMs, serialOf, sessionHome, tail } from "./android-device.ts";
+import { adb, adbProgram, AndroidError, containerRun, DEVICE_COMMAND, errorText, inContainer, onDevice, remainingMs, serialOf, sessionHome } from "./android-device.ts";
 import type { AndroidRun } from "./android-device.ts";
-import { words } from "./android-image.ts";
 import { touchCommand } from "./android-input.ts";
 import { screenOf } from "./android-settings.ts";
 import { systemImageParts } from "./android-template.ts";
 import type { Slot } from "./android-slots.ts";
 import { uiElements } from "./android-ui.ts";
+import { argumentsOf, settingsOf, signalOf, transferLimits } from "./settings.ts";
+import { unixQuote } from "./ssh.ts";
 
 type Outcome = Omit<VmResult, "durationMs">;
 
@@ -25,8 +25,6 @@ const ACTIVITY = /^[A-Za-z0-9_.$]+$/;
 const LOG_FILTER = /^[A-Za-z0-9_.*:\s]{1,200}$/;
 const UNSAFE_PATH = /[\x00-\x1f'"`$\\;&|<>]/;
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
-const MEGABYTE = 1024 * 1024;
-const LISTED_ITEMS = 50;
 const CRASH_SEPARATOR = "\n--- bufor awarii ---\n";
 
 function json(value: unknown): Outcome {
@@ -49,10 +47,6 @@ function containerOfSlot(slot: Slot): string {
   return slot.record?.kontener ?? "";
 }
 
-function transferLimits(run: AndroidRun): ArchiveLimits {
-  return { maxBytes: run.settings.TRANSFER_MAX_MB * MEGABYTE, maxFiles: run.local.call.settings.numbers.UPLOAD_MAX_FILES };
-}
-
 /** Polecenie powłoki urządzenia z limitem i zabiciem grupy procesów w kontenerze po limicie albo zatrzymaniu zadania. */
 async function execCommand(run: AndroidRun, slot: Slot, operation: OperationOf<"exec">): Promise<Outcome> {
   const settings = run.settings;
@@ -69,7 +63,7 @@ async function execCommand(run: AndroidRun, slot: Slot, operation: OperationOf<"
   };
   const timeoutMs = Math.min(operation.commandTimeoutS * 1000, remainingMs(run));
   try {
-    const outcome = await run.local.runtime.run(["exec", "-e", "HOME=" + sessionHome(settings), name, "setsid", "sh", "-c", script, "sh", text], { timeoutMs, signal: call.context.signal, onLine });
+    const outcome = await run.local.runtime.run(["exec", "-e", "HOME=" + sessionHome(settings), name, "setsid", "sh", "-c", script, "sh", text], { timeoutMs, signal: signalOf(run.local), onLine });
     if (outcome.timedOut || outcome.stopped) await run.local.runtime.run(["exec", name, "sh", "-c", 'kill -KILL -"$(cat ' + pidFile + ')" 2>/dev/null; true'], { timeoutMs: settings.STEP_TIMEOUT_S * 1000 });
     const code = outcome.timedOut ? call.settings.numbers.TIMEOUT_CODE : (outcome.exitCode ?? 1);
     return { code, stdout: outcome.stdout, stderr: outcome.stderr, timedOut: outcome.timedOut };
@@ -94,9 +88,10 @@ async function upload(run: AndroidRun, slot: Slot, operation: OperationOf<"uploa
   if (operation.replace) rmSync(input, { recursive: true, force: true });
   mkdirSync(input, { recursive: true });
   try {
-    const packed = await packDirectory(operation.sourceDir, transferLimits(run));
-    const unpacked = await unpackArchive(packed.bytes, input, transferLimits(run), true);
-    return json({ plikow: unpacked.files, bajtow: unpacked.size, pakiety_do_instalacji: packagesIn(input).slice(0, LISTED_ITEMS), katalog: "wejscie", pominiete: packed.skipped.slice(0, LISTED_ITEMS) });
+    const limits = transferLimits(settingsOf(run.local), "upload");
+    const packed = await packDirectory(operation.sourceDir, limits);
+    const unpacked = await unpackArchive(packed.bytes, input, limits, true);
+    return json({ plikow: unpacked.files, bajtow: unpacked.size, pakiety_do_instalacji: packagesIn(input).slice(0, run.settings.LISTED_MAX), katalog: "wejscie", pominiete: packed.skipped.slice(0, run.settings.LISTED_MAX) });
   } catch (error) {
     if (error instanceof ArchiveError) throw new AndroidError("archiwum odrzucone: " + error.message);
     throw error;
@@ -105,7 +100,7 @@ async function upload(run: AndroidRun, slot: Slot, operation: OperationOf<"uploa
 
 /** Ścieżka urządzenia do pobrania: względna liczy się od `/sdcard/`, dozwolone wyłącznie katalogi z ustawień. */
 function devicePath(run: AndroidRun, raw: string): string {
-  const prefixes = words(run.settings.DOWNLOAD_PREFIXES);
+  const prefixes = argumentsOf(run.settings.DOWNLOAD_PREFIXES);
   const path = raw.trim().startsWith("/") ? raw.trim() : "/sdcard/" + raw.trim();
   if (path.split("/").includes("..") || !prefixes.some((prefix) => path.startsWith(prefix)) || UNSAFE_PATH.test(path)) {
     throw new AndroidError("niedozwolona ścieżka: " + JSON.stringify(path) + " (dozwolone: " + prefixes.join(", ") + ")");
@@ -115,7 +110,8 @@ function devicePath(run: AndroidRun, raw: string): string {
 
 async function download(run: AndroidRun, slot: Slot, operation: OperationOf<"download">): Promise<Outcome> {
   const settings = run.settings;
-  if (operation.paths.length === 0 || operation.paths.length > settings.DOWNLOAD_MAX_PATHS) throw new AndroidError("podaj od 1 do " + settings.DOWNLOAD_MAX_PATHS + " ścieżek w urządzeniu (np. /sdcard/Download/raport.txt)");
+  const maxPaths = settingsOf(run.local).DOWNLOAD_MAX_PATHS;
+  if (operation.paths.length === 0 || operation.paths.length > maxPaths) throw new AndroidError("podaj od 1 do " + maxPaths + " ścieżek w urządzeniu (np. /sdcard/Download/raport.txt)");
   const paths = operation.paths.map((raw) => devicePath(run, raw));
   const name = containerOfSlot(slot);
   const output = join(exchangeDir(slot), "wyjscie");
@@ -139,9 +135,10 @@ async function download(run: AndroidRun, slot: Slot, operation: OperationOf<"dow
       }
     }
     if (downloaded.length === 0) throw new AndroidError("nie znaleziono żadnej ze wskazanych ścieżek w urządzeniu");
-    const packed = await packDirectory(output, transferLimits(run));
-    const unpacked = await unpackArchive(packed.bytes, operation.targetDir, transferLimits(run), true);
-    return json({ plikow: unpacked.files, bajtow: unpacked.size, sciezki: downloaded.slice(0, LISTED_ITEMS), pominiete: packed.skipped.slice(0, LISTED_ITEMS) });
+    const limits = transferLimits(settingsOf(run.local), "results");
+    const packed = await packDirectory(output, limits);
+    const unpacked = await unpackArchive(packed.bytes, operation.targetDir, limits, true);
+    return json({ plikow: unpacked.files, bajtow: unpacked.size, sciezki: downloaded.slice(0, run.settings.LISTED_MAX), pominiete: packed.skipped.slice(0, run.settings.LISTED_MAX) });
   } catch (error) {
     if (error instanceof ArchiveError) throw new AndroidError(error.message);
     throw error;
@@ -159,7 +156,7 @@ async function screenshot(run: AndroidRun, slot: Slot, operation: OperationOf<"s
   try {
     const outcome = await containerRun(run, ["exec", "-e", "HOME=" + sessionHome(settings), containerOfSlot(slot), "sh", "-c", command], settings.STEP_TIMEOUT_S);
     const png = existsSync(local) ? readFileSync(local) : new Uint8Array();
-    if (outcome.exitCode !== 0 || !PNG_SIGNATURE.every((byte, index) => png[index] === byte)) throw new AndroidError("zrzut ekranu nie powiódł się: " + tail(outcome.stderr));
+    if (outcome.exitCode !== 0 || !PNG_SIGNATURE.every((byte, index) => png[index] === byte)) throw new AndroidError("zrzut ekranu nie powiódł się: " + errorText(run, outcome.stderr));
     mkdirSync(dirname(operation.targetFile), { recursive: true });
     writeFileSync(operation.targetFile, png);
     return json({ bajtow: png.byteLength });
@@ -170,7 +167,7 @@ async function screenshot(run: AndroidRun, slot: Slot, operation: OperationOf<"s
 
 async function touch(run: AndroidRun, slot: Slot, operation: OperationOf<"touch">): Promise<Outcome> {
   const result = await onDevice(run, containerOfSlot(slot), touchCommand(run.settings, operation.action));
-  if (result.code !== 0) throw new AndroidError("sterowanie nie powiodło się: " + tail(result.text));
+  if (result.code !== 0) throw new AndroidError("sterowanie nie powiodło się: " + errorText(run, result.text));
   return json({ akcji: 1 });
 }
 
@@ -198,7 +195,7 @@ async function installApk(run: AndroidRun, slot: Slot, file: { host: string; par
   const analyzed = await inContainer(run, name, [settings.CONTAINER_SDK_DIR + "/" + settings.APK_ANALYZER, "manifest", "application-id", inside]);
   run.local.call.progress("Instalacja " + basename(file.host));
   const installed = await adb(run, name, ["install", "-r", "-t", "-g", inside], run.local.call.request.timeoutS);
-  if (installed.code !== 0 || !installed.text.includes("Success")) throw new AndroidError("instalacja APK nie powiodła się: " + tail(installed.text, 400));
+  if (installed.code !== 0 || !installed.text.includes("Success")) throw new AndroidError("instalacja APK nie powiodła się: " + errorText(run, installed.text));
   const pkg = analyzed.code === 0 ? lastLine(analyzed.text) : "";
   return json({ zainstalowano: basename(file.host), pakiet: PACKAGE.test(pkg) ? pkg : null, plikow_apk: 1 });
 }
@@ -214,7 +211,7 @@ async function debugKey(run: AndroidRun, slot: Slot): Promise<string> {
     settings.CONTAINER_KEYTOOL, "-genkeypair", "-keystore", inside, "-storepass", pass, "-alias", "androiddebugkey",
     "-keypass", pass, "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000", "-dname", "CN=Android Debug,O=Android,C=US",
   ]);
-  if (created.code !== 0) throw new AndroidError("nie udało się założyć klucza debug: " + tail(created.text, 200));
+  if (created.code !== 0) throw new AndroidError("nie udało się założyć klucza debug: " + errorText(run, created.text));
   return inside;
 }
 
@@ -243,15 +240,15 @@ async function installBundle(run: AndroidRun, slot: Slot, file: { host: string; 
     const spec = "--device-spec=" + apksInside + "/urzadzenie.json";
     run.local.call.progress("bundletool: APK dla urządzenia z " + basename(file.host));
     const built = await inContainer(run, name, [...bundletool, "build-apks", "--bundle=" + inside, "--output=" + apksInside + "/pakiet.apks", spec, "--ks=" + key, "--ks-pass=" + pass, "--ks-key-alias=androiddebugkey", "--key-pass=" + pass], run.local.call.request.timeoutS);
-    if (built.code !== 0) throw new AndroidError("bundletool build-apks: " + tail(built.text, 400));
+    if (built.code !== 0) throw new AndroidError("bundletool build-apks: " + errorText(run, built.text));
     const extracted = await inContainer(run, name, [...bundletool, "extract-apks", "--apks=" + apksInside + "/pakiet.apks", "--output-dir=" + apksInside + "/apk", spec], run.local.call.request.timeoutS);
-    if (extracted.code !== 0) throw new AndroidError("bundletool extract-apks: " + tail(extracted.text, 400));
+    if (extracted.code !== 0) throw new AndroidError("bundletool extract-apks: " + errorText(run, extracted.text));
     const manifest = await inContainer(run, name, [...bundletool, "dump", "manifest", "--bundle=" + inside, "--xpath=/manifest/@package"]);
     const apk = existsSync(join(directory, "apk")) ? readdirSync(join(directory, "apk")).filter((entry) => entry.endsWith(".apk")).sort() : [];
     if (apk.length === 0) throw new AndroidError("bundletool nie wyodrębnił żadnego APK z " + basename(file.host));
     run.local.call.progress("Instalacja " + apk.length + " APK (install-multiple)");
     const installed = await adb(run, name, ["install-multiple", "-r", "-t", "-g", ...apk.map((entry) => apksInside + "/apk/" + entry)], run.local.call.request.timeoutS);
-    if (installed.code !== 0 || !installed.text.includes("Success")) throw new AndroidError("instalacja APK z AAB nie powiodła się: " + tail(installed.text, 400));
+    if (installed.code !== 0 || !installed.text.includes("Success")) throw new AndroidError("instalacja APK z AAB nie powiodła się: " + errorText(run, installed.text));
     const pkg = manifest.code === 0 ? lastLine(manifest.text) : "";
     return json({ zainstalowano: basename(file.host), pakiet: PACKAGE.test(pkg) ? pkg : null, plikow_apk: apk.length, apk });
   } finally {
@@ -279,15 +276,15 @@ async function launch(run: AndroidRun, slot: Slot, operation: OperationOf<"launc
     component = lastLine(resolved.text);
     if (!component.includes("/")) throw new AndroidError("pakiet " + operation.packageName + " nie ma aktywności startowej (czy jest zainstalowany?)");
   }
-  const started = await onDevice(run, name, "am start -W -n " + quoted(component));
-  if (started.code !== 0 || started.text.includes("Error")) throw new AndroidError("uruchomienie nie powiodło się: " + tail(started.text, 400));
+  const started = await onDevice(run, name, "am start -W -n " + unixQuote(component));
+  if (started.code !== 0 || started.text.includes("Error")) throw new AndroidError("uruchomienie nie powiodło się: " + errorText(run, started.text));
   const total = /TotalTime:\s*(\d+)/.exec(started.text);
   return json({ uruchomiono: component, czas_startu_ms: total === null ? null : Number(total[1]) });
 }
 
 async function interfaceTree(run: AndroidRun, slot: Slot): Promise<Outcome> {
   const dumped = await onDevice(run, containerOfSlot(slot), "uiautomator dump /sdcard/.ui.xml >/dev/null && cat /sdcard/.ui.xml && rm -f /sdcard/.ui.xml");
-  if (dumped.code !== 0) throw new AndroidError("zrzut drzewa interfejsu (uiautomator) nie powiódł się: " + tail(dumped.text, 200));
+  if (dumped.code !== 0) throw new AndroidError("zrzut drzewa interfejsu (uiautomator) nie powiódł się: " + errorText(run, dumped.text));
   return json(uiElements(dumped.text, run.settings.UI_MAX_ELEMENTS));
 }
 

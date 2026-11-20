@@ -21,7 +21,7 @@ afterEach(async () => {
   current = null;
 });
 
-/** Klient VNC zastępczy: zapisuje cele i akcje, zwraca obraz PNG albo podany powód błędu. */
+/** Klient VNC zastępczy: zapisuje cele i akcje, zwraca obraz PNG albo powód błędu z przedrostkiem jak klient VNC formy lokalnej. */
 function fakeVnc(): VncClient & { targets: VncTarget[]; replays: PointerAction[][]; failure: string } {
   const client = {
     targets: [] as VncTarget[],
@@ -29,12 +29,12 @@ function fakeVnc(): VncClient & { targets: VncTarget[]; replays: PointerAction[]
     failure: "",
     async screenshot(target: VncTarget) {
       client.targets.push(target);
-      return client.failure === "" ? { ok: true as const, png: samplePng(4, 3), width: 4, height: 3 } : { ok: false as const, reason: client.failure };
+      return client.failure === "" ? { ok: true as const, png: samplePng(4, 3), width: 4, height: 3 } : { ok: false as const, reason: "zrzut ekranu nie powiódł się: " + client.failure };
     },
     async input(target: VncTarget, actions: readonly PointerAction[]) {
       client.targets.push(target);
       client.replays.push([...actions]);
-      return client.failure === "" ? { ok: true as const, done: actions.length } : { ok: false as const, done: 1, reason: client.failure };
+      return client.failure === "" ? { ok: true as const, done: actions.length } : { ok: false as const, done: 1, reason: "sterowanie nie powiodło się: " + client.failure };
     },
   };
   return client;
@@ -130,7 +130,7 @@ test("windows: zrzut ekranu i akcje przez klienta VNC na porcie 5900, wklejanie 
   expect(readFileSync(image)).toEqual(Buffer.from(samplePng(4, 3)));
   const vncPort = local.calls().find((call) => call.args[0] === "port" && call.args[2] === "5900/tcp");
   expect(vncPort).toBeDefined();
-  expect(vnc.targets[0]).toMatchObject({ host: "127.0.0.1", password: "", timeoutMs: 60_000 });
+  expect(vnc.targets[0]).toMatchObject({ host: "127.0.0.1", password: "", timeoutMs: 60_000, settings: { MAX_ACTIONS: 100, SHARED: true } });
 
   const actions: PointerAction[] = [{ action: "click", x: 10, y: 20, button: 1 }, { action: "paste", text: "zażółć" }, { action: "key", key: "Enter" }, { action: "pause", seconds: 0.5 }];
   expect(responseOf(await local.run("windows", { op: "pointer", actions }))).toEqual({ akcji: 4 });
@@ -141,18 +141,18 @@ test("windows: zrzut ekranu i akcje przez klienta VNC na porcie 5900, wklejanie 
 
   const invalid: [PointerAction[], string][] = [
     [[], "podaj od 1 do 100 akcji"],
-    [[{ action: "move", x: 9000, y: 1 }], "współrzędne podaje się w pikselach ekranu od 0 do 8192"],
-    [[{ action: "type", text: "a\tb" }], "type: tekst od 1 do 500 znaków, bez znaków sterujących"],
-    [[{ action: "paste", text: "" }], "paste: tekst od 1 do 20000 znaków"],
-    [[{ action: "key", key: "ctrl+s" }], 'niedozwolony klawisz: "ctrl+s" (np. enter, tab, esc, ctrl-a, alt-f4)'],
-    [[{ action: "pause", seconds: 31 }], "pause: od 0 do 30 s"],
-    [[{ action: "paste", text: "a" }, { action: "paste", text: "b" }], "jedna akcja paste na wywołanie"],
+    [[{ action: "move", x: 9000, y: 1 }], "współrzędne podaje się jako [x, y] w pikselach ekranu"],
+    [[{ action: "type", text: "a\tb" }], "pisz: tekst od 1 do 500 znaków, bez znaków sterujących"],
+    [[{ action: "paste", text: "" }], "wklej: tekst od 1 do 20000 znaków"],
+    [[{ action: "key", key: "ctrl-nieznany" }], "niedozwolony klawisz: 'ctrl-nieznany' (np. enter, tab, esc, ctrl-a, alt-f4)"],
+    [[{ action: "pause", seconds: 31 }], "czekaj: od 0 do 30 sekund"],
+    [[{ action: "paste", text: "a" }, { action: "paste", text: "b" }], "jedna akcja wklej na wywołanie"],
   ];
   for (const [list, reason] of invalid) expect((await local.run("windows", { op: "pointer", actions: list })).stderr).toBe(reason);
 
   vnc.failure = "połączenie odrzucone";
   expect((await local.run("windows", { op: "screenshot", targetFile: image })).stderr).toBe("zrzut ekranu nie powiódł się: połączenie odrzucone");
-  expect((await local.run("windows", { op: "pointer", actions: [{ action: "move", x: 1, y: 1 }, { action: "move", x: 2, y: 2 }] })).stderr).toBe("sterowanie nie powiodło się po 1 z 2 akcji: połączenie odrzucone");
+  expect((await local.run("windows", { op: "pointer", actions: [{ action: "move", x: 1, y: 1 }, { action: "move", x: 2, y: 2 }] })).stderr).toBe("sterowanie nie powiodło się: połączenie odrzucone (wykonano 1 z 2 akcji)");
 });
 
 test("windows: wzorzec z innym kluczem SSH hosta jest instalowany ponownie, a instalacja przerwana przez maszynę daje czytelny błąd", async () => {

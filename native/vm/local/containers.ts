@@ -25,11 +25,19 @@ interface ContainerRecord {
   startedAt: number;
 }
 
+/** Wiersze dziennika budowy obrazu oznaczające kolejny krok (Docker klasyczny, BuildKit, Podman). */
+const BUILD_STEP = /^(Step \d+\/\d+|#\d+ \[|STEP \d+\/\d+)/;
+
 type LabelKey = "form" | "environment" | "session" | "profile" | "slot" | "started" | "account" | "kind" | "state";
 type ContainerKind = "session" | "template";
 
 function identityOf(request: VmRequest): Identity {
   return { environment: request.environment, vmSession: request.vmSession, profile: request.profile };
+}
+
+/** Początek skrótu SHA-256 tekstu (szesnastkowo) do nazw kontenerów, obrazów i katalogów. */
+function shortHash(text: string, length: number): string {
+  return createHash("sha256").update(text).digest("hex").slice(0, length);
 }
 
 function slug(text: string, max: number): string {
@@ -44,7 +52,7 @@ function slug(text: string, max: number): string {
 function namePart(text: string, max: number): string {
   const part = slug(text, max);
   if (part === text) return part;
-  return (part === "" ? "" : part + "-") + createHash("sha256").update(text).digest("hex").slice(0, 6);
+  return (part === "" ? "" : part + "-") + shortHash(text, 6);
 }
 
 /** `<CONTAINER_PREFIX>-<środowisko>-<sesja>[-<profil>]`. */
@@ -143,6 +151,6 @@ async function ensureImage(local: LocalContext, image: string): Promise<void> {
 }
 
 export {
-  identityOf, slug, containerName, templateName, labelKey, labelMap, labelArguments, labelOf, publishArguments, listContainers, publishedPort, containerRunning, removeContainer, execInContainer, ensureImage,
+  BUILD_STEP, identityOf, shortHash, slug, containerName, templateName, labelKey, labelMap, labelArguments, labelOf, publishArguments, listContainers, publishedPort, containerRunning, removeContainer, execInContainer, ensureImage,
 };
 export type { Identity, ContainerRecord, LabelKey, ContainerKind };

@@ -9,7 +9,9 @@ import { join } from "node:path";
 import { STUDIO_PROFILES } from "../names.ts";
 import type { OperationOf } from "../requests.ts";
 import { imageTag, ensureImage } from "./studio-image.ts";
-import { checked, discard, ensureDirectory, fill, mountSpec, outcomeText, readJson, runtime, shortHash, slug, StudioError, userArguments, writeJson, writeText } from "./studio-host.ts";
+import { removeContainer as removeLocalContainer, shortHash, slug } from "./containers.ts";
+import { filled, settingsOf } from "./settings.ts";
+import { checked, discard, ensureDirectory, mountSpec, processText, readJson, runtime, StudioError, userArguments, writeJson, writeText } from "./studio-host.ts";
 import type { StudioRun } from "./studio-host.ts";
 import { dimensions, kindOfProfile, pairs, STUDIO, studioKinds, toolCommand, words } from "./studio-settings.ts";
 import type { StudioKind } from "./studio-settings.ts";
@@ -55,8 +57,8 @@ function sessionsDirectory(run: StudioRun): string {
   return ensureDirectory(join(run.root, "sessions"));
 }
 
-function sessionKey(kind: string, vmSession: string): string {
-  return kind + "-" + slug(vmSession, 40) + "-" + shortHash(kind + "\u0000" + vmSession, 8);
+function sessionKey(run: StudioRun, kind: string, vmSession: string): string {
+  return kind + "-" + (slug(vmSession, settingsOf(run.local).NAME_MAX_CHARS) || "x") + "-" + shortHash(kind + "\u0000" + vmSession, 8);
 }
 
 function containerName(run: StudioRun, key: string): string {
@@ -256,7 +258,8 @@ async function sessionRunArgs(run: StudioRun, session: Session, kind: StudioKind
   const settings = run.settings;
   const label = settings.LABEL;
   const tmpfs = ":rw,mode=1777,size=" + settings.TMPFS_MB + "m";
-  const ports = published(run) ? ["-p", settings.BIND_ADDRESS + "::" + settings.VNC_PORT, "-p", settings.BIND_ADDRESS + "::" + settings.PREVIEW_PORT] : [];
+  const bind = settingsOf(run.local).BIND_ADDRESS;
+  const ports = published(run) ? ["-p", bind + "::" + settings.VNC_PORT, "-p", bind + "::" + settings.PREVIEW_PORT] : [];
   const environment = containerEnvironment(run, kind, session.record.profil);
   return [
     "run", "-d", "--name", session.record.kontener,
@@ -303,9 +306,13 @@ function startResult(run: StudioRun, session: Session, kind: StudioKind, extra: 
   };
 }
 
+/** Usunięcie kontenera rdzeniem formy lokalnej; niepowodzenie nie przerywa operacji studia, tylko trafia do ostrzeżeń. */
 async function removeContainer(run: StudioRun, name: string): Promise<void> {
-  const outcome = await runtime(run, ["rm", "-f", name]);
-  if (outcome.exitCode !== 0 && !/no such container|no container with name/i.test(outcome.stderr)) run.warnings.push("usunięcie kontenera " + name + ": " + outcomeText(outcome));
+  try {
+    await removeLocalContainer(run.local, name);
+  } catch (error) {
+    run.warnings.push(error instanceof Error ? error.message : String(error));
+  }
 }
 
 async function failedStart(run: StudioRun, session: Session, image: string, error: unknown): Promise<never> {
@@ -313,7 +320,7 @@ async function failedStart(run: StudioRun, session: Session, image: string, erro
   await removeContainer(run, session.record.kontener);
   await discard(run, session.dir, image);
   const cause = error instanceof Error ? error.message : String(error);
-  throw new StudioError(cause + (logs.exitCode === 0 && (logs.stdout + logs.stderr).trim() !== "" ? "\ndziennik kontenera: " + outcomeText({ ...logs, stderr: logs.stdout + logs.stderr }) : ""));
+  throw new StudioError(cause + (logs.exitCode === 0 && (logs.stdout + logs.stderr).trim() !== "" ? "\ndziennik kontenera: " + processText(run, { ...logs, stderr: logs.stdout + logs.stderr }) : ""));
 }
 
 /** Start sandboxa: jedna sesja na rodzaj i `vm_session`; działająca sesja tego samego projektu jest zwracana bez ponownego startu. */
@@ -323,7 +330,7 @@ async function startSession(run: StudioRun): Promise<Record<string, unknown>> {
   if (request.profile === "" || operation.project === "") throw new StudioError("start sandboxa wymaga profilu i katalogu projektu");
   const kind = requireKind(run, request.profile);
   const project = projectDirectory(operation.project);
-  const key = sessionKey(kind.name, request.vmSession);
+  const key = sessionKey(run, kind.name, request.vmSession);
   const sessions = loadSessions(run);
   const states = await containerStates(run, "sesja");
   const existing = sessions.find((session) => session.key === key);
@@ -371,7 +378,7 @@ async function stopSession(run: StudioRun): Promise<Record<string, unknown>> {
 function previewAddress(run: StudioRun, session: Session): string {
   const ports = session.record.porty;
   if (ports === null) return "";
-  return fill(run.settings.PREVIEW_URL, { host: run.settings.BIND_ADDRESS, port: ports.podglad, password: encodeURIComponent(session.record.haslo) });
+  return filled(run.settings.PREVIEW_URL, { host: settingsOf(run.local).BIND_ADDRESS, port: ports.podglad, password: encodeURIComponent(session.record.haslo) });
 }
 
 function previewDescription(run: StudioRun, session: Session): Record<string, unknown> {

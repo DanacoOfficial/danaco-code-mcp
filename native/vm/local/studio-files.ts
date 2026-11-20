@@ -9,12 +9,12 @@ import { ArchiveError, packDirectory, unpackArchive } from "../archive.ts";
 import type { ArchiveLimits } from "../archive.ts";
 import { isPng } from "../png.ts";
 import type { OperationOf } from "../requests.ts";
+import { MEGABYTE } from "./settings.ts";
 import { checked, readExchange, remainingMs, runtime, StudioError, writeExchange } from "./studio-host.ts";
 import type { StudioRun } from "./studio-host.ts";
 import { brokerProfile } from "./studio-session.ts";
 import type { Session } from "./studio-session.ts";
 
-const MEGABYTE = 1048576;
 const SHEET_ID = /^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$/;
 
 function parseResponse(text: string, what: string): Record<string, unknown> {
@@ -152,4 +152,4 @@ async function buildSheet(run: StudioRun, session: Session): Promise<Record<stri
   return { ...result, plik: target };
 }
 
-export { parseResponse, fetchArchive, unpackInto, uploadFiles, downloadFiles, writeHostFile, buildSheet, MEGABYTE };
+export { parseResponse, fetchArchive, unpackInto, uploadFiles, downloadFiles, writeHostFile, buildSheet };

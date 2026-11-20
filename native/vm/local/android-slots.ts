@@ -5,11 +5,12 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { AndroidError, containerName, isRunning, pause, removeContainers } from "./android-device.ts";
+import { AndroidError, isRunning, pause, removeContainers, slotContainerName } from "./android-device.ts";
 import type { AndroidRun } from "./android-device.ts";
 import type { AndroidSettings } from "./android-settings.ts";
 import { isAlive, PROFILES, templateMeta, templateReady } from "./android-template.ts";
 import type { DeviceProfile } from "./android-template.ts";
+import { settingsOf } from "./settings.ts";
 import type { HostResources } from "./stack.ts";
 
 /** Zapis sesji w katalogu gniazda; nazwy pól jak w opisie sesji maszyn Danaco. */
@@ -105,7 +106,7 @@ function claimSlot(run: AndroidRun, count: number, profile: DeviceProfile): Slot
       last_seen: clock.now(),
       gotowa: false,
       pid: process.pid,
-      kontener: containerName(run.settings, stateDir, String(number)),
+      kontener: slotContainerName(settingsOf(run.local), stateDir, String(number)),
     };
     const staged = join(root, "." + randomUUID());
     mkdirSync(staged);
@@ -125,7 +126,7 @@ function claimSlot(run: AndroidRun, count: number, profile: DeviceProfile): Slot
 
 /** Kończy sesję gniazda: kontener emulatora i katalog gniazda (warstwy sesji, przesłane i pobierane pliki). */
 async function releaseSlot(run: AndroidRun, slot: Slot): Promise<void> {
-  await removeContainers(run, [slot.record?.kontener ?? containerName(run.settings, run.local.stateDir, String(slot.number))]);
+  await removeContainers(run, [slot.record?.kontener ?? slotContainerName(settingsOf(run.local), run.local.stateDir, String(slot.number))]);
   rmSync(slot.dir, { recursive: true, force: true });
 }
 

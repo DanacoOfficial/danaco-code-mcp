@@ -4,6 +4,7 @@
 
 import type { VmResult } from "../backend.ts";
 import type { OperationOf, PointerAction } from "../requests.ts";
+import { settingsOf, signalOf } from "./settings.ts";
 import type { LocalContext, LocalStack } from "./stack.ts";
 import { buildSheet, downloadFiles, parseResponse, uploadFiles, writeHostFile } from "./studio-files.ts";
 import { checked, interpreter, openRun, remainingMs, runtime, StudioError, StudioTimeout } from "./studio-host.ts";
@@ -14,7 +15,7 @@ import {
 } from "./studio-session.ts";
 import type { Session } from "./studio-session.ts";
 import { readStudioSettings, studioKinds, words } from "./studio-settings.ts";
-import { vncInput, vncScreenshot } from "./vnc.ts";
+import { readVncSettings, vncInput, vncScreenshot } from "./vnc.ts";
 import type { VncCapture, VncReplay, VncTarget } from "./vnc.ts";
 
 /** Klient ekranu sandboxa; domyślnie klient VNC formy lokalnej, w testach zastępczy. */
@@ -75,20 +76,28 @@ async function execOutcome(run: StudioRun, session: Session): Promise<Outcome> {
   const elapsedS = (clock.monotonicNow() - started) / 1000;
   const timedOut = outcome.timedOut || (outcome.exitCode === s.EXEC_TIMEOUT_EXIT && elapsedS + 1 >= operation.commandTimeoutS);
   const numbers = run.local.call.settings.numbers;
-  return { code: timedOut ? numbers.TIMEOUT_CODE : (outcome.exitCode ?? s.ERROR_CODE), stdout: outcome.stdout, stderr: outcome.stderr, timedOut };
+  return { code: timedOut ? numbers.TIMEOUT_CODE : (outcome.exitCode ?? settingsOf(run.local).ERROR_CODE), stdout: outcome.stdout, stderr: outcome.stderr, timedOut };
 }
 
 function screenTarget(run: StudioRun, session: Session): VncTarget {
   const ports = session.record.porty;
   if (ports === null) throw new StudioError("ekran sandboxa wymaga sieci kontenera; DANACO_VM_LOCAL_STUDIO_NETWORK=none wyłącza zrzut, sterowanie i podgląd");
   const context = run.local.call.context;
-  return { host: run.settings.BIND_ADDRESS, port: ports.vnc, password: session.record.haslo, timeoutMs: Math.max(1, remainingMs(run)), clock: context.clock, signal: context.signal };
+  return {
+    host: settingsOf(run.local).BIND_ADDRESS,
+    port: ports.vnc,
+    password: session.record.haslo,
+    timeoutMs: Math.max(1, remainingMs(run)),
+    clock: context.clock,
+    signal: signalOf(run.local),
+    settings: readVncSettings(context.env),
+  };
 }
 
 async function screenshotOutcome(run: StudioRun, session: Session, screen: StudioScreen): Promise<Outcome> {
   const operation = run.local.call.request.operation as OperationOf<"screenshot">;
   const capture = await screen.screenshot(screenTarget(run, session));
-  if (!capture.ok) throw new StudioError("zrzut ekranu nie powiódł się: " + capture.reason);
+  if (!capture.ok) throw new StudioError(capture.reason);
   writeHostFile(operation.targetFile, capture.png);
   return json({ bajtow: capture.png.byteLength, szerokosc: capture.width, wysokosc: capture.height, plik: operation.targetFile });
 }
@@ -96,7 +105,7 @@ async function screenshotOutcome(run: StudioRun, session: Session, screen: Studi
 async function pointerOutcome(run: StudioRun, session: Session, screen: StudioScreen): Promise<Outcome> {
   const operation = run.local.call.request.operation as OperationOf<"pointer">;
   const replay = await screen.input(screenTarget(run, session), operation.actions);
-  if (!replay.ok) throw new StudioError("sterowanie przerwane po " + replay.done + " z " + operation.actions.length + " akcji: " + replay.reason);
+  if (!replay.ok) throw new StudioError(replay.reason + " (wykonano " + replay.done + " z " + operation.actions.length + " akcji)");
   return json({ wykonano: replay.done });
 }
 
@@ -171,7 +180,7 @@ async function executeStudio(local: LocalContext, screen: StudioScreen): Promise
     outcome = await perform(run, screen);
   } catch (error) {
     if (error instanceof StudioTimeout) outcome = { code: local.call.settings.numbers.TIMEOUT_CODE, stdout: "", stderr: error.message, timedOut: true };
-    else outcome = { code: settings.ERROR_CODE, stdout: "", stderr: error instanceof Error ? error.message : String(error), timedOut: false };
+    else outcome = { code: settingsOf(local).ERROR_CODE, stdout: "", stderr: error instanceof Error ? error.message : String(error), timedOut: false };
   }
   const stderr = [outcome.stderr, ...run.warnings].filter((part) => part.trim() !== "").join("\n");
   return { ...outcome, stderr, durationMs: clock.monotonicNow() - started };

@@ -3,8 +3,9 @@
 // Version: 1.1.0
 
 import type { TouchAction } from "../requests.ts";
-import { AndroidError, quoted } from "./android-device.ts";
+import { AndroidError } from "./android-device.ts";
 import type { AndroidSettings } from "./android-settings.ts";
+import { unixQuote } from "./ssh.ts";
 
 /** Nazwy klawiszy jak w maszynach Danaco (polskie i angielskie) → kody `input keyevent`. */
 const KEYS: Readonly<Record<string, string>> = {
@@ -38,7 +39,7 @@ function keyCode(key: string): string {
 function typedText(settings: AndroidSettings, text: string): string {
   const printable = [...text].every((character) => character.charCodeAt(0) >= FIRST_PRINTABLE && character.charCodeAt(0) <= LAST_PRINTABLE);
   if (text === "" || text.length > settings.TYPE_MAX_CHARS || !printable) throw new AndroidError("pisz: od 1 do " + settings.TYPE_MAX_CHARS + " znaków ASCII (input text w Androidzie nie przyjmuje polskich znaków)");
-  return quoted(text.replaceAll(" ", "%s"));
+  return unixQuote(text.replaceAll(" ", "%s"));
 }
 
 /** Polecenie urządzenia jednego gestu dotyku, jak sterowanie maszyn Danaco. */

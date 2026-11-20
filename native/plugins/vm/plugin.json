@@ -1152,12 +1152,6 @@
       "source": "vm/README.md"
     },
     {
-      "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_PREFIX",
-      "default": "danaco-vm-local-android",
-      "description": "przedrostek nazw kontenerów `<przedrostek>-<skrót katalogu stanu>-<gniazdo>` i `<przedrostek>-<skrót katalogu stanu>-template`",
-      "source": "vm/README.md"
-    },
-    {
       "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_SDK_DIR",
       "default": "/sdk",
       "description": "katalog Android SDK w kontenerze",
@@ -1224,12 +1218,6 @@
       "source": "vm/README.md"
     },
     {
-      "name": "DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_PATHS",
-      "default": "50",
-      "description": "najwyższa liczba ścieżek pobrania",
-      "source": "vm/README.md"
-    },
-    {
       "name": "DANACO_VM_LOCAL_ANDROID_DOWNLOAD_PREFIXES",
       "default": "/sdcard/ /storage/emulated/0/ /data/local/tmp/",
       "description": "katalogi urządzenia dozwolone dla pobrania, rozdzielone odstępami",
@@ -1266,21 +1254,27 @@
       "source": "vm/README.md"
     },
     {
-      "name": "DANACO_VM_LOCAL_ANDROID_KVM_DEVICE",
-      "default": "/dev/kvm",
-      "description": "urządzenie KVM przekazywane do kontenera",
-      "source": "vm/README.md"
-    },
-    {
       "name": "DANACO_VM_LOCAL_ANDROID_LAUNCHER_WAIT_S",
       "default": "60",
       "description": "najdłuższe oczekiwanie na pulpit po starcie systemu",
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_ANDROID_LISTED_MAX",
+      "default": "50",
+      "description": "najwięcej pozycji wykazów w odpowiedzi `upload` i `get` (pakiety, ścieżki, pominięte pliki)",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_ANDROID_LOCALE",
       "default": "pl-PL",
       "description": "język urządzenia we wzorcu i w specyfikacji AAB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_LOG_LINES",
+      "default": "15",
+      "description": "liczba wierszy końca dziennika kontenera w błędzie startu emulatora",
       "source": "vm/README.md"
     },
     {
@@ -1467,12 +1461,6 @@
       "name": "DANACO_VM_LOCAL_ANDROID_TIMEZONE",
       "default": "Europe/Warsaw",
       "description": "strefa czasu urządzenia we wzorcu",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_VM_LOCAL_ANDROID_TRANSFER_MAX_MB",
-      "default": "2048",
-      "description": "limit wielkości wysyłki i pobrania",
       "source": "vm/README.md"
     },
     {
@@ -1974,12 +1962,6 @@
       "source": "vm/README.md"
     },
     {
-      "name": "DANACO_VM_LOCAL_STUDIO_BIND_ADDRESS",
-      "default": "127.0.0.1",
-      "description": "adres IPv4 hosta, na którym są publikowane porty VNC i noVNC",
-      "source": "vm/README.md"
-    },
-    {
       "name": "DANACO_VM_LOCAL_STUDIO_BROWSER",
       "default": "chromium",
       "description": "przeglądarka narzędzia kompozycji i zrzutów stron arkusza",
@@ -2025,12 +2007,6 @@
       "name": "DANACO_VM_LOCAL_STUDIO_DISPLAY",
       "default": ":1",
       "description": "numer ekranu X sesji",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_VM_LOCAL_STUDIO_ERROR_CODE",
-      "default": "1",
-      "description": "kod wyniku operacji odrzuconej przez stos (brak sesji, błąd środowiska kontenerów)",
       "source": "vm/README.md"
     },
     {
@@ -2712,12 +2688,6 @@
       "source": "vm/README.md"
     },
     {
-      "name": "DANACO_VM_LOCAL_WINDOWS_MAX_ACTIONS",
-      "default": "100",
-      "description": "najwyższa liczba akcji jednego `Input`",
-      "source": "vm/README.md"
-    },
-    {
       "name": "DANACO_VM_LOCAL_WINDOWS_MAX_CPUS",
       "default": "16",
       "description": "wymagane wątki hosta i sufit vCPU maszyny",
@@ -2766,18 +2736,6 @@
       "source": "vm/README.md"
     },
     {
-      "name": "DANACO_VM_LOCAL_WINDOWS_PASTE_MAX_CHARS",
-      "default": "20000",
-      "description": "najdłuższy tekst akcji `type` i `paste`",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_VM_LOCAL_WINDOWS_PAUSE_MAX_S",
-      "default": "30",
-      "description": "najdłuższa akcja `pause` przyjmowana przez stos",
-      "source": "vm/README.md"
-    },
-    {
       "name": "DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM",
       "default": "qemu-img",
       "description": "program `qemu-img` w obrazie",
@@ -2799,12 +2757,6 @@
       "name": "DANACO_VM_LOCAL_WINDOWS_RUN_ARGS",
       "default": "--device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 120",
       "description": "dodatkowe argumenty kontenera",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_VM_LOCAL_WINDOWS_SCREEN_MAX_PX",
-      "default": "8192",
-      "description": "największa współrzędna akcji ekranu",
       "source": "vm/README.md"
     },
     {
@@ -2865,12 +2817,6 @@
       "name": "DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S",
       "default": "7200",
       "description": "najdłuższa instalacja wzorca",
-      "source": "vm/README.md"
-    },
-    {
-      "name": "DANACO_VM_LOCAL_WINDOWS_TYPE_MAX_CHARS",
-      "default": "500",
-      "description": "najdłuższy tekst akcji `type` i `paste`",
       "source": "vm/README.md"
     },
     {
