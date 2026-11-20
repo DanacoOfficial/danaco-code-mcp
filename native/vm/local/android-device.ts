@@ -10,7 +10,7 @@ import { labelArguments, labelMap, removeContainer, shortHash, STATE_HASH_CHARS 
 import type { LabelKey } from "./containers.ts";
 import { pause as machinePause } from "./machine.ts";
 import { hostIdentity, kvmArguments, tail } from "./runtime.ts";
-import { settingsOf, signalOf } from "./settings.ts";
+import { filled, settingsOf, signalOf } from "./settings.ts";
 import type { LocalSettings } from "./settings.ts";
 import type { LocalContext, RuntimeOptions } from "./stack.ts";
 
@@ -144,7 +144,7 @@ function emulatorRunArgs(local: LocalContext, settings: AndroidSettings, spec: C
     "-v", spec.template + ":" + settings.MOUNT_TEMPLATE + (spec.templateWritable ? "" : ":ro"),
     "-v", spec.session + ":" + settings.MOUNT_SESSION,
     ...(spec.exchange === null ? [] : ["-v", spec.exchange + ":" + settings.MOUNT_EXCHANGE]),
-    ...(statSync(join(settings.DEVICE_TOOLS_DIR, "bin"), { throwIfNoEntry: false })?.isDirectory() === true ? ["-v", settings.DEVICE_TOOLS_DIR + ":" + settings.MOUNT_DEVICE_TOOLS + ":ro"] : []),
+    ...(settings.DEVICE_TOOLS_DIR !== "" && statSync(join(settings.DEVICE_TOOLS_DIR, "bin"), { throwIfNoEntry: false })?.isDirectory() === true ? ["-v", settings.DEVICE_TOOLS_DIR + ":" + settings.MOUNT_DEVICE_TOOLS + ":ro"] : []),
   ];
   const home = sessionHome(settings);
   const variables = {
@@ -218,17 +218,16 @@ async function adbdAsRoot(run: AndroidRun, name: string): Promise<void> {
   throw new AndroidError("adbd nie przeszedł w tryb root (adb root) — sesja bez uprawnień administratora w urządzeniu");
 }
 
-const NETWORK_WIFI = "svc wifi enable; cmd wifi connect-network AndroidWifi open";
 
 type NetworkState = Record<string, string | boolean>;
 
-/** Wi-Fi `AndroidWifi` i próba DNS z ICMP; brak sieci nie przerywa startu, wynik podaje przyczynę. */
+/** Wi-Fi (`NETWORK_WIFI_COMMAND`) i próba sieci (`NETWORK_PROBE_COMMAND`); brak sieci nie przerywa startu, wynik podaje przyczynę. */
 async function connectNetwork(run: AndroidRun, name: string): Promise<NetworkState> {
   const settings = run.settings;
-  const probe = "ping -c 1 -W 3 " + settings.NETWORK_PROBE_HOST + " >/dev/null 2>&1 && echo SIEC_OK";
+  const probe = filled(settings.NETWORK_PROBE_COMMAND, { host: settings.NETWORK_PROBE_HOST }) + " >/dev/null 2>&1 && echo SIEC_OK";
   const started = now(run);
   const until = started + settings.NETWORK_WAIT_S * 1000;
-  await onDevice(run, name, NETWORK_WIFI);
+  await onDevice(run, name, settings.NETWORK_WIFI_COMMAND);
   let retried = false;
   while (now(run) < until) {
     const result = await onDevice(run, name, probe, settings.PROBE_TIMEOUT_S);
@@ -237,7 +236,7 @@ async function connectNetwork(run: AndroidRun, name: string): Promise<NetworkSta
       return { internet: true, interfejs: "wlan0", szczegoly: address.text.split(/\s+/).filter((word) => word !== "").join(" ") };
     }
     if (!retried && now(run) > until - (until - started) / 2) {
-      await onDevice(run, name, NETWORK_WIFI);
+      await onDevice(run, name, settings.NETWORK_WIFI_COMMAND);
       retried = true;
     }
     await pause(run, settings.POLL_MS);
@@ -249,7 +248,7 @@ async function connectNetwork(run: AndroidRun, name: string): Promise<NetworkSta
 /** Narzędzia urządzenia z podkatalogu `bin` katalogu `DEVICE_TOOLS_DIR` hosta; brak podkatalogu daje pustą listę. */
 async function uploadDeviceTools(run: AndroidRun, name: string): Promise<string[]> {
   const settings = run.settings;
-  if (statSync(join(settings.DEVICE_TOOLS_DIR, "bin"), { throwIfNoEntry: false })?.isDirectory() !== true) return [];
+  if (settings.DEVICE_TOOLS_DIR === "" || statSync(join(settings.DEVICE_TOOLS_DIR, "bin"), { throwIfNoEntry: false })?.isDirectory() !== true) return [];
   const pushed = await adb(run, name, ["push", settings.MOUNT_DEVICE_TOOLS + "/bin", settings.DEVICE_BIN_DIR]);
   if (pushed.code !== 0) return [];
   await onDevice(run, name, "chmod 755 " + settings.DEVICE_BIN_DIR + "/*");

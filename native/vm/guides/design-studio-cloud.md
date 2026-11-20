@@ -94,7 +94,7 @@ Pola wejścia i ścieżki hosta (strażnica ścieżek chronionych, `diff_since`,
 | Zdarzenie | Skutek w rejestrze `$DANACO_SESSION/native/vm/sessions.json` |
 |---|---|
 | udany `VmDesignStudioStart` | wpis `design-studio/<vm_session>/<profil>` z formą wywołania |
-| `VmDesignStudioStart` tej samej maszyny w drugiej formie | wpis zastąpiony formą nowego startu |
+| `VmDesignStudioStart` tej samej maszyny w drugiej formie, gdy wpis istnieje | odmowa `ERR form_conflict: Maszyna design-studio/<vm_session> działa w formie <forma>.` bez wywołania backendu; wpis i stan maszyny zostają (zatrzymanie `VmDesignStudioStop` w formie wpisu albo inna `vm_session`) |
 | nieudany `VmDesignStudioStart` | brak zmiany |
 | `VmDesignStudioStop` w formie wpisu | wpis usunięty |
 | `VmDesignStudioStop` w formie innej niż wpis | wpis i stan sesji drugiej formy zostają |
@@ -102,6 +102,8 @@ Pola wejścia i ścieżki hosta (strażnica ścieżek chronionych, `diff_since`,
 | samoczynne zatrzymanie po `ttl_min` | zatrzymanie w formie zapisanej w rejestrze |
 
 Formy nakładają się bez ograniczeń: jedna sesja Code CLI prowadzi jednocześnie maszyny obu form (różne `vm_session` albo różne środowiska), a łączna liczba sesji maszyn jednej sesji Code CLI w obu formach nie przekracza `DANACO_TOOLS_VM_MAX_SESSIONS` (domyślnie 4). Code CLI uruchomiony wewnątrz maszyny formy chmury korzysta w niej z formy lokalnej, jeżeli ta maszyna ma środowisko kontenerów, KVM i zasoby stosu; formy tej maszyny i hosta Code CLI są od siebie niezależne. Znaczniki przesyłów i zrzutów w `$DANACO_SESSION/native/vm/state.json` mają klucz `<pula>/<vm_session>[/<profil>]` bez formy: wywołanie z jawnym `form` innym niż forma z rejestru korzysta ze znaczników maszyny drugiej formy, a `VmDesignStudioUpload` bez `replace=true` pomija wtedy pliki wysłane do tamtej maszyny.
+
+Projekt sandboxa (`project` w `VmDesignStudioStart`) jest widoczny w sandboxie w całości (montowanie w formie lokalnej i ścieżka albo archiwum w formie chmury), więc projekt zawierający pliki chronione strażnicy ścieżek (na przykład `.env`) jest odrzucany przed startem w obu formach: `ERR protected_path: Projekt <katalog> zawiera pliki chronione (<ścieżki>), które sandbox widziałby w katalogu projektu.`
 
 ### 1.4 Narzędzia środowiska
 
@@ -166,6 +168,16 @@ Zmienne konfiguracji czyta Code CLI ze środowiska procesu przy każdym wywołan
 | `DANACO_TOOLS_VM_MAX_TTL_MIN` | liczba | `240` | liczba całkowita ≥ 0 | górna granica `ttl_min` |
 | `DANACO_TOOLS_VM_UPLOAD_MAX_FILES` | liczba | `20000` | liczba całkowita ≥ 0 | najwyższa liczba plików jednej wysyłki `Upload` i jednego pobrania `Get` |
 | `DANACO_TOOLS_VM_LISTING_MAX_FILES` | liczba | `5000` | liczba całkowita ≥ 0 | najwyższa liczba plików wykazu planu zatrzymania |
+| `DANACO_TOOLS_VM_LISTING_TIMEOUT_S` | liczba | `60` | liczba całkowita ≥ 0 | limit czasu polecenia wykazu plików maszyny w planie zatrzymania (s) |
+| `DANACO_TOOLS_VM_HASH_BATCH` | liczba | `100` | liczba całkowita ≥ 0 | liczba plików w jednym poleceniu skrótów SHA-256 planu zatrzymania |
+| `DANACO_TOOLS_VM_HASH_TIMEOUT_S` | liczba | `120` | liczba całkowita ≥ 0 | limit czasu jednego polecenia skrótów SHA-256 planu zatrzymania (s) |
+| `DANACO_TOOLS_VM_PLAN_SAMPLE` | liczba | `12` | liczba całkowita ≥ 0 | liczba plików wymienianych w wyniku planu zatrzymania i odmowy projektu z plikami chronionymi |
+| `DANACO_TOOLS_VM_START_LOG_LINES` | liczba | `3` | liczba całkowita ≥ 0 | liczba końcowych wierszy dziennika startu w wyniku |
+| `DANACO_TOOLS_VM_IDLE_SHOWN_S` | liczba | `60` | liczba całkowita ≥ 0 | próg bezczynności sesji (s), od którego wiersz stanu ją podaje |
+| `DANACO_TOOLS_VM_DESCRIPTION_CHARS` | liczba | `160` | liczba całkowita ≥ 0 | najwyższa liczba znaków opisu puli w skrócie Info i VmCatalog |
+| `DANACO_TOOLS_VM_CRASH_LINES` | liczba | `30` | liczba całkowita ≥ 0 | liczba wierszy bufora awarii dołączanych po nieudanym starcie aplikacji Android |
+| `DANACO_TOOLS_VM_FRAMES_KEPT` | liczba | `5` | liczba całkowita ≥ 0 | liczba ramek stosu spoza pakietu zachowywanych w dzienniku Android bez wskazanego pakietu |
+| `DANACO_TOOLS_VM_DEVICE_CLOCK_TIMEOUT_S` | liczba | `30` | liczba całkowita ≥ 0 | limit czasu odczytu zegara urządzenia Android przed dziennikiem (s) |
 | `DANACO_TOOLS_VM_CAPTURE_CHARS` | liczba | `2000000` | liczba całkowita ≥ 0 | długość zachowanego końca wyjścia operacji w znakach |
 | `DANACO_TOOLS_VM_UNAVAILABLE_CODE` | liczba | `69` | liczba całkowita ≥ 0 | kod wyjścia wyniku formy niedostępnej i operacji odrzuconej przez backend bez zdolności |
 | `DANACO_TOOLS_VM_TIMEOUT_CODE` | liczba | `124` | liczba całkowita ≥ 0 | kod wyjścia operacji przerwanej po limicie czasu przez backend |
@@ -173,6 +185,8 @@ Zmienne konfiguracji czyta Code CLI ze środowiska procesu przy każdym wywołan
 ### 2.3 Zmienne katalogu wzorców
 
 Katalog wzorców (`vms.json` i skille maszyn) obowiązuje obie formy: `VmDesignStudioInfo` i `VmCatalog` czytają z niego opis puli i skill maszyny. Jeżeli `DANACO_VM_LOCAL_CATALOG_DIR` zawiera `vms.json` na hoście Code CLI, to katalog jest czytany wprost; w przeciwnym razie narzędzie po zgodzie kontroli uprawnień (`sideEffects: network`, cel `<host>:<katalog>/`) kopiuje wykaz i skille z `DANACO_VM_LOCAL_CATALOG_HOST` programem `rsync` do katalogu kopii, nie częściej niż co `DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S` sekund.
+
+Host bez katalogu wzorców (laptop, serwer klienta bez dostępu do `DANACO_VM_LOCAL_CATALOG_HOST`): `VmDesignStudioInfo` kończy się powodzeniem z wierszem `katalog wzorców niedostępny: <powód>`, zapisuje dokumentację środowiska i uznaje ją za odczyt skilla maszyny (gdy `include_skill` nie jest `false`), więc `VmDesignStudioStart` i `VmDesignStudioExec` nie zwracają `skill_required`. `VmCatalog` zwraca wtedy `ERR catalog_unavailable`.
 
 | Zmienna | Typ | Wartość domyślna | Zakres lub format | Skutek zmiany |
 |---|---|---|---|---|
@@ -290,6 +304,8 @@ Archiwa obu kierunków to tar.gz zgodne z archiwami maszyn Danaco: zwykłe pliki
 | nieudane nawiązanie połączenia w operacji tylko do odczytu (`stan`, `strefy`, `pobierz`, `ekran`, `ui`, `dziennik`, `arkusz`, `podglad`, wykaz i odbiór renderu) | ponowienie najwyżej `DANACO_VM_CLOUD_CONNECT_RETRIES` (2) razy co `DANACO_VM_CLOUD_CONNECT_RETRY_DELAY_MS` (1000 ms) |
 | nieudane nawiązanie połączenia w operacji zmieniającej maszynę | brak ponowienia, kod 69, treść `chmura <środowisko> nieosiągalna (<adres>): <powód>` |
 | żądanie wysłane | brak ponowienia |
+| odrzucony certyfikat TLS (uzgodnienie) | brak ponowienia (błąd powtarzalny), kod 69, treść `chmura <środowisko> nieosiągalna (<adres>): certyfikat chmury odrzucony: <powód>` |
+| dane ramek `dane` i archiwa wysyłki | zapis porcjami do plików `$DANACO_SESSION/native/vm/cloud-transfer/` (prawa 0600) i wysyłka z pliku z obsługą przeciwciśnienia; rozpakowanie strumieniowe w dwóch przebiegach z limitem sumy rozmiarów z nagłówków przed zapisem; pliki usuwane po operacji, więc pamięć Code CLI nie zależy od rozmiaru przesyłu |
 | wysyłka ponad `DANACO_VM_CLOUD_UPLOAD_MAX_MB` (2048 MB), projekt ponad `DANACO_VM_CLOUD_PROJECT_MAX_MB` (2048 MB), pobranie ponad `DANACO_VM_CLOUD_DOWNLOAD_MAX_MB` (4096 MB), wynik renderu ponad `DANACO_VM_CLOUD_RENDER_DOWNLOAD_MAX_MB` (32768 MB), obraz ponad `DANACO_VM_CLOUD_IMAGE_MAX_MB` (64 MB), archiwum ponad `DANACO_VM_CLOUD_ARCHIVE_MAX_FILES` (200000 plików) | operacja przerwana, kod `DANACO_VM_CLOUD_FAILURE_CODE` (1) |
 
 Każde wywołanie formy chmury, które nawiązało łącze, dopisuje wiersz JSONL do `$DANACO_SESSION/native/vm/cloud-billing.jsonl` (`DANACO_VM_CLOUD_BILLING_FILE`). Nieudany zapis dopisuje do strumienia błędów wynik `rozliczenie niezapisane: <powód>` i nie zmienia kodu wyjścia.
@@ -328,7 +344,7 @@ Strefę studia wyznacza profil: Code CLI pyta chmurę operacją `{"op":"strefy"}
 | podgląd | `{"op":"podglad"}` | polecenie tunelu SSH i adres noVNC podane przez chmurę |
 | profil | `{"op":"zmien-profil","profil"}` w strefie profilu docelowego | JSON; potem odczyt `stan` w strefie nowego profilu |
 
-Forma chmury nie nadaje kontu usługi uprawnień ACL do katalogu wyników renderu w projekcie; wynik renderu, którego usługa nie zapisała w projekcie, odbiera się polem `fetch_id`.
+Forma chmury nie nadaje kontu usługi uprawnień ACL do katalogu wyników renderu w projekcie; wynik renderu, którego usługa nie zapisała w projekcie, odbiera się polem `fetch_id`. Odbiór polem `fetch_id` idzie tym samym torem co `VmDesignStudioGet`: backend zapisuje wyniki w `$DANACO_SESSION/native/vm/incoming/<id wywołania>/render-<id>`, a do `<target_dir>/render-<id>` trafiają pliki nowe (przeniesienie) i pliki o innej treści (transakcja z migawką, cofnięcie narzędziem `Undo`); ścieżki chronione są pomijane, a wynik podaje liczbę plików, nadpisania i pominięcia.
 
 ### 3.5 Limity czasu operacji
 

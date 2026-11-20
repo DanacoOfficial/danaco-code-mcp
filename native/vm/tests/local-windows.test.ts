@@ -63,7 +63,7 @@ test("windows: pierwszy start instaluje wzorzec dockur z OEM i kluczem hosta, ha
   const oem = readFileSync(join(stateDir, "oem", "install.bat"), "utf8");
   expect(oem).toContain("echo ssh-ed25519 AAAAC3NzaC1lZDI1NTE5TEST danaco-code@");
   expect(oem).toContain("\r\n");
-  expect(JSON.parse(readFileSync(join(stateDir, "template", "WZORZEC.json"), "utf8"))).toMatchObject({ system: "Windows 11", zrodlo: "docker.io/dockurr/windows:latest" });
+  expect(JSON.parse(readFileSync(join(stateDir, "template", "WZORZEC.json"), "utf8"))).toMatchObject({ system: "Windows 11", zrodlo: "docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30" });
   expect(readFileSync(join(stateDir, "sessions", local.name("windows", "s1"), "storage", "windows.vars"), "utf8")).toBe("zainstalowany windows.vars");
   const runs = local.calls().filter((call) => call.args[0] === "run" && call.args.includes("-d"));
   expect(runs.map((call) => call.args[call.args.indexOf("--name") + 1])).toEqual([local.name("windows", "template"), local.name("windows", "s1")]);

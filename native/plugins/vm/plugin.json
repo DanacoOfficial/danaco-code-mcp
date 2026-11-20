@@ -672,6 +672,24 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_TOOLS_VM_CRASH_LINES",
+      "default": "30",
+      "description": "liczba wierszy bufora awarii dołączanych po nieudanym starcie aplikacji Android",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_DESCRIPTION_CHARS",
+      "default": "160",
+      "description": "najwyższa liczba znaków opisu puli w skrócie Info i VmCatalog",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_DEVICE_CLOCK_TIMEOUT_S",
+      "default": "30",
+      "description": "limit czasu odczytu zegara urządzenia Android przed dziennikiem (s)",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S",
       "default": "1800",
       "description": "limit jednego polecenia `Exec` bez pola `timeout_s` w sekundach",
@@ -690,9 +708,33 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_TOOLS_VM_FRAMES_KEPT",
+      "default": "5",
+      "description": "liczba ramek stosu spoza pakietu zachowywanych w dzienniku Android bez wskazanego pakietu",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_TOOLS_VM_GUIDES_DIR",
       "default": "puste",
       "description": "katalog dokumentacji środowisk czytanej przez `Vm<Pula>Info`; pusty oznacza katalog `guides` programu `vm`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_HASH_BATCH",
+      "default": "100",
+      "description": "liczba plików w jednym poleceniu skrótów SHA-256 planu zatrzymania",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_HASH_TIMEOUT_S",
+      "default": "120",
+      "description": "limit czasu jednego polecenia skrótów SHA-256 planu zatrzymania (s)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_IDLE_SHOWN_S",
+      "default": "60",
+      "description": "próg bezczynności sesji (s), od którego wiersz stanu ją podaje",
       "source": "vm/README.md"
     },
     {
@@ -720,6 +762,12 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_TOOLS_VM_LISTING_TIMEOUT_S",
+      "default": "60",
+      "description": "limit czasu polecenia wykazu plików maszyny w planie zatrzymania (s)",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_TOOLS_VM_MAX_SESSIONS",
       "default": "4",
       "description": "najwyższa liczba sesji maszyn jednej sesji Code CLI w obu formach łącznie",
@@ -729,6 +777,12 @@
       "name": "DANACO_TOOLS_VM_MAX_TTL_MIN",
       "default": "240",
       "description": "górna granica `ttl_min`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_PLAN_SAMPLE",
+      "default": "12",
+      "description": "liczba plików wymienianych w wyniku planu zatrzymania i odmowy projektu z plikami chronionymi",
       "source": "vm/README.md"
     },
     {
@@ -771,6 +825,12 @@
       "name": "DANACO_TOOLS_VM_SKILL_GUARD",
       "default": "włączona",
       "description": "wymóg odczytu skilla przed `Start` i `Exec`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_TOOLS_VM_START_LOG_LINES",
+      "default": "3",
+      "description": "liczba końcowych wierszy dziennika startu w wyniku",
       "source": "vm/README.md"
     },
     {
@@ -1207,14 +1267,20 @@
     },
     {
       "name": "DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR",
-      "default": "/danaco-nexus/danaco-programs/code/android-emulator/urzadzenie",
-      "description": "katalog hosta z podkatalogiem `bin` narzędzi urządzenia; brak podkatalogu pomija krok",
+      "default": "(pusta)",
+      "description": "katalog hosta z podkatalogiem `bin` narzędzi urządzenia (na danaco-nexus `/danaco-nexus/danaco-programs/code/android-emulator/urzadzenie`); pusta wartość albo brak podkatalogu pomija krok",
       "source": "vm/README.md"
     },
     {
       "name": "DANACO_VM_LOCAL_ANDROID_DISK_GB",
       "default": "24",
       "description": "wolny dysk wymagany na obraz, wzorzec i sesje",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DOWNLOAD_BASE",
+      "default": "/sdcard/",
+      "description": "katalog, od którego liczą się względne ścieżki pobrania",
       "source": "vm/README.md"
     },
     {
@@ -1344,6 +1410,12 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_ANDROID_NETWORK_PROBE_COMMAND",
+      "default": "ping -c 1 -W 3 {host}",
+      "description": "próba sieci urządzenia; `{host}` to `NETWORK_PROBE_HOST`",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_ANDROID_NETWORK_PROBE_HOST",
       "default": "example.org",
       "description": "nazwa sprawdzana przez `ping` po połączeniu Wi-Fi",
@@ -1353,6 +1425,12 @@
       "name": "DANACO_VM_LOCAL_ANDROID_NETWORK_WAIT_S",
       "default": "60",
       "description": "najdłuższe oczekiwanie na internet w urządzeniu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_NETWORK_WIFI_COMMAND",
+      "default": "svc wifi enable; cmd wifi connect-network AndroidWifi open",
+      "description": "włączenie Wi-Fi emulatora przed próbą sieci",
       "source": "vm/README.md"
     },
     {
@@ -1663,7 +1741,7 @@
     },
     {
       "name": "DANACO_VM_LOCAL_LINUX_IMAGE",
-      "default": "docker.io/dockurr/windows:latest",
+      "default": "docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30",
       "description": "obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco)",
       "source": "vm/README.md"
     },
@@ -2670,6 +2748,12 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_WINDOWS_AUTHORIZED_KEYS_FILE",
+      "default": "C:\\ProgramData\\ssh\\administrators_authorized_keys",
+      "description": "plik kluczy administratorów OpenSSH wpisywany przez skrypt OEM",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_WINDOWS_BALLOON_MIN_MB",
       "default": "4096",
       "description": "najmniejsza pamięć Windows przy ściskaniu balonem",
@@ -2707,7 +2791,7 @@
     },
     {
       "name": "DANACO_VM_LOCAL_WINDOWS_IMAGE",
-      "default": "docker.io/dockurr/windows:latest",
+      "default": "docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30",
       "description": "obraz dockur z Windows i `qemu-img`",
       "source": "vm/README.md"
     },
@@ -2802,6 +2886,12 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_WINDOWS_SSH_SHELL",
+      "default": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "description": "powłoka OpenSSH ustawiana przez skrypt OEM",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_WINDOWS_START_S",
       "default": "300",
       "description": "najdłuższy czas do odpowiedzi SSH maszyny windows po starcie w sekundach",
@@ -2841,6 +2931,12 @@
       "name": "DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S",
       "default": "7200",
       "description": "najdłuższa instalacja wzorca",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_WINDOWS_TIMEOUT_CLEANUP_COMMAND",
+      "default": "dotnet build-server shutdown 2>$null | Out-Null",
+      "description": "polecenie dopisywane do sprzątania po przekroczeniu czasu polecenia",
       "source": "vm/README.md"
     },
     {

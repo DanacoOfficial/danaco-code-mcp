@@ -153,7 +153,7 @@ const SPECS: Record<Operation, OperationSpec> = {
       "Zwraca skrócony opis puli " + pool + " (" + SYSTEMS[pool] + "): zasoby, limity, role i katalog pracy, oraz stan obu form pracy; pełny opis i skill maszyny oraz dokumentację środowiska dla formy z pola form (bez pola: obu form) zapisuje w plikach sesji. Odczyt jest wymagany przed " + toolName(pool, "start") + " i " + toolName(pool, "exec") + ". NIE należy używać do operacji na maszynie.",
     properties: () => ({
       include_skill: { type: "boolean", description: "Zapisuje skill maszyny w pliku sesji i oznacza go jako odczytany. Domyślnie true." },
-      section: { type: "string", minLength: 1, maxLength: 120, description: "Fragment nagłówka sekcji skilla, a gdy skill jej nie ma, rozdziału dokumentacji środowiska, zwracanych w wyniku zamiast opisu puli. Domyślnie brak." },
+      section: { type: "string", minLength: 1, maxLength: 120, description: "Fragment nagłówka sekcji skilla zwracanej w wyniku zamiast opisu puli. Domyślnie brak." },
     }),
     run: toolInfo,
   },

@@ -2,6 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import type { ToolResult } from "../core/index.ts";
 import { dispatch, flagOf, invalid, numberOf, profileOf, requestValue, serverPath, textOf } from "./call.ts";
 import type { Call } from "./call.ts";
@@ -12,7 +14,8 @@ import type { Json } from "./output.ts";
 import { idleName } from "./idle.ts";
 import type { RenderOptions, RenderRequest } from "./requests.ts";
 import { describeImage, referencePath, sessionImagePath } from "./screen.ts";
-import { moveSandbox } from "./state.ts";
+import { AREA, moveSandbox } from "./state.ts";
+import { classifyIncoming, getSummary, storeIncoming } from "./transfer.ts";
 
 function optionText(call: Call, name: string): string {
   const value = textOf(call.input, name);
@@ -39,6 +42,29 @@ function renderRequest(call: Call, listing: boolean, cancel: string, fetch: stri
   return { mode: "order", path: requestValue(textOf(call.input, "path"), "path"), options: renderOptions(call) };
 }
 
+/**
+ * Odbiór renderu tym samym torem co pobranie: backend zapisuje wyniki w katalogu sesji, a do `<target_dir>/render-<id>`
+ * trafiają pliki nowe przeniesieniem i nadpisywane transakcją z migawką (`Undo`), bez ścieżek chronionych.
+ */
+async function fetchRender(call: Call, render: RenderRequest & { mode: "fetch" }): Promise<ToolResult> {
+  const staging = join(call.context.session.area(AREA), "incoming", call.context.call.id);
+  const result = await dispatch(call, { op: "render", render: { ...render, targetDir: staging } }, call.settings.numbers.RENDER_TIMEOUT_S);
+  try {
+    if (result.code !== 0) return failure(result);
+    const name = "render-" + render.id;
+    const source = join(staging, name);
+    const target = join(render.targetDir, name);
+    mkdirSync(source, { recursive: true });
+    const items = classifyIncoming(call, source, target, false);
+    const operationId = storeIncoming(call, source, items);
+    const response = parseJson(result.stdout);
+    const fields = isRecord(response) ? { ...response, katalog: target } : { katalog: target };
+    return { text: getSummary(target, items, operationId, ""), data: { response: fields, operation: operationId } };
+  } finally {
+    rmSync(staging, { recursive: true, force: true });
+  }
+}
+
 /** Render finalny poza gniazdem: dokładnie jeden tryb — zlecenie, wykaz, anulowanie albo odbiór. */
 async function toolRender(call: Call): Promise<ToolResult> {
   const path = textOf(call.input, "path");
@@ -47,6 +73,7 @@ async function toolRender(call: Call): Promise<ToolResult> {
   const listing = flagOf(call.input, "list");
   if ([path !== "", cancel !== "", fetch !== "", listing].filter(Boolean).length !== 1) throw invalid("Podaj dokładnie jedno z pól: path (zlecenie renderu), list, cancel_id, fetch_id.");
   const render = renderRequest(call, listing, cancel, fetch);
+  if (render.mode === "fetch") return fetchRender(call, render);
   return operationOutcome(await dispatch(call, { op: "render", render }, call.settings.numbers.RENDER_TIMEOUT_S), listing ? "brak renderów" : "OK");
 }
 

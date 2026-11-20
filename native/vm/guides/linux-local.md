@@ -90,7 +90,7 @@ Pola wejścia i ścieżki hosta (strażnica ścieżek chronionych, `diff_since`,
 | Zdarzenie | Skutek w rejestrze `$DANACO_SESSION/native/vm/sessions.json` |
 |---|---|
 | udany `VmLinuxStart` | wpis `linux/<vm_session>` z formą wywołania |
-| `VmLinuxStart` tej samej maszyny w drugiej formie | wpis zastąpiony formą nowego startu |
+| `VmLinuxStart` tej samej maszyny w drugiej formie, gdy wpis istnieje | odmowa `ERR form_conflict: Maszyna linux/<vm_session> działa w formie <forma>.` bez wywołania backendu; wpis i stan maszyny zostają (zatrzymanie `VmLinuxStop` w formie wpisu albo inna `vm_session`) |
 | nieudany `VmLinuxStart` | brak zmiany |
 | `VmLinuxStop` w formie wpisu | wpis usunięty |
 | `VmLinuxStop` w formie innej niż wpis | wpis i stan sesji drugiej formy zostają |
@@ -153,6 +153,16 @@ Zmienne konfiguracji czyta Code CLI ze środowiska procesu przy każdym wywołan
 | `DANACO_TOOLS_VM_MAX_TTL_MIN` | liczba | `240` | liczba całkowita ≥ 0 | górna granica `ttl_min` |
 | `DANACO_TOOLS_VM_UPLOAD_MAX_FILES` | liczba | `20000` | liczba całkowita ≥ 0 | najwyższa liczba plików jednej wysyłki `Upload` i jednego pobrania `Get` |
 | `DANACO_TOOLS_VM_LISTING_MAX_FILES` | liczba | `5000` | liczba całkowita ≥ 0 | najwyższa liczba plików wykazu planu zatrzymania |
+| `DANACO_TOOLS_VM_LISTING_TIMEOUT_S` | liczba | `60` | liczba całkowita ≥ 0 | limit czasu polecenia wykazu plików maszyny w planie zatrzymania (s) |
+| `DANACO_TOOLS_VM_HASH_BATCH` | liczba | `100` | liczba całkowita ≥ 0 | liczba plików w jednym poleceniu skrótów SHA-256 planu zatrzymania |
+| `DANACO_TOOLS_VM_HASH_TIMEOUT_S` | liczba | `120` | liczba całkowita ≥ 0 | limit czasu jednego polecenia skrótów SHA-256 planu zatrzymania (s) |
+| `DANACO_TOOLS_VM_PLAN_SAMPLE` | liczba | `12` | liczba całkowita ≥ 0 | liczba plików wymienianych w wyniku planu zatrzymania i odmowy projektu z plikami chronionymi |
+| `DANACO_TOOLS_VM_START_LOG_LINES` | liczba | `3` | liczba całkowita ≥ 0 | liczba końcowych wierszy dziennika startu w wyniku |
+| `DANACO_TOOLS_VM_IDLE_SHOWN_S` | liczba | `60` | liczba całkowita ≥ 0 | próg bezczynności sesji (s), od którego wiersz stanu ją podaje |
+| `DANACO_TOOLS_VM_DESCRIPTION_CHARS` | liczba | `160` | liczba całkowita ≥ 0 | najwyższa liczba znaków opisu puli w skrócie Info i VmCatalog |
+| `DANACO_TOOLS_VM_CRASH_LINES` | liczba | `30` | liczba całkowita ≥ 0 | liczba wierszy bufora awarii dołączanych po nieudanym starcie aplikacji Android |
+| `DANACO_TOOLS_VM_FRAMES_KEPT` | liczba | `5` | liczba całkowita ≥ 0 | liczba ramek stosu spoza pakietu zachowywanych w dzienniku Android bez wskazanego pakietu |
+| `DANACO_TOOLS_VM_DEVICE_CLOCK_TIMEOUT_S` | liczba | `30` | liczba całkowita ≥ 0 | limit czasu odczytu zegara urządzenia Android przed dziennikiem (s) |
 | `DANACO_TOOLS_VM_CAPTURE_CHARS` | liczba | `2000000` | liczba całkowita ≥ 0 | długość zachowanego końca wyjścia operacji w znakach |
 | `DANACO_TOOLS_VM_UNAVAILABLE_CODE` | liczba | `69` | liczba całkowita ≥ 0 | kod wyjścia wyniku formy niedostępnej i operacji odrzuconej przez backend bez zdolności |
 | `DANACO_TOOLS_VM_TIMEOUT_CODE` | liczba | `124` | liczba całkowita ≥ 0 | kod wyjścia operacji przerwanej po limicie czasu przez backend |
@@ -160,6 +170,8 @@ Zmienne konfiguracji czyta Code CLI ze środowiska procesu przy każdym wywołan
 ### 2.3 Zmienne katalogu wzorców
 
 Katalog wzorców (`vms.json` i skille maszyn) obowiązuje obie formy: `VmLinuxInfo` i `VmCatalog` czytają z niego opis puli i skill maszyny. Jeżeli `DANACO_VM_LOCAL_CATALOG_DIR` zawiera `vms.json` na hoście Code CLI, to katalog jest czytany wprost; w przeciwnym razie narzędzie po zgodzie kontroli uprawnień (`sideEffects: network`, cel `<host>:<katalog>/`) kopiuje wykaz i skille z `DANACO_VM_LOCAL_CATALOG_HOST` programem `rsync` do katalogu kopii, nie częściej niż co `DANACO_VM_LOCAL_CATALOG_SYNC_INTERVAL_S` sekund.
+
+Host bez katalogu wzorców (laptop, serwer klienta bez dostępu do `DANACO_VM_LOCAL_CATALOG_HOST`): `VmLinuxInfo` kończy się powodzeniem z wierszem `katalog wzorców niedostępny: <powód>`, zapisuje dokumentację środowiska i uznaje ją za odczyt skilla maszyny (gdy `include_skill` nie jest `false`), więc `VmLinuxStart` i `VmLinuxExec` nie zwracają `skill_required`. `VmCatalog` zwraca wtedy `ERR catalog_unavailable`.
 
 | Zmienna | Typ | Wartość domyślna | Zakres lub format | Skutek zmiany |
 |---|---|---|---|---|
@@ -183,7 +195,7 @@ Katalog wzorców (`vms.json` i skille maszyn) obowiązuje obie formy: `VmLinuxIn
 | `DANACO_VM_LOCAL_PODMAN_HOST_ID` | tekst | `0:0` | tekst | to samo dla podman bez uprawnień administratora (konto `root` kontenera to konto Code CLI) |
 | `DANACO_VM_LOCAL_DOCKER_KVM_ARGS` | tekst | `--group-add {kvm_gid}` | tekst | argumenty dostępu do KVM w docker; `{kvm_gid}` to grupa urządzenia KVM |
 | `DANACO_VM_LOCAL_PODMAN_KVM_ARGS` | tekst | `--group-add keep-groups` | tekst | argumenty dostępu do KVM w podman |
-| `DANACO_VM_LOCAL_KVM_DEVICE` | tekst | `/dev/kvm` | tekst | urządzenie KVM sprawdzane do odczytu i zapisu i przekazywane kontenerom |
+| `DANACO_VM_LOCAL_KVM_DEVICE` | tekst | `/dev/kvm` | tekst | urządzenie KVM przekazywane kontenerom; dla dockera sprawdzane jest jego istnienie (urządzenie otwiera demon), dla podmana odczyt i zapis kontem Code CLI |
 | `DANACO_VM_LOCAL_STORAGE_DIR` | tekst | pusty | ścieżka | katalog stanu; puste oznacza `$XDG_DATA_HOME/danaco-code/vm` (bez `XDG_DATA_HOME`: `$HOME/.local/share/danaco-code/vm`) |
 | `DANACO_VM_LOCAL_CPU_SHARE_PCT` | liczba | `75` | liczba całkowita ≥ 0 | udział wątków hosta przydzielany maszynie, w procentach |
 | `DANACO_VM_LOCAL_MEMORY_SHARE_PCT` | liczba | `50` | liczba całkowita ≥ 0 | udział pamięci hosta przydzielany maszynie, w procentach |
@@ -217,7 +229,7 @@ Katalog wzorców (`vms.json` i skille maszyn) obowiązuje obie formy: `VmLinuxIn
 
 | Zmienna | Typ | Wartość domyślna | Zakres lub format | Skutek zmiany |
 |---|---|---|---|---|
-| `DANACO_VM_LOCAL_LINUX_IMAGE` | tekst | `docker.io/dockurr/windows:latest` | tekst | obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco) |
+| `DANACO_VM_LOCAL_LINUX_IMAGE` | tekst | `docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30` | tekst | obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco) |
 | `DANACO_VM_LOCAL_LINUX_RUN_ARGS` | tekst | `--cap-drop ALL --security-opt no-new-privileges --pids-limit 512` | tekst | dodatkowe argumenty kontenera maszyny i budowy wzorca |
 | `DANACO_VM_LOCAL_LINUX_QEMU_PROGRAM` | tekst | `qemu-system-x86_64` | tekst | program QEMU w obrazie |
 | `DANACO_VM_LOCAL_LINUX_QEMU_ARGS` | tekst | `-machine q35,accel=kvm -cpu host -smp {cpus} -m {memory_mb}M -device virtio-balloon-pci,free-page-reporting=on -drive file={disk},if=virtio,discard=unmap,detect-zeroes=unmap -nic user,model=virtio-net-pci{network} -object rng-random,id=los,filename=/dev/urandom -device virtio-rng-pci,rng=los -display none -monitor none -serial file:{console}` | tekst | argumenty QEMU; pola: przydział, dysk, przekierowanie SSH, plik konsoli |
@@ -267,7 +279,7 @@ Zdolność formy lokalnej sprawdza kolejno warunki z tabeli. Każdy niespełnion
 | Warunek | Źródło wartości | Powód niedostępności |
 |---|---|---|
 | środowisko kontenerów | `DANACO_VM_LOCAL_RUNTIME` (`auto`, `docker`, `podman`) i kolejność `DANACO_VM_LOCAL_RUNTIME_ORDER`; program szukany na `PATH` wywołania, próba `<program> info` z limitem `DANACO_VM_LOCAL_RUNTIME_PROBE_TIMEOUT_S` | `środowisko kontenerów docker: brak programu na PATH`; `środowisko kontenerów docker (/usr/bin/docker info): <koniec komunikatu programu>` |
-| KVM (gdy stos go wymaga) | odczyt i zapis `DANACO_VM_LOCAL_KVM_DEVICE` | `wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm`; `wirtualizacja KVM niedostępna: brak dostępu do /dev/kvm (odczyt i zapis, EACCES)` |
+| KVM (gdy stos go wymaga) | docker: istnienie `DANACO_VM_LOCAL_KVM_DEVICE` (urządzenie otwiera demon i przekazuje `--device` z `--group-add`); podman i brak działającego środowiska kontenerów (wtedy pierwsze z `DANACO_VM_LOCAL_RUNTIME_ORDER`): odczyt i zapis kontem Code CLI | `wirtualizacja KVM niedostępna: brak urządzenia /dev/kvm`; `wirtualizacja KVM niedostępna: brak dostępu do /dev/kvm (odczyt i zapis, EACCES)` |
 | procesor | liczba wątków hosta wobec wymagania stosu | `za mało wątków procesora: host 2, wymagane 4` |
 | pamięć | pamięć całkowita hosta wobec wymagania stosu | `za mało pamięci: host 2048 MB, wymagane 4096 MB` |
 | dysk | wolne miejsce systemu plików katalogu stanu środowiska wobec wymagania stosu | `za mało wolnego miejsca w <katalog stanu>/<środowisko>: 12.5 GB, wymagane 64 GB` |
@@ -292,7 +304,7 @@ Wymagania i zasoby stosu `linux`:
 
 | Element | Zasada |
 |---|---|
-| nazwa kontenera | `<DANACO_VM_LOCAL_CONTAINER_PREFIX>-<środowisko>-<vm_session>[-<profil>]` (przykład: `danaco-vm-linux-abcd1234`); znaki spoza `[a-z0-9-]` są zamieniane na `-`, część z sesji i profilu ma najwyżej `DANACO_VM_LOCAL_NAME_MAX_CHARS` znaków, a nazwa zmieniona tym zapisem dostaje 6 znaków skrótu SHA-256 sesji; kontener budowy wzorca: `<DANACO_VM_LOCAL_CONTAINER_PREFIX>-<środowisko>-template` |
+| nazwa kontenera | linux i windows: `<DANACO_VM_LOCAL_CONTAINER_PREFIX>-<środowisko>-<skrót katalogu stanu>-<vm_session>` (przykład: `danaco-vm-linux-3f2a9c1e-abcd1234`), kontener budowy wzorca `<DANACO_VM_LOCAL_CONTAINER_PREFIX>-<środowisko>-<skrót katalogu stanu>-template`; android: `<DANACO_VM_LOCAL_CONTAINER_PREFIX>-android-<skrót katalogu stanu>-<gniazdo albo template>`; design-studio: kontener z nazwą rodzaju sandboxa, sesji i skrótu katalogu stanu studia. Skrót to 8 znaków SHA-256 ścieżki katalogu stanu środowiska, więc konta i hosty na wspólnym środowisku kontenerów nie zderzają się nazwami, a wykaz kontenerów linux i windows filtruje etykietę `pl.danaco.vm.root=<katalog stanu>`; znaki spoza `[a-z0-9-]` są zamieniane na `-`, część z sesji i profilu ma najwyżej `DANACO_VM_LOCAL_NAME_MAX_CHARS` znaków, a nazwa zmieniona tym zapisem dostaje 6 znaków skrótu SHA-256 sesji |
 | etykiety | `<DANACO_VM_LOCAL_LABEL_PREFIX>.form=local`, `.environment`, `.session` (dokładna wartość `vm_session`), `.profile`, `.slot`, `.started` (ms), `.account`, `.kind` (`session` albo `template`), `.state` (katalog sesji) |
 | porty | publikowane wyłącznie na adresie `DANACO_VM_LOCAL_BIND_ADDRESS` (domyślnie `127.0.0.1`) pod portami hosta przydzielonymi przez środowisko kontenerów (`-p 127.0.0.1::<port kontenera>`); port hosta odczytuje `<program> port` |
 | konto procesów | `--user` z `DANACO_VM_LOCAL_DOCKER_HOST_ID` (docker, domyślnie `{uid}:{gid}` konta Code CLI) albo `DANACO_VM_LOCAL_PODMAN_HOST_ID` (podman, domyślnie `0:0`, czyli konto Code CLI w przestrzeni użytkownika) |
@@ -300,13 +312,15 @@ Wymagania i zasoby stosu `linux`:
 | przydział zasobów | vCPU: `DANACO_VM_LOCAL_CPU_SHARE_PCT` % wątków hosta (domyślnie 75), pamięć: `DANACO_VM_LOCAL_MEMORY_SHARE_PCT` % pamięci hosta (domyślnie 50), oba w granicach `MIN_*` i `MAX_*` stosu; odpowiedź startu podaje pole `przydzial` |
 | sesja trwająca | start sesji, której kontener działa i jest gotowy, zwraca `juz_trwala: true` bez ponownego startu; kontener zatrzymany albo niegotowy jest usuwany i sesja startuje od nowa |
 | stan puli | `Vm<Pula>Status` i `VmCatalog` z `occupancy=true` czytają sesje z etykiet kontenerów (`<program> ps`, `<program> inspect`) i widzą maszyny wszystkich sesji Code CLI tego konta na hoście; `wolne_gb` dotyczy systemu plików katalogu stanu |
-| obrazy i sieć | brakujący obraz kontenera jest pobierany (`pull`, limit `DANACO_VM_LOCAL_PULL_TIMEOUT_S`) po zgodzie kontroli uprawnień (`sideEffects: network`, cel: nazwa obrazu); odmowa kończy start błędem |
+| obrazy i sieć | brakujący obraz kontenera jest pobierany (`pull`, limit `DANACO_VM_LOCAL_PULL_TIMEOUT_S`) albo budowany (android: obraz bazowy, SDK i bundletool; design-studio: obraz bazowy, pakiety systemu i npm) po zgodzie kontroli uprawnień (`sideEffects: network`, cel: nazwa obrazu albo źródła budowy); odmowa kończy start błędem bez pobrania i budowy |
 | limit operacji | po `timeoutS` żądania (zmienne `DANACO_TOOLS_VM_*_TIMEOUT_S`) operacja jest przerywana, wynik ma `timedOut: true` i kod `DANACO_TOOLS_VM_TIMEOUT_CODE` (domyślnie 124); nieudany albo przerwany start usuwa kontener i pliki sesji |
 | błąd stosu | wynik z kodem `DANACO_VM_LOCAL_ERROR_CODE` (domyślnie 1) i opisem po polsku w strumieniu błędów, z końcem komunikatu procesu do `DANACO_VM_LOCAL_ERROR_TAIL_CHARS` znaków |
 
+Prawa katalogów stanu: katalog główny stanu (`DANACO_VM_LOCAL_STORAGE_DIR`, domyślnie `$XDG_DATA_HOME/danaco-code/vm`), katalog środowiska, katalogi sesji i wzorców mają prawa 0700 (istniejący katalog konta Code CLI z szerszymi prawami dostaje 0700 przy pierwszej operacji), więc dyski maszyn, `session.json`, `known_hosts`, klucze i katalogi wymiany widzi wyłącznie konto Code CLI; katalogi wymiany Windows mają 0777 wyłącznie pod rodzicem 0700. Przesył nie trzyma plików w pamięci Code CLI: archiwa powstają i są rozpakowywane z plików w dwóch przebiegach (pierwszy sprawdza nazwy, typy wpisów i sumę rozmiarów z nagłówków z limitami, zanim cokolwiek zapisze), a katalogi wymiany są kopiowane plik po pliku.
+
 ### 3.3 Stos linux
 
-Maszyna: QEMU/KVM w kontenerze z obrazu `DANACO_VM_LOCAL_LINUX_IMAGE` (`docker.io/dockurr/windows:latest`, obraz z `qemu-system-x86_64` i `qemu-img`), Debian 13 z kontem `danaco` (sudo bez hasła), katalogi `/home/danaco/praca` (katalog pracy) i `/home/danaco/programy`, sieć SLIRP wewnątrz kontenera (adres `10.0.2.2` w maszynie to pętla zwrotna kontenera), bez ekranu.
+Maszyna: QEMU/KVM w kontenerze z obrazu `DANACO_VM_LOCAL_LINUX_IMAGE` (`docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30`, obraz z `qemu-system-x86_64` i `qemu-img`), Debian 13 z kontem `danaco` (sudo bez hasła), katalogi `/home/danaco/praca` (katalog pracy) i `/home/danaco/programy`, sieć SLIRP wewnątrz kontenera (adres `10.0.2.2` w maszynie to pętla zwrotna kontenera), bez ekranu.
 
 | Etap | Działanie |
 |---|---|
@@ -362,9 +376,9 @@ Porty:
 | `<katalog stanu>/linux/installed-software/debian-13-genericcloud-amd64.qcow2`, `SHA512SUMS` | konto Code CLI | 0644 | qcow2, plik sum | obraz źródłowy Debiana i sumy kontrolne |
 | `<katalog stanu>/linux/template/dysk.qcow2` | konto Code CLI | 0644 | qcow2 | wzorzec maszyny |
 | `<katalog stanu>/linux/template/WZORZEC.json` | konto Code CLI | 0644 | JSON UTF-8 | opis wzorca |
-| `<katalog stanu>/linux/template-build/` | konto Code CLI | 0755 | katalog | budowa wzorca, zarazem blokada przed drugą budową |
-| `<katalog stanu>/linux/sessions/<nazwa kontenera>/` | konto Code CLI | 0755 | katalog | `dysk.qcow2` (warstwa sesji), `session.json`, `known_hosts`, `konsola.log` |
-| `<katalog stanu>/linux/` | konto Code CLI | 0755 | katalog | katalog stanu środowiska; system plików tego katalogu wyznacza `disk_free_gb` i `wolne_gb` |
+| `<katalog stanu>/linux/template-build/` | konto Code CLI | 0700 | katalog | budowa wzorca, zarazem blokada przed drugą budową |
+| `<katalog stanu>/linux/sessions/<nazwa kontenera>/` | konto Code CLI | 0700 | katalog | `dysk.qcow2` (warstwa sesji), `session.json`, `known_hosts`, `konsola.log` |
+| `<katalog stanu>/linux/` | konto Code CLI | 0700 | katalog | katalog stanu środowiska; system plików tego katalogu wyznacza `disk_free_gb` i `wolne_gb` |
 
 Format rejestru sesji `sessions.json`: obiekt JSON; klucz `<pula>/<vm_session>`, wartość z polami `form` (`local` albo `cloud`), `pool`, `vmSession`, `profile` (pusty poza `design-studio`), `startedAt` (ms od 1970-01-01 UTC). Przykład:
 

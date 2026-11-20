@@ -145,7 +145,7 @@ Rozdział dokumentacji formy lokalnej, którego skill maszyny nie ma:
 - `ERR not_found: Skill android-emulator nie ma sekcji „…”. Sekcje: ….` — fragment nie pasuje do żadnego nagłówka; komunikat wymienia nazwy sekcji, podaj fragment jednej z nich.
 - `include_skill: false` bez `section` nie oznacza skilla jako odczytanego: wynik kończy wiersz `skill android-emulator: pominięty (include_skill=false)`, a `VmAndroidStart` nadal zwraca `ERR skill_required`.
 - Wiersz `skill android-emulator: plik nieczytelny (ścieżka)` oznacza brak pliku skilla na serwerze; skill nie zostaje oznaczony i sprawę trzeba zgłosić Operatorowi.
-- `ERR catalog_unavailable: Wykaz maszyn … jest nieczytelny albo przydział profilu nie obejmuje żadnej puli.` — brak wykazu maszyn albo pusty przydział; narzędzia maszyn nie zadziałają.
+- `katalog wzorców niedostępny: …` (bez błędu) — host bez katalogu wzorców; dokumentacja środowiska zastępuje skill przed Start i Exec (poza `include_skill: false`).
 - `ERR pool_not_assigned: Pula android nie należy do przydziału maszyn tego profilu.` — pula poza przydziałem; dostępne pule wypisuje `VmCatalog`.
 - `ERR invalid_argument: vm_session: nieznane pole` — to narzędzie nie przyjmuje identyfikatora sesji.
 - Opis puli podaje liczbę gniazd z wykazu, nie bieżącą zajętość; wolne gniazda i kolejkę pokazuje `VmAndroidStatus`.

@@ -6,7 +6,7 @@ import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { containerRunning, ensureImage, labelArguments, labelMap, publishArguments, publishedPort, removeContainer, templateName } from "./containers.ts";
-import { purgeDirectory, readTemplateMeta, reclaimDirectory, TEMPLATE_META, waitUntil } from "./machine.ts";
+import { lockTemplate, purgeDirectory, readTemplateMeta, reclaimDirectory, TEMPLATE_META, waitUntil } from "./machine.ts";
 import { runChecked, StackError } from "./runtime.ts";
 import { argumentsOf, settingsOf, STATE_MODE } from "./settings.ts";
 import { ensureSshKey, KEY_MODE, sshAnswers } from "./ssh.ts";
@@ -28,13 +28,13 @@ function cmdEscaped(text: string): string {
 /** Skrypt pierwszego logowania wzorca: serwer OpenSSH z kluczem hosta Code CLI, PowerShell jako powłoka SSH, bez uśpienia i blokady. */
 function oemScript(windows: WindowsSettings, key: string): string {
   const powershell = 'powershell -NoProfile -ExecutionPolicy Bypass -Command "';
-  const keys = "C:\\ProgramData\\ssh\\administrators_authorized_keys";
+  const keys = windows.AUTHORIZED_KEYS_FILE;
   return [
     "@echo off",
     powershell + 'Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0"',
     powershell + 'Set-Service -Name sshd -StartupType Automatic; Start-Service sshd"',
     powershell + "New-NetFirewallRule -Name sshd-danaco -DisplayName 'OpenSSH (Danaco)' -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort " + windows.SSH_PORT + ' -ErrorAction SilentlyContinue"',
-    powershell + "New-ItemProperty -Path 'HKLM:\\SOFTWARE\\OpenSSH' -Name DefaultShell -Value 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe' -PropertyType String -Force\"",
+    powershell + "New-ItemProperty -Path 'HKLM:\\SOFTWARE\\OpenSSH' -Name DefaultShell -Value '" + windows.SSH_SHELL + "' -PropertyType String -Force\"",
     "echo " + cmdEscaped(key) + "> " + keys,
     "icacls " + keys + ' /inheritance:r /grant "Administrators:F" /grant "SYSTEM:F"',
     "powercfg /change standby-timeout-ac 0",
@@ -60,12 +60,10 @@ function writeOem(local: LocalContext, windows: WindowsSettings, key: string): s
   return directory;
 }
 
-async function claimBuild(local: LocalContext, windows: WindowsSettings, container: string): Promise<string> {
+/** Katalog budowy pod blokadą `lockTemplate`: pozostałość po przerwanej instalacji jest usuwana. */
+async function claimBuild(local: LocalContext, windows: WindowsSettings): Promise<string> {
   const working = join(local.stateDir, BUILD_DIRECTORY);
-  if (existsSync(working)) {
-    if (await containerRunning(local, container)) throw new StackError("wzorzec windows jest właśnie budowany przez inną sesję; ponów start po zakończeniu instalacji");
-    await purgeDirectory(local, working, windows.IMAGE);
-  }
+  if (existsSync(working)) await purgeDirectory(local, working, windows.IMAGE);
   mkdirSync(working, { recursive: true, mode: STATE_MODE });
   return working;
 }
@@ -102,7 +100,7 @@ async function buildTemplate(local: LocalContext, windows: WindowsSettings, key:
   if (decision.behavior !== "allow") throw new StackError("instalacja Windows z sieci odrzucona przez bramkę uprawnień" + (decision.reason === undefined ? "" : ": " + decision.reason));
   local.call.progress("Budowa wzorca Windows 11 na tym hoście (pierwszy start formy lokalnej, do " + Math.round(windows.TEMPLATE_TIMEOUT_S / 60) + " min)");
   const container = templateName(settingsOf(local), "windows", local.stateDir);
-  const working = await claimBuild(local, windows, container);
+  const working = await claimBuild(local, windows);
   try {
     await removeContainer(local, container);
     try {
@@ -130,8 +128,14 @@ async function ensureWindowsTemplate(local: LocalContext, windows: WindowsSettin
   ensureAccount(local, windows);
   writeOem(local, windows, key);
   const dir = windowsTemplateDir(local);
-  if (existsSync(join(dir, windows.DISK_FILE)) && readTemplateMeta(dir)?.klucz === key) return dir;
-  await buildTemplate(local, windows, key);
+  const ready = (): boolean => existsSync(join(dir, windows.DISK_FILE)) && readTemplateMeta(dir)?.klucz === key;
+  if (ready()) return dir;
+  const release = lockTemplate(local);
+  try {
+    if (!ready()) await buildTemplate(local, windows, key);
+  } finally {
+    release();
+  }
   return dir;
 }
 
