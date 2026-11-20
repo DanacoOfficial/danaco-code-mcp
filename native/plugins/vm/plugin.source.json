@@ -1,5 +1,4 @@
 {
-  "_danaco": {"model": "danaco-agent-5-0", "agent": "Danaco Agent", "environment": "Danaco Code CLI", "publisher": "Danaco Official"},
   "title": "Maszyny wirtualne",
   "description": "Sesje odizolowanych maszyn wirtualnych Linux, Windows, Android i sandboxa projektowego: wykaz pul, opis i stan puli, start z czystego wzorca, polecenia, przesył plików, ekran i zatrzymanie w dwóch krokach. Użyj, gdy praca wymaga czystego systemu innego niż serwer, programu z oknem, urządzenia z Androidem albo narzędzi graficznych; sesja zajmuje gniazdo puli do zatrzymania i znika wraz z danymi.",
   "version": "1.1.0",

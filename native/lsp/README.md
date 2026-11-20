@@ -67,7 +67,7 @@ Wiersz wyniku: `rodzaj nazwa plik:wiersz [kontener]`; wspólny katalog trafień 
 3. `diagnostics` dla wielu plików i plików zmienionych w sesji (`changed`), filtr `severity`, kontrola składni JSON, YAML, TOML i kodu bez serwera.
 4. `references` z rolami i licznikami; `hover` skrócony.
 5. Analiza lokalna dla Java, C#, PHP, Kotlin i Swift oraz wszystkich języków z serwerem (zarys warstwy `safety`).
-6. Pula serwerów między wywołaniami: jeden proces usługowy rdzenia na parę (serwer, korzeń) z własnym `TMPDIR` (`$TMPDIR/danaco-lsp-*`) usuwanym po zakończeniu procesu, TypeScript i JavaScript dzielą serwer, wygaszanie po bezczynności, limit liczby, postęp indeksowania przez notatkę zadania, ponowienie żądania po zakończeniu ładowania projektu.
+6. Pula serwerów między wywołaniami: jeden proces usługowy rdzenia na parę (serwer, korzeń) z własnym `TMPDIR` (`$TMPDIR/danaco-lsp-*`, a gdy `TMPDIR` sesji nie istnieje albo nie przyjmuje zapisu, katalog `danaco-lsp-*` w katalogu tymczasowym systemu; bez obu serwer startuje z odziedziczonym `TMPDIR`) usuwanym po zakończeniu procesu, TypeScript i JavaScript dzielą serwer, wygaszanie po bezczynności, limit liczby, postęp indeksowania przez notatkę zadania, ponowienie żądania po zakończeniu ładowania projektu.
 7. Indeks symboli w `$DANACO_SESSION/native/lsp/index/<skrót>.json`, odświeżany po `mtime` i rozmiarze; `SearchCode` z `queries`, `fuzzy`, `with_signature`, `with_references`, `exported_only`, `exclude_tests`.
 8. Wynik bez wiersza nagłówka i bez powtórzeń ścieżki korzenia; korzeń równy katalogowi roboczemu pominięty.
 9. Sygnatura `hover` zapisana przez serwer w wielu wierszach jest łączona w jeden wiersz.

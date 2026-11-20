@@ -50,6 +50,12 @@ afterAll(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
 
+test("pliki SKILL.md poza pluginami nie zawierają dopisku hooka zapisu", () => {
+  const skills = [...new Bun.Glob("**/SKILL.md").scanSync({ cwd: NATIVE_ROOT })].filter((path) => !path.startsWith("node_modules/") && !path.startsWith("plugins/"));
+  expect(skills.length).toBeGreaterThan(0);
+  expect(skills.filter((path) => /^<!--[^\n]*Agent[^\n]*-->\s*$/m.test(readFileSync(join(NATIVE_ROOT, path), "utf8")))).toEqual([]);
+});
+
 describe("kontrola nagłówków", () => {
   test("plik kodu zaczyna się nagłówkiem od pierwszego znaku", () => {
     expect(headerProblem("a.ts", HEADER + "export {};\n")).toBeNull();
