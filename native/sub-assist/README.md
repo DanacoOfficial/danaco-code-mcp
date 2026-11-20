@@ -698,7 +698,8 @@ executor = new Executor({ registry, env, services: { ...services, ...wiring.serv
 wiring.start();                                   // asystenci nadzorujący zaczynają odbiór zdarzeń
 // wiring.gate — OperatorGate dla okien i konsoli Operatora
 // wiring.fire(nazwa) — sygnał uruchomienia wpisu harmonogramu o tej nazwie (true, gdy zlecono ocenę okresową)
-// await wiring.stop() przy zamykaniu sesji — koniec odbioru zdarzeń i usunięcie wpisów harmonogramu
+// await wiring.stop() przy zamykaniu sesji — koniec odbioru zdarzeń, porzucenie czekających ponowień i usunięcie wpisów harmonogramu;
+// po zatrzymaniu sterowniki nie zlecają ocen, a tury czekające zostają w dzienniku zdarzeń do następnego uruchomienia
 ```
 
 Rejestr zbiorczy `native/index.ts` (`createNative`) wykonuje `createWiring` sam: zestawy narzędzi sprawdzających trzech asystentów z rejestru, kolejkę `sub_assist_queue` na programie `prompt-query`, kanał agenta głównego (zdarzenie `operator`), harmonogram na sygnałach okresowych rdzenia, ścieżkę chronioną `$DANACO_SESSION/native/sub-assist`, odmowę uruchomienia `sub-assist/cli.ts` i `prompt-query/cli.ts` w strażnicy terminala (`rejectOperatorConsole`), polecenia `PromptQuery` asystentów w roli Operatora oraz `await wiring.stop()` w `native.shutdown()`. Bramkę okien udostępnia `native.assistants`. Interfejsy `sub_assist_model`, `sub_assist_main_context`, `sub_assist_window`, `sub_assist_main_stream` i `sub_assist_main_control` Code CLI podaje w `options.services`; bez strumienia i sterowania asystenci nadzorujący działają wyłącznie na żądanie.
