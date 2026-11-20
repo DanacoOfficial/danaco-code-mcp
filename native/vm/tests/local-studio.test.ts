@@ -18,7 +18,7 @@ import type { StudioRun } from "../local/studio-host.ts";
 import { readStudioSettings, studioKinds, toolCommand } from "../local/studio-settings.ts";
 import { encodePng, isPng } from "../png.ts";
 import type { PointerAction } from "../requests.ts";
-import { createVmHarness, FIXTURES, StubBackend, temporaryDirectory, writeTree } from "./helpers.ts";
+import { createVmHarness, FIXTURES, removeTemporary, StubBackend, temporaryDirectory, writeTree } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 interface Runtime {
@@ -49,6 +49,7 @@ const opened: VmHarness[] = [];
 
 afterEach(() => {
   for (const harness of opened.splice(0)) harness.cleanup();
+  removeTemporary();
 });
 
 /** Zastępcze środowisko kontenerów w `$TMPDIR/…/bin/docker` na początku PATH (skrypt startowy wywołujący skrypt próbny testu). */
