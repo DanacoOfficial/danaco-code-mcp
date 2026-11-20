@@ -41,17 +41,16 @@ test("backendy wbudowane: każda forma ma własny backend", () => {
   expect(FORMS.map((form) => backends[form].form)).toEqual(["local", "cloud"]);
 });
 
-test("stosy formy lokalnej obejmują cztery środowiska; linux i windows wymagają KVM i programów SSH hosta", async () => {
+test("stosy formy lokalnej obejmują cztery środowiska; linux, windows i android wymagają KVM", async () => {
   expect(Object.keys(LOCAL_STACKS)).toEqual([...POOLS]);
   for (const pool of POOLS) expect(LOCAL_STACKS[pool].environment).toBe(pool);
   expect(LOCAL_STACKS.linux.requirements({})).toEqual({ kvm: true, cpus: 2, memoryMb: 2048, diskGb: 20, programs: ["ssh", "ssh-keygen"] });
   expect(LOCAL_STACKS.windows.requirements({ DANACO_VM_LOCAL_SSH_PROGRAM: "/opt/ssh", DANACO_VM_LOCAL_WINDOWS_MIN_DISK_GB: "90" })).toEqual({ kvm: true, cpus: 2, memoryMb: 4096, diskGb: 90, programs: ["/opt/ssh", "ssh-keygen"] });
+  expect(LOCAL_STACKS.android.requirements({})).toEqual({ kvm: true, cpus: 4, memoryMb: 4096, diskGb: 24, programs: [] });
   const runtime: ContainerRuntime = { kind: "docker", program: "/usr/bin/docker", run: () => Promise.reject(new Error("bez procesów w teście")) as Promise<SpawnOutcome> };
   const host = { cpus: 4, memoryMb: 8192, diskFreeGb: 100, kvm: true, programs: {} };
-  for (const pool of ["android", "design-studio"] as const) {
-    const local = { call: backendCall(pool), runtime, host, stateDir: "/nie/ma", signal: new AbortController().signal, settings: readLocalSettings({}) };
-    const result = await LOCAL_STACKS[pool].execute(local);
-    expect(result.code).toBe(69);
-    expect(result.stderr).toBe(pool + " local stack not built into this revision");
-  }
+  const local = { call: backendCall("design-studio"), runtime, host, stateDir: "/nie/ma", signal: new AbortController().signal, settings: readLocalSettings({}) };
+  const result = await LOCAL_STACKS["design-studio"].execute(local);
+  expect(result.code).toBe(69);
+  expect(result.stderr).toBe("design-studio local stack not built into this revision");
 });

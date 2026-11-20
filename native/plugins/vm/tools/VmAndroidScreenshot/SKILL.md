@@ -80,6 +80,7 @@ zrzut: $DANACO_SESSION/native/vm/screens/android-abcd1234-ekran-3.png 400x100 1c
 - Wywołanie liczy się jako użycie maszyny: w sesji uruchomionej z `ttl_min` odliczanie bezczynności rusza po nim od nowa.
 - Narzędzie zapisuje jeden plik PNG; domyślna ścieżka w katalogu sesji ma kolejny numer i niczego nie nadpisuje. Wskazany `path` jest zapisywany bez podglądu, alarmu i migawki, więc nie wskazuj pliku, którego treść ma zostać.
 - Ostatni zrzut sesji maszyny jest zapamiętywany (także zrzut z `VmAndroidInput` z `screenshot_after`): ostatni pełny zrzut służy jako odniesienie `diff_since: "last"`, a rozdzielczość pełnego ekranu ostatniego zrzutu jest granicą współrzędnych w `VmAndroidInput`.
+- Forma `local`: zrzut wykonuje `adb exec-out screencap -p` w kontenerze emulatora na hoście Code CLI; obraz ma rozdzielczość ekranu profilu (`phone` 1080x2400, `tablet` 1600x2560; `DANACO_VM_LOCAL_ANDROID_PHONE_SCREEN`, `DANACO_VM_LOCAL_ANDROID_TABLET_SCREEN`).
 
 ## Pułapki i typowe błędy
 

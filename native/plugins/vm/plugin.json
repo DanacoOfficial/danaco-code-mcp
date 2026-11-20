@@ -1074,6 +1074,420 @@
       "source": "vm/README.md"
     },
     {
+      "name": "DANACO_VM_LOCAL_ANDROID_ADB_PUBLISH_PORT",
+      "default": "0",
+      "description": "pierwszy port publikacji serwera adb na `127.0.0.1` (gniazdo `n`: port + n − 1); 0 bez publikacji",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_ADB_SERVER_PORT",
+      "default": "5037",
+      "description": "port serwera adb w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_APK_ANALYZER",
+      "default": "cmdline-tools/latest/bin/apkanalyzer",
+      "description": "`apkanalyzer` względem katalogu SDK",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_BASE_IMAGE",
+      "default": "debian:bookworm-slim@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251",
+      "description": "obraz bazowy przepisu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_BOOT_TIMEOUT_S",
+      "default": "240",
+      "description": "limit startu systemu sesji",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_BUILD_TIMEOUT_S",
+      "default": "3600",
+      "description": "limit budowy obrazu w sekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_BUNDLETOOL_URL",
+      "default": "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar",
+      "description": "plik JAR bundletool",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CMDLINE_TOOLS_URL",
+      "default": "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip",
+      "description": "archiwum Android SDK Command-line Tools",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_COMMAND_MAX_CHARS",
+      "default": "16000",
+      "description": "najdłuższe polecenie urządzenia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CONSOLE_PORT",
+      "default": "5554",
+      "description": "port konsoli emulatora (numer urządzenia `emulator-<port>`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_BUNDLETOOL",
+      "default": "/opt/bundletool/bundletool.jar",
+      "description": "bundletool w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_JAVA",
+      "default": "java",
+      "description": "program Java w kontenerze (bundletool)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_KEYTOOL",
+      "default": "keytool",
+      "description": "program `keytool` w kontenerze (klucz debug)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_PREFIX",
+      "default": "danaco-vm-local-android",
+      "description": "przedrostek nazw kontenerów `<przedrostek>-<skrót katalogu stanu>-<gniazdo>` i `<przedrostek>-<skrót katalogu stanu>-template`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CONTAINER_SDK_DIR",
+      "default": "/sdk",
+      "description": "katalog Android SDK w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CONVERT_TIMEOUT_S",
+      "default": "1800",
+      "description": "limit spłaszczenia jednego obrazu dysku",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CPUS",
+      "default": "4",
+      "description": "procesory emulatora (`hw.cpu.ncore`) i wymaganie wobec hosta",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CRASH_LINES",
+      "default": "200",
+      "description": "liczba wierszy bufora awarii",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_CRASH_MAX_CHARS",
+      "default": "50000",
+      "description": "limit znaków bufora awarii w wyniku",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DATA_PARTITION",
+      "default": "8G",
+      "description": "partycja danych AVD (`disk.dataPartition.size`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DEBUG_KEYSTORE_PASS",
+      "default": "android",
+      "description": "hasło klucza debug podpisującego APK z AAB (jawne jak w Android SDK)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DEVICE_BIN_DIR",
+      "default": "/data/local/tmp/bin",
+      "description": "katalog narzędzi w urządzeniu, dopisywany do `PATH` poleceń",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR",
+      "default": "/danaco-nexus/danaco-programs/code/android-emulator/urzadzenie",
+      "description": "katalog hosta z podkatalogiem `bin` narzędzi urządzenia; brak podkatalogu pomija krok",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DISK_GB",
+      "default": "24",
+      "description": "wolny dysk wymagany na obraz, wzorzec i sesje",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_MATCHES",
+      "default": "200",
+      "description": "najwyższa liczba trafień wzorca jednej ścieżki",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_PATHS",
+      "default": "50",
+      "description": "najwyższa liczba ścieżek pobrania",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_DOWNLOAD_PREFIXES",
+      "default": "/sdcard/ /storage/emulated/0/ /data/local/tmp/",
+      "description": "katalogi urządzenia dozwolone dla pobrania, rozdzielone odstępami",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_EXEC_KILL_MARGIN_S",
+      "default": "5",
+      "description": "margines `timeout -s KILL` ponad limit polecenia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_GPU_MODE",
+      "default": "swiftshader_indirect",
+      "description": "tryb grafiki emulatora",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_HEAP_MB",
+      "default": "512",
+      "description": "sterta maszyny wirtualnej Androida (`vm.heapSize`)",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_IMAGE",
+      "default": "danaco/vm-local-android:1",
+      "description": "obraz stosu budowany lokalnie przy pierwszym starcie",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_JAVA_PACKAGE",
+      "default": "openjdk-17-jre-headless",
+      "description": "Java dla `sdkmanager`, `apkanalyzer`, `keytool` i bundletool",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_KVM_DEVICE",
+      "default": "/dev/kvm",
+      "description": "urządzenie KVM przekazywane do kontenera",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_LAUNCHER_WAIT_S",
+      "default": "60",
+      "description": "najdłuższe oczekiwanie na pulpit po starcie systemu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_LOCALE",
+      "default": "pl-PL",
+      "description": "język urządzenia we wzorcu i w specyfikacji AAB",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_LOG_MAX_CHARS",
+      "default": "400000",
+      "description": "limit znaków dziennika w wyniku",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES",
+      "default": "500",
+      "description": "liczba wierszy dziennika bez pola `lines`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES_MAX",
+      "default": "5000",
+      "description": "największa liczba wierszy dziennika",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_LOGCAT_LINES_MIN",
+      "default": "10",
+      "description": "najmniejsza liczba wierszy dziennika",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_MAX_COORDINATE",
+      "default": "8192",
+      "description": "największa współrzędna gestu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_MEMORY_MB",
+      "default": "4096",
+      "description": "pamięć emulatora (`hw.ramSize`) i wymaganie wobec hosta",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_MOUNT_DEVICE_TOOLS",
+      "default": "/urzadzenie",
+      "description": "katalog narzędzi urządzenia w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_MOUNT_EXCHANGE",
+      "default": "/wymiana",
+      "description": "katalog wymiany plików w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_MOUNT_SESSION",
+      "default": "/sesja",
+      "description": "katalog sesji w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_MOUNT_TEMPLATE",
+      "default": "/wzorzec",
+      "description": "katalog wzorca w kontenerze",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_NETWORK_PROBE_HOST",
+      "default": "example.org",
+      "description": "nazwa sprawdzana przez `ping` po połączeniu Wi-Fi",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_NETWORK_WAIT_S",
+      "default": "60",
+      "description": "najdłuższe oczekiwanie na internet w urządzeniu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_PHONE_SCREEN",
+      "default": "1080x2400@420",
+      "description": "ekran profilu `phone`: szerokość, wysokość, dpi",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_PIDS_LIMIT",
+      "default": "4096",
+      "description": "limit procesów kontenera",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_POLL_MS",
+      "default": "1000",
+      "description": "odstęp prób stanu urządzenia i kolejki w milisekundach",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_PROBE_TIMEOUT_S",
+      "default": "15",
+      "description": "limit jednej próby stanu urządzenia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_ROOT_ATTEMPTS",
+      "default": "3",
+      "description": "liczba prób `adb root`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_ROOT_WAIT_S",
+      "default": "30",
+      "description": "oczekiwanie na uid 0 po jednej próbie",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_RUN_TIMEOUT_S",
+      "default": "120",
+      "description": "limit startu kontenera",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_SDK_DIR",
+      "default": "puste",
+      "description": "SDK hosta podpinane tylko do odczytu w miejscu SDK obrazu; puste oznacza SDK obrazu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_SDK_PACKAGES",
+      "default": "platform-tools emulator",
+      "description": "pakiety `sdkmanager` poza obrazem systemu, rozdzielone odstępami",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_SETTLE_S",
+      "default": "5",
+      "description": "pauza po `adb root` i restarcie systemu przy budowie wzorca",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_SHUTDOWN_WAIT_S",
+      "default": "120",
+      "description": "oczekiwanie na koniec kontenera po wyłączeniu wzorca",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_SLOTS",
+      "default": "2",
+      "description": "najwyższa liczba sesji naraz przed ograniczeniem zasobami hosta",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_STEP_TIMEOUT_S",
+      "default": "120",
+      "description": "limit jednego kroku adb albo środowiska kontenerów",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_SWIPE_MS",
+      "default": "300",
+      "description": "czas gestu przesunięcia",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_SYSTEM_IMAGE",
+      "default": "system-images;android-35;google_apis;x86_64",
+      "description": "pakiet obrazu systemu; wyznacza platformę, znacznik i ABI AVD",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_SYSTEM_PACKAGES",
+      "default": "libx11-6 libx11-xcb1 libxext6 libxrender1 libxfixes3 libxi6 libxkbcommon0 libnss3 libdrm2 libgbm1 libpulse0 ca-certificates socat curl unzip",
+      "description": "pakiety Debiana: biblioteki emulatora bez okna i programy budowy",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_TABLET_SCREEN",
+      "default": "1600x2560@320",
+      "description": "ekran profilu `tablet`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_TEMPLATE_BOOT_TIMEOUT_S",
+      "default": "300",
+      "description": "limit startu systemu przy budowie wzorca",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_TIMEZONE",
+      "default": "Europe/Warsaw",
+      "description": "strefa czasu urządzenia we wzorcu",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_TRANSFER_MAX_MB",
+      "default": "2048",
+      "description": "limit wielkości wysyłki i pobrania",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_TYPE_MAX_CHARS",
+      "default": "500",
+      "description": "najdłuższy tekst akcji `type`",
+      "source": "vm/README.md"
+    },
+    {
+      "name": "DANACO_VM_LOCAL_ANDROID_UI_MAX_ELEMENTS",
+      "default": "300",
+      "description": "najwyższa liczba elementów drzewa interfejsu",
+      "source": "vm/README.md"
+    },
+    {
       "name": "DANACO_VM_LOCAL_ARCHIVE_MAX_FILES",
       "default": "20000",
       "description": "najwyższa liczba plików jednego przesyłu",
