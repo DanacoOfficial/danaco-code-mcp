@@ -6,8 +6,9 @@ import { afterEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HarnessOptions } from "../../core/testing.ts";
-import type { BackendCall, VmBackend, VmResult } from "../backend.ts";
-import type { LocalStack } from "../local/stack.ts";
+import type { VmBackend, VmResult } from "../backend.ts";
+import { createLocalBackend } from "../local/backend.ts";
+import { LOCAL_STACKS } from "../local/stacks.ts";
 import { STUDIO_STACK, createStudioStack } from "../local/studio.ts";
 import type { StudioScreen } from "../local/studio.ts";
 import { dockerfile, imageTag } from "../local/studio-image.ts";
@@ -56,39 +57,26 @@ function fakeRuntime(): { bin: string; program: string; statePath: string } {
   return { bin, program, statePath: join(temporaryDirectory("danaco-studio-runtime-"), "state.json") };
 }
 
-/** Backend formy lokalnej testu: stos studia z zastępczym środowiskiem kontenerów uruchamianym przez `context.spawn`. */
-function localBackend(stack: LocalStack, stateDir: string, program: string, results: VmResult[]): VmBackend {
+/**
+ * Prawdziwy backend formy lokalnej (`createLocalBackend`: wykrycie środowiska kontenerów `docker info`, wymagania hosta,
+ * katalog stanu i limit operacji) ze stosem studia o zastępczym kliencie ekranu; wyniki środowiska design-studio trafiają do `results`.
+ */
+function recordedBackend(screen: StudioScreen, results: VmResult[]): VmBackend {
+  const backend = createLocalBackend({ ...LOCAL_STACKS, "design-studio": createStudioStack(screen) });
   return {
-    form: "local",
-    capability: async (environment) => ({ form: "local", environment, available: true, reasons: [], details: { host: "test" } }),
-    async execute(call: BackendCall): Promise<VmResult> {
-      const result = await stack.execute({
-        call,
-        runtime: {
-          kind: "docker",
-          program,
-          run: (args, options = {}) =>
-            call.context.spawn({
-              argv: [program, ...args],
-              ...(options.stdin === undefined ? {} : { stdin: options.stdin }),
-              ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-              ...(options.signal === undefined ? {} : { signal: options.signal }),
-              ...(options.onLine === undefined ? {} : { onLine: options.onLine }),
-            }),
-        },
-        host: { cpus: 8, memoryMb: 16384, diskFreeGb: 120.46, kvm: false, programs: {} },
-        stateDir,
-      });
-      results.push(result);
+    ...backend,
+    async execute(call) {
+      const result = await backend.execute(call);
+      if (call.request.environment === "design-studio") results.push(result);
       return result;
     },
   };
 }
 
-function openStudio(env: Record<string, string> = {}, overrides: HarnessOptions["overrides"] = {}): Studio {
-  const runtime = fakeRuntime();
+function openStudio(env: Record<string, string> = {}, overrides: HarnessOptions["overrides"] = {}, runtime = fakeRuntime()): Studio {
   const results: VmResult[] = [];
-  const stateDir = temporaryDirectory("danaco-studio-state-");
+  const storage = temporaryDirectory("danaco-studio-storage-");
+  const stateDir = join(storage, "design-studio");
   const project = temporaryDirectory("danaco-studio-project-");
   writeTree(project, { "scena.blend": "BLENDER", "README.md": "projekt" });
   const screen: Studio["screen"] = { actions: [], targets: [] };
@@ -103,11 +91,21 @@ function openStudio(env: Record<string, string> = {}, overrides: HarnessOptions[
       return actions.length > 2 ? { ok: false, done: 2, reason: "sterowanie nie powiodło się: połączenie VNC zamknięte" } : { ok: true, done: actions.length };
     },
   };
-  const stack = createStudioStack(fakeScreen);
   const harness = createVmHarness({
     overrides,
-    env: { PATH: runtime.bin + ":" + (process.env["PATH"] ?? ""), DANACO_TEST_RUNTIME_STATE: runtime.statePath, DANACO_TOOLS_VM_SKILL_GUARD: "0", ...env },
-    services: { vm_backends: { local: localBackend(stack, stateDir, runtime.program, results), cloud: new StubBackend("cloud") } },
+    env: {
+      PATH: runtime.bin + ":" + (process.env["PATH"] ?? ""),
+      DANACO_TEST_RUNTIME_STATE: runtime.statePath,
+      DANACO_TOOLS_VM_SKILL_GUARD: "0",
+      DANACO_VM_LOCAL_STORAGE_DIR: storage,
+      DANACO_VM_LOCAL_RUNTIME: "docker",
+      DANACO_VM_LOCAL_KVM_DEVICE: join(storage, "brak-kvm"),
+      DANACO_VM_LOCAL_STUDIO_MIN_CPUS: "1",
+      DANACO_VM_LOCAL_STUDIO_MIN_MEMORY_MB: "1",
+      DANACO_VM_LOCAL_STUDIO_MIN_DISK_GB: "0",
+      ...env,
+    },
+    services: { vm_backends: { local: recordedBackend(fakeScreen, results), cloud: new StubBackend("cloud") } },
   });
   opened.push(harness);
   const read = (): Runtime => JSON.parse(readFileSync(runtime.statePath, "utf8")) as Runtime;
@@ -230,6 +228,8 @@ test("start buduje obraz ze strumienia wejścia i uruchamia kontener sandboxa z 
   expect(result.text).toContain("gotowa: design-studio/abcd1234 (local)");
   expect(result.text).toContain("gniazdo 1, katalog pracy /praca");
   const runtime = studio.read();
+  expect(runtime.calls.some((call) => call.join(" ") === "info")).toBe(true);
+  expect(statSync(studio.stateDir).mode & 0o777).toBe(0o700);
   expect(runtime.dockerfile.split("\n")[0]).toBe("FROM debian:13");
   expect(runtime.calls.find((call) => call[0] === "build")).toEqual(["build", "-t", runtime.images[0] ?? "", "-f", "-", join(studio.stateDir, "design-studio", "build")]);
   const container = Object.values(runtime.containers)[0];
@@ -281,7 +281,7 @@ test("stan i wykaz pul w kształcie odpowiedzi maszyn Danaco", async () => {
   const studio = openStudio();
   await started(studio);
   const status = await studio.call("VmDesignStudioStatus", { profile: "web" });
-  expect(status.text).toContain("gniazda: wolne 1/2, wolne miejsce 120.5 GB");
+  expect(status.text).toMatch(/^gniazda: wolne 1\/2, wolne miejsce \d+(\.\d)? GB /);
   expect(status.text).toContain("sesja abcd1234: gotowa, gniazdo 1");
   expect(lastJson(studio)).toMatchObject({ strefa: "design-studio-graphics", gniazda: 2, kolejka: [], profile: ["grafika", "strony"], rendery: [] });
   const catalog = await studio.harness.call("VmCatalog", { occupancy: true });
@@ -464,6 +464,34 @@ test("zatrzymanie usuwa kontener i przenosi pliki sesji do kosza opróżnianego 
   const missing = await studio.call("VmDesignStudioExec", { command: "true" });
   expect(missing.isError).toBe(true);
   expect(missing.text).toContain("brak sandboxa sesji abcd1234 w formie lokalnej");
+});
+
+test("dwa konta na jednym demonie środowiska kontenerów: ta sama sesja i profil bez kolizji nazw, wykazów i zatrzymania", async () => {
+  const runtime = fakeRuntime();
+  const accounts = [openStudio({}, {}, runtime), openStudio({}, {}, runtime)];
+  const names: string[] = [];
+  for (const studio of accounts) {
+    await started(studio);
+    const status = await studio.call("VmDesignStudioStatus", { profile: "graphics" });
+    expect(status.text).toContain("gniazda: wolne 1/2");
+    expect(status.text).toContain("sesja abcd1234: gotowa, gniazdo 1");
+    names.push(String((lastJson(studio)["sesja"] as Record<string, unknown>)["id"]));
+  }
+  const [first, second] = accounts as [Studio, Studio];
+  expect(names[0]).not.toBe(names[1]);
+  const sessions = Object.values(second.read().containers).filter((item) => item.labels["danaco.vm.studio.rola"] === "sesja");
+  expect(sessions.map((item) => item.name).sort()).toEqual([...names].sort());
+  expect(new Set(sessions.map((item) => item.labels["danaco.vm.studio.stan"])).size).toBe(2);
+  expect(sessions.every((item) => item.state === "running")).toBe(true);
+  await first.call("VmDesignStudioExec", { command: "printf pierwsze > konto.txt" });
+  await second.call("VmDesignStudioExec", { command: "printf drugie > konto.txt" });
+  expect(readFileSync(join(sessionDirectory(first), "praca", "konto.txt"), "utf8")).toBe("pierwsze");
+  expect(readFileSync(join(sessionDirectory(second), "praca", "konto.txt"), "utf8")).toBe("drugie");
+  const plan = await first.call("VmDesignStudioStop", {});
+  expect((await first.call("VmDesignStudioStop", { plan_id: /PLAN (\S+):/.exec(plan.text)?.[1] ?? "" })).isError).toBe(false);
+  expect(Object.keys(second.read().containers)).toEqual([names[1] ?? ""]);
+  expect((await second.call("VmDesignStudioExec", { command: "cat konto.txt" })).text).toContain("drugie");
+  expect((await second.call("VmDesignStudioStatus", { profile: "graphics" })).text).toContain("sesja abcd1234: gotowa, gniazdo 1");
 });
 
 test("Docker bez uprawnień administratora: procesy kontenera jako root kontenera", async () => {
