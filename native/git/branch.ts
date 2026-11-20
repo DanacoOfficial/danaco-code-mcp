@@ -2,8 +2,8 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { existsSync, realpathSync } from "node:fs";
-import { relative } from "node:path";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { ToolError, defineCommandTool } from "../core/index.ts";
 import type { ToolContext, ToolResult } from "../core/index.ts";
 import { openSafety } from "../safety/index.ts";
@@ -56,7 +56,11 @@ interface WorktreePlan {
   head: string;
   /** Niezatwierdzone zmiany drzewa, także pliki nieśledzone. */
   dirty: string[];
+  /** Pliki ignorowane (.gitignore) i z poświadczeniami: bez kopii w punkcie kontrolnym, przed usunięciem drzewa trafiają do kosza sesji. */
+  trashed: string[];
 }
+
+type WorktreeState = Pick<WorktreePlan, "dirty" | "trashed">;
 
 const TOOL = "GitBranch";
 const TRASH_PREFIX = "refs/danaco/trash/";
@@ -267,13 +271,54 @@ async function removableWorktree(git: Git, root: string, path: string): Promise<
   if (index === 0) throw new ToolError("invalid_argument", "Główne drzewo robocze repozytorium nie może zostać usunięte.");
   if (entry.marks.includes("locked")) throw new ToolError("permission", "Drzewo robocze " + path + " jest zablokowane (git worktree lock).", "Zdjęcie blokady odbywa się poza narzędziem.");
   const inside = relative(realPath(entry.path), realPath(git.context.cwd));
-  if (!inside.startsWith("..") && !inside.startsWith("/")) throw new ToolError("invalid_argument", "Katalog roboczy narzędzi leży w drzewie " + path + "; usunięcie odebrałoby go wywołaniom.", "Usuń drzewo z innego katalogu roboczego.");
+  const outside = inside === ".." || inside.startsWith(".." + sep) || isAbsolute(inside);
+  if (!outside) throw new ToolError("invalid_argument", "Katalog roboczy narzędzi leży w drzewie " + path + "; usunięcie odebrałoby go wywołaniom.", "Usuń drzewo z innego katalogu roboczego.");
   return entry;
 }
 
-async function worktreeChanges(git: Git, entry: WorktreeEntry): Promise<string[]> {
-  if (!existsSync(entry.path)) return [];
-  return [...(await changedPaths(git, entry.path)).paths].sort();
+function present(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Ścieżki pasujące do wzorców .gitignore; katalog ignorowany w całości występuje jako jedna pozycja. */
+async function ignoredPaths(git: Git, root: string): Promise<string[]> {
+  const output = await git.run(root, ["status", "--porcelain=v2", "-z", "--ignored=matching", "--untracked-files=all"]);
+  return output.split("\0").filter((record) => record.startsWith("! ")).map((record) => record.slice(2).replace(/\/$/, ""));
+}
+
+async function worktreeState(git: Git, entry: WorktreeEntry): Promise<WorktreeState> {
+  if (!existsSync(entry.path)) return { dirty: [], trashed: [] };
+  const [{ paths }, ignored] = await Promise.all([changedPaths(git, entry.path), ignoredPaths(git, entry.path)]);
+  const hidden = paths.filter((name) => git.isHidden(entry.path, name));
+  const trashed = [...new Set([...hidden, ...ignored])].filter((name) => present(join(entry.path, name)));
+  return { dirty: [...paths].sort(), trashed: trashed.sort() };
+}
+
+function stateLines(state: WorktreeState): string[] {
+  const kept = state.dirty.filter((name) => !state.trashed.includes(name));
+  return [...capped(kept, SHOWN_FILES).map((name) => "  - " + name), ...capped(state.trashed, SHOWN_FILES).map((name) => "  - " + name + " (kosz sesji)")];
+}
+
+function needsConfirmation(state: WorktreeState): boolean {
+  return state.dirty.length > 0 || state.trashed.length > 0;
+}
+
+function describeState(state: WorktreeState, path: string): string {
+  if (!needsConfirmation(state)) return "bez niezatwierdzonych zmian";
+  const parts = state.dirty.length > 0 ? ["NIEZATWIERDZONE ZMIANY: pliki " + String(state.dirty.length)] : [];
+  if (state.trashed.length > 0) parts.push("BEZ KOPII W PUNKCIE KONTROLNYM (ignorowane i z poświadczeniami): pliki " + String(state.trashed.length));
+  return parts.join("; ") + "; wykonanie wymaga intended=" + JSON.stringify([path]) + destination(state);
+}
+
+function destination(state: WorktreeState): string {
+  const kept = state.dirty.some((name) => !state.trashed.includes(name));
+  if (kept && state.trashed.length > 0) return " i zapisze zmiany w punkcie kontrolnym, a pliki bez kopii przeniesie do kosza sesji";
+  return kept ? " i zapisze je w punkcie kontrolnym" : " i przeniesie pliki do kosza sesji";
 }
 
 async function previewWorktreeRemove(input: Input, git: Git): Promise<ToolResult> {
@@ -281,41 +326,61 @@ async function previewWorktreeRemove(input: Input, git: Git): Promise<ToolResult
   const root = await git.resolve(input["repo"], "write");
   const path = git.context.guard.check("write", text(input, "path"), root);
   const entry = await removableWorktree(git, root, path);
-  const dirty = await worktreeChanges(git, entry);
-  const payload: WorktreePlan = { root, path: entry.path, branch: entry.branch, head: entry.head, dirty };
+  const state = await worktreeState(git, entry);
+  const payload: WorktreePlan = { root, path: entry.path, branch: entry.branch, head: entry.head, ...state };
   const summary = "usunięcie drzewa roboczego " + entry.path + " (" + (entry.branch === "" ? "bez gałęzi" : "gałąź " + entry.branch) + ")";
   const plan = openSafety(git.context).plans.create({ tool: TOOL, kind: "worktree_remove", summary, files: [], payload });
-  const state = dirty.length === 0 ? "bez niezatwierdzonych zmian" : "NIEZATWIERDZONE ZMIANY: pliki " + String(dirty.length) + "; wykonanie wymaga intended=" + JSON.stringify([entry.path]) + " i zapisze je w punkcie kontrolnym";
-  const lines = [plan.id + " " + summary + ": " + state, "wykonanie: GitBranch action=worktree_remove plan_id=" + plan.id, ...capped(dirty, SHOWN_FILES).map((name) => "  - " + name)];
+  const lines = [plan.id + " " + summary + ": " + describeState(state, entry.path), "wykonanie: GitBranch action=worktree_remove plan_id=" + plan.id, ...stateLines(state)];
   if (entry.branch !== "") lines.push("gałąź " + entry.branch + " zostaje; usunięcie gałęzi: GitBranch action=delete");
-  return finish(input, lines.join("\n"), { root, plan_id: plan.id, path: entry.path, branch: entry.branch, dirty });
+  return finish(input, lines.join("\n"), { root, plan_id: plan.id, path: entry.path, branch: entry.branch, ...state });
+}
+
+/** Przenosi pliki bez kopii w punkcie kontrolnym do kosza sesji jedną operacją warstwy bezpieczeństwa (cofnięcie: Undo). */
+function trashUncopied(context: ToolContext, entry: WorktreeEntry, trashed: readonly string[]): { operation: string; undo(reason: string): void } | null {
+  if (trashed.length === 0) return null;
+  const transaction = openSafety(context).changes.begin({ tool: TOOL, summary: "pliki bez kopii w punkcie kontrolnym przed usunięciem drzewa roboczego " + entry.path });
+  for (const name of trashed) transaction.remove(join(entry.path, name));
+  const record = transaction.commit();
+  return record === null ? null : { operation: record.id, undo: (reason) => transaction.rollback(reason) };
+}
+
+function restoreHint(checkpoint: string | null, operation: string | null): string {
+  const steps = ["GitBranch action=worktree_add", ...(checkpoint === null ? [] : ["GitCheckpoint action=restore checkpoint_id=" + checkpoint + " w nowym drzewie"]), ...(operation === null ? [] : ["Undo action=operation operation_id=" + operation])];
+  return "przywrócenie: " + steps.join(", potem ");
 }
 
 async function applyWorktreeRemove(input: Input, context: ToolContext, git: Git): Promise<ToolResult> {
   const plans = openSafety(context).plans;
   const peeked = plans.peek<WorktreePlan>(text(input, "plan_id")).payload;
-  if (peeked.dirty.length > 0 && !list(input, "intended").includes(peeked.path)) {
-    const instruction = "Jeżeli usunięcie jest zamierzone, powtórz wywołanie z intended=" + JSON.stringify([peeked.path]) + "; zmiany trafią przed usunięciem do punktu kontrolnego.";
-    const lines = ["Drzewo: " + peeked.path + (peeked.branch === "" ? "" : " (gałąź " + peeked.branch + ")"), "Niezatwierdzone pliki: " + String(peeked.dirty.length), ...capped(peeked.dirty, SHOWN_FILES).map((name) => "  - " + name)];
-    return finish(input, alarm("USUNIĘCIE DRZEWA ROBOCZEGO Z NIEZATWIERDZONYMI ZMIANAMI — NIC NIE USUNIĘTO", lines, instruction), { blocked: true, path: peeked.path, dirty: peeked.dirty }, true);
+  if (needsConfirmation(peeked) && !list(input, "intended").includes(peeked.path)) {
+    const instruction = "Jeżeli usunięcie jest zamierzone, powtórz wywołanie z intended=" + JSON.stringify([peeked.path]) + "; zmiany trafią przed usunięciem do punktu kontrolnego, a pliki ignorowane i z poświadczeniami do kosza sesji.";
+    const counts = ["Niezatwierdzone pliki: " + String(peeked.dirty.length), ...(peeked.trashed.length > 0 ? ["Pliki bez kopii w punkcie kontrolnym (ignorowane i z poświadczeniami, do kosza sesji): " + String(peeked.trashed.length)] : [])];
+    const lines = ["Drzewo: " + peeked.path + (peeked.branch === "" ? "" : " (gałąź " + peeked.branch + ")"), ...counts, ...stateLines(peeked)];
+    return finish(input, alarm("USUNIĘCIE DRZEWA ROBOCZEGO Z NIEZATWIERDZONYMI ZMIANAMI — NIC NIE USUNIĘTO", lines, instruction), { blocked: true, path: peeked.path, dirty: peeked.dirty, trashed: peeked.trashed }, true);
   }
   const plan = plans.redeem<WorktreePlan>(text(input, "plan_id"), TOOL).payload;
   const root = await git.resolve(plan.root, "write");
   const entry = await removableWorktree(git, root, plan.path);
-  const dirty = await worktreeChanges(git, entry);
-  if (entry.head !== plan.head || entry.branch !== plan.branch || dirty.join("\0") !== plan.dirty.join("\0"))
+  const { dirty, trashed } = await worktreeState(git, entry);
+  if (entry.head !== plan.head || entry.branch !== plan.branch || dirty.join("\0") !== plan.dirty.join("\0") || trashed.join("\0") !== plan.trashed.join("\0"))
     throw new ToolError("plan_stale", "Drzewo robocze " + plan.path + " zmieniło się po podglądzie; plan utracił ważność.", "Powtórz podgląd: GitBranch action=worktree_remove.");
   const decision = await context.permission({ tool: TOOL, sideEffects: "write", input, target: plan.path });
   if (decision.behavior !== "allow") throw new ToolError("permission_denied", "Brak zgody na usunięcie drzewa roboczego.");
-  const checkpoint = dirty.length > 0 ? await createCheckpoint(git, entry.path, "przed usunięciem drzewa roboczego " + entry.path) : null;
-  await git.run(root, ["worktree", "remove", ...(dirty.length > 0 ? ["--force"] : []), entry.path], { mode: "write" });
-  context.audit({ event: "worktree_remove", path: entry.path, branch: entry.branch, checkpoint: checkpoint?.id ?? null });
-  const lines = ["usunięto drzewo robocze " + entry.path + (entry.branch === "" ? "" : " | gałąź " + entry.branch + " zostaje")];
-  if (checkpoint !== null) {
-    lines.push("punkt kontrolny " + checkpoint.id + " (pliki " + String(dirty.length) + ") | przywrócenie: GitBranch action=worktree_add, potem GitCheckpoint action=restore checkpoint_id=" + checkpoint.id + " w nowym drzewie");
-    if (checkpoint.skipped.length > 0) lines.push("pominięte w punkcie kontrolnym (pliki z poświadczeniami i ścieżki chronione): " + capped(checkpoint.skipped, SHOWN_FILES).join(", "));
+  const kept = dirty.filter((name) => !trashed.includes(name));
+  const checkpoint = kept.length > 0 ? await createCheckpoint(git, entry.path, "przed usunięciem drzewa roboczego " + entry.path) : null;
+  const moved = trashUncopied(context, entry, trashed);
+  try {
+    await git.run(root, ["worktree", "remove", ...(dirty.length > 0 ? ["--force"] : []), entry.path], { mode: "write" });
+  } catch (failure) {
+    moved?.undo("git worktree remove nie powiódł się");
+    throw failure;
   }
-  return finish(input, lines.join("\n"), { root, action: "worktree_remove", path: entry.path, branch: entry.branch, checkpoint: checkpoint?.id ?? null, skipped: checkpoint?.skipped ?? [] });
+  context.audit({ event: "worktree_remove", path: entry.path, branch: entry.branch, checkpoint: checkpoint?.id ?? null, operation: moved?.operation ?? null });
+  const lines = ["usunięto drzewo robocze " + entry.path + (entry.branch === "" ? "" : " | gałąź " + entry.branch + " zostaje")];
+  if (checkpoint !== null) lines.push("punkt kontrolny " + checkpoint.id + " (pliki " + String(kept.length) + ")");
+  if (moved !== null) lines.push("kosz sesji: pliki " + String(trashed.length) + " bez kopii w punkcie kontrolnym (" + moved.operation + ")");
+  if (checkpoint !== null || moved !== null) lines.push(restoreHint(checkpoint?.id ?? null, moved?.operation ?? null));
+  return finish(input, lines.join("\n"), { root, action: "worktree_remove", path: entry.path, branch: entry.branch, checkpoint: checkpoint?.id ?? null, operation: moved?.operation ?? null, trashed });
 }
 
 async function runWorktreeRemove(input: Input, context: ToolContext): Promise<ToolResult> {
