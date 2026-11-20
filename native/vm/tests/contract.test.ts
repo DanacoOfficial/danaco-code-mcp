@@ -46,13 +46,14 @@ test("backendy wbudowane tej rewizji zgłaszają niedostępność z kodem niedos
   }
 });
 
-test("stosy formy lokalnej obejmują cztery środowiska, a szkielety zwracają niedostępność", async () => {
+test("stosy formy lokalnej obejmują cztery środowiska, a szkielety bez stosu studia zwracają niedostępność", async () => {
   expect(Object.keys(LOCAL_STACKS)).toEqual([...POOLS]);
   const runtime: ContainerRuntime = { kind: "docker", program: "/usr/bin/docker", run: () => Promise.reject(new Error("bez procesów w teście")) as Promise<SpawnOutcome> };
   const host = { cpus: 4, memoryMb: 8192, diskFreeGb: 100, kvm: true, programs: {} };
   for (const pool of POOLS) {
     const stack = LOCAL_STACKS[pool];
     expect(stack.environment).toBe(pool);
+    if (pool === "design-studio") continue;
     expect(stack.requirements({})).toEqual({ kvm: false, cpus: 0, memoryMb: 0, diskGb: 0, programs: [] });
     const result = await stack.execute({ call: backendCall(pool), runtime, host, stateDir: "/nie/ma" });
     expect(result.code).toBe(69);

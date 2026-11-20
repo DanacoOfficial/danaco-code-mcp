@@ -44,6 +44,8 @@ Narzędzie nie ma poleceń.
 
 Schemat wymaga `profile` i `project`; wywołanie bez któregokolwiek jest odrzucane `ERR invalid_argument` przed utworzeniem zadania. Rodzaje sandboxa według opisu pul z `VmDesignStudioInfo`: `graphics` i `web`, `3d` i `animation`, `video`.
 
+Forma `local`: sandbox to kontener Docker albo Podman na hoście Code CLI z obrazu budowanego lokalnie (Debian 13, Xvfb, openbox, x11vnc z hasłem sesji, websockify i noVNC, programy profili z `DANACO_VM_LOCAL_STUDIO_PACKAGES`); pierwszy start buduje obraz i trwa najdłużej, a etapy budowy przychodzą zdarzeniami stanu. Projekt jest zamontowany tylko do odczytu w `/projekt`, zapis wyłącznie w `/praca`. Każdy rodzaj sandboxa ma na hoście `DANACO_VM_LOCAL_STUDIO_SLOTS` gniazd (domyślnie 2) i nie ma kolejki: `brak wolnego gniazda rodzaju …` wymaga zatrzymania sesji tego rodzaju albo wyższego limitu. Błąd `sandbox nie wystartował: …` z końcem dziennika kontenera oznacza brak programu w obrazie albo za krótki `DANACO_VM_LOCAL_STUDIO_START_S`; kontener i pliki sesji są wtedy usuwane.
+
 ## Przykłady
 
 Sandbox profilu `web` z samoczynnym zatrzymaniem po 60 minutach i pobraniem wyników (odpowiedź klienta z testów programu):

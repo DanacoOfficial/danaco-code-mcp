@@ -43,6 +43,8 @@ Narzędzie nie ma poleceń.
 | `scale` | number | nie | Skala zmniejszenia zapisanego obrazu, od 0.05 do 1. Domyślnie 1. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+Forma `local`: arkusz buduje program sesji na żądanie z pliku `file` albo z najnowszego pliku bieżącej pracy w `/praca` właściwego dla profilu, po ustabilizowaniu pliku (`DANACO_VM_LOCAL_STUDIO_SHEET_SETTLE_S`). Miniatury według typu: obraz, SVG, PDF, strona w trzech szerokościach okna, klatki wideo, scena `.blend` w Workbench, klatki montażu melt; pole `ocena` podaje typ, rozmiar, wymiary, strony albo czas trwania. Niezmieniony plik daje ten sam `arkusz_id`; pole `uzupelnienie` jest puste. Błąd `w /praca nie ma pliku, z którego powstaje arkusz` znika po zapisaniu pracy w `/praca` albo wskazaniu pliku polem `file`.
+
 ## Przykłady
 
 Sam stan arkusza (odpowiedź klienta z testów programu):

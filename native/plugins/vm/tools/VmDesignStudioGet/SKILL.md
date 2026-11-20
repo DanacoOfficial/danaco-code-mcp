@@ -43,6 +43,8 @@ Narzędzie nie ma poleceń.
 
 Dopiski wiersza wyniku: `nadpisano K (op-N)`, `identyczne K`, `bez zmian od poprzedniego pobrania K`, `chronione pominięte K`, `pominięte przez maszynę: …`.
 
+Forma `local`: sandbox pakuje wskazane ścieżki bez dowiązań, plików specjalnych, `__pycache__` i `*.pyc`; host czyta archiwum z katalogu wymiany bez podążania za dowiązaniem i rozpakowuje je z odrzuceniem ścieżek spoza katalogu. Jedno pobranie przyjmuje od 1 do `DANACO_VM_LOCAL_STUDIO_PATHS_MAX` ścieżek (domyślnie 50) i do `DANACO_VM_LOCAL_STUDIO_RESULTS_MAX_MB` MB. Błąd `plik wymiany niedostępny` albo `plik wymiany nie jest zwykłym plikiem` oznacza, że sandbox podstawił dowiązanie albo plik specjalny w miejsce archiwum; host niczego nie zapisał.
+
 ## Przykłady
 
 Pobranie wyników; jeden plik pominęła maszyna (odpowiedź klienta z testów programu):

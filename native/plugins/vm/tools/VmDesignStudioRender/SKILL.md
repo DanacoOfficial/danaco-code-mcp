@@ -52,6 +52,8 @@ Narzędzie nie ma parametru wyboru polecenia; tryb wyznacza to z pól `path`, `l
 
 Opcje `samples`, `resolution`, `frames`, `format`, `quality`, `fps` i `crf` działają wyłącznie z `path`; w pozostałych trybach są pomijane.
 
+Forma `local`: wejście z `/praca` trafia do rejestru renderów w katalogu stanu formy lokalnej, a render wykonuje osobny kontener bez sieci o niskim priorytecie (`nice`, `ionice`, `--cpu-shares`), jeden naraz na hoście; sekwencja PNG z Blendera jest składana w MP4. Wyniki trafiają do `<projekt>/renders/render-<id>`, a gdy zapis w projekcie się nie uda, czekają na odbiór `fetch_id` przez `DANACO_VM_LOCAL_STUDIO_RENDER_KEEP_S` (domyślnie 72 h). Stan renderów i dostarczenie wyników do projektu odświeża każde wywołanie `VmDesignStudioRender` i `VmDesignStudioStatus`, więc wynik gotowego renderu pojawia się w projekcie przy najbliższym z nich. Błąd `na tym hoście są już N aktywne rendery` to limit `DANACO_VM_LOCAL_STUDIO_RENDER_MAX_ACTIVE`.
+
 ## Przykłady
 
 Zlecenie renderu sceny (odpowiedź klienta z testów programu):

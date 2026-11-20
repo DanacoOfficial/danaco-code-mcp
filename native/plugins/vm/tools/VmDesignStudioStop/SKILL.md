@@ -41,6 +41,8 @@ Narzędzie nie ma poleceń; krok wyznacza obecność `plan_id`.
 | `idle_stop` | boolean | nie | Zatrzymanie po bezczynności zlecane przez zegar sesji uruchomionej z `ttl_min`: zatrzymuje wyłącznie po upływie limitu, wcześniej podaje pozostały czas; wyklucza `plan_id` i `get_paths`. Agent nie używa go do zwykłego zatrzymania. Domyślnie `false`. |
 | `max_chars` | integer | nie | Limit znaków wyniku w kontekście, od 0; pełny wynik zawsze w pliku sesji. Domyślnie 1000. |
 
+Forma `local`: kontener sesji jest usuwany, a pliki sesji (w tym `/praca`) trafiają do kosza katalogu stanu formy lokalnej, który opróżnia kontener porządkowy obrazu studia. Rendery zlecone z sesji działają dalej.
+
 ## Przykłady
 
 Podgląd z wykazem plików `/praca`, których jeszcze nie pobrano (odpowiedź klienta z testów programu):
