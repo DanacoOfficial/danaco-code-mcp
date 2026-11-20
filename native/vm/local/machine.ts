@@ -216,6 +216,15 @@ function releaseSlots(local: LocalContext, name: string): void {
   for (const slot of readdirSync(root)) if (slotHolder(join(root, slot)) === name) rmSync(join(root, slot), { recursive: true, force: true });
 }
 
+/** Numer procesu z pliku blokady; blokada usunięta w międzyczasie albo nieczytelna daje 0. */
+function lockHolder(path: string): number {
+  try {
+    return Number(readFileSync(path, "utf8").trim());
+  } catch {
+    return 0;
+  }
+}
+
 function processAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   try {
@@ -240,7 +249,7 @@ function lockTemplate(local: LocalContext): () => void {
       return () => rmSync(path, { force: true });
     } catch (error) {
       if (errorCode(error) !== "EEXIST") throw error;
-      if (processAlive(Number(readFileSync(path, "utf8").trim()))) break;
+      if (processAlive(lockHolder(path))) break;
       rmSync(path, { force: true });
     }
   }
