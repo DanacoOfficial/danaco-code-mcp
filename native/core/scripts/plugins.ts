@@ -4,7 +4,7 @@
 // Version: 1.1.0
 
 import { join, relative, resolve } from "node:path";
-import { PLUGINS_DIRECTORY, ToolCatalog } from "../catalog.ts";
+import { PLUGINS_DIRECTORY, SHORT_TARGET, ToolCatalog } from "../catalog.ts";
 import { discoverTools } from "../checks.ts";
 import type { LocatedTool } from "../checks.ts";
 import { checkPlugins, generatePlugins } from "../plugins.ts";
@@ -51,14 +51,14 @@ function generate(options: Arguments, located: readonly LocatedTool[]): number {
   return 0;
 }
 
-/** Rozjazd z kodem kończy kontrolę kodem 1; braki treści tylko w trybie ścisłym. */
+/** Rozjazd z kodem i opis krótki ponad cel długości kończą kontrolę kodem 1; braki treści tylko w trybie ścisłym. */
 function check(options: Arguments, located: readonly LocatedTool[]): number {
   const report = checkPlugins(options.root, located);
   if (options.json) console.log(JSON.stringify(report));
-  const lines = [...report.structure.map((problem) => "plugins: " + problem), ...report.content.map((problem) => "plugins (treść): " + problem)];
+  const lines = [...report.structure.map((problem) => "plugins: " + problem), ...report.limits.map((problem) => "plugins (długość): " + problem), ...report.content.map((problem) => "plugins (treść): " + problem)];
   if (lines.length > 0) console.error(lines.join("\n"));
-  const failed = report.structure.length > 0 || (options.strict && report.content.length > 0);
-  console.error((failed ? "NARUSZENIA" : "OK") + " (plugins): " + report.plugins.length + " pluginów, rozjazd z kodem: " + report.structure.length + ", braki treści: " + report.content.length + (options.strict ? " (tryb ścisły)" : ""));
+  const failed = report.structure.length > 0 || report.limits.length > 0 || (options.strict && report.content.length > 0);
+  console.error((failed ? "NARUSZENIA" : "OK") + " (plugins): " + report.plugins.length + " pluginów, rozjazd z kodem: " + report.structure.length + ", opisy krótkie ponad " + SHORT_TARGET + " znaków: " + report.limits.length + ", braki treści: " + report.content.length + (options.strict ? " (tryb ścisły)" : ""));
   return failed ? 1 : 0;
 }
 

@@ -7,7 +7,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { discoverTools } from "../core/index.ts";
 import type { DefinitionEvent } from "../core/index.ts";
-import { ESSENTIAL_SECTIONS, schemaDocument, serialize } from "../core/catalog.ts";
+import { ESSENTIAL_SECTIONS, SHORT_TARGET, schemaDocument, serialize } from "../core/catalog.ts";
 import { DEFAULTS } from "../core/settings.ts";
 import { checkPlugins } from "../core/plugins.ts";
 import { MemoryChannel, temporarySession } from "../core/testing.ts";
@@ -24,6 +24,7 @@ test("pluginy repozytorium są zgodne z kodem i obejmują każde narzędzie dok�
   const discovery = await discoverTools(NATIVE_ROOT);
   const report = checkPlugins(NATIVE_ROOT, discovery.located);
   expect(report.structure).toEqual([]);
+  expect(report.limits).toEqual([]);
   expect(report.plugins.reduce((sum, plugin) => sum + plugin.tools, 0)).toBe(discovery.located.length);
   expect(report.content).toEqual([]);
   expect(report.plugins).toHaveLength(19);
@@ -41,7 +42,7 @@ function settle(): Promise<void> {
   return new Promise((resolve) => setImmediate(resolve));
 }
 
-test("każde narzędzie rejestru ma opis krótki do 500 znaków, schemat z pluginu zgodny z kodem i kompletny skill", async () => {
+test("każde narzędzie rejestru ma opis krótki do 350 znaków, schemat z pluginu zgodny z kodem i kompletny skill", async () => {
   const { native } = nativeSession();
   try {
     const start = native.executor.catalog();
@@ -51,7 +52,7 @@ test("każde narzędzie rejestru ma opis krótki do 500 znaków, schemat z plugi
     for (const tool of native.registry.list()) {
       const loaded = native.executor.load(tool.name);
       const short = shorts.get(tool.name) ?? "";
-      expect([tool.name, short.length >= 40 && short.length <= 500]).toEqual([tool.name, true]);
+      expect([tool.name, short.length >= 40 && short.length <= SHORT_TARGET]).toEqual([tool.name, true]);
       expect([tool.name, start.text.includes("- " + tool.name + ": " + short)]).toEqual([tool.name, true]);
       expect([tool.name, loaded.schemaSource]).toEqual([tool.name, "plugin"]);
       expect(serialize(loaded.schema)).toBe(serialize(schemaDocument(tool)));

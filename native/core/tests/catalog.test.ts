@@ -5,13 +5,13 @@
 import { afterAll, afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { ToolCatalog, fallbackShort, parseSkill, pluginOf, sentenceCount, skillName } from "../catalog.ts";
+import { SHORT_TARGET, ToolCatalog, fallbackShort, parseSkill, pluginOf, sentenceCount, skillName } from "../catalog.ts";
 import type { LocatedTool } from "../checks.ts";
 import { CATALOG_AREA } from "../definitions.ts";
 import type { DefinitionEvent, DeliveryEvent } from "../delivery.ts";
 import { Executor, HEADER, ToolError, defineCommandTool, defineTool, eventHeading, licenseText } from "../index.ts";
 import type { ToolDefinition } from "../index.ts";
-import { checkPlugins, generatePlugins, licenseReference, planPlugins, pluginVariables, readmeVariables, shortProblems } from "../plugins.ts";
+import { checkPlugins, generatePlugins, licenseReference, planPlugins, pluginVariables, readmeVariables, shortLengthProblems, shortProblems } from "../plugins.ts";
 import { main as checkMain } from "../scripts/check.ts";
 import { main as pluginsMain } from "../scripts/plugins.ts";
 import { MemoryChannel, createHarness, temporarySession } from "../testing.ts";
@@ -604,7 +604,7 @@ describe("kontrola pluginów", () => {
     expect(shortProblems(subject, "  ")).toEqual(["x: pusty opis krótki (pole short)"]);
     expect(shortProblems(subject, SHORT)).toEqual([]);
     expect(shortProblems(subject, "Za krótki.")).toEqual(["x: opis krótki krótszy niż 40 znaków nie mówi, co narzędzie robi i kiedy go użyć"]);
-    expect(shortProblems(subject, "Opis " + "a".repeat(500) + ".")[0]).toContain("limit 500");
+    expect(shortProblems(subject, "Opis " + "a".repeat(500) + ".")).toEqual([]);
     expect(shortProblems(subject, "Pierwsze zdanie opisu. Drugie zdanie opisu. Trzecie zdanie opisu. Czwarte zdanie opisu.")).toEqual(["x: opis krótki musi mieć jedno–trzy zdania zakończone kropką (jest 4)"]);
     expect(shortProblems(subject, "Opis bez kropki na końcu, lecz dostatecznie długi")[0]).toContain("zakończone kropką (jest 1)");
     expect(shortProblems(subject, "Pierwszy wiersz opisu narzędzia.\nDrugi wiersz opisu narzędzia.")).toContain("x: opis krótki musi być jednym wierszem");
@@ -621,6 +621,22 @@ describe("kontrola pluginów", () => {
       "files/tools/Stat/SKILL.md: sekcja „Narzędzia powiązane” nie opisuje narzędzia `Stat`",
       "files/tools/Stat/SKILL.md: sekcja „Narzędzia powiązane” nie opisuje narzędzia `Nieznane`",
     ]);
+  });
+
+  test("opis krótki dłuższy niż cel 350 znaków trafia do naruszenia limits, a nie do braków treści", () => {
+    expect(SHORT_TARGET).toBe(350);
+    expect(shortLengthProblems("x", "  " + "a".repeat(350) + "  ")).toEqual([]);
+    expect(shortLengthProblems("x", "a".repeat(351))).toEqual(["x: opis krótki ma 351 znaków, cel 350, limit twardy 500"]);
+    const { root } = tree();
+    const { toolFile } = complete(root);
+    expect(checkPlugins(root, locate(root)).limits).toEqual([]);
+    const long = SHORT.slice(0, -1) + " " + "a".repeat(351 - SHORT.length - 1) + ".";
+    editJson(toolFile, (value) => Object.assign(value, { short: long }));
+    generatePlugins(root, locate(root));
+    const report = checkPlugins(root, locate(root));
+    expect(long).toHaveLength(351);
+    expect(report.limits).toEqual(["files/tools/Stat/tool.json: opis krótki ma 351 znaków, cel 350, limit twardy 500"]);
+    expect(report.content.filter((problem) => problem.startsWith("files/tools/Stat/tool.json"))).toEqual([]);
   });
 
   test("wykrywa każdy rodzaj braku skilla", () => {
@@ -694,9 +710,9 @@ describe("skrypty generatora i kontroli", () => {
       expect(await pluginsMain(["generate", "--json", "--root", root])).toBe(0);
       expect(JSON.parse(String(output.mock.calls.at(-1)?.[0]))).toEqual({ written: [], plugins: [{ name: "files", tools: 2 }] });
       expect(await pluginsMain(["--check", "--root", root])).toBe(0);
-      expect(errors.mock.calls.at(-1)?.[0]).toBe("OK (plugins): 1 pluginów, rozjazd z kodem: 0, braki treści: 7");
+      expect(errors.mock.calls.at(-1)?.[0]).toBe("OK (plugins): 1 pluginów, rozjazd z kodem: 0, opisy krótkie ponad 350 znaków: 0, braki treści: 7");
       expect(await pluginsMain(["check", "--strict", "--json", "--root", root])).toBe(1);
-      expect(errors.mock.calls.at(-1)?.[0]).toBe("NARUSZENIA (plugins): 1 pluginów, rozjazd z kodem: 0, braki treści: 7 (tryb ścisły)");
+      expect(errors.mock.calls.at(-1)?.[0]).toBe("NARUSZENIA (plugins): 1 pluginów, rozjazd z kodem: 0, opisy krótkie ponad 350 znaków: 0, braki treści: 7 (tryb ścisły)");
       expect(await pluginsMain(["measure", "--root", root])).toBe(0);
       expect(output.mock.calls.map((call) => String(call[0]))).toContain("narzędzia: 2 w 1 pluginach");
       expect(await pluginsMain(["measure", "--json", "--root", root])).toBe(0);
@@ -716,6 +732,27 @@ describe("skrypty generatora i kontroli", () => {
       put(join(root, "web", "index.ts"), HEADER + "export const tools = 5;\n");
       expect(await pluginsMain(["check", "--root", root])).toBe(1);
       expect(String(errors.mock.calls.at(-1)?.[0])).toContain("eksport tools nie jest tablicą definicji");
+    } finally {
+      errors.mockRestore();
+      output.mockRestore();
+    }
+  });
+
+  test("opis krótki ponad cel długości kończy kontrolę kodem 1 także bez trybu ścisłego", async () => {
+    const root = scriptTree();
+    const errors = spyOn(console, "error").mockImplementation(() => undefined);
+    const output = spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      expect(await pluginsMain(["--root", root])).toBe(0);
+      expect(await pluginsMain(["--check", "--root", root])).toBe(0);
+      const long = ("Czyta plik tekstowy i zwraca jego treść " + "a".repeat(400)).slice(0, SHORT_TARGET) + ".";
+      editJson(join(root, "plugins", "files", "tools", "Read", "tool.json"), (value) => Object.assign(value, { short: long }));
+      expect(await pluginsMain(["--root", root])).toBe(0);
+      expect(await pluginsMain(["--check", "--root", root])).toBe(1);
+      expect(String(errors.mock.calls.at(-2)?.[0])).toContain("plugins (długość): files/tools/Read/tool.json: opis krótki ma 351 znaków, cel 350, limit twardy 500");
+      expect(String(errors.mock.calls.at(-1)?.[0])).toStartWith("NARUSZENIA (plugins): 1 pluginów, rozjazd z kodem: 0, opisy krótkie ponad 350 znaków: 1, braki treści: ");
+      expect(await checkMain(["plugins", "--root", root])).toBe(1);
+      expect(String(errors.mock.calls.at(-1)?.[0])).toContain("plugins (długość): files/tools/Read/tool.json: opis krótki ma 351 znaków");
     } finally {
       errors.mockRestore();
       output.mockRestore();
