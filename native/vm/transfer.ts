@@ -167,4 +167,4 @@ async function toolGet(call: Call): Promise<ToolResult> {
   return fetchPaths(call, listOf(call.input, "paths"), textOf(call.input, "target_dir"), { replace: flagOf(call.input, "replace"), newerOnly: flagOf(call.input, "newer_only") });
 }
 
-export { planUpload, uploadSource, uploadDirectory, toolUpload, classifyIncoming, fetchPaths, toolGet };
+export { planUpload, uploadSource, uploadDirectory, toolUpload, classifyIncoming, storeIncoming, getSummary, fetchPaths, toolGet };

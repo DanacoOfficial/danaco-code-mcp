@@ -45,11 +45,13 @@ Zależności: `get_on_stop` bez `ttl_min` albo bez `target_dir` jest odrzucane. 
 
 ## Formy pracy
 
+- `ERR form_conflict` — ta `vm_session` działa w drugiej formie; zatrzymaj ją w formie z komunikatu albo podaj inną `vm_session`.
+
 Wybór formy: pole `form`; bez pola forma sesji maszyny z rejestru `$DANACO_SESSION/native/vm/sessions.json`, a bez wpisu `DANACO_TOOLS_VM_FORM_DEFAULT` (`auto`: `local`, gdy host obsłuży środowisko `windows`, inaczej `cloud`). Forma niedostępna daje wynik błędu z kodem 69 (`DANACO_TOOLS_VM_UNAVAILABLE_CODE`), powodami i stanem drugiej formy; operacja nie jest wtedy wykonywana. Pełną dokumentację obu form środowiska zapisuje `VmWindowsInfo` w `$DANACO_SESSION/native/vm/guides/windows.md`.
 
 ### Forma lokalna (`local`)
 
-- Pierwszy start (i start po zmianie klucza SSH hosta) instaluje wzorzec Windows 11 obrazem `docker.io/dockurr/windows:latest` po zgodzie kontroli uprawnień, do 7200 s, z notatką postępu co 30 s i adresem podglądu instalacji. Sesja: warstwa `data.qcow2` nad wzorcem, gotowość po SSH (do 300 s) i po pulpicie (do 90 s); odpowiedź startu podaje `podglad` (`http://127.0.0.1:<port>`) i `vnc` (`127.0.0.1:<port>`).
+- Pierwszy start (i start po zmianie klucza SSH hosta) instaluje wzorzec Windows 11 obrazem `docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30` po zgodzie kontroli uprawnień, do 7200 s, z notatką postępu co 30 s i adresem podglądu instalacji. Sesja: warstwa `data.qcow2` nad wzorcem, gotowość po SSH (do 300 s) i po pulpicie (do 90 s); odpowiedź startu podaje `podglad` (`http://127.0.0.1:<port>`) i `vnc` (`127.0.0.1:<port>`).
 - Brak wolnego gniazda daje od razu błąd `brak wolnego gniazda puli windows na tym hoście (zajęte N/N: <sesje>)`; forma lokalna tego środowiska nie ma kolejki. Ponowny start działającej sesji zwraca `juz_trwala` bez ponownego startu.
 - Nieudany albo przerwany start usuwa kontener i pliki sesji; wpis rejestru sesji powstaje wyłącznie po udanym starcie. Wymagania hosta Code CLI: `docker` albo `podman`, `/dev/kvm` z prawem odczytu i zapisu, co najmniej 2 wątki procesora, 4096 MB pamięci, 64 GB wolnego miejsca katalogu stanu, programy `ssh` i `ssh-keygen`; host bez nich zgłasza powody i wskazuje formę `cloud`.
 

@@ -179,7 +179,7 @@ function studioSteps({ area, source, target, project }: Places): Step[] {
     render({ path: "film.kdenlive", fps: 30, crf: 18, format: "mp4" }, { mode: "order", path: "film.kdenlive", options: { ...RENDER_DEFAULTS, format: "mp4", fps: 30, crf: 18 } }),
     render({ list: true }, { mode: "list", all: false }),
     render({ cancel_id: "0123456789ab" }, { mode: "cancel", id: "0123456789ab" }),
-    render({ fetch_id: "0123456789ab", target_dir: target }, { mode: "fetch", id: "0123456789ab", targetDir: target }),
+    render({ fetch_id: "0123456789ab", target_dir: target }, { mode: "fetch", id: "0123456789ab", targetDir: expect.stringMatching(/^\/.+\/native\/vm\/incoming\/work-\d+$/) }),
     { tool: "VmDesignStudioPreview", input: { profile: "web" }, expected: [web(120, { op: "preview" })] },
     { tool: "VmDesignStudioProfile", input: { profile: "web", new_profile: "video" }, expected: [web(300, { op: "profile", next: "video" }), request("design-studio", 60, { op: "status" }, "video")] },
     { tool: "VmDesignStudioStop", input: { profile: "video" }, expected: [listing("design-studio", "video")] },
@@ -229,7 +229,7 @@ test("ścieżki hosta w żądaniu są bezwzględne i rozwiązane: ścieżka wzgl
   await harness.call("VmWindowsUpload", { source_dir: "wejscie" });
   await harness.call("VmDesignStudioRender", { fetch_id: "r1", target_dir: "odbior" });
   expect(harness.local.of("upload").map((request) => request.operation.sourceDir)).toEqual([places.source, join(realpathSync(harness.sessionDir), "wejscie")]);
-  expect(harness.local.of("render")[0]?.operation.render).toEqual({ mode: "fetch", id: "r1", targetDir: join(realpathSync(harness.sessionDir), "odbior") });
+  expect(harness.local.of("render")[0]?.operation.render).toEqual({ mode: "fetch", id: "r1", targetDir: join(realpathSync(harness.sessionDir), "native", "vm", "incoming", "work-3") });
 });
 
 const REFUSED: ReadonlyArray<[string, (base: string) => Input, string]> = [

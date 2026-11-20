@@ -102,16 +102,25 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 |---|---|---|---|
 | `DANACO_TOOLS_VM_CAPTURE_CHARS` | 2000000 | długość zachowanego końca wyjścia operacji w znakach | `vm/README.md` |
 | `DANACO_TOOLS_VM_CLIENT_MARGIN_S` | 60 | zapas limitu operacji `Exec` ponad limit polecenia w sekundach | `vm/README.md` |
+| `DANACO_TOOLS_VM_CRASH_LINES` | 30 | liczba wierszy bufora awarii dołączanych po nieudanym starcie aplikacji Android | `vm/README.md` |
+| `DANACO_TOOLS_VM_DESCRIPTION_CHARS` | 160 | najwyższa liczba znaków opisu puli w skrócie Info i VmCatalog | `vm/README.md` |
+| `DANACO_TOOLS_VM_DEVICE_CLOCK_TIMEOUT_S` | 30 | limit czasu odczytu zegara urządzenia Android przed dziennikiem (s) | `vm/README.md` |
 | `DANACO_TOOLS_VM_EXEC_TIMEOUT_DEFAULT_S` | 1800 | limit jednego polecenia `Exec` bez pola `timeout_s` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_EXEC_TIMEOUT_MAX_S` | 7200 | górna granica limitu jednego polecenia `Exec` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_FORM_DEFAULT` | auto | forma wywołania bez pola `form` i bez sesji w rejestrze: `auto`, `local` albo `cloud`; inna wartość działa jak `auto` | `vm/README.md` |
+| `DANACO_TOOLS_VM_FRAMES_KEPT` | 5 | liczba ramek stosu spoza pakietu zachowywanych w dzienniku Android bez wskazanego pakietu | `vm/README.md` |
 | `DANACO_TOOLS_VM_GUIDES_DIR` | puste | katalog dokumentacji środowisk czytanej przez `Vm<Pula>Info`; pusty oznacza katalog `guides` programu `vm` | `vm/README.md` |
+| `DANACO_TOOLS_VM_HASH_BATCH` | 100 | liczba plików w jednym poleceniu skrótów SHA-256 planu zatrzymania | `vm/README.md` |
+| `DANACO_TOOLS_VM_HASH_TIMEOUT_S` | 120 | limit czasu jednego polecenia skrótów SHA-256 planu zatrzymania (s) | `vm/README.md` |
+| `DANACO_TOOLS_VM_IDLE_SHOWN_S` | 60 | próg bezczynności sesji (s), od którego wiersz stanu ją podaje | `vm/README.md` |
 | `DANACO_TOOLS_VM_IMAGE_LIMIT_BYTES` | 3000000 | największy obraz dołączany przy `attach=true` | `vm/README.md` |
 | `DANACO_TOOLS_VM_INPUT_PAUSE_MAX_S` | 1 | najdłuższa akcja `pause` | `vm/README.md` |
 | `DANACO_TOOLS_VM_INSTALL_TIMEOUT_S` | 900 | limit operacji `VmAndroidInstall` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_LISTING_MAX_FILES` | 5000 | najwyższa liczba plików wykazu planu zatrzymania | `vm/README.md` |
+| `DANACO_TOOLS_VM_LISTING_TIMEOUT_S` | 60 | limit czasu polecenia wykazu plików maszyny w planie zatrzymania (s) | `vm/README.md` |
 | `DANACO_TOOLS_VM_MAX_SESSIONS` | 4 | najwyższa liczba sesji maszyn jednej sesji Code CLI w obu formach łącznie | `vm/README.md` |
 | `DANACO_TOOLS_VM_MAX_TTL_MIN` | 240 | górna granica `ttl_min` | `vm/README.md` |
+| `DANACO_TOOLS_VM_PLAN_SAMPLE` | 12 | liczba plików wymienianych w wyniku planu zatrzymania i odmowy projektu z plikami chronionymi | `vm/README.md` |
 | `DANACO_TOOLS_VM_RENDER_TIMEOUT_S` | 600 | limit operacji `VmDesignStudioRender` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_RUN_TIMEOUT_S` | 300 | limit operacji `VmAndroidRun`, `VmAndroidLogcat`, serii `Input` ekranu VNC i `VmDesignStudioProfile` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_SESSION_CHARS` | 8 | liczba pierwszych znaków identyfikatora sesji Code CLI w domyślnej wartości `vm_session` | `vm/README.md` |
@@ -119,6 +128,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_TOOLS_VM_SHEET_TIMEOUT_S` | 210 | limit operacji `VmDesignStudioSheet` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_SHORT_TIMEOUT_S` | 120 | limit operacji `Screenshot`, `VmAndroidUi` i `VmDesignStudioPreview` w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_SKILL_GUARD` | włączona | wymóg odczytu skilla przed `Start` i `Exec` | `vm/README.md` |
+| `DANACO_TOOLS_VM_START_LOG_LINES` | 3 | liczba końcowych wierszy dziennika startu w wyniku | `vm/README.md` |
 | `DANACO_TOOLS_VM_START_QUEUE_S` | 21600 | najdłuższy czas oczekiwania startu w kolejce puli (pole `czekaj_s` nagłówka startu) w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_START_TIMEOUT_S` | 300 | zapas limitu operacji startu ponad czas kolejki w sekundach | `vm/README.md` |
 | `DANACO_TOOLS_VM_STATUS_TIMEOUT_S` | 60 | limit operacji `Status`, zajętości `VmCatalog` i odczytu stanu po zmianie profilu studia w sekundach | `vm/README.md` |
@@ -191,8 +201,9 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_ANDROID_DATA_PARTITION` | 8G | partycja danych AVD (`disk.dataPartition.size`) | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DEBUG_KEYSTORE_PASS` | android | hasło klucza debug podpisującego APK z AAB (jawne jak w Android SDK) | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DEVICE_BIN_DIR` | /data/local/tmp/bin | katalog narzędzi w urządzeniu, dopisywany do `PATH` poleceń | `vm/README.md` |
-| `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` | /danaco-nexus/danaco-programs/code/android-emulator/urzadzenie | katalog hosta z podkatalogiem `bin` narzędzi urządzenia; brak podkatalogu pomija krok | `vm/README.md` |
+| `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` | (pusta) | katalog hosta z podkatalogiem `bin` narzędzi urządzenia (na danaco-nexus `/danaco-nexus/danaco-programs/code/android-emulator/urzadzenie`); pusta wartość albo brak podkatalogu pomija krok | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DISK_GB` | 24 | wolny dysk wymagany na obraz, wzorzec i sesje | `vm/README.md` |
+| `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_BASE` | /sdcard/ | katalog, od którego liczą się względne ścieżki pobrania | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_MAX_MATCHES` | 200 | najwyższa liczba trafień wzorca jednej ścieżki | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_PREFIXES` | /sdcard/ /storage/emulated/0/ /data/local/tmp/ | katalogi urządzenia dozwolone dla pobrania, rozdzielone odstępami | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_EXEC_KILL_MARGIN_S` | 5 | margines `timeout -s KILL` ponad limit polecenia | `vm/README.md` |
@@ -214,8 +225,10 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_ANDROID_MOUNT_EXCHANGE` | /wymiana | katalog wymiany plików w kontenerze | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_MOUNT_SESSION` | /sesja | katalog sesji w kontenerze | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_MOUNT_TEMPLATE` | /wzorzec | katalog wzorca w kontenerze | `vm/README.md` |
+| `DANACO_VM_LOCAL_ANDROID_NETWORK_PROBE_COMMAND` | ping -c 1 -W 3 {host} | próba sieci urządzenia; `{host}` to `NETWORK_PROBE_HOST` | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_NETWORK_PROBE_HOST` | example.org | nazwa sprawdzana przez `ping` po połączeniu Wi-Fi | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_NETWORK_WAIT_S` | 60 | najdłuższe oczekiwanie na internet w urządzeniu | `vm/README.md` |
+| `DANACO_VM_LOCAL_ANDROID_NETWORK_WIFI_COMMAND` | svc wifi enable; cmd wifi connect-network AndroidWifi open | włączenie Wi-Fi emulatora przed próbą sieci | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_PHONE_SCREEN` | 1080x2400@420 | ekran profilu `phone`: szerokość, wysokość, dpi | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_PIDS_LIMIT` | 4096 | limit procesów kontenera | `vm/README.md` |
 | `DANACO_VM_LOCAL_ANDROID_POLL_MS` | 1000 | odstęp prób stanu urządzenia i kolejki w milisekundach | `vm/README.md` |
@@ -267,7 +280,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_LINUX_FORWARD_PORT` | 2222 | port kontenera przekierowany do SSH maszyny | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_GUEST_SSH_PORT` | 22 | port SSH w maszynie | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_HOSTNAME` | srodowisko-linux | nazwa hosta maszyny | `vm/README.md` |
-| `DANACO_VM_LOCAL_LINUX_IMAGE` | docker.io/dockurr/windows:latest | obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco) | `vm/README.md` |
+| `DANACO_VM_LOCAL_LINUX_IMAGE` | docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30 | obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco) | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_KILL_MARGIN_S` | 5 | zapas `timeout -s KILL` w maszynie ponad limit polecenia | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_LOCALE` | pl_PL.UTF-8 | ustawienia regionalne maszyny | `vm/README.md` |
 | `DANACO_VM_LOCAL_LINUX_MAX_CPUS` | 16 | najwyższy przydział vCPU maszyny linux | `vm/README.md` |
@@ -435,13 +448,14 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_VNC_SERVER_TEXT_MAX_BYTES` | 200 | najdłuższy tekst serwera (powód odmowy, nazwa ekranu) przenoszony do wyniku w bajtach; nadwyżka jest pomijana | `vm/README.md` |
 | `DANACO_VM_LOCAL_VNC_SHARED` | włączona | flaga współdzielenia w `ClientInit`: włączona zostawia połączenia innych widzów (podgląd noVNC), wyłączona prosi serwer o ich rozłączenie | `vm/README.md` |
 | `DANACO_VM_LOCAL_VNC_TYPE_MAX_CHARS` | 500 | najdłuższy tekst akcji `type` w znakach | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_AUTHORIZED_KEYS_FILE` | C:\ProgramData\ssh\administrators_authorized_keys | plik kluczy administratorów OpenSSH wpisywany przez skrypt OEM | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_BALLOON_MIN_MB` | 4096 | najmniejsza pamięć Windows przy ściskaniu balonem | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_CLIPBOARD_WAIT_S` | 10 | najdłuższe oczekiwanie na schowek pulpitu przed wklejeniem | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_COMMAND_MAX_CHARS` | 16000 | najdłuższe polecenie `VmWindowsExec` w znakach | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_DESKTOP_WAIT_S` | 90 | najdłuższe oczekiwanie na pulpit po odpowiedzi SSH | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_DISK_FILE` | data.qcow2 | plik dysku wzorca i warstwy sesji maszyny windows | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_ENV` | VERSION=11e REGION=pl-PL KEYBOARD=pl-PL RAM_CHECK=N DISK_FMT=qcow2 USER_PORTS=22 BALLOONING=Y BALLOONING_RAM_THRESHOLD=70 BALLOONING_RAM_THRESHOLD_HARD=85 | zmienne dockur rozdzielone odstępem | `vm/README.md` |
-| `DANACO_VM_LOCAL_WINDOWS_IMAGE` | docker.io/dockurr/windows:latest | obraz dockur z Windows i `qemu-img` | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_IMAGE` | docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30 | obraz dockur z Windows i `qemu-img` | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_MAX_CPUS` | 16 | najwyższy przydział vCPU maszyny windows | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_MAX_MEMORY_MB` | 32768 | najwyższy przydział pamięci maszyny windows w MB | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_MIN_CPUS` | 2 | wymagana liczba wątków procesora hosta i najmniejszy przydział vCPU | `vm/README.md` |
@@ -457,6 +471,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_WINDOWS_SHARE` | \\host.lan\Data | udział katalogu wymiany widziany w Windows | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_SHARED_MOUNT` | /shared | punkt podpięcia katalogu wymiany | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_SSH_PORT` | 22 | port SSH kontenera | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_SSH_SHELL` | C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe | powłoka OpenSSH ustawiana przez skrypt OEM | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_START_S` | 300 | najdłuższy czas do odpowiedzi SSH maszyny windows po starcie w sekundach | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_STATE_FILES` | windows.base windows.boot windows.mac windows.rom windows.vars windows.ver | pliki stanu dockur kopiowane z wzorca do sesji | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_STOP_GRACE_S` | 180 | czas zamknięcia ACPI po instalacji wzorca | `vm/README.md` |
@@ -464,6 +479,7 @@ Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schem
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_MOUNT` | /wzorzec | punkt podpięcia wzorca | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_POLL_S` | 30 | odstęp sprawdzania końca instalacji i notatek postępu | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_TEMPLATE_TIMEOUT_S` | 7200 | najdłuższa instalacja wzorca | `vm/README.md` |
+| `DANACO_VM_LOCAL_WINDOWS_TIMEOUT_CLEANUP_COMMAND` | dotnet build-server shutdown 2>$null \| Out-Null | polecenie dopisywane do sprzątania po przekroczeniu czasu polecenia | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_USER` | danaco | konto Windows (pole `USERNAME` pliku konta i konto SSH) | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_PORT` | 5900 | port ekranu VNC kontenera | `vm/README.md` |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_TIMEOUT_S` | 60 | limit czasu połączenia VNC | `vm/README.md` |

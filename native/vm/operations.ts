@@ -24,13 +24,6 @@ import { findMachine, forgetMachine, loadState, machineKey, newMachine, updateSt
 import { walkFiles } from "./files.ts";
 import { fetchPaths, uploadDirectory, uploadSource } from "./transfer.ts";
 
-/** Liczba wierszy dziennika startu zachowywanych w wyniku. */
-const START_LOG_LINES = 3;
-/** Liczba niepobranych plików wymienianych w planie zatrzymania. */
-const PLAN_SAMPLE = 12;
-/** Liczba plików w jednym poleceniu skrótów treści i limit czasu tego polecenia w sekundach. */
-const HASH_BATCH = 100;
-const HASH_TIMEOUT_S = 120;
 /** Wiersz wyniku polecenia skrótów: 64 znaki szesnastkowe, odstęp, ścieżka. */
 const HASH_LINE = /^\\?([0-9a-f]{64})[ \t]+\*?(.+)$/i;
 
@@ -102,14 +95,11 @@ function ttlText(call: Call): string {
   return ", samoczynne zatrzymanie za " + formatDuration(Math.max(idleLeftMs(call, machine), 0));
 }
 
-/** Minuta: próg, od którego wiersz sesji podaje bezczynność zgłoszoną przez pulę. */
-const IDLE_SHOWN_S = 60;
-
 function sessionLine(call: Call, own: Record<string, Json> | undefined, others: readonly string[]): string {
   if (own === undefined) return "sesja " + call.vmSession + ": brak" + (others.length === 0 ? "" : " (inne sesje konta: " + others.join(", ") + ")");
   const ready = own["gotowa"] === false ? "startuje" : "gotowa";
   const idle = Number(own["bezczynna_s"] ?? 0);
-  const idleText = idle >= IDLE_SHOWN_S ? ", bezczynna " + formatDuration(idle * 1000) : "";
+  const idleText = idle >= call.settings.numbers.IDLE_SHOWN_S ? ", bezczynna " + formatDuration(idle * 1000) : "";
   return "sesja " + call.vmSession + ": " + ready + ", gniazdo " + String(own["gniazdo"] ?? "?") + ", trwa " + formatDuration(Number(own["trwa_s"] ?? 0) * 1000) + idleText + ttlText(call);
 }
 
@@ -149,7 +139,8 @@ function refuseProtectedProject(call: Call, project: string): void {
     return false;
   });
   if (found.length === 0) return;
-  const listed = found.sort().slice(0, PLAN_SAMPLE).join(", ") + (found.length > PLAN_SAMPLE ? ", …" : "");
+  const sample = call.settings.numbers.PLAN_SAMPLE;
+  const listed = found.sort().slice(0, sample).join(", ") + (found.length > sample ? ", …" : "");
   throw new ToolError("protected_path", "Projekt " + project + " zawiera pliki chronione (" + listed + "), które sandbox widziałby w katalogu projektu.", "Przenieś pliki chronione poza katalog projektu albo wskaż katalog bez nich.");
 }
 
@@ -186,8 +177,8 @@ interface StartReport {
 }
 
 /** Wiersze wyniku startu: z odpowiedzi JSON gniazdo i katalog pracy, a z tekstu koniec dziennika. */
-function startReport(result: VmResult): StartReport {
-  const tail = (text: string): string[] => text.split("\n").filter((line) => line.trim() !== "").slice(-START_LOG_LINES);
+function startReport(result: VmResult, logLines: number): StartReport {
+  const tail = (text: string): string[] => text.split("\n").filter((line) => line.trim() !== "").slice(-logLines);
   const json = parseJson(result.stdout);
   if (!isRecord(json)) return { lines: tail(mergedOutput(result)), resumed: false, slot: null };
   const session = isRecord(json["sesja"]) ? json["sesja"] : {};
@@ -256,7 +247,7 @@ async function toolStart(call: Call): Promise<ToolResult> {
   call.context.emit("start sesji " + call.pool + "/" + call.vmSession + " (" + call.form + "): oczekiwanie na gniazdo");
   const result = await dispatch(call, { op: "start", queueS: START_QUEUE_S, ...fields }, START_QUEUE_S + START_TIMEOUT_S);
   if (result.code !== 0) return failure(result);
-  const report = startReport(result);
+  const report = startReport(result, call.settings.numbers.START_LOG_LINES);
   const kept = recordStart(call, ttl, report.resumed);
   recordSession(call);
   const lines = ["gotowa: " + call.pool + "/" + call.vmSession + " (" + call.form + ") po " + formatDuration(result.durationMs) + idleNote(ttl, kept), ...report.lines];
@@ -290,7 +281,7 @@ function listedPath(path: string): string {
 async function listRemote(call: Call): Promise<RemoteFile[] | undefined> {
   const command = listingCommand(call);
   if (command === undefined) return undefined;
-  const result = await runCommand(call, command, 60);
+  const result = await runCommand(call, command, call.settings.numbers.LISTING_TIMEOUT_S);
   if (result.code !== 0) return undefined;
   const files: RemoteFile[] = [];
   for (const line of result.stdout.split("\n")) {
@@ -313,6 +304,7 @@ function hashCommand(call: Call, paths: readonly string[]): string {
 /** Skróty SHA-256 treści plików maszyny; plik, którego skrótu maszyna nie podała, nie ma wpisu. */
 async function remoteHashes(call: Call, paths: readonly string[]): Promise<Map<string, string>> {
   const hashes = new Map<string, string>();
+  const { HASH_BATCH, HASH_TIMEOUT_S } = call.settings.numbers;
   for (let start = 0; start < paths.length; start += HASH_BATCH) {
     const result = await runCommand(call, hashCommand(call, paths.slice(start, start + HASH_BATCH)), HASH_TIMEOUT_S);
     for (const line of result.stdout.split("\n")) {
@@ -355,7 +347,7 @@ async function planStop(call: Call): Promise<ToolResult> {
   const pending = files === undefined ? [] : await unfetched(call, files);
   const payload: StopPayload = { pool: call.pool, vmSession: call.vmSession, listing: listingHash(files) };
   const plan = openSafety(call.context).plans.create({ tool: call.tool, kind: "vm-stop", summary: "zatrzymanie " + call.pool + "/" + call.vmSession, files: [], payload });
-  const sample = pending.slice(0, PLAN_SAMPLE).map((file) => file.path + " " + sizeText(file.bytes));
+  const sample = pending.slice(0, call.settings.numbers.PLAN_SAMPLE).map((file) => file.path + " " + sizeText(file.bytes));
   const lines = [
     "PLAN " + plan.id + ": zatrzymanie " + call.pool + "/" + call.vmSession + workedText(call) + " — maszyna i wszystkie jej dane znikają",
     files === undefined

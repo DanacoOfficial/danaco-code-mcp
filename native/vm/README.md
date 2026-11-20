@@ -19,7 +19,7 @@ Forma niedostępna na tym hoście (brak środowiska kontenerów, `/dev/kvm`, CPU
 
 Pola wejścia i ścieżki hosta (strażnica ścieżek chronionych, także `diff_since`, `target_dir` przed wykonaniem planu zatrzymania oraz `package` i `activity` przy `VmAndroidInstall` z `run=true`) są sprawdzane przed przekazaniem żądania backendowi formy; błędne wywołanie nie wykonuje żadnej operacji maszyny.
 
-Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie zastępuje wpis rejestru; zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy. W puli `design-studio` wywołanie bez `profile` trafia do formy sandboxów sesji; gdy sandboxy tej sesji działają w obu formach, narzędzie zwraca błąd `invalid_argument` z prośbą o pole `form` albo `profile` (`VmDesignStudioInfo` podaje wtedy formę domyślną).
+Start tej samej maszyny (`vm_session`, w studiu także profil) w drugiej formie, gdy rejestr ma jej wpis, kończy się `ERR form_conflict` bez wywołania backendu (rejestr i stan maszyn mają jeden wpis na maszynę, więc druga forma nadpisałaby śledzenie `ttl_min` i limit `DANACO_TOOLS_VM_MAX_SESSIONS`); zatrzymanie wywołane w formie innej niż wpis rejestru nie usuwa stanu sesji drugiej formy. W puli `design-studio` wywołanie bez `profile` trafia do formy sandboxów sesji; gdy sandboxy tej sesji działają w obu formach, narzędzie zwraca błąd `invalid_argument` z prośbą o pole `form` albo `profile` (`VmDesignStudioInfo` podaje wtedy formę domyślną).
 
 Dokumentacja ośmiu trybów (środowisko × forma) leży w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/vm/guides/<środowisko>-<forma>.md` (rozdział „Dokumentacja środowisk”) i trafia do Code CLI razem z kodem programu. `Vm<Pula>Info` zapisuje ją w pliku sesji: dla formy z pola `form`, a bez pola dla obu form.
 
@@ -96,6 +96,16 @@ Akcje `Input`: Windows i DesignStudio — `move {x, y}`, `click {x, y, button}` 
 | `IMAGE_LIMIT_BYTES` | 3000000 | największy obraz dołączany przy `attach=true` |
 | `UPLOAD_MAX_FILES` | 20000 | najwyższa liczba plików jednej wysyłki `Upload` i jednego pobrania `Get` |
 | `LISTING_MAX_FILES` | 5000 | najwyższa liczba plików wykazu planu zatrzymania |
+| `LISTING_TIMEOUT_S` | 60 | limit czasu polecenia wykazu plików maszyny w planie zatrzymania (s) |
+| `HASH_BATCH` | 100 | liczba plików w jednym poleceniu skrótów SHA-256 planu zatrzymania |
+| `HASH_TIMEOUT_S` | 120 | limit czasu jednego polecenia skrótów SHA-256 planu zatrzymania (s) |
+| `PLAN_SAMPLE` | 12 | liczba plików wymienianych w wyniku planu zatrzymania i odmowy projektu z plikami chronionymi |
+| `START_LOG_LINES` | 3 | liczba końcowych wierszy dziennika startu w wyniku |
+| `IDLE_SHOWN_S` | 60 | próg bezczynności sesji (s), od którego wiersz stanu ją podaje |
+| `DESCRIPTION_CHARS` | 160 | najwyższa liczba znaków opisu puli w skrócie Info i VmCatalog |
+| `CRASH_LINES` | 30 | liczba wierszy bufora awarii dołączanych po nieudanym starcie aplikacji Android |
+| `FRAMES_KEPT` | 5 | liczba ramek stosu spoza pakietu zachowywanych w dzienniku Android bez wskazanego pakietu |
+| `DEVICE_CLOCK_TIMEOUT_S` | 30 | limit czasu odczytu zegara urządzenia Android przed dziennikiem (s) |
 | `SESSION_CHARS` | 8 | liczba pierwszych znaków identyfikatora sesji Code CLI w domyślnej wartości `vm_session` |
 | `CAPTURE_CHARS` | 2000000 | długość zachowanego końca wyjścia operacji w znakach |
 
@@ -217,7 +227,7 @@ Odpowiednik maszyny Windows Danaco (`dockurr/windows`, QEMU/KVM): Windows 11 z k
 
 | Zmienna | Domyślnie | Znaczenie |
 |---|---|---|
-| `DANACO_VM_LOCAL_LINUX_IMAGE` | docker.io/dockurr/windows:latest | obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco) |
+| `DANACO_VM_LOCAL_LINUX_IMAGE` | docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30 | obraz kontenera z QEMU i `qemu-img` (ten sam obraz co maszyny Windows Danaco) |
 | `DANACO_VM_LOCAL_LINUX_RUN_ARGS` | --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 | dodatkowe argumenty kontenera maszyny i budowy wzorca |
 | `DANACO_VM_LOCAL_LINUX_QEMU_PROGRAM` | qemu-system-x86_64 | program QEMU w obrazie |
 | `DANACO_VM_LOCAL_LINUX_QEMU_ARGS` | -machine q35,accel=kvm -cpu host -smp {cpus} -m {memory_mb}M -device virtio-balloon-pci,free-page-reporting=on -drive file={disk},if=virtio,discard=unmap,detect-zeroes=unmap -nic user,model=virtio-net-pci{network} -object rng-random,id=los,filename=/dev/urandom -device virtio-rng-pci,rng=los -display none -monitor none -serial file:{console} | argumenty QEMU; pola: przydział, dysk, przekierowanie SSH, plik konsoli |
@@ -262,7 +272,7 @@ Odpowiednik maszyny Windows Danaco (`dockurr/windows`, QEMU/KVM): Windows 11 z k
 
 | Zmienna | Domyślnie | Znaczenie |
 |---|---|---|
-| `DANACO_VM_LOCAL_WINDOWS_IMAGE` | docker.io/dockurr/windows:latest | obraz dockur z Windows i `qemu-img` |
+| `DANACO_VM_LOCAL_WINDOWS_IMAGE` | docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30 | obraz dockur z Windows i `qemu-img` |
 | `DANACO_VM_LOCAL_WINDOWS_ENV` | VERSION=11e REGION=pl-PL KEYBOARD=pl-PL RAM_CHECK=N DISK_FMT=qcow2 USER_PORTS=22 BALLOONING=Y BALLOONING_RAM_THRESHOLD=70 BALLOONING_RAM_THRESHOLD_HARD=85 | zmienne dockur rozdzielone odstępem |
 | `DANACO_VM_LOCAL_WINDOWS_RESOURCE_ENV` | RAM_SIZE={memory_gb}G CPU_CORES={cpus} BALLOONING_MIN_MEM={balloon_gb}G | zmienne dockur z przydziału zasobów |
 | `DANACO_VM_LOCAL_WINDOWS_RUN_ARGS` | --device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 120 | dodatkowe argumenty kontenera |
@@ -276,6 +286,9 @@ Odpowiednik maszyny Windows Danaco (`dockurr/windows`, QEMU/KVM): Windows 11 z k
 | `DANACO_VM_LOCAL_WINDOWS_DISK_FILE` | data.qcow2 | plik dysku wzorca i warstwy sesji maszyny windows |
 | `DANACO_VM_LOCAL_WINDOWS_STATE_FILES` | windows.base windows.boot windows.mac windows.rom windows.vars windows.ver | pliki stanu dockur kopiowane z wzorca do sesji |
 | `DANACO_VM_LOCAL_WINDOWS_QEMU_IMG_PROGRAM` | qemu-img | program `qemu-img` w obrazie dockur |
+| `DANACO_VM_LOCAL_WINDOWS_AUTHORIZED_KEYS_FILE` | C:\ProgramData\ssh\administrators_authorized_keys | plik kluczy administratorów OpenSSH wpisywany przez skrypt OEM |
+| `DANACO_VM_LOCAL_WINDOWS_SSH_SHELL` | C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe | powłoka OpenSSH ustawiana przez skrypt OEM |
+| `DANACO_VM_LOCAL_WINDOWS_TIMEOUT_CLEANUP_COMMAND` | `dotnet build-server shutdown 2>$null \| Out-Null` | polecenie dopisywane do sprzątania po przekroczeniu czasu polecenia |
 | `DANACO_VM_LOCAL_WINDOWS_SSH_PORT` | 22 | port SSH kontenera |
 | `DANACO_VM_LOCAL_WINDOWS_VNC_PORT` | 5900 | port ekranu VNC kontenera |
 | `DANACO_VM_LOCAL_WINDOWS_WEB_PORT` | 8006 | port podglądu ekranu w przeglądarce |
@@ -358,11 +371,14 @@ Błąd operacji wraca jako wynik z kodem `DANACO_VM_LOCAL_ERROR_CODE` (domyślni
 | `DANACO_VM_LOCAL_ANDROID_GPU_MODE` | swiftshader_indirect | tryb grafiki emulatora |
 | `DANACO_VM_LOCAL_ANDROID_PHONE_SCREEN` | 1080x2400@420 | ekran profilu `phone`: szerokość, wysokość, dpi |
 | `DANACO_VM_LOCAL_ANDROID_TABLET_SCREEN` | 1600x2560@320 | ekran profilu `tablet` |
-| `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` | /danaco-nexus/danaco-programs/code/android-emulator/urzadzenie | katalog hosta z podkatalogiem `bin` narzędzi urządzenia; brak podkatalogu pomija krok |
+| `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` | (pusta) | katalog hosta z podkatalogiem `bin` narzędzi urządzenia (na danaco-nexus `/danaco-nexus/danaco-programs/code/android-emulator/urzadzenie`); pusta wartość albo brak podkatalogu pomija krok |
 | `DANACO_VM_LOCAL_ANDROID_DEVICE_BIN_DIR` | /data/local/tmp/bin | katalog narzędzi w urządzeniu, dopisywany do `PATH` poleceń |
 | `DANACO_VM_LOCAL_ANDROID_LOCALE` | pl-PL | język urządzenia we wzorcu i w specyfikacji AAB |
 | `DANACO_VM_LOCAL_ANDROID_TIMEZONE` | Europe/Warsaw | strefa czasu urządzenia we wzorcu |
 | `DANACO_VM_LOCAL_ANDROID_NETWORK_PROBE_HOST` | example.org | nazwa sprawdzana przez `ping` po połączeniu Wi-Fi |
+| `DANACO_VM_LOCAL_ANDROID_NETWORK_PROBE_COMMAND` | ping -c 1 -W 3 {host} | próba sieci urządzenia; `{host}` to `NETWORK_PROBE_HOST` |
+| `DANACO_VM_LOCAL_ANDROID_NETWORK_WIFI_COMMAND` | svc wifi enable; cmd wifi connect-network AndroidWifi open | włączenie Wi-Fi emulatora przed próbą sieci |
+| `DANACO_VM_LOCAL_ANDROID_DOWNLOAD_BASE` | /sdcard/ | katalog, od którego liczą się względne ścieżki pobrania |
 | `DANACO_VM_LOCAL_ANDROID_RUN_TIMEOUT_S` | 120 | limit startu kontenera |
 | `DANACO_VM_LOCAL_ANDROID_STEP_TIMEOUT_S` | 120 | limit jednego kroku adb albo środowiska kontenerów |
 | `DANACO_VM_LOCAL_ANDROID_PROBE_TIMEOUT_S` | 15 | limit jednej próby stanu urządzenia |
@@ -623,7 +639,7 @@ Każdy dokument jest samowystarczalny i ma rozdziały standardu dokumentacji tec
 | `Vm<Pula>Info` bez `form` | `$DANACO_SESSION/native/vm/guides/<środowisko>.md` | dokumenty obu form (najpierw `local`) |
 | `Vm<Pula>Info` z `section` | — | sekcja skilla maszyny, a gdy skill jej nie ma albo katalog wzorców jest nieczytelny, rozdział dokumentacji formy wywołania (bez `form`: obu form) o pasującym nagłówku |
 
-Brak pliku dokumentacji daje `ERR guide_unavailable` z jego ścieżką; nieczytelny katalog wzorców daje `ERR catalog_unavailable` z wierszem dokumentacji środowiska w podpowiedzi. Skill każdego z 43 narzędzi (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/vm/tools/<Narzędzie>/SKILL.md`) ma sekcję „Formy pracy” z podsekcjami „Forma lokalna (`local`)” i „Forma chmury (`cloud`)” oraz przykłady wywołań obu form. Kompletność obu warstw (43 narzędzia × 2 formy, 4 środowiska × 2 formy, zmienne z wartościami domyślnymi z kodu) sprawdza `tests/documentation.test.ts`.
+Brak pliku dokumentacji daje `ERR guide_unavailable` z jego ścieżką. Nieczytelny katalog wzorców (host bez katalogu Danaco) nie blokuje Info: wynik ma wiersz `katalog wzorców niedostępny: <powód>`, dokumentację środowiska i stan form, a odczyt dokumentacji spełnia wymóg odczytu skilla (`include_skill` różne od `false`); `VmCatalog` zwraca wtedy `ERR catalog_unavailable`. Skill każdego z 43 narzędzi (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins/vm/tools/<Narzędzie>/SKILL.md`) ma sekcję „Formy pracy” z podsekcjami „Forma lokalna (`local`)” i „Forma chmury (`cloud`)” oraz przykłady wywołań obu form. Kompletność obu warstw (43 narzędzia × 2 formy, 4 środowiska × 2 formy, zmienne z wartościami domyślnymi z kodu) sprawdza `tests/documentation.test.ts`.
 
 ## Kontrakt backendów form
 

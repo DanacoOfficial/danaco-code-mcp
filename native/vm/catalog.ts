@@ -3,6 +3,7 @@
 // Version: 1.1.0
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { defineTool, ToolError } from "../core/index.ts";
 import type { EnvSource, ToolContext, ToolDefinition, ToolResult } from "../core/index.ts";
@@ -46,7 +47,6 @@ const STAMP_FILE = ".synced-vm";
 const ASSIGNMENT_VARIABLE = "DANACO_ASSIGNMENT";
 /** Klucz wykazu pul w sekcji `vms` pliku przydziału (format pliku przydziału profilu). */
 const ASSIGNMENT_LIST = "zones";
-const DESCRIPTION_CHARS = 160;
 
 /** Katalog wzorców leży na hoście Code CLI, gdy `CATALOG_DIR` zawiera wykaz maszyn; jest wtedy czytany wprost. */
 function isLocal(settings: VmSettings): boolean {
@@ -55,7 +55,7 @@ function isLocal(settings: VmSettings): boolean {
 
 function cacheDir(settings: VmSettings, env: EnvSource): string {
   if (settings.catalog.CATALOG_CACHE_DIR !== "") return settings.catalog.CATALOG_CACHE_DIR;
-  return join(env["XDG_CACHE_HOME"] || join(env["HOME"] ?? "/tmp", ".cache"), "danaco-programs", "catalog");
+  return join(env["XDG_CACHE_HOME"] || join(env["HOME"] || homedir(), ".cache"), "danaco-programs", "catalog");
 }
 
 /** Katalog wzorców: czytany wprost na hoście albo kopia w pamięci podręcznej konta. */
@@ -245,13 +245,13 @@ function rolesText(machine: Machine): string {
 }
 
 /** Skrócony opis puli: system, gniazda, zasoby, limity, role i katalog pracy. */
-function summaryLines(pool: string, machine: Machine): string[] {
+function summaryLines(pool: string, machine: Machine, descriptionChars: number): string[] {
   const limits = isRecord(machine["limits"]) ? machine["limits"] : {};
   const resources = isRecord(machine["resources"]) ? machine["resources"] : {};
   const base = Object.keys(POOL_SKILLS).find((name) => pool === name || pool.startsWith(name + "-")) as keyof typeof WORK_DIRECTORIES | undefined;
   const profiles = Array.isArray(machine["profiles"]) ? ", profile " + machine["profiles"].map(String).join(", ") : "";
   return [
-    pool + " — " + field(machine, "system") + profiles + ": " + clip(field(machine, "description"), DESCRIPTION_CHARS),
+    pool + " — " + field(machine, "system") + profiles + ": " + clip(field(machine, "description"), descriptionChars),
     "gniazda " + field(machine, "slots", "?") + " (rezerwa " + String(limits["reserve"] ?? 0) + "); CPU " + String(resources["cpu"] ?? "?") + ", RAM " + String(resources["ram"] ?? "?"),
     "limity: polecenie " + secondsText(limits["command_max_s"]) + ", wysyłka " + String(limits["upload_max_mb"] ?? "?") + " MB, wyniki " + String(limits["results_max_mb"] ?? "?") + " MB",
     "role (gniazda×sesja/bezczynność): " + rolesText(machine),
@@ -260,9 +260,9 @@ function summaryLines(pool: string, machine: Machine): string[] {
 }
 
 /** Pełny opis puli do pliku sesji: opis, uprawnienia i programy we wzorcu wraz z brakami. */
-function fullDescription(pool: string, machine: Machine): string {
+function fullDescription(pool: string, machine: Machine, descriptionChars: number): string {
   const template = isRecord(machine["template"]) ? machine["template"] : {};
-  const lines = ["# Pula " + pool, "", field(machine, "description"), "", ...summaryLines(pool, machine).slice(1), "uprawnienia: " + field(machine, "permissions", "?")];
+  const lines = ["# Pula " + pool, "", field(machine, "description"), "", ...summaryLines(pool, machine, descriptionChars).slice(1), "uprawnienia: " + field(machine, "permissions", "?")];
   if (template["tools"] !== undefined && template["tools"] !== "") lines.push("", "## Programy we wzorcu i braki — " + String(template["header"] ?? ""), "", String(template["tools"]));
   return lines.join("\n");
 }
@@ -307,7 +307,7 @@ function describePool(context: ToolContext, settings: VmSettings, data: VmsData,
   const machine = data.vms[pool] ?? {};
   const skillName = field(machine, "skill");
   const skill = options.includeSkill || options.section !== "" ? readSkill(settings, context.env, skillName) : undefined;
-  const lines = summaryLines(pool, machine);
+  const lines = summaryLines(pool, machine, settings.numbers.DESCRIPTION_CHARS);
   if (skill === undefined) {
     lines.push(options.includeSkill ? "skill " + skillName + ": plik nieczytelny (" + skillPath(settings, context.env, skillName) + ")" : "skill " + skillName + ": pominięty (include_skill=false)");
     return lines.join("\n");
@@ -320,7 +320,7 @@ function describePool(context: ToolContext, settings: VmSettings, data: VmsData,
     if (body === undefined) throw new ToolError("not_found", "Skill " + skillName + " nie ma sekcji „" + options.section + "”.", "Sekcje: " + sectionNames(skill).join("; ") + ".");
     return body;
   }
-  const document = fullDescription(pool, machine) + "\n\n" + skill;
+  const document = fullDescription(pool, machine, settings.numbers.DESCRIPTION_CHARS) + "\n\n" + skill;
   const path = context.session.write(AREA + "/pools/" + pool + ".md", document);
   lines.push("opis pełny i skill " + skillName + ": " + path + " (" + document.length + " zn.)", "sekcje skilla (parametr section): " + sectionNames(skill).join("; "));
   return lines.join("\n");

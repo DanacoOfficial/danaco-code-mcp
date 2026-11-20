@@ -170,7 +170,7 @@ async function windowsExec(local: LocalContext, windows: WindowsSettings, operat
   });
   if (!outcome.timedOut) return { code: outcome.exitCode ?? settingsOf(local).ERROR_CODE, stdout: outcome.stdout, stderr: outcome.stderr, timedOut: false, durationMs: 0 };
   const work = windows.WORK_DIR.replaceAll("'", "''");
-  const stop = "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '" + work + "\\*' -or $_.CommandLine -like '*" + work + "*' } | Where-Object { $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; dotnet build-server shutdown 2>$null | Out-Null";
+  const stop = "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '" + work + "\\*' -or $_.CommandLine -like '*" + work + "*' } | Where-Object { $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; " + windows.TIMEOUT_CLEANUP_COMMAND;
   await sshRun(local, target, encodedScript(stop), { signal: new AbortController().signal }).catch(() => undefined);
   return { code: local.call.settings.numbers.TIMEOUT_CODE, stdout: outcome.stdout, stderr: "przekroczony czas polecenia (" + limit + " s)", timedOut: true, durationMs: 0 };
 }

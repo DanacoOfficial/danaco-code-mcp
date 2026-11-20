@@ -145,7 +145,7 @@ Rozdział dokumentacji formy lokalnej, którego skill maszyny nie ma:
 - `ERR guide_unavailable: Dokumentacja środowiska windows w formie … jest nieczytelna` — brak pliku w `DANACO_TOOLS_VM_GUIDES_DIR`; zgłoś to Operatorowi.
 - `ERR not_found: Skill maszyna-windows nie ma sekcji „…”. Sekcje: …` — fragment nie pasuje do żadnego nagłówka; użyj nagłówka z komunikatu.
 - `ERR pool_not_assigned: Pula windows nie należy do przydziału maszyn tego profilu.` — profil nie ma dostępu do tej puli; wybierz inną z `VmCatalog`.
-- `ERR catalog_unavailable: Wykaz maszyn … jest nieczytelny …` — wykaz maszyn jest niedostępny; zgłoś to użytkownikowi.
+- `katalog wzorców niedostępny: …` (bez błędu) — host bez katalogu wzorców; dokumentacja środowiska zastępuje skill przed Start i Exec (poza `include_skill: false`).
 - `include_skill: false` nie zdejmuje wymogu odczytu: `VmWindowsStart` nadal zwróci `skill_required`.
 - Wiersz `skill maszyna-windows: plik nieczytelny (ścieżka)` oznacza brak pliku skilla; odczyt nie został zapisany.
 - Wynik nie mówi, czy gniazdo jest wolne: `gniazda N` to pojemność puli. Zajętość podaje `VmWindowsStatus`.

@@ -2,7 +2,7 @@
 // Danaco Code
 // Version: 1.1.0
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import type { SpawnOutcome } from "../../core/index.ts";
@@ -17,6 +17,9 @@ import type { LocalContext } from "./stack.ts";
 const SESSIONS_DIRECTORY = "sessions";
 const SESSION_FILE = "session.json";
 const TEMPLATE_META = "WZORZEC.json";
+const SLOTS_DIRECTORY = "slots";
+const SLOT_HOLDER = "sesja";
+const TEMPLATE_LOCK = "template.lock";
 
 /** Opis wzorca zapisany po jego budowie; `klucz` to klucz SSH hosta wpisany do wzorca. */
 interface TemplateMeta {
@@ -161,11 +164,87 @@ function slotOf(local: LocalContext, record: ContainerRecord): number {
   return Number(labelOf(settingsOf(local), record, "slot")) || 0;
 }
 
-/** Najniższe wolne gniazdo `1..SLOTS` wśród działających sesji środowiska albo `null`. */
-function freeSlot(local: LocalContext, records: readonly ContainerRecord[]): number | null {
-  const used = new Set(sessionRecords(local, records).filter((record) => record.running).map((record) => slotOf(local, record)));
-  for (let slot = 1; slot <= Math.max(settingsOf(local).SLOTS, 1); slot += 1) if (!used.has(slot)) return slot;
+function errorCode(error: unknown): string {
+  return error instanceof Error && "code" in error ? String(error.code) : "";
+}
+
+function slotHolder(directory: string): string {
+  try {
+    return readFileSync(join(directory, SLOT_HOLDER), "utf8");
+  } catch {
+    return "";
+  }
+}
+
+/** Rezerwacja katalogiem `slots/<n>` (mkdir bez `recursive` jest atomowy) z nazwą sesji w pliku `sesja`. */
+function reserve(directory: string, name: string): boolean {
+  try {
+    mkdirSync(directory, { mode: STATE_MODE });
+  } catch (error) {
+    if (errorCode(error) === "EEXIST") return false;
+    throw error;
+  }
+  writeFileSync(join(directory, SLOT_HOLDER), name);
+  return true;
+}
+
+/**
+ * Najniższe wolne gniazdo `1..SLOTS` zajęte atomowo, także gdy kilka startów biegnie równolegle; `null`, gdy wolnego nie ma.
+ * Rezerwacja sesji bez działającego kontenera i bez katalogu sesji (start przerwany, sesja usunięta) jest zwalniana.
+ */
+function claimSlot(local: LocalContext, records: readonly ContainerRecord[], place: SessionPlace): number | null {
+  const root = join(local.stateDir, SLOTS_DIRECTORY);
+  mkdirSync(root, { recursive: true, mode: STATE_MODE });
+  const running = sessionRecords(local, records).filter((record) => record.running && record.name !== place.name);
+  const used = new Set(running.map((record) => slotOf(local, record)));
+  for (let slot = 1; slot <= Math.max(settingsOf(local).SLOTS, 1); slot += 1) {
+    if (used.has(slot)) continue;
+    const directory = join(root, String(slot));
+    if (reserve(directory, place.name)) return slot;
+    const holder = slotHolder(directory);
+    const abandoned = holder !== "" && !running.some((record) => record.name === holder) && !existsSync(join(local.stateDir, SESSIONS_DIRECTORY, holder));
+    if (holder !== place.name && !abandoned) continue;
+    rmSync(directory, { recursive: true, force: true });
+    if (reserve(directory, place.name)) return slot;
+  }
   return null;
+}
+
+function releaseSlots(local: LocalContext, name: string): void {
+  const root = join(local.stateDir, SLOTS_DIRECTORY);
+  if (!existsSync(root)) return;
+  for (const slot of readdirSync(root)) if (slotHolder(join(root, slot)) === name) rmSync(join(root, slot), { recursive: true, force: true });
+}
+
+function processAlive(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return errorCode(error) === "EPERM";
+  }
+}
+
+/**
+ * Blokada budowy wzorca środowiska plikiem `template.lock` z numerem procesu (tworzenie wyłączne); blokadę procesu,
+ * który już nie działa, przejmuje następna budowa. Zwraca funkcję zdejmującą blokadę.
+ */
+function lockTemplate(local: LocalContext): () => void {
+  const path = join(local.stateDir, TEMPLATE_LOCK);
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const descriptor = openSync(path, "wx", 0o600);
+      writeSync(descriptor, String(process.pid));
+      closeSync(descriptor);
+      return () => rmSync(path, { force: true });
+    } catch (error) {
+      if (errorCode(error) !== "EEXIST") throw error;
+      if (processAlive(Number(readFileSync(path, "utf8").trim()))) break;
+      rmSync(path, { force: true });
+    }
+  }
+  throw new StackError("wzorzec " + local.call.request.environment + " jest właśnie budowany przez inną sesję; ponów start po zakończeniu budowy");
 }
 
 /** Opis sesji w kształcie protokołu maszyn Danaco. */
@@ -252,6 +331,7 @@ async function discard(local: LocalContext, place: SessionPlace, image: string):
   const cleanup = new AbortController().signal;
   await removeContainer(local, place.name, cleanup);
   await purgeDirectory(local, place.dir, image);
+  releaseSlots(local, place.name);
 }
 
 /** Wspólny start maszyny: sesja trwająca wraca bez zmian, nowa dostaje wolne gniazdo, kontener z etykietami i porty efemeryczne. */
@@ -262,12 +342,13 @@ async function startMachine(local: LocalContext, plan: StartPlan): Promise<VmRes
   const own = records.find((record) => record.name === place.name);
   if (own?.running === true && readSessionFile(place.dir)?.ready === true) return jsonResult({ sesja: sessionDescription(local, own), juz_trwala: true });
   if (own !== undefined || existsSync(place.dir)) await discard(local, place, plan.image);
-  const slot = freeSlot(local, records.filter((record) => record.name !== place.name));
-  if (slot === null) {
-    const busy = sessionRecords(local, records).filter((record) => record.running).map((record) => labelOf(settings, record, "session"));
-    throw new StackError("brak wolnego gniazda puli " + place.identity.environment + " na tym hoście (zajęte " + busy.length + "/" + Math.max(settings.SLOTS, 1) + ": " + busy.join(", ") + ")");
-  }
   mkdirSync(place.dir, { recursive: true, mode: STATE_MODE });
+  const slot = claimSlot(local, records, place);
+  if (slot === null) {
+    rmSync(place.dir, { recursive: true, force: true });
+    const busy = sessionRecords(local, records).filter((record) => record.running).map((record) => labelOf(settings, record, "session"));
+    throw new StackError("brak wolnego gniazda puli " + place.identity.environment + " na tym hoście (zajęte " + Math.max(settings.SLOTS, 1) + "/" + Math.max(settings.SLOTS, 1) + (busy.length === 0 ? "" : ": " + busy.join(", ")) + ")");
+  }
   const startedAt = now(local);
   try {
     await plan.prepare(place);
@@ -302,7 +383,7 @@ async function stopMachine(local: LocalContext, image: string): Promise<VmResult
 }
 
 export {
-  SESSIONS_DIRECTORY, SESSION_FILE, TEMPLATE_META, readTemplateMeta, runHelper, reclaimDirectory, jsonResult, placeOf, readSessionFile, writeSessionFile, pause, waitUntil, sessionRecords, freeSlot, sessionDescription, poolDescription,
+  SESSIONS_DIRECTORY, SESSION_FILE, TEMPLATE_META, readTemplateMeta, runHelper, reclaimDirectory, jsonResult, placeOf, readSessionFile, writeSessionFile, pause, waitUntil, sessionRecords, claimSlot, lockTemplate, sessionDescription, poolDescription,
   purgeDirectory, activeSession, sessionPort, startMachine, stopMachine,
 };
 export type { TemplateMeta, HelperRun, SessionFile, SessionPlace, ActiveSession, StartPlan, WaitOptions };

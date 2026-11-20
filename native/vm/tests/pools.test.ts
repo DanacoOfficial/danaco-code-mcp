@@ -3,12 +3,12 @@
 // Version: 1.1.0
 
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualClock } from "../../core/testing.ts";
 import { elementLine, shortenTraces, sinceLaunch } from "../android.ts";
 import { compact, parseJson, sizeText } from "../output.ts";
-import { createVmHarness, hostPath, samplePng, temporaryDirectory } from "./helpers.ts";
+import { createVmHarness, hostPath, samplePng, temporaryDirectory, writeTree } from "./helpers.ts";
 import type { VmHarness } from "./helpers.ts";
 
 let harness: VmHarness;
@@ -78,7 +78,8 @@ test("android: dziennik z poziomem, filtrem, skróconym śladem i wierszami od s
   harness.backend.on("logcat", { code: 1, stderr: "danaco-vm: brak sesji" });
   expect((await harness.call("VmAndroidLogcat")).isError).toBe(true);
   const frames = Array.from({ length: 8 }, (_unused, index) => "\tat a.B.c" + index + "(B.java:1)");
-  expect(shortenTraces(["x", ...frames], "")).toHaveLength(7);
+  expect(shortenTraces(["x", ...frames], "", 5)).toHaveLength(7);
+  expect(shortenTraces(["x", ...frames], "", 2)).toHaveLength(4);
   expect(sinceLaunch(["01-01 00:00:00.000 I a: b"], new Date(2026, 10, 19).getTime())).toEqual([]);
 });
 
@@ -144,7 +145,7 @@ test("studio: render w czterech trybach, podgląd i zmiana profilu", async () =>
   await harness.call("VmDesignStudioRender", { list: true, all: true });
   await harness.call("VmDesignStudioRender", { cancel_id: "0123456789ab" });
   await harness.call("VmDesignStudioRender", { fetch_id: "0123456789ab", target_dir: target });
-  expect(harness.backend.of("render").slice(1).map((call) => call.operation.render)).toEqual([{ mode: "list", all: true }, { mode: "cancel", id: "0123456789ab" }, { mode: "fetch", id: "0123456789ab", targetDir: target }]);
+  expect(harness.backend.of("render").slice(1).map((call) => call.operation.render)).toEqual([{ mode: "list", all: true }, { mode: "cancel", id: "0123456789ab" }, { mode: "fetch", id: "0123456789ab", targetDir: expect.stringContaining(join("native", "vm", "incoming")) }]);
   harness.backend.on("render", { stdout: "[]" });
   expect((await harness.call("VmDesignStudioRender", { list: true })).text).toBe("brak renderów");
   expect((await harness.call("VmDesignStudioRender", { list: true, path: "x" })).text).toStartWith("ERR invalid_argument: Podaj dokładnie jedno");
@@ -208,4 +209,23 @@ test("android: wiersze od startu są wybierane według czasu urządzenia, nie ze
   const log = await harness.call("VmAndroidLogcat", { since_start: true });
   expect(log.text).toBe("11-19 10:00:05.000 E a: nowy\n--------- beginning of main");
   expect(sinceLaunch(["12-31 23:59:59.000 I a: b", "bez znacznika"], 0, "12-31 23:59:59")).toEqual(["12-31 23:59:59.000 I a: b", "bez znacznika"]);
+});
+
+test("odbiór renderu idzie przez katalog sesji: pliki chronione pominięte, nadpisanie z migawką do cofnięcia, katalog docelowy w wyniku", async () => {
+  harness = createVmHarness({ env: { DANACO_TOOLS_VM_SKILL_GUARD: "0" } });
+  const target = temporaryDirectory("danaco-vm-render-");
+  writeTree(target, { "render-0123456789ab/film.mp4": "stary" });
+  harness.backend.on("render", (request) => {
+    const staging = (request.operation as { render: { targetDir: string } }).render.targetDir;
+    writeTree(join(staging, "render-0123456789ab"), { "film.mp4": "nowy", "klatki/1.png": "png", ".env": "SEKRET=1\n" });
+    return { stdout: JSON.stringify({ render: "0123456789ab", katalog: join(staging, "render-0123456789ab"), plikow: 3 }) };
+  });
+  const fetched = await harness.call("VmDesignStudioRender", { fetch_id: "0123456789ab", target_dir: target, profile: "3d" });
+  const directory = join(target, "render-0123456789ab");
+  expect(fetched.text.split("\n")[0]).toMatch(new RegExp("^pobrano 2 plików \\(.+\\) do " + directory + "; nadpisano 1 \\(.+\\), chronione pominięte 1$"));
+  expect(readFileSync(join(directory, "film.mp4"), "utf8")).toBe("nowy");
+  expect(readFileSync(join(directory, "klatki", "1.png"), "utf8")).toBe("png");
+  expect(existsSync(join(directory, ".env"))).toBe(false);
+  expect(fetched.data).toMatchObject({ response: { render: "0123456789ab", katalog: directory } });
+  expect(String((fetched.data as { operation: string }).operation)).not.toBe("");
 });

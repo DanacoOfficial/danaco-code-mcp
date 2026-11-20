@@ -13,7 +13,7 @@ import type { LocalContext } from "./stack.ts";
 
 /** Stos windows: dockur/windows (QEMU/KVM) na warstwie różnicowej qcow2 nad wzorcem zainstalowanym przy pierwszym starcie. */
 const WINDOWS = {
-  IMAGE: "docker.io/dockurr/windows:latest",
+  IMAGE: "docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30",
   ENV: "VERSION=11e REGION=pl-PL KEYBOARD=pl-PL RAM_CHECK=N DISK_FMT=qcow2 USER_PORTS=22 BALLOONING=Y BALLOONING_RAM_THRESHOLD=70 BALLOONING_RAM_THRESHOLD_HARD=85",
   RESOURCE_ENV: "RAM_SIZE={memory_gb}G CPU_CORES={cpus} BALLOONING_MIN_MEM={balloon_gb}G",
   RUN_ARGS: "--device /dev/net/tun --cap-add NET_ADMIN --stop-timeout 120",
@@ -27,6 +27,9 @@ const WINDOWS = {
   DISK_FILE: "data.qcow2",
   STATE_FILES: "windows.base windows.boot windows.mac windows.rom windows.vars windows.ver",
   QEMU_IMG_PROGRAM: "qemu-img",
+  AUTHORIZED_KEYS_FILE: "C:\\ProgramData\\ssh\\administrators_authorized_keys",
+  SSH_SHELL: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+  TIMEOUT_CLEANUP_COMMAND: "dotnet build-server shutdown 2>$null | Out-Null",
   SSH_PORT: 22,
   VNC_PORT: 5900,
   WEB_PORT: 8006,

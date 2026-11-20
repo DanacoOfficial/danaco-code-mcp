@@ -147,6 +147,29 @@ test("linux: archiwum wyników ponad limit jest odrzucane przed kopią scp, a pl
   expect(readdirSync(join(local.root, "vm", local.name("linux", "s1"), "tmp")).filter((name) => name.startsWith(".danaco-transfer-"))).toEqual([]);
 });
 
+test("linux: równoległe starty dzielą gniazda atomowo, a blokada budowy wzorca żywego procesu odrzuca drugą budowę", async () => {
+  const local = linuxHarness({ DANACO_VM_LOCAL_SLOTS: "1" });
+  const stateDir = join(local.storage, "linux");
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(join(stateDir, "template.lock"), String(process.pid));
+  expect((await local.run("linux", { op: "start", queueS: 60, device: "", project: "" })).stderr).toBe("wzorzec linux jest właśnie budowany przez inną sesję; ponów start po zakończeniu budowy");
+  expect(existsSync(join(stateDir, "slots", "1"))).toBe(false);
+  writeFileSync(join(stateDir, "template.lock"), "999999999");
+  const [first, second] = await Promise.all([
+    local.run("linux", { op: "start", queueS: 60, device: "", project: "" }, { vmSession: "a" }),
+    local.run("linux", { op: "start", queueS: 60, device: "", project: "" }, { vmSession: "b" }),
+  ]);
+  const results = [first, second].map((reply) => (reply.code === 0 ? "gotowa" : reply.stderr));
+  expect(results.filter((text) => text === "gotowa")).toHaveLength(1);
+  expect(results.find((text) => text !== "gotowa")).toMatch(/^(brak wolnego gniazda puli linux na tym hoście \(zajęte 1\/1(: [ab])?\)|wzorzec linux jest właśnie budowany przez inną sesję; ponów start po zakończeniu budowy)$/);
+  expect(existsSync(join(stateDir, "template.lock"))).toBe(false);
+  const owner = first.code === 0 ? "a" : "b";
+  expect(readFileSync(join(stateDir, "slots", "1", "sesja"), "utf8")).toBe(local.name("linux", owner));
+  expect((await local.run("linux", { op: "stop" }, { vmSession: owner })).code).toBe(0);
+  expect(existsSync(join(stateDir, "slots", "1"))).toBe(false);
+  expect((await local.run("linux", { op: "start", queueS: 60, device: "", project: "" }, { vmSession: owner === "a" ? "b" : "a" })).code).toBe(0);
+});
+
 test("linux: limit gniazd hosta, sesja o nazwie spoza zapisu nazw kontenerów i podman z kontem hosta 0:0", async () => {
   const local = linuxHarness({ DANACO_VM_LOCAL_SLOTS: "1", DANACO_VM_LOCAL_RUNTIME: "podman" });
   expect((await local.run("linux", { op: "start", queueS: 60, device: "", project: "" }, { vmSession: "Zadanie_1" })).code).toBe(0);
@@ -180,7 +203,7 @@ test("linux: zły skrót obrazu, brak cloud-init, odmowa bramki uprawnień i mas
   await local.close();
 
   local = linuxHarness({}, () => ({ behavior: "deny" }));
-  expect((await local.run("linux", { op: "start", queueS: 60, device: "", project: "" })).stderr).toBe("pobranie obrazu docker.io/dockurr/windows:latest odrzucone przez bramkę uprawnień");
+  expect((await local.run("linux", { op: "start", queueS: 60, device: "", project: "" })).stderr).toBe("pobranie obrazu docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30 odrzucone przez bramkę uprawnień");
   await local.close();
 
   local = linuxHarness();

@@ -12,25 +12,20 @@ import { operationOutcome, failure, isRecord, parseJson } from "./output.ts";
 import type { Json } from "./output.ts";
 import { AREA, findMachine, updateCallMachine } from "./state.ts";
 
-/** Liczba wierszy bufora awarii dołączanych po nieudanym starcie aplikacji. */
-const CRASH_LINES = 30;
-/** Liczba ramek stosu spoza pakietu zachowywanych, gdy pakiet nie jest znany. */
-const FRAMES_KEPT = 5;
 const FRAME_PATTERN = /\bat [\w.$<>]+\(/;
 const STAMP_PATTERN = /^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)/;
 /** Polecenie urządzenia podające jego czas w zapisie wierszy dziennika. */
 const DEVICE_CLOCK = "date '+%m-%d %H:%M:%S'";
-const DEVICE_CLOCK_TIMEOUT_S = 30;
 
 /** Czas urządzenia w zapisie dziennika albo pusty napis, gdy urządzenie go nie podało. */
 async function deviceStamp(call: Call): Promise<string> {
-  const result = await runCommand({ ...call, input: {} }, DEVICE_CLOCK, DEVICE_CLOCK_TIMEOUT_S);
+  const result = await runCommand({ ...call, input: {} }, DEVICE_CLOCK, call.settings.numbers.DEVICE_CLOCK_TIMEOUT_S);
   const found = /^\d\d-\d\d \d\d:\d\d:\d\d$/m.exec(result.stdout);
   return result.code === 0 && found !== null ? found[0] : "";
 }
 
 /** Skraca ślady stosu: ramki pakietu aplikacji zostają, pozostałe są zastępowane licznikiem. */
-function shortenTraces(lines: readonly string[], pkg: string): string[] {
+function shortenTraces(lines: readonly string[], pkg: string, framesKept: number): string[] {
   const kept: string[] = [];
   let dropped = 0;
   let run = 0;
@@ -46,7 +41,7 @@ function shortenTraces(lines: readonly string[], pkg: string): string[] {
       continue;
     }
     run += 1;
-    if (pkg === "" ? run <= FRAMES_KEPT : line.includes(pkg)) kept.push(line);
+    if (pkg === "" ? run <= framesKept : line.includes(pkg)) kept.push(line);
     else dropped += 1;
   }
   flush();
@@ -78,7 +73,7 @@ async function readLogcat(call: Call, pkg: string, lines: number | null, sinceSt
   const machine = findMachine(call.context, call.pool, call.vmSession, profileOf(call));
   const launchedAt = machine?.launchedAt ?? null;
   if (sinceStart && launchedAt !== null) rows = sinceLaunch(rows, launchedAt, machine?.launchStamp ?? "");
-  const text = cleanOutput(shortenTraces(rows, pkg).join("\n"));
+  const text = cleanOutput(shortenTraces(rows, pkg, call.settings.numbers.FRAMES_KEPT).join("\n"));
   return { text: text === "" ? "brak wierszy dziennika" : text, keep: "tail", data: { lines: text === "" ? 0 : text.split("\n").length } };
 }
 
@@ -93,7 +88,7 @@ async function launchPackage(call: Call, pkg: string, activity: string, logcatLi
   const stamp = await deviceStamp(call);
   const result = await dispatch(call, operation, call.settings.numbers.RUN_TIMEOUT_S);
   if (result.code !== 0) {
-    const crash = await readLogcat({ ...call, input: { level: "E" } }, pkg, CRASH_LINES, false);
+    const crash = await readLogcat({ ...call, input: { level: "E" } }, pkg, call.settings.numbers.CRASH_LINES, false);
     const failed = failure(result);
     return { ...failed, text: failed.text + "\n--- dziennik pakietu ---\n" + crash.text };
   }

@@ -14,7 +14,7 @@ import type { LocalContext } from "./stack.ts";
 
 /** Stos linux: QEMU/KVM w kontenerze, Debian 13 z obrazu chmurowego i cloud-init, warstwa różnicowa qcow2 sesji. */
 const LINUX = {
-  IMAGE: "docker.io/dockurr/windows:latest",
+  IMAGE: "docker.io/dockurr/windows@sha256:0cff9eb0e7aee9953e55bc682852ca4fdca233145a58ae1ec94f0b0c01a2ed30",
   RUN_ARGS: "--cap-drop ALL --security-opt no-new-privileges --pids-limit 512",
   QEMU_PROGRAM: "qemu-system-x86_64",
   QEMU_ARGS:

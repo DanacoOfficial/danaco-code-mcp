@@ -5,7 +5,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
 import { containerRunning, ensureImage, labelArguments, labelMap, removeContainer, templateName } from "./containers.ts";
-import { purgeDirectory, readTemplateMeta, TEMPLATE_META, waitUntil } from "./machine.ts";
+import { lockTemplate, purgeDirectory, readTemplateMeta, TEMPLATE_META, waitUntil } from "./machine.ts";
 import { linuxAllocation, qemuArguments, qemuImg, templateDir } from "./linux-settings.ts";
 import type { LinuxSettings } from "./linux-settings.ts";
 import { hostIdentity, kvmArguments, runChecked, StackError, tail } from "./runtime.ts";
@@ -90,13 +90,10 @@ function userData(linux: LinuxSettings, key: string): string {
   return "#cloud-config\n" + JSON.stringify(document) + "\n";
 }
 
-/** Katalog budowy jako blokada: druga budowa w tym samym czasie jest odrzucana, pozostałość po przerwanej budowie usuwana. */
-async function claimBuild(local: LocalContext, linux: LinuxSettings, container: string): Promise<string> {
+/** Katalog budowy pod blokadą `lockTemplate`: pozostałość po przerwanej budowie jest usuwana. */
+async function claimBuild(local: LocalContext, linux: LinuxSettings): Promise<string> {
   const working = join(local.stateDir, BUILD_DIRECTORY);
-  if (existsSync(working)) {
-    if (await containerRunning(local, container)) throw new StackError("wzorzec linux jest właśnie budowany przez inną sesję; ponów start po zakończeniu budowy");
-    await purgeDirectory(local, working, linux.IMAGE);
-  }
+  if (existsSync(working)) await purgeDirectory(local, working, linux.IMAGE);
   mkdirSync(join(working, "seed"), { recursive: true, mode: STATE_MODE });
   return working;
 }
@@ -141,7 +138,7 @@ async function storeTemplate(local: LocalContext, linux: LinuxSettings, working:
 async function buildTemplate(local: LocalContext, linux: LinuxSettings, key: string): Promise<void> {
   local.call.progress("Budowa wzorca Debiana 13 na tym hoście (pierwszy start formy lokalnej)");
   const container = templateName(settingsOf(local), "linux", local.stateDir);
-  const working = await claimBuild(local, linux, container);
+  const working = await claimBuild(local, linux);
   try {
     const image = await sourceImage(local, linux);
     copyFileSync(image, join(working, BASE_DISK));
@@ -169,8 +166,14 @@ async function ensureLinuxTemplate(local: LocalContext, linux: LinuxSettings): P
   await ensureImage(local, linux.IMAGE);
   const key = await ensureSshKey(local);
   const dir = templateDir(local);
-  if (existsSync(join(dir, linux.DISK_FILE)) && readTemplateMeta(dir)?.klucz === key) return dir;
-  await buildTemplate(local, linux, key);
+  const ready = (): boolean => existsSync(join(dir, linux.DISK_FILE)) && readTemplateMeta(dir)?.klucz === key;
+  if (ready()) return dir;
+  const release = lockTemplate(local);
+  try {
+    if (!ready()) await buildTemplate(local, linux, key);
+  } finally {
+    release();
+  }
   return dir;
 }
 

@@ -100,7 +100,7 @@ async function upload(run: AndroidRun, slot: Slot, operation: OperationOf<"uploa
 /** Ścieżka urządzenia do pobrania: względna liczy się od `/sdcard/`, dozwolone wyłącznie katalogi z ustawień. */
 function devicePath(run: AndroidRun, raw: string): string {
   const prefixes = argumentsOf(run.settings.DOWNLOAD_PREFIXES);
-  const path = raw.trim().startsWith("/") ? raw.trim() : "/sdcard/" + raw.trim();
+  const path = raw.trim().startsWith("/") ? raw.trim() : run.settings.DOWNLOAD_BASE + raw.trim();
   if (path.split("/").includes("..") || !prefixes.some((prefix) => path.startsWith(prefix)) || UNSAFE_PATH.test(path)) {
     throw new AndroidError("niedozwolona ścieżka: " + JSON.stringify(path) + " (dozwolone: " + prefixes.join(", ") + ")");
   }
