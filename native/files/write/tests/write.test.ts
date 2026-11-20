@@ -187,7 +187,7 @@ describe("Write: ochrona treści", () => {
     await bench.cleanup();
     bench = createBench({ permission: async () => ({ behavior: "ask" }) });
     const event = await bench.call("Write", { file_path: bench.path("a.txt"), content: "x\n" });
-    expect(event.text).toStartWith("ERR permission");
+    expect(event.text).toStartWith("ERR permission_denied: Brak zgody na zapis");
     expect(bench.exists("a.txt")).toBe(false);
   });
 });

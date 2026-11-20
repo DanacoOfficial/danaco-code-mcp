@@ -491,7 +491,7 @@ describe("Edit: świeżość odczytu i zgoda", () => {
     });
     const path = bench.file("a.ts", CODE);
     const event = await bench.call("Edit", { file_path: path, old_string: "return width;", new_string: "return 1;" });
-    expect(event.text).toStartWith("ERR permission");
+    expect(event.text).toStartWith("ERR permission_denied: Brak zgody na zapis");
     expect(event.text).toContain("poza korzeniami zapisu");
     expect(asked).toEqual([true]);
     expect(bench.read("a.ts")).toBe(CODE);

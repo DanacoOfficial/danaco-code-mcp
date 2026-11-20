@@ -205,7 +205,7 @@ describe("Edit plan i apply: zmiana wielu plików i usunięcia", () => {
     const plan = await bench.call("Edit", { action: "plan", glob: "src/*.ts", old_string: "user", new_string: "account" });
     expect(plan.isError).toBe(false);
     const done = await bench.call("Edit", { action: "apply", plan_id: planId(plan.text) });
-    expect(done.text).toStartWith("ERR permission");
+    expect(done.text).toStartWith("ERR permission_denied: Brak zgody na zapis");
     expect(bench.read("src/a.ts")).toBe(A);
   });
 

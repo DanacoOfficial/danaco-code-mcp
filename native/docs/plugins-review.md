@@ -129,9 +129,9 @@ Każda poprawka ma test; schematy zostały zregenerowane (`bun core/scripts/plug
 | `VmExec` z `output_filter` albo `output=errors` zapisuje do pliku pełnego wyniku wyjście przefiltrowane. | wymaga decyzji względem wymagania o pełnym wyniku w katalogu sesji |
 | Zrzut ekranu z własnym `path` nadpisuje istniejący plik bez alarmu. | wymaga decyzji względem wymagania o alarmie przed zapisem |
 | Ponowny `Start` działającej sesji bez `ttl_min` wyłącza samoczynne zatrzymanie; plan zatrzymania uznaje plik za pobrany po rozmiarze. | zachowanie opisane w skillach jako pułapka |
-| `NotebookEdit clear_outputs`: fałszywy alarm dla komórki zapisanej w jednym wierszu JSON. | usterka do naprawy w `native/files/write/notebook.ts` |
-| `Edit` z `target {symbol}` bez `old_string` nie zachowuje wcięcia pierwszego wiersza; alarm przy `insert_before` przed funkcją z komentarzem. | usterka i zachowanie do oceny |
-| Kody odmowy zgody: `permission` w narzędziach zapisu, `permission_denied` w `Delete` i `Undo`. | ujednolicenie zmienia kody widoczne dla Code CLI |
+| `NotebookEdit clear_outputs`: fałszywy alarm dla komórki zapisanej w jednym wierszu JSON. | zamknięta: zmieniana komórka zachowuje tekst pól nieobjętych zmianą (`native/files/write/notebook-model.ts`); test `files/write/tests/defects.test.ts` |
+| `Edit` z `target {symbol}` bez `old_string` nie zachowuje wcięcia pierwszego wiersza; alarm przy `insert_before` przed funkcją z komentarzem. | zamknięta: zamiennik dostaje wcięcie elementu i jednostkę wcięcia pliku, a wiersz wstawiony na początku elementu ma ten element za cel (`native/files/write/steps.ts`, `native/safety/match.ts`); test `files/write/tests/defects.test.ts` |
+| Kody odmowy zgody: `permission` w narzędziach zapisu, `permission_denied` w `Delete` i `Undo`. | zamknięta: `Edit`, `Write` i `NotebookEdit` zwracają `permission_denied`; wiersz wyniku nadal zaczyna się od `ERR permission` (`native/files/write/PROGRAM.md`); test `files/write/tests/defects.test.ts` |
 | `PowerShell`: reguły edycji w miejscu nie obejmują programów zewnętrznych, pętla z samym napisem jest odrzucana jako czekająca, treść błędu ujawnia nazwę zmiennej wewnętrznej. | usterki strażnicy do naprawy w `native/terminal` i `native/core/waitrules.ts` |
 | `TaskUpdate` podaje w wyniku pole `assignee`, a parametr nosi nazwę `owner`. | zmiana nazwy parametru wymaga decyzji |
 | `SessionPolicy` nie ocenia trybu korzeni przestrzeni roboczej; `SessionWorkspace checkpoint` zawodzi dla korzenia z `write_scope`. | usterki do naprawy w `native/session` i `native/services.ts` |
