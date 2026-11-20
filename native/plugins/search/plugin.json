@@ -225,6 +225,12 @@
       "source": "files/README.md"
     },
     {
+      "name": "DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS",
+      "default": "1500",
+      "description": "cisza serwera bez prac w toku (ms, co najmniej 50), po której obowiązuje ostatnia publikacja diagnostyki dokumentu; skraca czas kontroli po zapisie `Edit`, `Write` i `NotebookEdit` dla szybkich serwerów języka",
+      "source": "lsp/README.md"
+    },
+    {
       "name": "DANACO_TOOLS_LSP_FILE_BYTES_MAX",
       "default": "1048576",
       "description": "limit rozmiaru pliku",

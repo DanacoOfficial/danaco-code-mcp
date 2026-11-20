@@ -16,7 +16,7 @@
           "diff",
           "checkpoint"
         ],
-        "description": "Polecenie: add (dodaje repozytorium albo katalog pod aliasem); remove (odłącza korzeń; pliki pozostają bez zmian); list (korzenie z trybem, rodzajem i zakresem zapisu); status (stan git każdego repozytorium: gałąź, zmiany, rewizje przed i za); set (zmienia tryb, repozytorium główne albo zakres zapisu korzenia); resolve (zamienia adres alias:ścieżka na ścieżkę bezwzględną i podaje, czy zapis jest dozwolony); search (wyszukuje pliki i treść we wszystkich korzeniach, wynik pogrupowany według aliasu); diff (podsumowanie zmian we wszystkich repozytoriach); checkpoint (tworzy wspólny punkt rollback wszystkich korzeni). Domyślnie list."
+        "description": "Polecenie: add (dodaje repozytorium albo katalog pod aliasem); remove (odłącza korzeń; pliki pozostają bez zmian); list (korzenie z trybem, rodzajem i zakresem zapisu); status (stan git każdego repozytorium: gałąź, zmiany, rewizje przed i za); set (zmienia tryb, repozytorium główne albo zakres zapisu korzenia); resolve (zamienia adres alias:ścieżka na ścieżkę bezwzględną i podaje, czy zapis jest dozwolony); search (wyszukuje pliki i treść we wszystkich korzeniach, wynik pogrupowany według aliasu); diff (podsumowanie zmian we wszystkich repozytoriach); checkpoint (tworzy wspólny punkt kontrolny wszystkich korzeni). Domyślnie list."
       },
       "path": {
         "type": "string",
@@ -171,7 +171,7 @@
         ]
       },
       "checkpoint": {
-        "description": "tworzy wspólny punkt rollback wszystkich korzeni",
+        "description": "tworzy wspólny punkt kontrolny wszystkich korzeni",
         "required": [],
         "parameters": [
           "label",

@@ -52,7 +52,7 @@ async function fileDiagnostics(bench: Workbench, path: string, text?: string, ro
   const language = languageFor(path);
   const served = language === null ? null : await bench.withServer(language, root ?? projectRoot(path), async (client) => {
     bench.open(client, path, content);
-    const raw = await client.diagnostics(path, bench.remainingMs(), bench.context.signal);
+    const raw = await client.diagnostics(path, bench.remainingMs(), bench.context.signal, bench.settings.diagnosticsQuietMs);
     if (raw === null) throw new ToolError("lsp_timeout", "brak diagnostyki w limicie czasu");
     return { raw, server: client.name };
   });

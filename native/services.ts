@@ -12,6 +12,7 @@ import type { AgentRecord, PanelOutcome, PanelRequest } from "./agents/review/in
 import { ToolError, contextual, validateCall } from "./core/index.ts";
 import type { ContextualService, DeliveryChannel, DeliveryEvent, PermissionDecision, PermissionRequest, SideEffects, ToolContext, ToolRegistry } from "./core/index.ts";
 import { filesApi } from "./files/index.ts";
+import { readWriteSettings } from "./files/write/index.ts";
 import { service as gitService } from "./git/index.ts";
 import { api as lspApi } from "./lsp/index.ts";
 import type { LanguageProblem, LanguageRenameRequest, LanguageRenameResult } from "./lsp/code/index.ts";
@@ -28,8 +29,6 @@ import type { TaskCard, TaskChange, TaskPriority } from "./tasks/dispatch/index.
 import { reviewCommand, sessionsService } from "./terminal/index.ts";
 import { verifyService } from "./verify/index.ts";
 
-/** Ile sekund kontrola po zapisie pliku czeka na diagnostykę serwera języka. */
-const WRITE_DIAGNOSTICS_TIMEOUT_S = 5;
 /** Granice wyszukiwania SessionWorkspace: liczba plików korzenia, rozmiar pliku, długość wiersza i wzorca. */
 const SEARCH_FILES_MAX = 20_000;
 const SEARCH_FILE_BYTES = 1_048_576;
@@ -334,7 +333,7 @@ function costFacade() {
 
 async function writeDiagnostics(context: ToolContext, path: string): Promise<SyntaxProblem[]> {
   try {
-    const found = await lspApi.diagnostics({ file: path, timeout_s: WRITE_DIAGNOSTICS_TIMEOUT_S }, context);
+    const found = await lspApi.diagnostics({ file: path, timeout_s: readWriteSettings(context.env).diagnosticsTimeoutS }, context);
     if (found.analysis === "syntax") return [];
     return found.items.filter((item) => item.severity === "error").map((item) => ({ line: item.line, column: item.column, message: item.message, checker: found.analysis }));
   } catch {
@@ -479,7 +478,7 @@ function scopedWriteRoot(context: ToolContext, path: string): boolean {
   return root !== undefined && root.mode === "write" && root.scope.length > 0;
 }
 
-/** Interfejs `workspace_checkpoint`: punkt rollback korzenia; repozytorium przez punkt kontrolny git, katalog bez repozytorium przez punkt sesji. */
+/** Interfejs `workspace_checkpoint`: punkt kontrolny korzenia do przywrócenia (rollback); repozytorium przez punkt kontrolny git, katalog bez repozytorium przez punkt sesji. */
 function workspaceCheckpoints() {
   return contextual(
     (context): WorkspaceCheckpoints => ({

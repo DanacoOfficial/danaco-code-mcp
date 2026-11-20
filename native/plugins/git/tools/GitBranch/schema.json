@@ -13,10 +13,11 @@
           "rename",
           "worktree_add",
           "worktree_list",
+          "worktree_remove",
           "trash_list",
           "trash_purge"
         ],
-        "description": "Polecenie: list (wykaz gałęzi lokalnych); create (tworzy gałąź z rewizji start_point); switch (przełącza na istniejącą gałąź lokalną); delete (usuwa gałąź lokalną: z name podgląd, z plan_id wykonanie); rename (zmienia nazwę gałęzi lokalnej); worktree_add (dodaje drzewo robocze dla gałęzi (nowej albo istniejącej)); worktree_list (wykaz drzew roboczych); trash_list (wykaz kosza odwołań: kopie usuniętych gałęzi i wpisów schowka); trash_purge (usuwa pozycje kosza odwołań: bez plan_id podgląd, z plan_id wykonanie). Domyślnie list."
+        "description": "Polecenie: list (wykaz gałęzi lokalnych); create (tworzy gałąź z rewizji start_point); switch (przełącza na istniejącą gałąź lokalną); delete (usuwa gałąź lokalną: z name podgląd, z plan_id wykonanie); rename (zmienia nazwę gałęzi lokalnej); worktree_add (dodaje drzewo robocze dla gałęzi (nowej albo istniejącej)); worktree_list (wykaz drzew roboczych); worktree_remove (usuwa drzewo robocze (gałąź zostaje): z path podgląd, z plan_id wykonanie); trash_list (wykaz kosza odwołań: kopie usuniętych gałęzi i wpisów schowka); trash_purge (usuwa pozycje kosza odwołań: bez plan_id podgląd, z plan_id wykonanie). Domyślnie list."
       },
       "repo": {
         "type": "string",
@@ -89,7 +90,7 @@
       "path": {
         "type": "string",
         "minLength": 1,
-        "description": "Katalog nowego drzewa roboczego. Domyślnie brak (wymagany)."
+        "description": "Katalog drzewa roboczego: w worktree_add nowy, w worktree_remove istniejący. Domyślnie brak (wymagany w worktree_add i w podglądzie worktree_remove)."
       },
       "names": {
         "type": "array",
@@ -205,6 +206,19 @@
           "verbosity",
           "format",
           "fields"
+        ]
+      },
+      "worktree_remove": {
+        "description": "usuwa drzewo robocze (gałąź zostaje): z path podgląd, z plan_id wykonanie",
+        "required": [],
+        "parameters": [
+          "repo",
+          "verbosity",
+          "format",
+          "fields",
+          "path",
+          "plan_id",
+          "intended"
         ]
       },
       "trash_list": {

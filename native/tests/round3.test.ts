@@ -277,7 +277,7 @@ describe("ustalenie 13: nadpisanie istniejącego pliku programem spoza dawnej li
   }, 60000);
 });
 
-describe("ustalenie 14: polecenia git i łatki usuwające pracę albo punkty powrotu", () => {
+describe("ustalenie 14: polecenia git i łatki usuwające pracę albo punkty kontrolne", () => {
   test("worktree remove --force, update-ref -d, łatka ze strumienia, xargs git checkout i reset --merge wstrzymuje alarm", async () => {
     const bench = open();
     const original = repository(bench);

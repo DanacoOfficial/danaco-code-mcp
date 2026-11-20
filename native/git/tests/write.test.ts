@@ -5,6 +5,10 @@
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { SessionStore, systemClock } from "../../core/index.ts";
+import { createHarness } from "../../core/testing.ts";
+import { openSafety } from "../../safety/index.ts";
+import { tools } from "../index.ts";
 import { FOOTER } from "../policy.ts";
 import { FAKE_TOKEN, commitAll, dataOf, removeCreated, setup, sh, temporaryDirectory, write } from "./helpers.ts";
 import type { Fixture } from "./helpers.ts";
@@ -252,4 +256,163 @@ test("GitCommit: błąd haka przywraca indeks, konflikt blokuje rewizję", async
   const inProgress = await fixture.call("GitCommit", { message: "docs(readme): scal", files: ["README.md"] });
   expect(inProgress.text).toContain("Operacja cherry-pick jest w toku");
   sh(fixture.repo, "cherry-pick", "--abort");
+});
+
+const LONG = Array.from({ length: 30 }, (_, index) => "wiersz " + String(index + 1)).join("\n") + "\n";
+
+/** Scalenie bez konfliktów zatrzymane przed rewizją: `work` i `boczna` zmieniają różne pliki; zwraca rewizję gałęzi `boczna`. */
+function pendingMerge(repo: string): string {
+  sh(repo, "checkout", "-q", "-b", "boczna");
+  write(repo, "src/a.ts", "export const a = 5;\n");
+  const side = commitAll(repo, "feat(a): zmień stałą na pięć");
+  sh(repo, "checkout", "-q", "work");
+  write(repo, "README.md", "# Projekt główny\n");
+  commitAll(repo, "docs(readme): zmień tytuł");
+  sh(repo, "merge", "-q", "--no-commit", "--no-ff", "boczna");
+  return side;
+}
+
+test("GitCommit staged=true: rewizja dokładnie z indeksu przygotowanego fragmentami przez GitStage, z samokontrolą różnicy indeksu", async () => {
+  write(fixture.repo, "long.txt", LONG);
+  commitAll(fixture.repo, "docs(repo): dodaj długi plik");
+  write(fixture.repo, "long.txt", LONG.replace("wiersz 2\n", "wiersz dwa\n").replace("wiersz 29\n", "wiersz dwadzieścia dziewięć\n"));
+  write(fixture.repo, "nowy.txt", "nowy\n");
+  expect((await fixture.call("GitStage", { action: "add", hunks: ["long.txt#1"] })).isError).toBe(false);
+  const event = await fixture.call("GitCommit", { message: "docs(repo): popraw drugi wiersz", staged: true });
+  expect(event.text).toMatch(/^[0-9a-f]{7} docs\(repo\): popraw drugi wiersz \| pliki 1 \+1 -1 \| work/);
+  const committed = sh(fixture.repo, "show", "HEAD:long.txt");
+  expect(committed).toContain("wiersz dwa\n");
+  expect(committed).toContain("wiersz 29\n");
+  const status = sh(fixture.repo, "status", "--porcelain");
+  expect(status).toContain(" M long.txt");
+  expect(status).toContain("?? nowy.txt");
+  expect((await fixture.call("GitCommit", { message: "docs(repo): nic", staged: true })).text).toContain("ERR no_match: Indeks nie zawiera zmian do rewizji.");
+  expect((await fixture.call("GitCommit", { message: "docs(repo): x", staged: true, files: ["long.txt"] })).text).toContain("dokładnie jedno z pól");
+  write(fixture.repo, "src/a.ts", "export const a = 2;\n");
+  sh(fixture.repo, "add", "src/a.ts");
+  write(fixture.repo, "src/a.ts", "export const a = 2;\nconst token = \"" + FAKE_TOKEN + "\";\n");
+  const clean = await fixture.call("GitCommit", { message: "feat(a): zmień stałą", staged: true });
+  expect(clean.isError).toBe(false);
+  expect(sh(fixture.repo, "show", "HEAD:src/a.ts")).toBe("export const a = 2;\n");
+  sh(fixture.repo, "add", "src/a.ts");
+  const blocked = await fixture.call("GitCommit", { message: "feat(a): dodaj token", staged: true });
+  expect(blocked.text).toStartWith("!!! ALARM: SAMOKONTROLA BLOKUJE REWIZJĘ — NIC NIE ZAPISANO !!!");
+  expect(blocked.text).toContain("B src/a.ts:2 sekret: ");
+  expect(sh(fixture.repo, "log", "--oneline").trim().split("\n").length).toBe(4);
+});
+
+test("GitCommit staged=true dokańcza scalenie w toku w dwóch krokach: plan wiązany z HEAD, MERGE_HEAD i indeksem", async () => {
+  const side = pendingMerge(fixture.repo);
+  const head = sh(fixture.repo, "rev-parse", "HEAD").trim();
+  const refused = await fixture.call("GitCommit", { message: "chore(repo): scal", files: ["src/a.ts"] });
+  expect(refused.text).toContain("Operacja merge jest w toku");
+  expect(refused.text).toContain("GitCommit staged=true");
+  expect((await fixture.call("GitCommit", { message: "chore(repo): scal", staged: true, amend: true })).text).toContain("Pole amend jest niedostępne w trakcie scalenia");
+  const preview = await fixture.call("GitCommit", { message: "chore(repo): scal gałąź boczna", staged: true });
+  const lines = preview.text.split("\n");
+  expect(lines[0]).toStartWith(planId(preview.text) + " dokończenie scalenia " + side.slice(0, 7) + " do work: pliki 1");
+  expect(lines[1]).toBe("wykonanie: GitCommit plan_id=" + planId(preview.text));
+  expect(lines[2]).toBe("  src/a.ts");
+  expect(sh(fixture.repo, "rev-parse", "HEAD").trim()).toBe(head);
+  write(fixture.repo, "inne.txt", "x\n");
+  sh(fixture.repo, "add", "inne.txt");
+  expect((await fixture.call("GitCommit", { plan_id: planId(preview.text) })).text).toContain("ERR plan_stale");
+  sh(fixture.repo, "rm", "-q", "--cached", "inne.txt");
+  const again = await fixture.call("GitCommit", { message: "chore(repo): scal gałąź boczna", staged: true });
+  const done = await fixture.call("GitCommit", { plan_id: planId(again.text) });
+  expect(done.text).toMatch(new RegExp("^[0-9a-f]{7} chore\\(repo\\): scal gałąź boczna \\| pliki 1 \\+1 -1 \\| work \\| scalono " + side.slice(0, 7)));
+  expect(sh(fixture.repo, "rev-list", "--parents", "-n", "1", "HEAD").trim().split(" ").slice(1)).toEqual([head, side]);
+  expect(existsSync(join(fixture.repo, ".git", "MERGE_HEAD"))).toBe(false);
+  expect(sh(fixture.repo, "log", "-1", "--format=%B")).toContain(FOOTER);
+  sh(fixture.repo, "checkout", "-q", "-b", "sporna", "HEAD~1");
+  write(fixture.repo, "README.md", "# Wariant sporny\n");
+  commitAll(fixture.repo, "docs(readme): wariant sporny");
+  sh(fixture.repo, "checkout", "-q", "work");
+  write(fixture.repo, "README.md", "# Wariant roboczy\n");
+  commitAll(fixture.repo, "docs(readme): wariant roboczy");
+  expect(() => sh(fixture.repo, "merge", "-q", "sporna")).toThrow();
+  expect((await fixture.call("GitCommit", { message: "chore(repo): scal spór", staged: true })).text).toContain("Repozytorium zawiera niescalone konflikty");
+  sh(fixture.repo, "merge", "--abort");
+});
+
+test("GitBranch worktree_remove: dwa kroki, alarm przy niezatwierdzonych zmianach i punkt kontrolny zmian przed usunięciem", async () => {
+  const base = temporaryDirectory("danaco-git-wt-");
+  const clean = join(base, "czyste");
+  const dirty = join(base, "zmienione");
+  sh(fixture.repo, "worktree", "add", "-q", "-b", "czysta", clean);
+  sh(fixture.repo, "worktree", "add", "-q", "-b", "robocza", dirty);
+  write(dirty, "src/a.ts", "export const a = 9;\n");
+  write(dirty, "notatka.txt", "praca\n");
+  const preview = await fixture.call("GitBranch", { action: "worktree_remove", path: clean });
+  expect(preview.text).toStartWith(planId(preview.text) + " usunięcie drzewa roboczego " + clean + " (gałąź czysta): bez niezatwierdzonych zmian\n");
+  expect(existsSync(clean)).toBe(true);
+  const removed = await fixture.call("GitBranch", { action: "worktree_remove", plan_id: planId(preview.text) });
+  expect(removed.text).toBe("usunięto drzewo robocze " + clean + " | gałąź czysta zostaje");
+  expect(existsSync(clean)).toBe(false);
+  expect(sh(fixture.repo, "branch", "--list", "czysta")).toContain("czysta");
+  const risky = await fixture.call("GitBranch", { action: "worktree_remove", path: dirty });
+  expect(risky.text).toContain("NIEZATWIERDZONE ZMIANY: pliki 2; wykonanie wymaga intended=" + JSON.stringify([dirty]));
+  const blocked = await fixture.call("GitBranch", { action: "worktree_remove", plan_id: planId(risky.text) });
+  expect(blocked.isError).toBe(true);
+  expect(blocked.text).toStartWith("!!! ALARM: USUNIĘCIE DRZEWA ROBOCZEGO Z NIEZATWIERDZONYMI ZMIANAMI — NIC NIE USUNIĘTO !!!");
+  expect(existsSync(join(dirty, "notatka.txt"))).toBe(true);
+  write(dirty, "drugi.txt", "x\n");
+  const stale = await fixture.call("GitBranch", { action: "worktree_remove", plan_id: planId(risky.text), intended: [dirty] });
+  expect(stale.text).toContain("ERR plan_stale");
+  expect(existsSync(join(dirty, "drugi.txt"))).toBe(true);
+  const again = await fixture.call("GitBranch", { action: "worktree_remove", path: dirty });
+  const done = await fixture.call("GitBranch", { action: "worktree_remove", plan_id: planId(again.text), intended: [dirty] });
+  expect(done.text).toStartWith("usunięto drzewo robocze " + dirty + " | gałąź robocza zostaje\npunkt kontrolny cp-1 (pliki 3)");
+  expect(existsSync(dirty)).toBe(false);
+  expect(sh(fixture.repo, "show", "refs/danaco/checkpoints/cp-1:notatka.txt")).toBe("praca\n");
+  expect(sh(fixture.repo, "show", "refs/danaco/checkpoints/cp-1:src/a.ts")).toBe("export const a = 9;\n");
+  expect((await fixture.call("GitBranch", { action: "worktree_remove", path: fixture.repo })).text).toContain("Główne drzewo robocze");
+  expect((await fixture.call("GitBranch", { action: "worktree_remove", path: join(base, "brak") })).text).toContain("ERR not_found");
+  expect((await fixture.call("GitBranch", { action: "worktree_remove" })).text).toContain("wymaga pola path");
+});
+
+test("GitBranch worktree_remove: pliki ignorowane i z poświadczeniami trafiają do kosza sesji, a Undo je przywraca", async () => {
+  const tree = join(temporaryDirectory("danaco-git-wt-"), "drzewo");
+  write(fixture.repo, ".gitignore", "build/\n.env\n");
+  commitAll(fixture.repo, "chore(repo): dodaj .gitignore");
+  sh(fixture.repo, "worktree", "add", "-q", "-b", "lokalna", tree);
+  write(tree, ".env", "KLUCZ=lokalny\n");
+  write(tree, "build/out.js", "wynik\n");
+  write(tree, "credentials.json", "{}\n");
+  write(tree, "notatka.txt", "praca\n");
+  const preview = await fixture.call("GitBranch", { action: "worktree_remove", path: tree });
+  expect(preview.text).toContain("NIEZATWIERDZONE ZMIANY: pliki 2; BEZ KOPII W PUNKCIE KONTROLNYM (ignorowane i z poświadczeniami): pliki 3; wykonanie wymaga intended=" + JSON.stringify([tree]));
+  expect(preview.text).toContain("  - notatka.txt\n  - .env (kosz sesji)\n  - build (kosz sesji)\n  - credentials.json (kosz sesji)");
+  const blocked = await fixture.call("GitBranch", { action: "worktree_remove", plan_id: planId(preview.text) });
+  expect(blocked.text).toStartWith("!!! ALARM: USUNIĘCIE DRZEWA ROBOCZEGO Z NIEZATWIERDZONYMI ZMIANAMI — NIC NIE USUNIĘTO !!!");
+  expect(blocked.text).toContain("Pliki bez kopii w punkcie kontrolnym (ignorowane i z poświadczeniami, do kosza sesji): 3");
+  expect(existsSync(join(tree, ".env"))).toBe(true);
+  const done = await fixture.call("GitBranch", { action: "worktree_remove", plan_id: planId(preview.text), intended: [tree] });
+  expect(done.text).toBe(["usunięto drzewo robocze " + tree + " | gałąź lokalna zostaje", "punkt kontrolny cp-1 (pliki 1)", "kosz sesji: pliki 3 bez kopii w punkcie kontrolnym (op-1)",
+    "przywrócenie: GitBranch action=worktree_add, potem GitCheckpoint action=restore checkpoint_id=cp-1 w nowym drzewie, potem Undo action=operation operation_id=op-1"].join("\n"));
+  expect(existsSync(tree)).toBe(false);
+  expect(sh(fixture.repo, "show", "refs/danaco/checkpoints/cp-1:notatka.txt")).toBe("praca\n");
+  const safety = openSafety({ session: new SessionStore({ DANACO_SESSION: fixture.harness.sessionDir }), clock: systemClock });
+  sh(fixture.repo, "worktree", "add", "-q", tree, "lokalna");
+  safety.changes.undo({ kind: "operation", id: "op-1" });
+  expect(readFileSync(join(tree, ".env"), "utf8")).toBe("KLUCZ=lokalny\n");
+  expect(readFileSync(join(tree, "build/out.js"), "utf8")).toBe("wynik\n");
+  expect(readFileSync(join(tree, "credentials.json"), "utf8")).toBe("{}\n");
+});
+
+test("GitBranch worktree_remove: katalog o nazwie od „..” w drzewie nadal chroni katalog roboczy narzędzi", async () => {
+  const tree = join(temporaryDirectory("danaco-git-wt-"), "drzewo");
+  sh(fixture.repo, "worktree", "add", "-q", "-b", "kropki", tree);
+  const cwd = join(tree, "..cache", "x");
+  mkdirSync(cwd, { recursive: true });
+  const harness = createHarness(tools, { program: "git", overrides: { cwd } });
+  try {
+    const receipt = harness.executor.submit("GitBranch", { repo: fixture.repo, action: "worktree_remove", path: tree });
+    const event = await harness.channel.result(receipt.id);
+    expect(event.text).toContain("Katalog roboczy narzędzi leży w drzewie " + tree);
+    expect(existsSync(tree)).toBe(true);
+  } finally {
+    await harness.executor.shutdown();
+    harness.cleanup();
+  }
 });

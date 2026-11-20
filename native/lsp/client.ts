@@ -6,6 +6,7 @@ import { ToolError } from "../core/index.ts";
 import type { Clock } from "../core/index.ts";
 import { MessageDecoder, encodeMessage } from "./protocol.ts";
 import type { RpcMessage, Transport } from "./protocol.ts";
+import { DIAGNOSTICS_QUIET_MS } from "./settings.ts";
 
 interface PendingRequest {
   resolve(value: unknown): void;
@@ -51,8 +52,6 @@ const CLIENT_CAPABILITIES = {
   window: { workDoneProgress: true },
   experimental: { serverStatusNotification: true },
 };
-
-const DIAGNOSTICS_QUIET_MS = 1500;
 
 function fileUri(path: string): string {
   return pathToFileURL(path).href;
@@ -272,10 +271,10 @@ class LspClient {
 
   /**
    * Diagnostyka dokumentu zsynchronizowanego wcześniej; `null`, gdy serwer nie przysłał jej w limicie czasu.
-   * Serwer, który nie publikuje diagnostyki niezmienionej, milczy po zmianie treści bez nowych problemów: po `DIAGNOSTICS_QUIET_MS`
-   * ciszy serwera bez prac w toku obowiązuje ostatnia publikacja dokumentu.
+   * Serwer, który nie publikuje diagnostyki niezmienionej, milczy po zmianie treści bez nowych problemów: po `quietMs`
+   * ciszy serwera bez prac w toku (zmienna `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS`) obowiązuje ostatnia publikacja dokumentu.
    */
-  async diagnostics(path: string, timeoutMs: number, signal?: AbortSignal): Promise<unknown[] | null> {
+  async diagnostics(path: string, timeoutMs: number, signal?: AbortSignal, quietMs = DIAGNOSTICS_QUIET_MS): Promise<unknown[] | null> {
     const uri = fileUri(path);
     if (this.supports("diagnosticProvider")) {
       const report = (await this.request("textDocument/diagnostic", { textDocument: { uri } }, timeoutMs, signal)) as { items?: unknown[] } | null;
@@ -295,11 +294,11 @@ class LspClient {
       };
       const onAbort = (): void => settle(null);
       const onQuiet = (): void => {
-        if (this.busy()) cancelQuiet = this.#clock.setTimeout(onQuiet, DIAGNOSTICS_QUIET_MS);
+        if (this.busy()) cancelQuiet = this.#clock.setTimeout(onQuiet, quietMs);
         else settle(published?.items ?? null);
       };
       const cancel = this.#clock.setTimeout(() => settle(null), timeoutMs);
-      if (published !== undefined) cancelQuiet = this.#clock.setTimeout(onQuiet, DIAGNOSTICS_QUIET_MS);
+      if (published !== undefined) cancelQuiet = this.#clock.setTimeout(onQuiet, quietMs);
       signal?.addEventListener("abort", onAbort, { once: true });
       const waiters = this.#waiters.get(uri) ?? [];
       waiters.push(settle);
