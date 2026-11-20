@@ -31,9 +31,9 @@ Harmonogram sesji: polecenia bash i przypomnienia wykonywane według wyrażenia 
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `CronCreate` | `cron` | `create`, `run`, `tick` | Tworzy zadanie terminowe sesji: polecenie bash albo przypomnienie wykonywane według wyrażenia cron, co stały interwał albo jednorazowo o wskazanej porze, z wynikiem każdego uruchomienia doręczanym zdarzeniem; potrafi też uruchomić istniejące zadanie od razu. Użyj zamiast czekania i pętli odpytującej, gdy coś ma się stać później albo cyklicznie. Zadanie nie uruchamia agentów, a polecenie wykonywane teraz zleca Bash. |
+| `CronCreate` | `cron` | `create`, `run`, `tick` | Tworzy zadanie terminowe sesji: polecenie bash albo przypomnienie według wyrażenia cron, interwału albo jednorazowo o wskazanej porze, z wynikiem uruchomień w zdarzeniach; uruchamia też zadanie od razu. Użyj zamiast czekania i pętli odpytującej, gdy coś ma się stać później albo cyklicznie. Nie uruchamia agentów, a polecenie na teraz wykonuje Bash. |
 | `CronDelete` | `cron` | `delete`, `pause`, `resume` | Usuwa zadania terminowe sesji do kosza sesji z możliwością cofnięcia, przy wielu zadaniach po podglądzie z planem, oraz wstrzymuje je bez usuwania i wznawia. Użyj, gdy zadanie cykliczne albo przypomnienie nie jest już potrzebne lub ma zostać czasowo zawieszone. Identyfikatory zadań podaje CronList, a usunięte zadanie przywraca Undo. |
-| `CronList` | `cron` | — | Zwraca wykaz zadań terminowych sesji ze stanem, harmonogramem, następnym terminem i wynikiem ostatniego uruchomienia, a dla wskazanego zadania jego akcję, limity i historię uruchomień z plikami wyjścia. Użyj, aby sprawdzić, co jest zaplanowane, i poznać identyfikator zadania przed jego wstrzymaniem albo usunięciem. Zadania tworzy CronCreate, a zmienia i usuwa CronDelete. |
+| `CronList` | `cron` | — | Zwraca wykaz zadań terminowych sesji ze stanem, harmonogramem, następnym terminem i wynikiem ostatniego uruchomienia, a dla wskazanego zadania akcję, limity i historię uruchomień z plikami wyjścia. Użyj, aby sprawdzić plan i poznać identyfikator przed wstrzymaniem albo usunięciem zadania; tworzy je CronCreate, a zmienia i usuwa CronDelete. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 

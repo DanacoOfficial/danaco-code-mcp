@@ -39,13 +39,13 @@ function parseArguments(argv: string[]): Arguments | null {
 }
 
 /**
- * Kontrola pluginów działa zawsze w trybie ścisłym: naruszeniem jest rozjazd z kodem oraz każdy brak treści
- * (opis krótki, skill, pola opisowe pluginu). Flaga `--strict` jest przyjmowana dla zgodności i niczego nie zmienia.
+ * Kontrola pluginów działa zawsze w trybie ścisłym: naruszeniem jest rozjazd z kodem, opis krótki ponad cel długości
+ * oraz każdy brak treści (opis krótki, skill, pola opisowe pluginu). Flaga `--strict` jest przyjmowana dla zgodności i niczego nie zmienia.
  */
 function pluginLines(options: Arguments, located: readonly LocatedTool[]): { structure: string[]; failing: string[] } {
   if (!options.kinds.includes("plugins")) return { structure: [], failing: [] };
   const report = checkPlugins(options.root, located);
-  return { structure: report.structure, failing: report.content.map((problem) => "plugins (treść): " + problem) };
+  return { structure: report.structure, failing: [...report.limits.map((problem) => "plugins (długość): " + problem), ...report.content.map((problem) => "plugins (treść): " + problem)] };
 }
 
 /** Kod wyjścia 0 oznacza brak naruszeń, 1 naruszenia (wypisane na stderr), 2 błędne użycie. */

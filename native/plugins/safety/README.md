@@ -14,7 +14,7 @@ Cofanie operacji zmieniających pliki wykonanych w sesji narzędziami zapisu, ed
 
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
-| `Undo` | `safety` | `last`, `operation`, `file`, `list`, `show` | Cofa operacje zmieniające pliki wykonane w sesji: ostatnią, wskazaną albo wszystkie zmiany jednego pliku od podanego momentu; podaje też wykaz operacji i różnicę treści każdej z nich. Użyj po błędnym zapisie, edycji albo usunięciu wykonanym narzędziami sesji; pozycje kosza przywraca także Delete, a stan całej tury albo rewizji repozytorium przywracają SessionRewind i GitCheckpoint. |
+| `Undo` | `safety` | `last`, `operation`, `file`, `list`, `show` | Cofa operacje zmieniające pliki wykonane w sesji: ostatnią, wskazaną albo wszystkie zmiany jednego pliku od podanego momentu; podaje też wykaz operacji i różnicę treści każdej. Użyj po błędnym zapisie, edycji albo usunięciu narzędziami sesji; kosz przywraca też Delete, a stan tury albo repozytorium SessionRewind i GitCheckpoint. |
 
 Każde narzędzie ma katalog `tools/<Narzędzie>/` z plikami `tool.json`, `schema.json` i `SKILL.md`.
 
