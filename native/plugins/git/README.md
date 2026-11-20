@@ -22,7 +22,7 @@ Odczyt stanu, różnic i historii repozytorium git oraz zapis pod polityką: ga�
 | indeks, fragmenty zmian, schowek i odrzucenie zmian roboczych | GitStage |
 | samokontrola zmian przed rewizją: sekrety, zakres zapisu, znaczniki konfliktu | GitReview |
 | utworzenie rewizji z komunikatem Conventional Commits | GitCommit |
-| punkt powrotu stanu plików bez tworzenia rewizji | GitCheckpoint |
+| zapis stanu plików do przywrócenia (rollback) bez tworzenia rewizji | GitCheckpoint |
 
 ## Zasady wspólne
 
@@ -37,7 +37,7 @@ Odczyt stanu, różnic i historii repozytorium git oraz zapis pod polityką: ga�
 | Narzędzie | Program | Polecenia | Opis krótki |
 |---|---|---|---|
 | `GitBranch` | `git` | `list`, `create`, `switch`, `delete`, `rename`, `worktree_add`, `worktree_list`, `trash_list`, `trash_purge` | Zarządza gałęziami lokalnymi i drzewami roboczymi: wykaz, tworzenie, przełączanie, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań oraz dodawanie drzewa roboczego. Użyj, aby rozpocząć pracę na gałęzi roboczej, gdy bieżąca jest chroniona, albo uporządkować gałęzie. Nie scala gałęzi i niczego nie wysyła do repozytorium zdalnego. |
-| `GitCheckpoint` | `git` | `create`, `list`, `compare`, `restore`, `delete` | Zapisuje stan plików roboczych i indeksu jako punkt kontrolny poza gałęziami i historią, a potem pozwala go wypisać, porównać z bieżącym stanem, przywrócić w dwóch krokach albo usunąć. Użyj przed ryzykowną zmianą wielu plików, aby mieć punkt powrotu bez tworzenia rewizji; pojedynczą operację cofa Undo, a trwały zapis pracy daje GitCommit. |
+| `GitCheckpoint` | `git` | `create`, `list`, `compare`, `restore`, `delete` | Zapisuje stan plików roboczych i indeksu jako punkt kontrolny poza gałęziami i historią, a potem pozwala go wypisać, porównać z bieżącym stanem, przywrócić w dwóch krokach albo usunąć. Użyj przed ryzykowną zmianą wielu plików, aby móc przywrócić ten stan (rollback) bez tworzenia rewizji; pojedynczą operację cofa Undo, a trwały zapis pracy daje GitCommit. |
 | `GitCommit` | `git` | — | Tworzy rewizję z jawnie wskazanych plików albo, w dwóch krokach, ze wszystkich zmian, z komunikatem Conventional Commits, podpisem i stopką autorstwa; przed zapisem sam sprawdza zmiany i wstrzymuje rewizję alarmem przy sekrecie, pliku poza zakresem zapisu albo znaczniku konfliktu. Użyj po zakończeniu spójnej zmiany na gałęzi roboczej; niczego nie wysyła do repozytorium zdalnego, a poprawić pozwala wyłącznie ostatnią rewizję utworzoną w tej sesji. |
 | `GitDiff` | `git` | — | Pokazuje treść zmian roboczych, zaindeksowanych albo różnicę między rewizjami w zwięzłej postaci: wiersz sumy, zestawienie plików i fragmenty; potrafi zawęzić wynik do jednej funkcji, porównać słowa i zwinąć bloki przeniesione. Użyj, aby przeczytać własne zmiany przed rewizją albo porównać gałęzie; zmiany jednej rewizji pokazuje GitShow, a ich ocenę daje GitReview. |
 | `GitLog` | `git` | — | Zwraca historię rewizji po jednym wierszu na rewizję, z filtrami zakresu, ścieżek, autora, dat, komunikatu i treści zmian, ze śledzeniem zmian nazwy pliku, historią jednej funkcji oraz licznikami według typu, autora albo dnia. Użyj, aby znaleźć rewizję, która coś wprowadziła, albo poznać konwencję komunikatów; treść znalezionej rewizji pokazuje GitShow. |
