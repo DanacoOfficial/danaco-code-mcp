@@ -29,7 +29,7 @@ Parametr wyboru polecenia: `action` (domyślnie `list`). Parametr wspólny `max_
 | `resolve` | każdy | adres `alias:ścieżka` na ścieżkę bezwzględną z rozstrzygnięciem zapisu | `address` (wymagany) |
 | `search` | każdy | pliki i treść we wszystkich korzeniach, grupy według aliasu | `pattern`, `name`, `limit`, `aliases` |
 | `diff` | każdy | podsumowanie zmian we wszystkich repozytoriach | `aliases` |
-| `checkpoint` | każdy | wspólny punkt rollback wszystkich korzeni | `label`, `aliases` |
+| `checkpoint` | każdy | wspólny punkt kontrolny wszystkich korzeni | `label`, `aliases` |
 
 ## Ulepszenia względem MCP
 

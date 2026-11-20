@@ -33,6 +33,12 @@ interface PlanPayload {
   sources: Record<string, string>;
 }
 
+/** Plik z treścią po zmianie wyliczoną przed zapisem: wspólna postać zmian planu Edit i wsadu Write. */
+interface PlannedFile {
+  file: LoadedFile;
+  after: string;
+}
+
 interface Computed {
   changes: FileComputation[];
   replaced: number;
@@ -149,17 +155,18 @@ function beforeMap(changes: readonly FileComputation[]): Map<string, string | nu
   return new Map(changes.map((change) => [change.file.path, change.file.text]));
 }
 
-async function plannedProblems(context: ToolContext, changes: readonly FileComputation[]): Promise<string[]> {
+/** Nowe błędy składni zmian w postaci `plik:wiersz:kolumna komunikat`; plik nowy nie ma błędów wcześniejszych. */
+async function plannedProblems(context: ToolContext, changes: readonly PlannedFile[]): Promise<string[]> {
   const runner = syntaxRunner(context);
   const rows: string[] = [];
   for (const change of changes) {
-    const fresh = newProblems(await checkSyntax(change.file.path, change.file.text, runner), await checkSyntax(change.file.path, change.after, runner));
+    const fresh = newProblems(change.file.exists ? await checkSyntax(change.file.path, change.file.text, runner) : [], await checkSyntax(change.file.path, change.after, runner));
     for (const problem of fresh) rows.push(describeProblem(change.file.path, problem));
   }
   return rows;
 }
 
-function totals(changes: readonly FileComputation[]): { added: number; removed: number } {
+function totals(changes: readonly PlannedFile[]): { added: number; removed: number } {
   let added = 0;
   let removed = 0;
   for (const change of changes) {
@@ -178,7 +185,7 @@ function fileRows(changes: readonly FileComputation[], limit: number): string[] 
   return [root, ...rows];
 }
 
-function sampleRows(changes: readonly FileComputation[], max: number): string[] {
+function sampleRows(changes: readonly PlannedFile[], max: number): string[] {
   const root = commonRoot(changes.map((change) => change.file.path));
   const rows: string[] = [];
   let left = max;
@@ -299,5 +306,5 @@ async function applyEdit(input: Record<string, unknown>, context: ToolContext): 
   return { text: lines.join("\n"), data: { status: "applied", operation: operation.id, files: paths, replaced: computed.replaced, added, removed, diffPath: operation.diffPath } };
 }
 
-export { applyEdit, planEdit };
-export type { PlanPayload };
+export { FILES_SHOWN, applyEdit, planEdit, plannedProblems, sampleRows, totals };
+export type { PlanPayload, PlannedFile };

@@ -3,6 +3,24 @@
   "input_schema": {
     "type": "object",
     "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "write",
+          "plan",
+          "apply"
+        ],
+        "description": "Polecenie: write (zapis pliku albo wsadu files; wsad zmieniający istniejące pliki daje podgląd z planem); plan (podgląd wsadu files z planem, także samych nowych plików; nic nie zapisuje); apply (wykonanie planu wsadu jedną transakcją). Domyślnie write."
+      },
+      "verbosity": {
+        "type": "string",
+        "enum": [
+          "quiet",
+          "normal",
+          "verbose"
+        ],
+        "description": "Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal."
+      },
       "file_path": {
         "type": "string",
         "minLength": 1,
@@ -159,7 +177,7 @@
           ],
           "additionalProperties": false
         },
-        "description": "Wsad plików zapisywanych jedną transakcją (wszystkie albo żaden); pozycja ma pola jak pojedynczy zapis. Domyślnie brak. Pola pozycji o nazwach parametrów narzędzia mają to samo znaczenie."
+        "description": "Wsad plików zapisywanych jedną transakcją (wszystkie albo żaden); pozycja ma pola jak pojedynczy zapis. Same nowe pliki są zapisywane od razu, a wsad zmieniający istniejący plik zwraca podgląd z planem. Domyślnie brak. Pola pozycji o nazwach parametrów narzędzia mają to samo znaczenie."
       },
       "skip_if_identical": {
         "type": "boolean",
@@ -196,14 +214,10 @@
         "maxItems": 200,
         "description": "Elementy spoza celu wymienione w alarmie, potwierdzone jako zamierzone (ścieżka elementu albo plik::ścieżka). Domyślnie brak."
       },
-      "verbosity": {
+      "plan_id": {
         "type": "string",
-        "enum": [
-          "quiet",
-          "normal",
-          "verbose"
-        ],
-        "description": "Szczegółowość wyniku: quiet, normal albo verbose. Domyślnie normal."
+        "pattern": "^plan-[0-9]+$",
+        "description": "Identyfikator planu z podglądu (plan-N). Domyślnie brak (wymagany)."
       },
       "max_chars": {
         "type": "integer",
@@ -211,7 +225,57 @@
         "description": "Limit znaków wyniku w kontekście; pełny wynik zawsze w pliku sesji. Domyślnie 1000."
       }
     },
+    "required": [],
     "additionalProperties": false
   },
-  "commands": null
+  "commands": {
+    "parameter": "action",
+    "default": "write",
+    "entries": {
+      "write": {
+        "description": "zapis pliku albo wsadu files; wsad zmieniający istniejące pliki daje podgląd z planem",
+        "required": [],
+        "parameters": [
+          "verbosity",
+          "file_path",
+          "content",
+          "content_from",
+          "mode",
+          "expect_sha256",
+          "mkdir_parents",
+          "mode_octal",
+          "eol",
+          "target",
+          "files",
+          "skip_if_identical",
+          "diff",
+          "validate",
+          "dry_run",
+          "intended"
+        ]
+      },
+      "plan": {
+        "description": "podgląd wsadu files z planem, także samych nowych plików; nic nie zapisuje",
+        "required": [
+          "files"
+        ],
+        "parameters": [
+          "verbosity",
+          "files",
+          "validate",
+          "intended"
+        ]
+      },
+      "apply": {
+        "description": "wykonanie planu wsadu jedną transakcją",
+        "required": [
+          "plan_id"
+        ],
+        "parameters": [
+          "verbosity",
+          "plan_id"
+        ]
+      }
+    }
+  }
 }

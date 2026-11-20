@@ -25,7 +25,7 @@ metadata:
 | oznaczenie konfliktu jako rozwiązanego | `GitStage` (`add` z `paths`) |
 | sam wykaz zmienionych plików | `GitStatus` |
 | treść zmian bez identyfikatorów | `GitDiff` |
-| zapis rewizji | `GitCommit` |
+| zapis rewizji z indeksu ułożonego przez `add` | `GitCommit` ze `staged: true` |
 | zapis stanu do przywrócenia (rollback) bez zmiany plików roboczych | `GitCheckpoint` (`create`) |
 | cofnięcie pojedynczej operacji zapisu | `Undo` |
 | ocena zawartości indeksu przed rewizją | `GitReview` ze `scope: "staged"` |
@@ -161,7 +161,7 @@ usunięto wpis schowka: On work: eksperyment z wersją | kopia: refs/danaco/tras
 
 ## Pułapki i typowe błędy
 
-- `GitCommit` z `files` zapisuje pełną treść roboczą pliku: fragmenty wybrane w indeksie nie zawężają rewizji. Indeks selektywny służy przeglądowi (`GitDiff` ze `staged`, `GitReview`) i rozwiązywaniu konfliktów.
+- `GitCommit` z `files` zapisuje pełną treść roboczą pliku: fragmenty wybrane w indeksie nie zawężają rewizji. Rewizję dokładnie z indeksu tworzy `GitCommit` ze `staged: true`; ten sam tryb dokańcza scalenie po rozwiązaniu konfliktów.
 - `ERR invalid_argument: Wymagane jest pole paths albo hunks.` — `add`, `unstage` i `restore` nie działają na całym repozytorium bez wskazania.
 - `ERR not_found: Nie ma fragmentu src/calc.ts#9.` oraz `ERR stale_hunk: Fragment … zmienił się od wykazu.` — odśwież wykaz poleceniem `list`; numery zmieniają się po każdej zmianie pliku albo indeksu.
 - `ERR permission: Gałąź main jest chroniona polityką repozytorium.` — utwórz gałąź roboczą przez `GitBranch`.
@@ -183,7 +183,7 @@ Komunikaty rzadziej spotykane; każdy kończy wywołanie bez zmian w repozytoriu
 
 - `GitStatus` — wykaz plików w indeksie i zmienionych; `GitStage` schodzi do fragmentów i wierszy.
 - `GitDiff` — treść zmian; z `staged: true` pokazuje zawartość indeksu ułożoną przez `add`.
-- `GitCommit` — zapis rewizji z listy plików; nie korzysta z wyboru fragmentów w indeksie.
+- `GitCommit` — zapis rewizji: ze `staged: true` dokładnie z indeksu ułożonego przez `add`, z `files` z pełnej treści roboczej plików.
 - `GitCheckpoint` — punkt kontrolny tworzony przez `restore`; pozwala wrócić do odrzuconych zmian.
 - `GitBranch` — kosz odwołań (`trash_list`, `trash_purge`) z kopiami usuniętych wpisów schowka.
 - `GitReview` — samokontrola zawartości indeksu (`scope: "staged"`).

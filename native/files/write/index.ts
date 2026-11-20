@@ -11,4 +11,5 @@ import { write } from "./write.ts";
 const tools: readonly ToolDefinition[] = [write, edit, notebookEdit];
 
 export { tools, write, edit, notebookEdit };
+export { readWriteSettings } from "./common.ts";
 export type { DiagnosticsProvider, ReadLedger } from "./common.ts";

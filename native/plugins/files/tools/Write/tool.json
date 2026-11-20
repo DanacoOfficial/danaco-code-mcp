@@ -1,14 +1,33 @@
 {
   "name": "Write",
   "plugin": "files",
-  "short": "Zapisuje całą treść pliku: tworzy nowy, nadpisuje istniejący, dopisuje na początku albo końcu, zastępuje wartość klucza, sekcję albo symbol, a kilka plików zapisuje jedną transakcją. Użyj do nowych plików i wymiany całej treści; fragment zmienia Edit, a notatnik NotebookEdit. Zapis usuwający elementy pliku wstrzymuje alarm, a operacje cofa Undo.",
+  "short": "Zapisuje całą treść pliku: tworzy nowy, nadpisuje istniejący, dopisuje na początku albo końcu, zastępuje wartość klucza, sekcję albo symbol, a wsad plików jedną transakcją, zmianę istniejących po podglądzie z planem. Użyj do nowych plików i wymiany całej treści; fragment zmienia Edit. Usunięcie elementów pliku wstrzymuje alarm; operacje cofa Undo.",
   "program": {
     "key": "files",
     "directory": "files/write"
   },
   "side_effects": "write",
   "operator": false,
-  "commands": [],
+  "commands": [
+    {
+      "name": "write",
+      "description": "zapis pliku albo wsadu files; wsad zmieniający istniejące pliki daje podgląd z planem",
+      "side_effects": "write",
+      "operator": false
+    },
+    {
+      "name": "plan",
+      "description": "podgląd wsadu files z planem, także samych nowych plików; nic nie zapisuje",
+      "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "apply",
+      "description": "wykonanie planu wsadu jedną transakcją",
+      "side_effects": "write",
+      "operator": false
+    }
+  ],
   "related": [
     "Edit",
     "Read",

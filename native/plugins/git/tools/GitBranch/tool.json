@@ -1,7 +1,7 @@
 {
   "name": "GitBranch",
   "plugin": "git",
-  "short": "Zarządza gałęziami lokalnymi i drzewami roboczymi: wykaz, tworzenie, przełączanie, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań oraz dodawanie drzewa roboczego. Użyj, aby rozpocząć pracę na gałęzi roboczej, gdy bieżąca jest chroniona, albo uporządkować gałęzie. Nie scala gałęzi i niczego nie wysyła do repozytorium zdalnego.",
+  "short": "Zarządza gałęziami lokalnymi i drzewami roboczymi: wykaz, tworzenie, przełączanie, zmiana nazwy, usuwanie w dwóch krokach z kopią w koszu odwołań oraz dodawanie i usuwanie drzew roboczych. Użyj, aby zacząć pracę na gałęzi roboczej, gdy bieżąca jest chroniona, albo uporządkować gałęzie. Nie scala gałęzi i niczego nie wysyła do repozytorium zdalnego.",
   "program": {
     "key": "git",
     "directory": "git"
@@ -49,6 +49,12 @@
       "name": "worktree_list",
       "description": "wykaz drzew roboczych",
       "side_effects": "read",
+      "operator": false
+    },
+    {
+      "name": "worktree_remove",
+      "description": "usuwa drzewo robocze (gałąź zostaje): z path podgląd, z plan_id wykonanie",
+      "side_effects": "write",
       "operator": false
     },
     {

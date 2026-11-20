@@ -242,6 +242,30 @@ test("klient ignoruje błędne ramki, zgłasza postęp i odrzuca żądania po za
   client.notify("x/ignored", {});
 });
 
+test("cisza serwera przed ostatnią publikacją diagnostyki pochodzi z DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS", async () => {
+  expect(readLspSettings({}).diagnosticsQuietMs).toBe(1500);
+  expect(readLspSettings({ DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS: "200" }).diagnosticsQuietMs).toBe(200);
+  expect(readLspSettings({ DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS: "10" }).diagnosticsQuietMs).toBe(1500);
+  const server = new MockServer();
+  const clock = new ManualClock();
+  const client = new LspClient(server.launcher([], "/", {}, HOST), clock, "mock");
+  await client.initialize("/projekt", 1000);
+  client.sync("/projekt/a.py", "python", "x = 1\n");
+  expect(await client.diagnostics("/projekt/a.py", 10_000)).toEqual([]);
+  server.published = null;
+  const settled: string[] = [];
+  client.sync("/projekt/a.py", "python", "x = 2\n");
+  const short = client.diagnostics("/projekt/a.py", 10_000, undefined, 200).then((items) => settled.push("krótka " + JSON.stringify(items)));
+  const standard = client.diagnostics("/projekt/a.py", 10_000).then((items) => settled.push("domyślna " + JSON.stringify(items)));
+  clock.advance(200);
+  await short;
+  expect(settled).toEqual(["krótka []"]);
+  clock.advance(1300);
+  await standard;
+  expect(settled).toEqual(["krótka []", "domyślna []"]);
+  client.close();
+});
+
 const SERVER_CODE =
   'let b=Buffer.alloc(0);process.stdin.on("data",c=>{b=Buffer.concat([b,c]);for(;;){const i=b.indexOf("\\r\\n\\r\\n");if(i<0)return;const n=Number(/Content-Length: (\\d+)/.exec(b.subarray(0,i).toString())[1]);if(b.length<i+4+n)return;const m=JSON.parse(b.subarray(i+4,i+4+n).toString());b=b.subarray(i+4+n);if(m.method==="exit")process.exit(0);if(m.id!==undefined){const s=JSON.stringify({jsonrpc:"2.0",id:m.id,result:m.method==="initialize"?{capabilities:{hoverProvider:true}}:{echo:m.method}});process.stdout.write("Content-Length: "+Buffer.byteLength(s)+"\\r\\n\\r\\n"+s);}}});';
 

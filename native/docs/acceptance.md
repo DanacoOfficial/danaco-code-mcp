@@ -94,7 +94,7 @@ Mediana czasu do zwrotu sterowania po stronie natywnej: 0,143 ms. Bez pomiaru po
 
 | Narzędzie | MCP doręczenie (ms) | Natywne doręczenie (ms) | Przyspieszenie | Przyczyna |
 |---|---|---|---|---|
-| `Edit` | 2,13 | 1858,62 | 0,001 | Scenariusze zmieniają plik `.ts`. Po zapisie narzędzie czeka na diagnostykę serwera języka (interfejs `lsp`, `DIAGNOSTICS_QUIET_MS` = 1500 ms w `native/lsp/client.ts`), bo nowy błąd diagnostyki powoduje samoczynne wycofanie zapisu (wymaganie 5). Sterowanie wraca po 0,23 ms; opóźniony jest wynik. Plik bez serwera języka (`.txt`, `.md`) jest zapisywany w 1–2 ms. Sposób doręczania diagnostyki (w wyniku zapisu albo osobnym zdarzeniem) jest decyzją Operatora nr 11. |
+| `Edit` | 2,13 | 1858,62 | 0,001 | Scenariusze zmieniają plik `.ts`. Po zapisie narzędzie czeka na diagnostykę serwera języka (interfejs `lsp`, cisza serwera `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS`, domyślnie 1500 ms), bo nowy błąd diagnostyki powoduje samoczynne wycofanie zapisu (wymaganie 5). Sterowanie wraca po 0,23 ms; opóźniony jest wynik. Plik bez serwera języka (`.txt`, `.md`) jest zapisywany w 1–2 ms. Diagnostyka zostaje w wyniku zapisu (decyzja Operatora nr 11, wariant D); krótsza cisza dla szybkiego serwera języka skraca czas wyniku. |
 
 ### 5.2. Narzędzia poniżej orientacyjnego dwukrotnego przyspieszenia
 
@@ -227,10 +227,10 @@ Karta decyzji nr N ma numer NT-(N+3) w pliku `/danaco-nexus/danaco-cache/account
 | 5 | `TestGate`: sposób liczenia pokrycia ścieżek krytycznych | łącznie dla plików pasujących do wzorców, nie osobno dla pliku |
 | 6 | `TestGate`: punkt odniesienia regresji pokrycia | najwyższe pokrycie wcześniejszych bramek sesji albo `baseline_file` |
 | 7 | `CronCreate`: ponowna zgoda przed każdym uruchomieniem terminowym | domyślnie bez ponownej zgody; włącza ją `DANACO_TOOLS_CRON_CONSENT_EACH_RUN=1` |
-| 8 | `Write`: wsad `files` bez podglądu | zapis jednokrokowy w transakcji |
+| 8 | `Write`: wsad `files` bez podglądu | rozstrzygnięta (karta NT-11), wariant B: wsad zmieniający istniejące pliki zwraca podgląd z planem, wykonanie `action=apply` z `plan_id`; same nowe pliki jednym krokiem w transakcji |
 | 9 | Odstępstwa od MCP w narzędziach zapisu: `NotebookEdit replace` nie czyści wyjść, `whitespace` domyślnie `normalize`, `validate` domyślnie `reject`, `view` domyślnie `outline` | opisane w `native/files/write/PROGRAM.md` |
 | 10 | `git rm --cached` w `Bash` | dozwolone bez alarmu |
-| 11 | `Edit`, `Write`, `NotebookEdit`: diagnostyka serwera języka po zapisie w wyniku zapisu (ok. 1,9 s dla pliku `.ts`, z samoczynnym wycofaniem) albo osobnym zdarzeniem po wyniku | diagnostyka w wyniku zapisu |
+| 11 | `Edit`, `Write`, `NotebookEdit`: diagnostyka serwera języka po zapisie w wyniku zapisu (ok. 1,9 s dla pliku `.ts`, z samoczynnym wycofaniem) albo osobnym zdarzeniem po wyniku | rozstrzygnięta (karta NT-14), wariant D: diagnostyka w wyniku zapisu; czasy w zmiennych Operatora `DANACO_TOOLS_LSP_DIAGNOSTICS_QUIET_MS` (1500 ms) i `DANACO_TOOLS_FILES_WRITE_DIAGNOSTICS_TIMEOUT_S` (5 s) |
 | 12 | Rozmiar definicji narzędzi względem MCP: ładowanie definicji na żądanie w Code CLI albo ograniczenie parametrów (runda 3, ustalenie 26) | rozstrzygnięta (karta NT-15): Code CLI ładuje definicje na żądanie; na starcie model dostaje wykaz opisów krótkich (45 746 znaków wobec 368 551 znaków pełnych definicji), schemat i skill doręcza zdarzenie `definition` przy pierwszym wywołaniu, a po kompakcji kontekstu doręczenie jest ponawiane; parametrów nie ograniczano |
 | 13 | Przepisanie historii dla rewizji scalających bez wiersza `Signed-off-by` (O15) | rozstrzygnięta (karta NT-16): w gałęzi głównej (`5a703b5`) 100 rewizji scalających, 0 bez `Co-Authored-By`, 18 bez `Signed-off-by` (1 z 6.11.2026 i 17 z 8.11.2026: scalenia serwera MCP sprzed narzędzi natywnych, opublikowane w `origin/main`); historia gałęzi narzędzi natywnych została uzupełniona, opublikowanej historii nie przepisywano |
 | 14 | `GitCommit`: blokada rewizji przy znalezisku sekretu bez możliwości potwierdzenia | domyślnie potwierdzenie przez `intended`; blokadę włącza `DANACO_TOOLS_GIT_REVIEW_STRICT=1` |
@@ -381,4 +381,22 @@ Rewizja wyjściowa: `5a703b5` (gałąź główna po scaleniu gałęzi `danacotoo
 | `bun core/scripts/check.ts all` | `OK (names, headers, licenses, plugins): 130 narzędzi w 16 programach` |
 | `bun core/scripts/plugins.ts --check` | `OK (plugins): 19 pluginów, rozjazd z kodem: 0, opisy krótkie ponad 350 znaków: 0, braki treści: 0` |
 | `bun test` | 2640 testów zaliczonych, 26 pominiętych, 0 niezaliczonych, 195 plików testów, 24 947 sprawdzeń, czas 148,99 s |
-| Pozostałości w `$TMPDIR` po `bun test` | jeden katalog sesji `danaco-native-*` z testów `native/vm/tests/pools.test.ts`; uruchamiane osobno `archive.test.ts`, `cloud-operations.test.ts` i `cloud-transport.test.ts` zostawiają katalogi `danaco-vm-packed-*`, a `local-studio.test.ts` katalog `danaco-studio-input-*`. Testy pozostałych programów nie zostawiają plików |
+| Pozostałości w `$TMPDIR` po `bun test` | jeden katalog sesji `danaco-native-*` z testów `native/vm/tests/pools.test.ts`; uruchamiane osobno `archive.test.ts`, `cloud-operations.test.ts` i `cloud-transport.test.ts` zostawiają katalogi `danaco-vm-packed-*`, a `local-studio.test.ts` katalog `danaco-studio-input-*`. Testy pozostałych programów nie zostawiają plików. Usunięte w sekcji 16 |
+
+## 16. Scalenie prac z 20.11.2026 i poprawki kontroli
+
+Gałęzie `danacotools-native-core-docs`, `danacotools-native-vm` i `danacotools-native-files-git` (wszystkie od `5a703b5`) scalono do gałęzi głównej w tej kolejności; gałąź `danacotools-native-files-git` dostała przed scaleniem bieżącą gałąź główną (konflikty wyłącznie w `native/docs`). Poprawki ustaleń niezależnej kontroli mają testy, które bez poprawki nie przechodzą.
+
+| Pozycja | Wynik |
+|---|---|
+| Karty wykonane | NT-02 (B), NT-03 (A), NT-11 (B), NT-14 (D), NT-20 (A), NT-21 (A), NT-22 (A), VM-9 (A), vm-2 (D, bez próby na żywo), vm-4 (A), vm-5 (B), D2 (C, część native); vm-3 (B) częściowo: mechanizm hasła VNC gotowy, wartość domyślna `DANACO_VM_LOCAL_WINDOWS_VNC_PASSWORD_CHARS` to 0 do próby na żywo z kontenerem dockur |
+| `GitBranch worktree_remove` | pliki pasujące do `.gitignore` (`git status --ignored=matching`), pliki z poświadczeniami i ścieżki chronione są wykazywane osobno w podglądzie i w alarmie, a przed `git worktree remove` trafiają do kosza sesji operacją `op-N` (cofnięcie `Undo`); nieudane usunięcie drzewa wycofuje przeniesienie. Katalog roboczy narzędzi w podkatalogu drzewa o nazwie zaczynającej się od `..` blokuje usunięcie |
+| Android formy lokalnej: stan kontenera | kontener jest uznany za usunięty wyłącznie przy komunikacie `no such object` albo `no such container` z `inspect`; niedostępny demon, brak uprawnień do gniazda i przekroczony limit kroku dają błąd `stan kontenera … nieznany`, a gniazdo i katalog działającej sesji zostają |
+| Android formy lokalnej: narzędzia urządzenia | pliki z obrazu (`/opt/urzadzenie/bin`) i z `DANACO_VM_LOCAL_ANDROID_DEVICE_TOOLS_DIR` idą osobnymi `adb push`; brak curl w obrazie Operatora daje uwagę w wyniku startu i nie blokuje narzędzi hosta |
+| `Write` w dwóch krokach | test wycofania całego wsadu `action=apply` z plikami istniejącymi po nowym błędzie diagnostyki (W7.12) |
+| Testy programu `vm` w `$TMPDIR` | `removeTemporary` w testach archiwum, chmury i studia oraz zamknięcie wykonawcy w `pools.test.ts`; pełny `bun test` nie zostawia katalogów w `$TMPDIR` |
+| `SKILL.md` programu `sub-assist` | trzy pliki bez dopisku hooka zapisu; test `core/tests/checks.test.ts` sprawdza wszystkie pliki `SKILL.md` poza pluginami |
+| `tsc --noEmit -p tsconfig.json` | kod 0 |
+| `bun core/scripts/check.ts all` | `OK (names, headers, licenses, plugins): 130 narzędzi w 16 programach` |
+| `bun core/scripts/plugins.ts --check` | `OK (plugins): 19 pluginów, rozjazd z kodem: 0, opisy krótkie ponad 350 znaków: 0, braki treści: 0` |
+| `bun test` (stan scalony, `TMPDIR` o długości 73 znaków) | 2663 testy zaliczone, 26 pominiętych, 1 niezaliczony, 196 plików testów, 25 182 sprawdzenia, czas 258,15 s; niezaliczony test `tests/round3.test.ts` (ustalenie 1) przechodzi osobno. Testy czasowe ustalenia 6 w `tests/round3.test.ts` (proces odłączony `nohup`, `setsid`, `disown`) zawodzą przy obciążeniu hosta (średnie obciążenie 51 na 32 procesorach) tak samo na kodzie `5a703b5`, więc nie są skutkiem scalenia |
