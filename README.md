@@ -31,7 +31,7 @@ natywne nie są jeszcze wbudowane w Danaco Code CLI.
 - Każde wywołanie działa w tle i wraca natychmiast; wynik jest doręczany zdarzeniem, bez narzędzi i parametrów oczekiwania.
 - W kontekście najwyżej 1000 znaków wyniku; pełny wynik zawsze w `$DANACO_SESSION/native/results/`.
 - Zmiany i usunięcia: plan i wykonanie, alarm przed ingerencją poza cel, kontrola po zapisie z wycofaniem, `Undo`, kosz sesji.
-- Zmiany nazw względem MCP: `Jobs` → `Work`, program `shell` → `terminal`; 20 nowych narzędzi (rodziny `Test`, `Evidence`, `Code`,
+- Zmiany nazw względem MCP: `Jobs` zmienia nazwę na `Work`, a program `shell` na `terminal`; 20 nowych narzędzi (rodziny `Test`, `Evidence`, `Code`,
   `Session` oraz `Delete`, `GitCheckpoint`, `GitStage`, `GitReview`, `AgentWorkflow`, `AgentHandback`, `AgentWait`, `AgentReview`,
   `AgentMerge`, `TaskDispatch`) i `Undo`.
 - Narzędzia Operatora: `PromptQuery` (kolejka promptów wydawanych agentowi po zakończonej turze) i `PromptAssist` (asystent redakcji
@@ -41,6 +41,14 @@ natywne nie są jeszcze wbudowane w Danaco Code CLI.
   `CronCreate`, `ProgramsRun`, `TestRun`, `EvidenceRecord` i `Vm*Exec`.
 - Rejestr zbiorczy i połączenia między programami: `native/index.ts`; wykaz narzędzi, zasady i polecenia testów: `native/README.md`.
 - Testy: `cd native && bun install --frozen-lockfile && bun test && bun run typecheck && bun run check`.
+
+## Usługa zdalna (`remote/`)
+
+Katalog `remote/` zawiera sieciową usługę MCP programów Danaco dla użytkowników Danaco Code CLI (MCP Streamable HTTP za bramą danaco-code, klucz usługi,
+przekazywanie plików). Użytkownik zdalny widzi wyłącznie narzędzia programów (`SearchPrograms`, `ProgramsCatalog`, `ProgramsDescribe`, `ProgramsRun`,
+`Programs<Kategoria>`) i narzędzia maszyn wirtualnych (`VmCatalog`, `Vm<Pula><Operacja>`); programy działają w jednorazowych maszynach wirtualnych Danaco
+na istniejącym mechanizmie programu `vm`, a dysk i powłoka serwera nie są udostępniane. Punkt wejścia: `build/danaco_remote.py`; opis: `remote/README.md` i
+`docs/remote/`. Serwer sesji lokalnych (`build/danaco_mcp.py`) działa bez zmian.
 
 ## Rdzeń i kontrakty
 
