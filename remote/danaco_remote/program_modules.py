@@ -1,0 +1,73 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Dostęp do istniejących programów Programs i Vm: przygotowanie środowiska procesu i prezentacja wyników dla użytkowników zdalnych.
+
+Moduły `danaco_programs.server`, `danaco_vm.pools` i `danaco_vm.catalog` odczytują położenie katalogu programów ze zmiennych
+środowiska podczas importu, więc funkcja `prepare_environment` musi zostać wywołana przed `load_modules`. Funkcja
+`configure_presentation` zastępuje zapis nadmiarowych wyników do plików na dysku serwera ucięciem wyniku, ponieważ użytkownik
+zdalny nie ma dostępu do plików serwera.
+"""
+from __future__ import annotations
+
+import importlib
+import os
+import types
+from dataclasses import dataclass
+
+from danaco_remote.config import Settings
+
+
+@dataclass(frozen=True)
+class Modules:
+    """Klasa grupuje zaimportowane moduły programów, z których usługa zdalna korzysta."""
+
+    server: types.ModuleType
+    pools: types.ModuleType
+    vm_catalog: types.ModuleType
+    run_helpers: types.ModuleType
+    zones: types.ModuleType
+
+
+def prepare_environment(settings: Settings) -> None:
+    """Ustawia zmienne środowiska procesu zgodnie z konfiguracją usługi, zanim moduły programów zostaną zaimportowane."""
+    environment = os.environ
+    environment["DANACO_PROGRAMS_MODE"] = "local"
+    environment["DANACO_CATALOG"] = str(settings.catalog_path)
+    environment["DANACO_TOOLS_CORE_PREVIEW_ENABLED"] = "0"
+    if settings.assignment_file:
+        environment["DANACO_ASSIGNMENT"] = settings.assignment_file
+    else:
+        environment.pop("DANACO_ASSIGNMENT", None)
+    if settings.vm_client_dir:
+        environment["PATH"] = settings.vm_client_dir + os.pathsep + environment.get("PATH", "/usr/bin:/bin")
+
+
+def load_modules() -> Modules:
+    """Importuje moduły programów Programs i Vm."""
+    return Modules(server=importlib.import_module("danaco_programs.server"), pools=importlib.import_module("danaco_vm.pools"),
+                   vm_catalog=importlib.import_module("danaco_vm.catalog"), run_helpers=importlib.import_module("danaco_programs.run"),
+                   zones=importlib.import_module("danaco_vm.zones"))
+
+
+def limit_text(text: str, limit: int) -> str:
+    """Ucina tekst na granicy wiersza do `limit` znaków i dopisuje informację o skróceniu."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    cut = cut[: cut.rfind("\n")] if "\n" in cut[limit // 2:] else cut
+    return f"{cut}\n[… pokazano {len(cut)} z {len(text)} znaków; usługa zdalna nie udostępnia pełnej treści]"
+
+
+def configure_presentation(modules: Modules, limit: int) -> None:
+    """Zastępuje w modułach programów zapis nadmiarowych wyników do pliku ucięciem wyniku do `limit` znaków."""
+    def cut_two(text: str, label: str) -> str:
+        return limit_text(text, limit)
+
+    def cut_three(text: str, pool: str, label: str) -> str:
+        return limit_text(text, limit)
+
+    setattr(modules.server, "deliver", cut_two)
+    setattr(modules.server, "RESULT_LIMIT", limit)
+    setattr(modules.vm_catalog, "deliver", cut_two)
+    setattr(modules.vm_catalog, "RESULT_LIMIT", limit)
+    setattr(modules.pools, "clip_result", cut_three)
+    setattr(modules.pools, "RESULT_LIMIT", limit)
