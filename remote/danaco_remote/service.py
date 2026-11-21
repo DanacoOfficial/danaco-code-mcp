@@ -1,0 +1,40 @@
+# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+"""Złożenie usługi zdalnej: konfiguracja, rejestr transferów, księga zużycia, narzędzia i punkt MCP w jednym obiekcie."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from danaco_remote import program_modules
+from danaco_remote.auth import Authenticator
+from danaco_remote.config import Settings, validate
+from danaco_remote.machine import MachineTools
+from danaco_remote.mcp import McpEndpoint
+from danaco_remote.tools import ToolRegistry
+from danaco_remote.transfers import TransferStore
+from danaco_remote.usage import RunGate, UsageLedger
+
+
+@dataclass
+class Service:
+    """Klasa grupuje składniki usługi zdalnej potrzebne warstwie HTTP."""
+
+    settings: Settings
+    authenticator: Authenticator
+    store: TransferStore
+    ledger: UsageLedger
+    gate: RunGate
+    registry: ToolRegistry
+    endpoint: McpEndpoint
+
+
+def create_service(settings: Settings) -> Service:
+    """Sprawdza konfigurację, przygotowuje środowisko procesu, ładuje programy i buduje składniki usługi."""
+    validate(settings)
+    program_modules.prepare_environment(settings)
+    modules = program_modules.load_modules()
+    program_modules.configure_presentation(modules, settings.result_limit_chars)
+    store = TransferStore(settings)
+    ledger = UsageLedger(settings.state_dir, settings.daily_run_seconds_per_user)
+    gate = RunGate(settings.max_concurrent_runs_per_user)
+    registry = ToolRegistry(settings, modules, MachineTools(settings, modules, store, ledger, gate))
+    return Service(settings, Authenticator(settings), store, ledger, gate, registry, McpEndpoint(registry))

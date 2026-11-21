@@ -10,7 +10,7 @@ export PYTHONDONTWRITEBYTECODE=1
 targets=("$@")
 if [ ${#targets[@]} -eq 0 ]; then
   targets=(core)
-  for dir in shell files web tasks session agents programs vm cron lsp git; do
+  for dir in shell files web tasks session agents programs vm cron lsp git remote; do
     if compgen -G "$dir/tests/test_*.py" > /dev/null; then targets+=("$dir"); fi
   done
 fi
