@@ -557,9 +557,9 @@ SLASH_COMMENT = frozenset({".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx",
 DASH_COMMENT = frozenset({".sql", ".lua"})
 MARK_SCAN_LINES = 10
 CODING_LINE = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
-LOCK_FILES = frozenset({"package-lock.json", "cargo.lock"})
+LOCK_FILES = frozenset({"package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "cargo.lock"})
 LICENSE_PREFIXES = ("license", "notice", "copying")
-PRAGMA_BUN =re.compile(r"^//\s*@bun\b")
+PRAGMA_BUN = re.compile(r"^//\s*@bun\b")
 BYTECODE_LINE = re.compile(r"^\s*//.*@bytecode\b")
 #: Znaczniki pliku wygenerowanego w komentarzu pierwszych wierszy (wielkość liter bez znaczenia, także po polsku).
 GENERATED_LINE = re.compile(r"^\s*(?:#|//|/\*+|\*|<!--|--)\s*.*(?:@generated\b|Code generated .* DO NOT EDIT|Plik wygenerowany|"
