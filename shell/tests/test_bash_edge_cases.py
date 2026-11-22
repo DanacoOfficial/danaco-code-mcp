@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Bash w trwałej sesji: wywołania równoległe (busy), zatrzymanie polecenia pierwszego planu z innego wywołania, wejście standardowe,
 błędy składni, `set -e`, niepoprawny UTF-8, limity zasobów w tle, katalog job-N polecenia pierwszego planu i cykl przejścia w tło."""
 from __future__ import annotations

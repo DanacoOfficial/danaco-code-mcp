@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy regresji ustaleń przeglądu kodu programu Programs: synchronizacja katalogu w trybie remote, przeładowanie przydziału,
 powiadomienia o zmianie kategorii, pliki wejściowe ProgramsRun, błędy po starcie zadania i skille maszyn spoza przydziału."""
 from __future__ import annotations

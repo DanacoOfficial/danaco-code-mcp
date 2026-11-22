@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy narzędzi zapisu programu Files: Write, Edit, NotebookEdit.
 
 Rejestr odczytów (moduł state) jest zastąpiony mockiem `FakeState`, a serwer to rzeczywisty `mcp_core.Server` z przechwyconym
@@ -27,7 +29,8 @@ import contract_support as contract
 
 SESSION = "test-session"
 SHA8 = r"[0-9a-f]{8}"
-HEADER = f"# {core.MARK_FULL}\n"  # wiersz oznaczenia dopisywany do plików .py zmienianych przez Edit
+# Narzędzie Edit dopisuje ten nagłówek producenta do zmienianych plików .py.
+HEADER = "".join(line + "\n" for line in fw.header_lines(".py", fw.current_year()))
 
 
 class FakeState:
@@ -1038,7 +1041,6 @@ class NotebookTests(Base):
         for cell in document["cells"]:
             cell.pop("id")
         document["cells"].pop(3)
-        document["metadata"].pop("danaco")
         self.assertEqual((json.dumps(document, indent=1, ensure_ascii=False) + "\n").encode("utf-8"), original)
 
     def test_normalize_assigns_ids_and_replaces_invalid_or_duplicate_ones(self):

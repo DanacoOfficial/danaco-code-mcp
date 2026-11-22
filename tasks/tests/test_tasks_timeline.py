@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Widok `view=timeline` narzędzia TaskList: grupy wg terminu due (funkcje widoku ze stałym czasem i serwer po stdio), stronicowanie,
 konflikt z group_by, format json, brak zmian widoków list/summary/board/tree oraz odnośniki `resource_link` wyniku listy."""
 from __future__ import annotations

@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program cron
 
 Klucz: `cron` · pakiet: `danaco_cron` · tytuł: Danaco Cron · obszar ustawień: `CRON` · status: nowy (taksonomia nazw, sekcja „Programy nowe: Cron, Lsp”, narzędzia Cron Create, Cron List i Cron Delete).

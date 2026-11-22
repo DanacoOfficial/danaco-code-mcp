@@ -1,4 +1,6 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program Files
 
 Narzędzia plikowe serwera MCP `Danaco` (`mcp__Danaco__<Narzędzie>`): odczyt, zapis i edycja plików oraz notatników, metadane ścieżek,
@@ -16,6 +18,47 @@ wyszukiwanie plików po nazwie i treści. Port programu Danaco Files bez zmiany 
 
 Ścieżki chronione (sekrety, klucze) są odrzucane przez `mcp_guard`; wyniki są maskowane. Zapis istniejącego pliku wymaga wcześniejszego
 odczytu w sesji albo `expect_sha256`. Tabela nazw, podgląd operatora i moduły: `PROGRAM.md`.
+
+## Nagłówek producenta w zapisywanych plikach
+
+`Write`, `Edit` (także utworzenie pliku pustym `old_string`) i `NotebookEdit` dopisują do plików w formatach z komentarzem uniwersalny
+nagłówek producenta zamiast dawnego oznaczenia agenta. Są to trzy wiersze ASCII, każdy jako osobny komentarz w składni formatu
+(`# `, `// `, `-- `, `<!-- … -->`, `/* … */`):
+
+```
+Copyright (c) {rok} Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+https://github.com/DanacoOfficial | support@danaco-group.pl
+```
+
+- Treść nagłówka jest w stałej `HEADER_TEMPLATE` (`danaco_files/write_tools.py`); `{rok}` to bieżący rok UTC w chwili pierwszego wstawienia,
+  a kolejne zapisy go nie zmieniają.
+- Pozycja wstawienia: po shebangu i wierszu kodowania Pythona, po frontmatter Markdown, po `<!DOCTYPE>`, `<?xml` i `<?php`; w pozostałych
+  plikach na początku. Kodowanie, BOM i końce wierszy pliku są zachowane.
+- Bez duplikatów i bez cudzego autorstwa: gdy w pierwszych 10 wierszach jest `Danaco Holding Group Sp. z o.o.`, inny wiersz z `Copyright`
+  albo `SPDX-License-Identifier`, nagłówka nie ma; cudzy nagłówek licencyjny zostaje nietknięty.
+- Migracja: wiersz komentarza z dawnym oznaczeniem agenta (`core.MARK_FULL`) w pierwszych 10 wierszach oraz para `Copyright … Danaco Holding
+  Group Sp. z o.o.` + `SPDX-License-Identifier: Apache-2.0` z projektu Danaco Nurt są zastępowane nagłówkiem.
+- Pliki bez komentarza (JSON, CSV, TSV, `.txt`, binarne, notatniki `.ipynb`) zostają bez zmian: nie powstaje pole `_danaco`, metadane
+  notebooka ani plik `<nazwa>.danaco.txt`.
+- Nagłówek w wynikach narzędzi (`MARK_SHORT` i `MARK_FULL` w `core`) pozostaje bez zmian.
+
+### Polecenie `danaco-header`
+
+Moduł `danaco_files/header.py` korzysta z tych samych funkcji co narzędzia zapisu (`apply_header`, `atomic_write`). Punkt wejścia:
+`scripts/danaco-header` (`python3 scripts/danaco-header …`).
+
+```
+scripts/danaco-header --check ŚCIEŻKA…   # pliki bez nagłówka, ze starym oznaczeniem albo z parą Nurt; kod wyjścia 1, gdy są
+scripts/danaco-header --apply ŚCIEŻKA…   # wstawia nagłówek albo migruje; zapis atomowy z zachowaniem kodowania, BOM i końców wierszy
+```
+
+Opcja `--quiet` wypisuje tylko wiersz z liczbami: zmienione, zmigrowane, bez zmian, pominięte według powodu. Pomijane są katalogi
+`.git`, `node_modules`, `vendor`, `third_party`, `target`, `dist`, `build`, `__pycache__`, `.venv` (pod katalogiem argumentu; sam katalog
+wskazany w argumencie, na przykład `build`, jest przetwarzany), pliki `*.min.*`, `*.lock`, `package-lock.json`, `Cargo.lock`, pliki
+wygenerowane (`@generated`, `Code generated … DO NOT EDIT`), `LICENSE*`, `NOTICE*`, `COPYING*`, pliki binarne, niedekodowalne, dowiązania
+symboliczne i formaty bez komentarza; każdy pominięty plik jest wypisany z powodem. Kody wyjścia: 0 (zgodne albo zapisane), 1 (`--check` znalazł
+pliki do zmiany albo zapis się nie powiódł), 2 (błąd użycia albo brak ścieżki).
 
 ## Uruchomienie
 

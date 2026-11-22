@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program git
 
 Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: `GIT` · status: propozycja, faza odczytu (taksonomia nazw, sekcja „Program propozycji: Git”, narzędzia od Git Status do Git Branch).

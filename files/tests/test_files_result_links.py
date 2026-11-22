@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy bloków `resource_link` w wyniku narzędzia (PW-03): odnośniki rdzenia (nadwyżka, `save_to`), `ToolResult.links`, serwery krotkowe,
 zmienne `DANACO_TOOLS_CORE_RESULT_LINKS` i `DANACO_TOOLS_CORE_RESULT_LINKS_MAX`, kolejność bloków oraz zasada adresów `danaco://`.
 

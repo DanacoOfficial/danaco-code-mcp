@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy narzędzi pul maszyn wirtualnych (program Vm w serwerze Danaco): lista narzędzi, budowa polecenia `danaco-vm`, błędy, zrzut ekranu.
 
 Backend `danaco-vm` jest mockiem w katalogu tymczasowym (skrypt sh na początku PATH), więc testy nie dotykają maszyn."""

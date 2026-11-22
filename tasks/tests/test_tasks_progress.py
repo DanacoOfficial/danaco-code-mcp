@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pole `progress` w TaskCreate: walidacja, magazyn, kopia natywna, pasek postępu w widokach list|summary|board|tree i w tasks.md
 (DANACO_TOOLS_TASKS_PROGRESS_BAR), odnośniki `danaco://task/<numer>` w wyniku."""
 from __future__ import annotations
