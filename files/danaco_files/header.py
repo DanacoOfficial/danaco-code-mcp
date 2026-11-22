@@ -3,24 +3,23 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 """Polecenie `danaco-header`: kontrola i wstawianie nagłówka producenta w plikach repozytorium.
 
-Używa tych samych funkcji co narzędzia zapisu (`write_tools.apply_header`, `atomic_write`): ten sam nagłówek, te same składnie komentarzy,
-ta sama pozycja wstawienia i ta sama migracja starych oznaczeń.
+Używa tych samych funkcji i reguł co narzędzia zapisu (`write_tools.apply_header`, `SKIP_DIRECTORIES`, `atomic_write`): ten sam nagłówek,
+te same składnie komentarzy, ta sama pozycja wstawienia (po shebangu, pragmie `// @bun`, wierszu kodowania), ta sama migracja starych
+oznaczeń i te same pliki pomijane.
 
 - `danaco-header --check ŚCIEŻKA…` wypisuje pliki bez nagłówka, ze starym oznaczeniem albo z parą Danaco Nurt; kod wyjścia 1, gdy takie są.
 - `danaco-header --apply ŚCIEŻKA…` wstawia nagłówek albo migruje; zapis atomowy z zachowaniem kodowania, BOM i końców wierszy.
 
-Ścieżka może wskazywać plik albo katalog. Katalogi z listy `SKIP_DIRECTORIES` leżące pod katalogiem argumentu są pomijane; sam katalog
-wskazany w argumencie (na przykład `build`) jest przetwarzany. Pomijane są też pliki `*.min.*`, pliki blokad, pliki wygenerowane, `LICENSE*`,
-`NOTICE*`, `COPYING*`, pliki binarne i niedekodowalne, dowiązania symboliczne oraz formaty bez komentarza.
+Pomijane są: pliki leżące pod katalogiem z listy `SKIP_DIRECTORIES` (także podane wprost; wyjątek: sam argument będący katalogiem z listy,
+na przykład `build`, jest przetwarzany), pliki `*.min.*`, pliki blokad, pliki wygenerowane (także z polskimi znacznikami), pliki skompilowane
+(pragma `@bytecode`), `LICENSE*`, `NOTICE*`, `COPYING*`, pliki binarne i niedekodowalne, dowiązania symboliczne oraz formaty bez komentarza.
 """
 from __future__ import annotations
 
 import argparse
 import collections
 import dataclasses
-import fnmatch
 import os
-import re
 import sys
 from collections.abc import Iterator, Sequence
 
@@ -28,15 +27,12 @@ from danaco_core import mcp_core as core
 from danaco_files import ops
 from danaco_files import write_tools as tools
 
-SKIP_DIRECTORIES = frozenset({".git", "node_modules", "vendor", "third_party", "target", "dist", "build", "__pycache__", ".venv"})
-LOCK_FILES = frozenset({"package-lock.json", "cargo.lock"})
-LICENSE_PREFIXES = ("license", "notice", "copying")
-GENERATED_LINE = re.compile(r"^\s*(?:#|//|/\*+|\*|<!--|--)\s*.*(?:@generated\b|Code generated .* DO NOT EDIT)")
 REASONS = {
     "directory": "katalog wyłączony",
     "minified": "plik zminimalizowany",
     "lock": "plik blokady",
     "generated": "plik wygenerowany",
+    "compiled": "plik skompilowany",
     "license": "plik licencji",
     "binary": "plik binarny",
     "undecodable": "plik nie do zdekodowania",
@@ -58,35 +54,23 @@ class Outcome:
     reason: str = ""
 
 
-def name_reason(name: str) -> str:
-    """Powód pominięcia wynikający wyłącznie z nazwy pliku; pusty napis, gdy nazwa nie wyklucza pliku."""
-    lower = name.lower()
-    if lower.startswith(LICENSE_PREFIXES):
-        return "license"
-    if fnmatch.fnmatchcase(lower, "*.min.*"):
-        return "minified"
-    if lower.endswith(".lock") or lower in LOCK_FILES:
-        return "lock"
-    return ""
-
-
 def candidates(argument: str) -> Iterator[tuple[str, str]]:
     """Zwraca pary (ścieżka, powód pominięcia lub pusty napis) dla pliku albo dla katalogu przeglądanego w porządku alfabetycznym."""
-    if not os.path.isdir(argument) or os.path.islink(argument):
-        yield argument, "symlink" if os.path.islink(argument) else name_reason(os.path.basename(argument))
+    if os.path.islink(argument):
+        yield argument, "symlink"
+        return
+    if not os.path.isdir(argument):
+        in_skipped = tools.path_in_skipped_directory(argument)
+        yield argument, "directory" if in_skipped else tools.name_skip_reason(os.path.basename(argument))
         return
     for directory, subdirectories, files in os.walk(argument):
         subdirectories.sort()
-        for name in [name for name in subdirectories if name in SKIP_DIRECTORIES or os.path.islink(os.path.join(directory, name))]:
+        for name in [name for name in subdirectories if name in tools.SKIP_DIRECTORIES or os.path.islink(os.path.join(directory, name))]:
             subdirectories.remove(name)
             yield os.path.join(directory, name), "symlink" if os.path.islink(os.path.join(directory, name)) else "directory"
         for name in sorted(files):
             path = os.path.join(directory, name)
-            yield path, "symlink" if os.path.islink(path) else name_reason(name)
-
-
-def is_generated(lines: list[str]) -> bool:
-    return any(GENERATED_LINE.match(line) for line in lines[:tools.MARK_SCAN_LINES])
+            yield path, "symlink" if os.path.islink(path) else tools.name_skip_reason(name)
 
 
 def inspect(path: str, apply: bool) -> Outcome:
@@ -105,9 +89,9 @@ def inspect(path: str, apply: bool) -> Outcome:
         doc = tools.load_doc(raw)
     except core.ToolError:
         return Outcome(path, "skipped", reason="undecodable")
-    if is_generated(doc.text.split("\n")):
-        return Outcome(path, "skipped", reason="generated")
     state, text = tools.apply_header(extension, doc.text, tools.current_year())
+    if state.kind == "skipped":
+        return Outcome(path, "skipped", reason=state.reason)
     if state.kind == "present":
         return Outcome(path, "unchanged")
     if state.kind == "foreign":
