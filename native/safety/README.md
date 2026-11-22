@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Warstwa bezpieczeństwa zmian (`native/safety`)
 
 Biblioteka wspólna narzędzi zmieniających i usuwających treść (`Edit`, `Write`, `NotebookEdit`, zamiana masowa, `CodeRename`, `Delete`, strażnice `Bash` i `PowerShell`) oraz narzędzie `Undo`. Dokument wystarcza do użycia biblioteki bez czytania kodu. Wszystkie symbole importuje się z `../safety/index.ts`. Biblioteka zapisuje wyłącznie w `$DANACO_SESSION/native/safety/` i w plikach wskazanych przez narzędzie wywołujące; nie sprawdza ścieżek strażnicą — `context.guard.check` wywołuje narzędzie przed przekazaniem ścieżki.

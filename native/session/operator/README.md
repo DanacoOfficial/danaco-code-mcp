@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Narzędzia Operatora programu `session`
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/session/operator` zawiera trzy narzędzia natywne Danaco Code CLI: `SessionCost`, `SessionAudit` i `SessionPolicy`. Narzędzia nie mają odpowiednika w serwerze MCP. Każde działa w tle przez wykonawcę rdzenia, wynik jest doręczany samoczynnie, tekst wyniku jest ucinany po 1000 znakach (parametr `max_chars`), a pełny wynik trafia do pliku `$DANACO_SESSION/native/results/work-N.txt`.

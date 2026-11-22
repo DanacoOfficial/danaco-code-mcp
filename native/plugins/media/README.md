@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin media — Multimedia
 
 Odczyt treści obrazów, skanów, plików PDF, nagrań i wideo w procesie Code CLI oraz głos Operatora: dyktowanie, odczyt tekstu głosem i rozmowa głosowa. MediaRead czyta gotowe pliki i jest dostępne agentowi; MediaVoice obsługuje mowę na żywo, a dyktowanie, rozmowę i zatrzymanie uruchamia wyłącznie Operator.

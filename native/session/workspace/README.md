@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Przestrzeń robocza sesji (`SessionWorkspace`)
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/session/workspace` zawiera narzędzie natywne `SessionWorkspace` programu `session` oraz interfejs przestrzeni roboczej dla strażnicy rdzenia i innych programów. Przestrzeń robocza łączy w jednej sesji dwa lub więcej repozytoriów albo katalogów. Każdy korzeń ma alias, tryb (`write` — zapis, `read` — tylko odczyt) i opcjonalny zakres zapisu. Skład i tryby zmienia wyłącznie Operator; agent czyta.

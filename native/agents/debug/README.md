@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Agent debugowania w pracy ciągłej (`native/agents/debug`)
 
 Narzędzie `AgentDebug` uruchamia agenta, który czyta wszystkie wiersze wszystkich plików zakresu jednego repozytorium, szuka przyczyny błędu i może poprawiać odczytany kod. Reguły pracy agenta egzekwuje kod narzędzia, nie treść zadania: agent nie ma drogi, by zakończyć pracę przed pełnym pokryciem, użyć innego narzędzia albo wyjść poza repozytorium.

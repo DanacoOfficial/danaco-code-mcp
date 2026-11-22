@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <testsuites name="vitest tests" tests="7" failures="3" errors="0" time="0.004805326">
     <testsuite name="sum.test.js" timestamp="2026-11-19T16:59:17.672Z" hostname="host" tests="7" failures="3" errors="0" skipped="2" time="0.004805326">
         <testcase classname="sum.test.js" name="suma &gt; dodaje liczby" time="0.000684953">

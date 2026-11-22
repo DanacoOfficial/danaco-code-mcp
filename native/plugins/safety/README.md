@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin safety — Cofanie zmian
 
 Cofanie operacji zmieniających pliki wykonanych w sesji narzędziami zapisu, edycji i usuwania oraz poleceniami terminala: ostatniej, wskazanej albo wszystkich zmian jednego pliku, z wykazem operacji i różnicą treści. Cofnięcie wielu plików i cofnięcie utworzenia pliku ma podgląd przed wykonaniem, a każde cofnięcie samo daje się cofnąć.

@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin agent — Agenci w tle
 
 Agenci w tle jako osobne procesy Code CLI: uruchomienie, wiadomości, zatrzymanie, wykaz i odczyt wyników, drzewa agentów ze wspólnym budżetem, bariery na grupie agentów, zwrot wyniku w schemacie, przegląd zmian przez panel, scalanie pracy z worktree i agent debugowania z pełnym odczytem kodu. Jednego agenta prowadzą AgentStart, AgentSend, AgentStop, AgentResult i AgentList, wielu agentów AgentWorkflow i AgentWait, odbiór i kontrolę pracy AgentHandback, AgentReview i AgentMerge, a pełny odczyt kodu AgentDebug.

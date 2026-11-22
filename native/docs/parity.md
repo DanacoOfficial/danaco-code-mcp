@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Mapa zgodności: narzędzia MCP a narzędzia natywne Danaco Code CLI
 
 Dokument jest listą kontrolną dla autorów programów w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/`. Dla każdego programu serwera MCP podaje pełny wykaz narzędzi z parametrami, poleceniami i zachowaniami, nazwę natywną, stan portu TypeScript w `/danaco-nexus/danaco-projects/danaco-code/src/tools/<grupa>` oraz ulepszenia do wykonania. Autor odhacza pozycje swojego programu; pozycja niewykonana wymaga uzasadnienia w `PROGRAM.md` programu.

@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program `sub-assist` — boczne okna asystentów Operatora (Danaco SubAssist)
 
 Program udostępnia trzy narzędzia — trzy boczne okna obok rozmowy Operatora z agentem głównym. Operator otwiera każde okno osobno albo wszystkie naraz. Dokument wystarcza do zbudowania asystenta koordynatora i asystenta weryfikatora na mechanizmie wspólnym, do podłączenia programu w Code CLI i do zbudowania okien w kliencie bez czytania kodu.

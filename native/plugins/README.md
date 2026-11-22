@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Pluginy narzędzi natywnych Danaco Code CLI (`native/plugins`)
 
 Dokument jest standardem katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins`. Opisuje układ plików pluginu, pola `tool.json`, wymagania skilla, generator i kontrolę. Wystarcza do napisania opisu krótkiego i skilla dowolnego narzędzia bez czytania kodu rdzenia. Wszystkie polecenia uruchamia się w katalogu `native/` repozytorium (w worktree: `<worktree>/native`).

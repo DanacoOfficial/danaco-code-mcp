@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program `media` — odczyt multimediów i głos w procesie Code CLI
 
 Program dostarcza dwa narzędzia: `MediaRead` (tekst z obrazu, skanu i PDF, opis obrazu, transkrypcja dźwięku, odczyt wideo, typ pliku) oraz `MediaVoice` (dyktowanie, odczyt tekstu głosem, rozmowa głosowa z agentem). Dokument opisuje budowę programu, kontrakt strumieni i zdarzeń dla klienta okienkowego, zasoby modeli oraz połączenia, które wykonuje integrator.

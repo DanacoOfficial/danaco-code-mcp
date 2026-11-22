@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Danaco Session (`native/session`)
 
 Natywne narzędzia pulpitu i raportu sesji Danaco Code CLI: `Status` i `Report`. Manifest: `PROGRAM.md`, licencja: `LICENSE`. Narzędzia `SessionCost`, `SessionAudit`, `SessionPolicy` leżą w podkatalogu `operator` i mają własny manifest. Podkatalogi `attach`, `workspace`, `checkpoint` i `rewind` zawierają narzędzia `SessionAttach`, `SessionWorkspace`, `SessionCheckpoint` i `SessionRewind` z własnymi manifestami i dokumentami.

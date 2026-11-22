@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Asystent weryfikator Operatora (`SubverAssist`)
 
 Okno boczne `subver` programu `sub-assist`. Weryfikator działa w imieniu Operatora i pilnuje WYNIKU pracy agenta głównego: uruchamia się sam po każdej zakończonej turze, porównuje raport końcowy ze stanem faktycznym i w razie rozbieżności koryguje, cofa, zatrzymuje albo eskaluje. Dokument opisuje wszystko, co jest właściwe dla weryfikatora; mechanizm wspólny asystentów nadzorujących (sterownik końca tury, interwencje, tryby, rejestr ustaleń, kontrakt okna) opisuje `/danaco-nexus/danaco-projects/danaco-code-mcp/native/sub-assist/README.md`.

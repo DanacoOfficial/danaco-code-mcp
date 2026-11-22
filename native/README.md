@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Narzędzia natywne Danaco Code CLI (`native/`)
 
 Katalog zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym przez Bun: 130 narzędzi w 16 programach oraz rdzeń `core`. Serwer MCP w Pythonie (katalogi `agents`, `core`, `cron`, `files`, `git`, `lsp`, `programs`, `session`, `shell`, `tasks`, `vm`, `web` repozytorium) pozostaje bez zmian i jest specyfikacją zachowania. Narzędzia nie są jeszcze wbudowane w Danaco Code CLI; kontrakt jest zgodny z `/danaco-nexus/danaco-projects/danaco-code/src/tools/tool.ts`.
