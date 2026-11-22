@@ -400,6 +400,15 @@ CONFIG_PATCHES: tuple[tuple, ...] = (
 )
 
 
+#: Fragmenty, których brak w pliku nie blokuje wdrożenia: Danaco Official świadomie wyłączył hooki z tych wpisów w `managed-settings.json`
+#: (zapis wyłączonych wpisów: `disabled-hooks.json` w katalogu build-env projektu Danaco Nurt). Obecne wystąpienia są nadal poprawiane.
+OPTIONAL_FRAGMENTS: frozenset[tuple[Path, str]] = frozenset({
+    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", '"matcher": "^Bash$",'),
+    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
+     '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"'),
+})
+
+
 def config_patches(missing: list[str], base: dict[Path, tuple[str, str]] | None = None) -> list[tuple[Path, str, str]]:
     """(plik, treść, treść po poprawkach) dla `CONFIG_PATCHES`; `base` podaje treść już zmienioną innym krokiem planu (launcher).
     Brak fragmentu trafia do `missing`, chyba że plik przebudowano i ma już wszystkie nazwy dopisywane przez poprawkę."""
@@ -411,6 +420,9 @@ def config_patches(missing: list[str], base: dict[Path, tuple[str, str]] | None 
         superseded = any(later[0] == path and later[1] in new and later[2] in after for later in CONFIG_PATCHES[index + 1:])  # kolejna poprawka w łańcuchu już zastosowana
         if new in after or superseded:
             contents[path] = (before, after)
+            continue
+        if (path, old) in OPTIONAL_FRAGMENTS:
+            contents[path] = (before, after.replace(old, new))  # brak wystąpień jest dopuszczalny, każde obecne jest poprawiane
             continue
         if after.count(old) != expected:
             added = set(re.findall(r"[A-Za-z_][\w-]*", new)) - set(re.findall(r"[A-Za-z_][\w-]*", old))
