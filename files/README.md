@@ -54,10 +54,16 @@ scripts/danaco-header --apply ŚCIEŻKA…   # wstawia nagłówek albo migruje; 
 ```
 
 Opcja `--quiet` wypisuje tylko wiersz z liczbami: zmienione, zmigrowane, bez zmian, pominięte według powodu. Pomijane są katalogi
-`.git`, `node_modules`, `vendor`, `third_party`, `target`, `dist`, `build`, `__pycache__`, `.venv` (pod katalogiem argumentu; sam katalog
-wskazany w argumencie, na przykład `build`, jest przetwarzany), pliki `*.min.*`, `*.lock`, `package-lock.json`, `Cargo.lock`, pliki
-wygenerowane (`@generated`, `Code generated … DO NOT EDIT`), `LICENSE*`, `NOTICE*`, `COPYING*`, pliki binarne, niedekodowalne, dowiązania
-symboliczne i formaty bez komentarza; każdy pominięty plik jest wypisany z powodem. Kody wyjścia: 0 (zgodne albo zapisane), 1 (`--check` znalazł
+`.git`, `node_modules`, `vendor`, `third_party`, `target`, `dist`, `build`, `__pycache__`, `.venv` oraz dane testowe (`testdata`,
+`fixtures`, `golden`, `corpus`, `snapshots`, `__snapshots__`): pod katalogiem argumentu, a plik podany wprost leżący pod takim katalogiem
+też jest pominięty (powód „katalog wyłączony”); sam katalog z listy wskazany w argumencie (na przykład `build`) jest przetwarzany. Pomijane
+są także pliki `*.min.*`, `*.lock`, `package-lock.json`, `Cargo.lock`, pliki wygenerowane (`@generated`, `Code generated … DO NOT EDIT`,
+„Plik wygenerowany”, „Wygenerowano automatycznie”, „Wygenerowane przez”, „Nie edytować”, „Nie edytuj ręcznie”; wielkość liter bez
+znaczenia), pliki skompilowane (pragma `@bytecode`), `LICENSE*`, `NOTICE*`, `COPYING*`, pliki binarne, niedekodowalne, dowiązania
+symboliczne i formaty bez komentarza; każdy pominięty plik jest wypisany z powodem. Narzędzia `Write` i `Edit` stosują te same reguły
+(katalogi, pliki wygenerowane i skompilowane nie dostają nagłówka). Wiersz `#!` oraz pragma `// @bun` zostają na początku pliku, a nagłówek
+wchodzi po nich; plik z rozszerzeniem komentarza `#`, którego treść jest XML-em (na przykład `.conf`), dostaje komentarz XML po deklaracji
+`<?xml … ?>`. Pola `_danaco` nie dopisuje żadna ścieżka zapisu (w tym do `settings.json`, `package.json`, `tsconfig*.json`). Kody wyjścia: 0 (zgodne albo zapisane), 1 (`--check` znalazł
 pliki do zmiany albo zapis się nie powiódł), 2 (błąd użycia albo brak ścieżki).
 
 ## Uruchomienie

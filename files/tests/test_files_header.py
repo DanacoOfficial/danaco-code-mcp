@@ -155,7 +155,8 @@ class ApplyTests(HeaderCommandCase):
 
 class SkipTests(HeaderCommandCase):
     def test_excluded_directories_are_skipped_but_an_argument_directory_is_processed(self) -> None:
-        names = [".git", "node_modules", "vendor", "third_party", "target", "dist", "build", "__pycache__", ".venv"]
+        names = [".git", "node_modules", "vendor", "third_party", "target", "dist", "build", "__pycache__", ".venv",
+                 "testdata", "fixtures", "golden", "corpus", "snapshots", "__snapshots__"]
         for name in names:
             self.put(f"{name}/inner.py", "x = 1\n")
         self.put("src/ok.py", "x = 1\n")
@@ -219,6 +220,58 @@ class SkipTests(HeaderCommandCase):
         counts = collections.Counter(o.reason for o in outcomes if o.status == "skipped")
         self.assertEqual(counts, {"no_comment": 2, "license": 1})
         self.assertIn("pominięte: 3 (plik licencji: 1, format bez komentarza: 2)", header.summary(outcomes, False))
+
+
+class RuleTests(HeaderCommandCase):
+    """Sprawdza reguły wspólne z narzędziami zapisu: shebang, pragmy, XML, znaczniki polskie, pliki podane wprost."""
+
+    def test_shebang_and_pragma_stay_first_and_the_header_follows(self) -> None:
+        node = self.put("a.mjs", "#!/usr/bin/env node\nlet a;\n")
+        bun = self.put("b.ts", "#!/usr/bin/env bun\n// @bun\nlet a;\n")
+        pragma = self.put("c.js", "// @bun\nlet a;\n")
+        self.run_main("--apply", str(self.root))
+        self.assertEqual(node.read_text(encoding="utf-8").split("\n")[:4], ["#!/usr/bin/env node", *fw.header_lines(".mjs", fw.current_year())])
+        self.assertEqual(bun.read_text(encoding="utf-8").split("\n")[:2], ["#!/usr/bin/env bun", "// @bun"])
+        self.assertEqual(pragma.read_text(encoding="utf-8").split("\n")[1:4], fw.header_lines(".js", fw.current_year()))
+        self.assertEqual(self.run_main("--check", str(self.root))[0], 0)
+
+    def test_bytecode_pragma_is_reported_as_a_compiled_file(self) -> None:
+        path = self.put("a.js", "// @bun @bytecode\nlet a;\n")
+        self.assertEqual(self.reasons(apply=True), {"a.js": "compiled"})
+        self.assertEqual(path.read_text(encoding="utf-8"), "// @bun @bytecode\nlet a;\n")
+
+    def test_xml_content_in_a_conf_file_gets_an_xml_comment(self) -> None:
+        path = self.put("a.conf", "<?xml version=\"1.0\"?>\n<config/>\n")
+        self.run_main("--apply", str(self.root))
+        lines = path.read_text(encoding="utf-8").split("\n")
+        self.assertEqual(lines[1:4], fw.header_lines(".xml", fw.current_year()))
+        self.assertEqual(lines[4], "<config/>")
+
+    def test_polish_generated_markers_skip_the_file(self) -> None:
+        names = {}
+        for index, marker in enumerate(("Plik wygenerowany", "Wygenerowano automatycznie", "Wygenerowane przez x", "Nie edytować",
+                                        "NIE EDYTOWAĆ", "Nie edytuj ręcznie")):
+            names[f"g{index}.py"] = self.put(f"g{index}.py", f"# {marker}\nx = 1\n")
+        reasons = self.reasons(apply=True)
+        self.assertEqual(reasons, {name: "generated" for name in names})
+        for path in names.values():
+            self.assertTrue(path.read_text(encoding="utf-8").startswith("# "))
+            self.assertEqual(path.read_text(encoding="utf-8").count("Copyright"), 0)
+
+    def test_explicit_file_under_a_skipped_directory_is_skipped_but_a_listed_directory_argument_is_processed(self) -> None:
+        inner = self.put("vendor/lib/a.py", "x = 1\n")
+        outcomes = header.scan([str(inner)], True)
+        self.assertEqual([(o.status, o.reason) for o in outcomes], [("skipped", "directory")])
+        self.assertEqual(inner.read_text(encoding="utf-8"), "x = 1\n")
+        header.scan([str(self.root / "vendor")], True)
+        self.assertTrue(inner.read_text(encoding="utf-8").startswith(PYTHON_HEADER))
+        fixture = self.put("fixtures/b.py", "x = 1\n")
+        self.assertEqual([o.reason for o in header.scan([str(fixture)], True)], ["directory"])
+        self.assertEqual(fixture.read_text(encoding="utf-8"), "x = 1\n")
+
+    def test_explicit_file_with_a_lock_or_license_name_is_skipped(self) -> None:
+        self.assertEqual([o.reason for o in header.scan([str(self.put("LICENSE", "MIT\n"))], True)], ["license"])
+        self.assertEqual([o.reason for o in header.scan([str(self.put("a.min.js", "x"))], True)], ["minified"])
 
 
 class LauncherTests(unittest.TestCase):

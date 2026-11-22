@@ -553,10 +553,20 @@ def backup_requested(arg: dict) -> bool:
 
 HASH_COMMENT = frozenset({".py", ".sh", ".bash", ".toml", ".yaml", ".yml", ".ini", ".cfg", ".conf"})
 MARKUP_COMMENT = frozenset({".md", ".html", ".htm", ".xml", ".svg"})
-SLASH_COMMENT = frozenset({".js", ".ts", ".jsx", ".tsx", ".scss", ".go", ".rs", ".c", ".h", ".cpp", ".java", ".kt", ".swift", ".php"})
+SLASH_COMMENT = frozenset({".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx", ".scss", ".go", ".rs", ".c", ".h", ".cpp", ".java", ".kt", ".swift", ".php"})
 DASH_COMMENT = frozenset({".sql", ".lua"})
 MARK_SCAN_LINES = 10
 CODING_LINE = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
+LOCK_FILES = frozenset({"package-lock.json", "cargo.lock"})
+LICENSE_PREFIXES = ("license", "notice", "copying")
+PRAGMA_BUN =re.compile(r"^//\s*@bun\b")
+BYTECODE_LINE = re.compile(r"^\s*//.*@bytecode\b")
+#: Znaczniki pliku wygenerowanego w komentarzu pierwszych wierszy (wielkość liter bez znaczenia, także po polsku).
+GENERATED_LINE = re.compile(r"^\s*(?:#|//|/\*+|\*|<!--|--)\s*.*(?:@generated\b|Code generated .* DO NOT EDIT|Plik wygenerowany|"
+                            r"Wygenerowano automatycznie|Wygenerowane przez|Nie edytować|Nie edytuj ręcznie)", re.IGNORECASE)
+#: Katalogi, w których nagłówek nie jest ani wstawiany, ani zastępowany (kod zewnętrzny, wyniki budowy, dane testowe).
+SKIP_DIRECTORIES = frozenset({".git", "node_modules", "vendor", "third_party", "target", "dist", "build", "__pycache__", ".venv",
+                              "testdata", "fixtures", "golden", "corpus", "snapshots", "__snapshots__"})
 #: Jedyne miejsce z treścią nagłówka producenta: trzy wiersze, wyłącznie ASCII; `{year}` to rok UTC pierwszego wstawienia.
 HEADER_TEMPLATE = """Copyright (c) {year} Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
@@ -572,12 +582,14 @@ class HeaderState:
     """Opisuje nagłówek w pierwszych wierszach pliku: `missing` wymaga wstawienia, a `legacy` (wiersz `core.MARK_FULL`) i `pair`
     (para `Copyright … Danaco Holding Group` oraz `SPDX-License-Identifier: Apache-2.0` z projektu Danaco Nurt) wymagają zastąpienia
     wierszy `[start, end)`. Stany `present` i `foreign` (cudzy `Copyright` albo SPDX) nie zmieniają pliku, a `unsupported` oznacza
-    format bez komentarza. Pole `redundant` oznacza, że nagłówek producenta już jest, więc wiersz `legacy` tylko znika."""
+    format bez komentarza. Stan `skipped` oznacza plik wygenerowany albo skompilowany (powód w polu `reason`). Pole `redundant`
+    oznacza, że nagłówek producenta już jest, więc wiersz `legacy` tylko znika."""
 
-    kind: Literal["missing", "legacy", "pair", "present", "foreign", "unsupported"]
+    kind: Literal["missing", "legacy", "pair", "present", "foreign", "unsupported", "skipped"]
     start: int = 0
     end: int = 0
     redundant: bool = False
+    reason: str = ""
 
 
 def current_year() -> int:
@@ -619,11 +631,15 @@ def _comment_body(syntax: tuple[str, str], line: str) -> str:
 def _insert_position(extension: str, lines: list[str]) -> int:
     """Indeks wiersza, przed którym wchodzi oznaczenie: po shebangu i wierszu kodowania, frontmatter, DOCTYPE, `<?xml`, `<?php`."""
     first = lines[0] if lines else ""
-    if extension in HASH_COMMENT:
-        index = 1 if first.startswith("#!") else 0
-        if extension == ".py" and index < len(lines) and CODING_LINE.match(lines[index]):
-            index += 1
-        return index
+    has_shebang = first.startswith("#!") and extension not in MARKUP_COMMENT and extension != ".css"
+    index = 1 if has_shebang else 0
+    line = lines[index] if index < len(lines) else ""
+    if extension == ".py" and CODING_LINE.match(line):
+        return index + 1
+    if extension in SLASH_COMMENT and PRAGMA_BUN.match(line):
+        return index + 1
+    if extension == ".php" and line.lstrip().startswith("<?php"):
+        return index + 1
     if extension == ".md" and first.strip() == "---":
         for position in range(1, len(lines)):
             if lines[position].strip() in ("---", "..."):
@@ -633,17 +649,49 @@ def _insert_position(extension: str, lines: list[str]) -> int:
         return 1
     if extension in (".xml", ".svg") and first.lstrip().startswith("<?xml"):
         return 1
-    if extension == ".php" and first.lstrip().startswith("<?php"):
-        return 1
-    return 0
+    return index
+
+
+def syntax_extension(extension: str, lines: list[str]) -> str:
+    """Zwraca rozszerzenie rozstrzygające o składni komentarza: plik o rozszerzeniu z komentarzem `#`, którego treść jest XML-em
+    (pierwszy niepusty wiersz zaczyna się od `<`), dostaje składnię XML."""
+    first = next((line for line in lines if line.strip()), "")
+    return ".xml" if extension in HASH_COMMENT and first.lstrip().startswith("<") else extension
+
+
+def path_in_skipped_directory(path: str) -> bool:
+    """Mówi, czy plik leży pod katalogiem z `SKIP_DIRECTORIES` (nazwa pliku nie jest sprawdzana)."""
+    return any(part in SKIP_DIRECTORIES for part in os.path.normpath(os.path.dirname(path)).split(os.sep))
+
+
+def name_skip_reason(name: str) -> str:
+    """Zwraca powód pominięcia wynikający wyłącznie z nazwy pliku (`license`, `minified`, `lock`) albo pusty napis."""
+    lower = name.lower()
+    if lower.startswith(LICENSE_PREFIXES):
+        return "license"
+    if fnmatch.fnmatchcase(lower, "*.min.*"):
+        return "minified"
+    return "lock" if lower.endswith(".lock") or lower in LOCK_FILES else ""
+
+
+def content_skip_reason(lines: list[str]) -> str:
+    """Zwraca `generated` dla pliku wygenerowanego, `compiled` dla pliku z pragmą `@bytecode` i pusty napis dla pozostałych."""
+    head = lines[:MARK_SCAN_LINES]
+    if any(BYTECODE_LINE.match(line) for line in head):
+        return "compiled"
+    return "generated" if any(GENERATED_LINE.match(line) for line in head) else ""
 
 
 def header_state(extension: str, lines: list[str]) -> HeaderState:
     """Ocenia nagłówek w pierwszych `MARK_SCAN_LINES` wierszach: cudzy `Copyright` albo SPDX zostaje nietknięty, własny nagłówek nie
     jest dublowany, a stare oznaczenie (`core.MARK_FULL`) oraz para z projektu Danaco Nurt podlegają zastąpieniu."""
+    extension = syntax_extension(extension, lines)
     syntax = comment_syntax(extension)
     if syntax is None:
         return HeaderState("unsupported")
+    skip = content_skip_reason(lines)
+    if skip:
+        return HeaderState("skipped", reason=skip)
     head = lines[:MARK_SCAN_LINES]
     bodies = [_comment_body(syntax, line) for line in head]
     legacy = next((i for i, body in enumerate(bodies) if body == core.MARK_FULL), None)
@@ -670,13 +718,15 @@ def apply_header(extension: str, text: str, year: int) -> tuple[HeaderState, str
         return state, text
     sample = lines[state.start:state.end] or lines[max(state.start - 1, 0):state.start + 1]
     carriage = "\r" if sample and sample[0].endswith("\r") else ""  # mieszane końce wierszy: nowe wiersze jak sąsiednie
-    lines[state.start:state.end] = [] if state.redundant else [line + carriage for line in header_lines(extension, year)]
+    header = [] if state.redundant else [line + carriage for line in header_lines(syntax_extension(extension, lines), year)]
+    lines[state.start:state.end] = header
     return state, "\n".join(lines)
 
 
 def stamp_header(extension: str, data: bytes) -> bytes:
     """Wstawia nagłówek producenta do pliku tekstowego z formatu z komentarzem albo zastępuje nim stare oznaczenie; idempotentnie,
-    z zachowaniem kodowania, BOM i końców wierszy. Inne formaty, pliki binarne i niedekodowalne wracają bez zmian."""
+    z zachowaniem kodowania, BOM i końców wierszy. Inne formaty, pliki binarne, niedekodowalne, wygenerowane i skompilowane wracają
+    bez zmian."""
     if comment_syntax(extension) is None:
         return data
     try:
@@ -688,7 +738,10 @@ def stamp_header(extension: str, data: bytes) -> bytes:
 
 
 def stamp_bytes(path: str, data: bytes) -> bytes:
-    """Zwraca zawartość pliku z nagłówkiem producenta, gdy format dopuszcza komentarz; inne formaty bez zmian."""
+    """Zwraca zawartość pliku z nagłówkiem producenta, gdy format dopuszcza komentarz; inne formaty i pliki pod katalogiem
+    z `SKIP_DIRECTORIES` bez zmian (te same reguły co w poleceniu `danaco-header`)."""
+    if path_in_skipped_directory(path) or name_skip_reason(os.path.basename(path)):
+        return data
     return stamp_header(os.path.splitext(path)[1].lower(), data)
 
 
