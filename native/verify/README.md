@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Danaco Verify (`native/verify`)
 
 Program weryfikacji pracy agenta w Danaco Code CLI. Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/verify` zawiera pięć narzędzi: `TestRun`, `TestGate`, `EvidenceRecord`, `EvidenceVerify`, `CodeAnalyze`. Żadne z nich nie ma odpowiednika w serwerze MCP; zastępują uruchamianie testów i linterów w `Bash` z ręcznym czytaniem wyjścia. Manifest: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/verify/PROGRAM.md`, licencja: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/verify/LICENSE`.

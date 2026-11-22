@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin git — Repozytorium git
 
 Odczyt stanu, różnic i historii repozytorium git oraz zapis pod polityką: gałęzie i drzewa robocze, indeks do poziomu wiersza, schowek, rewizje z samokontrolą i punkty kontrolne stanu roboczego. Operacje niszczące przebiegają w dwóch krokach z kopią do odzyskania; wysyłanie do repozytorium zdalnego, scalanie i przepisywanie historii nie należą do pluginu.

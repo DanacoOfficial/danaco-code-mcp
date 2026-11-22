@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Danaco Tasks — narzędzia natywne (`native/tasks`)
 
 Lista zadań sesji Danaco Code CLI: `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate`. Każde wywołanie działa w tle przez `Executor.submit`, wynik przychodzi zdarzeniem doręczenia, w kontekście zostaje najwyżej 1000 znaków (`max_chars`), a pełny wynik trafia do `$DANACO_SESSION/native/results/work-N.txt`. Żadne narzędzie nie ma parametru oczekiwania.

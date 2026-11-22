@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Przegląd i przekazanie pracy agentów (`native/agents/review`)
 
 Katalog zawiera trzy narzędzia programu `agents`: `AgentHandback` (zwrot wyniku agenta w tle w ustalonym schemacie), `AgentReview` (niezależna weryfikacja zmiany przez panel agentów tylko do odczytu z jednym werdyktem) i `AgentMerge` (przeniesienie zmian z worktree agenta do drzewa głównego po kontroli zakresu zapisu i konfliktów). Dokument opisuje cel, polecenia, parametry, postać wyniku, sterowanie Operatora i połączenia wymagane od integratora.

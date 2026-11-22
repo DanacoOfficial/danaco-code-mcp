@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin test — Testy
 
 Uruchamianie testów projektu z wynikiem strukturalnym oraz bramka jakości porównująca pokrycie, podatności zależności i analizę kodu z progami Operatora. TestRun służy do pracy nad testami i awariami, TestGate do werdyktu przed zgłoszeniem pracy.

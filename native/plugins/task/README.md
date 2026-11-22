@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin task — Zadania sesji
 
 Lista zadań sesji jako plan pracy widoczny dla Operatora: zadania z priorytetem, zależnościami, kryterium ukończenia, zakresem zapisu i budżetem, w jednym pliku stanu katalogu sesji z tablicą i koszem. Zadania tworzy TaskCreate, przegląd i wybór następnego daje TaskList, kartę z historią TaskGet, zmianę, usunięcie w dwóch krokach i przywrócenie TaskUpdate, a przekazanie gotowych zadań agentom w tle TaskDispatch.

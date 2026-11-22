@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin session — Sesja
 
 Stan, raport i nadzór nad sesją: pulpit i raport z pracy, koszt i budżet, kontrola dziennika, ocena planowanego wywołania, załączniki Operatora, przestrzeń robocza wielu repozytoriów, punkty kontrolne plików i ponowne wykonanie tury. Status i Report pokazują stan i podsumowanie; SessionCost, SessionAudit i SessionPolicy odpowiadają na pytania o koszt, odmowy i dopuszczalność wywołania; SessionAttach, SessionWorkspace, SessionCheckpoint i SessionRewind zmieniają stan sesji w dwóch krokach z możliwością cofnięcia, przy czym przyjmowanie załączników, skład przestrzeni roboczej i cofanie tur należą wyłącznie do Operatora.

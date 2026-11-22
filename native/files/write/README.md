@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Narzędzia zapisu programu `files` (`native/files/write`)
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files/write` zawiera natywne odpowiedniki narzędzi MCP `Write`, `Edit` i `NotebookEdit`. Każda zmiana pliku przechodzi przez warstwę `native/safety`: analiza wpływu z alarmem przed zapisem, transakcja z migawką, kontrola po zapisie z samoczynnym wycofaniem, dziennik operacji dla narzędzia `Undo`. Eksport: `tools` z `index.ts` (`write`, `edit`, `notebookEdit`).

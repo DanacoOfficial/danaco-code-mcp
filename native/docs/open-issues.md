@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Decyzje Operatora nadal otwarte w narzędziach natywnych
 
 Plik wymienia wyłącznie decyzje Operatora dotyczące narzędzi natywnych (`/danaco-nexus/danaco-projects/danaco-code-mcp/native`), które czekają na rozstrzygnięcie. Każda pozycja ma numer karty z pliku `/danaco-nexus/danaco-cache/accounts/danaco-official/sessions/danaco-nexus-server/2026-11-19-936f9451/work/decyzje-operatora.md`; karta podaje kontekst, stan w kodzie, dowód, warianty i rekomendację. Stan sprawdzono w kodzie po scaleniu gałęzi `danacotools-native-core-docs`, `danacotools-native-vm` i `danacotools-native-files-git` (20.11.2026); karty wykonane w tym scaleniu (NT-02, NT-03, NT-11, NT-14, NT-20, NT-21, NT-22, VM-9, vm-2, vm-4, vm-5 i część vm-3) wymienia sekcja 16 pliku `acceptance.md`. Do czasu decyzji kod działa tak, jak opisuje kolumna „Stan w kodzie”.

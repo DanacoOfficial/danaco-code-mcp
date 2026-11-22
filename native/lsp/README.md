@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program `lsp` narzędzi natywnych Danaco Code CLI
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/lsp` zawiera narzędzia `Lsp` i `SearchCode` oraz interfejs `LspApi` dla innych programów. Każde wywołanie wykonuje się w tle przez wykonawcę rdzenia; wynik trafia do agenta zdarzeniem doręczenia, w kontekście najwyżej 1000 znaków (`max_chars`), pełny w `$DANACO_SESSION/native/results/work-N.txt`.

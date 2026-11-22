@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Nazwy narzędzi natywnych Danaco Code CLI
 
 Dokument ustala nazwy narzędzi, programów, poleceń i parametrów w katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/`. Jest wiążący dla autorów programów i dla przeglądu. Reguły sprawdza maszynowo kontrola nazw rdzenia (`/danaco-nexus/danaco-projects/danaco-code-mcp/native/core/naming.ts`), uruchamiana przy rejestracji narzędzia oraz poleceniem:

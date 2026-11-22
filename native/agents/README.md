@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Agenci w tle (`native/agents`)
 
 Pięć narzędzi zgodnych z MCP `agents`: `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList`. Agent w tle jest osobnym procesem Danaco Code CLI; nie widzi rozmowy zlecającego. Jedna tura agenta to jeden proces Code CLI prowadzony przez `context.spawn` w zadaniu `work-N` wywołania, które ją rozpoczęło. Pierwsza tura startuje z `--session-id`, każda kolejna z `--resume`, więc agent zachowuje kontekst.

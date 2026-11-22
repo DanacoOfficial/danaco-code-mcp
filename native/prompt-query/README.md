@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Danaco PromptQuery — kolejka promptów Operatora (`native/prompt-query`)
 
 Dokument opisuje program `prompt-query` z jednym narzędziem `PromptQuery` w katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/prompt-query/`: zasadę działania, polecenia, trwałość, uprawnienia, polecenie konsolowe oraz połączenie, które wykonuje Code CLI i rejestr zbiorczy. Jest samowystarczalny.

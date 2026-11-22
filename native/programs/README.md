@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program `programs` — katalog programów Danaco (`native/programs`)
 
 Natywne odpowiedniki narzędzi MCP programu `programs`: `SearchPrograms`, `ProgramsCatalog`, `ProgramsDescribe`, `ProgramsRun` oraz 16 narzędzi kategorii `Programs<Kategoria>`. Każde wywołanie działa w tle, wynik jest doręczany samoczynnie, w kontekście zostaje najwyżej 1000 znaków (`max_chars`), a pełny wynik leży w `$DANACO_SESSION/native/results/work-N.txt`. Same programy katalogu nie są częścią tego programu.

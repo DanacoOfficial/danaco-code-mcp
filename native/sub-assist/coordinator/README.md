@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Asystent koordynator Operatora (`SubcorAssist`)
 
 Katalog: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/sub-assist/coordinator`. Asystent koordynator jest strażnikiem PROCESU pracy agenta głównego. Działa w imieniu Operatora, równolegle z turą agenta głównego, i sam reaguje na zdarzenia sesji głównej: koryguje, zatrzymuje, cofa zmiany albo eskaluje sprawę do Operatora. Prowadzi też rejestr ustaleń sesji na podstawie rozmowy Operatora z agentem głównym.

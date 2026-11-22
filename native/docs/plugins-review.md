@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Przegląd jakości pluginów narzędzi natywnych
 
 Dokument zapisuje wynik przeglądu katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/plugins` wykonanego po uzupełnieniu treści wszystkich narzędzi: opisów krótkich czytanych jako jeden wykaz startowy sesji, skilli porównanych z kodem oraz poprawek kodu wynikających z uwag autorów skilli. Wszystkie polecenia uruchamia się w katalogu `native/`.

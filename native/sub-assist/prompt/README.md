@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Asystent promptu `SubpromAssist` (program `sub-assist`)
 
 Dokument opisuje jedno z trzech narzędzi programu `sub-assist`: asystenta promptu `SubpromAssist`. Środowisko wspólne trzech asystentów (profile, role, kontrakt okna, połączenia) oraz asystentów nadzorujących opisuje `/danaco-nexus/danaco-projects/danaco-code-mcp/native/sub-assist/README.md`. Operator przekazuje asystentowi treść, którą chce skierować do agenta głównego; asystent (model `claude-haiku-5-5`) redaguje ją wiernie w propozycję promptu zadaniowego, a Operator decyduje przyciskiem, co stanie się z propozycją. Dokument wystarcza do podłączenia programu w Code CLI i do zbudowania okna bocznego w kliencie bez czytania kodu.

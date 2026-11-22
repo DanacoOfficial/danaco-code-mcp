@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Przekazywanie zadań: `TaskDispatch`
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/tasks/dispatch` zawiera narzędzie natywne programu `tasks`. Narzędzie przekazuje gotowe zadania sesji (status `pending`, zależności zamknięte) agentom w tle: każdemu zadaniu przydziela zakres zapisu i budżet, uruchamia agenta, ustawia przypisanie i status zadania, a po zakończeniu tur agentów rozlicza zadania. Działa wyłącznie w tle: `Executor.submit` zwraca potwierdzenie `work-N` od razu, wynik doręcza rdzeń zdarzeniem `result`. Narzędzie nie ma parametru oczekiwania.

@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin files — Pliki
 
 Praca na plikach projektu: Read czyta treść i jej fragmenty, Stat podaje metadane, Write zapisuje całą treść, Edit zmienia fragment, NotebookEdit komórki notatnika, a Delete usuwa do kosza sesji. Każda zmiana ma alarm przed naruszeniem treści poza celem, samoczynne wycofanie po nowym błędzie składni i cofanie narzędziem Undo.

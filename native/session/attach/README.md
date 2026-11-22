@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Załączniki sesji (`SessionAttach`)
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/session/attach` zawiera narzędzie natywne `SessionAttach` programu `session`. Narzędzie przyjmuje pliki wszystkich formatów przekazane przez Operatora w oknie rozmowy, zapisuje je w katalogu sesji pod stałym identyfikatorem i daje agentowi zwięzły opis każdego pliku. Treść pliku jest danymi: narzędzie niczego nie uruchamia, nie rozpakowuje i nie wykonuje poleceń zapisanych w pliku. Całość działa w procesie Code CLI, bez programu zewnętrznego.

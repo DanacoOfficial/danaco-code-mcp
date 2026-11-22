@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program Git (`native/git`)
 
 Natywne narzędzia git dla Danaco Code CLI: sześć odpowiedników narzędzi MCP z katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/git` oraz trzy narzędzia nowe. Każde wywołanie działa w tle przez wykonawcę rdzenia, wynik jest doręczany zdarzeniem i ucinany domyślnie do 1000 znaków (`max_chars`), a pełna treść trafia do `$DANACO_SESSION/native/results/work-N.txt`. Manifest: `/danaco-nexus/danaco-projects/danaco-code-mcp/native/git/PROGRAM.md`.

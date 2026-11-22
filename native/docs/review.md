@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Przegląd narzędzi natywnych Danaco Code CLI
 
 Dokument zawiera ustalenia przeglądu katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/` względem listy kontrolnej `/danaco-nexus/danaco-projects/danaco-code-mcp/native/docs/requirements.md` i wymagań Operatora. Przegląd wykonano na gałęzi `danacotools-integration` po rewizji `484aba3`. Każde ustalenie ma wagę (krytyczna, wysoka, średnia, niska), stan (naprawione albo otwarte), miejsce w kodzie i test potwierdzający naprawę.
