@@ -176,6 +176,8 @@ class SkipTests(HeaderCommandCase):
             "package-lock.json": ("{}", "lock"),
             "Cargo.lock": ("# lock\n", "lock"),
             "poetry.lock": ("# lock\n", "lock"),
+            "pnpm-lock.yaml": ("lockfileVersion: '9.0'\n", "lock"),
+            "npm-shrinkwrap.json": ("{}", "lock"),
             "LICENSE": ("MIT\n", "license"),
             "LICENSE.md": ("MIT\n", "license"),
             "NOTICE": ("Notice\n", "license"),
