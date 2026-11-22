@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Bloki `resource_link` wyniku ProgramsDescribe: skill (zasób `danaco://programs/skill/…`), plik programu (`file://`, tylko gdy istnieje
 lokalnie) i wpis rejestru; tekst wyniku bez zmian, brak bloków przy błędzie i przy `DANACO_TOOLS_CORE_RESULT_LINKS=0`. Serwer Danaco
 w osobnym procesie na tymczasowym katalogu programów (tryb local)."""

@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pozycje startowe serwera Danaco: grupy narzędzi ładowane na żądanie (trzy poziomy).
 
 Poziom 1 (start sesji): `tools/list` zawiera wyłącznie 29 pozycji grup: 9 grup narzędzi, 16 kategorii programów i 4 maszyny

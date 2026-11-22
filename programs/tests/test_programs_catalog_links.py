@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Bloki `resource_link` w wyniku ProgramsCatalog: odnośnik do zasobu katalogu, odnośniki do skilli programów kategorii, odnośniki `file://`
 przy wyłączonych zasobach, kategoria spoza przydziału, `DANACO_TOOLS_CORE_RESULT_LINKS=0` i `tools/list` bez różnic."""
 from __future__ import annotations

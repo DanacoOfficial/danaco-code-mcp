@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Katalog wyników narzędzi dla Danaco Official (zmienna `DANACO_TOOLS_CORE_RESULTS_DIR`) i zapis wyniku do pliku (`save_to`).
 
 Układ katalogu wyników: katalog sesji z plikami `activity.jsonl`, `activity.md`, `tasks.md` oraz podkatalogami `reports/` i

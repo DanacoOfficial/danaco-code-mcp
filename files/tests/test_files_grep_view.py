@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Widok wyniku `SearchContent` (PW-32): odnośniki `file://` przy `files_with_matches` (PW-03) i powiadomienia postępu `przeszukuję` (PW-01).
 
 Tekst wyniku pozostaje bez zmian: test porównuje go z tekstem tego samego wywołania przy wyłączonych odnośnikach, a zrzuty

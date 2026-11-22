@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy programu Shell (narzędzia `Bash` i `Jobs`) na prawdziwym rdzeniu `mcp_core`.
 
 Wywołania idą przez `Server.handle` (jak z `tools/call`); polecenia pierwszego planu działają w trwałej sesji bash, zadania w tle

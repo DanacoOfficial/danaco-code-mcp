@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Interfejs zgodny z hookami /danaco-nexus/danaco-config i klientem `danaco-vm`; zmiana nazw w etapie zmiennych.
 
 Zbiera literały współdzielone z zewnętrznymi konsumentami: operacje i flagi polecenia `danaco-vm`, wartości profili klienta oraz nazwy

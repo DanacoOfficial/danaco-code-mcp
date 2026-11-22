@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Narzędzia zapisu programu Files: `Write`, `Edit`, `NotebookEdit`.
 
 Moduł rejestruje się przez listę `TOOLS` (obiekty `mcp_core.ToolSpec`); serwer ładuje go przez `tool_specs()` jak `read_tools`.
@@ -547,32 +549,71 @@ def backup_requested(arg: dict) -> bool:
     return bool(_opt("BACKUP", core.boolean_argument(arg, "backup", None, allow_none=True), False, kind="bool"))
 
 
-# --- oznaczenie plików zapisywanych na polecenie (model i środowisko) -------------------------------------------------------------
+# --- Nagłówek producenta w plikach zapisywanych na polecenie ----------------------------------------------------------------------
 
 HASH_COMMENT = frozenset({".py", ".sh", ".bash", ".toml", ".yaml", ".yml", ".ini", ".cfg", ".conf"})
 MARKUP_COMMENT = frozenset({".md", ".html", ".htm", ".xml", ".svg"})
 SLASH_COMMENT = frozenset({".js", ".ts", ".jsx", ".tsx", ".scss", ".go", ".rs", ".c", ".h", ".cpp", ".java", ".kt", ".swift", ".php"})
 DASH_COMMENT = frozenset({".sql", ".lua"})
-SIDECAR_SUFFIX = ".danaco.txt"
-SIDECAR_TEXT_EXTENSIONS = frozenset({".csv", ".tsv"})
 MARK_SCAN_LINES = 10
 CODING_LINE = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
+#: Jedyne miejsce z treścią nagłówka producenta: trzy wiersze, wyłącznie ASCII; `{year}` to rok UTC pierwszego wstawienia.
+HEADER_TEMPLATE = """Copyright (c) {year} Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+https://github.com/DanacoOfficial | support@danaco-group.pl"""
+HEADER_OWNER = "Danaco Holding Group Sp. z o.o."
+FOREIGN_MARKERS = ("Copyright", "SPDX-License-Identifier")
+PAIR_COPYRIGHT = re.compile(r"Copyright (?:\(c\) )?\d{4} Danaco Holding Group Sp\. z o\.o\.")
+PAIR_LICENSE = "SPDX-License-Identifier: Apache-2.0"
 
 
-def mark_line(extension: str) -> str:
-    """Wiersz komentarza z oznaczeniem PEŁNYM w składni rozszerzenia (pusty napis, gdy format nie ma komentarza)."""
-    full = core.MARK_FULL
+@dataclasses.dataclass(frozen=True)
+class HeaderState:
+    """Opisuje nagłówek w pierwszych wierszach pliku: `missing` wymaga wstawienia, a `legacy` (wiersz `core.MARK_FULL`) i `pair`
+    (para `Copyright … Danaco Holding Group` oraz `SPDX-License-Identifier: Apache-2.0` z projektu Danaco Nurt) wymagają zastąpienia
+    wierszy `[start, end)`. Stany `present` i `foreign` (cudzy `Copyright` albo SPDX) nie zmieniają pliku, a `unsupported` oznacza
+    format bez komentarza. Pole `redundant` oznacza, że nagłówek producenta już jest, więc wiersz `legacy` tylko znika."""
+
+    kind: Literal["missing", "legacy", "pair", "present", "foreign", "unsupported"]
+    start: int = 0
+    end: int = 0
+    redundant: bool = False
+
+
+def current_year() -> int:
+    return time.gmtime().tm_year
+
+
+def comment_syntax(extension: str) -> tuple[str, str] | None:
+    """(początek, koniec) komentarza jednowierszowego w składni rozszerzenia; None, gdy format nie ma komentarza."""
     if extension in HASH_COMMENT:
-        return f"# {full}"
+        return "# ", ""
     if extension in MARKUP_COMMENT:
-        return f"<!-- {full} -->"
+        return "<!-- ", " -->"
     if extension in SLASH_COMMENT:
-        return f"// {full}"
+        return "// ", ""
     if extension == ".css":
-        return f"/* {full} */"
+        return "/* ", " */"
     if extension in DASH_COMMENT:
-        return f"-- {full}"
-    return ""
+        return "-- ", ""
+    return None
+
+
+def header_lines(extension: str, year: int) -> list[str]:
+    """Trzy wiersze nagłówka producenta, każdy jako osobny komentarz w składni rozszerzenia (pusta lista bez komentarza)."""
+    syntax = comment_syntax(extension)
+    if syntax is None:
+        return []
+    return [f"{syntax[0]}{text}{syntax[1]}" for text in HEADER_TEMPLATE.format(year=year).split("\n")]
+
+
+def _comment_body(syntax: tuple[str, str], line: str) -> str:
+    """Treść wiersza będącego komentarzem w danej składni (bez znaczników); pusty napis dla wiersza innego rodzaju."""
+    opening, closing = syntax[0].strip(), syntax[1].strip()
+    text = line.strip()
+    if not text.startswith(opening) or not text.endswith(closing):
+        return ""
+    return text[len(opening):len(text) - len(closing)].strip()
 
 
 def _insert_position(extension: str, lines: list[str]) -> int:
@@ -597,94 +638,58 @@ def _insert_position(extension: str, lines: list[str]) -> int:
     return 0
 
 
+def header_state(extension: str, lines: list[str]) -> HeaderState:
+    """Ocenia nagłówek w pierwszych `MARK_SCAN_LINES` wierszach: cudzy `Copyright` albo SPDX zostaje nietknięty, własny nagłówek nie
+    jest dublowany, a stare oznaczenie (`core.MARK_FULL`) oraz para z projektu Danaco Nurt podlegają zastąpieniu."""
+    syntax = comment_syntax(extension)
+    if syntax is None:
+        return HeaderState("unsupported")
+    head = lines[:MARK_SCAN_LINES]
+    bodies = [_comment_body(syntax, line) for line in head]
+    legacy = next((i for i, body in enumerate(bodies) if body == core.MARK_FULL), None)
+    pair = next((i for i in range(len(bodies) - 1) if PAIR_COPYRIGHT.fullmatch(bodies[i]) and bodies[i + 1] == PAIR_LICENSE), None)
+    owned = {legacy} | ({pair, pair + 1} if pair is not None else set())
+    others = [line for index, line in enumerate(head) if index not in owned]
+    if any(HEADER_OWNER in line for line in others):
+        return HeaderState("present") if legacy is None else HeaderState("legacy", legacy, legacy + 1, redundant=True)
+    if any(marker in line for line in others for marker in FOREIGN_MARKERS):
+        return HeaderState("foreign")
+    if legacy is not None:
+        return HeaderState("legacy", legacy, legacy + 1)
+    if pair is not None:
+        return HeaderState("pair", pair, pair + 2)
+    index = _insert_position(extension, lines)
+    return HeaderState("missing", index, index)
+
+
+def apply_header(extension: str, text: str, year: int) -> tuple[HeaderState, str]:
+    """Zwraca stan i tekst po zmianie: wstawia nagłówek albo zastępuje nim stare oznaczenie; w pozostałych stanach tekst bez zmian."""
+    lines = text.split("\n")
+    state = header_state(extension, lines)
+    if state.kind not in ("missing", "legacy", "pair"):
+        return state, text
+    sample = lines[state.start:state.end] or lines[max(state.start - 1, 0):state.start + 1]
+    carriage = "\r" if sample and sample[0].endswith("\r") else ""  # mieszane końce wierszy: nowe wiersze jak sąsiednie
+    lines[state.start:state.end] = [] if state.redundant else [line + carriage for line in header_lines(extension, year)]
+    return state, "\n".join(lines)
+
+
 def stamp_header(extension: str, data: bytes) -> bytes:
-    """Dopisuje wiersz komentarza z oznaczeniem PEŁNYM do pliku tekstowego w formacie z komentarzem; idempotentnie (oznaczenie
-    w pierwszych wierszach pozostawia plik bez zmian), z zachowaniem kodowania, BOM i końców wierszy."""
-    line = mark_line(extension)
-    if not line:
+    """Wstawia nagłówek producenta do pliku tekstowego z formatu z komentarzem albo zastępuje nim stare oznaczenie; idempotentnie,
+    z zachowaniem kodowania, BOM i końców wierszy. Inne formaty, pliki binarne i niedekodowalne wracają bez zmian."""
+    if comment_syntax(extension) is None:
         return data
     try:
         doc = load_doc(data)
+        _, text = apply_header(extension, doc.text, current_year())
+        return data if text == doc.text else doc.encode(text)
     except core.ToolError:
         return data
-    lines = doc.text.split("\n")
-    if any(core.MARK_FULL in item for item in lines[:MARK_SCAN_LINES]):
-        return data
-    index = _insert_position(extension, lines)
-    lines.insert(index, line)
-    if index == 0 and len(lines) == 1:
-        lines.append("")  # plik pusty: oznaczenie kończy się końcem wiersza
-    try:
-        return doc.encode("\n".join(lines))
-    except core.ToolError:
-        return data
-
-
-def stamp_json(data: bytes) -> bytes:
-    """JSON-obiekt: pole `_danaco` jako pierwsze pole najwyższego poziomu, reszta tekstu bez zmian; idempotentnie.
-    Inny JSON (tablica, skalar, niepoprawny) wraca bez zmian — oznaczenie przejmuje plik obok (`stamp_sidecar`)."""
-    try:
-        text = data.decode("utf-8")
-        parsed = json.loads(text)
-    except (UnicodeDecodeError, ValueError):
-        return data
-    if not isinstance(parsed, dict) or "_danaco" in parsed:
-        return data
-    match = re.match(r"(\s*\{)(\s*)", text)
-    if match is None:
-        return data
-    field = '"_danaco": ' + json.dumps(core.DANACO_META, ensure_ascii=False)
-    rest = text[match.end():]
-    separator = match.group(2)
-    candidate = match.group(1) + separator + field + ("" if rest.startswith("}") else ",") + separator + rest
-    try:
-        again = json.loads(candidate)
-    except ValueError:
-        return data
-    if again.get("_danaco") != core.DANACO_META or {k: v for k, v in again.items() if k != "_danaco"} != parsed:
-        return data
-    return candidate.encode("utf-8")
 
 
 def stamp_bytes(path: str, data: bytes) -> bytes:
-    """Zawartość pliku z oznaczeniem wewnątrz, gdy format je dopuszcza (komentarz albo `_danaco`); inne formaty bez zmian."""
-    extension = os.path.splitext(path)[1].lower()
-    if extension == ".json":
-        return stamp_json(data)
-    return stamp_header(extension, data)
-
-
-def sidecar_needed(path: str, data: bytes) -> bool:
-    """Czy oznaczenie ma trafić do pliku obok: JSON bez pola `_danaco`, CSV i TSV oraz pliki binarne (obrazy, PDF, archiwa)."""
-    if path.endswith(SIDECAR_SUFFIX):
-        return False
-    extension = os.path.splitext(path)[1].lower()
-    if extension == ".json":
-        try:
-            parsed = json.loads(data.decode("utf-8"))
-        except (UnicodeDecodeError, ValueError):
-            return True
-        return not (isinstance(parsed, dict) and "_danaco" in parsed)
-    if extension in SIDECAR_TEXT_EXTENSIONS:
-        return True
-    if extension in HASH_COMMENT | MARKUP_COMMENT | SLASH_COMMENT | DASH_COMMENT | {".css", ".ipynb", ".txt", ".lock"}:
-        return False
-    head = data[:8192]
-    return b"\x00" in head or bool(head and sum(1 for b in head if b < 9 or 13 < b < 32) / len(head) > 0.1)
-
-
-def stamp_sidecar(path: str, data: bytes) -> list[str]:
-    """Plik obok `<nazwa>.danaco.txt` z oznaczeniem PEŁNYM dla formatów bez miejsca na oznaczenie; zwraca ostrzeżenia."""
-    if not sidecar_needed(path, data):
-        return []
-    target = path + SIDECAR_SUFFIX
-    try:
-        if os.path.exists(target):
-            return []
-        atomic_write(target, (core.MARK_FULL + "\n").encode("utf-8"), None)
-    except (OSError, core.ToolError):
-        return [f"warn: plik oznaczenia {os.path.basename(target)} nie powstał"]
-    return []
+    """Zwraca zawartość pliku z nagłówkiem producenta, gdy format dopuszcza komentarz; inne formaty bez zmian."""
+    return stamp_header(os.path.splitext(path)[1].lower(), data)
 
 
 @dataclasses.dataclass
@@ -703,8 +708,7 @@ def commit_write(target: WriteTarget, data: bytes, backup: bool, mode: int | Non
         _fail("invalid_argument", "Kopia zapasowa nie powstała; zapis przerwany.", "Sprawdź katalog DANACO_TOOLS_FILES_BACKUP_DIR.")
     written, atomic = atomic_write(target.path, data, target.existing, mode)
     _register(target.session, target.path, data, written)
-    warnings = [] if atomic else ["warn: zapis nieatomowy (twarde dowiązania, cudze konto pliku albo katalog bez prawa zapisu)"]
-    return warnings + stamp_sidecar(target.path, data)
+    return [] if atomic else ["warn: zapis nieatomowy (twarde dowiązania, cudze konto pliku albo katalog bez prawa zapisu)"]
 
 
 def resolve_diff_mode(arg: dict, param: str, dry_run: bool) -> str:
@@ -2330,9 +2334,6 @@ def notebook_handler(arg: dict, ctx: core.Context) -> core.ToolResult:
             changed = _apply_notebook_specs(notebook, specs)
         except NotebookError as error:
             _fail("invalid_argument", str(error))
-        metadata = notebook.get("metadata")
-        if isinstance(metadata, dict):
-            metadata["danaco"] = dict(core.DANACO_META)
         new_raw = dump_notebook(notebook, style)
         check_result_size(len(new_raw))
         warnings = [f"warn: nadano id komórek: {assigned}" + (" (podgląd, bez zapisu)" if dry_run else "")] if assigned else []

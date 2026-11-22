@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Lista dozwolona zmiennych środowiska serwerów MCP, położenie konfiguracji (`config_root`) i resolver `DANACO_SESSION`.
 
 Ustawienia: `env_get`/`env_int` sprawdzają nazwę podaną (głowa grupy `DANACO_CODE_CLI_…`, zmienna w grupie `DANACO_…`), drugą formę, alias `DANACO_<N>`

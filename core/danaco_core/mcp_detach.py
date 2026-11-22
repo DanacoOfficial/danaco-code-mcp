@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Przeniesienie długiego wywołania narzędzia w tło (reguła 3 s dla wszystkich narzędzi serwera).
 
 `open` rejestruje trwające `tools/call` i uruchamia budzik. Gdy obsługa nie odpowie w `DANACO_TOOLS_CORE_DETACH_AFTER_S` sekund
