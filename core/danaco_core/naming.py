@@ -20,7 +20,7 @@ NAME_PATTERN = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git")
 #: Zamknięta lista nazw bez rodziny (B.3.3).
 BARE: tuple[str, ...] = ("Read", "Write", "Edit", "Stat", "NotebookEdit", "Bash", "Jobs", "PowerShell", "Fetch", "Report", "Status",
-                         "Monitor", "Lsp")
+                         "Monitor", "Lsp", "Nurt")
 
 #: Klucz macierzy pól wspólnych rdzenia (`COMMON_MATRIX`) dla nazw po zbudowaniu; zachowuje zachowanie pól wspólnych z rewizji źródłowej.
 LEGACY_SHORT: dict[str, str] = {

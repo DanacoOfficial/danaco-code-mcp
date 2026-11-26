@@ -42,7 +42,7 @@ grupy; wywołanie kategorii programów odblokowuje `ProgramsCatalog`, `SearchPro
 
 | Pozycja | Członkowie |
 |---|---|
-| `DanacoShell` | Bash, PowerShell, Jobs, Monitor |
+| `DanacoShell` | Nurt, Bash, PowerShell, Jobs, Monitor (Nurt tylko przy obecnym programie nurt) |
 | `DanacoFiles` | Read, Write, Edit, SearchFile, SearchContent, Stat, NotebookEdit |
 | `DanacoGit` | GitStatus, GitDiff, GitLog, GitShow, GitBranch, GitCommit |
 | `DanacoLsp` | Lsp, SearchCode |
