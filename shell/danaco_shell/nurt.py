@@ -78,6 +78,9 @@ class NurtServer:
 
     def start(self) -> None:
         environment = dict(os.environ, NO_COLOR="1")
+        runtime = f"/run/user/{os.getuid()}"
+        if not environment.get("XDG_RUNTIME_DIR") and os.path.isdir(runtime):
+            environment["XDG_RUNTIME_DIR"] = runtime  # Bez tej zmiennej nurt nie widzi działającej usługi konta (nurt service).
         stderr = open(log_path(), "a", encoding="utf-8")  # noqa: SIM115 - plik przechodzi na własność procesu potomnego
         try:
             self.process = subprocess.Popen([self.binary, "serve", "--stdio"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
