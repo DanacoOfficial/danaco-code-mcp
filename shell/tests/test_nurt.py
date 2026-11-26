@@ -15,6 +15,8 @@ import secrets
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -122,6 +124,32 @@ class NurtToolTests(base.ShellCase):
     def test_dead_process_is_started_again(self):
         self.nurt(program=f'list "{self.work}"')
         shell_nurt._SERVER.stop()
+        result = self.nurt(program=f'list "{self.work}"')
+        self.assertFalse(result.get("isError", False), self.text(result))
+
+    def slow_program(self, seconds: int) -> str:
+        return f'run ["sleep", "{seconds}"] cwd: "{self.work}" track_changes: none'
+
+    def test_slow_program_does_not_block_other_calls(self):
+        self.nurt(program=f'list "{self.work}"')
+        slow = threading.Thread(target=lambda: shell_nurt.server().call(
+            "run", {"nurt": "1.0", "program": self.slow_program(6)}, 30))
+        slow.start()
+        time.sleep(0.5)
+        started = time.monotonic()
+        result = self.nurt(program=f'list "{self.work}"')
+        elapsed = time.monotonic() - started
+        slow.join()
+        self.assertFalse(result.get("isError", False), self.text(result))
+        self.assertLess(elapsed, 3.0)
+
+    def test_cancelled_call_stops_the_program_in_nurt(self):
+        self.nurt(program=f'list "{self.work}"')
+        started = time.monotonic()
+        with mock.patch.object(shell_nurt.mcp_notify, "cancelled", side_effect=lambda: time.monotonic() - started > 1.0):
+            with self.assertRaises(shell_nurt.NurtCancelled):
+                shell_nurt.server().call("run", {"nurt": "1.0", "program": self.slow_program(60)}, 120)
+        self.assertLess(time.monotonic() - started, 15.0)
         result = self.nurt(program=f'list "{self.work}"')
         self.assertFalse(result.get("isError", False), self.text(result))
 

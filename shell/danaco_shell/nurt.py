@@ -3,8 +3,9 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 """Narzędzie Nurt programu Shell: programy języka Danaco Nurt wykonywane przez trwały proces `nurt serve --stdio` (protokół nurt-rpc/1).
 
-Jeden proces na serwer MCP sesji; żądania idą kolejno, więc zmiana i jej cofnięcie nie mijają się w kolejności. Proces, który zakończył pracę,
-jest uruchamiany ponownie przy następnym wywołaniu; dziennik Nurt leży na dysku, więc cofanie działa także po ponownym uruchomieniu.
+Jeden proces na serwer MCP sesji; każde wywołanie czeka na własną odpowiedź, a anulowanie wywołania przerywa program w Nurt. Proces,
+który zakończył pracę, jest uruchamiany ponownie przy następnym wywołaniu; dziennik Nurt leży na dysku, więc cofanie działa także po
+ponownym uruchomieniu.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ import time
 from typing import Any
 
 from danaco_core import mcp_core as core
+from danaco_core import mcp_notify
 
 AREA = "SHELL"
 PROTOCOL = "nurt-rpc/1"
@@ -27,6 +29,7 @@ NURT_FALLBACK = "/danaco-nexus/danaco-programs/code/narzedzia/nurt/current/nurt"
 START_TIMEOUT_S = 20.0
 DEFAULT_TIMEOUT_S = 120.0
 CANCEL_GRACE_S = 10.0
+POLL_S = 0.25
 INPUTS = ("program", "accept", "cursor")
 OPTIONS = ("preview", "base", "limit", "diff", "diff_context", "max_chars", "timeout", "script", "language")
 DURATION = re.compile(r"(\d+)(ms|s|m|h|d)")
@@ -61,15 +64,25 @@ def log_path() -> str:
     return os.path.join(directory, f"serve-{os.getpid()}.log")
 
 
+class NurtCancelled(Exception):
+    """Klient anulował wywołanie, a Nurt potwierdził przerwanie programu albo nie zdążył odpowiedzieć."""
+
+
 class NurtServer:
-    """Trwały proces `nurt serve --stdio` z odczytem odpowiedzi w osobnym wątku."""
+    """Trwały proces `nurt serve --stdio` z odczytem odpowiedzi w osobnym wątku i współbieżnymi żądaniami.
+
+    Każde wywołanie narzędzia czeka tylko na własną odpowiedź, więc wolny program nie blokuje odczytu, pomocy ani innych programów.
+    Anulowanie wywołania przez klienta (`notifications/cancelled`, zatrzymanie zadania job-N) i przekroczenie czasu wysyłają do
+    Nurt żądanie `cancel`; proces jest zatrzymywany dopiero wtedy, gdy nie odpowie także na nie.
+    """
 
     def __init__(self, binary: str) -> None:
         self.binary = binary
         self.process: subprocess.Popen[str] | None = None
         self.replies: dict[str, queue.Queue[dict[str, Any]]] = {}
         self.replies_lock = threading.Lock()
-        self.call_lock = threading.Lock()
+        self.start_lock = threading.Lock()
+        self.send_lock = threading.Lock()
         self.next_id = 0
         self.info: dict[str, Any] = {}
 
@@ -108,16 +121,30 @@ class NurtServer:
                 box.put(message)
 
     def send(self, message: dict[str, Any]) -> None:
-        assert self.process is not None and self.process.stdin is not None
-        self.process.stdin.write(json.dumps(message, ensure_ascii=False) + "\n")
-        self.process.stdin.flush()
+        with self.send_lock:
+            assert self.process is not None and self.process.stdin is not None
+            self.process.stdin.write(json.dumps(message, ensure_ascii=False) + "\n")
+            self.process.stdin.flush()
 
-    def exchange(self, method: str, params: dict[str, Any] | None, wait_s: float) -> dict[str, Any]:
-        """Wysyła jedno żądanie i czeka na odpowiedź; po czasie wysyła `cancel` i czeka jeszcze CANCEL_GRACE_S."""
-        self.next_id += 1
-        key = str(self.next_id)
-        box: queue.Queue[dict[str, Any]] = queue.Queue()
+    def wait_reply(self, box: queue.Queue[dict[str, Any]], wait_s: float, watch_cancel: bool) -> dict[str, Any] | None:
+        """Czeka na odpowiedź do `wait_s`; przy `watch_cancel` kończy wcześniej, gdy klient anulował wywołanie (wynik None)."""
+        deadline = time.monotonic() + wait_s
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return None
+            try:
+                return box.get(timeout=min(left, POLL_S))
+            except queue.Empty:
+                if watch_cancel and mcp_notify.cancelled():
+                    return None
+
+    def exchange(self, method: str, params: dict[str, Any] | None, wait_s: float, watch_cancel: bool = False) -> dict[str, Any]:
+        """Wysyła jedno żądanie i czeka na odpowiedź; po czasie albo po anulowaniu wysyła `cancel` i czeka jeszcze CANCEL_GRACE_S."""
         with self.replies_lock:
+            self.next_id += 1
+            key = str(self.next_id)
+            box: queue.Queue[dict[str, Any]] = queue.Queue()
             self.replies[key] = box
         try:
             message: dict[str, Any] = {"jsonrpc": "2.0", "id": key, "method": method}
@@ -127,29 +154,33 @@ class NurtServer:
                 self.send(message)
             except (BrokenPipeError, OSError) as error:
                 raise NurtUnavailable(f"proces nurt serve nie przyjmuje żądań: {error}") from None
-            try:
-                return box.get(timeout=wait_s)
-            except queue.Empty:
-                pass
+            reply = self.wait_reply(box, wait_s, watch_cancel)
+            if reply is not None:
+                return reply
+            cancelled = watch_cancel and mcp_notify.cancelled()
             try:
                 self.send({"jsonrpc": "2.0", "id": f"{key}-cancel", "method": "cancel", "params": {"request_id": key}})
             except (BrokenPipeError, OSError):
                 pass
-            try:
-                return box.get(timeout=CANCEL_GRACE_S)
-            except queue.Empty:
+            reply = self.wait_reply(box, CANCEL_GRACE_S, False)
+            if reply is None:
                 self.stop()
-                raise NurtUnavailable(f"nurt serve nie odpowiedział w {wait_s + CANCEL_GRACE_S:.0f} s; proces zatrzymany") from None
+                if cancelled:
+                    raise NurtCancelled("Nurt nie przerwał programu po anulowaniu; proces nurt serve zatrzymany")
+                raise NurtUnavailable(f"nurt serve nie odpowiedział w {wait_s + CANCEL_GRACE_S:.0f} s; proces zatrzymany")
+            if cancelled:
+                raise NurtCancelled("program przerwany po anulowaniu wywołania")
+            return reply
         finally:
             with self.replies_lock:
                 self.replies.pop(key, None)
 
     def call(self, method: str, params: dict[str, Any], wait_s: float) -> dict[str, Any]:
-        """Żądanie w kolejce wywołań; martwy proces jest uruchamiany ponownie przed wysłaniem."""
-        with self.call_lock:
+        """Wysyła żądanie bez czekania na inne wywołania; martwy proces jest uruchamiany ponownie przed wysłaniem."""
+        with self.start_lock:
             if not self.alive():
                 self.start()
-            return self.exchange(method, params, wait_s)
+        return self.exchange(method, params, wait_s, watch_cancel=True)
 
     def stop(self) -> None:
         process, self.process = self.process, None
@@ -218,6 +249,8 @@ def tool_nurt(arg: dict, ctx: core.Context) -> core.ToolResult:
     target = str(arg.get("program") or arg.get("accept") or arg.get("cursor") or "")
     try:
         reply = server().call("run", request, wait_s)
+    except NurtCancelled as error:
+        raise core.ToolError("timeout", f"Nurt: {error}.", "Sprawdź skutek programem history; przerwana zmiana jest wycofana.") from None
     except NurtUnavailable as error:
         raise core.ToolError("unavailable", f"Nurt: {error}.", "Ponów wywołanie; proces nurt serve uruchomi się od nowa.") from None
     if "error" in reply and "result" not in reply:
@@ -243,12 +276,13 @@ NURT_TEXT = """Wykonuje program języka Danaco Nurt na plikach, treści, procesa
 - Ścieżki bezwzględne w cudzysłowie, bez cd, $, flag i ;. Wyrażenie regularne: /todo/i. Etapy łączy |> (rekordy, nie tekst).
 - Jeden program ma najwyżej jedną zmianę, na końcu ciągu. Błąd zatrzymuje program przed zmianą i podaje poprawkę.
 - undo cofa ostatnią zmianę sesji, undo id: N wskazaną; redo, history. preview true liczy skutek bez zmiany.
-- E_AMBIGUOUS: wywołanie z samym accept (c1). Kolejna strona: cursor. Pomoc: help "replace", catalog.
+- E_AMBIGUOUS: wywołanie z samym accept (c1). Kolejna strona: cursor.
+- Pomoc: help "replace" (polecenie), help "core" kind: group (wykaz poleceń), help "" kind: syntax (składnia), help search: "git".
 - Odczyt: list "/a"; find "/a" glob: "**/*.go" type: file; read "/a/f" last: 20; read "/a/f" lines: 10..20.
 - Szukanie: search /old/ "/a/src"; find "/a" glob: "*.rs" |> count.
 - Zmiana: replace /old/ "new" in: ["/a/f.go"]; write "/a/f" "x\\n" mode: append; create "/a/out" type: directory.
 - Pliki: copy "/a" to: "/b"; move "/a/f" to: "/b"; remove "/a/build"; find "/a" glob: "*.tmp" depth: 1 |> remove.
-- Programy (bez powłoki): run ["make", "test"] cwd: "/a" timeout: 60s env: {"CI": "1"} background: true (klucze env w cudzysłowie).
+- Programy (bez powłoki): run ["make", "test"] cwd: "/a" timeout: 60s env: {"CI": "1"} background: true (klucze env w cudzysłowie); w dużym katalogu (cwd "/") track_changes: none.
 - System: processes; disks; ports state: listen; git.status "/a"; http.request "https://example.com".
 
 NIE należy zmieniać plików przez Bash, gdy Nurt ma polecenie. NIE należy łączyć kilku zmian w jednym programie.
