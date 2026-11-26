@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           danaco_shell.nurt
+# Responsibility:   Nurt tool of the Shell program: runs Danaco Nurt programs through a persistent nurt serve --stdio process.
+# Dependencies:     json, os, queue, re, subprocess, tempfile, threading, time; danaco_core (mcp_core, mcp_notify); the nurt program.
+# Author:           Danaco Official
+# Version:          see the release version of danaco-code-mcp
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Narzędzie Nurt programu Shell: programy języka Danaco Nurt wykonywane przez trwały proces `nurt serve --stdio` (protokół nurt-rpc/1).
 
 Jeden proces na serwer MCP sesji; każde wywołanie czeka na własną odpowiedź, a anulowanie wywołania przerywa program w Nurt. Proces,
@@ -318,3 +325,7 @@ def tool_spec() -> core.ToolSpec:
         {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}, NURT_RESULT, "exec",
         common=["verbosity", "meta", "save_to"], target=lambda arg: str(arg.get("program") or arg.get("accept") or arg.get("cursor") or "-"),
         mask_output=True)
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
