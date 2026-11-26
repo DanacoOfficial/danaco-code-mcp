@@ -1,6 +1,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           shell.tests.test_nurt
+# Responsibility:   Tests of the Nurt tool: request envelope, durations, concurrent calls and cancellation on a real nurt serve process.
+# Dependencies:     unittest, threading, tempfile; test_shell_mcp, danaco_core.mcp_core, danaco_shell.nurt, danaco_shell.tools; the nurt program.
+# Author:           Danaco Official
+# Version:          see the release version of danaco-code-mcp
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy narzędzia Nurt: koperta żądania i czas bez programu nurt oraz wywołania przez `Server.handle` na prawdziwym procesie `nurt serve`.
 
 Testy z procesem są pomijane, gdy na hoście nie ma programu nurt. Katalog `HOME` procesu leży w katalogu tymczasowym testu, a konfiguracja
@@ -164,3 +171,7 @@ class MissingBinaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
