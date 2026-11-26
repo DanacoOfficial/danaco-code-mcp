@@ -33,6 +33,7 @@ from danaco_core import preview
 from danaco_core import session_summary
 from danaco_shell import jobs as shell_jobs
 from danaco_shell import monitor as shell_monitor
+from danaco_shell import nurt as shell_nurt
 from danaco_shell import session as shell_session
 
 VERSION = "1.0.0"
@@ -1199,6 +1200,7 @@ def tool_shell_job(arg: dict, ctx: core.Context) -> core.ToolResult:
 SHELL_TEXT = """Wykonuje polecenie bash; katalog roboczy, zmienne, funkcje, aliasy, opcje i aktywowane środowiska przechodzą do kolejnych wywołań.
 
 # Instrukcje
+- Bash jest zapasowy: działania na plikach i w systemie wykonuje najpierw Nurt.
 - Sesja bash trwa między wywołaniami: cd, export, source .venv/bin/activate, funkcje i aliasy działają w następnych poleceniach. Nazwana sesja (shell) daje niezależną powłokę; restart=true uruchamia sesję od nowa.
 - cwd lub env uruchamia polecenie jednorazowo w podpowłoce (stan sesji bez zmian).
 - Pierwszy plan trwa najwyżej 3 s; dłuższe polecenie działa dalej w tle jako job-N (wynik BG, dalej Jobs albo Monitor), a sesja wraca do migawki stanu.
@@ -1340,6 +1342,7 @@ SHELL_JOB_RESULT = {
 POWERSHELL_TEXT = """Wykonuje polecenie PowerShell (pwsh) na hoście sesji z tym samym modelem pierwszego planu i tła co Bash.
 
 # Instrukcje
+- PowerShell jest narzędziem zapasowym: działania na plikach i w systemie wykonuje najpierw Nurt.
 - Każde wywołanie to osobny proces pwsh -NoProfile -NonInteractive; stan nie przechodzi między wywołaniami.
 - Pierwszy plan trwa najwyżej 3 s; dłuższe polecenie działa dalej w tle jako job-N (Jobs, Monitor). timeout_s jest limitem całego zadania w tle.
 - Polecenia czekające (Start-Sleep, sleep, wait) są zakazane na pierwszym planie; uruchamia się je z background=true.
@@ -1375,12 +1378,20 @@ TOOLS = {
 }
 
 
+NURT_SPEC = shell_nurt.tool_spec()
+
+
 def tool_definitions() -> dict:
     """Narzędzia programu; PowerShell tylko, gdy na hoście jest pwsh (albo DANACO_TOOLS_SHELL_POWERSHELL_PATH)."""
-    return {name: spec for name, spec in TOOLS.items() if name != "PowerShell" or powershell_binary()}
+    available = {name: spec for name, spec in TOOLS.items() if name != "PowerShell" or powershell_binary()}
+    if shell_nurt.nurt_binary():
+        available = {"Nurt": NURT_SPEC, **available}
+    return available
 
 
-INSTRUCTIONS = ("Bash wykonuje polecenia; katalog i zmienne przechodzą między wywołaniami, a polecenie dłuższe niż 3 s działa dalej w tle. "
+INSTRUCTIONS = ("Nurt wykonuje programy języka Danaco Nurt z dziennikiem i cofaniem każdej zmiany; to pierwsze narzędzie do działań na plikach "
+                "i w systemie, a Bash i PowerShell są zapasowe. "
+                "Bash wykonuje polecenia; katalog i zmienne przechodzą między wywołaniami, a polecenie dłuższe niż 3 s działa dalej w tle. "
                 "Jobs obsługuje zadania w tle, Monitor obserwuje ich wyjście na żywo, PowerShell wykonuje pwsh. Pełne wyjście leży w plikach "
                 "zadań; wynik zawiera początek i koniec wyjścia.")
 
