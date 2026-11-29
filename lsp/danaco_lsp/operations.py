@@ -273,7 +273,7 @@ class Operation:
     def _syntax_diagnostics(self, text: str) -> tuple[str, dict[str, Any]]:
         if self.language != "python":
             raise OperationError("not_found", f"Brak serwera języka dla {self.language or 'tego pliku'}; diagnostyka niedostępna.",
-                                 "Uruchom kompilator lub linter przez Bash.")
+                                 "Uruchom kompilator lub linter przez Nurt: run [\"program\", \"argument\"].")
         try:
             ast.parse(text)
             return "ast", {"diagnostics": [], "count": 0, "total": 0}
