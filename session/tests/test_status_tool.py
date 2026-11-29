@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy narzędzia Status: rejestracja, układ tekstu, sekcje, etag i `unchanged_since`, formaty, `fields`, błędy argumentów,
 odnośniki, zdarzenie dziennika i funkcje renderujące. Serwery działają w procesie testu; zadania w tle i agentów
 zasilają źródła zastępcze `stub_jobs` i `stub_agents`."""

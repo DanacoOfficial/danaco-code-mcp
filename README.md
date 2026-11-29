@@ -1,4 +1,6 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
@@ -80,6 +82,17 @@ Polecenia pierwszego planu działają w sesji bash (stan przechodzi między wywo
 - `scripts/gate.sh` — testy rdzenia i programów (osobne procesy), kontrola nazw, start serwera i `tools/list`.
 - `deploy/danaco_code_mcp_deploy.py --check` — plan wdrożenia; `--apply` w sesji uwierzytelnionej przez Danaco Official
   (`deploy/README.md`).
+
+## Nagłówek producenta
+
+Pliki zapisane narzędziami `Write`, `Edit` i `NotebookEdit` w formatach z komentarzem dostają trzy wiersze nagłówka producenta
+(`Copyright (c) {rok} Danaco Official | Danaco Holding Group Sp. z o.o.`, odnośnik do licencji, kontakt); rok to rok UTC pierwszego
+wstawienia. Nagłówek nie powstaje, gdy w pierwszych 10 wierszach jest już `Danaco Holding Group Sp. z o.o.`, `Copyright` albo
+`SPDX-License-Identifier` (cudzy nagłówek licencyjny zostaje nietknięty); stare oznaczenie agenta i para `Copyright` + SPDX z projektu
+Danaco Nurt są zastępowane nagłówkiem. Pliki JSON, CSV, binarne i notatniki zostają bez zmian, bez pól `_danaco` i plików `*.danaco.txt`.
+
+`python3 scripts/danaco-header --check ŚCIEŻKA…` wypisuje pliki wymagające zmiany (kod wyjścia 1), a `--apply` wstawia nagłówek albo migruje
+stare oznaczenie. Treść nagłówka jest w jednym miejscu: `HEADER_TEMPLATE` w `files/danaco_files/write_tools.py`. Szczegóły: `files/README.md`.
 
 ## Konwencje
 

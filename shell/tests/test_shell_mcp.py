@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy programu Shell (narzędzia `Bash` i `Jobs`) na prawdziwym rdzeniu `mcp_core`.
 
 Wywołania idą przez `Server.handle` (jak z `tools/call`); polecenia pierwszego planu działają w trwałej sesji bash, zadania w tle
@@ -60,7 +62,7 @@ class ShellCase(unittest.TestCase):
             os.environ.pop(name)
         shell._MANAGERS.clear()
         self.out: list = []
-        self.server = core.Server("danaco-shell-mcp", shell.VERSION, lambda: shell.TOOLS, shell.INSTRUCTIONS, names=list(shell.TOOLS),
+        self.server = core.Server("danaco-shell-mcp", shell.VERSION, shell.tool_definitions, shell.INSTRUCTIONS, names=list(shell.tool_definitions()),
                                   area="SHELL", emit=self.out.append)
 
     def tearDown(self) -> None:
@@ -118,8 +120,9 @@ class ShellCase(unittest.TestCase):
 
 
 def expected_tool_names() -> list[str]:
-    """Narzędzia programu: PowerShell tylko, gdy host ma pwsh."""
-    return ["Bash", "Jobs", "Monitor"] + (["PowerShell"] if shell.powershell_binary() else [])
+    """Zwraca narzędzia programu: Nurt tylko, gdy host ma program nurt, a PowerShell tylko, gdy host ma pwsh."""
+    nurt = ["Nurt"] if shell.shell_nurt.nurt_binary() else []
+    return nurt + ["Bash", "Jobs", "Monitor"] + (["PowerShell"] if shell.powershell_binary() else [])
 
 
 def list_tools_from_process(environment: dict) -> list[dict]:

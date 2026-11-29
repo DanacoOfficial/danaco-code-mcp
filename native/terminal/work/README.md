@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Work i Monitor — zadania w tle programu Terminal
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/terminal/work` zawiera dwa narzędzia natywne Danaco Code CLI: `Work` (zarządzanie zadaniami w tle `work-N`) i `Monitor` (subskrypcja wyjścia zadań). Oba działają na rejestrze zadań rdzenia, więc obejmują wywołania wszystkich narzędzi, nie tylko terminala. Oba są narzędziami sterującymi (`control: true`): pomijają kolejkę i limit równoległości, wracają natychmiast i nie mają parametru ani polecenia, które czeka na zadanie.

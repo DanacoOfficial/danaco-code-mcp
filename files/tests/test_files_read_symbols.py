@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy `Read`: `syntax=symbols`, powiadomienia postępu (PDF jako obrazy, odczyt wielu plików, ticker) i odnośnik do pliku źródłowego.
 
 Serwer plików działa w procesie testu na rdzeniu `mcp_core`; powiadomienia trafiają do tej samej listy co odpowiedzi.

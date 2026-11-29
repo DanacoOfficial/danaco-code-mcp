@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin evidence — Dowody wykonania
 
 Dowody wykonania pracy: zapis twierdzenia z poleceniem kontrolnym wykonanym przez narzędzie oraz ocena aktualności dowodów i kryteriów ukończenia zadania względem bieżącego kodu. EvidenceRecord zapisuje i odwołuje dowody, EvidenceVerify sprawdza je po zmianach kodu.

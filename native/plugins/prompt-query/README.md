@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin prompt-query — Kolejka wiadomości Operatora
 
 Kolejka wiadomości Operatora wydawanych agentowi pojedynczo po każdej turze zakończonej raportem końcowym. Kolejkę prowadzi wyłącznie Operator; agent odczytuje jedynie liczbę pozycji oczekujących i stan wydawania.

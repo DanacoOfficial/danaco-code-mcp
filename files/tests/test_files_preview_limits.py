@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy regresji podglądu zmian: pomijanie diffu (rozmiar, sekrety, binaria), długie nazwy, tryby SearchContent, oznaczenie `.py`."""
 from __future__ import annotations
 
@@ -71,13 +73,13 @@ class DiffLimitTests(PreviewCase):
         self.assertEqual(event["summary"], "+1 -0")
         self.assertNotIn("diff_ref", event)
 
-    def test_edit_preview_includes_python_marking_line(self):
+    def test_edit_preview_includes_the_producer_header_lines(self):
         path = self.put("m.py", "x = 1\ny = 2\n")
         self.ok("Read", {"file_path": path})
         self.ok("Edit", {"file_path": path, "old_string": "y = 2", "new_string": "y = 3"})
         event = self.events("change")[0]
-        self.assertEqual((event["added"], event["removed"]), (2, 1))
-        self.assertIn("Danaco Agent", self.diff_of(event))
+        self.assertEqual((event["added"], event["removed"]), (4, 1))
+        self.assertIn("Danaco Holding Group Sp. z o.o.", self.diff_of(event))
 
 
 @unittest.skipUnless(base.HAVE_RG, "rg niedostępny")

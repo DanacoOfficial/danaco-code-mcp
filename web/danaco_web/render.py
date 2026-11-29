@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zamiana odpowiedzi HTTP na tekst wyniku `Fetch`: dekodowanie, HTML na markdown albo tekst, wybór treści głównej,
 sekcji i fragmentów, wycinek JSON, stronicowanie. Tylko biblioteka standardowa."""
 from __future__ import annotations

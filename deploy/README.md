@@ -1,4 +1,6 @@
-<!-- Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official -->
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Wdrożenie serwera MCP Danaco
 
 | | |
@@ -40,7 +42,7 @@ grupy; wywołanie kategorii programów odblokowuje `ProgramsCatalog`, `SearchPro
 
 | Pozycja | Członkowie |
 |---|---|
-| `DanacoShell` | Bash, PowerShell, Jobs, Monitor |
+| `DanacoShell` | Nurt, Bash, PowerShell, Jobs, Monitor (Nurt tylko przy obecnym programie nurt) |
 | `DanacoFiles` | Read, Write, Edit, SearchFile, SearchContent, Stat, NotebookEdit |
 | `DanacoGit` | GitStatus, GitDiff, GitLog, GitShow, GitBranch, GitCommit |
 | `DanacoLsp` | Lsp, SearchCode |

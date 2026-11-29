@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin lsp — Serwery języka
 
 Nawigacja po kodzie i diagnostyka plików przez serwer języka z analizą lokalną jako rezerwą: definicje, odwołania, sygnatury, symbole, implementacje, hierarchia wywołań i podgląd zmiany nazwy.

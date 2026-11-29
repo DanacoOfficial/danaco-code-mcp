@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program Web
 
 Program Web serwera Danaco udostępnia dwa narzędzia sieciowe tylko do odczytu: `Fetch` (pobranie strony lub danych spod adresu http/https) oraz `SearchWeb` (wyszukiwanie w sieci). Pełna nazwa narzędzia w sesji: `mcp__Danaco__Fetch`, `mcp__Danaco__SearchWeb`.

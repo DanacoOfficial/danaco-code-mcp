@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin programs — Katalog programów
 
 Rodzina narzędzi do pracy z katalogiem programów zainstalowanych na serwerze programów: ProgramsCatalog i 16 narzędzi kategorii pokazują, jakie programy są dostępne, ProgramsDescribe zwraca kartę i instrukcję wybranego programu, a ProgramsRun uruchamia go na plikach i zwraca wyniki. Dobór: nieznana dziedzina to ProgramsCatalog, znana dziedzina to narzędzie kategorii (także ze słowami kluczowymi), znana nazwa to ProgramsDescribe przed pierwszym użyciem i ProgramsRun do wykonania; wszystkie wywołania działają w tle, a wykazy obejmują programy przydziału profilu.

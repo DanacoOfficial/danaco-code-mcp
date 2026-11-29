@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program `web` — narzędzia `Fetch` i `SearchWeb`
 
 Natywne odpowiedniki narzędzi MCP z katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/web`. Kod leży w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/web`, importuje wyłącznie `native/core` i nie ma zależności wykonawczych poza biblioteką standardową Bun/Node. Eksport: `tools` (definicje dla rejestru) oraz `webTools(deps)` (definicje z zaślepką rozwiązywania nazw do testów).

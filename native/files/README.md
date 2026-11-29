@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Program `files`: narzędzia odczytu i wyszukiwania
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/files` zawiera natywne odpowiedniki narzędzi MCP `Read`, `SearchFile`, `SearchContent` i `Stat`. Każde wywołanie wykonuje się w tle przez `Executor.submit`, wynik dociera zdarzeniem `result`, a tekst w kontekście ma najwyżej 1000 znaków (parametr `max_chars` w wywołaniu). Narzędzia nie mają parametru oczekiwania ani zapisu poza katalog sesji.

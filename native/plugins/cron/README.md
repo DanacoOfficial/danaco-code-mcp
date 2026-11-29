@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin cron — Zadania terminowe
 
 Harmonogram sesji: polecenia bash i przypomnienia wykonywane według wyrażenia cron, co interwał albo jednorazowo, z wynikiem każdego uruchomienia doręczanym zdarzeniem i terminami trwałymi po wznowieniu sesji. Zadanie tworzy i uruchamia ręcznie CronCreate, wykaz z historią uruchomień podaje CronList, a wstrzymanie, wznowienie i usunięcie do kosza sesji wykonuje CronDelete; zadania nie uruchamiają agentów.

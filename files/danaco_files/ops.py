@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Operacje na plikach wspólne dla narzędzi programu Files (czysta logika, tylko biblioteka standardowa, bez `mcp_core`).
 
 Zakres: skan pliku (sha256, końce wierszy, BOM), wykrywanie typu (tekst, binarka, obraz, PDF, notatnik), dekodowanie ze znanymi

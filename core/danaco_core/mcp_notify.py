@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Powiadomienia serwerów MCP: postęp (`notifications/progress`, wywołania z `_meta.progressToken`) i dziennik (`logging`); tekst wyniku bez zmian.
 
 Moduł rdzenia: nie importuje narzędzi, z rdzenia używa tylko `mcp_core` (ustawienia) i `mcp_guard` (maskowanie). Kontekst wywołania
