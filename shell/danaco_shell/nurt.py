@@ -279,7 +279,7 @@ def tool_nurt(arg: dict, ctx: core.Context) -> core.ToolResult:
 NURT_TEXT = """Wykonuje program języka Danaco Nurt na plikach, treści, procesach, git i sieci; każda zmiana trafia do dziennika i daje się cofnąć.
 
 # Instrukcje
-- Pierwsze narzędzie do działań na plikach i w systemie; Bash i PowerShell są zapasowe.
+- Podstawowe narzędzie pracy agenta na plikach, treści, procesach, programach, git i sieci.
 - Ścieżki bezwzględne w cudzysłowie, bez cd, $, flag i ;. Wyrażenie regularne: /todo/i. Etapy łączy |> (rekordy, nie tekst).
 - Jeden program ma najwyżej jedną zmianę, na końcu ciągu. Błąd zatrzymuje program przed zmianą i podaje poprawkę.
 - undo cofa ostatnią zmianę sesji, undo id: N wskazaną; redo, history. preview true liczy skutek bez zmiany.
@@ -292,7 +292,7 @@ NURT_TEXT = """Wykonuje program języka Danaco Nurt na plikach, treści, procesa
 - Programy (bez powłoki): run ["make", "test"] cwd: "/a" timeout: 60s env: {"CI": "1"} background: true (klucze env w cudzysłowie); w dużym katalogu (cwd "/") track_changes: none.
 - System: processes; disks; ports state: listen; git.status "/a"; http.request "https://example.com".
 
-NIE należy zmieniać plików przez Bash, gdy Nurt ma polecenie. NIE należy łączyć kilku zmian w jednym programie.
+NIE należy uruchamiać programu nurt przez powłokę; służy do tego to narzędzie. NIE należy łączyć kilku zmian w jednym programie.
 
 Przykład: program „search /oldName/ "/a/src"”, potem „replace /oldName/ "newName" in: ["/a/src/x.go"]”, przy pomyłce „undo”."""
 
@@ -321,7 +321,7 @@ NURT_RESULT = {
 def tool_spec() -> core.ToolSpec:
     """Definicja narzędzia Nurt; pola wspólne rdzenia ograniczone do verbosity, meta i save_to (pozostałe nazwy należą do Nurt)."""
     return core.ToolSpec(
-        "Nurt", tool_nurt, "Nurt", NURT_TEXT, NURT_PROPERTIES, [],
+        "Nurt", tool_nurt, "Danaco Nurt", NURT_TEXT, NURT_PROPERTIES, [],
         {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}, NURT_RESULT, "exec",
         common=["verbosity", "meta", "save_to"], target=lambda arg: str(arg.get("program") or arg.get("accept") or arg.get("cursor") or "-"),
         mask_output=True)

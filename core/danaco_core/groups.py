@@ -320,7 +320,7 @@ def grouped_names(by_program: dict[str, list[str]]) -> set[str]:
 
 #: Opisy poziomu drugiego (do 450 znaków) narzędzi w wykazie otwartej grupy; brak wpisu = pierwszy akapit opisu narzędzia.
 LEVEL2: dict[str, str] = {
-    "Nurt": "Wykonuje programy języka Danaco Nurt: odczyt, wyszukiwanie i zmiany plików, uruchamianie programów bez powłoki, procesy, git i sieć. Każda zmiana trafia do dziennika i daje się cofnąć poleceniem undo. To pierwsze narzędzie do działań na plikach i w systemie; Bash i PowerShell są zapasowe.",
+    "Nurt": "Wykonuje programy języka Danaco Nurt: odczyt, wyszukiwanie i zmiany plików, uruchamianie programów bez powłoki, procesy, git i sieć. Każda zmiana trafia do dziennika i daje się cofnąć poleceniem undo. To podstawowe narzędzie pracy agenta w systemie.",
     "Bash": "Wykonuje polecenia powłoki bash, zachowując katalog roboczy, zmienne i aktywowane środowiska między kolejnymi wywołaniami. Polecenie dłuższe niż limit czasu nie jest przerywane, lecz działa dalej w tle. Do czytania, wyszukiwania i edycji plików służą narzędzia plikowe.",
     "PowerShell": "Uruchamia polecenia PowerShell na serwerze sesji, każde w osobnym procesie bez zachowania stanu między wywołaniami. Polecenie dłuższe niż limit czasu działa dalej w tle. Polecenia bash wykonuje Bash, a polecenia w maszynie Windows VmWindowsExec.",
     "Jobs": "Obsługuje zadania działające w tle: polecenia Bash i PowerShell oraz wywołania innych narzędzi przeniesione w tło po 3 s. Pokazuje ich stan i wynik, zatrzymuje je, ponawia polecenia i usuwa zakończone, ale nie uruchamia nowych poleceń.",

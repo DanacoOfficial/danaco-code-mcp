@@ -1389,8 +1389,8 @@ def tool_definitions() -> dict:
     return available
 
 
-INSTRUCTIONS = ("Nurt wykonuje programy języka Danaco Nurt z dziennikiem i cofaniem każdej zmiany; to pierwsze narzędzie do działań na plikach "
-                "i w systemie, a Bash i PowerShell są zapasowe. "
+INSTRUCTIONS = ("Nurt wykonuje programy języka Danaco Nurt z dziennikiem i cofaniem każdej zmiany; to podstawowe narzędzie pracy agenta "
+                "na plikach i w systemie. Bash i PowerShell działają wyłącznie w profilach, które je przydzielają. "
                 "Bash wykonuje polecenia; katalog i zmienne przechodzą między wywołaniami, a polecenie dłuższe niż 3 s działa dalej w tle. "
                 "Jobs obsługuje zadania w tle, Monitor obserwuje ich wyjście na żywo, PowerShell wykonuje pwsh. Pełne wyjście leży w plikach "
                 "zadań; wynik zawiera początek i koniec wyjścia.")
