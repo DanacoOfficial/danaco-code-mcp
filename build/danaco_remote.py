@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Punkt wejścia usługi zdalnej programów Danaco: ustawia ścieżki pakietów repozytorium i uruchamia `danaco_remote.__main__`.
 
 Użycie: `python3 danaco_remote.py --config /etc/danaco-code-mcp/remote.toml` z katalogu `build` repozytorium.

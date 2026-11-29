@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Punkty kontrolne sesji (`native/session/checkpoint`)
 
 Narzędzie `SessionCheckpoint` programu `session`: zapis stanu plików sesji po każdej turze agenta głównego i na żądanie, porównanie punktów oraz przywrócenie w dwóch krokach. Działa bez git: stan odczytuje wprost z systemu plików, a treść przechowuje we własnym magazynie w katalogu sesji. Manifest: `PROGRAM.md`, licencja: `LICENSE`. Narzędzie `SessionRewind` z katalogu `native/session/rewind` korzysta z tego samego magazynu.

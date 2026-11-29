@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Wymagania Operatora dla narzędzi natywnych — lista kontrolna przeglądu
 
 Dokument zawiera wymagania Operatora wobec narzędzi w `/danaco-nexus/danaco-projects/danaco-code-mcp/native/` w postaci punktów sprawdzalnych. Każdy punkt ma identyfikator, treść wymagania i sposób sprawdzenia. Przegląd narzędzia jest zaliczony, gdy każdy punkt dotyczący tego narzędzia ma wynik „spełnione”; punkt niespełniony blokuje scalenie. Wymagania są nadrzędne i nie podlegają interpretacji.

@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_CLI_TOOLS_CORE_ENABLED`: wyłącza je wyłącznie
 `DANACO_TOOLS_CORE_MASK_RESULTS=0` (`Read`, `SearchContent`, `Bash`). Głowa CORE nadal wyłącza dziennik aktywności."""
 from __future__ import annotations

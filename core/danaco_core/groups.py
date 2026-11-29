@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Pozycje startowe serwera Danaco: grupy narzędzi ładowane na żądanie (trzy poziomy).
 
 Poziom 1 (start sesji): `tools/list` zawiera wyłącznie 29 pozycji grup: 9 grup narzędzi, 16 kategorii programów i 4 maszyny
@@ -80,10 +82,10 @@ def _category(name: str, title: str, description: str, tool: str) -> Entry:
 
 ENTRIES: tuple[Entry, ...] = (
     _tools("DanacoShell", "Powłoka i procesy",
-        "Uruchamia polecenia w powłoce bash i PowerShell oraz pozwala śledzić i zatrzymywać procesy działające w tle. "
-        "Katalog roboczy i zmienne w powłoce bash zostają zachowane między poleceniami, a polecenie trwające zbyt długo "
-        "nie jest przerywane, tylko działa dalej w tle. Udostępnia też karty programów katalogu, które trzeba odczytać "
-        "przed ich użyciem w powłoce.", "shell", extra=("ProgramsDescribe", "SearchPrograms")),
+        "Wykonuje działania na plikach, treści, programach i procesach narzędziem Nurt, które zapisuje każdą zmianę w "
+        "dzienniku i pozwala ją cofnąć; Nurt jest pierwszym wyborem. Zapasowo uruchamia polecenia w powłoce bash i "
+        "PowerShell oraz pozwala śledzić i zatrzymywać procesy działające w tle. Udostępnia też karty programów "
+        "katalogu, które trzeba odczytać przed ich użyciem w powłoce.", "shell", extra=("ProgramsDescribe", "SearchPrograms")),
     _tools("DanacoFiles", "Pliki",
         "Czyta, tworzy i zmienia pliki oraz wyszukuje je po nazwie i po treści. Odczytuje także obrazy, dokumenty PDF i "
         "notatniki Jupyter, a na żądanie podaje metadane plików. Użyj jej do każdej pracy na plikach tekstowych i "
@@ -318,6 +320,7 @@ def grouped_names(by_program: dict[str, list[str]]) -> set[str]:
 
 #: Opisy poziomu drugiego (do 450 znaków) narzędzi w wykazie otwartej grupy; brak wpisu = pierwszy akapit opisu narzędzia.
 LEVEL2: dict[str, str] = {
+    "Nurt": "Wykonuje programy języka Danaco Nurt: odczyt, wyszukiwanie i zmiany plików, uruchamianie programów bez powłoki, procesy, git i sieć. Każda zmiana trafia do dziennika i daje się cofnąć poleceniem undo. To podstawowe narzędzie pracy agenta w systemie.",
     "Bash": "Wykonuje polecenia powłoki bash, zachowując katalog roboczy, zmienne i aktywowane środowiska między kolejnymi wywołaniami. Polecenie dłuższe niż limit czasu nie jest przerywane, lecz działa dalej w tle. Do czytania, wyszukiwania i edycji plików służą narzędzia plikowe.",
     "PowerShell": "Uruchamia polecenia PowerShell na serwerze sesji, każde w osobnym procesie bez zachowania stanu między wywołaniami. Polecenie dłuższe niż limit czasu działa dalej w tle. Polecenia bash wykonuje Bash, a polecenia w maszynie Windows VmWindowsExec.",
     "Jobs": "Obsługuje zadania działające w tle: polecenia Bash i PowerShell oraz wywołania innych narzędzi przeniesione w tło po 3 s. Pokazuje ich stan i wynik, zatrzymuje je, ponawia polecenia i usuwa zakończone, ale nie uruchamia nowych poleceń.",

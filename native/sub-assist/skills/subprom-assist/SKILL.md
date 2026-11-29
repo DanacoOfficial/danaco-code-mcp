@@ -2,6 +2,9 @@
 name: subprom-assist
 description: "Metoda redakcji promptu zadaniowego dla agenta głównego z treści Operatora: struktura sekcji, słownik kategorii (polecenie, nakaz, zakaz, zalecenie, ograniczenie, wymaganie, kryterium odbioru), reguły języka formalnego, korzystanie z kontekstu sesji głównej i sprawdzeń, przykłady i typowe błędy. Stosowany przez asystenta redakcji promptów do każdej propozycji."
 ---
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 
 # Redakcja promptu zadaniowego
 

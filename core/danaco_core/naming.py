@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Reguły nazw narzędzi serwera Danaco (taksonomia nazw): budowa nazwy, słownik rodzin, lista „bare” i kontrola unikalności.
 
 Nazwa w programie to słowa rozdzielone spacją (`Agent Start`); nazwa po zbudowaniu to PascalCase bez separatora (`AgentStart`); pełna
@@ -18,7 +20,7 @@ NAME_PATTERN = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git")
 #: Zamknięta lista nazw bez rodziny (B.3.3).
 BARE: tuple[str, ...] = ("Read", "Write", "Edit", "Stat", "NotebookEdit", "Bash", "Jobs", "PowerShell", "Fetch", "Report", "Status",
-                         "Monitor", "Lsp")
+                         "Monitor", "Lsp", "Nurt")
 
 #: Klucz macierzy pól wspólnych rdzenia (`COMMON_MATRIX`) dla nazw po zbudowaniu; zachowuje zachowanie pól wspólnych z rewizji źródłowej.
 LEGACY_SHORT: dict[str, str] = {

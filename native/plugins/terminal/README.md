@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Plugin terminal — Terminal i zadania w tle
 
 Polecenia bash i PowerShell na hoście sesji jako zadania w tle ze strażnicą poleceń czekających, interaktywnych i zmieniających pliki oraz nadzór nad zadaniami w tle wszystkich narzędzi: polecenie uruchamia Bash albo PowerShell, stan, wynik, zatrzymanie i ponowienie daje Work, a bieżące wyjście zdarzeniami dostarcza Monitor.

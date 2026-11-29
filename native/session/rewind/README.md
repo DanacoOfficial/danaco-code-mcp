@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Ponowne wykonanie tury (`native/session/rewind`)
 
 Narzędzie `SessionRewind` programu `session`: „powtórz inaczej” (`retry`) i „rewind and change” (`change`). Cofa pliki do punktu kontrolnego sprzed tury, obcina rozmowę i przekazuje wiadomość Operatora do ponownego wykonania. Uruchamia je wyłącznie Operator; agent nie może cofać ani powtarzać własnych tur. Manifest: `PROGRAM.md`, licencja: `LICENSE`. Magazyn punktów opisuje `native/session/checkpoint/README.md`.

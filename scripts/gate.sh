@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 # Bramka monorepo danaco-code-mcp: testy rdzenia i każdego programu w osobnym procesie pytest (programy mają stan globalny procesu:
 # rejestr zasobów, serwery), kontrola nazw narzędzi (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”) i start serwera Danaco z odpowiedzią tools/list.
 # Użycie: scripts/gate.sh [program ...]; kod wyjścia 0 = bramka zielona.

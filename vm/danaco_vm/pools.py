@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Narzędzia pul maszyn wirtualnych Danaco: windows, android, linux, design-studio (Vm<Pula><Operacja>).
 
 Backend: polecenie `danaco-vm [--zadanie ID] <pula> <operacja> ...`. Stan sesji (Start, Stop, Status, Screenshot, Sheet, Preview) trafia

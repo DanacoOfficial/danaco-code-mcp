@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <testsuites name="bun test" tests="9" assertions="4" failures="3" skipped="2" time="0.007185792">
   <testsuite name="sum.test.ts" file="sum.test.ts" tests="9" assertions="4" failures="3" skipped="2" time="0.001878286" hostname="host">
     <testsuite name="suma" file="sum.test.ts" line="3" tests="6" assertions="4" failures="2" skipped="2" time="0" hostname="host">

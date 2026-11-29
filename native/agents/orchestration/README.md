@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Orkiestracja agentów: `AgentWorkflow` i `AgentWait`
 
 Katalog `/danaco-nexus/danaco-projects/danaco-code-mcp/native/agents/orchestration` zawiera dwa narzędzia natywne programu `agents`. Oba działają wyłącznie w tle: `Executor.submit` zwraca potwierdzenie `work-N` od razu, a wynik doręcza rdzeń zdarzeniem `result`. Żadne z nich nie ma parametru oczekiwania.

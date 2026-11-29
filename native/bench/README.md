@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Pomiar narzędzi: MCP a natywne (`native/bench`)
 
 Narzędzie pomiarowe uruchamia to samo zadanie przez narzędzie serwera MCP i przez narzędzie natywne, mierzy czas do zwrotu sterowania, czas do doręczenia wyniku i liczbę znaków trafiających do kontekstu, a wynik zapisuje jako raport Markdown i JSON. Katalog nie zawiera narzędzi rejestru (brak `index.ts`, `PROGRAM.md` i `LICENSE`); obowiązuje go licencja `/danaco-nexus/danaco-projects/danaco-code-mcp/native/LICENSE`.

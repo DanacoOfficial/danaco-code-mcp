@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Odbiór narzędzi natywnych Danaco Code CLI
 
 Dokument podaje stan katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp/native/` na gałęzi `danacotools-integration` po przebiegu końcowym z 19.11.2026. Wszystkie liczby pochodzą z poleceń wykonanych w tym przebiegu w katalogu `/danaco-nexus/danaco-projects/danaco-code-mcp-worktrees/integration/native` po wczytaniu `/etc/profile.d/51-danaco-cache.sh` (Bun 1.4.2, TypeScript 7.0.2). Rewizja wyjściowa przebiegu: `17d85aa`.

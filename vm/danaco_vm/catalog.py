@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Narzędzie VmCatalog i zasób `danaco://programs/vms`: wykaz pul maszyn wirtualnych z vms.json katalogu programów.
 
 Skille puli są podlinkowane jako zasoby `danaco://programs/skill/<nazwa>`, gdy proces je obsługuje, inaczej jako pliki.

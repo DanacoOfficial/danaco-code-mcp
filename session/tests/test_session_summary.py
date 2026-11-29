@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Testy pulpitu sesji `session.json` w programie Session: liczniki, zadania, budowa z plików przy kilku procesach, maskowanie,
 przełączniki i ograniczanie zapisów. Zadania czyta `read_state` programu Tasks; zadania w tle i agentów zastępują
 źródła `stub_jobs` i `stub_agents` (ich właściwe czytniki testują programy shell i agents)."""

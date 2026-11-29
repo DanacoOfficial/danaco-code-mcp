@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Operacje narzędzia Lsp: żądania do serwera języka z normalizacją wyników oraz rezerwa na analizie lokalnej (ast, ctags, regex)."""
 from __future__ import annotations
 
@@ -271,7 +273,7 @@ class Operation:
     def _syntax_diagnostics(self, text: str) -> tuple[str, dict[str, Any]]:
         if self.language != "python":
             raise OperationError("not_found", f"Brak serwera języka dla {self.language or 'tego pliku'}; diagnostyka niedostępna.",
-                                 "Uruchom kompilator lub linter przez Bash.")
+                                 "Uruchom kompilator lub linter przez Nurt: run [\"program\", \"argument\"].")
         try:
             ast.parse(text)
             return "ast", {"diagnostics": [], "count": 0, "total": 0}

@@ -1,3 +1,6 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Danaco Terminal (`native/terminal`)
 
 Program wykonuje polecenia bash i PowerShell jako zadania w tle. Katalog zawiera narzędzia `Bash` i `PowerShell`; narzędzia `Work` i `Monitor` leżą w `native/terminal/work`. Wynik każdego wywołania jest doręczany samoczynnie zdarzeniem `result`; narzędzia nie mają trybu pierwszoplanowego ani parametru oczekiwania.

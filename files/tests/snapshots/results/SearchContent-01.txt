@@ -3,5 +3,5 @@ Danaco Agent [danaco-agent-5-0] · Danaco Code CLI
 <TMP>/fx/drzewo/b.txt:2:wzorzec epsilon
 <TMP>/fx/drzewo/b.txt:3:wzorzec dzeta
 <TMP>/fx/drzewo/f.json:1:{"klucz": "wzorzec"}
-<TMP>/fx/drzewo/sub/d.md:3:wzorzec w markdown
+<TMP>/fx/drzewo/sub/d.md:6:wzorzec w markdown
 <TMP>/fx/drzewo/sub/deep/e.txt:1:iota wzorzec

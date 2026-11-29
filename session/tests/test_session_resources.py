@@ -1,4 +1,6 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 """Zasoby i powiadomienia programu Session: `updated` dla `danaco://session/report.md` po zapisie raportu, odczyt zasobu raportu,
 render Markdown zasobu `danaco://session/status` (moduł `status_renderer`) oraz kopie raportu w katalogu `$DANACO_SESSION`."""
 from __future__ import annotations
