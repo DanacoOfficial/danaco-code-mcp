@@ -1,6 +1,15 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.png">
+  <img src=".github/assets/banner.png" alt="Danaco Code MCP" width="100%">
+</picture>
+</p>
+
+> **About.** danaco-code-mcp: Danaco MCP tool package for Danaco Code CLI — shared core and a single Danaco MCP server. Part of [Danaco Official](https://github.com/DanacoOfficial), owned by Danaco Holding Group sp. z o.o. The documentation below is written in Polish.
+
 # danaco-code-mcp — pakiet narzędzi MCP Danaco dla Danaco Code CLI
 
 Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), a wspólny rdzeń leży w `core/`. Entrypoint
