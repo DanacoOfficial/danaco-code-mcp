@@ -37,8 +37,10 @@ START_TIMEOUT_S = 20.0
 DEFAULT_TIMEOUT_S = 120.0
 CANCEL_GRACE_S = 10.0
 POLL_S = 0.25
-INPUTS = ("program", "accept", "cursor")
+SCHEMA_TIMEOUT_S = 10.0
+INPUTS = ("program", "ast", "accept", "cursor")
 OPTIONS = ("preview", "approve", "base", "limit", "diff", "diff_context", "max_chars", "timeout", "script", "language")
+HOST_FIELDS = ("session", "verbosity", "save_to")  # Wrapper ustawia session sam, a verbosity i save_to są polami wspólnymi rdzenia.
 VERBOSITY = {"quiet": "quiet", "verbose": "detailed"}  # Poziom normal jest wartością domyślną Nurt i nie trafia do opcji.
 DURATION = re.compile(r"(\d+)(ms|s|m|h|d)")
 UNIT_S = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0, "d": 86400.0}
@@ -55,6 +57,79 @@ def nurt_binary() -> str:
         if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
     return ""
+
+
+_DEFINITION: tuple[str, float, dict[str, Any] | None] | None = None
+_DEFINITION_LOCK = threading.Lock()
+
+
+def nurt_definition() -> dict[str, Any] | None:
+    """Zwraca opis i parametry narzędzia z `nurt schema tool --format mcp --language en` bez pól wrappera (HOST_FIELDS).
+
+    Wynik jest pamiętany do zmiany programu nurt (ścieżka po rozwinięciu dowiązań i czas modyfikacji). Brak programu, błąd
+    polecenia albo wynik bez opisu lub bez parametru `program` daje None; narzędzie używa wtedy opisu zapasowego NURT_TEXT.
+    """
+    global _DEFINITION
+    binary = nurt_binary()
+    if not binary:
+        return None
+    real = os.path.realpath(binary)
+    try:
+        stamp = os.stat(real).st_mtime
+    except OSError:
+        return None
+    with _DEFINITION_LOCK:
+        if _DEFINITION is not None and _DEFINITION[0] == real and _DEFINITION[1] == stamp:
+            return _DEFINITION[2]
+        try:
+            done = subprocess.run([real, "schema", "tool", "--format", "mcp", "--language", "en"], capture_output=True, text=True,
+                                  encoding="utf-8", timeout=SCHEMA_TIMEOUT_S, env=dict(os.environ, NO_COLOR="1"), check=False)
+            tool = json.loads(done.stdout) if done.returncode == 0 else None
+        except (OSError, subprocess.SubprocessError, ValueError):
+            tool = None
+        definition = None
+        schema = tool.get("inputSchema") if isinstance(tool, dict) else None
+        properties = schema.get("properties") if isinstance(schema, dict) else None
+        if isinstance(tool, dict) and isinstance(tool.get("description"), str) and isinstance(properties, dict) and "program" in properties:
+            definition = {"description": tool["description"].rstrip() + HOST_INSTRUCTIONS,
+                          "properties": {name: with_default(spec) for name, spec in properties.items() if name not in HOST_FIELDS}}
+        _DEFINITION = (real, stamp, definition)
+        return definition
+
+
+HOST_INSTRUCTIONS = """
+
+# Instructions
+- Fields of the Danaco tool: verbosity (quiet, normal, verbose) goes to Nurt as quiet, normal or detailed; save_to writes the result to a file.
+- The tool sets session itself, so undo and history belong to this session.
+
+Do NOT run the nurt program through Bash or PowerShell; this tool runs it with the journal and undo."""
+
+
+def with_default(spec: dict[str, Any]) -> dict[str, Any]:
+    """Zwraca kopię schematu parametru Nurt z opisem kończącym się wartością domyślną (`Default: ….`), jak wymaga kontrakt narzędzi.
+
+    Parametr bez opisu dostaje opis z dozwolonych wartości; brak `default` w schemacie daje `Default: none.`.
+    """
+    result = dict(spec)
+    text = str(result.get("description") or "").strip()
+    if not text and isinstance(result.get("enum"), list):
+        text = "One of: " + ", ".join(str(value) for value in result["enum"]) + "."
+    if text and not text.endswith((".", ")")):
+        text += "."
+    if "Default" not in text:
+        default = json.dumps(result["default"], ensure_ascii=False) if "default" in result else "none"
+        text = f"{text} Default: {default}.".strip()
+    result["description"] = text
+    return result
+
+
+def option_names() -> tuple[str, ...]:
+    """Zwraca opcje wywołania, które trafiają do Nurt: parametry definicji Nurt poza wejściem albo, bez definicji, OPTIONS."""
+    definition = nurt_definition()
+    if definition is None:
+        return OPTIONS
+    return tuple(name for name in definition["properties"] if name not in INPUTS)
 
 
 def duration_s(text: str) -> float:
@@ -220,18 +295,22 @@ def server() -> NurtServer:
         return _SERVER
 
 
-def build_request(arg: dict[str, Any], session: str, verbosity: str = "normal") -> dict[str, Any]:
-    """Buduje kopertę nurt-request/1, w której wejście (program, accept albo cursor) leży na górnym poziomie, a opcje w `options`.
+def build_request(arg: dict[str, Any], session: str, verbosity: str = "normal",
+                  names: tuple[str, ...] = OPTIONS) -> dict[str, Any]:
+    """Buduje kopertę nurt-request/1, w której wejście (program, ast, accept albo cursor) leży na górnym poziomie, a opcje `names` w `options`.
 
     `verbosity` to poziom szczegółowości wywołania z rdzenia (quiet, normal, verbose); Nurt dostaje go jako własną opcję
     (quiet, detailed), więc skraca albo rozszerza sam raport, a nie tylko jego oprawę.
     """
     given = [name for name in INPUTS if arg.get(name) not in (None, "")]
     if len(given) != 1:
-        raise core.ToolError("invalid_argument", "Podaj dokładnie jedno z pól program, accept albo cursor.",
+        raise core.ToolError("invalid_argument", "Podaj dokładnie jedno z pól program, ast, accept albo cursor.",
                              'Przykład: program „find "/srv/app" type: file |> count”.')
-    request: dict[str, Any] = {"nurt": ENVELOPE, given[0]: str(arg[given[0]])}
-    options = {name: arg[name] for name in OPTIONS if arg.get(name) not in (None, "")}
+    if given[0] == "ast" and not isinstance(arg["ast"], dict):
+        raise core.ToolError("invalid_argument", "Pole ast musi być obiektem drzewa nurt-ast/1.", "Podaj tekst programu w polu program.")
+    value = arg["ast"] if given[0] == "ast" else str(arg[given[0]])
+    request: dict[str, Any] = {"nurt": ENVELOPE, given[0]: value}
+    options = {name: arg[name] for name in names if name not in HOST_FIELDS and arg.get(name) not in (None, "")}
     if VERBOSITY.get(verbosity):
         options["verbosity"] = VERBOSITY[verbosity]
     if session:
@@ -258,7 +337,7 @@ def summary_data(report: dict[str, Any]) -> dict[str, Any]:
 
 
 def tool_nurt(arg: dict, ctx: core.Context) -> core.ToolResult:
-    request = build_request(arg, ctx.session, ctx.verbosity)
+    request = build_request(arg, ctx.session, ctx.verbosity, option_names())
     wait_s = duration_s(str(arg.get("timeout") or "")) + CANCEL_GRACE_S
     target = str(arg.get("program") or arg.get("accept") or arg.get("cursor") or "")
     try:
@@ -330,9 +409,15 @@ NURT_RESULT = {
 
 
 def tool_spec() -> core.ToolSpec:
-    """Definicja narzędzia Nurt; pola wspólne rdzenia ograniczone do verbosity, meta i save_to (pozostałe nazwy należą do Nurt)."""
+    """Zwraca definicję narzędzia Nurt; opis i parametry pochodzą z programu nurt (`nurt schema tool`), a bez nich z NURT_TEXT.
+
+    Pola wspólne rdzenia są ograniczone do verbosity, meta i save_to; pozostałe nazwy, także format i fields, należą do Nurt.
+    """
+    definition = nurt_definition()
+    text = definition["description"] if definition else NURT_TEXT
+    properties = definition["properties"] if definition else NURT_PROPERTIES
     return core.ToolSpec(
-        "Nurt", tool_nurt, "Danaco Nurt", NURT_TEXT, NURT_PROPERTIES, [],
+        "Nurt", tool_nurt, "Danaco Nurt", text, properties, [],
         {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": True}, NURT_RESULT, "exec",
         common=["verbosity", "meta", "save_to"], target=lambda arg: str(arg.get("program") or arg.get("accept") or arg.get("cursor") or "-"),
         mask_output=True)

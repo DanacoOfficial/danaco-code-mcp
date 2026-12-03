@@ -988,5 +988,18 @@ class ValidatorTests(unittest.TestCase):
         self.assertEqual(core.check_against_schema({"ok": True, "n": True}, schema), ["pole n: zły typ bool"])
 
 
+class DescriptionContractTests(unittest.TestCase):
+    def test_polish_and_english_descriptions_follow_the_same_rules(self):
+        self.assertEqual(core.description_problems("Czyta plik.\n\n# Instrukcje\n- Test.\n\nNIE należy czytać sekretów."), [])
+        self.assertEqual(core.description_problems("Reads a file.\n\n# Instructions\n- Test.\n\nDo NOT read secrets."), [])
+        self.assertEqual(core.description_language("Reads.\n\n# Instructions\n- Test."), "en")
+
+    def test_description_without_a_section_a_prohibition_or_over_the_limit_is_reported(self):
+        self.assertEqual(len(core.description_problems("Czyta plik.")), 1)
+        self.assertEqual(len(core.description_problems("Reads.\n\n# Instructions\n- Test.")), 1)
+        long = "Reads.\n\n# Instructions\n- " + "x" * core.DESCRIPTION_MAX_CHARS + "\n\nNEVER."
+        self.assertEqual(len(core.description_problems(long)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
