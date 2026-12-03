@@ -38,7 +38,8 @@ DEFAULT_TIMEOUT_S = 120.0
 CANCEL_GRACE_S = 10.0
 POLL_S = 0.25
 INPUTS = ("program", "accept", "cursor")
-OPTIONS = ("preview", "base", "limit", "diff", "diff_context", "max_chars", "timeout", "script", "language")
+OPTIONS = ("preview", "approve", "base", "limit", "diff", "diff_context", "max_chars", "timeout", "script", "language")
+VERBOSITY = {"quiet": "quiet", "verbose": "detailed"}  # Poziom normal jest wartością domyślną Nurt i nie trafia do opcji.
 DURATION = re.compile(r"(\d+)(ms|s|m|h|d)")
 UNIT_S = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0, "d": 86400.0}
 
@@ -219,14 +220,20 @@ def server() -> NurtServer:
         return _SERVER
 
 
-def build_request(arg: dict[str, Any], session: str) -> dict[str, Any]:
-    """Buduje kopertę nurt-request/1, w której wejście (program, accept albo cursor) leży na górnym poziomie, a opcje w `options`."""
+def build_request(arg: dict[str, Any], session: str, verbosity: str = "normal") -> dict[str, Any]:
+    """Buduje kopertę nurt-request/1, w której wejście (program, accept albo cursor) leży na górnym poziomie, a opcje w `options`.
+
+    `verbosity` to poziom szczegółowości wywołania z rdzenia (quiet, normal, verbose); Nurt dostaje go jako własną opcję
+    (quiet, detailed), więc skraca albo rozszerza sam raport, a nie tylko jego oprawę.
+    """
     given = [name for name in INPUTS if arg.get(name) not in (None, "")]
     if len(given) != 1:
         raise core.ToolError("invalid_argument", "Podaj dokładnie jedno z pól program, accept albo cursor.",
                              'Przykład: program „find "/srv/app" type: file |> count”.')
     request: dict[str, Any] = {"nurt": ENVELOPE, given[0]: str(arg[given[0]])}
     options = {name: arg[name] for name in OPTIONS if arg.get(name) not in (None, "")}
+    if VERBOSITY.get(verbosity):
+        options["verbosity"] = VERBOSITY[verbosity]
     if session:
         options["session"] = session
     if options:
@@ -251,7 +258,7 @@ def summary_data(report: dict[str, Any]) -> dict[str, Any]:
 
 
 def tool_nurt(arg: dict, ctx: core.Context) -> core.ToolResult:
-    request = build_request(arg, ctx.session)
+    request = build_request(arg, ctx.session, ctx.verbosity)
     wait_s = duration_s(str(arg.get("timeout") or "")) + CANCEL_GRACE_S
     target = str(arg.get("program") or arg.get("accept") or arg.get("cursor") or "")
     try:
@@ -284,6 +291,7 @@ NURT_TEXT = """Wykonuje program języka Danaco Nurt na plikach, treści, procesa
 - Jeden program ma najwyżej jedną zmianę, na końcu ciągu. Błąd zatrzymuje program przed zmianą i podaje poprawkę.
 - undo cofa ostatnią zmianę sesji, undo id: N wskazaną; redo, history. preview true liczy skutek bez zmiany.
 - E_AMBIGUOUS: wywołanie z samym accept (c1). Kolejna strona: cursor.
+- E_APPROVAL_REQUIRED: ten sam program z approve true, gdy zmiana jest zamierzona; approve false odmawia zatwierdzenia.
 - Pomoc: help "replace" (polecenie), help "core" kind: group (wykaz poleceń), help "" kind: syntax (składnia), help search: "git".
 - Odczyt: list "/a"; find "/a" glob: "**/*.go" type: file; read "/a/f" last: 20; read "/a/f" lines: 10..20.
 - Szukanie: search /old/ "/a/src"; find "/a" glob: "*.rs" |> count.
@@ -302,6 +310,9 @@ NURT_PROPERTIES = {
     "accept": {"type": "string", "minLength": 1, "description": "Identyfikator kandydata z błędu E_AMBIGUOUS (np. c1). Domyślnie brak."},
     "cursor": {"type": "string", "minLength": 1, "description": "Kursor kolejnej strony wcześniejszego wyniku. Domyślnie brak."},
     "preview": {"type": "boolean", "default": False, "description": "Liczy cele i skutek bez zmiany. Domyślnie false."},
+    "approve": {"type": "boolean",
+                "description": "Zatwierdza zmianę, której Nurt bez zgody nie wykona (E_APPROVAL_REQUIRED); false odmawia zatwierdzenia. "
+                               "Domyślnie brak."},
     "base": {"type": "string", "description": "Katalog bezwzględny, względem którego rozwiązywane są ścieżki względne. Domyślnie brak."},
     "limit": {"type": "integer", "minimum": 1, "maximum": 5000, "description": "Rekordy albo zmiany na stronę wyniku. Domyślnie 50."},
     "diff": {"type": "string", "enum": ["none", "stat", "unified"], "description": "Postać różnic w wyniku zmiany. Domyślnie unified."},
