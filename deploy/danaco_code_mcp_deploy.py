@@ -93,13 +93,13 @@ FIXED_NAMES = {
 CATEGORY_NAMES = {"danaco": "Own"}
 POOL_NAMES = {"danaco-vm-windows": "Windows", "danaco-vm-android": "Android", "danaco-vm-linux": "Linux",
               "danaco-vm-design-studio": "DesignStudio"}
-#: Narzędzia nowe, dopisywane do profili, które mają dotychczasowy odpowiednik (klucz).
+#: Narzędzia nowe, dopisywane do profili, które mają dotychczasowy odpowiednik (klucz). Lsp, SearchCode oraz GitStatus, GitDiff,
+#: GitLog, GitShow i GitBranch nie są dopisywane: ich pracę przejmuje Nurt (grupy poleceń code i git).
 #: Narzędzia zapisujące albo wykonujące polecenia: dopisywane tylko profilom z równoważnym uprawnieniem (Bash albo Write/Edit).
 PRIVILEGED_NEW_TOOLS = {"PowerShell": ("Bash",), "CronCreate": ("Bash",), "CronDelete": ("Bash",), "CronList": ("Bash",),
-                        "GitCommit": ("Write", "Edit"), "GitBranch": ("Write", "Edit")}
-NEW_TOOLS = {"Bash": ("Monitor", "PowerShell"), "Fetch": ("SearchWeb",), "SearchContent": ("SearchCode", "Lsp"),
-             "TaskCreate": ("CronCreate", "CronList", "CronDelete"),
-             "Read": ("GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit")}
+                        "GitCommit": ("Write", "Edit")}
+NEW_TOOLS = {"Bash": ("Monitor", "PowerShell"), "Fetch": ("SearchWeb",), "TaskCreate": ("CronCreate", "CronList", "CronDelete"),
+             "Read": ("GitCommit",)}
 LEGACY_NAME = re.compile(r"^mcp__(?P<server>danaco-[a-z0-9-]+)__(?P<tool>[a-z0-9_]+)$")
 
 
