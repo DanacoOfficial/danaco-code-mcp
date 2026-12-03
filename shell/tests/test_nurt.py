@@ -63,6 +63,34 @@ class RequestTests(unittest.TestCase):
                 shell_nurt.build_request(arguments, "")
             self.assertEqual(raised.exception.code, "invalid_argument")
 
+    def test_options_follow_the_names_of_the_definition_and_skip_the_host_fields(self):
+        names = ("preview", "format", "fields", "privilege", "as_user", "session", "save_to")
+        arguments = {"program": 'list "/srv"', "format": "json", "fields": ["path"], "privilege": "elevated", "as_user": "www",
+                     "session": "obca", "save_to": "/srv/wynik.txt", "unknown": 1}
+        request = shell_nurt.build_request(arguments, "sesja-1", "normal", names)
+        self.assertEqual(request["options"], {"format": "json", "fields": ["path"], "privilege": "elevated", "as_user": "www",
+                                              "session": "sesja-1"})
+
+    def test_syntax_tree_is_passed_as_an_object(self):
+        tree = {"nurt": "1.0", "program": {"statements": []}}
+        self.assertEqual(shell_nurt.build_request({"ast": tree}, "")["ast"], tree)
+        with self.assertRaises(core.ToolError):
+            shell_nurt.build_request({"ast": "list"}, "")
+
+    def test_definition_without_the_program_falls_back_to_the_short_description(self):
+        with mock.patch.object(shell_nurt, "nurt_binary", return_value=""):
+            spec = shell_nurt.tool_spec()
+            self.assertEqual(shell_nurt.option_names(), shell_nurt.OPTIONS)
+        self.assertEqual(spec.description, shell_nurt.NURT_TEXT)
+        self.assertEqual(spec.properties, shell_nurt.NURT_PROPERTIES)
+
+    def test_definition_with_a_failing_schema_command_falls_back(self):
+        shell_nurt._DEFINITION = None
+        with mock.patch.object(shell_nurt.subprocess, "run", side_effect=OSError("brak")), \
+                mock.patch.object(shell_nurt, "nurt_binary", return_value=sys.executable):
+            self.assertIsNone(shell_nurt.nurt_definition())
+        shell_nurt._DEFINITION = None
+
     def test_durations_follow_the_notation_of_nurt(self):
         self.assertEqual(shell_nurt.duration_s("90s"), 90)
         self.assertEqual(shell_nurt.duration_s("1h30m"), 5400)
@@ -114,9 +142,23 @@ class NurtToolTests(base.ShellCase):
         listed = core.Server("danaco-shell-mcp", shell.VERSION, shell.tool_definitions, shell.INSTRUCTIONS, area="SHELL").tools_list()
         nurt = next(tool for tool in listed if tool["name"] == "Nurt")
         properties = nurt["inputSchema"]["properties"]
-        for name in ("program", "accept", "cursor", "preview", "approve", "limit", "timeout"):
+        for name in ("program", "ast", "accept", "cursor", "preview", "approve", "limit", "timeout", "format", "fields",
+                     "budget_chars", "privilege", "as_user"):
             self.assertIn(name, properties)
-        self.assertNotIn("format", properties)
+        self.assertNotIn("session", properties)
+        self.assertNotIn("result_format", properties)
+        self.assertEqual(properties["verbosity"]["enum"], ["quiet", "normal", "verbose"])
+        self.assertIn("PROGRAM", nurt["description"])
+
+    def test_fields_and_format_reach_nurt(self):
+        (self.work / "a.txt").write_text("jeden\n", encoding="utf-8")
+        result = self.nurt(program=f'find "{self.work}" type: file', format="json")
+        self.assertFalse(result.get("isError", False))
+        text = self.text(result)
+        self.assertEqual(json.loads(text[text.index("{"):])["kind"], "find")
+        selected = self.nurt(program=f'find "{self.work}" type: file', fields=["path"])
+        self.assertFalse(selected.get("isError", False))
+        self.assertNotIn("path=", self.text(selected))
 
     def test_reading_program_returns_the_rendered_report(self):
         (self.work / "a.txt").write_text("jeden\ndwa\n", encoding="utf-8")

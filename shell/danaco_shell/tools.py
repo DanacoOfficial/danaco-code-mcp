@@ -1378,14 +1378,14 @@ TOOLS = {
 }
 
 
-NURT_SPEC = shell_nurt.tool_spec()
-
-
 def tool_definitions() -> dict:
-    """Narzędzia programu; PowerShell tylko, gdy na hoście jest pwsh (albo DANACO_TOOLS_SHELL_POWERSHELL_PATH)."""
+    """Zwraca narzędzia programu; PowerShell tylko, gdy na hoście jest pwsh (albo DANACO_TOOLS_SHELL_POWERSHELL_PATH).
+
+    Definicja Nurt powstaje przy każdym wykazie z pamiętanego wyniku `nurt schema tool`, więc zmiana programu nurt zmienia opis.
+    """
     available = {name: spec for name, spec in TOOLS.items() if name != "PowerShell" or powershell_binary()}
     if shell_nurt.nurt_binary():
-        available = {"Nurt": NURT_SPEC, **available}
+        available = {"Nurt": shell_nurt.tool_spec(), **available}
     return available
 
 

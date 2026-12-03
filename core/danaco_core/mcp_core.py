@@ -73,6 +73,36 @@ AREAS = ("FILES", "SHELL", "WEB", "TASKS", "CORE")
 SEEN_LIMIT = 256  # wpisów pamięci wydanych wyników dla DANACO_TOOLS_CORE_DEDUPE=auto
 RESERVED_KEYS = ("ok", "meta", "activity", "error", "digest", "saved_to", "unchanged", "next_cursor", "danaco")
 #: Oznaczenia modelu i środowiska (specyfikacja oznaczeń): jedna stała na wariant; pozostałe moduły importują je stąd (żaden moduł nie zapisuje brzmienia osobno).
+DESCRIPTION_MAX_CHARS = 10000  # Najdłuższy opis narzędzia w znakach; klient Code CLI przyjmuje do CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH.
+DESCRIPTION_SECTIONS = {"pl": ("# Instrukcje", re.compile(r"NIE|NIGDY")), "en": ("# Instructions", re.compile(r"\bNOT\b|\bNEVER\b"))}
+DEFAULT_MARKERS = ("Domyślnie", "Default")
+
+
+def description_language(description: str) -> str:
+    """Zwraca język opisu narzędzia według sekcji instrukcji (pl albo en); opis bez żadnej z sekcji daje pusty napis."""
+    for language, (heading, _prohibition) in DESCRIPTION_SECTIONS.items():
+        if heading in description:
+            return language
+    return ""
+
+
+def description_problems(description: str) -> list[str]:
+    """Zwraca naruszenia kontraktu opisu narzędzia Danaco; pusta lista oznacza opis zgodny.
+
+    Opis ma najwyżej DESCRIPTION_MAX_CHARS znaków, sekcję instrukcji po polsku (`# Instrukcje`) albo po angielsku (`# Instructions`)
+    oraz zakaz w tym samym języku (`NIE`/`NIGDY` albo `NOT`/`NEVER`).
+    """
+    problems = []
+    if len(description) > DESCRIPTION_MAX_CHARS:
+        problems.append(f"opis ma {len(description)} znaków, limit {DESCRIPTION_MAX_CHARS}")
+    language = description_language(description)
+    if not language:
+        problems.append("brak sekcji # Instrukcje albo # Instructions")
+    elif not DESCRIPTION_SECTIONS[language][1].search(description):
+        problems.append(f"brak zakazu w języku opisu ({language})")
+    return problems
+
+
 MARK_FULL = "Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official"
 MARK_SHORT = "Danaco Agent [danaco-agent-5-0] · Danaco Code CLI"
 MARK_MODEL = "Danaco Agent [danaco-agent-5-0]"
@@ -1284,7 +1314,7 @@ class Server:
 
     def _context(self, spec: ToolSpec, arg: dict[str, Any], request_id: str) -> Context:
         area = self.area or "CORE"
-        fields = arg.get("fields")
+        fields = None if "fields" in spec.properties else arg.get("fields")  # Pole własne narzędzia o tej nazwie nie wybiera pól wyniku rdzenia.
         if fields is not None and (not isinstance(fields, list) or not all(isinstance(f, str) and f for f in fields)):
             raise ArgumentError("Pole fields musi być listą niepustych nazw pól.")
         verbosity = choice_argument(arg, "verbosity", ("quiet", "normal", "verbose"), "")
