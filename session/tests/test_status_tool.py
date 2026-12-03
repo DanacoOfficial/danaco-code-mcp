@@ -64,7 +64,7 @@ class RegistrationTests(StatusCase):
 
     def test_description_follows_the_tool_conventions(self):
         description = self.tools()["Status"]["description"]
-        self.assertLessEqual(len(description), 2000)
+        self.assertLessEqual(len(description), core.DESCRIPTION_MAX_CHARS)
         self.assertLessEqual(len(description.split("\n")[0]), 160)
         self.assertTrue(description.startswith("Zwraca pulpit sesji: otwarte zadania, zadania powłoki w tle, agenci, ostatnie zdarzenia dziennika"))
         self.assertIn("# Instrukcje", description)

@@ -104,7 +104,7 @@ class SchemaTests(WebServerCase):
         self.assertNotIn("urls", schema["properties"])
         self.assertTrue(tool["annotations"]["readOnlyHint"])
         self.assertIn("# Instrukcje", tool["description"])
-        self.assertLessEqual(len(tool["description"]), 2000)
+        self.assertLessEqual(len(tool["description"]), core.DESCRIPTION_MAX_CHARS)
         self.assertLessEqual(len(tool["description"].split("\n", 1)[0]), 160)
         for field, definition in schema["properties"].items():
             self.assertRegex(definition["description"], r"^[A-ZĄĆĘŁŃÓŚŹŻ].*[.)]$", field)

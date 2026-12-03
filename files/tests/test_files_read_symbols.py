@@ -141,7 +141,7 @@ class SchemaTests(unittest.TestCase):
             self.assertEqual(syntax["enum"], ["outline", "symbols"])
             self.assertIn("symbols zwraca wyłącznie listę funkcji i klas Pythona z numerami wierszy (bez treści)", syntax["description"])
         self.assertNotIn("syntax", spec.definition("basic")["inputSchema"]["properties"])
-        self.assertLessEqual(len(spec.definition("full")["description"]), 2000)
+        self.assertLessEqual(len(spec.definition("full")["description"]), core.DESCRIPTION_MAX_CHARS)
         self.assertIn("syntax=symbols", spec.definition("full")["description"])
 
 
