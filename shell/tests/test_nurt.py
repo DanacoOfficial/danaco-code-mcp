@@ -43,6 +43,20 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(request, {"nurt": "1.0", "program": 'list "/srv"',
                                    "options": {"preview": True, "limit": 5, "session": "sesja-1"}})
 
+    def test_verbosity_of_the_call_reaches_nurt_in_its_own_levels(self):
+        quiet = shell_nurt.build_request({"program": 'list "/srv"'}, "", "quiet")
+        detailed = shell_nurt.build_request({"program": 'list "/srv"'}, "", "verbose")
+        normal = shell_nurt.build_request({"program": 'list "/srv"'}, "", "normal")
+        self.assertEqual(quiet["options"], {"verbosity": "quiet"})
+        self.assertEqual(detailed["options"], {"verbosity": "detailed"})
+        self.assertNotIn("options", normal)
+
+    def test_approval_is_passed_also_when_it_is_withheld(self):
+        granted = shell_nurt.build_request({"program": 'remove "/srv/a"', "approve": True}, "")
+        withheld = shell_nurt.build_request({"program": 'remove "/srv/a"', "approve": False}, "")
+        self.assertEqual(granted["options"], {"approve": True})
+        self.assertEqual(withheld["options"], {"approve": False})
+
     def test_exactly_one_input_is_required(self):
         for arguments in ({}, {"program": "undo", "accept": "c1"}, {"program": ""}):
             with self.assertRaises(core.ToolError) as raised:
@@ -100,7 +114,7 @@ class NurtToolTests(base.ShellCase):
         listed = core.Server("danaco-shell-mcp", shell.VERSION, shell.tool_definitions, shell.INSTRUCTIONS, area="SHELL").tools_list()
         nurt = next(tool for tool in listed if tool["name"] == "Nurt")
         properties = nurt["inputSchema"]["properties"]
-        for name in ("program", "accept", "cursor", "preview", "limit", "timeout"):
+        for name in ("program", "accept", "cursor", "preview", "approve", "limit", "timeout"):
             self.assertIn(name, properties)
         self.assertNotIn("format", properties)
 
