@@ -26,7 +26,7 @@ class ContractMixin(unittest.TestCase):
         self.assertRegex(name, r"^[A-Z][A-Za-z0-9]*$", name)
         self.assertTrue(naming.family(name) or name in naming.BARE, name)
         description = tool["description"]
-        self.assertLessEqual(len(description), 2000, name)
+        self.assertLessEqual(len(description), core.DESCRIPTION_MAX_CHARS, name)
         self.assertLessEqual(len(description.split("\n", 1)[0]), 160, name)
         self.assertIn("# Instrukcje", description, name)
         self.assertRegex(description, r"NIE|NIGDY", name)

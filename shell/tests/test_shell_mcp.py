@@ -140,10 +140,8 @@ class DefinitionTests(ShellCase):
         """Reguły opisu i schematu narzędzia: opis do 2000 znaków z sekcją instrukcji i zakazem, tytuł, adnotacje, pola opisane."""
         name = tool["name"]
         description = tool["description"]
-        self.assertLessEqual(len(description), 2000, name)
+        self.assertEqual(core.description_problems(description), [], name)
         self.assertLessEqual(len(description.split("\n", 1)[0]), 200, name)
-        self.assertIn("# Instrukcje", description, name)
-        self.assertRegex(description, r"NIE|NIGDY", name)
         self.assertTrue(tool["title"], name)
         self.assertIn("readOnlyHint", tool["annotations"], name)
         schema = tool["inputSchema"]
@@ -152,7 +150,7 @@ class DefinitionTests(ShellCase):
         for field, definition in schema["properties"].items():
             self.assertTrue(definition.get("description"), f"{name}.{field}")
             if field not in schema.get("required", []):
-                self.assertIn("Domyślnie", definition["description"], f"{name}.{field}")
+                self.assertTrue(any(marker in definition["description"] for marker in core.DEFAULT_MARKERS), f"{name}.{field}")
 
     def test_tools_follow_contract_on_every_schema_level(self):
         for level in ("basic", "standard", "full"):
@@ -202,7 +200,7 @@ class DefinitionTests(ShellCase):
         self.assertIn("Jobs", by_name["Bash"]["description"])
         self.assertIn("Bash", by_name["Jobs"]["description"])
         for tool in by_name.values():
-            self.assertLessEqual(len(tool["description"]), 2000)
+            self.assertLessEqual(len(tool["description"]), core.DESCRIPTION_MAX_CHARS)
 
     def test_program_declaration_names_the_shell_program(self):
         from danaco_shell import program as shell_program  # noqa: PLC0415
