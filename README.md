@@ -31,27 +31,11 @@ Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), 
 | `git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit` |
 | `agents/` | Danaco Agents | port wstrzymany; narzędzia agentów działają na serwerze `danaco-agents-mcp` (`deploy/README.md`, sekcja „Procedura”) |
 
-## Narzędzia natywne (`native/`)
+## Narzędzia natywne
 
-Katalog `native/` zawiera natywne narzędzia Danaco Code CLI w TypeScript uruchamianym przez Bun: 121 narzędzi w 15 programach
-(`safety`, `files`, `terminal`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`, `verify`, `prompt-query`,
-`prompt-assist`) na wspólnym
-rdzeniu `native/core`. Są narzędziami bratnimi serwera MCP: kod MCP pozostaje bez zmian i jest specyfikacją zachowania, a narzędzia
-natywne nie są jeszcze wbudowane w Danaco Code CLI.
-
-- Każde wywołanie działa w tle i wraca natychmiast; wynik jest doręczany zdarzeniem, bez narzędzi i parametrów oczekiwania.
-- W kontekście najwyżej 1000 znaków wyniku; pełny wynik zawsze w `$DANACO_SESSION/native/results/`.
-- Zmiany i usunięcia: plan i wykonanie, alarm przed ingerencją poza cel, kontrola po zapisie z wycofaniem, `Undo`, kosz sesji.
-- Zmiany nazw względem MCP: `Jobs` zmienia nazwę na `Work`, a program `shell` na `terminal`; 20 nowych narzędzi (rodziny `Test`, `Evidence`, `Code`,
-  `Session` oraz `Delete`, `GitCheckpoint`, `GitStage`, `GitReview`, `AgentWorkflow`, `AgentHandback`, `AgentWait`, `AgentReview`,
-  `AgentMerge`, `TaskDispatch`) i `Undo`.
-- Narzędzia Operatora: `PromptQuery` (kolejka promptów wydawanych agentowi po zakończonej turze) i `PromptAssist` (asystent redakcji
-  promptów). Polecenia zmieniające wymagają roli Operatora rdzenia (`native.operator(...)`); stan obu programów w katalogu sesji
-  jest ścieżką chronioną, a ich polecenia konsolowe są odrzucane przez strażnicę terminala.
-- Polecenia czekające wykrywa jeden analizator składniowy rdzenia (`native/core/waitrules.ts`), wspólny dla `Bash`, `PowerShell`,
-  `CronCreate`, `ProgramsRun`, `TestRun`, `EvidenceRecord` i `Vm*Exec`.
-- Rejestr zbiorczy i połączenia między programami: `native/index.ts`; wykaz narzędzi, zasady i polecenia testów: `native/README.md`.
-- Testy: `cd native && bun install --frozen-lockfile && bun test && bun run typecheck && bun run check`.
+Natywne narzędzia Danaco Code CLI (TypeScript uruchamiany przez Bun) są rozwijane wyłącznie w repozytorium
+`DanacoOfficial/danaco-code-cli`, w katalogu `src/tools/native`. To repozytorium nie zawiera ich kopii; ostatni stan katalogu `native/`
+przed usunięciem zawiera historia gałęzi `main`.
 
 ## Usługa zdalna (`remote/`)
 
