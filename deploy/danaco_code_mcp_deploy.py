@@ -33,6 +33,11 @@ BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # kopie plików
 RELEASES_KEPT = 5
 #: Wydanie młodsze niż 7 dni nie jest usuwane (sesje trwają dłużej niż dzień, a ich zadania w tle uruchamiają pliki swojego wydania).
 RELEASE_MIN_AGE_S = 7 * 86400
+#: Interpreter serwera (`PYTHON` launchera `danaco-code-cli-launcher`): kompiluje pliki `.pyc` przy instalacji, więc serwer nie zapisuje
+#: ich w katalogu wydania przy starcie.
+SERVER_PYTHON = "/usr/bin/python3"
+#: Rozszerzone ACL usuwane z wydania (zasada „programy tylko do odczytu”, kontrola `danaco-write-check`).
+ACL_ATTRIBUTES = ("system.posix_acl_access", "system.posix_acl_default")
 WRAPPER_NAME = "danaco-code-mcp.py"
 CONFIG_ROOT = Path("/danaco-nexus/danaco-config")
 LAUNCHER = CONFIG_ROOT / "danaco-code-cli-config" / "code-cli" / "danaco-code-cli-launcher"
@@ -93,13 +98,13 @@ FIXED_NAMES = {
 CATEGORY_NAMES = {"danaco": "Own"}
 POOL_NAMES = {"danaco-vm-windows": "Windows", "danaco-vm-android": "Android", "danaco-vm-linux": "Linux",
               "danaco-vm-design-studio": "DesignStudio"}
-#: Narzędzia nowe, dopisywane do profili, które mają dotychczasowy odpowiednik (klucz).
+#: Narzędzia nowe, dopisywane do profili, które mają dotychczasowy odpowiednik (klucz). Lsp, SearchCode oraz GitStatus, GitDiff,
+#: GitLog, GitShow i GitBranch nie są dopisywane: ich pracę przejmuje Nurt (grupy poleceń code i git).
 #: Narzędzia zapisujące albo wykonujące polecenia: dopisywane tylko profilom z równoważnym uprawnieniem (Bash albo Write/Edit).
 PRIVILEGED_NEW_TOOLS = {"PowerShell": ("Bash",), "CronCreate": ("Bash",), "CronDelete": ("Bash",), "CronList": ("Bash",),
-                        "GitCommit": ("Write", "Edit"), "GitBranch": ("Write", "Edit")}
-NEW_TOOLS = {"Bash": ("Monitor", "PowerShell"), "Fetch": ("SearchWeb",), "SearchContent": ("SearchCode", "Lsp"),
-             "TaskCreate": ("CronCreate", "CronList", "CronDelete"),
-             "Read": ("GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit")}
+                        "GitCommit": ("Write", "Edit")}
+NEW_TOOLS = {"Bash": ("Monitor", "PowerShell"), "Fetch": ("SearchWeb",), "TaskCreate": ("CronCreate", "CronList", "CronDelete"),
+             "Read": ("GitCommit",)}
 LEGACY_NAME = re.compile(r"^mcp__(?P<server>danaco-[a-z0-9-]+)__(?P<tool>[a-z0-9_]+)$")
 
 
@@ -467,6 +472,9 @@ def install() -> Path:
     shutil.rmtree(staging, ignore_errors=True)
     for part in INSTALLED_PARTS:
         shutil.copytree(REPOSITORY / part, staging / part, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc"))
+    subprocess.run([SERVER_PYTHON, "-m", "compileall", "-q", "-j", "0", "-s", str(staging), "-p", str(release), str(staging)],
+                   capture_output=True, check=False)
+    seal_release(staging)
     staging.rename(release)
     if INSTALL_DIRECTORY.is_dir() and not INSTALL_DIRECTORY.is_symlink():
         INSTALL_DIRECTORY.rename(RELEASES_DIRECTORY / (release_name() + "-legacy"))  # dawna instalacja bez wersji
@@ -485,6 +493,22 @@ def install() -> Path:
             continue
         shutil.rmtree(old, ignore_errors=True)
     return release
+
+
+def seal_release(release: Path) -> None:
+    """Prawa wydania według zasady „programy tylko do odczytu”: bez rozszerzonych ACL i setgid, katalogi i pliki wykonywalne 0755,
+    pozostałe pliki 0644; pod kontem root właścicielem jest root:root. Kopia `copytree` przenosi z repozytorium prawa 2775 i 664
+    oraz ACL grupy projektów, które dają kontom zapis w zainstalowanym serwerze."""
+    for path in [release, *release.rglob("*")]:
+        if path.is_symlink():
+            continue
+        for attribute in ACL_ATTRIBUTES:
+            with contextlib.suppress(OSError):
+                os.removexattr(path, attribute)
+        executable = path.is_dir() or path.stat().st_mode & 0o100  # bit właściciela: bity grupy przy ACL to maska, nie prawo
+        os.chmod(path, 0o755 if executable else 0o644)
+        if os.geteuid() == 0:
+            os.chown(path, 0, 0)
 
 
 def releases_in_use() -> set[str]:
