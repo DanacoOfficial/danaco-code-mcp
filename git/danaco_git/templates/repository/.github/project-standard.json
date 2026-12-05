@@ -4,5 +4,6 @@
   "mode": "@@STANDARD_MODE@@",
   "host_independent": @@HOST_INDEPENDENT@@,
   "root_allow": [],
-  "case_exempt": []
+  "case_exempt": [],
+  "header_exempt": ["vendor/**", "third_party/**", "**/node_modules/**", "**/testdata/**", "**/fixtures/**", "**/golden/**", "**/__snapshots__/**", "**/*.min.*", "**/*-lock.yaml", "**/*.lock"]
 }

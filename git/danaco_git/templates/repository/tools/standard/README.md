@@ -47,8 +47,24 @@ Kody wyjścia: 0 brak naruszeń albo tryb `report`; 1 naruszenia w trybie `block
 | `scripts.unreferenced` | skrypt poza `tools/`, `scripts/`, `deploy/steps/`, `.githooks/`, `tests/`, do którego nic się nie odwołuje | tak |
 | `worktree.untracked` | brak plików nieśledzonych i niezignorowanych | nie |
 | `host.paths` | w repozytorium globalnym brak ścieżek serwera, nazw hostów i katalogów kont | tak |
+| `headers.required` | nagłówek (trzy wiersze noty prawnej i pola Module, Responsibility, Dependencies, Author, Version, License) i stopka (trzy wiersze komentarza) w każdym pliku źródłowym, skrypcie, konfiguracji z komentarzami i dokumencie; w pre-commit tylko pliki zmieniane | tak |
 
 Wiersz z oznaczeniem `standard-ok` jest pomijany przez reguły treści.
+
+## Nagłówki i stopki
+
+Reguła `headers.required` pomija pliki bez komentarzy (JSON, `LICENSE`, `NOTICE`), puste, wygenerowane (znacznik `@generated`, `Code generated … DO NOT EDIT`
+w pierwszych 12 wierszach) i zminimalizowane (wiersz dłuższy niż 3000 znaków) oraz pliki z pola `header_exempt` w `.github/project-standard.json`
+(wzorce fnmatch, na przykład `vendor/**`, `**/fixtures/**`, `**/*.lock`). Składnia komentarza wynika z typu pliku: `#`, `<!-- -->`, `//`, `/* */`, `--`.
+
+```text
+python3 -I tools/standard/add-headers.py                        # podgląd: lista plików i zmian
+python3 -I tools/standard/add-headers.py --write               # zapis: dopisuje brakujący nagłówek, pola i stopkę
+python3 -I tools/standard/add-headers.py --write src/a.py      # tylko wskazane pliki
+```
+
+Opcje `--year`, `--version` i `--date` ustawiają rok noty prawnej oraz pole Version nowych nagłówków. Pole Responsibility dostaje opis ogólny, który
+autor zmiany doprecyzowuje. Plik z cudzą notą prawną (`Copyright` innego podmiotu) narzędzie zgłasza do ręcznej poprawy i nie zmienia.
 
 ---
 

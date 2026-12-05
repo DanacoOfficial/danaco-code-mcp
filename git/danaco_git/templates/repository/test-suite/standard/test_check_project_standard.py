@@ -41,12 +41,12 @@ BASE_FILES = {
 class Repository:
     """Klasa tworzy tymczasowe repozytorium git z plikami dodanymi do indeksu."""
 
-    def __init__(self, profile="aplikacja", mode="block", host_independent=False, files=None, only=None):
+    def __init__(self, profile="aplikacja", mode="block", host_independent=False, files=None, only=None, header_exempt=("**",)):
         self.directory = tempfile.TemporaryDirectory()
         self.root = self.directory.name
         subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
         config = {"schema": "danaco.project-standard/1", "profile": profile, "mode": mode, "host_independent": host_independent,
-                  "root_allow": [], "case_exempt": []}
+                  "root_allow": [], "case_exempt": [], "header_exempt": list(header_exempt)}
         self.write(".github/project-standard.json", json.dumps(config))
         for path, text in (only if only is not None else {**BASE_FILES, **(files or {})}).items():
             self.write(path, text)
@@ -81,7 +81,7 @@ class CheckerCase(unittest.TestCase):
         return repository
 
     def assertViolation(self, rule, **options):
-        repository = self.repository(**{key: value for key, value in options.items() if key in ("profile", "mode", "host_independent", "files", "only")})
+        repository = self.repository(**{key: value for key, value in options.items() if key in ("profile", "mode", "host_independent", "files", "only", "header_exempt")})
         for path, text in options.get("late", {}).items():
             repository.write(path, text, executable=path.endswith("run-once.sh"))
         repository.add()
@@ -99,6 +99,67 @@ class CompliantTests(CheckerCase):
         repository = self.repository(profile="archiwum", only={"README.md": "# Archiwum\n"})
         code, rules, _ = repository.run("--full")
         self.assertEqual((code, rules), (0, []))
+
+
+class HostPathTests(CheckerCase):
+    def host_rules(self, source):
+        """Funkcja zwraca identyfikatory naruszeń reguły host.paths dla pliku z podaną treścią w repozytorium globalnym."""
+        repository = self.repository(host_independent=True, files={"apps/web/config.txt": source})
+        return [rule for rule in repository.run("--full")[1] if rule == "host.paths"]
+
+    def test_domain_and_url_with_the_host_name_are_compliant(self):
+        for source in ("url = https://pulse.danaco-nexus.pl/start\n", 'a = "//danaco-nexus.pl"\n', "see https://danaco-nexus.pl/docs\n"):
+            self.assertEqual(self.host_rules(source), [], source)
+
+    def test_application_routes_under_home_are_compliant(self):
+        for source in ('route("/home/dashboard")\n', 'href = "/home/settings"\n', "GET /home\n"):
+            self.assertEqual(self.host_rules(source), [], source)
+
+    def test_server_paths_are_violations(self):
+        for source in ("path = /danaco-nexus/danaco-projects\n", 'p = "/danaco-nexus/x"\n', "PATH=/usr/bin:/danaco-nexus/bin\n", "cat /etc/danaco/x\n",
+                       'dir = "/home/ubuntu/work"\n', "(/srv/data)\n", "x=/danaco-users/a\n"):
+            self.assertEqual(self.host_rules(source), ["host.paths"], source)
+
+    def test_host_names_are_violations_but_not_parts_of_domains(self):
+        self.assertEqual(self.host_rules("host = danaco-server\n"), ["host.paths"])
+        self.assertEqual(self.host_rules("host = x.danaco-server.pl\n"), [])
+
+
+class RootDetectionTests(CheckerCase):
+    def run_from(self, directory, repository):
+        """Funkcja uruchamia kopię kontroli z repozytorium w podanym katalogu bieżącym i zwraca kod oraz podsumowanie."""
+        done = subprocess.run([sys.executable, "-I", os.path.join(repository.root, "tools", "standard", "check-project-standard.py"), "--full"],
+                              cwd=directory, capture_output=True, text=True, check=False)
+        return done.returncode, done.stderr
+
+    def installed(self):
+        repository = self.repository()
+        target = os.path.join(repository.root, "tools", "standard")
+        os.makedirs(target)
+        for name in ("check-project-standard.py", "polish-members.txt"):
+            with open(os.path.join(HERE, "..", "..", "tools", "standard", name), encoding="utf-8") as source, open(os.path.join(target, name), "w", encoding="utf-8") as stream:
+                stream.write(source.read())
+        repository.add()
+        return repository
+
+    def test_root_is_found_from_a_directory_outside_the_repository(self):
+        repository = self.installed()
+        with tempfile.TemporaryDirectory() as outside:
+            code, summary = self.run_from(outside, repository)
+        self.assertEqual(code, 0, summary)
+        self.assertIn("profil aplikacja", summary)
+
+    def test_root_is_found_from_a_subdirectory_of_the_repository(self):
+        repository = self.installed()
+        code, summary = self.run_from(os.path.join(repository.root, "apps", "web"), repository)
+        self.assertEqual(code, 0, summary)
+
+    def test_root_follows_the_script_not_the_current_repository(self):
+        repository = self.installed()
+        other = self.repository(mode="report")
+        code, summary = self.run_from(other.root, repository)
+        self.assertEqual(code, 0, summary)
+        self.assertIn("tryb block", summary)
 
 
 class ViolationTests(CheckerCase):
@@ -307,3 +368,7 @@ class SpeedTests(CheckerCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

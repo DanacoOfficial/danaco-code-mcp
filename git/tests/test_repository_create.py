@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import re
 import subprocess
 import tempfile
@@ -40,9 +41,9 @@ def scaffold_values(profile: str) -> repository_scaffold.Values:
 
 
 class ScaffoldTests(helpers.unittest.TestCase):
-    def render(self, profile: str, codeql: bool = False) -> tuple[str, list[str]]:
+    def render(self, profile: str) -> tuple[str, list[str]]:
         directory = tempfile.mkdtemp(prefix="git-repository-test-")
-        return directory, repository_scaffold.render_repository(directory, scaffold_values(profile), codeql)
+        return directory, repository_scaffold.render_repository(directory, scaffold_values(profile))
 
     def test_names(self) -> None:
         for name in ("acme", "acme-portal", "a1-b2"):
@@ -67,7 +68,7 @@ class ScaffoldTests(helpers.unittest.TestCase):
 
     def test_no_placeholder_remains_in_any_profile(self) -> None:
         for profile in repository_scaffold.PROFILES:
-            directory, written = self.render(profile, codeql=True)
+            directory, written = self.render(profile)
             for relative in written:
                 self.assertNotIn("@@", Path(directory, relative).read_text(encoding="utf-8"), f"{profile}: {relative}")
 
@@ -86,11 +87,27 @@ class ScaffoldTests(helpers.unittest.TestCase):
                 self.assertTrue(os.path.isfile(os.path.join(directory, name, "README.md")), f"{profile}: {name}")
             self.assertEqual(os.path.exists(os.path.join(directory, "apps")), "apps" in required)
 
-    def test_codeql_workflow_only_when_available(self) -> None:
-        without, _ = self.render("aplikacja", codeql=False)
-        with_codeql, _ = self.render("aplikacja", codeql=True)
-        self.assertFalse(os.path.exists(os.path.join(without, ".github", "workflows", "codeql.yml")))
-        self.assertTrue(os.path.exists(os.path.join(with_codeql, ".github", "workflows", "codeql.yml")))
+    def test_template_has_no_actions_workflows_and_no_dependabot(self) -> None:
+        for profile in repository_scaffold.PROFILES:
+            directory, written = self.render(profile)
+            self.assertFalse(os.path.exists(os.path.join(directory, ".github", "workflows")), profile)
+            self.assertNotIn(".github/dependabot.yml", written)
+
+    def test_full_profiles_carry_the_local_verification(self) -> None:
+        for profile in ("aplikacja", "wieloskladnikowy"):
+            _, written = self.render(profile)
+            for relative in ("tools/verify/verify.py", "tools/verify/configurability.py", ".github/verify.json", ".github/verify-exceptions.tsv", "tools/standard/add-headers.py"):
+                self.assertIn(relative, written, f"{profile}: {relative}")
+
+    def test_rendered_repository_passes_its_own_standard_and_verification_tests(self) -> None:
+        directory, _ = self.render("wieloskladnikowy")
+        subprocess.run(["git", "init", "-q"], cwd=directory, check=True)
+        subprocess.run(["git", "add", "-A"], cwd=directory, check=True)
+        standard = subprocess.run([sys.executable, "-I", "tools/standard/check-project-standard.py", "--full", "--mode", "block"], cwd=directory, capture_output=True, text=True)
+        self.assertEqual(standard.returncode, 0, standard.stdout + standard.stderr)
+        for script in ("tests/standard/test-standard.sh", "tests/verify/test-verify.sh"):
+            done = subprocess.run(["bash", script], cwd=directory, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            self.assertEqual(done.returncode, 0, script + done.stdout + done.stderr)
 
     def test_archive_profile_is_minimal(self) -> None:
         directory, written = self.render("archiwum")
@@ -108,7 +125,7 @@ class ScaffoldTests(helpers.unittest.TestCase):
 
     def test_executable_modes(self) -> None:
         directory, _ = self.render("aplikacja")
-        for relative in (".githooks/pre-commit", ".githooks/pre-push", "tests/run-all.sh", "tools/ci/check-headers.sh"):
+        for relative in (".githooks/pre-commit", ".githooks/pre-push", "tests/run-all.sh"):
             self.assertTrue(os.access(os.path.join(directory, relative), os.X_OK), relative)
 
     def test_project_readme_lists_account_directories(self) -> None:
@@ -174,15 +191,16 @@ class CatalogTests(helpers.unittest.TestCase):
 
 
 class RemoteTests(helpers.unittest.TestCase):
-    def test_organization_ruleset_has_queue_checks_and_protections(self) -> None:
+    def test_organization_ruleset_requires_the_local_verification_status_and_protections(self) -> None:
         body = repository_remote.ruleset_body("Organization")
         types = [rule["type"] for rule in body["rules"]]
-        self.assertEqual(types, ["merge_queue", "required_status_checks", "deletion", "non_fast_forward"])
-        checks = next(rule for rule in body["rules"] if rule["type"] == "required_status_checks")["parameters"]["required_status_checks"]
-        self.assertEqual([item["context"] for item in checks], list(repository_scaffold.REQUIRED_CHECKS))
+        self.assertEqual(types, ["required_status_checks", "deletion", "non_fast_forward"])
+        parameters = next(rule for rule in body["rules"] if rule["type"] == "required_status_checks")["parameters"]
+        self.assertEqual([item["context"] for item in parameters["required_status_checks"]], ["danaco/verification"])
+        self.assertTrue(parameters["strict_required_status_checks_policy"])
         self.assertIn("bypass_actors", body)
 
-    def test_user_ruleset_has_no_queue_and_no_bypass(self) -> None:
+    def test_user_ruleset_has_no_bypass(self) -> None:
         body = repository_remote.ruleset_body("User")
         self.assertEqual([rule["type"] for rule in body["rules"]], ["required_status_checks", "deletion", "non_fast_forward"])
         self.assertNotIn("bypass_actors", body)
@@ -201,18 +219,31 @@ class RemoteTests(helpers.unittest.TestCase):
             os.remove(stream.name)
         self.assertIsNone(repository_remote.read_token_file("/nonexistent/github.env"))
 
-    def test_paid_security_features_need_the_explicit_parameter(self) -> None:
-        calls: list[tuple[str, str]] = []
+    def security_client(self, calls: list[tuple[str, str]], enabled: bool) -> repository_remote.GitHubClient:
         client = repository_remote.GitHubClient("")
-        client.api = lambda method, path, body=None: (calls.append((method, path)), repository_remote.ApiResult(204, None))[1]  # type: ignore[method-assign]
-        client.required = lambda method, path, body=None: {"security_and_analysis": {}}  # type: ignore[method-assign]
-        result = repository_remote.configure_security(client, "AcmeOrg", "acme", advanced=False)
-        self.assertFalse([call for call in calls if call[0] == "PATCH"])
-        self.assertEqual({result[name] for name in repository_remote.ADVANCED_FEATURES}, {"not_requested"})
-        calls.clear()
-        result = repository_remote.configure_security(client, "AcmeOrg", "acme", advanced=True)
+        client.api = lambda method, path, body=None: (calls.append((method, path)), repository_remote.ApiResult(404 if method == "GET" else 204, None))[1]  # type: ignore[method-assign]
+        state = {"status": "enabled" if enabled else "disabled"}
+        client.required = lambda method, path, body=None: {"security_and_analysis": {"secret_scanning": state, "secret_scanning_push_protection": state, "code_security": state}}  # type: ignore[method-assign]
+        return client
+
+    def test_private_repository_gets_dependabot_and_paid_features_disabled(self) -> None:
+        calls: list[tuple[str, str]] = []
+        result = repository_remote.disable_paid_security(self.security_client(calls, False), "AcmeOrg", "acme", public=False)
+        self.assertEqual([call[0] for call in calls if call[0] in ("PUT", "POST")], [])
+        self.assertEqual(sorted(path.rsplit("/", 1)[-1] for method, path in calls if method == "DELETE"), ["automated-security-fixes", "vulnerability-alerts"])
         self.assertEqual(len([call for call in calls if call[0] == "PATCH"]), 3)
-        self.assertEqual({result[name] for name in repository_remote.ADVANCED_FEATURES}, {"unavailable"})
+        self.assertEqual(set(result.values()), {"disabled"})
+
+    def test_public_repository_keeps_the_free_features_and_still_loses_dependabot(self) -> None:
+        calls: list[tuple[str, str]] = []
+        result = repository_remote.disable_paid_security(self.security_client(calls, True), "AcmeOrg", "acme", public=True)
+        self.assertFalse([call for call in calls if call[0] == "PATCH"])
+        self.assertEqual(len([call for call in calls if call[0] == "DELETE"]), 2)
+        self.assertEqual(result["secret-scanning"], "enabled")
+
+    def test_enforced_features_are_reported_as_still_enabled(self) -> None:
+        result = repository_remote.disable_paid_security(self.security_client([], True), "AcmeOrg", "acme", public=False)
+        self.assertEqual(result["code-security"], "enabled")
 
     def test_missing_token_without_file_is_reported(self) -> None:
         client = repository_remote.GitHubClient("")
@@ -274,7 +305,7 @@ class ToolTests(helpers.RepoCase):
         self.assertEqual(helpers.git(os.path.join(project, "repository"), "config", "core.hooksPath").strip(), ".githooks")
         self.assertIn("zgodny z profilem usluga", data["verification"]["layout_test"])
         reasons = {item["step"] for item in data["skipped"]}
-        self.assertTrue({"github", "catalog_entry", "codeql_workflow"} <= reasons)
+        self.assertTrue({"github", "catalog_entry"} <= reasons)
         self.assertEqual(data["repository"]["commit"], helpers.git(os.path.join(project, "repository"), "rev-parse", "--short", "HEAD").strip())
 
     def test_invalid_arguments_are_rejected(self) -> None:

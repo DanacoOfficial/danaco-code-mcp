@@ -35,3 +35,7 @@ if [ "$failures" -ne 0 ]; then
   exit 1
 fi
 echo "check-commits: commity poprawne"
+
+# Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
