@@ -18,8 +18,8 @@ import time
 import detect
 from findings import Finding, Step, ToolFailure, ToolMissing
 
-STAGE_TECHNIQUES = {"deep": "static-deep", "tests": "tests", "race": "race", "hollow": "hollow", "mutation": "mutation", "flaky": "flaky", "migrations": "migrations", "dependencies": "dependencies", "names": "names", "headers": "headers"}
-STAGE_NAMES = {"deep": "analiza głęboka", "tests": "testy", "race": "współbieżność", "hollow": "testy-wydmuszki", "mutation": "mutacje", "flaky": "testy niestabilne", "migrations": "migracje", "dependencies": "zależności", "names": "nazwy według słownika", "headers": "nagłówki i komentarze"}
+STAGE_TECHNIQUES = {"deep": "static-deep", "tests": "tests", "race": "race", "hollow": "hollow", "mutation": "mutation", "flaky": "flaky", "migrations": "migrations", "dependencies": "dependencies", "names": "names", "headers": "headers", "contracts": "contracts"}
+STAGE_NAMES = {"deep": "analiza głęboka", "tests": "testy", "race": "współbieżność", "hollow": "testy-wydmuszki", "mutation": "mutacje", "flaky": "testy niestabilne", "migrations": "migracje", "dependencies": "zależności", "names": "nazwy według słownika", "headers": "nagłówki i komentarze", "contracts": "kontrakty"}
 OUTPUT_LIMIT = 25
 
 
@@ -34,7 +34,7 @@ def run_stage(root: str, config: dict, stage: str, files: list[str] | None, work
     """Funkcja wykonuje etap techniki dla każdego ekosystemu i zwraca kroki; files=None oznacza cały zakres repozytorium."""
     technique = STAGE_TECHNIQUES[stage]
     steps: list[Step] = []
-    for ecosystem in ("repository",) if technique in ("dependencies", "names", "headers") else detect.detect_ecosystems(root, files):
+    for ecosystem in ("repository",) if technique in ("dependencies", "names", "headers", "contracts") else detect.detect_ecosystems(root, files):
         started = time.perf_counter()
         try:
             found = detect.analyze(technique, ecosystem, root, files, config, workdir)
