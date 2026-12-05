@@ -133,7 +133,7 @@ def harness(path: str, root: str, items: list[Candidate], examples: int, seconds
 def parse_output(output: str, items: list[Candidate], path: str) -> list[Finding]:
     """Funkcja zamienia wyjście pytest na ustalenia: wyjątek, zawieszenie albo niezgodność typu wyniku wraz z przykładem danych."""
     found = []
-    for match in re.finditer(r"^FAILED \S+::test_(\d+)_(\w+) - (\w+)(?:: (.*))?$", output, re.MULTILINE):
+    for match in re.finditer(r"^FAILED \S+::test_(\d+)_(\w+) - (?:[\w.]+\.)?(\w+)(?:: (.*))?$", output, re.MULTILINE):
         item = items[int(match.group(1))]
         kind, message = match.group(3), (match.group(4) or "").strip()
         if kind in ("ModuleNotFoundError", "ImportError"):
