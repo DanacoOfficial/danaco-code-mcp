@@ -34,7 +34,7 @@
 
 ## 2. Odwzorowanie nazw
 
-Reguły w `danaco_code_mcp_deploy.py` (`new_name`): narzędzia stałe wg taksonomii nazw, sekcja „Pełna mapa narzędzi” (na przykład `danaco_shell` → `Bash`, `danaco_glob` →
+Reguły w `danaco_code_mcp_deploy.py` (`new_name`): narzędzia stałe według taksonomii nazw, sekcja „Pełna mapa narzędzi” (na przykład `danaco_shell` na `Bash`, `danaco_glob` na
 `SearchFile`), kategorie programów `danaco_programs_<kategoria>` na `Programs<Kategoria>` (`danaco` na `ProgramsOwn`), narzędzia pul maszyn
 `mcp__danaco-vm-<pula>__<operacja>` na `Vm<Pula><Operacja>`, narzędzia agentów `mcp__danaco-agents-mcp__danaco_agent_<akcja>` →
 `mcp__Danaco__Agent<Akcja>` (`start`, `result`, `send`, `stop`, `list`; inne nazwy tego serwera zostają bez zmian). Każda nazwa docelowa
