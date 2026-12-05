@@ -33,6 +33,9 @@ def sql_files(root: str, files: list[str] | None) -> list[str]:
         files = [name for name in done.stdout.split("\0") if name]
     return [name for name in files if name.endswith(".sql") and "/corpus/" not in name and os.path.exists(os.path.join(root, name))]
 
+#: Squawk lintuje wyłącznie migracje PostgreSQL; pozostałe skrypty SQL (role, polecenia psql ze zmiennymi, inne dialekty) dają fałszywe błędy składni.
+MIGRATION_PATH = re.compile(r"(^|/)(migrations?|migrate|drizzle|alembic|versions)(/|$)")
+
 
 def static_deep(root: str, files: list[str] | None, config: dict, workdir: str) -> list[Finding]:
     """Funkcja wykonuje analizę statyczną SQL: squawk dla migracji i sqlfluff z regułami poprawności."""
@@ -40,7 +43,8 @@ def static_deep(root: str, files: list[str] | None, config: dict, workdir: str) 
     if not targets:
         return []
     prepared, origin = _prepared(root, targets, workdir)
-    found = _squawk(root, prepared, config) + _sqlfluff(root, prepared, config, workdir)
+    migrations = [name for name in prepared if MIGRATION_PATH.search(origin.get(relative(root, name), relative(root, name)))]
+    found = (_squawk(root, migrations, config) if migrations else []) + _sqlfluff(root, prepared, config, workdir)
     return [dataclasses.replace(item, path=origin.get(item.path, item.path)) for item in found]
 
 

@@ -114,6 +114,8 @@ def table_corpus(counts: dict[str, list[int]]) -> None:
         add(counts, rule, 0, len(test_migration_checks.DYNAMIC_OK))
     for rule in ("migrations.checksum-mismatch", "migrations.checksum-unlisted", "migrations.checksum-orphan"):
         add(counts, rule, 0, 3)
+    import test_real_project_regressions  # noqa: PLC0415
+    add(counts, "engine.area-crashed", len(test_real_project_regressions.CRASH_BUGS), len(test_real_project_regressions.CRASH_GOODS))
     for rule, names in test_property_checks.BUGS.items():
         add(counts, rule, len(names), len(test_property_checks.OKS))
 

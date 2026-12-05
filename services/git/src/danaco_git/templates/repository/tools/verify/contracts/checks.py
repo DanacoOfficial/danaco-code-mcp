@@ -198,11 +198,13 @@ def analyze_files(files: dict[str, str], config: dict) -> list[Finding]:
         if not CONTRACT_NAME.match(os.path.basename(path)) or "paths" not in doc:
             continue
         found += contract_findings(path, files[path], doc, files, routes, declared)
-        for method, route_path, route_file, number in routes:
-            documented = any(method in (key.upper(), "ANY") and same_route(route_path, normalize(api)) for api, item in (doc.get("paths") or {}).items() for key in item if key in METHODS)
-            if not documented:
-                found.append(Finding("contracts.route-undocumented", route_file, number, 1, f"trasa {method} {route_path} nie ma operacji w kontrakcie {path}; klienci generowani z kontraktu jej nie znają.",
-                                     "dopisz operację do kontraktu albo usuń trasę", "contracts", ""))
+    openapi = {path: doc for path, doc in documents.items() if CONTRACT_NAME.match(os.path.basename(path)) and "paths" in doc}
+    for method, route_path, route_file, number in routes:
+        documented = any(method in (key.upper(), "ANY") and same_route(route_path, normalize(api)) for doc in openapi.values() for api, item in (doc.get("paths") or {}).items() for key in item if key in METHODS)
+        if openapi and not documented:
+            names = ", ".join(sorted(openapi)[:3]) + (f" i {len(openapi) - 3} kolejnych" if len(openapi) > 3 else "")
+            found.append(Finding("contracts.route-undocumented", route_file, number, 1, f"trasa {method} {route_path} nie ma operacji w żadnym z kontraktów ({names}); klienci generowani z kontraktu jej nie znają.",
+                                 "dopisz operację do kontraktu albo usuń trasę", "contracts", ""))
     if documents and declared and "default" not in declared:
         for code, path, number in used_status_codes(files):
             if str(code) not in declared and settings.check_status(config):
