@@ -52,7 +52,7 @@ def sums(files, skip=()):
 T1_UP, T1_DOWN = "CREATE TABLE a (id integer PRIMARY KEY);", "DROP TABLE a;"
 BASE = pair(1, "a", T1_UP, T1_DOWN)
 
-# (nazwa, pliki, reguła, ścieżka, wiersz); przypadki błędów statycznych
+# Krotka zawiera (nazwa, pliki, reguła, ścieżka, wiersz), a lista obejmuje przypadki błędów statycznych.
 STATIC_BUGS = [
     ("irreversible-pair-up-only", pair(1, "a", T1_UP), "migrations.irreversible-unmarked", "migrations/001_a.up.sql", 1),
     ("irreversible-pair-column", merge(BASE, pair(2, "b", "-- kolumna\nALTER TABLE a ADD COLUMN c integer;")), "migrations.irreversible-unmarked", "migrations/002_b.up.sql", 2),
@@ -74,7 +74,7 @@ STATIC_OK = [
     ("drop-in-comment-only", pair(1, "d", "-- DROP TABLE a;\nSELECT 1;", "SELECT 1;"), "migrations.destructive-unmarked"),
 ]
 
-# błędy dynamiczne: (nazwa, pliki, reguła, ścieżka, wiersz)
+# Lista dotyczy błędów dynamicznych, a krotka zawiera (nazwa, pliki, reguła, ścieżka, wiersz).
 DYNAMIC_BUGS = [
     ("up-syntax", pair(1, "a", "CREATE TABEL a (id integer);", "SELECT 1;"), "migrations.up-failed", "migrations/001_a.up.sql", 1),
     ("up-missing-table", merge(BASE, pair(2, "b", "-- widok\nINSERT INTO missing VALUES (1);", "SELECT 1;")), "migrations.up-failed", "migrations/002_b.up.sql", 2),
@@ -169,7 +169,7 @@ def checksum_repository(case):
 
 
 class Repository(unittest.TestCase):
-    """Klasa bazowa: tymczasowe repozytorium git z plikami przypadku i uruchomienie kontroli migracji."""
+    """Klasa bazowa tworzy tymczasowe repozytorium git z plikami przypadku i uruchamia kontrolę migracji."""
 
     def check(self, files, config=None):
         with tempfile.TemporaryDirectory(prefix="migration-case-") as scratch:

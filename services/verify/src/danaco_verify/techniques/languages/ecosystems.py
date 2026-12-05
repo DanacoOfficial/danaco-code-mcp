@@ -54,7 +54,7 @@ def tracked(root: str) -> list[str]:
 
 
 def detect(files: list[str]) -> dict[str, list[str]]:
-    """Funkcja zwraca ekosystemy obecne w plikach (nazwa → pliki będące dowodem obecności, manifesty przed źródłami) w stałej kolejności."""
+    """Funkcja zwraca ekosystemy obecne w plikach (nazwa wskazuje pliki będące dowodem obecności, manifesty przed źródłami) w stałej kolejności."""
     found: dict[str, list[str]] = {}
     for name, spec in ECOSYSTEMS.items():
         manifests = [item for item in files if os.path.basename(item) in spec["manifests"] or (name == "csharp" and item.endswith(".csproj"))]

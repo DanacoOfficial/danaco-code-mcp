@@ -21,7 +21,7 @@ from danaco_verify.techniques import configurability  # noqa: E402
 
 SETTINGS = {"env_prefix": "DANACO_APP_"}
 
-# (reguła, ścieżka, źródło, wiersz)
+# Krotka zawiera (reguła, ścieżka, źródło, wiersz).
 BUGS = [
     ("host", "src/app.py", 'import socket\nhost = "localhost"\n', 2),
     ("host", "src/app.ts", 'const a = 1;\nconst b = 2;\nconst host = "localhost:5432";\n', 3),
@@ -59,7 +59,7 @@ BUGS = [
     ("variable-name", "src/config.rs", 'fn v() {\n    let x = std::env::var("MODE_X");\n}\n', 2),
     ("variable-name", "src/config.py", 'import os\nvalue = os.getenv("DANACO_OTHER_X")\n', 2),
 ]
-# (reguła, ścieżka, źródło)
+# Krotka zawiera (reguła, ścieżka, źródło).
 OKS = [
     ("host", "src/config.py", 'host = "localhost"\n'),
     ("host", "tests/test_a.py", 'host = "localhost"\n'),

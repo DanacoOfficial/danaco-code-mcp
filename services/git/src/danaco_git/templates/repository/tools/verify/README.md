@@ -104,7 +104,7 @@ uzasadnienie. Wiersz bez uzasadnienia jest błędem weryfikacji.
 
 ## Etap 3: migracje, zależności, nazwy, nagłówki, kontrakty i właściwości
 
-Każdy obszar leży w pakiecie `tools/verify/<obszar>/` i ma technikę o tej samej nazwie (`--only migrations` itd.). Ustalenia mają regułę, plik, wiersz, wyjaśnienie po polsku i poprawkę; tryb `--fix` poprawia tylko to, co da się zmienić bez zgadywania.
+Każdy obszar leży w pakiecie `tools/verify/<obszar>/` i ma technikę o tej samej nazwie (na przykład `--only migrations`). Ustalenia mają regułę, plik, wiersz, wyjaśnienie po polsku i poprawkę; tryb `--fix` poprawia tylko to, co da się zmienić bez zgadywania.
 
 | Obszar | Reguły | `--fix` | Zmienne środowiska |
 |---|---|---|---|

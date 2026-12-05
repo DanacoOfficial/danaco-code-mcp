@@ -57,7 +57,7 @@ GO = 'func main() {\n\tr.Get("/users", users)\n}\n'
 FLASK = '@app.route("/users", methods=["GET"])\ndef users():\n    return []\n'
 CREATE = '@app.post("/users")\ndef create(body):\n    return body["email"], body["name"]\n'
 
-# (nazwa, pliki, reguła, ścieżka, wiersz)
+# Krotka zawiera (nazwa, pliki, reguła, ścieżka, wiersz).
 BUGS = [
     ("missing-fastapi", {"openapi.json": GET_USERS, "app.py": '@app.get("/items")\ndef items():\n    return []\n'}, "route-missing", "openapi.json", line(GET_USERS, '"/users"', 1)),
     ("missing-express", {"openapi.json": GET_USERS, "server.js": "app.get('/items', (req, res) => res.json([]));\n"}, "route-missing", "openapi.json", line(GET_USERS, '"/users"', 1)),

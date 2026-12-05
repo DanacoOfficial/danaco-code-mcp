@@ -30,7 +30,7 @@ SECTIONS = ("dependencies", "devDependencies", "peerDependencies", "optionalDepe
 
 
 def package_name(spec: str) -> str:
-    """Funkcja zwraca nazwę pakietu z ścieżki importu (`@zakres/nazwa/ścieżka` → `@zakres/nazwa`)."""
+    """Funkcja zwraca nazwę pakietu z ścieżki importu (`@zakres/nazwa/ścieżka` daje `@zakres/nazwa`)."""
     parts = spec.split("/")
     return "/".join(parts[:2]) if spec.startswith("@") else parts[0]
 

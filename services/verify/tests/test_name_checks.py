@@ -26,7 +26,7 @@ TRANSLATIONS = "# człon\todpowiedniki\nkonto\taccount,profile\n"
 EXCEPTIONS = "# wzorzec\tpowód\nparagraf\tnazwa własna produktu\nvendor/*\twzorzec ścieżki\nre:legacy_plik\twyjątek\nident:zachowajPlik\tnazwa narzucona\n"
 DICTIONARY = checks.Dictionary(MEMBERS, TRANSLATIONS, EXCEPTIONS)
 
-# (nazwa, pliki, reguła, ścieżka, wiersz)
+# Krotka zawiera (nazwa, pliki, reguła, ścieżka, wiersz).
 BUGS = [
     ("file-python", {"src/plik_pomocniczy.py": "x = 1\n"}, "names.polish-member", "src/plik_pomocniczy.py", 1),
     ("directory", {"src/katalog/a.py": "x = 1\n"}, "names.polish-member", "src/katalog", 1),
