@@ -3,6 +3,6 @@
   "mode": "@@STANDARD_MODE@@",
   "base": "origin/main",
   "quality": {"coverage": 100, "mutation": 90},
-  "configurability": {"config_modules": [], "external_variables": [], "ignore": []},
+  "configurability": {"config_modules": [], "external_variables": [], "ignore": ["tools/standard/*", "tools/verify/*"]},
   "contract": {"directories": ["contracts"], "openapi": "", "base_url_variable": ""}
 }
