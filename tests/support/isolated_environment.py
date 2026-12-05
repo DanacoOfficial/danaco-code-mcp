@@ -11,7 +11,7 @@
 """Wtyczka pytest izolująca stan domyślny serwera od środowiska uruchomienia testów.
 
 Serwer zapisuje dziennik aktywności, dziennik bezpieczeństwa, wyniki przelane do plików i pamięć podręczną w podkatalogu `danaco-tools`
-katalogu z zmiennej `TMPDIR`, gdy zmienne `DANACO_TOOLS_CORE_*` nie wskazują innego miejsca. Test, który nie ustawia tych zmiennych, zostawiłby
+katalogu z zmiennej `TMPDIR`, gdy zmienne `DANACO_CODE_MCP_CORE_*` nie wskazują innego miejsca. Test, który nie ustawia tych zmiennych, zostawiłby
 te pliki w katalogu tymczasowym uruchamiającego. Wtyczka ustawia zmienną `TMPDIR` na własny katalog procesu testowego od konfiguracji pytest
 (przed testami i przed przygotowaniem klas testowych) i usuwa ten katalog razem z zawartością po przebiegu. Katalogi tworzone przez sam test
 przez moduł `tempfile` zostają tam, gdzie wskazuje pierwotny `TMPDIR`, więc ich przecieki nadal wykrywa kontrola `tests.leaves-no-files`.
@@ -26,8 +26,8 @@ import pytest
 
 SCRATCH_PREFIX = "isolated-state-"
 #: Zmienne konfiguracji serwera i sesji, które test ustawia sam; wartości z sesji uruchamiającej nie mogą zmieniać wyniku testu.
-SCRUBBED_PREFIXES = ("DANACO_TOOLS_", "DANACO_CODE_CLI_", "DCC_", "DANACO_MAIN_AGENT_")
-SCRUBBED_NAMES = ("DANACO_SESSION", "DANACO_ACCOUNT", "DANACO_ASSIGNMENT", "DANACO_CONFIG_ROOT", "CLAUDE_CODE_SESSION_ID")
+SCRUBBED_PREFIXES = ("DANACO_CODE_MCP_",)
+SCRUBBED_NAMES = ("DANACO_SESSION", "DANACO_CODE_MCP_ACCOUNT", "DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_CONFIG_ROOT", "CLAUDE_CODE_SESSION_ID")
 #: Konfiguracja git środowiska (podpisywanie commitów i tagów, tożsamość) nie obowiązuje w repozytoriach testowych.
 GIT_ISOLATION = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 _STATE: dict[str, object] = {"scratch": "", "previous": None, "removed": {}, "git": {}}

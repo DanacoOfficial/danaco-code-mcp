@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/programs/src/danaco_programs/machines.py
-# Responsibility:   Skille maszyn spoza przydziału maszyn profilu (sekcja `vms` pliku DANACO_ASSIGNMENT).
+# Responsibility:   Skille maszyn spoza przydziału maszyn profilu (sekcja `vms` pliku DANACO_CODE_MCP_ASSIGNMENT).
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Skille maszyn spoza przydziału maszyn profilu (sekcja `vms` pliku DANACO_ASSIGNMENT).
+"""Skille maszyn spoza przydziału maszyn profilu (sekcja `vms` pliku DANACO_CODE_MCP_ASSIGNMENT).
 
 Reguła przydziału jest ta sama co w programie Vm (`danaco_vm.zones`); programy nie importują się wzajemnie, więc jest tu powtórzona:
 brak sekcji `vms` albo `all` równe true to wszystkie pule, plik nieczytelny to żadna, inaczej pule z listy `zones` (także nazwy grup).
@@ -16,12 +16,12 @@ brak sekcji `vms` albo `all` równe true to wszystkie pule, plik nieczytelny to 
 from __future__ import annotations
 
 import json
-import os
 import pathlib
+from danaco_core import config
 
 
 def allowed_pools(pools: list[str], groups: dict) -> set[str]:
-    path = os.environ.get("DANACO_ASSIGNMENT")
+    path = config.raw("DANACO_CODE_MCP_ASSIGNMENT")
     if not path:
         return set(pools)
     try:

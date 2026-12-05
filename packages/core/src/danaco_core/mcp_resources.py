@@ -14,7 +14,7 @@ oraz powiadomienia `notifications/resources/updated` i `notifications/resources/
 Moduł rdzenia, tylko biblioteka standardowa. Z rdzenia importuje wyłącznie `mcp_core`, `mcp_guard` i `activity`; katalog wyników sesji i pulpit
 `session.json` bierze z atrybutów `mcp_core` (`results_output`, `session_summary`, `session_id`), więc nie powstaje nowa krawędź importu.
 Serwery obszaru rejestrują własnych dostawców (`register`) przed `initialize`; rdzeń rejestruje zasoby wspólne (`register_core`): nadwyżkę
-wyników i pliki katalogu wyników sesji. Zmienne: `DANACO_TOOLS_CORE_RESOURCES` (1), `DANACO_TOOLS_CORE_RESOURCES_MAX_BYTES` (1048576).
+wyników i pliki katalogu wyników sesji. Zmienne: `DANACO_CODE_MCP_CORE_RESOURCES` (1), `DANACO_CODE_MCP_CORE_RESOURCES_MAX_BYTES` (1048576).
 
 Adres szablonu: zmienna `{x}` odpowiada wyrażeniu `[^/]+` (dostawca z `greedy=True`: `.+`, aby `read_fn` sam odrzucił `..` kodem `-32602`).
 Odczyt zwraca `{"contents": [{"uri", "mimeType", "text" | "blob"}]}`; błędy to `ResourceError` z kodem JSON-RPC (`-32002` brak zasobu
@@ -44,6 +44,7 @@ from typing import Any
 from danaco_core import activity
 from danaco_core import mcp_core
 from danaco_core import mcp_guard
+from . import config
 
 sys.dont_write_bytecode = True
 
@@ -125,12 +126,12 @@ GROUPS = ((SESSION_PREFIX + "activity.md", SESSION_PREFIX + "activity.jsonl"), (
 # -- ustawienia
 
 def enabled() -> bool:
-    """`DANACO_TOOLS_CORE_RESOURCES` (domyślnie 1): serwer udostępnia zasoby; nieczytelna wartość = domyślna."""
+    """`DANACO_CODE_MCP_CORE_RESOURCES` (domyślnie 1): serwer udostępnia zasoby; nieczytelna wartość = domyślna."""
     return bool(mcp_core.setting("CORE", "RESOURCES", default=True, kind="bool") is True)
 
 
 def max_bytes() -> int:
-    """`DANACO_TOOLS_CORE_RESOURCES_MAX_BYTES` (domyślnie 1048576, najmniej 1024)."""
+    """`DANACO_CODE_MCP_CORE_RESOURCES_MAX_BYTES` (domyślnie 1048576, najmniej 1024)."""
     value = int(mcp_core.setting("CORE", "RESOURCES_MAX_BYTES", default=DEFAULT_MAX_BYTES, kind="int"))
     return max(MIN_MAX_BYTES, value)
 
@@ -161,7 +162,7 @@ def _find(uri: str) -> tuple[Provider, dict[str, str]] | None:
 
 def is_registered(uri: str) -> bool:
     """Czy ten proces obsługuje `uri` w `resources/read` (dopasowanie adresów stałych i szablonów `{nazwa}`); fałsz przy
-    `DANACO_TOOLS_CORE_RESOURCES=0`. Woła rdzeń przy wyborze adresu `danaco://` odnośnika `resource_link`."""
+    `DANACO_CODE_MCP_CORE_RESOURCES=0`. Woła rdzeń przy wyborze adresu `danaco://` odnośnika `resource_link`."""
     return bool(isinstance(uri, str) and enabled() and _find(uri) is not None)
 
 
@@ -558,7 +559,7 @@ def _quote(name: str) -> str:
 
 def _overflow_dirs() -> list[pathlib.Path]:
     """Katalogi nadwyżki wyników: domyślny rdzenia i katalogi `danaco-*-results` serwerów (np. programów) w `$TMPDIR`; bez tworzenia."""
-    base = pathlib.Path(os.environ.get("TMPDIR") or str(pathlib.Path.home() / ".cache"))
+    base = pathlib.Path(config.raw("TMPDIR") or str(pathlib.Path.home() / ".cache"))
     found = [base / mcp_core.DEFAULT_OVERFLOW_DIR]
     try:
         found += sorted(path for path in base.glob("danaco-*-results") if path.is_dir() and path not in found)

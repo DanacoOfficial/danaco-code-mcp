@@ -19,7 +19,7 @@ import subprocess
 
 from danaco_core import mcp_environment, mcp_guard
 
-TIMEOUT_VARIABLE = "DANACO_TOOLS_GIT_TIMEOUT_S"
+TIMEOUT_VARIABLE = "DANACO_CODE_MCP_GIT_TIMEOUT_S"
 DEFAULT_TIMEOUT_S = 30
 _REVISION = re.compile(r"^[A-Za-z0-9_./~^@{}+,-]+$")
 

@@ -56,10 +56,10 @@ class PolicyCase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(os.path.realpath(self.tmp.name))
         self.audit = self.root / "audit.jsonl"
-        patcher = mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_AUDIT_FILE": str(self.audit), "TMPDIR": str(self.root)})
+        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_AUDIT_FILE": str(self.audit), "TMPDIR": str(self.root)})
         patcher.start()
-        os.environ.pop("DANACO_TOOLS_FILES_PATHS_PROTECTED", None)
-        os.environ.pop("DANACO_TOOLS_CORE_GUARDS_DIR", None)
+        os.environ.pop("DANACO_CODE_MCP_FILES_PATHS_PROTECTED", None)
+        os.environ.pop("DANACO_CODE_MCP_CORE_GUARDS_DIR", None)
         self.addCleanup(patcher.stop)
         self.addCleanup(self.tmp.cleanup)
         mcp_guard._WARNED["guard_source"] = False
@@ -108,7 +108,7 @@ class WorkingDirectoryTests(PolicyCase):
             self.assertEqual(module.DIRECTORY["cwd"], os.getcwd())  # type: ignore[attr-defined]
 
     def test_relative_path_is_resolved_against_the_given_directory(self):
-        os.environ["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = str(self.root / "private")
+        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = str(self.root / "private")
         self.assertIs(mcp_guard.is_protected("x.txt", cwd=str(self.root / "private")), True)
         self.assertIs(mcp_guard.is_protected("x.txt", cwd=str(self.root / "open")), False)
         with self.assertRaises(mcp_guard.PolicyDenied):
@@ -116,7 +116,7 @@ class WorkingDirectoryTests(PolicyCase):
         self.assertEqual(mcp_guard.check_path("read", "x.txt", cwd=str(self.root / "open")), str(self.root / "open" / "x.txt"))
 
     def test_partition_and_filter_pass_the_directory(self):
-        os.environ["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = str(self.root / "private")
+        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = str(self.root / "private")
         self.assertEqual(mcp_guard.partition_paths(["x"], cwd=str(self.root / "private")), ([], 1))
         self.assertEqual(mcp_guard.partition_paths(["x"], cwd=str(self.root / "open")), (["x"], 0))
         self.assertEqual(mcp_guard.filter_paths(["x"], cwd=str(self.root / "private")), [])
@@ -135,7 +135,7 @@ class SegmentTests(PolicyCase):
             self.assertIs(mcp_guard.is_protected(str(self.root / "plain" / "x")), False)
 
     def test_exclusion_globs_follow_the_loaded_state_and_stay_inside_the_root(self):
-        os.environ["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = ":".join([str(self.root / "inside"), str(self.root.parent / "outside"), str(self.root)])
+        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = ":".join([str(self.root / "inside"), str(self.root.parent / "outside"), str(self.root)])
         with guard_state(fake_guard()):
             self.assertEqual(mcp_guard.exclusion_globs(str(self.root)), ["!**/.gnupg/**", "!**/inside/**"])
         with guard_state(None, "test"):
@@ -146,18 +146,18 @@ class SegmentTests(PolicyCase):
 class ProtectedEntriesTests(PolicyCase):
     def test_entries_are_split_on_colons_and_ignore_blanks(self):
         self.assertEqual(mcp_guard.protected_entries(), [])
-        os.environ["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = "a:b: :c d"
+        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = "a:b: :c d"
         self.assertEqual(mcp_guard.protected_entries(), ["a", "b", "c d"])
 
     def test_relative_entry_is_joined_with_the_working_directory(self):
-        os.environ["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = "rel/dir"
+        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = "rel/dir"
         roots = mcp_guard._protected_roots()
         self.assertIn(os.path.join(os.getcwd(), "rel", "dir"), roots)
         self.assertIs(mcp_guard.is_protected(os.path.join(os.getcwd(), "rel", "dir", "x")), True)
         self.assertIs(mcp_guard.is_protected("/elsewhere/rel/dir/x"), False)
 
     def test_home_and_dotdot_in_entries_are_normalised(self):
-        os.environ["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = "~/protected-tree:/srv/a/../b"
+        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = "~/protected-tree:/srv/a/../b"
         with mock.patch.dict(os.environ, {"HOME": str(self.root)}):
             roots = mcp_guard._protected_roots()
         self.assertIn(str(self.root / "protected-tree"), roots)
@@ -197,7 +197,7 @@ class MessageTests(unittest.TestCase):
 class AuditTests(PolicyCase):
     def test_audit_file_defaults_and_explicit_value(self):
         self.assertEqual(mcp_guard.audit_file(), str(self.audit))
-        del os.environ["DANACO_TOOLS_CORE_AUDIT_FILE"]
+        del os.environ["DANACO_CODE_MCP_CORE_AUDIT_FILE"]
         self.assertEqual(mcp_guard.audit_file(), str(self.root / "danaco-tools" / "audit.jsonl"))
 
     def test_event_has_time_session_and_unescaped_text_and_private_files(self):
@@ -211,7 +211,7 @@ class AuditTests(PolicyCase):
         self.assertEqual(self.audit.stat().st_mode & 0o777, 0o600)
 
     def test_audit_directory_is_private_and_failures_are_silent(self):
-        del os.environ["DANACO_TOOLS_CORE_AUDIT_FILE"]
+        del os.environ["DANACO_CODE_MCP_CORE_AUDIT_FILE"]
         mcp_guard.audit({"event": "probe"})
         self.assertEqual((self.root / "danaco-tools").stat().st_mode & 0o777, 0o700)
         mcp_guard.audit({"event": "probe", "value": object()})  # nie rzuca
@@ -245,7 +245,7 @@ class AuditTests(PolicyCase):
 
 class StatusAndLoadingTests(PolicyCase):
     def test_status_reports_loaded_guard_and_fallback_with_reason(self):
-        os.environ["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = "/x:/y"
+        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = "/x:/y"
         with guard_state(fake_guard()):
             info = mcp_guard.status()
         self.assertEqual((info["source"], info["file"], info["reason"], info["protected_env"]), ("secrets_guard", "/fake/secrets_guard.py", "", ["/x", "/y"]))
@@ -259,13 +259,13 @@ class StatusAndLoadingTests(PolicyCase):
             directory.mkdir()
             (directory / "secrets_guard.py").write_text("DIRECTORY = {}\n", encoding="utf-8")
         empty.mkdir()
-        os.environ["DANACO_TOOLS_CORE_GUARDS_DIR"] = str(first)
+        os.environ["DANACO_CODE_MCP_CORE_GUARDS_DIR"] = str(first)
         directories = mcp_guard._guard_directories()
         self.assertEqual(directories[0], str(first))
         self.assertEqual(len(directories), len(set(directories)))
-        os.environ["DANACO_TOOLS_CORE_GUARDS_DIR"] = str(empty)
+        os.environ["DANACO_CODE_MCP_CORE_GUARDS_DIR"] = str(empty)
         self.assertNotIn(str(empty), mcp_guard._guard_directories())
-        os.environ["DANACO_TOOLS_CORE_GUARDS_DIR"] = ""
+        os.environ["DANACO_CODE_MCP_CORE_GUARDS_DIR"] = ""
         self.assertNotIn("", mcp_guard._guard_directories())
 
     def load_with(self, directories: list[str]) -> types.ModuleType | None:

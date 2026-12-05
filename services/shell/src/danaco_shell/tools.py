@@ -42,6 +42,7 @@ from danaco_shell import jobs as shell_jobs
 from danaco_shell import monitor as shell_monitor
 from danaco_shell import nurt as shell_nurt
 from danaco_shell import session as shell_session
+from danaco_core import config
 
 VERSION = "1.0.0"
 AREA = "SHELL"
@@ -62,21 +63,21 @@ STANDARD_LEVEL = "S"  # kody poziomów schematu rdzenia: S widoczne od standard,
 FULL_LEVEL = "F"
 STATE_PL = {"running": "działa", "done": "zakończone", "failed": "zakończone błędem", "stopped": "zatrzymane", "lost": "utracone"}
 
-NOTIFY_PARAM = "JOBS_NOTIFY"  # DANACO_TOOLS_SHELL_JOBS_NOTIFY (none|error|exit, domyślnie exit); pole `notify` ma pierwszeństwo
-PROGRESS_REGEX_PARAM = "PROGRESS_REGEX"  # DANACO_TOOLS_SHELL_PROGRESS_REGEX (domyślne wyrażenie z grupą 1 liczbową; puste = wyłączone)
+NOTIFY_PARAM = "JOBS_NOTIFY"  # DANACO_CODE_MCP_SHELL_JOBS_NOTIFY (none|error|exit, domyślnie exit); pole `notify` ma pierwszeństwo
+PROGRESS_REGEX_PARAM = "PROGRESS_REGEX"  # DANACO_CODE_MCP_SHELL_PROGRESS_REGEX (domyślne wyrażenie z grupą 1 liczbową; puste = wyłączone)
 _MANAGERS: dict = {}
 _MANAGERS_LOCK = threading.Lock()
 
 
 def shell_setting(param: str, call=None, default=None, kind: str = "str", choices=None):
-    """Ustawienie obszaru SHELL: pole wywołania > DANACO_TOOLS_SHELL_<PARAM> > DANACO_CODE_CLI_TOOLS_CORE_<PARAM> > wartość domyślna."""
+    """Ustawienie obszaru SHELL: pole wywołania > DANACO_CODE_MCP_SHELL_<PARAM> > DANACO_CODE_MCP_CORE_<PARAM> > wartość domyślna."""
     return core.setting(AREA, param, call, default, kind, choices)
 
 
 # Zadania sesji
 
 def jobs_dir() -> str:
-    default = os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "shell-jobs")
+    default = os.path.join(config.raw("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "shell-jobs")
     return shell_setting("JOBS_DIR", default=default)
 
 
@@ -200,17 +201,17 @@ def env_allowed_names() -> list[str]:
 def child_environment(extra: dict | None = None) -> dict:
     """Środowisko polecenia: `command_environment` (zestaw systemowy bez poświadczeń) + jawny dopis DANACO_SESSION, TMPDIR
     i DANACO_CODE_CLI_SESSION_ID (identyfikator sesji Code CLI; `CLAUDE_CODE_SESSION_ID` do poleceń nie przechodzi)
-    + nazwy z DANACO_TOOLS_SHELL_ENV_ALLOWED (wartości z procesu serwera) + zmienne z pola `env` (zwalidowane)."""
-    explicit = {"TMPDIR": os.environ.get("TMPDIR") or tempfile.gettempdir()}
-    if os.environ.get("DANACO_SESSION"):
-        explicit["DANACO_SESSION"] = os.environ["DANACO_SESSION"]
+    + nazwy z DANACO_CODE_MCP_SHELL_ENV_ALLOWED (wartości z procesu serwera) + zmienne z pola `env` (zwalidowane)."""
+    explicit = {"TMPDIR": config.raw("TMPDIR") or tempfile.gettempdir()}
+    if config.raw("DANACO_SESSION"):
+        explicit["DANACO_SESSION"] = config.raw("DANACO_SESSION")
     session = mcp_environment.code_cli_session_id()
     if session:
         explicit[mcp_environment.SESSION_ID_VARIABLE] = session
     env = mcp_environment.command_environment(**explicit)
     for name in env_allowed_names():
-        if name in os.environ and not mcp_environment.is_credential_name(name):
-            env[name] = os.environ[name]
+        if (config.raw(name) is not None) and not mcp_environment.is_credential_name(name):
+            env[name] = config.raw(name)
     env.update(extra or {})
     return env
 
@@ -231,7 +232,7 @@ def env_argument(arg: dict) -> dict:
             raise core.ToolError("invalid_argument", f"Zmienna {name} niesie poświadczenie i nie może trafić do polecenia.",
                                  "Poświadczenia podaje się plikiem o prawach 0600 odczytywanym przez polecenie, nie zmienną.")
         if name not in allowed:
-            raise core.ToolError("invalid_argument", f"Zmienna {name} nie należy do listy dozwolonej (DANACO_TOOLS_SHELL_ENV_ALLOWED).",
+            raise core.ToolError("invalid_argument", f"Zmienna {name} nie należy do listy dozwolonej (DANACO_CODE_MCP_SHELL_ENV_ALLOWED).",
                                  f"Ustaw ją w poleceniu: {name}=wartość polecenie.")
         if not isinstance(item, str) or len(item) > 4096 or "\x00" in item:
             raise core.ArgumentError(f"Wartość zmiennej {name} musi być napisem do 4096 znaków bez znaku NUL.")
@@ -351,7 +352,7 @@ class ShellRequest:
 
 
 def progress_regex_argument(arg: dict) -> str:
-    """Pole `progress_regex` (≤200 znaków, poprawne wyrażenie) albo DANACO_TOOLS_SHELL_PROGRESS_REGEX; pusty napis = brak postępu w procentach.
+    """Pole `progress_regex` (≤200 znaków, poprawne wyrażenie) albo DANACO_CODE_MCP_SHELL_PROGRESS_REGEX; pusty napis = brak postępu w procentach.
     Wyrażenie ze zmiennej, które jest niepoprawne albo za długie, jest pomijane (wyłączone), bo zmienna nie jest argumentem wywołania."""
     source = core.text_argument(arg, "progress_regex", high=shell_jobs.PROGRESS_REGEX_MAX)
     if source:
@@ -366,7 +367,7 @@ def progress_regex_argument(arg: dict) -> str:
 
 
 def notify_argument(arg: dict) -> str:
-    """Pole `notify` (none, exit, error) albo DANACO_TOOLS_SHELL_JOBS_NOTIFY (domyślnie exit); poza background=true bez skutku."""
+    """Pole `notify` (none, exit, error) albo DANACO_CODE_MCP_SHELL_JOBS_NOTIFY (domyślnie exit); poza background=true bez skutku."""
     explicit = core.choice_argument(arg, "notify", shell_jobs.NOTIFY_MODES, "")
     return shell_setting(NOTIFY_PARAM, explicit or None, "exit", choices=shell_jobs.NOTIFY_MODES)
 
@@ -382,7 +383,7 @@ def parse_shell_request(arg: dict, ctx: core.Context, mgr: shell_jobs.JobManager
         raise core.ToolError("denied", f"Polecenie czekające `{name}` jest zakazane na pierwszym planie (reguła 3 sekund).",
                              "Uruchom polecenie z background=true, a wynik odczytaj narzędziem Jobs albo Monitor (wait_s najwyżej 3).")
     if not background and not shell_setting("FOREGROUND", default=True, kind="bool"):
-        raise core.ToolError("disabled", "Polecenia na pierwszym planie są wyłączone (DANACO_TOOLS_SHELL_FOREGROUND=0).",
+        raise core.ToolError("disabled", "Polecenia na pierwszym planie są wyłączone (DANACO_CODE_MCP_SHELL_FOREGROUND=0).",
                              "Dodaj background=true i odczytaj wynik narzędziem Jobs.")
     # `timeout_s` jest limitem całego zadania w tle (0 = bez limitu); czas pierwszego planu jest stały (FOREGROUND_S).
     timeout_max = max(1, int(shell_setting("TIMEOUT_MAX_S", default=86400, kind="int")))
@@ -630,7 +631,7 @@ def handed_off_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
         hint += " Następne polecenie Bash dostanie nową powłokę odtworzoną z migawki stanu sprzed tego polecenia."
     running = len(mgr.running_background())
     if running > mgr.jobs_max:
-        hint += (f" Uwaga: w tle działa {running} zadań przy limicie {mgr.jobs_max} (DANACO_TOOLS_SHELL_JOBS_MAX); "
+        hint += (f" Uwaga: w tle działa {running} zadań przy limicie {mgr.jobs_max} (DANACO_CODE_MCP_SHELL_JOBS_MAX); "
                  "nowe zadania background=true będą odrzucane do czasu zakończenia albo zatrzymania nadmiarowych (Jobs action=stop).")
     text = line + "\n" + hint + (("\n--- dotychczasowe wyjście ---\n" + out.text) if out.text else "")
     data = {"jobId": job.job_id, "state": "running", "background": True, "cwd": request.cwd, "stdoutPath": job.stdout_path,
@@ -644,7 +645,7 @@ def handed_off_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
 
 
 def follow_enabled() -> bool:
-    """Trzymanie wywołania do końca zadania (DANACO_TOOLS_SHELL_FOLLOW, domyślnie nie): Code CLI nie przenosi wywołania MCP w tło,
+    """Trzymanie wywołania do końca zadania (DANACO_CODE_MCP_SHELL_FOLLOW, domyślnie nie): Code CLI nie przenosi wywołania MCP w tło,
     więc trzymane wywołanie blokuje model; domyślnie wynik wraca po 3 s z numerem zadania."""
     return shell_setting("FOLLOW", default=False, kind="bool") is True
 
@@ -977,7 +978,7 @@ def digest_for_job(job: shell_jobs.Job) -> str:
 
 def wait_ceiling() -> int:
     """Najdłuższe czekanie jednego wywołania w sekundach: WAIT_MAX_S (reguła 3 sekund); zmienna
-    DANACO_TOOLS_SHELL_JOBS_WAIT_MAX_S może je wyłącznie skrócić."""
+    DANACO_CODE_MCP_SHELL_JOBS_WAIT_MAX_S może je wyłącznie skrócić."""
     return max(0, min(WAIT_MAX_S, int(shell_setting("JOBS_WAIT_MAX_S", default=WAIT_MAX_S, kind="int"))))
 
 
@@ -1230,7 +1231,7 @@ SHELL_JOB_TEXT = """Obsługuje zadania w tle z Bash i PowerShell oraz wywołania
 - stop wysyła signal do grupy procesów, a po grace_s sekundach KILL; rerun uruchamia to samo polecenie jako nowy job.
 - Zadanie wywołania narzędzia („BG job-N” z innego narzędzia) zwraca wynik w output; stop anuluje wywołanie, a rerun jest niedostępny.
 - Stan to wiersz: RUN, DONE, FAIL, STOP albo STALL (brak wyjścia dłużej niż 300 s), job_id, kod wyjścia i wiek w sekundach.
-- Zakończone job są usuwane po DANACO_TOOLS_SHELL_JOBS_KEEP_DAYS dobach (domyślnie 2).
+- Zakończone job są usuwane po DANACO_CODE_MCP_SHELL_JOBS_KEEP_DAYS dobach (domyślnie 2).
 - wait_any czeka do wait_s na zakończenie dowolnego job w tle i zwraca jego stan jak status; po upływie czasu zwraca OK 0 i wiersz „w toku”.
 - progress_regex (grupa 1 liczbowa, przykład: (\\d+)%) dopisuje do wiersza stanu procent postępu.
 - shells zwraca sesje bash: nazwa, PID, katalog, zajętość i bieżące zadanie.
@@ -1284,10 +1285,10 @@ SHELL_PROPERTIES = {
     "nice": {"type": "integer", "minimum": 0, "maximum": 19, "description": "Obniżenie priorytetu polecenia (nice), 0–19; na pierwszym planie w podpowłoce (stan sesji bez zmian). Domyślnie 0."},
     "progress_regex": {"type": "string", "maxLength": shell_jobs.PROGRESS_REGEX_MAX,
                        "description": "Wyrażenie regularne z grupą 1 liczbową, przykład: (\\d+)%; ostatnie trafienie w wyjściu daje procent postępu "
-                                      "w powiadomieniu postępu i w wierszu stanu zadania. Domyślnie wartość DANACO_TOOLS_SHELL_PROGRESS_REGEX (pusta = wyłączone)."},
+                                      "w powiadomieniu postępu i w wierszu stanu zadania. Domyślnie wartość DANACO_CODE_MCP_SHELL_PROGRESS_REGEX (pusta = wyłączone)."},
     "notify": {"type": "string", "enum": list(shell_jobs.NOTIFY_MODES),
                "description": "Z background=true: powiadomienie dziennika do klienta po zakończeniu zadania: exit (zawsze), error (tylko kod "
-                              "wyjścia różny od zera) albo none. Domyślnie wartość DANACO_TOOLS_SHELL_JOBS_NOTIFY (exit)."},
+                              "wyjścia różny od zera) albo none. Domyślnie wartość DANACO_CODE_MCP_SHELL_JOBS_NOTIFY (exit)."},
 }
 SHELL_LEVELS = {k: STANDARD_LEVEL for k in ("output", "output_filter", "filter_context", "dedupe_lines", "quiet_on_success", "label",
                                             "progress_regex", "notify", "shell", "restart")}
@@ -1333,7 +1334,7 @@ SHELL_JOB_PROPERTIES = {
     "progress_regex": {"type": "string", "maxLength": shell_jobs.PROGRESS_REGEX_MAX,
                        "description": "Dla status i output: wyrażenie regularne z grupą 1 liczbową, przykład: (\\d+)%; ostatnie trafienie w wyjściu "
                                       "zadania daje procent na końcu wiersza stanu i w powiadomieniu postępu. Domyślnie wartość zapisana przy "
-                                      "starcie zadania albo DANACO_TOOLS_SHELL_PROGRESS_REGEX (bez dopisku w wierszu stanu)."},
+                                      "starcie zadania albo DANACO_CODE_MCP_SHELL_PROGRESS_REGEX (bez dopisku w wierszu stanu)."},
 }
 SHELL_JOB_LEVELS = {k: STANDARD_LEVEL for k in ("wait_for", "until", "output", "output_filter", "filter_context", "dedupe_lines",
                                                 "signal", "grace_s", "progress_regex")}
@@ -1386,7 +1387,7 @@ TOOLS = {
 
 
 def tool_definitions() -> dict:
-    """Zwraca narzędzia programu; PowerShell tylko, gdy na hoście jest pwsh (albo DANACO_TOOLS_SHELL_POWERSHELL_PATH).
+    """Zwraca narzędzia programu; PowerShell tylko, gdy na hoście jest pwsh (albo DANACO_CODE_MCP_SHELL_POWERSHELL_PATH).
 
     Definicja Nurt powstaje przy każdym wykazie z pamiętanego wyniku `nurt schema tool`, więc zmiana programu nurt zmienia opis.
     """

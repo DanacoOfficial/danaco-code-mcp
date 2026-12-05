@@ -23,6 +23,7 @@ from danaco_core import activity, cache, mcp_environment, mcp_resources, preview
 from danaco_core import mcp_core as core
 from danaco_tasks import store as ts
 from danaco_tasks import views as tv
+from danaco_core import config
 
 VERSION = "1.0"
 AREA = "TASKS"
@@ -42,7 +43,7 @@ def tasks_dir() -> str:
     explicit = core.setting(AREA, "DIR")
     if explicit:
         return explicit
-    session = os.environ.get("DANACO_SESSION", "").strip()
+    session = config.raw("DANACO_SESSION", "").strip()
     if session and (mcp_environment.writable_session_dir() or not os.path.exists(session)):  # nieistniejący katalog powstanie przy zapisie
         return os.path.join(session, "tasks")
     return os.path.join(mcp_environment.temp_dir(), "danaco-tools", "tasks")
@@ -50,15 +51,15 @@ def tasks_dir() -> str:
 
 def native_dir(session: str) -> str | None:
     """Katalog mirror w układzie Code CLI; None, gdy mirror wyłączony albo brak katalogu konfiguracji lub identyfikatora sesji."""
-    if not core.setting(AREA, "NATIVE_SYNC", default=DEFAULTS["NATIVE_SYNC"], kind="bool") or not os.environ.get("CLAUDE_CODE_SESSION_ID"):
+    if not core.setting(AREA, "NATIVE_SYNC", default=DEFAULTS["NATIVE_SYNC"], kind="bool") or not config.raw("CLAUDE_CODE_SESSION_ID"):
         return None
-    base = core.setting(AREA, "NATIVE_DIR") or (os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "tasks")
-                                                if os.environ.get("CLAUDE_CONFIG_DIR") else "")
+    base = core.setting(AREA, "NATIVE_DIR") or (os.path.join(config.raw("CLAUDE_CONFIG_DIR"), "tasks")
+                                                if config.raw("CLAUDE_CONFIG_DIR") else "")
     return os.path.join(base, session) if base else None
 
 
 def progress_bar_enabled() -> bool:
-    """`DANACO_TOOLS_TASKS_PROGRESS_BAR` (domyślnie 1): widoki zadań i tablica tasks.md pokazują pasek postępu przy zadaniach z polem progress."""
+    """`DANACO_CODE_MCP_TASKS_PROGRESS_BAR` (domyślnie 1): widoki zadań i tablica tasks.md pokazują pasek postępu przy zadaniach z polem progress."""
     return bool(core.setting(AREA, "PROGRESS_BAR", default=True, kind="bool"))
 
 
@@ -432,7 +433,7 @@ GET_DESCRIPTION = (
 LIST_DESCRIPTION = (
     "Wypisuje zadania sesji z filtrami oraz widokami list, summary, board i tree; zwraca wiersze zadań albo liczniki.\n\n"
     "# Instrukcje\n"
-    "- Zadania zamknięte (completed, cancelled) starsze niż DANACO_TOOLS_TASKS_LIST_DONE_DAYS dni (domyślnie 7) są ukryte; "
+    "- Zadania zamknięte (completed, cancelled) starsze niż DANACO_CODE_MCP_TASKS_LIST_DONE_DAYS dni (domyślnie 7) są ukryte; "
     "include_done=true albo jawny status pokazuje je.\n"
     "- Wiersz: numer, status, priorytet, temat, potem pary klucz=wartość: przypisanie, wait (zadania blokujące), due i tags. Pusty wynik to 0.\n"
     "- Kolejną stronę widoku list wskazuje offset albo cursor (pole next_cursor danych strukturalnych).\n"

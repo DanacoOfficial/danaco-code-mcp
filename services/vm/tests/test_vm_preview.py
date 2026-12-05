@@ -94,7 +94,7 @@ class VmPreviewTests(unittest.TestCase):
         self.assertEqual([item["tool"] for item in latest], ["VmLinuxStop", "VmLinuxStatus"])
 
     def test_preview_disabled_by_variable_writes_nothing(self):
-        disabled = Client(dict(self.env, DANACO_TOOLS_CORE_PREVIEW_ENABLED="0"))
+        disabled = Client(dict(self.env, DANACO_CODE_MCP_CORE_PREVIEW_ENABLED="0"))
         try:
             disabled.call("VmLinuxStatus", {"job": "j"})
         finally:

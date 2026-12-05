@@ -27,7 +27,7 @@
 | Wykaz serwerów | `/danaco-nexus/danaco-programs/agents/danaco-mcp/servers.tsv` | wiersze 10 serwerów zastąpionych (z `danaco-agents-mcp`) usunięte, dopisany `Danaco	danaco-code-mcp.py` |
 | Pliki legacy agentów | `/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-agents-mcp.py`, `background_agents.py` | bez zmian: program `agents` serwera Danaco i hooki importują `background_agents` |
 | Launcher | `/danaco-nexus/danaco-config/danaco-code-cli-config/code-cli/danaco-code-cli-launcher` | `MCP_PROGRAMS`: wpis `danaco-code-mcp.py`; widok wymiany agentów (`EXCHANGE_TOOLS`) rozpoznaje także `mcp__Danaco__Agent{Start,Send,Stop,Result}` |
-| Profile | pliki `tools.json` w `danaco-users-config` i `danaco-code-cli-config/templates` | nazwy `mcp__danaco-<serwer>__danaco_*` → `mcp__Danaco__*`; narzędzia nowe (Monitor, PowerShell, SearchWeb, SearchCode, Lsp, Cron*, Git*) w profilach z odpowiednikiem; pozycje startowe `mcp__Danaco__Danaco<Grupa>` (sekcja „Pozycje startowe i zmienna DANACO_TOOLS_CORE_GROUPS”) |
+| Profile | pliki `tools.json` w `danaco-users-config` i `danaco-code-cli-config/templates` | nazwy `mcp__danaco-<serwer>__danaco_*` → `mcp__Danaco__*`; narzędzia nowe (Monitor, PowerShell, SearchWeb, SearchCode, Lsp, Cron*, Git*) w profilach z odpowiednikiem; pozycje startowe `mcp__Danaco__Danaco<Grupa>` (sekcja „Pozycje startowe i zmienna DANACO_CODE_MCP_CORE_GROUPS”) |
 | Poprawki konfiguracji | `CONFIG_PATCHES` | dopisanie nazw `mcp__Danaco__…` obok dawnych w hookach, regułach, walidatorze, `managed-settings.json`, `manifest.tsv` i `acl-policy.sh` (sekcja „Poprawki konfiguracji (CONFIG_PATCHES)”) |
 | Hooki i reguły | `danaco-server-config`, `danaco-code-cli-config` | wykaz pozostałych odwołań do nazw zastąpionych (`--check`): opisy i teksty, do przeglądu |
 | Render | `danaco-code-cli-admin render` | sekcja `mcp_servers` plików `launch.json` profili |
@@ -38,10 +38,10 @@ Reguły w `danaco_code_mcp_deploy.py` (`new_name`): narzędzia stałe wg taksono
 `SearchFile`), kategorie programów `danaco_programs_<kategoria>` → `Programs<Kategoria>` (`danaco` → `ProgramsOwn`), narzędzia pul maszyn
 `mcp__danaco-vm-<pula>__<operacja>` → `Vm<Pula><Operacja>`, narzędzia agentów `mcp__danaco-agents-mcp__danaco_agent_<akcja>` →
 `mcp__Danaco__Agent<Akcja>` (`start`, `result`, `send`, `stop`, `list`; inne nazwy tego serwera zostają bez zmian). Każda nazwa docelowa
-jest sprawdzana z odpowiedzią `tools/list` serwera z repozytorium uruchomionego ze zmienną `DANACO_TOOLS_CORE_GROUPS=0`; brak odpowiednika
+jest sprawdzana z odpowiedzią `tools/list` serwera z repozytorium uruchomionego ze zmienną `DANACO_CODE_MCP_CORE_GROUPS=0`; brak odpowiednika
 blokuje `--apply` (kod 2).
 
-## 3. Pozycje startowe i zmienna DANACO_TOOLS_CORE_GROUPS
+## 3. Pozycje startowe i zmienna DANACO_CODE_MCP_CORE_GROUPS
 
 Na starcie sesji serwer Danaco zwraca w `tools/list` 29 pozycji: 9 grup narzędzi, 16 kategorii programów `Programs<Kategoria>` i 4 maszyny.
 Wywołanie pozycji grupy otwiera grupę: serwer wysyła `notifications/tools/list_changed` i od tej chwili `tools/list` zawiera narzędzia
@@ -64,7 +64,7 @@ grupy; wywołanie kategorii programów odblokowuje `ProgramsCatalog`, `SearchPro
 co najmniej jednego członka, o ile serwer wystawia pozycję. Profil z samym `VmCatalog` dostaje cztery pozycje maszyn. Kategorie
 `Programs<Kategoria>` są w profilach od wcześniejszego wdrożenia.
 
-`DANACO_TOOLS_CORE_GROUPS=0` (oraz klient `initialize` o `clientInfo.name` równym `render`) daje pełną, płaską listę wszystkich narzędzi razem
+`DANACO_CODE_MCP_CORE_GROUPS=0` (oraz klient `initialize` o `clientInfo.name` równym `render`) daje pełną, płaską listę wszystkich narzędzi razem
 z pozycjami grup; program wdrożenia używa tej listy do kontroli nazw. Wartość domyślna (grupy włączone) obowiązuje w sesjach.
 
 ## 4. Poprawki konfiguracji (CONFIG_PATCHES)

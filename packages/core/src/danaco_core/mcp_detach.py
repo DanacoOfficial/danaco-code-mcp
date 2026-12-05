@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Przeniesienie długiego wywołania narzędzia w tło (reguła 3 s dla wszystkich narzędzi serwera).
 
-`open` rejestruje trwające `tools/call` i uruchamia budzik. Gdy obsługa nie odpowie w `DANACO_TOOLS_CORE_DETACH_AFTER_S` sekund
+`open` rejestruje trwające `tools/call` i uruchamia budzik. Gdy obsługa nie odpowie w `DANACO_CODE_MCP_CORE_DETACH_AFTER_S` sekund
 (domyślnie 3), budzik zakłada zadanie w tle przez obsługę zarejestrowaną w `register` (program shell: zadanie `job-N` widoczne
 w Jobs i Monitor) i od razu wysyła klientowi odpowiedź z numerem zadania. Obsługa narzędzia działa dalej w swoim wątku; jej
 późniejszą odpowiedź `capture` kieruje do zadania zamiast do klienta. Narzędzia z `exempt` (własne oddawanie wyniku po 3 s)

@@ -43,7 +43,7 @@ from danaco_core import registry
 
 def program() -> registry.ProgramInfo:
     return registry.ProgramInfo(
-        key="shell",                    # klucz = nazwa katalogu; zmienna wyłączająca DANACO_CODE_CLI_TOOLS_SHELL_ENABLED=0
+        key="shell",                    # klucz = nazwa katalogu; zmienna wyłączająca DANACO_CODE_MCP_SHELL_ENABLED=0
         title="Danaco Shell",
         server=SERVER,                  # mcp_core.Server (albo podklasa) z narzędziami pod NAZWAMI PO BUILD (Bash, Jobs, …)
         setup=register_resources,       # opcjonalnie: rejestracja zasobów MCP i stanu, wołana raz przed pętlą stdio

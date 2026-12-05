@@ -221,7 +221,7 @@ class MissingBinaryTests(unittest.TestCase):
     def test_tool_is_hidden_without_the_program(self):
         with tempfile.TemporaryDirectory() as directory, \
                 mock.patch.object(shell_nurt, "NURT_FALLBACK", str(Path(directory) / "missing")), \
-                mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_NURT_PATH": ""}):
+                mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_NURT_PATH": ""}):
             self.assertNotIn("Nurt", shell.tool_definitions())
 
 

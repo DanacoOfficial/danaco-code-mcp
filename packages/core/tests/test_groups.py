@@ -125,7 +125,7 @@ class AggregateGroupsTests(GroupsHarness):
         self.initialize("render")
         self.assertIn("Read", self.names())
         self.initialize()
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_GROUPS": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_GROUPS": "0"}):
             self.assertIn("Read", self.names())
         self.assertNotIn("Read", self.names())
 

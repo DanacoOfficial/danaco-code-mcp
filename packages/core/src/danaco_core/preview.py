@@ -46,7 +46,7 @@ _SEQ = {"n": 0}
 
 
 def enabled() -> bool:
-    return str(mcp_environment.env_get("DANACO_TOOLS_CORE_PREVIEW_ENABLED", "1")).strip() != "0"
+    return str(mcp_environment.env_get("DANACO_CODE_MCP_CORE_PREVIEW_ENABLED", "1")).strip() != "0"
 
 
 def directory(create: bool = False) -> str:

@@ -33,7 +33,7 @@ class BashSessionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.mkdtemp(prefix="bash-session-")
-        cls.env = mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_DIR": os.path.join(cls.tmp, "jobs"),
+        cls.env = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_DIR": os.path.join(cls.tmp, "jobs"),
                                                "DANACO_SESSION": cls.tmp, "CLAUDE_CODE_SESSION_ID": "bashtest-0000"})
         cls.env.start()
         cls.messages: list[dict] = []

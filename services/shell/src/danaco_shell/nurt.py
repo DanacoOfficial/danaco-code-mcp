@@ -28,6 +28,7 @@ from typing import Any
 
 from danaco_core import mcp_core as core
 from danaco_core import mcp_notify
+from danaco_core import config
 
 AREA = "SHELL"
 PROTOCOL = "nurt-rpc/1"
@@ -51,7 +52,7 @@ class NurtUnavailable(Exception):
 
 
 def nurt_binary() -> str:
-    """Zwraca ścieżkę programu nurt ze zmiennej DANACO_TOOLS_SHELL_NURT_PATH albo z katalogu programów Danaco; brak pliku daje pusty napis."""
+    """Zwraca ścieżkę programu nurt ze zmiennej DANACO_CODE_MCP_SHELL_NURT_PATH albo z katalogu programów Danaco; brak pliku daje pusty napis."""
     configured = str(core.setting(AREA, "NURT_PATH", default="") or "")
     for candidate in (configured, NURT_FALLBACK):
         if candidate and os.path.isfile(candidate) and os.access(candidate, os.X_OK):
@@ -83,7 +84,7 @@ def nurt_definition() -> dict[str, Any] | None:
             return _DEFINITION[2]
         try:
             done = subprocess.run([real, "schema", "tool", "--format", "mcp", "--language", "en"], capture_output=True, text=True,
-                                  encoding="utf-8", timeout=SCHEMA_TIMEOUT_S, env=dict(os.environ, NO_COLOR="1"), check=False)
+                                  encoding="utf-8", timeout=SCHEMA_TIMEOUT_S, env=dict(config.environment(), NO_COLOR="1"), check=False)
             tool = json.loads(done.stdout) if done.returncode == 0 else None
         except (OSError, subprocess.SubprocessError, ValueError):
             tool = None
@@ -142,7 +143,7 @@ def duration_s(text: str) -> float:
 
 def log_path() -> str:
     """Zwraca plik, do którego proces nurt serve zapisuje wyjście błędów, w katalogu tymczasowym konta."""
-    directory = os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "nurt")
+    directory = os.path.join(config.raw("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "nurt")
     os.makedirs(directory, exist_ok=True)
     return os.path.join(directory, f"serve-{os.getpid()}.log")
 
@@ -173,7 +174,7 @@ class NurtServer:
         return self.process is not None and self.process.poll() is None
 
     def start(self) -> None:
-        environment = dict(os.environ, NO_COLOR="1")
+        environment = dict(config.environment(), NO_COLOR="1")
         runtime = f"/run/user/{os.getuid()}"
         if not environment.get("XDG_RUNTIME_DIR") and os.path.isdir(runtime):
             environment["XDG_RUNTIME_DIR"] = runtime  # Bez tej zmiennej nurt nie widzi działającej usługi konta (nurt service).
@@ -286,7 +287,7 @@ def server() -> NurtServer:
     binary = nurt_binary()
     if not binary:
         raise core.ToolError("unavailable", "Brak programu nurt na hoście sesji.",
-                             "Zainstaluj nurt w /danaco-nexus/danaco-programs/code/narzedzia/nurt/current albo wskaż DANACO_TOOLS_SHELL_NURT_PATH.")
+                             "Zainstaluj nurt w /danaco-nexus/danaco-programs/code/narzedzia/nurt/current albo wskaż DANACO_CODE_MCP_SHELL_NURT_PATH.")
     with _SERVER_LOCK:
         if _SERVER is None or _SERVER.binary != binary:
             if _SERVER is not None:

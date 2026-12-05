@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy mcp_environment: trzy formy zmiennych, forma historyczna DCC_*, resolver DANACO_SESSION (sesje główne i podagenci)."""
+"""Testy mcp_environment: jedna nazwa zmiennej DANACO_CODE_MCP_*, brak aliasów, resolver DANACO_SESSION (sesje główne i podagenci)."""
 from __future__ import annotations
 
 import os
@@ -28,56 +28,41 @@ UUID_MAIN = "6fc95fa1-8cb7-4cfa-ad5b-443d23f90686"
 UUID_SUB = "9c91a0cd-83b1-4cbc-8aa3-2e3e11bda38e"
 
 
-class VariableFormTests(unittest.TestCase):
-    def test_names_in_priority_order(self) -> None:
-        self.assertEqual(env.env_names("DCC_TOOLS_CORE_ETAG_LEN"), [
-            "DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN", "DANACO_ETAG_LEN", "DCC_TOOLS_CORE_ETAG_LEN"])
-        self.assertEqual(env.env_names("DANACO_TOOLS_CORE_ETAG_LEN"), env.env_names("DCC_TOOLS_CORE_ETAG_LEN"))
-        self.assertEqual(env.env_names("DANACO_CODE_CLI_TOOLS_CORE_ENABLED")[:2], [
-            "DANACO_CODE_CLI_TOOLS_CORE_ENABLED", "DANACO_TOOLS_CORE_ENABLED"])
+class VariableNameTests(unittest.TestCase):
+    """Zmienne serwera mają jedną nazwę `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>`: bez aliasów i dawnych przedrostków."""
 
-    def test_unprefixed_name_is_unchanged(self) -> None:
+    def test_name_is_exactly_the_given_one(self) -> None:
+        self.assertEqual(env.env_names("DANACO_CODE_MCP_CORE_ETAG_LEN"), ["DANACO_CODE_MCP_CORE_ETAG_LEN"])
         self.assertEqual(env.env_names("MAX_MCP_OUTPUT_TOKENS"), ["MAX_MCP_OUTPUT_TOKENS"])
 
-    def test_each_form_is_read(self) -> None:
-        for name in ("DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_ETAG_LEN", "DCC_TOOLS_CORE_ETAG_LEN"):
-            with self.subTest(name=name), mock.patch.dict(os.environ, {name: "17"}, clear=True):
-                self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "17")
-                self.assertEqual(env.env_int("DANACO_TOOLS_CORE_ETAG_LEN", 5), 17)
-
-    def test_precedence_and_default(self) -> None:
-        both = {"DCC_TOOLS_CORE_ETAG_LEN": "1", "DANACO_ETAG_LEN": "2", "DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN": "3",
-                "DANACO_TOOLS_CORE_ETAG_LEN": "4"}
-        with mock.patch.dict(os.environ, both, clear=True):
-            self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "4")
-            del os.environ["DANACO_TOOLS_CORE_ETAG_LEN"]
-            self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "3")
-            del os.environ["DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN"]
-            self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "2")
-            del os.environ["DANACO_ETAG_LEN"]
-            self.assertEqual(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"), "1")
-            del os.environ["DCC_TOOLS_CORE_ETAG_LEN"]
-            self.assertIsNone(env.env_get("DCC_TOOLS_CORE_ETAG_LEN"))
-            self.assertEqual(env.env_int("DCC_TOOLS_CORE_ETAG_LEN", 9), 9)
+    def test_only_the_full_name_is_read(self) -> None:
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_ETAG_LEN": "17"}, clear=True):
+            self.assertEqual(env.env_get("DANACO_CODE_MCP_CORE_ETAG_LEN"), "17")
+            self.assertEqual(env.env_int("DANACO_CODE_MCP_CORE_ETAG_LEN", 5), 17)
+        for legacy in ("DANACO_TOOLS_CORE_ETAG_LEN", "DANACO_CODE_CLI_TOOLS_CORE_ETAG_LEN", "DANACO_ETAG_LEN", "DCC_TOOLS_CORE_ETAG_LEN"):
+            with self.subTest(name=legacy), mock.patch.dict(os.environ, {legacy: "17"}, clear=True):
+                self.assertIsNone(env.env_get("DANACO_CODE_MCP_CORE_ETAG_LEN"))
+                self.assertEqual(env.env_int("DANACO_CODE_MCP_CORE_ETAG_LEN", 9), 9)
 
     def test_invalid_integer_uses_default(self) -> None:
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_ETAG_LEN": "x"}, clear=True):
-            self.assertEqual(env.env_int("DCC_TOOLS_CORE_ETAG_LEN", 9), 9)
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_ETAG_LEN": "x"}, clear=True):
+            self.assertEqual(env.env_int("DANACO_CODE_MCP_CORE_ETAG_LEN", 9), 9)
 
-    def test_all_forms_pass_server_filter(self) -> None:
-        source = {"DANACO_TOOLS_CORE_X": "1", "DANACO_TOOLS_CORE_X": "1", "DANACO_X": "1", "DCC_TOOLS_CORE_X": "1", "OTHER": "1"}
-        self.assertEqual(set(env.server_environment(source)), {k for k in source if k != "OTHER"})
+    def test_server_prefix_and_platform_names_pass_the_server_filter(self) -> None:
+        source = {"DANACO_CODE_MCP_CORE_X": "1", "DANACO_SESSION": "/s", "DANACO_TOOLS_CORE_X": "1", "DCC_TOOLS_CORE_X": "1", "OTHER": "1"}
+        self.assertEqual(set(env.server_environment(source)), {"DANACO_CODE_MCP_CORE_X", "DANACO_SESSION"})
 
-    def test_core_enabled_in_every_form(self) -> None:
-        for name in ("DANACO_CODE_CLI_TOOLS_CORE_ENABLED", "DANACO_TOOLS_CORE_ENABLED", "DCC_TOOLS_CORE_ENABLED"):
-            with self.subTest(name=name), mock.patch.dict(os.environ, {name: "0"}, clear=True):
-                self.assertFalse(env.core_enabled())
+    def test_core_enabled_switch(self) -> None:
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_ENABLED": "0"}, clear=True):
+            self.assertFalse(env.core_enabled())
+        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_ENABLED": "0"}, clear=True):
+            self.assertTrue(env.core_enabled())
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertTrue(env.core_enabled())
 
     def test_credential_segments_in_new_family_prefix(self) -> None:
-        self.assertFalse(env.is_credential_name("DANACO_TOOLS_CORE_BUDGET_TOKENS"))
-        self.assertTrue(env.is_credential_name("DANACO_TOOLS_CORE_API_KEY"))
+        self.assertFalse(env.is_credential_name("DANACO_CODE_MCP_CORE_BUDGET_TOKENS"))
+        self.assertTrue(env.is_credential_name("DANACO_CODE_MCP_CORE_API_KEY"))
         self.assertFalse(env.is_credential_name("MAX_MCP_OUTPUT_TOKENS"))
 
 

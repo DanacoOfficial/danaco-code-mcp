@@ -30,7 +30,7 @@ class NotebookLinkTests(Base):
         return [block for block in result["content"] if block.get("type") == "resource_link"]
 
     def text_without_links(self, path: str, action: str, **fields) -> str:
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_RESULT_LINKS": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_RESULT_LINKS": "0"}):
             return self.text(self.run_action(path, action, **fields))
 
     def test_read_has_text_and_no_link_blocks(self):
@@ -44,7 +44,7 @@ class NotebookLinkTests(Base):
     def test_read_cut_by_the_limit_links_the_notebook(self):
         path = self.notebook_file()
         self.run_action(path, "replace", cell_id="c2", source="x = 1\n" * 400)
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_RESULT_MAX_CHARS": "600"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_RESULT_MAX_CHARS": "600"}):
             result = self.run_action(path, "read", source_max_chars=0, outputs="none")
         descriptions = {block["description"]: block for block in self.links(result)}
         self.assertIn("notatnik", descriptions)
@@ -59,7 +59,7 @@ class NotebookLinkTests(Base):
 
     def test_replace_keeps_text_and_links_the_saved_notebook(self):
         path = self.notebook_file()
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_RESULT_LINKS": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_RESULT_LINKS": "0"}):
             self.run_action(path, "replace", index=0, source="# inny tytuł")
         self.notebook_file()
         result = self.run_action(path, "replace", index=0, source="# inny tytuł")
@@ -88,7 +88,7 @@ class NotebookLinkTests(Base):
     def test_backup_adds_a_copy_link(self):
         path = self.notebook_file()
         backups = self.root / "backups"
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_BACKUP_DIR": str(backups)}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_BACKUP_DIR": str(backups)}):
             result = self.run_action(path, "delete", cell_id="c2", backup=True)
         descriptions = [block["description"] for block in self.links(result)]
         self.assertEqual(descriptions, ["zapisano: 2 komórek", "kopia"])

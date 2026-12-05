@@ -115,7 +115,7 @@ class AggregateTests(unittest.TestCase):
         self.assertEqual(reply["error"]["code"], -32603)
 
     def test_disabled_program_removed(self) -> None:
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_TWO_ENABLED": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_TWO_ENABLED": "0"}):
             self.assertEqual([t["name"] for t in self.server.tools_list()], ["Read"])
 
 

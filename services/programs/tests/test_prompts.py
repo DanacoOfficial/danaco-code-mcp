@@ -53,7 +53,7 @@ class PromptsTests(unittest.TestCase):
     def start(self, assignment_data: dict | None = None, **env: str) -> Client:
         variables = dict(self.env, **env)
         if assignment_data is not None:
-            variables["DANACO_ASSIGNMENT"] = str(self.assign(assignment_data))
+            variables["DANACO_CODE_MCP_ASSIGNMENT"] = str(self.assign(assignment_data))
         client = Client(variables)
         self.clients.append(client)
         return client
@@ -122,14 +122,14 @@ class PromptsTests(unittest.TestCase):
         self.assertEqual(sorted(self.names(self.start())), sorted(support.SKILLS))
 
     def test_prompts_max_limits_list(self):
-        client = self.start({"all": True}, DANACO_TOOLS_PROGRAMS_PROMPTS_MAX="1")
+        client = self.start({"all": True}, DANACO_CODE_MCP_PROGRAMS_PROMPTS_MAX="1")
         self.assertEqual(self.names(client), ["ffmpeg-skill"])
         self.assertIn("messages", client.request("prompts/get", {"name": "wspolny-skill"})["result"])
-        self.assertEqual(len(self.names(self.start({"all": True}, DANACO_TOOLS_PROGRAMS_PROMPTS_MAX="2"))), 2)
-        self.assertEqual(len(self.names(self.start({"all": True}, DANACO_TOOLS_PROGRAMS_PROMPTS_MAX="nie-liczba"))), len(support.SKILLS))
+        self.assertEqual(len(self.names(self.start({"all": True}, DANACO_CODE_MCP_PROGRAMS_PROMPTS_MAX="2"))), 2)
+        self.assertEqual(len(self.names(self.start({"all": True}, DANACO_CODE_MCP_PROGRAMS_PROMPTS_MAX="nie-liczba"))), len(support.SKILLS))
 
     def test_prompts_disabled_leaves_initialize_and_methods_unchanged(self):
-        client = self.start({"all": True}, DANACO_TOOLS_PROGRAMS_PROMPTS="0")
+        client = self.start({"all": True}, DANACO_CODE_MCP_PROGRAMS_PROMPTS="0")
         self.assertNotIn("prompts", client.init["result"]["capabilities"])
         for method in ("prompts/list", "prompts/get"):
             self.assertEqual(client.request(method, {"name": "jq-skill"})["error"]["code"], -32601)
@@ -137,7 +137,7 @@ class PromptsTests(unittest.TestCase):
         self.assertEqual(enabled.init["result"]["capabilities"]["prompts"], {"listChanged": True})
 
     def test_capabilities_differ_only_by_prompts(self):
-        off = self.start({"all": True}, DANACO_TOOLS_PROGRAMS_PROMPTS="0").init["result"]
+        off = self.start({"all": True}, DANACO_CODE_MCP_PROGRAMS_PROMPTS="0").init["result"]
         on = self.start({"all": True}).init["result"]
         self.assertEqual(on["capabilities"]["tools"], {"listChanged": True})
         on["capabilities"].pop("prompts")
@@ -164,7 +164,7 @@ class PromptsTests(unittest.TestCase):
     def test_get_masks_credentials_and_cuts_to_resource_limit(self):
         secret = "ghp_" + "a1B2c3D4" * 5
         self.write_skill("csvx-skill", f"GITHUB_TOKEN={secret}\n" + "Wiersz skilla.\n" * 400)
-        client = self.start({"categories": ["data"]}, DANACO_TOOLS_CORE_RESOURCES_MAX_BYTES="2048")
+        client = self.start({"categories": ["data"]}, DANACO_CODE_MCP_CORE_RESOURCES_MAX_BYTES="2048")
         text = client.request("prompts/get", {"name": "csvx-skill"})["result"]["messages"][0]["content"]["text"]
         self.assertNotIn(secret, text)
         self.assertIn("ZAMASKOWANO", text)
@@ -210,12 +210,12 @@ class PromptsTests(unittest.TestCase):
         self.assertTrue(tool.endswith(content), "wynik VmCatalog kończy się tekstem zasobu")
 
     def test_resources_disabled_do_not_expose_programs_uris(self):
-        client = self.start({"all": True}, DANACO_TOOLS_CORE_RESOURCES="0")
+        client = self.start({"all": True}, DANACO_CODE_MCP_CORE_RESOURCES="0")
         self.assertEqual(client.request("resources/read", {"uri": "danaco://programs/catalog"})["error"]["code"], -32601)
         self.assertIn("prompts", client.init["result"]["capabilities"])
 
     def test_reload_enabled_notifies_and_refreshes_lists(self):
-        client = self.start({"categories": ["data"]}, DANACO_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD="1")
+        client = self.start({"categories": ["data"]}, DANACO_CODE_MCP_PROGRAMS_ASSIGNMENT_RELOAD="1")
         self.assertEqual(client.init["result"]["capabilities"]["tools"], {"listChanged": True})
         self.assertEqual(self.names(client), ["csvx-skill", "jq-skill", "wspolny-skill"])
         self.assertEqual(client.notes, [])
@@ -232,7 +232,7 @@ class PromptsTests(unittest.TestCase):
         self.assertNotIn("ProgramsData", names)
 
     def test_reload_with_invalid_file_empties_catalog(self):
-        client = self.start({"categories": ["data"]}, DANACO_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD="1")
+        client = self.start({"categories": ["data"]}, DANACO_CODE_MCP_PROGRAMS_ASSIGNMENT_RELOAD="1")
         self.assertEqual(len(self.names(client)), 3)
         path = self.root / "assignment.json"
         path.write_text("{niepoprawny json", encoding="utf-8")
@@ -252,7 +252,7 @@ class PromptsTests(unittest.TestCase):
 
     def test_assignment_signature_tracks_file(self):
         path = self.assign({"all": True})
-        with mock.patch.dict(os.environ, {"DANACO_ASSIGNMENT": str(path)}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_ASSIGNMENT": str(path)}):
             stat = assignment.signature()
             self.assertFalse(assignment.changed_since(stat))
             path.write_text(json.dumps({"all": False, "categories": ["data"]}), encoding="utf-8")
@@ -260,12 +260,12 @@ class PromptsTests(unittest.TestCase):
             path.unlink()
             self.assertIsNone(assignment.signature())
         with mock.patch.dict(os.environ, {}, clear=False):
-            os.environ.pop("DANACO_ASSIGNMENT", None)
+            os.environ.pop("DANACO_CODE_MCP_ASSIGNMENT", None)
             self.assertIsNone(assignment.signature())
             self.assertFalse(assignment.changed_since(None))
 
     def test_tools_list_differs_only_by_prompts_capability(self):
-        off = self.start({"all": True}, DANACO_TOOLS_PROGRAMS_PROMPTS="0")
+        off = self.start({"all": True}, DANACO_CODE_MCP_PROGRAMS_PROMPTS="0")
         on = self.start({"all": True})
         self.assertEqual(on.request("tools/list")["result"], off.request("tools/list")["result"])
         capabilities = dict(on.init["result"]["capabilities"])
