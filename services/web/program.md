@@ -29,7 +29,7 @@ Manifest programu Web serwera Danaco (kontrakt programu v1, `docs/architecture/p
 | `danaco_web/search.py` | — | `SearchWeb`: żądanie do dostawcy, parser wyników, schemat |
 | `danaco_web/program.py` | — | `program()` dla `registry`; lista narzędzi z uwzględnieniem `SEARCH_ENABLED` |
 
-## Zmienne (`DANACO_CODE_CLI_TOOLS_WEB_*`)
+## Zmienne (`DANACO_CODE_MCP_WEB_*`)
 
 | Zmienna | Domyślna | Działanie |
 |---|---|---|

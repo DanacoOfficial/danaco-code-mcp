@@ -53,9 +53,9 @@ def install_fake_vm(root: Path) -> None:
 def base_environment(root: Path, catalog: Path, with_fake_vm: bool = True) -> dict[str, str]:
     """Środowisko serwera: mock `danaco-vm` na początku PATH, katalog próbny, sesja w katalogu tymczasowym; bez zmiennych testującego."""
     env = {name: value for name, value in os.environ.items()
-           if not name.startswith(("DANACO_CODE_CLI_TOOLS_", "DANACO_ASSIGNMENT", "DANACO_TOOLS_", "MAX_MCP_OUTPUT"))}
+           if not name.startswith(("DANACO_CODE_MCP_", "DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_", "MAX_MCP_OUTPUT"))}
     path = f"{root / 'bin'}:/usr/bin:/bin" if with_fake_vm else "/usr/bin:/bin"
-    env.update(PATH=path, DANACO_CATALOG=str(catalog), DANACO_PROGRAMS_MODE="local", DANACO_EXCHANGE_DIR=str(root / "exchange"),
+    env.update(PATH=path, DANACO_CODE_MCP_CATALOG=str(catalog), DANACO_CODE_MCP_PROGRAMS_MODE="local", DANACO_CODE_MCP_EXCHANGE_DIR=str(root / "exchange"),
                HOME=str(root), TMPDIR=str(root), DANACO_SESSION=str(root), PYTHONDONTWRITEBYTECODE="1", CLAUDE_CODE_SESSION_ID="")
     (root / "exchange").mkdir(exist_ok=True)
     return env

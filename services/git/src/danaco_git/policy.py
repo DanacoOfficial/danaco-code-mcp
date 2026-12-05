@@ -21,8 +21,8 @@ from danaco_git.repo import GitError
 
 FOOTER = "Co-Authored-By: Danaco Agent in Danaco Code CLI [danaco-agent-5-0] <support@danaco-group.pl>"
 FOOTER_MARKER = "co-authored-by: danaco agent in danaco code cli"
-PROTECTED_VARIABLE = "DANACO_TOOLS_GIT_PROTECTED_BRANCHES"
-CONVENTION_VARIABLE = "DANACO_TOOLS_GIT_CONVENTIONAL_COMMITS"
+PROTECTED_VARIABLE = "DANACO_CODE_MCP_GIT_PROTECTED_BRANCHES"
+CONVENTION_VARIABLE = "DANACO_CODE_MCP_GIT_CONVENTIONAL_COMMITS"
 DEFAULT_PROTECTED = "main,master,release/*"
 COMMIT_TYPES = ("feat", "fix", "docs", "style", "refactor", "perf", "test", "build", "ci", "chore", "revert")
 HEADER = re.compile(r"^(" + "|".join(COMMIT_TYPES) + r")(\([^)\s]+\))?!?: \S.*$")

@@ -21,7 +21,7 @@ z nagłówkiem tożsamości użytkownika i kluczem usługi. Usługa przyjmuje wy
 
 | Plik | Zawartość |
 |---|---|
-| `danaco_remote/config.py` | konfiguracja: plik TOML, zmienne `DANACO_REMOTE_*`, kontrola poprawności |
+| `danaco_remote/config.py` | konfiguracja: plik TOML, zmienne `DANACO_CODE_MCP_REMOTE_*`, kontrola poprawności |
 | `danaco_remote/auth.py` | klucz usługi, tożsamość użytkownika, potwierdzanie tożsamości przez bramę |
 | `danaco_remote/mcp.py` | protokół MCP Streamable HTTP (`initialize`, `ping`, `tools/list`, `tools/call`) |
 | `danaco_remote/tools.py` | rejestr narzędzi dla użytkowników zdalnych i wywołanie narzędzia |
@@ -56,7 +56,7 @@ Opis konfiguracji, jednostki systemd i obrazu kontenera: `docs/architecture/remo
 PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider remote/tests
 ```
 
-Test klienta z repozytorium Code CLI wymaga środowiska Bun i katalogu repozytorium wskazanego zmienną `DANACO_CODE_CLI_REPOSITORY`; bez nich test
+Test klienta z repozytorium Code CLI wymaga środowiska Bun i katalogu repozytorium wskazanego zmienną `DANACO_CODE_MCP_CODE_CLI_REPOSITORY`; bez nich test
 jest pomijany.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

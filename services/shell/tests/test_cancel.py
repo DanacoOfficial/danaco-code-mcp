@@ -32,7 +32,7 @@ from danaco_shell import tools  # noqa: E402
 class CancelTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.mkdtemp(prefix="bash-cancel-")
-        self.env = mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_DIR": os.path.join(self.tmp, "jobs"),
+        self.env = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_DIR": os.path.join(self.tmp, "jobs"),
                                                 "DANACO_SESSION": self.tmp, "CLAUDE_CODE_SESSION_ID": "bashcancel-0000",
                                                 "DANACO_CODE_CLI_SESSION_ID": ""})
         self.env.start()
@@ -105,7 +105,7 @@ class CancelTests(unittest.TestCase):
         self.assertFalse(mcp_notify.cancel(999999))
 
     def test_handoff_over_limit_warns(self) -> None:
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_MAX": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_MAX": "1"}):
             tools.SERVER.handle({"jsonrpc": "2.0", "id": 70, "method": "tools/call",
                                  "params": {"name": "Bash", "arguments": {"command": "perl -e 'select(undef,undef,undef,20)'", "background": True}}}, sync=True)
             tools.SERVER.handle({"jsonrpc": "2.0", "id": 71, "method": "tools/call",

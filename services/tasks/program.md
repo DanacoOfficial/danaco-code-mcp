@@ -46,7 +46,7 @@ podglądu nie przerywa narzędzia.
 
 - Zadania o statusie `completed` mają temat przekreślony: `- [x] **<numer>** ~~<temat>~~ — …`. Zadania anulowane mają znacznik `[-]` bez przekreślenia.
 - Tablica jest zapisywana atomowo w katalogu wyników sesji oraz — gdy zmienna `DANACO_SESSION` wskazuje istniejący katalog — w `$DANACO_SESSION/tasks.md`.
-  Nieudany zapis któregokolwiek pliku daje ostrzeżenie w wyniku narzędzia i nie cofa zmiany zadania. Oba zapisy podlegają przełącznikowi `DANACO_TOOLS_TASKS_BOARD_SYNC`.
+  Nieudany zapis któregokolwiek pliku daje ostrzeżenie w wyniku narzędzia i nie cofa zmiany zadania. Oba zapisy podlegają przełącznikowi `DANACO_CODE_MCP_TASKS_BOARD_SYNC`.
 
 ## Deklaracja programu (`ProgramInfo`)
 
@@ -55,7 +55,7 @@ podglądu nie przerywa narzędzia.
 | `key` | `tasks` |
 | `readers` | `{"tasks": "danaco_tasks.store"}` — funkcja `read_state` moduł `store` czyta pulpit sesji (`danaco_core.session_summary`) |
 | `setup` | `register_resources` — zasoby `danaco://task/{id}` i `danaco://tasks` |
-| obszar | `TASKS` (głowa `DANACO_CODE_CLI_TOOLS_TASKS_ENABLED`) |
+| obszar | `TASKS` (głowa `DANACO_CODE_MCP_TASKS_ENABLED`) |
 
 Program nie importuje innych programów. Program Session czyta stan zadań z plików magazynu (`<katalog zadań>/<sesja>.json`), bez importu tego pakietu.
 
@@ -70,9 +70,9 @@ Program nie importuje innych programów. Program Session czyta stan zadań z pli
 
 ## Zmienne
 
-Bez zmian względem źródła (`DCC_TOOLS_TASKS_*`, `DANACO_CODE_CLI_TOOLS_TASKS_ENABLED`); przemianowanie zmiennych należy do etapu zmiennych. Dodatkowo
-program odczytuje `DANACO_SESSION` (katalog kopii tablicy i katalog stanu zadań, gdy `DANACO_TOOLS_TASKS_DIR` jest pusta) oraz
-`DANACO_TOOLS_CORE_PREVIEW_ENABLED` (przełącznik podglądu rdzenia).
+Bez zmian względem źródła (`DCC_TOOLS_TASKS_*`, `DANACO_CODE_MCP_TASKS_ENABLED`); przemianowanie zmiennych należy do etapu zmiennych. Dodatkowo
+program odczytuje `DANACO_SESSION` (katalog kopii tablicy i katalog stanu zadań, gdy `DANACO_CODE_MCP_TASKS_DIR` jest pusta) oraz
+`DANACO_CODE_MCP_CORE_PREVIEW_ENABLED` (przełącznik podglądu rdzenia).
 
 ## Testy
 

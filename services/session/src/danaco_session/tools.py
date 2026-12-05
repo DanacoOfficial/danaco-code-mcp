@@ -22,6 +22,7 @@ from danaco_core import mcp_core as core
 from danaco_session import report as rt
 from danaco_session import status
 from danaco_session import taskfiles as tf
+from danaco_core import config
 
 VERSION = "1.0"
 REPORT_FILE = "report.md"
@@ -254,7 +255,7 @@ def report_stats(sessions: list[str], start: str) -> core.ToolResult:
 
 
 def report_config() -> core.ToolResult:
-    rows = rt.config_rows(dict(os.environ))
+    rows = rt.config_rows(dict(config.environment()))
     return core.ToolResult(data={"config": rows}, text=rt.render_config_text(rows), target="config",
                            digest=f"{len(rows)} {activity.plural(len(rows), 'zmienna', 'zmienne', 'zmiennych')}")
 
@@ -266,7 +267,7 @@ def report_enabled() -> bool:
 
 def report(arg: dict, ctx: core.Context) -> core.ToolResult:
     if not report_enabled():
-        raise core.ToolError("disabled", "Raport jest wyłączony (DANACO_TOOLS_CORE_REPORT_ENABLED=0 albo DANACO_CODE_CLI_TOOLS_CORE_ENABLED=0).")
+        raise core.ToolError("disabled", "Raport jest wyłączony (DANACO_CODE_MCP_CORE_REPORT_ENABLED=0 albo DANACO_CODE_MCP_CORE_ENABLED=0).")
     if arg.get("action") in (None, ""):
         core.choice_argument(arg, "action", rt.ACTIONS_BASE, "", blank_default=False)  # brak action: komunikat z pięcioma pierwotnymi wartościami
     action = core.choice_argument(arg, "action", rt.ACTIONS, "", blank_default=False)
@@ -300,13 +301,13 @@ def text_property(description: str, **extra) -> dict:
 REPORT_DESCRIPTION = (
     "Składa raport sesji (wykonane, problemy, decyzje, następne) z dziennika aktywności, zadań i wpisów ręcznych bez udziału modelu.\n\n"
     "# Instrukcje\n"
-    "- add dopisuje items, title i summary; show zwraca wpisy ręczne; config zwraca zmienne DANACO_TOOLS_*; "
+    "- add dopisuje items, title i summary; show zwraca wpisy ręczne; config zwraca zmienne DANACO_CODE_MCP_*; "
     "render zwraca raport i przy scope=session zapisuje plik report.md w katalogu wyników sesji (oraz w katalogu sesji $DANACO_SESSION).\n"
     "- stats zwraca liczniki zdarzeń: errors (błędy narzędzi i limity), denied (odmowy), exited (polecenia z kodem wyjścia różnym od 0), "
     "stopped (zatrzymane), unchanged (wyniki bez zmian).\n"
     "- activity wypisuje zdarzenia dziennika aktywności (filtry statuses, tools, limit; starsze zdarzenia przez cursor); "
     "export zapisuje raport do reports/report.<md|html|json> (export_format) i zwraca odnośnik.\n"
-    "- Zadania pochodzą z katalogu DANACO_TOOLS_TASKS_DIR; przy domyślnym katalogu raport obejmuje zadania bieżącej sesji, "
+    "- Zadania pochodzą z katalogu DANACO_CODE_MCP_TASKS_DIR; przy domyślnym katalogu raport obejmuje zadania bieżącej sesji, "
     "a zdarzenia wszystkich sesji z zakresu.\n\n"
     "NIE należy przepisywać raportu ręcznie do wyniku ani wpisywać do niego treści poufnych. "
     "NIE należy używać do zarządzania zadaniami; służy do tego TaskUpdate.\n\n"
@@ -338,7 +339,7 @@ def report_spec() -> core.ToolSpec:
                        "description": "Dla activity: liczba ostatnich zdarzeń, 1–500. Domyślnie 50."},
              "export_format": {"type": "string", "enum": list(rt.EXPORT_FORMATS),
                                "description": "Dla export: postać pliku raportu (md, html albo json). Domyślnie wartość "
-                                              "DANACO_TOOLS_CORE_REPORT_EXPORT_FORMAT (md)."}},
+                                              "DANACO_CODE_MCP_CORE_REPORT_EXPORT_FORMAT (md)."}},
             ["action"], {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False},
             {"added": {"type": "integer"}, "total": {"type": "integer"}, "title": {"type": "string"}, "summary": {"type": "string"},
              "items": {"type": "array"}, "sections": {"type": "object"}, "sources": {"type": "object"}, "report_file": {"type": "string"},

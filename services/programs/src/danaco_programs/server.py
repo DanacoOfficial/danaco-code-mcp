@@ -33,22 +33,23 @@ from danaco_core.assignment import category_key, fold
 from danaco_programs import machines, prompts as programs_prompts
 from danaco_programs import run as programs_run
 from danaco_programs.run import save_output, truncate
+from danaco_core import config
 
-NEXUS = os.environ.get("DANACO_NEXUS_HOST", "danaco-nexus")
-MODE = (os.environ.get("DANACO_PROGRAMS_MODE") or "").lower() or ("local" if socket.gethostname() == NEXUS else "remote")
+NEXUS = config.raw("DANACO_CODE_MCP_NEXUS_HOST", "danaco-nexus")
+MODE = (config.raw("DANACO_CODE_MCP_PROGRAMS_MODE") or "").lower() or ("local" if socket.gethostname() == NEXUS else "remote")
 LOCAL = MODE == "local"
 NEXUS_CATALOG = "/danaco-nexus/danaco-programs/catalog"
-_catalog_override = os.environ.get("DANACO_CATALOG")
+_catalog_override = config.raw("DANACO_CODE_MCP_CATALOG")
 if LOCAL:
     CATALOG = pathlib.Path(_catalog_override or NEXUS_CATALOG)
 else:
     _default_cache = pathlib.Path.home() / ".cache"
     CATALOG = pathlib.Path(_catalog_override or
-                           pathlib.Path(os.environ.get("XDG_CACHE_HOME", _default_cache)) / "danaco-programs" / "catalog")
+                           pathlib.Path(config.raw("XDG_CACHE_HOME", _default_cache)) / "danaco-programs" / "catalog")
 REGISTRY_DIR, SKILLS_DIR = "registry", "skills"
 VMS_FILE, CATEGORIES_FILE, ALIASES_FILE = "vms.json", "categories.json", "aliases.json"
 CATEGORY_NAMES_FILE = pathlib.Path(__file__).resolve().with_name("categories-names.json")
-EXCHANGE = os.environ.get("DANACO_EXCHANGE_DIR", "/danaco-nexus/danaco-cache/system/programs-jobs")
+EXCHANGE = config.raw("DANACO_CODE_MCP_EXCHANGE_DIR", "/danaco-nexus/danaco-cache/system/programs-jobs")
 GROUP_LIMIT = 500  # znaków opisu kategorii w ProgramsCatalog bez category
 CATEGORY_TEXT_LIMIT = 160  # etap 1: znaków opisu narzędzia kategorii (pierwsze zdanie opisu kategorii)
 LIST_LIMIT = 500  # wykaz programów: znaków opisu programu w wykazie kategorii i w SearchPrograms (decyzja Danaco Official)
@@ -829,7 +830,7 @@ SUBCATEGORIES_FILE = pathlib.Path(__file__).resolve().with_name("subcategories.j
 
 def load_subcategories() -> dict[str, list[dict]]:
     """Podkategorie katalogu: klucz kategorii -> lista {key, tool, description, programs}; brak pliku = kategorie bez podziału."""
-    path = os.environ.get("DANACO_TOOLS_PROGRAMS_SUBCATEGORIES_FILE") or str(SUBCATEGORIES_FILE)  # inny plik: testy
+    path = config.raw("DANACO_CODE_MCP_PROGRAMS_SUBCATEGORIES_FILE") or str(SUBCATEGORIES_FILE)  # inny plik: testy
     try:
         data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -1165,7 +1166,7 @@ class ProgramsServer(core.Server):
     """Serwer programu Programs: rdzeń, prompty MCP i przeładowanie przydziału (zdolności `prompts` deklaruje `ProgramInfo`)."""
 
     def reload_assignment(self) -> bool:
-        """Wczytuje przydział ponownie po zmianie pliku DANACO_ASSIGNMENT i zgłasza zmianę list; zwraca, czy przeładowano."""
+        """Wczytuje przydział ponownie po zmianie pliku DANACO_CODE_MCP_ASSIGNMENT i zgłasza zmianę list; zwraca, czy przeładowano."""
         global ASSIGNMENT, ASSIGNMENT_STAT
         if not reload_enabled() or not assignment.changed_since(ASSIGNMENT_STAT):  # także przy wywołaniu z agregatu
             return False

@@ -87,7 +87,7 @@ class ListingTests(TasksResourceCase):
         self.assertIn(TWO, uris)
 
     def test_disabled_area_hides_task_resources(self):
-        server = self.start(DANACO_CODE_CLI_TOOLS_TASKS_ENABLED="0")
+        server = self.start(DANACO_CODE_MCP_TASKS_ENABLED="0")
         uris = [item["uri"] for item in server.request("resources/list")["result"]["resources"]]
         self.assertNotIn(ALL_TASKS, uris)
 
@@ -182,7 +182,7 @@ class NotificationTests(TasksResourceCase):
         self.assertEqual(server.updates(), [])
 
     def test_board_not_notified_without_board_sync(self):
-        server = self.start_tasks(DANACO_TOOLS_TASKS_BOARD_SYNC="0")
+        server = self.start_tasks(DANACO_CODE_MCP_TASKS_BOARD_SYNC="0")
         self.create(server, "Pierwsze")
         self.subscribe(server, BOARD, ALL_TASKS)
         server.call("TaskUpdate", {"taskId": "1", "priority": "high"})
@@ -190,7 +190,7 @@ class NotificationTests(TasksResourceCase):
         self.assertEqual(server.updates(BOARD), [])
 
     def test_notifications_disabled_with_resources_off(self):
-        server = self.start_tasks(DANACO_TOOLS_CORE_RESOURCES="0")
+        server = self.start_tasks(DANACO_CODE_MCP_CORE_RESOURCES="0")
         self.assertNotIn("resources", server.init["result"]["capabilities"])
         self.create(server, "Pierwsze")
         self.assertEqual(server.updates(), [])

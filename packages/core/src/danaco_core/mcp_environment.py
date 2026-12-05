@@ -10,8 +10,8 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Lista dozwolona zmiennych środowiska serwerów MCP, położenie konfiguracji (`config_root`) i resolver `DANACO_SESSION`.
 
-Ustawienia: `env_get`/`env_int` sprawdzają nazwę podaną (głowa grupy `DANACO_CODE_CLI_…`, zmienna w grupie `DANACO_…`), drugą formę, alias `DANACO_<N>`
-oraz przejściowo `DCC_<G>_<P>_<N>` (do usunięcia na etapie zmiennych).
+Ustawienia: `env_get`/`env_int` czytają dokładnie podaną nazwę `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>` przez moduł `config` (bez aliasów i dawnych przedrostków).
+Cały dostęp do środowiska procesu przechodzi przez `danaco_core.config`.
 """
 from __future__ import annotations
 
@@ -22,7 +22,9 @@ import socket
 import sys
 import tempfile
 
-MARKER = "DANACO_MCP_ENVIRONMENT_FILTERED"
+from . import config
+
+MARKER = "DANACO_CODE_MCP_ENVIRONMENT_FILTERED"
 
 COMMAND_NAMES = frozenset({
     "PATH", "HOME", "USER", "LOGNAME", "LANG", "LANGUAGE", "LC_ALL", "TERM", "TZ", "TMPDIR", "SHELL",
@@ -30,42 +32,26 @@ COMMAND_NAMES = frozenset({
 })
 SERVER_NAMES = COMMAND_NAMES | frozenset({
     "MAX_MCP_OUTPUT_TOKENS",
-    "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP",
+    "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "DANACO_SESSION", "DANACO_CODE_CLI_SESSION_ID",
     "PYTHONDONTWRITEBYTECODE", "PYTHONPATH", "PYTHONIOENCODING", "PYTHONUTF8",
 })
 PASSTHROUGH_NAMES = frozenset({"MAX_MCP_OUTPUT_TOKENS"})  # limit wyniku Code CLI; liczba, nie poświadczenie
-SERVER_PREFIXES = ("LC_", "DANACO_", "DCC_")
+SERVER_PREFIXES = ("LC_", config.PREFIX)
 COMMAND_PREFIXES = ("LC_",)
 BLOCKED_FRAGMENTS = ("TOKEN", "SECRET", "PASSWORD", "PASSWD", "CREDENTIAL", "API_KEY", "APIKEY", "PRIVATE_KEY", "AUTH")
 
 
-FAMILY_PREFIXES = ("DCC_TOOLS_", "DANACO_CODE_CLI_TOOLS_", "DANACO_TOOLS_")
-
-NAME_PREFIXES = ("DANACO_CODE_CLI_", "DANACO_", "DCC_")
-LEGACY_PREFIX = "DCC_"
+FAMILY_PREFIXES = (config.PREFIX,)
 
 
 def env_names(name: str) -> list[str]:
-    """Nazwy zmiennej w kolejności pierwszeństwa; nazwa bez znanego prefiksu wraca bez zmian."""
-    tail = next((name[len(prefix):] for prefix in NAME_PREFIXES if name.startswith(prefix)), None)
-    if not tail:
-        return [name]
-    full, short = f"DANACO_CODE_CLI_{tail}", f"DANACO_{tail}"
-    names = [full, short] if name.startswith("DANACO_CODE_CLI_") else [short, full]
-    segments = tail.split("_")
-    if len(segments) >= 3:
-        names.append("DANACO_" + "_".join(segments[2:]))
-    names.append(f"{LEGACY_PREFIX}{tail}")
-    return list(dict.fromkeys(names))
+    """Nazwa zmiennej do odczytu: dokładnie podana (bez aliasów)."""
+    return [name]
 
 
 def env_get(name: str, default: str | None = None) -> str | None:
-    """Wartość z pierwszej ustawionej formy nazwy (`env_names`) albo `default`."""
-    for candidate in env_names(name):
-        value = os.environ.get(candidate)
-        if value is not None:
-            return value
-    return default
+    """Wartość zmiennej środowiska `name` albo `default`."""
+    return config.raw(name, default)
 
 
 def env_int(name: str, default: int) -> int:
@@ -76,13 +62,13 @@ def env_int(name: str, default: int) -> int:
 
 
 def temp_dir() -> str:
-    return os.environ.get("TMPDIR") or tempfile.gettempdir()
+    return config.raw("TMPDIR") or tempfile.gettempdir()
 
 
 def writable_session_dir() -> str:
     """Katalog `$DANACO_SESSION`, gdy istnieje i konto ma w nim prawo zapisu; pusty napis w przeciwnym razie (zapisy wtedy idą do
     katalogu tymczasowego albo katalogu wyników sesji, a nie przepadają)."""
-    base = os.environ.get("DANACO_SESSION", "").strip()
+    base = config.raw("DANACO_SESSION", "").strip()
     return base if base and os.path.isdir(base) and os.access(base, os.W_OK | os.X_OK) else ""
 
 
@@ -102,12 +88,12 @@ def server_name() -> str:
 
 
 def config_root() -> str:
-    """Korzeń repozytorium konfiguracji: `DANACO_CONFIG_ROOT`, a bez niej `/<serwer>/danaco-config`."""
-    return os.environ.get("DANACO_CONFIG_ROOT") or f"/{server_name()}/danaco-config"
+    """Korzeń repozytorium konfiguracji: `DANACO_CODE_MCP_CONFIG_ROOT`, a bez niej `/<serwer>/danaco-config`."""
+    return config.raw("DANACO_CODE_MCP_CONFIG_ROOT") or f"/{server_name()}/danaco-config"
 
 
 def session_id() -> str:
-    return os.environ.get("CLAUDE_CODE_SESSION_ID") or f"proces-{os.getppid()}"
+    return config.raw("CLAUDE_CODE_SESSION_ID") or f"proces-{os.getppid()}"
 
 
 SESSION_LAYOUTS = ("*-{id8}", "*/*-{id8}", "*/*/*-{id8}")
@@ -117,11 +103,11 @@ SUBAGENT_LAYOUTS = ("subagents/*-{id8}", "*/subagents/*-{id8}", "*/*/subagents/*
 
 def session_bases() -> list[str]:
     """Katalogi `sessions`: obok `CLAUDE_CONFIG_DIR`, w `HOME` oraz `/<serwer>/danaco-users/sessions/<konto>`."""
-    config = os.environ.get("CLAUDE_CONFIG_DIR", "").strip()
-    home = os.environ.get("HOME", "").strip()
-    bases = [os.path.join(os.path.dirname(config.rstrip("/")), "sessions")] if config else []
+    config_directory = config.raw("CLAUDE_CONFIG_DIR", "").strip()
+    home = config.raw("HOME", "").strip()
+    bases = [os.path.join(os.path.dirname(config_directory.rstrip("/")), "sessions")] if config_directory else []
     bases += [os.path.join(home, "sessions")] if home else []
-    account = os.environ.get("USER", "").strip()
+    account = config.raw("USER", "").strip()
     if account:
         bases.append(f"/{server_name()}/danaco-users/sessions/{account}")
     return list(dict.fromkeys(bases))
@@ -136,21 +122,21 @@ def find_session_dirs(id8: str) -> list[str]:
 
 def resolve_session_dir() -> str:
     """Katalog sesji z $DANACO_SESSION albo odtworzony po id8 (CLAUDE_CODE_SESSION_ID)."""
-    current = os.environ.get("DANACO_SESSION", "").strip()
+    current = config.raw("DANACO_SESSION", "").strip()
     if current and os.path.isdir(current):
         return current
-    id8 = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()[:8]
+    id8 = config.raw("CLAUDE_CODE_SESSION_ID", "").strip()[:8]
     found = find_session_dirs(id8) if id8 else []
     return max(found, key=lambda path: os.stat(path).st_mtime) if found else ""
 
 
 def ensure_session_env() -> str:
     """Ustawia DANACO_SESSION w środowisku procesu, gdy nieustawiona a odtwarzalna; zwraca wartość albo pusty napis."""
-    if os.environ.get("DANACO_SESSION", "").strip():
-        return os.environ["DANACO_SESSION"]
+    if config.raw("DANACO_SESSION", "").strip():
+        return config.raw("DANACO_SESSION")
     resolved = resolve_session_dir()
     if resolved:
-        os.environ["DANACO_SESSION"] = resolved
+        config.put("DANACO_SESSION", resolved)
     return resolved
 
 
@@ -161,7 +147,7 @@ SESSION_ID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 def code_cli_session_id() -> str:
     """UUID sesji Code CLI: `DANACO_CODE_CLI_SESSION_ID`, a bez niej `CLAUDE_CODE_SESSION_ID`; pusty napis, gdy żadna nie jest UUID."""
     for name in (SESSION_ID_VARIABLE, "CLAUDE_CODE_SESSION_ID"):
-        value = os.environ.get(name, "").strip().lower()
+        value = config.raw(name, "").strip().lower()
         if SESSION_ID_PATTERN.fullmatch(value):
             return value
     return ""
@@ -169,7 +155,7 @@ def code_cli_session_id() -> str:
 
 def ensure_session_directory() -> str:
     """Odtwarza DANACO_SESSION po id8 (także dla podagentów), gdy launcher jej nie przekazał; zwraca ścieżkę albo pusty napis."""
-    current = os.environ.get("DANACO_SESSION", "").strip()
+    current = config.raw("DANACO_SESSION", "").strip()
     if current:
         return current
     sid = code_cli_session_id()
@@ -179,12 +165,12 @@ def ensure_session_directory() -> str:
     if not matches:
         return ""
     chosen = max(matches, key=os.path.getmtime)
-    os.environ["DANACO_SESSION"] = chosen
+    config.put("DANACO_SESSION", chosen)
     return chosen
 
 
 def core_enabled() -> bool:
-    return str(env_get("DANACO_CODE_CLI_TOOLS_CORE_ENABLED", "1")).strip() != "0"
+    return str(env_get("DANACO_CODE_MCP_CORE_ENABLED", "1")).strip() != "0"
 
 
 def is_credential_name(name: str) -> bool:
@@ -211,13 +197,13 @@ def _allowed(name: str, names: frozenset[str], prefixes: tuple[str, ...]) -> boo
 
 def server_environment(source: dict[str, str] | None = None) -> dict[str, str]:
     """Środowisko procesu serwera: zmienne z listy dozwolonej, bez nazw niosących poświadczenia."""
-    env = os.environ if source is None else source
+    env = config.environment() if source is None else source
     return {k: v for k, v in env.items() if k != MARKER and _allowed(k, SERVER_NAMES, SERVER_PREFIXES)}
 
 
 def command_environment(source: dict[str, str] | None = None, /, **extra: str) -> dict[str, str]:
     """Środowisko polecenia `run` albo procesu pomocniczego: zestaw systemowy i zmienne `extra`."""
-    env = os.environ if source is None else source
+    env = config.environment() if source is None else source
     result = {k: v for k, v in env.items() if _allowed(k, COMMAND_NAMES, COMMAND_PREFIXES)}
     result.update(extra)
     return result
@@ -226,14 +212,14 @@ def command_environment(source: dict[str, str] | None = None, /, **extra: str) -
 def restart_with_allowed_environment(argv: list[str] | None = None) -> None:
     """Uruchamia program ponownie z samymi zmiennymi dozwolonymi, jeśli środowisko zawiera inne (raz, znacznik MARKER)."""
     ensure_session_env()
-    if os.environ.get(MARKER) == "1":
+    if config.raw(MARKER) == "1":
         return
     clean = server_environment()
-    if set(clean) == set(os.environ):
+    if set(clean) == set(config.environment()):
         return
     clean[MARKER] = "1"
     arguments = argv if argv is not None else [sys.executable, *sys.argv]
-    os.execve(arguments[0], arguments, clean)
+    config.replace_process(arguments, clean)
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

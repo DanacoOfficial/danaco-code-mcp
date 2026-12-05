@@ -33,8 +33,8 @@ from danaco_web import program as web_program  # noqa: E402
 import web_fixtures as fixtures  # noqa: E402
 
 ETAG_LINE = re.compile(r"\A@ etag=[0-9a-f]+(\n|\Z)")
-CONTROLLED_PREFIXES = ("DANACO_CODE_CLI_TOOLS_", "DANACO_TOOLS_", "DANACO_CODE_CLI_MAIN_AGENT_", "DANACO_MAIN_AGENT_")
-KEPT_VARIABLES = ("DANACO_TOOLS_CORE_RESULTS_DIR", "DANACO_TOOLS_CORE_AUDIT_FILE", "DANACO_TOOLS_CORE_CACHE_DIR")
+CONTROLLED_PREFIXES = ("DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_")
+KEPT_VARIABLES = ("DANACO_CODE_MCP_CORE_RESULTS_DIR", "DANACO_CODE_MCP_CORE_AUDIT_FILE", "DANACO_CODE_MCP_CORE_CACHE_DIR")
 
 
 class WebServerCase(unittest.TestCase):
@@ -54,15 +54,15 @@ class WebServerCase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(os.path.realpath(self.tmp.name))
         patcher = mock.patch.dict(os.environ, {
-            "TMPDIR": str(self.root), "DANACO_TOOLS_CORE_RESULTS_DIR": str(self.root / "out"), "CLAUDE_CODE_SESSION_ID": "sess-web",
-            "DANACO_TOOLS_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"), "DANACO_TOOLS_CORE_CACHE_DIR": str(self.root / "cache")})
+            "TMPDIR": str(self.root), "DANACO_CODE_MCP_CORE_RESULTS_DIR": str(self.root / "out"), "CLAUDE_CODE_SESSION_ID": "sess-web",
+            "DANACO_CODE_MCP_CORE_AUDIT_FILE": str(self.root / "audit.jsonl"), "DANACO_CODE_MCP_CORE_CACHE_DIR": str(self.root / "cache")})
         patcher.start()
         self.addCleanup(patcher.stop)
         for name in [n for n in os.environ if n.startswith(CONTROLLED_PREFIXES) and n not in KEPT_VARIABLES]:
             os.environ.pop(name)
-        os.environ["DANACO_TOOLS_WEB_LOCAL_ALLOWED"] = "1"
-        os.environ["DANACO_TOOLS_WEB_FETCH_RETRIES"] = "0"
-        os.environ["DANACO_TOOLS_CORE_STRUCTURED_OUTPUT"] = "1"  # testy danych czytają kopertę; tryb domyślny: DefaultOutputTests
+        os.environ["DANACO_CODE_MCP_WEB_LOCAL_ALLOWED"] = "1"
+        os.environ["DANACO_CODE_MCP_WEB_FETCH_RETRIES"] = "0"
+        os.environ["DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT"] = "1"  # testy danych czytają kopertę; tryb domyślny: DefaultOutputTests
         self.out: list = []
         self.server = core.Server("web", web_program.VERSION, web_program.tool_definitions, web_program.instructions,
                                   area="WEB", emit=self.out.append)
@@ -96,7 +96,7 @@ class SchemaTests(WebServerCase):
         self.assertEqual(list(self.tools()), ["Fetch", "SearchWeb"])
 
     def test_search_can_be_disabled_by_variable(self):
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_WEB_SEARCH_ENABLED": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_WEB_SEARCH_ENABLED": "0"}):
             self.assertEqual(list(self.tools()), ["Fetch"])
 
     def test_fetch_schema(self):
@@ -119,14 +119,14 @@ class SchemaTests(WebServerCase):
                 self.assertIn("Domyślnie", definition["description"], field)
 
     def test_defaults_in_descriptions_follow_settings(self):
-        os.environ["DANACO_TOOLS_WEB_FETCH_PAGE_BYTES"] = "5000"
-        os.environ["DANACO_TOOLS_WEB_FETCH_RETRIES"] = "3"
+        os.environ["DANACO_CODE_MCP_WEB_FETCH_PAGE_BYTES"] = "5000"
+        os.environ["DANACO_CODE_MCP_WEB_FETCH_RETRIES"] = "3"
         properties = self.tools()["Fetch"]["inputSchema"]["properties"]
         self.assertIn("Domyślnie 5000.", properties["max_bytes"]["description"])
         self.assertIn("Domyślnie 3.", properties["retries"]["description"])
 
     def test_batch_field_is_hidden_by_default_and_gated(self):
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_WEB_FETCH_BATCH": "1", "DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_WEB_FETCH_BATCH": "1", "DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):
             self.assertIn("urls", self.tools()["Fetch"]["inputSchema"]["properties"])
         result = self.fetch("/article", urls=[self.base + "/json"])
         self.assertTrue(result["isError"])
@@ -202,7 +202,7 @@ class FetchToolTests(WebServerCase):
 
     def test_save_to_protected_path_is_denied(self):
         protected = self.root / ".ssh" / "key.txt"
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SAVE_TO_ROOTS": str(self.root)}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SAVE_TO_ROOTS": str(self.root)}):
             result = self.fetch("/article", save_to=str(protected))
         self.assertTrue(result["isError"])
         self.assertFalse(protected.exists())
@@ -222,7 +222,7 @@ class FetchToolTests(WebServerCase):
         self.assertTrue(self.text(result).startswith("HTTP/1.1 404"))
 
     def test_ssrf_error_code_and_no_request(self):
-        os.environ["DANACO_TOOLS_WEB_LOCAL_ALLOWED"] = "0"
+        os.environ["DANACO_CODE_MCP_WEB_LOCAL_ALLOWED"] = "0"
         result = self.fetch("/article")
         self.assertTrue(result["isError"])
         self.assertRegex(self.text(result), r"^ERR ssrf_blocked: ")
@@ -233,9 +233,9 @@ class FetchToolTests(WebServerCase):
                 self.assertRegex(self.text(self.call("Fetch", {"url": url})), r"^ERR ssrf_blocked: ")
 
     def test_hosts_denied_setting(self):
-        os.environ["DANACO_TOOLS_WEB_HOSTS_DENIED"] = "127.0.0.0/8"
+        os.environ["DANACO_CODE_MCP_WEB_HOSTS_DENIED"] = "127.0.0.0/8"
         self.assertRegex(self.text(self.fetch("/article")), r"^ERR ssrf_blocked: ")
-        os.environ["DANACO_TOOLS_WEB_HOSTS_DENIED"] = "::1/128, example.org"
+        os.environ["DANACO_CODE_MCP_WEB_HOSTS_DENIED"] = "::1/128, example.org"
         self.assertRegex(self.text(self.call("Fetch", {"url": "http://[::1]:9/"})), r"^ERR ssrf_blocked: ")
 
     def test_head_defaults_to_headers_and_rejects_content_formats(self):
@@ -262,12 +262,12 @@ class FetchToolTests(WebServerCase):
         self.assertTrue(unknown["isError"])
 
     def test_disabled_area(self):
-        os.environ["DANACO_CODE_CLI_TOOLS_WEB_ENABLED"] = "0"
+        os.environ["DANACO_CODE_MCP_WEB_ENABLED"] = "0"
         self.assertRegex(self.text(self.fetch("/article")), r"^ERR disabled: ")
 
     def test_batch_fetch_when_enabled(self):
-        os.environ["DANACO_TOOLS_WEB_FETCH_BATCH"] = "1"
-        os.environ["DANACO_TOOLS_CORE_SCHEMA_LEVEL"] = "full"
+        os.environ["DANACO_CODE_MCP_WEB_FETCH_BATCH"] = "1"
+        os.environ["DANACO_CODE_MCP_CORE_SCHEMA_LEVEL"] = "full"
         result = self.fetch("/etag", urls=[self.base + "/json", self.base + "/status/404"], result_format="text")
         text = self.text(result)
         self.assertIn(self.base + "/json\n", text)
@@ -291,7 +291,7 @@ class DefaultOutputTests(WebServerCase):
 
     def setUp(self):
         super().setUp()
-        os.environ.pop("DANACO_TOOLS_CORE_STRUCTURED_OUTPUT")
+        os.environ.pop("DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT")
 
     def test_result_is_plain_text_without_structured_content(self):
         result = self.fetch("/article")
@@ -316,7 +316,7 @@ class DefaultOutputTests(WebServerCase):
 
 
 class ProcessTests(WebServerCase):
-    """Serwer uruchomiony jako osobny proces stdio: filtr środowiska musi przepuścić zmienne DANACO_CODE_CLI_TOOLS_WEB_*."""
+    """Serwer uruchomiony jako osobny proces stdio: filtr środowiska musi przepuścić zmienne DANACO_CODE_MCP_WEB_*."""
 
     def exchange(self, **extra_env) -> dict:
         messages = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
@@ -328,12 +328,12 @@ class ProcessTests(WebServerCase):
         return {reply["id"]: reply for reply in map(json.loads, completed.stdout.splitlines())}
 
     def test_local_allowed_variable_reaches_the_process(self):
-        reply = self.exchange(DANACO_TOOLS_WEB_LOCAL_ALLOWED="1")[2]["result"]
+        reply = self.exchange(DANACO_CODE_MCP_WEB_LOCAL_ALLOWED="1")[2]["result"]
         self.assertFalse(reply["isError"])
         self.assertEqual(json.loads(ETAG_LINE.sub("", core.strip_mark(reply["content"][0]["text"]), count=1))["total"], 2)
 
     def test_loopback_is_blocked_in_the_process_by_default(self):
-        reply = self.exchange(DANACO_TOOLS_WEB_LOCAL_ALLOWED="0")[2]["result"]
+        reply = self.exchange(DANACO_CODE_MCP_WEB_LOCAL_ALLOWED="0")[2]["result"]
         self.assertTrue(reply["isError"])
         self.assertRegex(core.strip_mark(reply["content"][0]["text"]), r"^ERR ssrf_blocked: ")
 

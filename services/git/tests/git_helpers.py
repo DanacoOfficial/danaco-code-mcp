@@ -57,7 +57,7 @@ class RepoCase(unittest.TestCase):
         os.makedirs(self.root)
         os.makedirs(self.session)
         patcher = mock.patch.dict(os.environ, {"DANACO_SESSION": self.session,
-                                               "DANACO_TOOLS_CORE_AUDIT_FILE": os.path.join(self.session, "audit.jsonl")})
+                                               "DANACO_CODE_MCP_CORE_AUDIT_FILE": os.path.join(self.session, "audit.jsonl")})
         patcher.start()
         self.addCleanup(patcher.stop)
         git(self.root, "init", "-q", "-b", self.branch)

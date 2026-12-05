@@ -51,10 +51,10 @@ Serwer jest uruchamiany przy pierwszym użyciu jako proces stdio LSP, współdzi
 
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|
-| `DANACO_CODE_CLI_TOOLS_LSP_ENABLED` | włączenie programu | 1 |
-| `DANACO_TOOLS_LSP_SERVERS` | `off` wyłącza uruchamianie serwerów języków (zostaje rezerwa lokalna) | auto |
-| `DANACO_TOOLS_LSP_IDLE_S` | bezczynność, po której serwer jest zamykany (s) | 300 |
-| `DANACO_TOOLS_LSP_MAX_SERVERS` | najwyżej tyle jednoczesnych procesów serwerów | 4 |
+| `DANACO_CODE_MCP_LSP_ENABLED` | włączenie programu | 1 |
+| `DANACO_CODE_MCP_LSP_SERVERS` | `off` wyłącza uruchamianie serwerów języków (zostaje rezerwa lokalna) | auto |
+| `DANACO_CODE_MCP_LSP_IDLE_S` | bezczynność, po której serwer jest zamykany (s) | 300 |
+| `DANACO_CODE_MCP_LSP_MAX_SERVERS` | najwyżej tyle jednoczesnych procesów serwerów | 4 |
 
 ## Testy
 

@@ -52,7 +52,7 @@ class VmReviewTestCase(unittest.TestCase):
 
 
 class ZonesTests(VmReviewTestCase):
-    """Ustalenie 2: przydział maszyn `vms` pliku DANACO_ASSIGNMENT ogranicza narzędzia, wykaz i wywołania."""
+    """Ustalenie 2: przydział maszyn `vms` pliku DANACO_CODE_MCP_ASSIGNMENT ogranicza narzędzia, wykaz i wywołania."""
 
     def assign(self, data) -> str:
         path = self.root / "assignment.json"
@@ -60,14 +60,14 @@ class ZonesTests(VmReviewTestCase):
         return str(path)
 
     def test_zones_limit_tools_to_assigned_pools(self):
-        client = self.start(DANACO_ASSIGNMENT=self.assign({"all": True, "vms": {"zones": ["linux"], "all": False}}))
+        client = self.start(DANACO_CODE_MCP_ASSIGNMENT=self.assign({"all": True, "vms": {"zones": ["linux"], "all": False}}))
         names = self.vm_tools(client)
         self.assertEqual(names[0], "VmCatalog")
         self.assertTrue(all(name.startswith("VmLinux") for name in names[1:]))
         self.assertEqual(len(names), 8)
 
     def test_catalog_lists_only_assigned_machines(self):
-        client = self.start(DANACO_ASSIGNMENT=self.assign({"vms": {"zones": ["linux"], "all": False}}))
+        client = self.start(DANACO_CODE_MCP_ASSIGNMENT=self.assign({"vms": {"zones": ["linux"], "all": False}}))
         listing = client.call("VmCatalog")["result"]["content"][0]["text"]
         self.assertIn("- linux —", listing)
         self.assertNotIn("windows", listing)
@@ -76,14 +76,14 @@ class ZonesTests(VmReviewTestCase):
         self.assertIn("Dostępne pule: linux", details["result"]["content"][0]["text"])
 
     def test_call_of_pool_outside_zones_is_refused(self):
-        client = self.start(DANACO_ASSIGNMENT=self.assign({"vms": {"zones": ["linux"], "all": False}}))
+        client = self.start(DANACO_CODE_MCP_ASSIGNMENT=self.assign({"vms": {"zones": ["linux"], "all": False}}))
         reply = client.call("VmWindowsStatus", {"job": "j"})
         self.assertEqual(reply["error"]["code"], -32602)
         self.assertEqual(support.preview_events(self.root), [])
 
     def test_assignment_change_applies_without_restart(self):
         path = self.assign({"vms": {"zones": ["linux"], "all": False}})
-        client = self.start(DANACO_ASSIGNMENT=path)
+        client = self.start(DANACO_CODE_MCP_ASSIGNMENT=path)
         self.assertEqual(len(self.vm_tools(client)), 8)
         self.assign({"vms": {"zones": ["windows", "linux"], "all": False}})
         self.assertIn("VmWindowsExec", self.vm_tools(client))
@@ -92,14 +92,14 @@ class ZonesTests(VmReviewTestCase):
     def test_without_vms_section_or_with_all_every_pool_stays(self):
         for data in ({"all": True}, {"vms": {"all": True, "zones": []}}):
             with self.subTest(data=data):
-                self.assertEqual(len(self.vm_tools(self.start(DANACO_ASSIGNMENT=self.assign(data)))), 43)
+                self.assertEqual(len(self.vm_tools(self.start(DANACO_CODE_MCP_ASSIGNMENT=self.assign(data)))), 43)
         self.assertEqual(len(self.vm_tools(self.start())), 43)
 
     def test_unreadable_or_invalid_assignment_closes_all_pools(self):
         for data in ("{niepoprawny json", {"vms": {"zones": "linux"}}, {"vms": []}):
             with self.subTest(data=data):
-                self.assertEqual(self.vm_tools(self.start(DANACO_ASSIGNMENT=self.assign(data))), ["VmCatalog"])
-        self.assertEqual(self.vm_tools(self.start(DANACO_ASSIGNMENT=str(self.root / "missing.json"))), ["VmCatalog"])
+                self.assertEqual(self.vm_tools(self.start(DANACO_CODE_MCP_ASSIGNMENT=self.assign(data))), ["VmCatalog"])
+        self.assertEqual(self.vm_tools(self.start(DANACO_CODE_MCP_ASSIGNMENT=str(self.root / "missing.json"))), ["VmCatalog"])
 
 
 class SessionJobTests(VmReviewTestCase):
@@ -149,7 +149,7 @@ class CatalogWithoutProgramsTests(VmReviewTestCase):
     """Ustalenie 14: przy wyłączonym programie Programs wykaz maszyn nie odsyła do nieobecnego ProgramsDescribe."""
 
     def test_listing_does_not_mention_programs_describe_when_programs_disabled(self):
-        disabled = self.start(DANACO_CODE_CLI_TOOLS_PROGRAMS_ENABLED="0").call("VmCatalog")["result"]["content"][0]["text"]
+        disabled = self.start(DANACO_CODE_MCP_PROGRAMS_ENABLED="0").call("VmCatalog")["result"]["content"][0]["text"]
         enabled = self.start().call("VmCatalog")["result"]["content"][0]["text"]
         self.assertNotIn("ProgramsDescribe", disabled)
         self.assertIn("ProgramsDescribe", enabled)

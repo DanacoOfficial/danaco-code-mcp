@@ -23,6 +23,7 @@ import types
 from dataclasses import dataclass
 
 from danaco_remote.config import Settings
+from danaco_core import config
 
 
 @dataclass(frozen=True)
@@ -38,16 +39,15 @@ class Modules:
 
 def prepare_environment(settings: Settings) -> None:
     """Ustawia zmienne środowiska procesu zgodnie z konfiguracją usługi, zanim moduły programów zostaną zaimportowane."""
-    environment = os.environ
-    environment["DANACO_PROGRAMS_MODE"] = "local"
-    environment["DANACO_CATALOG"] = str(settings.catalog_path)
-    environment["DANACO_TOOLS_CORE_PREVIEW_ENABLED"] = "0"
+    config.put("DANACO_CODE_MCP_PROGRAMS_MODE", "local")
+    config.put("DANACO_CODE_MCP_CATALOG", str(settings.catalog_path))
+    config.put("DANACO_CODE_MCP_CORE_PREVIEW_ENABLED", "0")
     if settings.assignment_file:
-        environment["DANACO_ASSIGNMENT"] = settings.assignment_file
+        config.put("DANACO_CODE_MCP_ASSIGNMENT", settings.assignment_file)
     else:
-        environment.pop("DANACO_ASSIGNMENT", None)
+        config.remove("DANACO_CODE_MCP_ASSIGNMENT")
     if settings.vm_client_dir:
-        environment["PATH"] = settings.vm_client_dir + os.pathsep + environment.get("PATH", "/usr/bin:/bin")
+        config.put("PATH", settings.vm_client_dir + os.pathsep + config.raw("PATH", "/usr/bin:/bin"))
 
 
 def load_modules() -> Modules:

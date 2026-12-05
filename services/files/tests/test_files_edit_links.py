@@ -79,7 +79,7 @@ class EditLinkTests(Base):
     def test_backup_adds_copy_link(self):
         path = self.make("a.txt", "stara\n")
         backups = self.root / "backups"
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_BACKUP_DIR": str(backups)}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_BACKUP_DIR": str(backups)}):
             result = self.edit(path, old_string="stara", new_string="nowa", backup=True)
         links = self.links(result)
         self.assertEqual(len(links), 2)

@@ -62,7 +62,7 @@ DESCRIPTION = (
 
 
 def enabled() -> bool:
-    """Czy serwer udostępnia narzędzie: głowa DANACO_CODE_CLI_TOOLS_CORE_ENABLED i przełącznik DANACO_TOOLS_CORE_STATUS_ENABLED (jak Report)."""
+    """Czy serwer udostępnia narzędzie: głowa DANACO_CODE_MCP_CORE_ENABLED i przełącznik DANACO_CODE_MCP_CORE_STATUS_ENABLED (jak Report)."""
     return core.area_enabled("CORE") and bool(core.setting("CORE", "STATUS_ENABLED", default=True, kind="bool"))
 
 
@@ -369,7 +369,7 @@ def _add_links(result: core.ToolResult, session: str) -> None:
 
 def status(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     if not enabled():
-        raise core.ToolError("disabled", "Pulpit sesji jest wyłączony (DANACO_TOOLS_CORE_STATUS_ENABLED=0 albo DANACO_CODE_CLI_TOOLS_CORE_ENABLED=0).")
+        raise core.ToolError("disabled", "Pulpit sesji jest wyłączony (DANACO_CODE_MCP_CORE_STATUS_ENABLED=0 albo DANACO_CODE_MCP_CORE_ENABLED=0).")
     sections = parse_sections(arg.get("sections"))
     lines = parse_activity_lines(arg)
     _alias_fields(ctx)

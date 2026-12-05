@@ -198,9 +198,9 @@ def run_cases() -> dict[str, bytes]:
         shutil.copytree(FIXTURES, Path(tmp) / "fx")
         fix_times(Path(tmp) / "fx")
         fixtures = str(Path(tmp) / "fx")
-        env = {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_TOOLS_CORE_RESULTS_DIR": f"{tmp}/activity",
-               "DANACO_TOOLS_FILES_STATE_DIR": f"{tmp}/state", "DANACO_TOOLS_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
-               "DANACO_TOOLS_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp}
+        env = {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_CODE_MCP_CORE_RESULTS_DIR": f"{tmp}/activity",
+               "DANACO_CODE_MCP_FILES_STATE_DIR": f"{tmp}/state", "DANACO_CODE_MCP_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
+               "DANACO_CODE_MCP_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp}
         process = ServerProcess(env)
         try:
             for index, case in enumerate(CASES):

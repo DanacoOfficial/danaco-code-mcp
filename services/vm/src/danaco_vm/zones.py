@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Przydział maszyn profilu: sekcja `vms` pliku wskazanego przez DANACO_ASSIGNMENT.
+"""Przydział maszyn profilu: sekcja `vms` pliku wskazanego przez DANACO_CODE_MCP_ASSIGNMENT.
 
     {"programs": {...}, "vms": {"zones": ["linux", "design-studio"], "all": false}}
 
@@ -19,12 +19,12 @@ Plik jest czytany przy każdym zapytaniu, więc zmiana przydziału działa bez r
 from __future__ import annotations
 
 import json
-import os
+from danaco_core import config
 
 
 def allowed_pools(pools: tuple[str, ...], groups: dict[str, list[str]] | None = None) -> tuple[str, ...]:
     """Pule z `pools` objęte przydziałem maszyn profilu (w kolejności `pools`); `groups` to grupy pul z vms.json."""
-    path = os.environ.get("DANACO_ASSIGNMENT")
+    path = config.raw("DANACO_CODE_MCP_ASSIGNMENT")
     if not path:
         return pools
     try:

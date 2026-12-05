@@ -26,14 +26,14 @@ SECRET = "TAJNA-WARTOSC-12345"
 
 
 class ProtectedCase(helpers.RepoCase):
-    """Repozytorium z katalogiem `cfg` objętym ochroną ścieżek (DANACO_TOOLS_FILES_PATHS_PROTECTED)."""
+    """Repozytorium z katalogiem `cfg` objętym ochroną ścieżek (DANACO_CODE_MCP_FILES_PATHS_PROTECTED)."""
 
     def setUp(self) -> None:
         super().setUp()
         helpers.write(self.root, "cfg/secret.txt", f"klucz={SECRET}\n")
         helpers.git(self.root, "add", "--all")
         helpers.git(self.root, "commit", "-q", "-m", "chore(core): add cfg")
-        patcher = mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": os.path.join(self.root, "cfg")})
+        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_PATHS_PROTECTED": os.path.join(self.root, "cfg")})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -165,7 +165,7 @@ class CommitPolicyTests(helpers.RepoCase):
 
     def test_all_with_protected_path_is_refused(self) -> None:
         helpers.write(self.root, "restricted/data.txt", "x\n")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": os.path.join(self.root, "restricted")}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_PATHS_PROTECTED": os.path.join(self.root, "restricted")}):
             result = self.call("GitCommit", message="feat(core): wszystko", all=True)
         self.assertTrue(result["isError"])
 

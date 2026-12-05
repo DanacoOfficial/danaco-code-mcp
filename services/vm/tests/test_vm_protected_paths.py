@@ -22,7 +22,7 @@ class ProtectedPathTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.secret = os.path.join(self.tmp.name, "secret")
         os.mkdir(self.secret)
-        self.env = mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": self.secret})
+        self.env = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_PATHS_PROTECTED": self.secret})
         self.env.start()
         self.run_vm = mock.patch.object(pools, "run_vm", return_value=(0, "ok"))
         self.called = self.run_vm.start()

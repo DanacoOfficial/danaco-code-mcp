@@ -87,7 +87,7 @@ GROUP_ENTRIES = {
     "DanacoVmDesignStudio": ("VmDesignStudio*", "VmCatalog"),
 }
 #: Zmienna serwera Danaco: wartość 0 daje pełną, płaską listę narzędzi razem z pozycjami grup (kontrola nazw wdrożenia).
-GROUPS_VARIABLE = "DANACO_TOOLS_CORE_GROUPS"
+GROUPS_VARIABLE = "DANACO_CODE_MCP_CORE_GROUPS"
 NEW_PREFIX = "mcp__Danaco__"
 #: Natywne narzędzie Bash Code CLI jest wyłączane w profilach, które mają mcp__Danaco__Bash (decyzja wdrożenia 2026-11-08).
 NATIVE_BASH_OFF = True
@@ -142,13 +142,18 @@ def new_name(legacy: str) -> str | None:
     raise ValueError(f"Brak reguły nazwy dla {legacy}")
 
 
+def server_environment() -> dict[str, str]:
+    """Środowisko procesu serwera użytego do kontroli nazw: środowisko skryptu wdrożenia z wyłączonymi grupami (jedyny odczyt środowiska w skrypcie)."""
+    return {**os.environ, GROUPS_VARIABLE: "0"}
+
+
 def served_names() -> set[str]:
-    """Nazwy `tools/list` serwera Danaco z tego repozytorium (bez programów wyłączonych); `DANACO_TOOLS_CORE_GROUPS=0` daje pełną
+    """Nazwy `tools/list` serwera Danaco z tego repozytorium (bez programów wyłączonych); `DANACO_CODE_MCP_CORE_GROUPS=0` daje pełną
     listę narzędzi razem z pozycjami grup."""
     request = "\n".join(json.dumps(item) for item in ({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
                                                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})) + "\n"
     completed = subprocess.run([sys.executable, str(REPOSITORY / ENTRYPOINT)], input=request, capture_output=True,
-                               text=True, timeout=120, check=False, env=os.environ | {GROUPS_VARIABLE: "0"})
+                               text=True, timeout=120, check=False, env=server_environment())
     for line in completed.stdout.splitlines():
         try:
             message = json.loads(line)

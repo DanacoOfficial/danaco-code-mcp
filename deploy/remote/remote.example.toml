@@ -9,7 +9,7 @@
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Przykładowa konfiguracja usługi zdalnej programów Danaco. Opis pól: docs/architecture/remote-configuration.md.
-# Każde pole można nadpisać zmienną środowiska DANACO_REMOTE_<NAZWA_POLA>.
+# Każde pole można nadpisać zmienną środowiska DANACO_CODE_MCP_REMOTE_<NAZWA_POLA>.
 
 # Sieć i uwierzytelnianie.
 listen_host = "0.0.0.0"

@@ -26,9 +26,10 @@ import time
 
 from danaco_core import mcp_core as core, mcp_environment, mcp_resources
 from danaco_vm import legacy_names, zones
+from danaco_core import config
 
-NEXUS = os.environ.get("DANACO_NEXUS_HOST", "danaco-nexus")
-LOCAL = ((os.environ.get("DANACO_PROGRAMS_MODE") or "").lower() or ("local" if socket.gethostname() == NEXUS else "remote")) == "local"
+NEXUS = config.raw("DANACO_CODE_MCP_NEXUS_HOST", "danaco-nexus")
+LOCAL = ((config.raw("DANACO_CODE_MCP_PROGRAMS_MODE") or "").lower() or ("local" if socket.gethostname() == NEXUS else "remote")) == "local"
 NEXUS_CATALOG = "/danaco-nexus/danaco-programs/catalog"
 VMS_FILE = "vms.json"
 SKILLS_DIR = "skills"
@@ -46,12 +47,12 @@ POOLS = tuple(legacy_names.POOL_SKILLS)
 
 
 def catalog_dir() -> pathlib.Path:
-    """Katalog programów: DANACO_CATALOG, a bez niego katalog nexusa (local) albo kopia w pamięci podręcznej konta (remote)."""
-    override = os.environ.get("DANACO_CATALOG")
+    """Katalog programów: DANACO_CODE_MCP_CATALOG, a bez niego katalog nexusa (local) albo kopia w pamięci podręcznej konta (remote)."""
+    override = config.raw("DANACO_CODE_MCP_CATALOG")
     if LOCAL:
         return pathlib.Path(override or NEXUS_CATALOG)
     default_cache = pathlib.Path.home() / ".cache"
-    return pathlib.Path(override or pathlib.Path(os.environ.get("XDG_CACHE_HOME", default_cache)) / "danaco-programs" / "catalog")
+    return pathlib.Path(override or pathlib.Path(config.raw("XDG_CACHE_HOME", default_cache)) / "danaco-programs" / "catalog")
 
 
 def clip(text: str, limit: int) -> str:

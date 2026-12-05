@@ -61,7 +61,7 @@ class FetchPreviewTests(WebServerCase):
         self.assertTrue(event["summary"].startswith("HTTP 404"))
 
     def test_event_after_blocked_address_has_no_status(self):
-        os.environ["DANACO_TOOLS_WEB_LOCAL_ALLOWED"] = "0"
+        os.environ["DANACO_CODE_MCP_WEB_LOCAL_ALLOWED"] = "0"
         self.assertTrue(self.fetch("/article")["isError"])
         (event,) = self.events()
         self.assertEqual((event["state"], event["target"]), ("error", self.base + "/article"))
@@ -74,8 +74,8 @@ class FetchPreviewTests(WebServerCase):
         self.assertEqual(len(self.events()), 2)
 
     def test_batch_emits_one_event_per_address(self):
-        os.environ["DANACO_TOOLS_WEB_FETCH_BATCH"] = "1"
-        os.environ["DANACO_TOOLS_CORE_SCHEMA_LEVEL"] = "full"
+        os.environ["DANACO_CODE_MCP_WEB_FETCH_BATCH"] = "1"
+        os.environ["DANACO_CODE_MCP_CORE_SCHEMA_LEVEL"] = "full"
         self.fetch("/article", urls=[self.base + "/json", self.base + "/status/404"])
         events = self.events()
         self.assertEqual(sorted(event["target"] for event in events),
@@ -83,7 +83,7 @@ class FetchPreviewTests(WebServerCase):
         self.assertEqual(sorted(event["status"] for event in events), [200, 200, 404])
 
     def test_disabled_preview_writes_nothing(self):
-        os.environ["DANACO_TOOLS_CORE_PREVIEW_ENABLED"] = "0"
+        os.environ["DANACO_CODE_MCP_CORE_PREVIEW_ENABLED"] = "0"
         self.assertFalse(self.fetch("/article")["isError"])
         self.assertEqual(self.events(), [])
 
@@ -93,7 +93,7 @@ class FetchPreviewTests(WebServerCase):
 
     def test_preview_does_not_change_the_model_result(self):
         with_preview = self.text(self.fetch("/article"))
-        os.environ["DANACO_TOOLS_CORE_PREVIEW_ENABLED"] = "0"
+        os.environ["DANACO_CODE_MCP_CORE_PREVIEW_ENABLED"] = "0"
         self.assertEqual(self.text(self.fetch("/article", cache="bypass")), with_preview)
 
     def test_emit_call_matches_the_contract(self):

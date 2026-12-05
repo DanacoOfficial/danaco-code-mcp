@@ -29,6 +29,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Changed
 
+- Zmienne środowiska serwera mają jedną nazwę `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>` (dawniej `DANACO_TOOLS_*`, `DANACO_CODE_CLI_*`, `DANACO_MAIN_AGENT_*`, `DANACO_REMOTE_*`, `DCC_*` i nazwy pojedyncze); dawne przedrostki i aliasy nie są rozpoznawane. Zmiana wymaga zmian na serwerze: patrz opis PR.
+- Moduł `danaco_core.config` jest jedynym czytelnikiem środowiska procesu i trzyma rejestr zmiennych (rodzaj, wartość domyślna, wartości dopuszczalne, opis) wraz z walidacją; `.env.example` jest generowany z rejestru.
+
 - Układ repozytorium: programy w `services/<program>/` (kod w `src/danaco_<program>/`, testy w `tests/`), rdzeń w `packages/core/`,
   punkt wejścia serwera w `services/server/src/mcp_server.py`, dokumentacja w `docs/architecture/` i `docs/runbooks/`,
   pliki usługi zdalnej w `deploy/remote/`, bramka w `tools/gate.sh`. Wydanie instalowane na hoście ma układ repozytorium;

@@ -12,7 +12,7 @@
 
 Manifest programu Danaco Vm: maszyny wirtualne Danaco (pule `windows`, `android`, `linux`, `design-studio`) obsługiwane przez klienta
 `danaco-vm`. Klucz programu: `vm`, pakiet `danaco_vm`, deklaracja `danaco_vm.program:program`. Jeden program wystawia narzędzia wszystkich
-czterech pul w jednym procesie. Wyłączenie programu: `DANACO_CODE_CLI_TOOLS_VM_ENABLED=0`. Operacje realizuje polecenie
+czterech pul w jednym procesie. Wyłączenie programu: `DANACO_CODE_MCP_VM_ENABLED=0`. Operacje realizuje polecenie
 `danaco-vm [--zadanie ID] <pula> <operacja>`; sesja jest jednorazowa, po `Stop` dane znikają.
 
 ## Narzędzia (43)
@@ -75,10 +75,10 @@ maszyn (`preview.emit("vm", …)`); `—` brak zdarzenia.
 
 | Zmienna | Znaczenie |
 |---|---|
-| `DANACO_CATALOG` | położenie katalogu programów z `vms.json` i skillami maszyn (tylko próby) |
-| `DANACO_PROGRAMS_MODE` | `local` albo `remote`; w trybie remote program czyta kopię katalogu odświeżaną przez program Programs |
+| `DANACO_CODE_MCP_CATALOG` | położenie katalogu programów z `vms.json` i skillami maszyn (tylko próby) |
+| `DANACO_CODE_MCP_PROGRAMS_MODE` | `local` albo `remote`; w trybie remote program czyta kopię katalogu odświeżaną przez program Programs |
 | `CLAUDE_CODE_SESSION_ID` | 8 pierwszych znaków jest domyślnym `job` (`--zadanie`) |
-| `DANACO_TOOLS_CORE_PREVIEW_ENABLED` | wyłączenie kanału podglądu operatora (rdzeń) |
+| `DANACO_CODE_MCP_CORE_PREVIEW_ENABLED` | wyłączenie kanału podglądu operatora (rdzeń) |
 
 ## Podgląd operatora
 
