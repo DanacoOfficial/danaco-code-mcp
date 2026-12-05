@@ -50,6 +50,8 @@ class CreateOptions:
     remote_protocol: str = "ssh"
     token_file: str = ""
     advanced_security: bool = False
+    standard_mode: str = "block"
+    host_independent: bool | None = None
     local_only: bool = False
     dry_run: bool = False
     keep_on_failure: bool = False
@@ -102,6 +104,8 @@ def validate(options: CreateOptions) -> None:
         problems.append("account_directories: nazwy katalogów (małe litery, cyfry, myślniki)")
     if options.directory_mode and not re.match(DIRECTORY_MODE_PATTERN, options.directory_mode):
         problems.append("directory_mode: zapis ósemkowy, na przykład 775 albo 2775")
+    if options.standard_mode not in ("report", "block"):
+        problems.append("standard_mode: dozwolone report albo block")
     if options.remote_protocol not in REMOTE_PROTOCOLS:
         problems.append("remote_protocol: dozwolone ssh albo https")
     if options.token_file and not options.token_file.startswith("/"):
@@ -256,7 +260,8 @@ def configure_remote(options: CreateOptions, kind: str, client: repository_remot
 def build_repository(options: CreateOptions, paths: dict[str, str], codeql: bool, env: dict[str, str]) -> tuple[str, list[str]]:
     """Renderuje szablon i banery w repository/, inicjuje git i tworzy pierwszy commit; zwraca skrót commita i wykaz plików."""
     values = repository_scaffold.build_values(options.name, options.profile, options.description, options.tagline, options.title,
-                                              options.owner, options.code_owners, paths["project"])
+                                              options.owner, options.code_owners, paths["project"], options.standard_mode,
+                                              options.visibility == "public" if options.host_independent is None else options.host_independent)
     written = repository_scaffold.render_repository(paths["repository"], values, codeql)
     banners = repository_banner.generate(os.path.join(paths["repository"], ".github", "assets"), values.title, values.tagline,
                                          f"github.com/{options.owner}/{options.name} · danaco-group.pl")

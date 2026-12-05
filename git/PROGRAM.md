@@ -35,6 +35,10 @@ Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: 
 - Kody błędów: `invalid_argument`, `exists`, `not_found`, `permission`, `unavailable`, `protected_path`, `internal`.
 - Dane szablonu: `danaco_git/templates` (`manifest.tsv`, `repository/`, `project/`, `labels.tsv`, `assets/`, `fonts/`). Katalog testów szablonu nazywa się `test-suite`, bo wdrożenie pomija katalogi o nazwie `tests`; w repozytorium projektu plik trafia do `tests/`. Kopią szablonu na GitHub jest `DanacoOfficial/danaco-repository-template`.
 
+## Warstwa 1 kontroli standardu projektu
+
+Szablon repozytorium zawiera kontrolę zgodności ze standardem projektu Danaco: `tools/standard/check-project-standard.py` (tylko biblioteka standardowa Pythona, bez sieci, tylko `git ls-files` i drzewo robocze), `tools/standard/polish-members.txt` (wykaz członów polskich), `.github/project-standard.json` (profil, `mode` report albo block, `host_independent`, `root_allow`, `case_exempt`), `.github/standard-exceptions.tsv` (wyjątki z uzasadnieniem w każdym wierszu) i testy `tests/standard`. Reguły: `layout.required`, `layout.root-entries`, `layout.nesting`, `naming.language`, `naming.case`, `transient.extension`, `transient.name`, `docs.phase-document`, `scripts.unreferenced`, `worktree.untracked`, `host.paths`. Punkty egzekwowania: hak `pre-commit` (`--staged`, podzbiór), hak `pre-push` i workflow `ci.yml` (`--full`), test układu `tests/repository/test-layout.sh`. Narzędzie `GitRepositoryCreate` zakłada warstwę 1 w każdym projekcie (parametry `standard_mode` i `host_independent`); kontrola serwerowa `project.layer1-copy` (program danaco-standards-monitor) porównuje kopię z tym wzorcem. Opis reguł: `templates/repository/tools/standard/README.md`.
+
 ## Odczyt i ochrona treści
 
 - Odczyt uruchamia git z `core.fsmonitor=false`, `core.hooksPath=/dev/null`, zerowanymi poleceniami `filter.*.clean/smudge/process`, `--no-ext-diff`, `--no-textconv`, `GIT_CONFIG_NOSYSTEM=1`.

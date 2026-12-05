@@ -28,6 +28,7 @@ DESCRIPTION = """Zakłada nowy projekt: drzewo katalogów pod podaną lokalizacj
 - Kroki serwerowe są opcjonalne i działają wyłącznie przy podanych parametrach: account_directories (dodatkowe katalogi w drzewie projektu), directory_mode (tryb katalogów, na przykład 2775) i catalog (gałąź i PR z wierszem projektu w dokumencie katalogu projektów: repository, file, section_pattern, entry_template z polami {name}, {description}, {repository}; PR nie jest scalany).
 - Token GitHub: konto gh serwera; gdy brak zalogowania albo zakresu repo, token_file wskazuje plik środowiska z GH_TOKEN (ścieżka bezwzględna). Wartość tokenu nie trafia do wyniku.
 - local_only=true pomija GitHub i wpis w katalogu. remote_protocol: ssh (domyślnie) albo https. Po błędzie narzędzie cofa to, co utworzyło (katalog, repozytorium, PR); keep_on_failure=true zostawia stan do oględzin.
+- Każdy projekt dostaje warstwę 1 kontroli standardu projektu: `tools/standard/check-project-standard.py` (hak pre-commit w podzbiorze, pre-push i CI w całości), `.github/project-standard.json` (profil, standard_mode, host_independent) i `.github/standard-exceptions.tsv`; repozytorium przechodzi własną kontrolę przy założeniu.
 - Wynik zawiera: project_directory, created_paths, repository (owner, name, visibility, default_branch, commit, url, files), github (topics, properties, labels, security, ruleset), catalog, skipped, verification i plan (dry_run). Błędy: invalid_argument (parametry), exists (katalog albo repozytorium istnieje), not_found (brak katalogu nadrzędnego albo właściciela), permission (brak zapisu albo uprawnień GitHub), unavailable (brak git, rsvg-convert, logowania gh, błąd GitHub, błąd wpisu w katalogu), protected_path (ścieżka chroniona), internal (krok lokalny albo weryfikacja).
 
 NIE należy używać dla istniejącego repozytorium ani do samego klonowania; służą do tego polecenia git w Nurt. NIE należy zakładać projektu ręcznie (katalog, repozytorium, ustawienia). NIE należy zmieniać ustawień istniejącego repozytorium tym narzędziem.
@@ -55,6 +56,8 @@ PROPERTIES = {
         "required": ["repository", "file", "section_pattern", "entry_template"],
         "description": "Wpis w dokumencie katalogu projektów: repozytorium (owner/name), plik, wyrażenie regularne nagłówka sekcji, szablon wiersza z polami {name}, {description}, {repository}, opcjonalnie branch_prefix (domyślnie feat/project-) i base_branch (domyślnie main). Domyślnie brak (krok pomijany)."},
     "remote_protocol": {"type": "string", "enum": ["ssh", "https"], "description": "Protokół zdalny repozytorium. Domyślnie ssh."},
+    "standard_mode": {"type": "string", "enum": ["report", "block"], "description": "Tryb kontroli standardu projektu w repozytorium (plik .github/project-standard.json): report wypisuje naruszenia, block je odrzuca. Domyślnie block."},
+    "host_independent": {"type": "boolean", "description": "Repozytorium globalne: kontrola zakazuje w nim ścieżek serwera, nazw hostów i katalogów kont. Domyślnie true dla repozytorium publicznego, false dla prywatnego."},
     "advanced_security": {"type": "boolean", "description": "Włącza płatne funkcje bezpieczeństwa (secret scanning, push protection, code security) w repozytorium prywatnym; w publicznym są włączane zawsze. Domyślnie false."},
     "token_file": {"type": "string", "description": "Bezwzględna ścieżka pliku środowiska z GH_TOKEN, używana, gdy konto gh nie ma zakresu repo. Domyślnie brak."},
     "local_only": {"type": "boolean", "description": "Tylko drzewo katalogów i repozytorium lokalne, bez GitHub i wpisu w katalogu. Domyślnie false."},
@@ -120,6 +123,8 @@ def build_options(arg: dict[str, Any]) -> repository_create.CreateOptions:
     options.remote_protocol = core.choice_argument(arg, "remote_protocol", repository_create.REMOTE_PROTOCOLS, "ssh")
     options.token_file = core.text_argument(arg, "token_file", high=4096)
     options.advanced_security = core.boolean_argument(arg, "advanced_security", False)
+    options.standard_mode = core.choice_argument(arg, "standard_mode", ("report", "block"), "block")
+    options.host_independent = core.boolean_argument(arg, "host_independent", None, allow_none=True)
     options.local_only = core.boolean_argument(arg, "local_only", False)
     options.dry_run = core.boolean_argument(arg, "dry_run", False)
     options.keep_on_failure = core.boolean_argument(arg, "keep_on_failure", False)
