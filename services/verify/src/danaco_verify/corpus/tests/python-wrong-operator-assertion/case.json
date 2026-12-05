@@ -1,0 +1,14 @@
+{
+  "area": "tests",
+  "expect": [
+    {
+      "rule": "test.failed.assertion",
+      "path": "tests/test_scale.py"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "pytest"
+  ]
+}

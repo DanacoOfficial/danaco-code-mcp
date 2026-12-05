@@ -1,0 +1,13 @@
+{
+  "area": "rules-graph",
+  "expect": [
+    {
+      "rule": "structure.dependency-direction",
+      "path": "contracts/src/c.ts"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

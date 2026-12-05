@@ -1,0 +1,17 @@
+{
+  "area": "rules-duplicates",
+  "expect": [
+    {
+      "rule": "structure.duplicate-ratio",
+      "path": ".",
+      "line": 1
+    }
+  ],
+  "config": {
+    "rules": {
+      "duplicate_window": 4,
+      "max_duplicate_ratio": 0.01
+    }
+  },
+  "scope": "full"
+}

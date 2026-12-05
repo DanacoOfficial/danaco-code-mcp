@@ -1,0 +1,16 @@
+{
+  "area": "flaky",
+  "expect": [
+    {
+      "rule": "flaky.test",
+      "path": "tests/test_state.py"
+    }
+  ],
+  "config": {
+    "flaky_repeats": 3
+  },
+  "scope": "release",
+  "requires": [
+    "pytest"
+  ]
+}

@@ -86,7 +86,7 @@ class Seo(unittest.TestCase):
             return next(number for number, text in enumerate(stream, 1) if "BUG" in text)
 
     def corpus(self, rule, bugs, goods, config=None):
-        """bugs i goods: słowniki nazwa-pliku -> treść zestawu stron; w bugs znacznik BUG wskazuje wiersz ustalenia w pliku b.html."""
+        """Parametry bugs i goods są słownikami z nazwą pliku i treścią zestawu stron; w bugs znacznik BUG wskazuje wiersz ustalenia w pliku b.html."""
         self.assertGreaterEqual(len(bugs), 5)
         self.assertGreaterEqual(len(goods), 3)
         for index, files in enumerate(bugs):

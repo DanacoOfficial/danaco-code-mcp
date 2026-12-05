@@ -1,0 +1,15 @@
+{
+  "area": "rules-length",
+  "expect": [
+    {
+      "rule": "structure.function-length",
+      "path": "src/sums.ts"
+    }
+  ],
+  "config": {
+    "rules": {
+      "max_function_lines": 4
+    }
+  },
+  "scope": "full"
+}

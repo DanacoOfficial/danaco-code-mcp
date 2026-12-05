@@ -1,0 +1,14 @@
+{
+  "area": "rules-directories",
+  "expect": [
+    {
+      "rule": "structure.pass-through-directory",
+      "path": "lib/shell",
+      "line": 1
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

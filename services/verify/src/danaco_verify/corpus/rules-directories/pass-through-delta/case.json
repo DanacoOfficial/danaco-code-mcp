@@ -1,0 +1,14 @@
+{
+  "area": "rules-directories",
+  "expect": [
+    {
+      "rule": "structure.pass-through-directory",
+      "path": "src/box",
+      "line": 1
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

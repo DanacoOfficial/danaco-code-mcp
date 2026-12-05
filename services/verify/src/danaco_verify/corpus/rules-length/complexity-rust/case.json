@@ -1,0 +1,15 @@
+{
+  "area": "rules-length",
+  "expect": [
+    {
+      "rule": "structure.complexity",
+      "path": "src/sign.rs"
+    }
+  ],
+  "config": {
+    "rules": {
+      "max_complexity": 2
+    }
+  },
+  "scope": "full"
+}

@@ -1,0 +1,13 @@
+{
+  "area": "rules-comments",
+  "expect": [
+    {
+      "rule": "comments.sentence",
+      "path": "src/counter.py"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

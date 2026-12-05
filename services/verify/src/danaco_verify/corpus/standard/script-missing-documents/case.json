@@ -1,0 +1,12 @@
+{
+  "area": "standard",
+  "expect": [
+    {
+      "rule": "standard.script-missing",
+      "path": "tools/standard/check-project-standard.py",
+      "line": 1
+    }
+  ],
+  "config": {},
+  "scope": "full"
+}

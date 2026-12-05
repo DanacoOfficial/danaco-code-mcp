@@ -1,0 +1,10 @@
+{
+  "area": "conflicts",
+  "expect": [
+    {
+      "rule": "conflict.file",
+      "path": "src/app.py.REMOTE.1234",
+      "line": 1
+    }
+  ]
+}

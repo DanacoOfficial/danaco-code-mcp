@@ -1,0 +1,13 @@
+{
+  "area": "rules-comments",
+  "expect": [
+    {
+      "rule": "comments.sentence",
+      "path": "calc.go"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}
