@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/files/tests/test_files_edit_links.py
-# Responsibility:   Testy bloków `resource_link` w wyniku `Edit` (PW-35).
+# Responsibility:   Testy bloków `resource_link` w wyniku `Edit`.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy bloków `resource_link` w wyniku `Edit` (PW-35): zmieniony plik, kopia `backup=true`, `undo`, `dry_run`, błędy bez bloków."""
+"""Testy bloków `resource_link` w wyniku `Edit`: zmieniony plik, kopia `backup=true`, `undo`, `dry_run`, błędy bez bloków."""
 from __future__ import annotations
 
 import hashlib

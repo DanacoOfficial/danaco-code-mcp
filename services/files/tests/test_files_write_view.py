@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/files/tests/test_files_write_view.py
-# Responsibility:   Testy odnośników `resource_link` w wyniku `Write` (PW-34).
+# Responsibility:   Testy odnośników `resource_link` w wyniku `Write`.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy odnośników `resource_link` w wyniku `Write` (PW-34): zapis, brak zmian, dry_run, kopia, odrzucenia."""
+"""Testy odnośników `resource_link` w wyniku `Write`: zapis, brak zmian, dry_run, kopia, odrzucenia."""
 from __future__ import annotations
 
 import sys

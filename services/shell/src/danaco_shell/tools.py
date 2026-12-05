@@ -505,7 +505,7 @@ def foreground_links(result: core.ToolResult, job: shell_jobs.Job) -> None:
 
 
 def background_links(result: core.ToolResult, job: shell_jobs.Job) -> None:
-    """Odnośniki zadania w tle: `danaco://job/<id>/stdout|stderr|status`, gdy ten proces obsługuje taki zasób (PW-41), inaczej `file://`
+    """Odnośniki zadania w tle: `danaco://job/<id>/stdout|stderr|status`, gdy ten proces obsługuje taki zasób, inaczej `file://`
     do plików wyjścia w katalogu zadania (status nie ma pliku, więc bez zasobu nie ma odnośnika)."""
     for kind, path in (("stdout", job.stdout_path), ("stderr", job.stderr_path), ("status", "")):
         uri = f"danaco://job/{job.job_id}/{kind}"

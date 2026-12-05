@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/files/tests/test_files_grep_view.py
-# Responsibility:   Widok wyniku `SearchContent` (PW-32).
+# Responsibility:   Widok wyniku `SearchContent`.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Widok wyniku `SearchContent` (PW-32): odnośniki `file://` przy `files_with_matches` (PW-03) i powiadomienia postępu `przeszukuję` (PW-01).
+"""Widok wyniku `SearchContent`: odnośniki `file://` przy `files_with_matches` i powiadomienia postępu `przeszukuję`.
 
 Tekst wyniku pozostaje bez zmian: test porównuje go z tekstem tego samego wywołania przy wyłączonych odnośnikach, a zrzuty
 `result_snapshot.py` pilnują tożsamości bajtowej.

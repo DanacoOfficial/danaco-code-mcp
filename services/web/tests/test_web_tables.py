@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy PW-45: `result_format=tables` i pole `table` oraz powiadomienia postępu pobrania `Fetch` (lokalny serwer HTTP
+"""Testy: `result_format=tables` i pole `table` oraz powiadomienia postępu pobrania `Fetch` (lokalny serwer HTTP
 z `DANACO_CODE_MCP_WEB_LOCAL_ALLOWED=1`)."""
 from __future__ import annotations
 

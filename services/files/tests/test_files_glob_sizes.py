@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/files/tests/test_files_glob_sizes.py
-# Responsibility:   Testy `SearchFile` (PW-31).
+# Responsibility:   Testy `SearchFile`.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy `SearchFile` (PW-31): widok `view=sizes` (agregacja rozmiarów według katalogów, `razem`, `count_only`, `type=d`, stronicowanie
+"""Testy `SearchFile`: widok `view=sizes` (agregacja rozmiarów według katalogów, `razem`, `count_only`, `type=d`, stronicowanie
 kursorem) oraz powiadomienia postępu przeszukiwania (`przeszukuję · … wpisów · … trafień · hh:mm:ss`)."""
 from __future__ import annotations
 
