@@ -42,7 +42,7 @@ STATUS_DESCRIPTION = """Zwraca stan repozytorium git: gałąź, śledzenie zdaln
 
 NIE należy używać do odczytu zawartości plików; służy do tego Read. NIE należy używać do poleceń zapisu git; służą do tego GitCommit i GitBranch.
 
-Przykład: repo „/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository”, untracked „normal”."""
+Przykład: repo „/ścieżka/do/repozytorium”, untracked „normal”."""
 DIFF_DESCRIPTION = """Zwraca diff w postaci unified (albo zestawienie stat) zmian roboczych, indeksowanych lub między rewizjami.
 
 # Instrukcje
@@ -53,7 +53,7 @@ DIFF_DESCRIPTION = """Zwraca diff w postaci unified (albo zestawienie stat) zmia
 
 NIE należy używać do historii rewizji; służy do tego GitLog. NIE należy używać do zawartości pojedynczej rewizji; służy do tego GitShow.
 
-Przykład: staged true, paths [„/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/core/danaco_core/preview.py”]."""
+Przykład: staged true, paths [„/ścieżka/do/repozytorium/core/danaco_core/preview.py”]."""
 LOG_DESCRIPTION = """Zwraca historię rewizji z filtrami: zakres, ścieżki, autor, daty i fragment komunikatu.
 
 # Instrukcje
@@ -63,7 +63,7 @@ LOG_DESCRIPTION = """Zwraca historię rewizji z filtrami: zakres, ścieżki, aut
 
 NIE należy używać do treści zmian; służą do tego GitShow i GitDiff.
 
-Przykład: max_count 10, author „Danaco”, paths [„/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/cron”]."""
+Przykład: max_count 10, author „Danaco”, paths [„/ścieżka/do/repozytorium/cron”]."""
 SHOW_DESCRIPTION = """Zwraca zawartość rewizji: metadane (hash, autor, data, temat, treść komunikatu) i diff zmian.
 
 # Instrukcje
@@ -96,7 +96,7 @@ COMMIT_DESCRIPTION = """Tworzy rewizję z jawnej listy plików albo ze wszystkic
 
 NIE należy używać do wysyłania zmian do repozytorium zdalnego; push wykonuje wyłącznie operator. NIE należy używać do tworzenia gałęzi; służy do tego GitBranch.
 
-Przykład: message „fix(cron): popraw obliczanie terminu”, files [„/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/cron/danaco_cron/schedule.py”]."""
+Przykład: message „fix(cron): popraw obliczanie terminu”, files [„/ścieżka/do/repozytorium/cron/danaco_cron/schedule.py”]."""
 
 
 def guarded(handler: Callable[[dict[str, Any], core.Context], core.ToolResult]) -> Callable[[dict[str, Any], core.Context], core.ToolResult]:

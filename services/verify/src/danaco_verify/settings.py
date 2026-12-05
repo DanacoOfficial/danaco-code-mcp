@@ -11,12 +11,14 @@
 """Konfiguracja silnika wyłącznie ze zmiennych środowiska DANACO_CODE_MCP_VERIFY_<NAZWA>: typ, wartość domyślna i walidacja w jednym miejscu; kod nie zna ścieżek żadnego hosta."""
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_"
+AREA_PREFIX = PREFIX + "AREA_"
 
 
 class SettingsError(ValueError):
@@ -38,6 +40,22 @@ def _integer(env: Mapping[str, str], name: str, default: int, low: int, high: in
 
 def _list(env: Mapping[str, str], name: str, separator: str) -> tuple[str, ...]:
     return tuple(item.strip() for item in env.get(PREFIX + name, "").split(separator) if item.strip())
+
+
+def area_environment(area: str, env: Mapping[str, str] | None = None) -> dict:
+    """Funkcja zwraca nadpisania progów obszaru ze zmiennych `DANACO_CODE_MCP_VERIFY_AREA_<ID>_<KLUCZ>` (ID wielkimi literami, myślniki jako podkreślenia, klucz małymi literami).
+
+    Wartość jest JSON-em (liczba, lista, napis w cudzysłowie) albo zwykłym napisem; zmienna ma pierwszeństwo przed sekcją areas.<id> pliku .github/verify.json."""
+    env = os.environ if env is None else env
+    prefix = AREA_PREFIX + area.upper().replace("-", "_") + "_"
+    found: dict = {}
+    for name, value in env.items():
+        if name.startswith(prefix) and len(name) > len(prefix):
+            try:
+                found[name[len(prefix):].lower()] = json.loads(value)
+            except ValueError:
+                found[name[len(prefix):].lower()] = value
+    return found
 
 
 @dataclass(frozen=True)
@@ -86,6 +104,7 @@ DESCRIPTION = [
     ("PLUGINS", "moduły Pythona z dodatkowymi obszarami (rozdzielone przecinkami), importowane przy starcie", "brak"),
     ("WORKDIR", "katalog nadrzędny katalogów roboczych przebiegu", "katalog tymczasowy systemu"),
     ("BASE", "gałąź bazowa porównań zmian", "origin/main"),
+    ("AREA_<OBSZAR>_<KLUCZ>", "nadpisanie progu albo ścieżki obszaru (na przykład AREA_RULES_LENGTH_MAX_COMPLEXITY=12, AREA_TESTS_TEST_TIMEOUT=900); wartość to JSON albo napis; ma pierwszeństwo przed sekcją areas.<obszar> pliku .github/verify.json", "wartości z pliku konfiguracji repozytorium albo wartości domyślne obszaru"),
     ("NODE_MODULES", "katalog globalnych modułów node z Playwrightem (NODE_PATH sondy przeglądarki)", "wynik `npm root -g`"),
     ("BROWSERS_PATH", "katalog silników przeglądarek Playwrighta", "katalog wskazany przez `playwright install --dry-run`"),
     ("AXE_PATH", "plik axe.min.js wstrzykiwany do stron", "axe-core z katalogu modułów node"),
