@@ -55,7 +55,7 @@ def resolve(name: str) -> str:
     search = os.pathsep.join(filter(None, [os.environ.get(PROGRAMS_PATH_VARIABLE, ""), os.environ.get("PATH", "")]))
     found = shutil.which(name, path=search)
     if found is None:
-        raise ToolMissing(name)
+        raise ToolMissing(name, ("PATH",))
     return found
 
 

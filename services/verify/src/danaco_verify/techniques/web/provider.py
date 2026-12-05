@@ -42,7 +42,7 @@ def locate(name: str) -> str:
     search = os.pathsep.join(filter(None, [setting("PROGRAMS_BIN"), os.environ.get("PATH", "")]))
     found = shutil.which(name, path=search)
     if found is None:
-        raise ToolMissing(name)
+        raise ToolMissing(name, ("PATH",))
     return found
 
 
