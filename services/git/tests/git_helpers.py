@@ -56,7 +56,9 @@ class RepoCase(unittest.TestCase):
         self.root, self.session = os.path.join(base, "repo"), os.path.join(base, "session")
         os.makedirs(self.root)
         os.makedirs(self.session)
-        patcher = mock.patch.dict(os.environ, {"DANACO_SESSION": self.session,
+        self.scratch = os.path.join(base, "tmp")
+        os.makedirs(self.scratch)
+        patcher = mock.patch.dict(os.environ, {"DANACO_SESSION": self.session, "TMPDIR": self.scratch,
                                                "DANACO_CODE_MCP_CORE_AUDIT_FILE": os.path.join(self.session, "audit.jsonl")})
         patcher.start()
         self.addCleanup(patcher.stop)
