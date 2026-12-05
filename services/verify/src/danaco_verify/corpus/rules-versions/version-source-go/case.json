@@ -1,0 +1,13 @@
+{
+  "area": "rules-versions",
+  "expect": [
+    {
+      "rule": "headers.version-source",
+      "path": "src/app.go"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}
