@@ -22,6 +22,8 @@ Dokument obowiązuje każdego, kto zmienia repozytorium `@@PROJECT@@`. Szczegó�
 4. Pull request z wypełnionym szablonem. Scalanie wyłącznie przez kolejkę scalania (merge commit); bezpośredni push do `main`
    i force-push są zablokowane zestawami reguł.
 5. Wymagane kontrole: „Analiza statyczna”, „Testy”, „Gitleaks”.
+6. Kontrola standardu projektu (`tools/standard/check-project-standard.py`) działa w hakach i w CI; jej reguły i konfigurację opisuje
+   `tools/standard/README.md`. Plików kontroli nie zmienia się lokalnie.
 
 ## Podpis DCO
 

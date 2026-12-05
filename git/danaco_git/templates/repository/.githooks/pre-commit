@@ -4,8 +4,8 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           .githooks/pre-commit
-# Responsibility:   Pre-commit hook: file headers and gitleaks on staged changes.
-# Dependencies:     tools/ci/check-headers.sh, gitleaks
+# Responsibility:   Pre-commit hook: file headers, project standard (fast subset) and gitleaks on staged changes.
+# Dependencies:     tools/ci/check-headers.sh, tools/standard/check-project-standard.py, gitleaks
 # Author:           Danaco Official
 # Version:          @@VERSION@@, @@DATE@@
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -17,6 +17,7 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 bash tools/ci/check-headers.sh --staged
+python3 -I tools/standard/check-project-standard.py --staged
 
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: brak programu gitleaks; zainstaluj go przed commitem" >&2
