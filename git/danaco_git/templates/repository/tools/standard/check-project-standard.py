@@ -7,7 +7,7 @@
 # Responsibility:   Layer 1 of the project standard checks: layout, names, phase documents, one-off scripts, untracked files, host paths.
 # Dependencies:     git, python3 (standard library only)
 # Author:           Danaco Official
-# Version:          1.1.0, 2026-12-05
+# Version:          1.1.1, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kontrola zgodności repozytorium ze standardem projektu Danaco (warstwa 1).
 
@@ -29,7 +29,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
-STANDARD_VERSION = "1.1.0"
+STANDARD_VERSION = "1.1.1"
 CONFIG_FILE = ".github/project-standard.json"
 EXCEPTIONS_FILE = ".github/standard-exceptions.tsv"
 MEMBERS_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "polish-members.txt")
@@ -164,7 +164,7 @@ class ConfigError(Exception):
 
 def git_environment(root: str) -> dict[str, str]:
     """Środowisko git bez blokad indeksu i z zaufanym katalogiem repozytorium (kontrola może działać z konta innego niż właściciel)."""
-    return {**os.environ, "GIT_OPTIONAL_LOCKS": "0", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": root}
+    return {**environment_without_git_location(), "GIT_OPTIONAL_LOCKS": "0", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": root}
 
 
 def fold(text: str) -> str:
@@ -629,10 +629,22 @@ def run(root: str, config: Config, exceptions: list[tuple[str, str]], staged: bo
     return violations, timing
 
 
+GIT_LOCATION_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
+
+def environment_without_git_location() -> dict[str, str]:
+    """Funkcja zwraca środowisko bez zmiennych, którymi hook git wskazuje katalog repozytorium (GIT_DIR i podobne), aby korzeń wyznaczało położenie plików."""
+    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION_VARIABLES}
+
+
 def default_root() -> str:
-    """Wyznacza korzeń repozytorium: najpierw położenie skryptu, potem katalog bieżący, na końcu sam katalog bieżący."""
+    """Funkcja wyznacza korzeń repozytorium: katalog zawierający `tools/standard` ze skryptem (z plikiem konfiguracji), potem `git rev-parse` w środowisku bez GIT_DIR."""
+    script_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+    if os.path.isfile(os.path.join(script_root, CONFIG_FILE)):
+        return script_root
     for directory in (os.path.dirname(os.path.realpath(__file__)), os.getcwd()):
-        done = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+        done = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False,
+                              env=environment_without_git_location())
         if done.returncode == 0 and done.stdout.strip():
             return done.stdout.strip()
     return os.getcwd()
