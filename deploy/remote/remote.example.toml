@@ -1,0 +1,54 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           deploy/remote/remote.example.toml
+# Responsibility:   Configures remote.example.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
+# Przykładowa konfiguracja usługi zdalnej programów Danaco. Opis pól: docs/architecture/remote-configuration.md.
+# Każde pole można nadpisać zmienną środowiska DANACO_REMOTE_<NAZWA_POLA>.
+
+# Sieć i uwierzytelnianie.
+listen_host = "0.0.0.0"
+listen_port = 8787
+service_key_file = "/etc/danaco-code-mcp/service.key"
+key_header = "X-Danaco-Service-Key"
+user_header = "X-Danaco-User"
+gateway_url = "https://gateway.example.org"
+introspect = false
+introspect_cache_s = 60
+
+# Katalogi: katalog programów jest wymagany, pozostałe mają wartości domyślne.
+programs_dir = "/srv/danaco-programs"
+# catalog_dir = "/srv/danaco-programs/catalog"
+# assignment_file = "/etc/danaco-code-mcp/assignment.json"
+transfers_dir = "/var/lib/danaco-code-mcp/transfers"
+state_dir = "/var/lib/danaco-code-mcp/state"
+# vm_client_dir = "/usr/local/bin"
+
+# Maszyny wirtualne.
+vm_pools = ["linux", "windows", "android", "design-studio"]
+vm_job_prefix = "zdalne"
+vm_wait_s = 600
+
+# Limity przekazywania plików.
+max_request_bytes = 4194304
+max_file_bytes = 536870912
+max_transfer_bytes = 2147483648
+max_transfer_entries = 10000
+max_results_bytes = 2147483648
+max_open_transfers_per_user = 8
+
+# Limity uruchomień i rozliczenie.
+max_concurrent_runs_per_user = 2
+daily_run_seconds_per_user = 14400
+run_timeout_default_s = 3600
+run_timeout_max_s = 7200
+result_limit_chars = 100000
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
