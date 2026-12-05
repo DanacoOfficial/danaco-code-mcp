@@ -20,6 +20,7 @@ from danaco_git.repository_scaffold import REQUIRED_CHECKS, TEMPLATES_DIRECTORY
 RULESET_NAME = "Kolejka scalania"
 GITHUB_TIMEOUT_SECONDS = 120
 LABEL_ATTEMPTS = 3
+ADVANCED_FEATURES = ("secret-scanning", "secret-scanning-push-protection", "code-security")
 LABEL_DELAY_SECONDS = 2
 STATUS_PATTERN = re.compile(r"HTTP (\d{3})")
 SCOPES_PATTERN = re.compile(r"^x-oauth-scopes:\s*(.*)$", re.IGNORECASE | re.MULTILINE)
@@ -247,19 +248,24 @@ def effective_security(client: GitHubClient, owner: str, name: str) -> dict[str,
     }
 
 
-def configure_security(client: GitHubClient, owner: str, name: str) -> dict[str, str]:
-    """Próbuje włączyć alerty Dependabot, aktualizacje bezpieczeństwa, secret scanning, push protection i code security.
+def configure_security(client: GitHubClient, owner: str, name: str, advanced: bool) -> dict[str, str]:
+    """Włącza alerty i aktualizacje bezpieczeństwa Dependabot, a przy advanced=true także secret scanning, push protection i code security.
 
-    Każda funkcja jest próbowana osobno; wynik to słownik, w którym funkcja ma wartość `enabled` albo `unavailable`.
-    Niedostępność funkcji planu nie przerywa zakładania repozytorium, lecz trafia do wyniku narzędzia.
+    Funkcje secret scanning, push protection i code security są płatne w repozytoriach prywatnych, więc bez advanced=true nie są
+    włączane (wynik `not_requested`). Funkcja niedostępna w planie nie przerywa pracy i ma wynik `unavailable`.
     """
     base = repository_path(owner, name)
     client.api("PUT", f"{base}/vulnerability-alerts")
     client.api("PUT", f"{base}/automated-security-fixes")
-    for field in ("secret_scanning", "secret_scanning_push_protection", "code_security"):
-        client.api("PATCH", base, {"security_and_analysis": {field: {"status": "enabled"}}})
+    if advanced:
+        for field in ("secret_scanning", "secret_scanning_push_protection", "code_security"):
+            client.api("PATCH", base, {"security_and_analysis": {field: {"status": "enabled"}}})
     effective = effective_security(client, owner, name)
-    return {feature: "enabled" if state else "unavailable" for feature, state in effective.items()}
+    result: dict[str, str] = {}
+    for feature, state in effective.items():
+        paid = feature in ADVANCED_FEATURES
+        result[feature] = "enabled" if state else ("not_requested" if paid and not advanced else "unavailable")
+    return result
 
 
 def ruleset_body(kind: str) -> dict:

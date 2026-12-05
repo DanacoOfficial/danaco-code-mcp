@@ -199,6 +199,19 @@ class RemoteTests(helpers.unittest.TestCase):
             os.remove(stream.name)
         self.assertIsNone(repository_remote.read_token_file("/nonexistent/github.env"))
 
+    def test_paid_security_features_need_the_explicit_parameter(self) -> None:
+        calls: list[tuple[str, str]] = []
+        client = repository_remote.GitHubClient("")
+        client.api = lambda method, path, body=None: (calls.append((method, path)), repository_remote.ApiResult(204, None))[1]  # type: ignore[method-assign]
+        client.required = lambda method, path, body=None: {"security_and_analysis": {}}  # type: ignore[method-assign]
+        result = repository_remote.configure_security(client, "AcmeOrg", "acme", advanced=False)
+        self.assertFalse([call for call in calls if call[0] == "PATCH"])
+        self.assertEqual({result[name] for name in repository_remote.ADVANCED_FEATURES}, {"not_requested"})
+        calls.clear()
+        result = repository_remote.configure_security(client, "AcmeOrg", "acme", advanced=True)
+        self.assertEqual(len([call for call in calls if call[0] == "PATCH"]), 3)
+        self.assertEqual({result[name] for name in repository_remote.ADVANCED_FEATURES}, {"unavailable"})
+
     def test_missing_token_without_file_is_reported(self) -> None:
         client = repository_remote.GitHubClient("")
         with mock.patch.object(repository_remote.GitHubClient, "scopes", return_value=None):

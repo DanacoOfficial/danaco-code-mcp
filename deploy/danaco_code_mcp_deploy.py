@@ -288,18 +288,12 @@ CLI_CONFIG = CONFIG_ROOT / "danaco-code-cli-config"
 #: każda pozycja: plik, fragment dotychczasowy, fragment nowy. Fragment już zmieniony jest pomijany (wdrożenie powtarzalne).
 CONFIG_PATCHES: tuple[tuple, ...] = (
     (SERVER_CONFIG / "hooks/hooks-registry.json",
-     '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run)$"',
-     '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun|Write|Edit|NotebookEdit))$"'),
-    (SERVER_CONFIG / "hooks/hooks-registry.json",
      '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"',
      '"matcher": "^(mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)|mcp__Danaco__(ProgramsDescribe|VmCatalog))$"'),
     (SERVER_CONFIG / "hooks/hooks-registry.json",
      '"mcp__*danaco-programs-mcp__danaco_vm_catalog"]',
      '"mcp__*danaco-programs-mcp__danaco_vm_catalog", "mcp__Danaco__Bash", "mcp__Danaco__PowerShell", "mcp__Danaco__ProgramsRun", '
      '"mcp__Danaco__Write", "mcp__Danaco__Edit", "mcp__Danaco__NotebookEdit", "mcp__Danaco__ProgramsDescribe", "mcp__Danaco__VmCatalog"]'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
-     '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run)$"',
-     '"matcher": "^(Bash|Monitor|Write|Edit|MultiEdit|NotebookEdit|mcp__.*danaco-programs-mcp__danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun|Write|Edit|NotebookEdit))$"'),
     (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
      '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"',
      '"matcher": "^(mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)|mcp__Danaco__(ProgramsDescribe|VmCatalog))$"'),
