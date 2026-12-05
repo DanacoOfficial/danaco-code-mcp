@@ -128,3 +128,5 @@ tools/verify/languages/go_rules.py	tools/verify/languages/go_rules.py	full	0644
 tools/verify/languages/rust_rules.py	tools/verify/languages/rust_rules.py	full	0644
 tools/verify/languages/shell_rules.py	tools/verify/languages/shell_rules.py	full	0644
 tools/verify/languages/sql_rules.py	tools/verify/languages/sql_rules.py	full	0644
+tools/verify/languages/csharp_rules.py	tools/verify/languages/csharp_rules.py	full	0644
+tools/verify/languages/kotlin_rules.py	tools/verify/languages/kotlin_rules.py	full	0644

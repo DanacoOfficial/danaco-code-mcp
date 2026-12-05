@@ -2,9 +2,9 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           git/tests/test_verify_languages.py
+# Module:           services/git/tests/test_verify_languages.py
 # Responsibility:   Test of the language suites of the verification: every rule finds its defects with the exact place and leaves correct input untouched.
-# Dependencies:     git/danaco_git/templates/repository/tools/verify/languages/, git/tests/verify_corpus/languages/
+# Dependencies:     services/git/src/danaco_git/templates/repository/tools/verify/languages/, services/git/tests/verify_corpus/languages/
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -17,9 +17,9 @@ import unittest
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.join(HERE, "..", "danaco_git", "templates", "repository", "tools", "verify"))
+sys.path.insert(0, os.path.join(HERE, "..", "src", "danaco_git", "templates", "repository", "tools", "verify"))
 from findings import ToolFailure, ToolMissing  # noqa: E402
-from languages import ecosystems, go_rules, provider, python_rules, rust_rules, shell_rules, sql_rules, typescript_rules  # noqa: E402
+from languages import csharp_rules, ecosystems, go_rules, kotlin_rules, provider, python_rules, rust_rules, shell_rules, sql_rules, typescript_rules  # noqa: E402  # noqa: E402
 
 CORPUS = os.path.join(HERE, "verify_corpus", "languages")
 MIN_BUG, MIN_GOOD = 5, 3
@@ -198,6 +198,22 @@ class SqlRuleCorpus(RuleCorpusBase, unittest.TestCase):
         self.assertEqual([("sql.update-without-where", 3)], [(item.rule, item.line) for item in found])
 
 
+class CSharpRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa CSharpRuleCorpus uruchamia korpus reguł C#."""
+
+    corpus = load("csharp.json")
+    analyzer = staticmethod(csharp_rules.analyze_source)
+    path = "src/X.cs"
+
+
+class KotlinRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa KotlinRuleCorpus uruchamia korpus reguł Kotlina."""
+
+    corpus = load("kotlin.json")
+    analyzer = staticmethod(kotlin_rules.analyze_source)
+    path = "src/X.kt"
+
+
 class ProviderTests(unittest.TestCase):
     """Klasa ProviderTests sprawdza dostawcę programów: konfigurację zmiennymi DANACO_CODE_MCP_VERIFY_* i jawny błąd zamiast pominięcia."""
 
@@ -240,7 +256,7 @@ class ProviderTests(unittest.TestCase):
             provider.provider_kind()
 
     def test_no_server_specific_paths_in_language_suites(self) -> None:
-        directory = os.path.join(HERE, "..", "danaco_git", "templates", "repository", "tools", "verify", "languages")
+        directory = os.path.join(HERE, "..", "src", "danaco_git", "templates", "repository", "tools", "verify", "languages")
         for name in sorted(os.listdir(directory)):
             if name.endswith(".py"):
                 with open(os.path.join(directory, name), encoding="utf-8") as stream:
