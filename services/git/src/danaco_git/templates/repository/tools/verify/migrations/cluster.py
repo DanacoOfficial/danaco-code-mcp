@@ -26,6 +26,21 @@ from .programs import option, run_program
 DEFAULT_TIMEOUT = 180
 START_ATTEMPTS = 5
 HOST = "127.0.0.1"
+CONTEXT_LINE = re.compile(r"^LINE \d+: (?:\.\.\.)?(.+?)(?:\.\.\.)?$", re.MULTILINE)
+
+
+def statement_line(path: str, error: str, reported: int) -> int:
+    """Funkcja zwraca wiersz pliku, w którym zaczyna się błędna instrukcja: psql podaje wiersz końca instrukcji (przy niezamkniętym nawiasie koniec pliku), a fragment z komunikatu `LINE n:` wskazuje właściwy wiersz."""
+    match = CONTEXT_LINE.search(error)
+    snippet = match.group(1).strip() if match else ""
+    if not snippet:
+        return reported
+    with open(path, encoding="utf-8") as stream:
+        lines = stream.read().splitlines()
+    hits = [number for number, text in enumerate(lines[:reported], 1) if snippet in text]
+    return hits[-1] if hits else reported
+
+
 ERROR_LINE = re.compile(r"psql:(?P<file>.+?):(?P<line>\d+): (?:ERROR|FATAL): (?P<text>.*)")
 SERVER_SETTINGS = "-c fsync=off -c synchronous_commit=off -c full_page_writes=off -c max_connections=20 -c shared_buffers=16MB"
 
@@ -98,7 +113,7 @@ class Cluster:
 
     def reset(self, cwd: str) -> None:
         """Funkcja przywraca pustą bazę: usuwa i zakłada od nowa schemat public."""
-        code, _, err = self._psql(["-c", "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;"], cwd)
+        code, _, err = self._psql(["-c", "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public; COMMENT ON DATABASE postgres IS NULL; ALTER DATABASE postgres RESET ALL;"], cwd)
         if code:
             raise ToolFailure("nie przywrócono pustej bazy: " + err.strip())
 
@@ -110,7 +125,7 @@ class Cluster:
         for line in err.splitlines():
             match = ERROR_LINE.search(line)
             if match:
-                return False, int(match.group("line")), match.group("text").strip()
+                return False, statement_line(path, err, int(match.group("line"))), match.group("text").strip()
         return False, 1, (err.strip().splitlines() or ["błąd bez komunikatu"])[-1]
 
     def dump(self, cwd: str) -> str:

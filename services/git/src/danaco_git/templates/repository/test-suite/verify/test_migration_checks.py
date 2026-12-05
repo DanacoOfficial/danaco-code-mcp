@@ -120,6 +120,12 @@ CS_BUGS = [
     ("orphan-first-row", "migrations.checksum-orphan", LISTING, 1),
     ("orphan-after-comment", "migrations.checksum-orphan", LISTING, 2),
     ("orphan-last-row", "migrations.checksum-orphan", LISTING, 5),
+    ("orphan-middle", "migrations.checksum-orphan", LISTING, 3),
+    ("orphan-after-two-comments", "migrations.checksum-orphan", LISTING, 3),
+    ("mismatch-second-down", "migrations.checksum-mismatch", "migrations/002_b.down.sql", 1),
+    ("mismatch-first-statement", "migrations.checksum-mismatch", "migrations/001_a.up.sql", 1),
+    ("unlisted-first-down", "migrations.checksum-unlisted", "migrations/001_a.down.sql", 1),
+    ("unlisted-both-second", "migrations.checksum-unlisted", "migrations/002_b.up.sql", 1),
 ]
 
 
@@ -143,6 +149,19 @@ def checksum_repository(case):
         listing = f"{'0' * 64}\tmigrations/000_gone.up.sql\n" + listing
     elif case == "orphan-after-comment":
         listing = "# wykaz sum\n" + f"{'0' * 64}\tmigrations/000_gone.up.sql\n" + listing
+    elif case == "orphan-middle":
+        rows = listing.splitlines(keepends=True)
+        listing = "".join(rows[:2]) + f"{'0' * 64}\tmigrations/005_gone.up.sql\n" + "".join(rows[2:])
+    elif case == "orphan-after-two-comments":
+        listing = "# wykaz\n# sum\n" + f"{'0' * 64}\tmigrations/000_gone.up.sql\n" + listing
+    elif case == "mismatch-second-down":
+        files["migrations/002_b.down.sql"] += "\n-- zmiana po zastosowaniu"
+    elif case == "mismatch-first-statement":
+        files["migrations/001_a.up.sql"] = files["migrations/001_a.up.sql"].replace("CREATE TABLE", "CREATE  TABLE")
+    elif case == "unlisted-first-down":
+        listing = sums(files, skip=("migrations/001_a.down.sql",))
+    elif case == "unlisted-both-second":
+        listing = sums(files, skip=("migrations/002_b.up.sql", "migrations/002_b.down.sql"))
     elif case == "orphan-last-row":
         listing = listing + f"{'0' * 64}\tmigrations/009_gone.up.sql\n"
     files[LISTING] = listing
