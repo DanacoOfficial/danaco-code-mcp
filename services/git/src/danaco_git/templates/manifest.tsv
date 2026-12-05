@@ -116,3 +116,5 @@ tools/verify/web_stage.py	tools/verify/web_stage.py	full	0644
 tools/verify/runtime/runtime_check.py	tools/verify/runtime/runtime_check.py	full	0644
 tools/verify/runtime/browser_probe.js	tools/verify/runtime/browser_probe.js	full	0644
 tests/verify/test_runtime.py	test-suite/verify/test_runtime.py	full	0644
+tools/verify/seo/seo_check.py	tools/verify/seo/seo_check.py	full	0644
+tests/verify/test_seo.py	test-suite/verify/test_seo.py	full	0644
