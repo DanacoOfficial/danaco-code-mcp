@@ -3,3 +3,5 @@
 # Wiersz bez uzasadnienia jest błędem konfiguracji. Wyjątek wpisuje się tylko dla pliku, którego nie da się zmienić (wymóg narzędzia, kod zewnętrzny).
 naming.language	services/files/tests/snapshots/fixtures/**	Nazwy plików wzorcowych są częścią zrzutów bajtowych odpowiedzi serwera plików; zmiana nazwy zmienia zrzuty wzorcowe.
 transient.name	services/files/tests/snapshots/fixtures/**	Plik wzorcowy zrzutu bajtowego o nazwie zapisanej w odpowiedziach wzorcowych serwera plików.
+naming.case	services/verify/src/danaco_verify/corpus/rules-versions/version-source/*/VERSION	Nazwę VERSION czyta reguła zgodności wersji jako źródło wersji projektu; zmiana nazwy usuwa przypadek z korpusu.
+transient.extension	services/verify/src/danaco_verify/corpus/conflicts/leftover-file/*/src/app.py.orig	Plik .orig jest wadą wykrywaną przez regułę pozostałości po scalaniu; zmiana rozszerzenia usuwa przypadek z korpusu.
