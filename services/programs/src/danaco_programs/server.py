@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Serwer programu Programs: katalog programów Danaco (rejestr, skille, kategorie) i uruchamianie programów na danaco-nexus.
+"""Serwer programu Programs: katalog programów Danaco (rejestr, skille, kategorie) i uruchamianie programów na serwerze nexus.
 
 Narzędzia wspólne: SearchPrograms, ProgramsCatalog, ProgramsDescribe, ProgramsRun, do tego Programs<Kategoria> na kategorię przydziału.
 Opis wszystkich trybów, zmiennych i zdarzeń podglądu: README.md i program.md programu.

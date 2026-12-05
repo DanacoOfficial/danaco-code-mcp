@@ -612,7 +612,7 @@ Wariant jednego narzędzia pozostaje rozwiązaniem awaryjnym, jeśli łączny bu
 | Limit długości pełnej nazwy | Limit 64 znaków pełnej nazwy | odrzucenie narzędzia | kontrola długości w sekcji „Gwarancja globalnej unikalności” (najdłuższa planowana: 37 znaków pełnej nazwy) |
 | Limit opisów serwera | Limit opisów serwera `CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH` (obecnie 40000 znaków według `README.md`) przy 98 narzędziach i jednym serwerze: obecny limit dotyczy pojedynczego serwera, a opisy mogą mieć do 2000 znaków | przycięcie opisów lub odrzucenie | zweryfikować, czy limit dotyczy instrukcji, czy sumy opisów; skrócić opisy (cel ≤ 400 znaków na narzędzie), przenieść wskazówki do skilli i promptów; ewentualnie wariant jednego narzędzia z sekcji „Kategorie programów: `Programs3d`/`ProgramsAi` albo jedno `ProgramsCategory`” |
 | Zmiany w aplikacji desktop | Podgląd w oknie klienta wymaga zmian w aplikacji desktop (kontrakt zdarzeń z sekcji „Kryterium nadzoru w oknie klienta i oznaczenia podglądu”) | funkcja niedostępna mimo gotowych narzędzi | uzgodnić kontrakt; wdrożyć etapami (panele: plan i zadania, procesy, git i diff, wyszukiwanie) |
-| Reguła 3 sekund w Bash | Reguła 3 s w `Bash`: więcej wywołań, wyścigi w skryptach zakładających kolejność | dłuższa praca agentów, błędy sekwencji | `Jobs` (`wait_for`, `wait_any`), `Monitor`, aktualizacja skilla i opisu; testy scenariuszy łańcuchowych |
+| Reguła trzech sekund w Bash | Reguła trzech sekund w `Bash`: więcej wywołań, wyścigi w skryptach zakładających kolejność | dłuższa praca agentów, błędy sekwencji | `Jobs` (`wait_for`, `wait_any`), `Monitor`, aktualizacja skilla i opisu; testy scenariuszy łańcuchowych |
 | PowerShell na hoście Linux | `PowerShell` na hoście Linux wymaga `pwsh`; klient desktop jest Windows (winx64) | brak środowiska wykonania | rozstrzygnąć decyzję o miejscu wykonania PowerShell; alternatywa: `VmWindowsExec` |
 | Dane wychodzące SearchWeb | `SearchWeb` wysyła zapytania poza infrastrukturę Danaco | wyciek danych, koszty | polityka danych, filtr zapytań, maskowanie poświadczeń, dziennik audytu |
 | Brak serwerów języków dla Lsp | `Lsp` wymaga serwerów języków (instalacja i aktualizacje na danaco-nexus) | niepełne pokrycie języków | wykaz obsługiwanych języków w manifeście; degradacja do `SearchContent` |
@@ -624,11 +624,11 @@ Wariant jednego narzędzia pozostaje rozwiązaniem awaryjnym, jeśli łączny bu
 
 ### E.4 Zalecana kolejność wdrożenia
 
-1. **F0 — przygotowanie.** Wydzielenie `core/` bez zmiany zachowania; manifesty programów; `services/server/src/check_tool_names.py`; rejestr zmiennych z trzema formami.
-2. **F1 — agregacja bez nowych funkcji.** Serwer `Danaco` z 84 narzędziami pod nowymi nazwami; migracja hooków, reguł i uprawnień; wyłączenie dziesięciu dawnych rejestracji.
-3. **F2 — Shell.** Reguła 3 s w `Bash`, `Jobs`, `Monitor`; powiązanie procesów z zadaniami (`taskId`).
-4. **F3 — nadzór.** Kontrakt zdarzeń podglądu (sekcja „Kryterium nadzoru w oknie klienta i oznaczenia podglądu”), zdarzenia `change` z diffem z `Write`/`Edit`/`NotebookEdit`, zdarzenia `search` z `SearchContent`/`SearchFile`; `GitStatus`, `GitDiff`, `GitLog`, `GitShow`.
-5. **F4 — nowe narzędzia.** `SearchWeb`, `Lsp`, `SearchCode`, `CronCreate`/`CronList`/`CronDelete`, `PowerShell`.
+1. **Przygotowanie.** Wydzielenie `core/` bez zmiany zachowania; manifesty programów; `services/server/src/check_tool_names.py`; rejestr zmiennych z trzema formami.
+2. **Agregacja bez nowych funkcji.** Serwer `Danaco` z 84 narzędziami pod nowymi nazwami; migracja hooków, reguł i uprawnień; wyłączenie dziesięciu dawnych rejestracji.
+3. **Shell.** Reguła trzech sekund w `Bash`, `Jobs`, `Monitor`; powiązanie procesów z zadaniami (`taskId`).
+4. **Nadzór.** Kontrakt zdarzeń podglądu (sekcja „Kryterium nadzoru w oknie klienta i oznaczenia podglądu”), zdarzenia `change` z diffem z `Write`/`Edit`/`NotebookEdit`, zdarzenia `search` z `SearchContent`/`SearchFile`; `GitStatus`, `GitDiff`, `GitLog`, `GitShow`.
+5. **Nowe narzędzia.** `SearchWeb`, `Lsp`, `SearchCode`, `CronCreate`/`CronList`/`CronDelete`, `PowerShell`.
 6. **F5 — faza 2.** `GitCommit`, `GitBranch`; rozstrzygnięcia z sekcji „Prymitywy silnika — do rozstrzygnięcia / droga przez silnik”.
 
 ### E.5 Kryteria odbioru dokumentu po zatwierdzeniu

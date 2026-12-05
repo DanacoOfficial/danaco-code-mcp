@@ -51,7 +51,7 @@ ACTIONS = ("status", "output", "stop", "list", "rerun", "purge", "wait_any", "sh
 UNTIL = ("exit", "output", "any")
 RESULT_LIMIT = core.RESULT_LIMIT
 UNLIMITED_CHARS = 1 << 30
-#: Reguła 3 sekund (taksonomia nazw, sekcja „Program Danaco Shell”): stały czas pierwszego planu Bash i PowerShell; dłuższe polecenie przechodzi w tło bez przerywania.
+#: Reguła trzech sekund (taksonomia nazw, sekcja „Program Danaco Shell”): stały czas pierwszego planu Bash i PowerShell; dłuższe polecenie przechodzi w tło bez przerywania.
 FOREGROUND_S = 3
 #: Najdłuższe czekanie jednego wywołania Jobs i Monitor (`wait_s`), zgodne z regułą 3 sekund.
 WAIT_MAX_S = 3

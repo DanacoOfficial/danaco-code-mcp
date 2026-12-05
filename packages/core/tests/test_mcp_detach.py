@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           packages/core/tests/test_mcp_detach.py
-# Responsibility:   Reguła 3 s w rdzeniu.
+# Responsibility:   Reguła trzech sekund w rdzeniu.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Reguła 3 s w rdzeniu: wywołanie, które nie odpowiada w DANACO_CODE_MCP_CORE_DETACH_AFTER_S, przechodzi w tło (mcp_detach)."""
+"""Reguła trzech sekund w rdzeniu: wywołanie, które nie odpowiada w DANACO_CODE_MCP_CORE_DETACH_AFTER_S, przechodzi w tło (mcp_detach)."""
 import os
 import threading
 import time

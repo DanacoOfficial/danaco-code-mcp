@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/programs/src/danaco_programs/legacy_names.py
-# Responsibility:   Literały interfejsu zgodne z hookami /danaco-nexus/danaco-config i klientami MCP; zmiana nazw w etapie zmiennych.
+# Responsibility:   Literały interfejsu zgodne z hookami repozytorium konfiguracji Danaco i klientami MCP.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0

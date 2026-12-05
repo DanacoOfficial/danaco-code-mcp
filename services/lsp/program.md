@@ -21,7 +21,7 @@ Klucz: `lsp` · pakiet: `danaco_lsp` · tytuł: Danaco Lsp · obszar ustawień: 
 
 Operacje `implementations` z taksonomii nazw (sekcja „Programy nowe: Cron, Lsp”) nie są częścią tego wydania — zakres według zlecenia etapu budowy programów nowych.
 
-## Serwery języków (R12)
+## Serwery języków
 
 | Język | Rozszerzenia | Serwer (kolejność preferencji) |
 |---|---|---|
