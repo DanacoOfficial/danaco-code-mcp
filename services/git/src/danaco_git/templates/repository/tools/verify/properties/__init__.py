@@ -9,3 +9,7 @@
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Pakiet kontroli właściwości funkcji czystych i parserów na danych losowych."""
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

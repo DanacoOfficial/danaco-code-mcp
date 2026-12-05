@@ -102,11 +102,7 @@ def propose(dictionary: Dictionary, name: str) -> str:
             return token
         return target.capitalize() if token[:1].isupper() else target
 
-<<<<<<< HEAD
-    result = re.sub(r"[A-ZĄĆĘŁŃÓŚŹŻ]?[a-ząćęłńóśźż0-9]+|[A-ZĄĆĘŁŃÓŚŹŻ0-9]+", swap, name)
-=======
     result = re.sub(r"[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ0-9]+", lambda run: "".join(swap(piece) for piece in CAMEL.split(run.group(0))), name)
->>>>>>> fix(verify): register stage 3 files in the manifest and correct findings from the first test run
     return result if complete and result != name else ""
 
 

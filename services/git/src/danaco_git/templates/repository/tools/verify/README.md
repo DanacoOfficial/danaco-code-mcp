@@ -117,3 +117,7 @@ Każdy obszar leży w pakiecie `tools/verify/<obszar>/` i ma technikę o tej sam
 | konfigurowalność (`configurability.py`) | dodane `domain` i `size-literal` | brak | — |
 
 Migracje wykonują się na tymczasowym PostgreSQL (initdb, pg_ctl na 127.0.0.1 i wolnym porcie, katalog usuwany po przebiegu). Programy zewnętrzne wywołuje jedna funkcja `migrations/programs.py:run_program`, punkt podmiany na dostawcę programów. Brak słownika nazw, biblioteki yaml albo pytest z Hypothesis daje ustalenie `environment.*` (niesprawdzone), nigdy zaliczenie. Cykle importów między modułami wykrywa grupa reguł `graph` (`import-cycle`). Testy właściwości dla TypeScript (fast-check), Rust (proptest) i Go (natywny fuzzing) zgłaszają `environment.properties-<ekosystem>`: harnessu jeszcze nie ma.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

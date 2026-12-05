@@ -218,3 +218,7 @@ def analyze(root: str, names: list[str], config: dict, workdir: str) -> list[Fin
         if (name.endswith(SOURCES + (".json", ".yaml", ".yml", ".toml")) or name == "VERSION") and "node_modules/" not in name and os.path.isfile(os.path.join(root, name)) and os.path.getsize(os.path.join(root, name)) <= settings.max_file_bytes(config):
             files[name] = read_text(os.path.join(root, name))
     return analyze_files(files, config)
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

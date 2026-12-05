@@ -27,3 +27,7 @@ def max_file_bytes(config: dict) -> int:
     """Funkcja zwraca największy rozmiar pliku czytanego przez kontrolę."""
     raw = os.environ.get(PREFIX + "MAX_FILE_BYTES")
     return int(raw) if raw else int(config.get("max_file_bytes", DEFAULT_MAX_FILE_BYTES))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

@@ -180,3 +180,7 @@ def analyze(root: str, names: list[str], config: dict, workdir: str) -> list[Fin
         if any(name.endswith(suffixes) for name in names):
             found.append(Finding(f"environment.properties-{ecosystem}", ".", 1, 1, f"testy właściwości dla ekosystemu {ecosystem} ({tool}) nie mają jeszcze harnessu w pakiecie; kontrola jest niesprawdzona."))
     return found
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
