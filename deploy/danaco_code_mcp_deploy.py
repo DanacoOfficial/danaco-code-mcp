@@ -52,7 +52,7 @@ TOOLS_FILES_ROOTS = (CONFIG_ROOT / "danaco-users-config", CONFIG_ROOT / "danaco-
 HOOK_ROOTS = (CONFIG_ROOT / "danaco-server-config", CONFIG_ROOT / "danaco-code-cli-config")
 #: Ścieżki repozytorium kopiowane do wydania (układ wydania jest układem repozytorium; usługa zdalna `services/remote` nie jest instalowana).
 INSTALLED_PARTS = ("packages/core", "services/shell", "services/files", "services/web", "services/tasks", "services/session",
-                   "services/programs", "services/vm", "services/cron", "services/lsp", "services/git", "services/agents", "services/server")
+                   "services/programs", "services/vm", "services/cron", "services/lsp", "services/git", "services/agents", "services/server", "services/verify")
 #: Plik uruchamiający serwer, względem korzenia wydania i repozytorium.
 ENTRYPOINT = "services/server/src/mcp_server.py"
 PREVIOUS_LINK_FILE = "install-link.txt"  # w kopii wdrożenia: cel dowiązania instalacji sprzed --apply (wycofanie przywraca dowiązanie)
@@ -486,6 +486,7 @@ def install() -> Path:
     subprocess.run([SERVER_PYTHON, "-m", "compileall", "-q", "-j", "0", "-s", str(staging), "-p", str(release), str(staging)],
                    capture_output=True, check=False)
     seal_release(staging)
+    check_server_starts(staging)
     staging.rename(release)
     if INSTALL_DIRECTORY.is_dir() and not INSTALL_DIRECTORY.is_symlink():
         INSTALL_DIRECTORY.rename(RELEASES_DIRECTORY / (release_name() + "-legacy"))  # dawna instalacja bez wersji
@@ -504,6 +505,17 @@ def install() -> Path:
             continue
         shutil.rmtree(old, ignore_errors=True)
     return release
+
+
+def check_server_starts(staging: Path) -> None:
+    """Uruchamia punkt wejścia serwera z kopii wydania przed podmianą dowiązania: brak modułu albo błąd importu przerywa wdrożenie
+    i usuwa kopię, więc nowe sesje i agenci nigdy nie dostają serwera, który nie startuje. Wejście standardowe jest zamknięte,
+    więc poprawny serwer kończy pracę zaraz po starcie bez śladu błędu."""
+    result = subprocess.run([SERVER_PYTHON, "-B", str(staging / ENTRYPOINT)], stdin=subprocess.DEVNULL, capture_output=True,
+                            timeout=60, cwd="/", check=False)
+    if b"Traceback" in result.stderr or b"Error" in result.stderr:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise SystemExit("Serwer z kopii wydania nie startuje, wdrożenie przerwane:\n" + result.stderr.decode("utf-8", "replace")[-1500:])
 
 
 def seal_release(release: Path) -> None:
