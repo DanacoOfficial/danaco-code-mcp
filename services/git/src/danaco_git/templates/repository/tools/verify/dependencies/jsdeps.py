@@ -89,15 +89,20 @@ def analyze(files: dict[str, str], skip: set[str]) -> list[Finding]:
         root = owner(path, roots)
         if root == "\0":
             continue
-        declared = set()
-        for section in SECTIONS:
-            declared |= set(manifest[os.path.join(root, "package.json")].get(section, {}))
+        declared: set[str] = set()
+        folder = root
+        while True:
+            for section in SECTIONS:
+                declared |= set(manifest.get(os.path.join(folder, "package.json"), {}).get(section, {}))
+            if not folder:
+                break
+            folder = os.path.dirname(folder)
         for number, line in enumerate(files[path].splitlines(), 1):
             if line.lstrip().startswith(("//", "*", "/*")):
                 continue
             for match in IMPORT.finditer(line):
                 spec = match.group(1)
-                if spec.startswith((".", "/", "node:", "#", "~", "@/", "data:", "http", "virtual:")) or any(alias and spec.startswith(alias) for alias in aliases):
+                if spec.startswith((".", "/", "node:", "#", "~", "@/", "data:", "http", "virtual:")) or any(char in spec for char in "${}() ") or ":" in spec or any(alias and spec.startswith(alias) for alias in aliases):
                     continue
                 name = package_name(spec)
                 used[root].add(name)

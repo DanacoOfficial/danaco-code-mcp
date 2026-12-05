@@ -98,7 +98,7 @@ def implementation_routes(files: dict[str, str]) -> list[tuple[str, str, str, in
                         found.append(((match.group(1) or "ANY").upper(), normalize(match.group(2)), path, number))
                     else:
                         found.append((match.group(1).upper(), normalize(match.group(2)), path, number))
-    return list(dict.fromkeys(found))
+    return [item for item in dict.fromkeys(found) if item[1].startswith("/")]
 
 
 def project_version(files: dict[str, str]) -> str:
