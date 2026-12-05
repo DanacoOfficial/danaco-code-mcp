@@ -246,7 +246,7 @@ def add_category_descriptions(categories: dict[str, dict]) -> None:
 
 
 def load_aliases(full_entries: dict[str, dict]) -> dict[str, str]:
-    """Nazwa wrappera -> pozycja główna: z pól `aliases` wpisów i z aliases.json (ma pierwszeństwo)."""
+    """Nazwa wrappera na pozycja główna: z pól `aliases` wpisów i z aliases.json (ma pierwszeństwo)."""
     aliases = {alias: name for name, e in full_entries.items() for alias in (e.get("aliases") or [])}
     try:
         data = json.loads(catalog_path(ALIASES_FILE).read_text())
@@ -259,7 +259,7 @@ def load_aliases(full_entries: dict[str, dict]) -> dict[str, str]:
 
 
 def load_skills() -> dict[str, dict]:
-    """Skille katalogu: nazwa -> {name, description, file}."""
+    """Skille katalogu: nazwa na {name, description, file}."""
     skills: dict[str, dict] = {}
     skills_dir = catalog_path(SKILLS_DIR)
     if not skills_dir.is_dir():
@@ -276,7 +276,7 @@ class Index:
     def __init__(self):
         self.stamp = 0.0
         self.full_entries: dict[str, dict] = {}  # cały katalog; `entries` to część objęta przydziałem
-        self.aliases: dict[str, str] = {}  # nazwa wrappera -> pozycja główna katalogu
+        self.aliases: dict[str, str] = {}  # nazwa wrappera na pozycja główna katalogu
         self.entries: dict[str, dict] = {}
         self.skills: dict[str, dict] = {}
         self.categories: dict[str, dict] = {}
@@ -829,7 +829,7 @@ SUBCATEGORIES_FILE = pathlib.Path(__file__).resolve().with_name("subcategories.j
 
 
 def load_subcategories() -> dict[str, list[dict]]:
-    """Podkategorie katalogu: klucz kategorii -> lista {key, tool, description, programs}; brak pliku = kategorie bez podziału."""
+    """Podkategorie katalogu: klucz kategorii na lista {key, tool, description, programs}; brak pliku = kategorie bez podziału."""
     path = config.raw("DANACO_CODE_MCP_PROGRAMS_SUBCATEGORIES_FILE") or str(SUBCATEGORIES_FILE)  # inny plik: testy
     try:
         data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
@@ -923,7 +923,7 @@ def tool_catalog(arg: dict) -> str:
 
 
 def category_aliases() -> dict[str, str]:
-    """Tabela członów nazw kategorii (taksonomia nazw, sekcja „Kategorie programów”): klucz kategorii -> człon po „Programs”; brak pliku daje pustą tabelę."""
+    """Tabela członów nazw kategorii (taksonomia nazw, sekcja „Kategorie programów”): klucz kategorii na człon po „Programs”; brak pliku daje pustą tabelę."""
     try:
         data = json.loads(CATEGORY_NAMES_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -1035,7 +1035,7 @@ RUN_OUTPUT_SCHEMA = {
 
 
 def tool_definitions() -> dict:
-    """Narzędzia programu: nazwa -> (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None).
+    """Narzędzia programu: nazwa na (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None).
 
     Cztery narzędzia wspólne (TOOL_NAMES) i po jednym narzędziu „otwórz kategorię” na każdą kategorię z INDEX.categories.
     """

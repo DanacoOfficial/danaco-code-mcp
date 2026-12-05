@@ -201,7 +201,7 @@ def _clean_ref(value: Any, key: str) -> str:
     return text
 
 
-#: Walidatory pól niezależne od trybu (tworzenie albo zmiana): klucz -> funkcja (wartość, nazwa pola).
+#: Walidatory pól niezależne od trybu (tworzenie albo zmiana): klucz na funkcja (wartość, nazwa pola).
 FIELD_CLEANERS: dict[str, Callable[[Any, str], Any]] = {
     "subject": lambda value, key: clean_text(value, key, SUBJECT_MAX, required=True),
     "description": lambda value, key: clean_text(value, key, DESCRIPTION_MAX),
@@ -501,7 +501,7 @@ class TaskStore:
             os.close(fd)
 
     def _mutate(self, fn: Callable[[dict, float], Any]) -> tuple[Any, dict]:
-        """Sekcja krytyczna: świeży stan → `fn(data, now)` → zapis, gdy `fn` ustawiło `data['_changed']`. Zwraca (wynik, meta)."""
+        """Sekcja krytyczna: świeży stan na `fn(data, now)` na zapis, gdy `fn` ustawiło `data['_changed']`. Zwraca (wynik, meta)."""
         with self._locked():
             data = self._load(repair=True)
             if self.mirror:

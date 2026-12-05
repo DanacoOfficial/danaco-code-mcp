@@ -63,7 +63,7 @@ class Assignment:
         return self.all or name in self.programs or category_key(category) in self.categories
 
     def outside_assignment(self, command: str, catalog: dict[str, str], aliases: dict[str, str] | None = None) -> list[str]:
-        """Programy katalogu (nazwa -> kategoria) użyte w poleceniu powłoki, których przydział nie obejmuje.
+        """Programy katalogu (nazwa na kategoria) użyte w poleceniu powłoki, których przydział nie obejmuje.
 
         Słowo polecenia liczy się jako program po odcięciu ścieżki (`/…/bin/ffmpeg9` to `ffmpeg9`). Wrapper z `aliases`
         (nazwa wrappera -> pozycja główna) podlega przydziałowi swojej pozycji głównej. To dodatkowa kontrola komunikatu,

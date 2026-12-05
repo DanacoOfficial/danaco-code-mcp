@@ -54,7 +54,7 @@ VERSION = "1.1.0"
 
 
 def tool_name(pool: str, operation: str) -> str:
-    """Nazwa narzędzia po zbudowaniu: `Vm` + pula + operacja (np. `VmDesignStudioStart`)."""
+    """Nazwa narzędzia po zbudowaniu: `Vm` + pula + operacja (na przykład `VmDesignStudioStart`)."""
     return naming.build_name(f"Vm {pool} {operation}")
 
 
@@ -517,7 +517,7 @@ def with_job(props: dict) -> dict:
 
 
 def base_definitions(pool: str) -> dict:
-    """Operacja -> (tytuł, opis podstawowy, schemat wejścia, adnotacje) dla jednej puli."""
+    """Operacja na (tytuł, opis podstawowy, schemat wejścia, adnotacje) dla jednej puli."""
     studio = pool == "design-studio"
     n = {operation: tool_name(pool, operation) for operation in OPERATIONS[pool]}
     profile = {"profile": PROFILE_STUDIO} if studio else {}
@@ -625,7 +625,7 @@ def base_definitions(pool: str) -> dict:
     return {operation: tools[operation] for operation in order if operation in tools}
 
 
-# Wskazówki do opisów: operacja -> (pierwszy wiersz opisu, zdanie „NIE …” z nazwami narzędzi puli w nawiasach klamrowych).
+# Wskazówki do opisów: operacja na (pierwszy wiersz opisu, zdanie „NIE …” z nazwami narzędzi puli w nawiasach klamrowych).
 GUIDES = {
     "info": ("Zwraca opis maszyny wirtualnej tej puli i jej skill; odczyt skilla jest obowiązkowy przed {start} i {exec}.",
              "NIE należy używać do operacji na maszynie; służą do tego pozostałe narzędzia tej puli."),
@@ -679,7 +679,7 @@ def describe_tool(pool: str, operation: str, base: str) -> str:
 
 
 def pool_definitions(pool: str) -> dict:
-    """Narzędzia jednej puli: nazwa po zbudowaniu -> (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None)."""
+    """Narzędzia jednej puli: nazwa po zbudowaniu na (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None)."""
     result = {}
     for operation, (title, base, input_schema, annotations) in base_definitions(pool).items():
         for field, definition in input_schema["properties"].items():

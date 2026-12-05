@@ -60,7 +60,7 @@ FLAG_CRF = "--crf"
 FLAG_STATE = "--stan"
 FLAG_FILE = "--plik"
 
-# Nazwy publiczne (angielskie) -> wartości `--profil` klienta danaco-vm.
+# Nazwy publiczne (angielskie) na wartości `--profil` klienta danaco-vm.
 STUDIO_PROFILES = {"graphics": "grafika", "web": "strony", "3d": "3d", "animation": "animacja", "video": "wideo"}
 ANDROID_PROFILES = {"phone": "telefon", "tablet": "tablet"}
 

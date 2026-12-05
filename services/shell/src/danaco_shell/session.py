@@ -240,7 +240,7 @@ class ShellSession:
 
 
 class SessionPool:
-    """Powłoki jednej sesji Code CLI: nazwa -> `ShellSession`; powłoka odłączona albo martwa jest zastępowana nową z migawki."""
+    """Powłoki jednej sesji Code CLI: nazwa na `ShellSession`; powłoka odłączona albo martwa jest zastępowana nową z migawki."""
 
     def __init__(self, root: str) -> None:
         self.root = root

@@ -420,7 +420,7 @@ def parse_shell_request(arg: dict, ctx: core.Context, mgr: shell_jobs.JobManager
 
 
 def remember_end_cwd(mgr: shell_jobs.JobManager, job: shell_jobs.Job, start_cwd: str) -> str:
-    """Zapamiętuje katalog, w którym polecenie zakończyło pracę (np. po `cd`), o ile nie jest chroniony; zwraca katalog do raportu."""
+    """Zapamiętuje katalog, w którym polecenie zakończyło pracę (na przykład po `cd`), o ile nie jest chroniony; zwraca katalog do raportu."""
     end_cwd = mgr.consume_cwd(job)
     if not end_cwd or end_cwd == start_cwd:
         return start_cwd
@@ -712,7 +712,7 @@ def session_failure(code: int, job: shell_jobs.Job) -> dict:
 
 
 def missing_result(code: int, job: shell_jobs.Job) -> dict:
-    """Rezerwowy `result.json`, gdy powłoka zgłosiła koniec polecenia, ale nie zapisała wyniku (np. przesłonięta funkcja pomocnicza)."""
+    """Rezerwowy `result.json`, gdy powłoka zgłosiła koniec polecenia, ale nie zapisała wyniku (na przykład przesłonięta funkcja pomocnicza)."""
     ended = time.time()
     return {"exitCode": code, "signal": "", "timedOut": False, "stopped": False, "usage": {}, "ended": ended,
             "durationMs": int((ended - job.started) * 1000), "runnerError": "brak result.json zapisanego przez powłokę sesji"}

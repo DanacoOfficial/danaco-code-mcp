@@ -116,7 +116,7 @@ def size_text(size: int) -> str:
 
 
 def _note_saved_link(core: Any, save_to: str, session: str, written: str, size: int) -> None:
-    """Odnośnik rdzenia do zapisanego pliku (`zapis save_to (<rozmiar>)`): ścieżka względna → zasób sesji `files/`, bezwzględna → plik."""
+    """Odnośnik rdzenia do zapisanego pliku (`zapis save_to (<rozmiar>)`): ścieżka względna na zasób sesji `files/`, bezwzględna na plik."""
     description = f"zapis save_to ({size_text(size)})"
     base = os.path.realpath(os.path.join(session_dir(session), "files"))
     target = os.path.realpath(written)

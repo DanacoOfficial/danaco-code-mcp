@@ -76,7 +76,7 @@ Narzędzie zasilające panel z taksonomii nazw (sekcja „Kryterium nadzoru w ok
 | `search` | po każdym wyszukiwaniu | `hits` (`{"count": n, "first": ["plik:wiersz", …]}`), `pattern`, `path` |
 | `change` | po każdej zmianie pliku | `diff_ref` (ścieżka z `preview.store_diff(cel, diff)`), `added`, `removed` |
 | `web` | po pobraniu adresu | `status`, `bytes` |
-| `task`, `agent`, `vm`, `report`, `git` | zmiana stanu | wg potrzeby |
+| `task`, `agent`, `vm`, `report`, `git` | zmiana stanu | według potrzeby |
 
 Podgląd nie zmienia wyniku modelu; błąd zapisu podglądu nie przerywa narzędzia.
 

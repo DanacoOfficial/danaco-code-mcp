@@ -152,7 +152,7 @@ class _Progress:
 
 
 def _progress_hooks(url: str) -> dict:
-    """Haki postępu dla `web_http.fetch`; puste poza wywołaniem z tokenem postępu (np. w wątkach pobierania wsadowego)."""
+    """Haki postępu dla `web_http.fetch`; puste poza wywołaniem z tokenem postępu (na przykład w wątkach pobierania wsadowego)."""
     ctx = mcp_notify.current()
     if ctx is None or ctx.token is None:
         return {}

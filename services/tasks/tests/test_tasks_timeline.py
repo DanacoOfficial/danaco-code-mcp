@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Widok `view=timeline` narzędzia TaskList: grupy wg terminu due (funkcje widoku ze stałym czasem i serwer po stdio), stronicowanie,
+"""Widok `view=timeline` narzędzia TaskList: grupy według terminu due (funkcje widoku ze stałym czasem i serwer po stdio), stronicowanie,
 konflikt z group_by, format json, brak zmian widoków list/summary/board/tree oraz odnośniki `resource_link` wyniku listy."""
 from __future__ import annotations
 
@@ -126,7 +126,7 @@ class TimelineToolTests(TimelineServerCase):
         self.assertLess(text.index("później"), text.index("bez terminu"))
 
     def test_limit_counts_task_rows_and_cursor_returns_the_rest(self):
-        """Test 2: limit 2 → dwa wiersze zadań i nagłówki niepustych grup strony; cursor zwraca resztę."""
+        """Test 2: limit 2 na dwa wiersze zadań i nagłówki niepustych grup strony; cursor zwraca resztę."""
         server = self.start()
         self.make_tasks(server)
         first = self.text(server.call("TaskList", {"view": "timeline", "limit": 2}))
@@ -177,7 +177,7 @@ class TimelineLinksTests(TimelineServerCase):
         return [block["uri"] for block in result["content"] if block["type"] == "resource_link"]
 
     def test_links_of_list_result(self):
-        """Test 6: `danaco://tasks`, `danaco://session/tasks.md` i `danaco://task/<id>` strony; `= <etag>` i RESULT_LINKS=0 → brak odnośników."""
+        """Test 6: `danaco://tasks`, `danaco://session/tasks.md` i `danaco://task/<id>` strony; `= <etag>` i RESULT_LINKS=0 daje brak odnośników."""
         server = self.start()
         self.make_tasks(server)
         result = server.call("TaskList", {"view": "timeline", "limit": 2})

@@ -68,7 +68,7 @@ class CardTests(ProgressCase):
         self.assertNotIn("postęp", text)
 
     def test_card_with_progress_has_bar_row_and_json_field(self):
-        """Test 2: `progress: 40` → wiersz `postęp: 40 % [████░░░░░░]` po wierszach pól, przed opisem; `fields` i json niosą `progress`."""
+        """Test 2: `progress: 40` na wiersz `postęp: 40 % [████░░░░░░]` po wierszach pól, przed opisem; `fields` i json niosą `progress`."""
         server = self.seeded()
         self.set_progress({"1": 40})
         text = self.first_text(server.call("TaskGet", {"taskId": "1"}))

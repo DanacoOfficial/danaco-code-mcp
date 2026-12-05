@@ -36,7 +36,7 @@ ITEMS_PER_CALL = 50
 DEFAULT_MAX_LINES = 40
 TARGETS_SHOWN = 3
 PROBLEM_STATUSES = ("error", "denied", "limit", "exited")
-#: Liczniki `stats`: pole wyniku → statusy zdarzeń, które zlicza (zatrzymanie na żądanie nie jest problemem raportu).
+#: Liczniki `stats`: pole wyniku na statusy zdarzeń, które zlicza (zatrzymanie na żądanie nie jest problemem raportu).
 STATS_GROUPS = {"errors": ("error", "limit"), "denied": ("denied",), "exited": ("exited",), "stopped": ("stopped",)}
 WORK_KINDS = ("write", "exec", "net")
 CONFIG_PREFIXES = ("DANACO_CODE_MCP_", "DANACO_CODE_MCP_")
@@ -296,7 +296,7 @@ def render_report_markdown(report: dict, generated: str) -> str:
 
 
 def render_items_text(items: list[dict], meta: dict) -> str:
-    """Widok akcji show: tytuł, streszczenie i wpisy ręczne wg rodzaju."""
+    """Widok akcji show: tytuł, streszczenie i wpisy ręczne według rodzaju."""
     report = {"sections": {k: v for k, v in ((kind, _item_lines(items, kind)) for kind in KINDS) if v}, **meta}
     return render_report_text(report)
 
@@ -444,7 +444,7 @@ def report_activity_text(shown: list[dict], total: int) -> str:
 
 
 def report_task_rows(tasks: list[dict]) -> list[list[str]]:
-    """Wiersze tabeli zadań [numer, status, temat, postęp, termin] wg numeru zadania."""
+    """Wiersze tabeli zadań [numer, status, temat, postęp, termin] według numeru zadania."""
     ordered = sorted(tasks, key=lambda t: (len(str(t.get("id", ""))), str(t.get("id", ""))))
     return [[str(t.get("id", "")), str(t.get("status", "")), str(t.get("subject", "")),
              TASK_PROGRESS.get(t.get("status", ""), "0%"), str(t.get("due", "") or "—")] for t in ordered]

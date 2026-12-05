@@ -18,7 +18,7 @@ from danaco_core import mcp_environment
 
 SERVERS_VARIABLE = "DANACO_CODE_MCP_LSP_SERVERS"
 
-#: język -> (rozszerzenia, kandydaci poleceń serwera w kolejności preferencji)
+#: język na (rozszerzenia, kandydaci poleceń serwera w kolejności preferencji)
 LANGUAGES: dict[str, tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]] = {
     "python": ((".py", ".pyi"), (("pyright-langserver", "--stdio"), ("pylsp",), ("jedi-language-server",))),
     "typescript": ((".ts", ".tsx", ".mts", ".cts"), (("typescript-language-server", "--stdio"),)),
@@ -58,7 +58,7 @@ def find_server(language: str) -> tuple[str, ...] | None:
 
 
 def availability() -> dict[str, str]:
-    """Język -> nazwa dostępnego serwera (pusty napis, gdy brak)."""
+    """Język na nazwa dostępnego serwera (pusty napis, gdy brak)."""
     return {name: (os.path.basename(command[0]) if (command := find_server(name)) else "") for name in LANGUAGES}
 
 

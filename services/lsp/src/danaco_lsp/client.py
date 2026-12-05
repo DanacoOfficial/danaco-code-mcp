@@ -29,7 +29,7 @@ INITIALIZE_TIMEOUT_S = 40.0
 REQUEST_TIMEOUT_S = 20.0
 CLOSE_GRACE_S = 2.0
 WRITE_QUEUE_LIMIT = 512
-#: Ustawienia bez wykonywania kodu projektu (skrypty budowania i makra proceduralne) wg nazwy serwera.
+#: Ustawienia bez wykonywania kodu projektu (skrypty budowania i makra proceduralne) według nazwy serwera.
 SAFE_SETTINGS: dict[str, dict[str, Any]] = {
     "rust-analyzer": {"cargo": {"buildScripts": {"enable": False}}, "procMacro": {"enable": False}, "checkOnSave": False}}
 CAPABILITIES: dict[str, Any] = {

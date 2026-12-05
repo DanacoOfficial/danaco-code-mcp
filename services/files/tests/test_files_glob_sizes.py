@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy `SearchFile` (PW-31): widok `view=sizes` (agregacja rozmiarów wg katalogów, `razem`, `count_only`, `type=d`, stronicowanie
+"""Testy `SearchFile` (PW-31): widok `view=sizes` (agregacja rozmiarów według katalogów, `razem`, `count_only`, `type=d`, stronicowanie
 kursorem) oraz powiadomienia postępu przeszukiwania (`przeszukuję · … wpisów · … trafień · hh:mm:ss`)."""
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ class SizesViewTests(SizesCase):
     def test_type_directory_is_an_argument_error(self):
         result = self.result("SearchFile", {"pattern": "**/*", "path": self.make_tree(), "view": "sizes", "type": "d"})
         self.assertTrue(result["isError"])
-        self.assertEqual(result["structuredContent"]["error"]["code"], "invalid_argument")  # narzędzia nowego typu: ArgumentError → invalid_argument
+        self.assertEqual(result["structuredContent"]["error"]["code"], "invalid_argument")  # narzędzia nowego typu: ArgumentError na invalid_argument
         self.assertIn("type=d", core.strip_mark(result["content"][0]["text"]))
 
     def test_list_and_tree_views_are_unchanged(self):

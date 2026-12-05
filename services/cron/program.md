@@ -28,7 +28,7 @@ Uruchomienia zadań zgłasza wykonawca harmonogramu jako zdarzenia `process` pod
 - Limit czasu uruchomienia (`timeout_s`): po przekroczeniu grupa procesów dostaje SIGTERM, po 3 s SIGKILL.
 - Blokada nakładania: `flock` na pliku `cron/<id>.run.lock` trzymany do końca polecenia; termin, którego poprzednie uruchomienie trwa (także w innym procesie tej samej sesji), jest pomijany bez zużycia `max_runs`.
 - CronDelete i koniec procesu serwera (`atexit`) kończą grupy procesów poleceń. Po zabiciu serwera sygnałem SIGKILL procesy nie są kończone.
-- Terminy spóźnione o ponad 120 s (np. po przerwie serwera) są pomijane, nie nadrabiane. Uszkodzony `jobs.json` jest odkładany jako `jobs.json.corrupt-<czas>`, a wywołanie kończy się błędem. Pliki logów i magazynu mają prawa 0600.
+- Terminy spóźnione o ponad 120 s (na przykład po przerwie serwera) są pomijane, nie nadrabiane. Uszkodzony `jobs.json` jest odkładany jako `jobs.json.corrupt-<czas>`, a wywołanie kończy się błędem. Pliki logów i magazynu mają prawa 0600.
 
 ## Zdarzenia podglądu
 

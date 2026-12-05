@@ -141,7 +141,7 @@ def _old_done(task: dict, now: float, done_days: int) -> bool:
 
 
 def sort_tasks(items: list[dict], sort: str = "id", order: str = "asc") -> list[dict]:
-    """Sortowanie wg `priority` (pilne najpierw), `updated`, `created` albo `id`; remis rozstrzyga numer zadania."""
+    """Sortowanie według `priority` (pilne najpierw), `updated`, `created` albo `id`; remis rozstrzyga numer zadania."""
     keys: dict[str, Callable[[dict], Any]] = {
         "priority": lambda t: (ts.PRIORITY_RANK.get(t.get("priority", "normal"), 2), int(t["id"])),
         "updated": lambda t: (t.get("updated_at", ""), int(t["id"])),
@@ -337,7 +337,7 @@ TIMELINE_GROUPS = ("po terminie", "dziś", "ten tydzień", "później", "bez ter
 
 
 def timeline_group(task: dict, now: float) -> str:
-    """Grupa osi czasu wg daty `due` (UTC): po terminie, dziś, ten tydzień (do niedzieli włącznie), później albo bez terminu."""
+    """Grupa osi czasu według daty `due` (UTC): po terminie, dziś, ten tydzień (do niedzieli włącznie), później albo bez terminu."""
     due = parse_time(str(task.get("due", "")))
     if due is None:
         return TIMELINE_GROUPS[4]
@@ -360,7 +360,7 @@ def timeline_sorted(items: list[dict], now: float) -> list[dict]:
 
 
 def timeline_groups(items: list[dict], now: float) -> list[dict]:
-    """Niepuste grupy osi czasu: `{name, count, estimate_min, tasks}` w kolejności grup; zadania wg `timeline_sorted`."""
+    """Niepuste grupy osi czasu: `{name, count, estimate_min, tasks}` w kolejności grup; zadania według `timeline_sorted`."""
     members: dict[str, list[dict]] = {}
     for task in timeline_sorted(items, now):
         members.setdefault(timeline_group(task, now), []).append(task)
@@ -481,7 +481,7 @@ def board_counter(count: dict) -> str:
 
 
 def render_board_file(tasks: dict, session: str, rev: int, now: float, progress_bar: bool = False) -> str:
-    """Zawartość `tasks.md` w katalogu wyników sesji: licznik na górze i sekcje wg statusu (Markdown, po polsku).
+    """Zawartość `tasks.md` w katalogu wyników sesji: licznik na górze i sekcje według statusu (Markdown, po polsku).
 
     `progress_bar`: zadania z polem `progress` dostają wpis `Postęp [pasek] n %` (tablica bez żadnego postępu jest bez zmian).
     Temat zadania `completed` jest przekreślony (`~~temat~~`), co panel operatora odtwarza jako skreślony punkt."""

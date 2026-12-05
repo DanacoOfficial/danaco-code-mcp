@@ -37,12 +37,12 @@ class OperationError(Exception):
 
 
 def to_lsp_column(text: str, column: int) -> int:
-    """Kolumna numerowana od 1 (znaki) → przesunięcie LSP (jednostki UTF-16) od 0."""
+    """Kolumna numerowana od 1 (znaki) na przesunięcie LSP (jednostki UTF-16) od 0."""
     return len(text[:max(column - 1, 0)].encode("utf-16-le")) // 2
 
 
 def from_lsp_column(text: str, units: int) -> int:
-    """Przesunięcie LSP (UTF-16) od 0 → kolumna numerowana od 1 (znaki)."""
+    """Przesunięcie LSP (UTF-16) od 0 na kolumna numerowana od 1 (znaki)."""
     count = 0
     for index, char in enumerate(text):
         if count >= units:
@@ -67,7 +67,7 @@ def _position(range_: dict[str, Any], key: str, path: str) -> tuple[int, int]:
 
 
 def normalize_locations(result: Any) -> list[dict[str, Any]]:
-    """Location, Location[] i LocationLink[] → lista {path, line, column, end_line, end_column, text}."""
+    """Location, Location[] i LocationLink[] na lista {path, line, column, end_line, end_column, text}."""
     if not result:
         return []
     items = result if isinstance(result, list) else [result]
@@ -88,7 +88,7 @@ def normalize_locations(result: Any) -> list[dict[str, Any]]:
 
 
 def hover_text(result: Any) -> str:
-    """Hover (MarkupContent, MarkedString albo lista) → zwykły tekst."""
+    """Hover (MarkupContent, MarkedString albo lista) na zwykły tekst."""
     contents = result.get("contents") if isinstance(result, dict) else None
 
     def flatten(value: Any) -> list[str]:
@@ -104,7 +104,7 @@ def hover_text(result: Any) -> str:
 
 
 def normalize_symbols(result: Any, path: str) -> list[dict[str, Any]]:
-    """DocumentSymbol[] (hierarchia) albo SymbolInformation[]/WorkspaceSymbol[] → płaska lista symboli."""
+    """DocumentSymbol[] (hierarchia) albo SymbolInformation[]/WorkspaceSymbol[] na płaska lista symboli."""
     found: list[dict[str, Any]] = []
 
     def walk(items: list[Any], container: str) -> None:

@@ -25,7 +25,7 @@ maszyn (`preview.emit("vm", …)`); `—` brak zdarzenia.
 | 45 | Vm Catalog | `VmCatalog` | `danaco_vm_catalog` (serwer programów) | — | zbudowane — przeniesione z programu Programs |
 | 46 | Vm Windows Info | `VmWindowsInfo` | `info` | — | zbudowane |
 | 47 | Vm Windows Status | `VmWindowsStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
-| 48 | Vm Windows Start | `VmWindowsStart` | `start` | `vm`: `running` → `ok`/`error` | zbudowane — rozszerzone o podgląd |
+| 48 | Vm Windows Start | `VmWindowsStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |
 | 49 | Vm Windows Stop | `VmWindowsStop` | `stop` | `vm`: `stopped`/`error` | zbudowane — rozszerzone o podgląd |
 | 50 | Vm Windows Exec | `VmWindowsExec` | `exec` | — | zbudowane |
 | 51 | Vm Windows Upload | `VmWindowsUpload` | `upload` | — | zbudowane |
@@ -34,7 +34,7 @@ maszyn (`preview.emit("vm", …)`); `—` brak zdarzenia.
 | 54 | Vm Windows Input | `VmWindowsInput` | `input` | — | zbudowane |
 | 55 | Vm Android Info | `VmAndroidInfo` | `info` | — | zbudowane |
 | 56 | Vm Android Status | `VmAndroidStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
-| 57 | Vm Android Start | `VmAndroidStart` | `start` | `vm`: `running` → `ok`/`error` | zbudowane — rozszerzone o podgląd |
+| 57 | Vm Android Start | `VmAndroidStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |
 | 58 | Vm Android Stop | `VmAndroidStop` | `stop` | `vm`: `stopped`/`error` | zbudowane — rozszerzone o podgląd |
 | 59 | Vm Android Exec | `VmAndroidExec` | `exec` | — | zbudowane |
 | 60 | Vm Android Upload | `VmAndroidUpload` | `upload` | — | zbudowane |
@@ -47,14 +47,14 @@ maszyn (`preview.emit("vm", …)`); `—` brak zdarzenia.
 | 67 | Vm Android Logcat | `VmAndroidLogcat` | `logcat` | — | zbudowane |
 | 68 | Vm Linux Info | `VmLinuxInfo` | `info` | — | zbudowane |
 | 69 | Vm Linux Status | `VmLinuxStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
-| 70 | Vm Linux Start | `VmLinuxStart` | `start` | `vm`: `running` → `ok`/`error` | zbudowane — rozszerzone o podgląd |
+| 70 | Vm Linux Start | `VmLinuxStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |
 | 71 | Vm Linux Stop | `VmLinuxStop` | `stop` | `vm`: `stopped`/`error` | zbudowane — rozszerzone o podgląd |
 | 72 | Vm Linux Exec | `VmLinuxExec` | `exec` | — | zbudowane |
 | 73 | Vm Linux Upload | `VmLinuxUpload` | `upload` | — | zbudowane |
 | 74 | Vm Linux Get | `VmLinuxGet` | `get` | — | zbudowane |
 | 75 | Vm Design Studio Info | `VmDesignStudioInfo` | `info` | — | zbudowane |
 | 76 | Vm Design Studio Status | `VmDesignStudioStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
-| 77 | Vm Design Studio Start | `VmDesignStudioStart` | `start` | `vm`: `running` → `ok`/`error` | zbudowane — rozszerzone o podgląd |
+| 77 | Vm Design Studio Start | `VmDesignStudioStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |
 | 78 | Vm Design Studio Stop | `VmDesignStudioStop` | `stop` | `vm`: `stopped`/`error` | zbudowane — rozszerzone o podgląd |
 | 79 | Vm Design Studio Exec | `VmDesignStudioExec` | `exec` | — | zbudowane |
 | 80 | Vm Design Studio Upload | `VmDesignStudioUpload` | `upload` | — | zbudowane |

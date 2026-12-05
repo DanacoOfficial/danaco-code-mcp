@@ -79,7 +79,7 @@ def base_environment(root: Path, catalog: Path) -> dict[str, str]:
 
 
 class Client:
-    """Serwer w osobnym procesie: odpowiedzi wg `id`, powiadomienia (bez `id`) na liście `notes`."""
+    """Serwer w osobnym procesie: odpowiedzi według `id`, powiadomienia (bez `id`) na liście `notes`."""
 
     def __init__(self, env: dict[str, str], cwd: str | None = None) -> None:
         self.process = subprocess.Popen([sys.executable, str(ENTRY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,

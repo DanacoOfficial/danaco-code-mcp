@@ -43,7 +43,7 @@ class NamingError(ValueError):
 
 
 def build_name(words: str) -> str:
-    """`Agent Start` → `AgentStart`; fragment zaczynający się cyfrą zachowuje małe litery (`Programs 3d` → `Programs3d`)."""
+    """`Agent Start` na `AgentStart`; fragment zaczynający się cyfrą zachowuje małe litery (`Programs 3d` na `Programs3d`)."""
     parts = [part for part in re.split(r"[\s_\-]+", words.strip()) if part]
     return "".join(part if part[0].isdigit() else part[0].upper() + part[1:] for part in parts)
 

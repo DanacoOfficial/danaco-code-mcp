@@ -313,7 +313,7 @@ def _reject_binary(body: bytes) -> None:
 
 
 def decode_bytes(raw: bytes) -> tuple[str, str, bytes]:
-    """(tekst, kodowanie, BOM); plik binarny → ToolError(binary)."""
+    """(tekst, kodowanie, BOM); plik binarny na ToolError(binary)."""
     mark_bytes, encoding, body = _split_byte_order_mark(raw)
     if encoding == "utf-8":
         _reject_binary(body)
@@ -1961,7 +1961,7 @@ class NotebookFormat:
 
 
 def parse_notebook(raw: bytes) -> tuple[dict, NotebookFormat]:
-    """(notebook, styl zapisu); niepoprawna struktura → NotebookError."""
+    """(notebook, styl zapisu); niepoprawna struktura na NotebookError."""
     try:
         text = raw.decode("utf-8-sig")
         notebook = json.loads(text)
@@ -2187,7 +2187,7 @@ def _cell_outline(header: str, source: str, cell_outputs: list[dict]) -> str:
 
 
 def _cell_outputs_rows(cell_outputs: list[dict], outputs: str, verbatim: list[str]) -> list[str]:
-    """Wiersze wyjść komórki wg trybu `outputs` (summary, text, full); wyjścia tekstowe trafiają też do `verbatim`."""
+    """Wiersze wyjść komórki według trybu `outputs` (summary, text, full); wyjścia tekstowe trafiają też do `verbatim`."""
     if outputs == "summary":
         return [f"  out: {output_summary(o)}" for o in cell_outputs]
     if outputs == "text":

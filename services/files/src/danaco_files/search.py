@@ -77,7 +77,7 @@ MAX_BRACE_ALTERNATIVES = 1000
 
 
 def expand_braces(pattern: str) -> list[str]:
-    """`a.{py,js}` → [`a.py`, `a.js`]; zagnieżdżenia rozwijane rekurencyjnie. Wzorzec rozwijający się do ponad
+    """`a.{py,js}` na [`a.py`, `a.js`]; zagnieżdżenia rozwijane rekurencyjnie. Wzorzec rozwijający się do ponad
     `MAX_BRACE_ALTERNATIVES` alternatyw jest odrzucany (ValueError), zanim lista urośnie wykładniczo."""
     start = pattern.find("{")
     if start < 0:
@@ -140,7 +140,7 @@ def _glob_alternative(item: str) -> str:
 
 
 def glob_to_regex(pattern: str) -> re.Pattern[str]:
-    """Wzorzec glob (`*`, `?`, `[ ]`, `**`, `{a,b}`) → wyrażenie dla ścieżki względnej z `/`."""
+    """Wzorzec glob (`*`, `?`, `[ ]`, `**`, `{a,b}`) na wyrażenie dla ścieżki względnej z `/`."""
     alternatives = [_glob_alternative(item) for item in expand_braces(pattern.strip("/") if pattern.strip("/") else pattern)]
     return re.compile("^(?:" + "|".join(alternatives) + ")$")
 
@@ -310,7 +310,7 @@ class _GlobScan:
 
 
 def glob_search(options: GlobOptions, protected: Callable[[str], bool], file_list: list[str] | None = None) -> GlobResult:
-    """Wpisy pasujące do wzorca. `file_list` (np. z `rg --files`) zastępuje przechodzenie po drzewie (tryb respect_gitignore)."""
+    """Wpisy pasujące do wzorca. `file_list` (na przykład z `rg --files`) zastępuje przechodzenie po drzewie (tryb respect_gitignore)."""
     scan = _GlobScan(options, protected)
     root = options.root
     if file_list is not None:
@@ -373,7 +373,7 @@ def tree_lines(paths: list[str], root: str, with_counts: bool = True) -> list[st
 
 
 def group_counts(paths: list[str], root: str, mode: str, depth: int = 1) -> list[tuple[str, int]]:
-    """Liczniki plików wg katalogu (do `depth` członów względem korzenia) albo rozszerzenia."""
+    """Liczniki plików według katalogu (do `depth` członów względem korzenia) albo rozszerzenia."""
     counter: dict[str, int] = {}
     for path in paths:
         relative = os.path.relpath(path, root)
@@ -399,7 +399,7 @@ def glob_size_text(size: int) -> str:
 
 
 def glob_size_groups(entries: list[dict[str, Any]], root: str, depth: int = 1) -> tuple[list[dict[str, Any]], int, int]:
-    """Agregacja plików wg katalogów do `depth` członów względem `root` (widok `sizes`).
+    """Agregacja plików według katalogów do `depth` członów względem `root` (widok `sizes`).
 
     Plik wchodzi do sum każdego katalogu nadrzędnego od głębokości 1 do `depth`; pliki leżące bezpośrednio w `root` tworzą wiersz `.`.
     Zwraca (wiersze `{key, size, files}` malejąco po rozmiarze, a przy równych rozmiarach rosnąco po ścieżce; suma rozmiarów; liczba plików)."""
@@ -449,7 +449,7 @@ GrepItem = tuple[str, int, str, int]
 
 @dataclass
 class GrepResult:
-    files: dict[str, dict[str, Any]] = field(default_factory=dict)   # ścieżka → {"count": n, "items": [(rodzaj, numer, tekst, offset)]}
+    files: dict[str, dict[str, Any]] = field(default_factory=dict)   # ścieżka na {"count": n, "items": [(rodzaj, numer, tekst, offset)]}
     order: list[str] = field(default_factory=list)
     files_searched: int = 0
     matches_total: int = 0
@@ -706,7 +706,7 @@ def _content_rows(result: GrepResult, order: list[str], style: str, options: Gre
 
 
 def grep_lines(result: GrepResult, mode: str, style: str, **options: Unpack[GrepLineOptions]) -> list[str]:
-    """Wiersze wyniku wg `output_mode` (content|files_with_matches|count) i stylu (`text`: plik:wiersz:tekst; `compact`: grupy)."""
+    """Wiersze wyniku według `output_mode` (content|files_with_matches|count) i stylu (`text`: plik:wiersz:tekst; `compact`: grupy)."""
     order = _ordered_paths(result, options.get("sort", ""))
     if options.get("count_by"):
         return _count_rows(result, order, options["count_by"], style)
@@ -721,7 +721,7 @@ def grep_lines(result: GrepResult, mode: str, style: str, **options: Unpack[Grep
 
 
 def python_enclosing(cache: dict[str, Any]) -> Callable[[str, int], str]:
-    """Funkcja (ścieżka, wiersz) → nazwa kwalifikowana najgłębszej klasy/funkcji Pythona obejmującej wiersz."""
+    """Funkcja (ścieżka, wiersz) na nazwa kwalifikowana najgłębszej klasy/funkcji Pythona obejmującej wiersz."""
     import ast
 
     def lookup(file: str, line: int) -> str:

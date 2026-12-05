@@ -75,7 +75,7 @@ def atomic_write(path: str, text: str, mode: int = 0o660) -> None:
 
 
 def read_tasks(path: str) -> dict[str, dict]:
-    """Zadania z pliku magazynu (numer → zadanie); brak pliku daje pusty słownik, plik nieczytelny albo uszkodzony błąd `StoreError`."""
+    """Zadania z pliku magazynu (numer na zadanie); brak pliku daje pusty słownik, plik nieczytelny albo uszkodzony błąd `StoreError`."""
     try:
         with open(path, encoding="utf-8") as stream:
             data = json.load(stream)
@@ -117,7 +117,7 @@ def unresolved(task: dict, by_id: dict) -> list[str]:
 
 
 def sort_tasks(items: list[dict], sort: str = "id") -> list[dict]:
-    """Sortowanie wg `priority` (pilne najpierw) albo `id`; remis rozstrzyga numer zadania."""
+    """Sortowanie według `priority` (pilne najpierw) albo `id`; remis rozstrzyga numer zadania."""
     if sort == "priority":
         return sorted(items, key=lambda t: (PRIORITY_RANK.get(t.get("priority", "normal"), 2), int(t["id"])))
     return sorted(items, key=lambda t: int(t["id"]))

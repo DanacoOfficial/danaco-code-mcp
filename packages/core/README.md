@@ -57,7 +57,7 @@ Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Prog
 
 ### Guard (`mcp_guard`)
 
-- `check_path(op, path, cwd=None, tool="") -> str` — ścieżka kanoniczna albo `PolicyDenied`; `op` to np. `read`, `write`.
+- `check_path(op, path, cwd=None, tool="") -> str` — ścieżka kanoniczna albo `PolicyDenied`; `op` to na przykład `read`, `write`.
 - `filter_paths`, `partition_paths`, `is_protected`, `canonical`, `exclusion_globs`, `protected_entries`.
 - `mask(text)`, `mask_result(text) -> (tekst, lista)` — maskowanie poświadczeń; `audit(event)` — dziennik bezpieczeństwa; `status()` — źródło
   polityki (`secrets_guard` z repozytorium konfiguracji albo `fallback`).
@@ -71,9 +71,9 @@ Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Prog
   4. `DCC_<GRUPA>_<PODGRUPA>_<NAZWA>` — forma historyczna, **przejściowa**, wyłącznie zgodność wewnątrz monorepo; do usunięcia na
      etapie zmiennych (usunięcie: stała `LEGACY_PREFIX` i `"DCC_"` w `NAME_PREFIXES`, `SERVER_PREFIXES`, `FAMILY_PREFIXES`).
 - `env_names(nazwa)`, `env_get(nazwa, default)`, `env_int(nazwa, default)` przyjmują nazwę w dowolnej formie. Nazwa bez znanego prefiksu
-  (np. `MAX_MCP_OUTPUT_TOKENS`) jest czytana bez zmian. Wszystkie moduły rdzenia czytają ustawienia wyłącznie przez `env_get`.
+  (na przykład `MAX_MCP_OUTPUT_TOKENS`) jest czytana bez zmian. Wszystkie moduły rdzenia czytają ustawienia wyłącznie przez `env_get`.
 - Filtr procesu: `server_environment`, `command_environment`, `restart_with_allowed_environment`, `is_credential_name`
-  (człony `TOKEN`, `SECRET`, `PASSWORD`, `AUTH` itd. są blokowane; w rodzinie `*_TOOLS_` liczy się cały człon).
+  (człony `TOKEN`, `SECRET`, `PASSWORD`, `AUTH` i tak dalej są blokowane; w rodzinie `*_TOOLS_` liczy się cały człon).
 - Sesja: `resolve_session_dir()` i `ensure_session_env()` — gdy `DANACO_SESSION` nie wskazuje istniejącego katalogu, odtwarzają go po
   `id8` (8 znaków `CLAUDE_CODE_SESSION_ID`); `ensure_session_directory()` robi to samo z UUID z `DANACO_CODE_CLI_SESSION_ID`.
   Wspólny wyszukiwacz `find_session_dirs(id8)` przeszukuje katalogi `sessions` (obok `CLAUDE_CONFIG_DIR`, w `HOME`,
@@ -115,7 +115,7 @@ Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Prog
 
 ## Zależności i granice
 
-- Moduły rdzenia importują się wyłącznie przez pakiet (`from danaco_core import ...`); cykle (`mcp_core` ↔ `activity`, `mcp_notify` ↔ `mcp_core`,
+- Moduły rdzenia importują się wyłącznie przez pakiet (`from danaco_core import ...`); cykle (`mcp_core` oraz `activity`, `mcp_notify` oraz `mcp_core`,
   `mcp_resources`) są rozwiązane importami w funkcjach, jak w źródle.
 - Rdzeń nie importuje modułów programów. Dwa miejsca ładują je leniwie po nazwie i znoszą ich brak:
   `session_summary.READER_MODULES` (`danaco_tasks.store`, `danaco_shell.jobs`, `danaco_agents.agent_registry` — funkcje `read_state`, nadpisywane przez `ProgramInfo.readers`) i `mcp_resources` (`danaco_session.status.render_markdown`

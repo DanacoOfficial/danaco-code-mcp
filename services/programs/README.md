@@ -22,7 +22,7 @@ maszyn wirtualnych, które przeszło do programu Vm). Manifest narzędzi: `progr
 | `danaco_programs/server.py` | indeks katalogu, narzędzia wspólne i narzędzia kategorii, `ProgramsServer` (prompty, przeładowanie przydziału) |
 | `danaco_programs/prompts.py` | prompty MCP i zasoby `danaco://programs/catalog`, `danaco://programs/skill/{nazwa}` |
 | `danaco_programs/run.py` | ucięcie i zapis wyjścia, konto na nexusie, odnośniki do wyników, wiersze `tail` podglądu |
-| `danaco_programs/categories-names.json` | tabela członów nazw narzędzi kategorii (taksonomia nazw, sekcja „Kategorie programów”): `danaco` → `Own` |
+| `danaco_programs/categories-names.json` | tabela członów nazw narzędzi kategorii (taksonomia nazw, sekcja „Kategorie programów”): `danaco` na `Own` |
 | `danaco_programs/legacy_names.py` | literały interfejsu zgodne z klientami MCP (argument promptu `zadanie`, zmienna szablonu `nazwa`) |
 | `tests/` | testy programu (serwer Danaco w osobnym procesie, katalog próbny w trybie local) |
 
@@ -37,7 +37,7 @@ maszyn wirtualnych, które przeszło do programu Vm). Manifest narzędzi: `progr
 - Przydział maszyn (sekcja `vms` pliku przydziału) ogranicza prompty skilli maszyn tak samo jak narzędzia programu Vm.
 - Odczyt skilla programu (`ProgramsDescribe`) jest wymagany przez hooki konta przed pierwszym użyciem programu w ProgramsRun i w `Bash`.
 - ProgramsRun przekazuje pliki wejściowe na nexusa (w trybie local dowiązania), wykonuje polecenie w `$OUTPUT_DIR`, pobiera wyniki do
-  `results_dir` i zasila panel procesów podglądu operatora (`running` → `ok`/`error`, `job`, `exit_code`, `tail`).
+  `results_dir` i zasila panel procesów podglądu operatora (`running` na `ok`/`error`, `job`, `exit_code`, `tail`).
 - Dołączenie obrazu wyniku (`DANACO_CODE_MCP_PROGRAMS_RUN_PREVIEW_IMAGES=1`) obejmuje obrazy PNG, JPEG, GIF i WebP mieszczące się w limicie
   `DANACO_CODE_MCP_FILES_READ_IMAGE_MAX_BYTES`; skalowanie większych obrazów należy do programu Files.
 

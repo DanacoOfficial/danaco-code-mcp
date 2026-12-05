@@ -28,7 +28,7 @@ Pola: `query` (wymagane), `limit` (1–10, domyślnie 8), `site` (domena), `lang
 
 ## Podgląd operatora
 
-`Fetch` → `preview.emit("web", "Fetch", target=url, summary=…, status=kod HTTP, bytes=…)`. `SearchWeb` → `preview.emit("web", "SearchWeb", target=zapytanie, summary="N wyników", hits={"count": N, "first": […]})`. Szczegóły: `program.md`.
+`Fetch` na `preview.emit("web", "Fetch", target=url, summary=…, status=kod HTTP, bytes=…)`. `SearchWeb` na `preview.emit("web", "SearchWeb", target=zapytanie, summary="N wyników", hits={"count": N, "first": […]})`. Szczegóły: `program.md`.
 
 ## Uruchomienie testów
 
