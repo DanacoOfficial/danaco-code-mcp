@@ -111,3 +111,8 @@ tools/verify/properties/checks.py	tools/verify/properties/checks.py	full	0644
 tools/verify/properties/settings.py	tools/verify/properties/settings.py	full	0644
 tests/verify/test_contract_checks.py	test-suite/verify/test_contract_checks.py	full	0644
 tests/verify/test_property_checks.py	test-suite/verify/test_property_checks.py	full	0644
+tools/verify/provider.py	tools/verify/provider.py	full	0644
+tools/verify/web_stage.py	tools/verify/web_stage.py	full	0644
+tools/verify/runtime/runtime_check.py	tools/verify/runtime/runtime_check.py	full	0644
+tools/verify/runtime/browser_probe.js	tools/verify/runtime/browser_probe.js	full	0644
+tests/verify/test_runtime.py	test-suite/verify/test_runtime.py	full	0644
