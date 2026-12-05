@@ -32,7 +32,7 @@ AREA_SWITCHES = ("ENABLED", "TOOLS_FILTER_ENABLED", "TOOLS_ALLOWED")
 
 @dataclass(frozen=True)
 class Variable:
-    """Opis zmiennej serwera: nazwa bez przedrostka, rodzaj, wartość domyślna, wartości dopuszczalne i opis."""
+    """Klasa opisuje zmienną serwera: nazwa bez przedrostka, rodzaj, wartość domyślna, wartości dopuszczalne i opis."""
 
     suffix: str
     kind: str = "str"
@@ -44,7 +44,7 @@ class Variable:
 
     @property
     def name(self) -> str:
-        """Pełna nazwa zmiennej środowiska."""
+        """Zwraca pełną nazwę zmiennej środowiska."""
         return PREFIX + self.suffix
 
 
@@ -237,7 +237,7 @@ def raw(name: str, default: str | None = None) -> str | None:
 
 
 def environment() -> dict[str, str]:
-    """Kopia środowiska procesu (do filtrowania i do procesów potomnych)."""
+    """Zwraca kopię środowiska procesu (do filtrowania i do procesów potomnych)."""
     return dict(os.environ)
 
 
@@ -283,7 +283,7 @@ def parse(variable: Variable, text: str) -> object:
 
 
 def find(name: str) -> Variable | None:
-    """Zmienna z rejestru według pełnej nazwy albo `None`."""
+    """Zwraca zmienną z rejestru według pełnej nazwy albo `None`."""
     return _BY_NAME.get(name)
 
 

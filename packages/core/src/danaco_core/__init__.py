@@ -57,7 +57,7 @@ API_V0: dict[str, tuple[str, ...]] = {
     "session_summary": ("build", "refresh", "flush", "set_server", "enabled"),
 }
 
-#: Nazwy modułów API_V0 używane przez programy od core v1.2 (dopisane bez zmiany zachowania).
+#: Wykaz zawiera nazwy modułów API_V0 używane przez programy od core v1.2 (dopisane bez zmiany zachowania).
 API_V1_EXTRA: dict[str, tuple[str, ...]] = {
     "activity": ("plural", "clip", "format_duration"),
     "mcp_core": ("session_id", "MARK_FULL", "short_name", "RESOURCE_METHODS", "resources_enabled", "structured_output", "READ_TOOL",
@@ -66,7 +66,7 @@ API_V1_EXTRA: dict[str, tuple[str, ...]] = {
     "session_summary": ("tasks_state_path", "READER_MODULES"),
 }
 
-#: core v1 = API_V0 + agregacja programów (`registry`), reguły nazw (`naming`) i kanał podglądu operatora (`preview`).
+#: Pakiet core v1 obejmuje API_V0, agregację programów (`registry`), reguły nazw (`naming`) i kanał podglądu operatora (`preview`).
 API_V1: dict[str, tuple[str, ...]] = {
     **{module: names + API_V1_EXTRA.get(module, ()) for module, names in API_V0.items()},
     "naming": ("SERVER_NAME", "PREFIX", "FAMILIES", "BARE", "NamingError", "build_name", "full_name", "family", "legacy_short",

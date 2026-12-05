@@ -62,11 +62,11 @@ from . import config
 
 sys.dont_write_bytecode = True
 
-RESULT_LIMIT = 10000  # domyślny sufit znaków wyniku (DANACO_CODE_MCP_CORE_RESULT_MAX_CHARS); reszta w pliku
+RESULT_LIMIT = 10000  # Stała określa domyślny sufit znaków wyniku (DANACO_CODE_MCP_CORE_RESULT_MAX_CHARS); reszta trafia do pliku.
 OVERFLOW_KEEP_S = 2 * 86400
-SHUTDOWN_GRACE_S = 5.0  # czas oczekiwania na trwające wywołania po zamknięciu wejścia
-MAX_PARALLEL_CALLS = 64  # najwyżej tyle wywołań narzędzi naraz (wątek na wywołanie)
-READ_TOOL = "mcp__Danaco__Read"  # domyślna nazwa narzędzia odczytu w komunikatach (DANACO_CODE_MCP_CORE_READ_TOOL)
+SHUTDOWN_GRACE_S = 5.0  # Stała określa czas oczekiwania na trwające wywołania po zamknięciu wejścia.
+MAX_PARALLEL_CALLS = 64  # Stała ogranicza liczbę wywołań narzędzi naraz (wątek na wywołanie).
+READ_TOOL = "mcp__Danaco__Read"  # Stała wskazuje domyślną nazwę narzędzia odczytu w komunikatach (DANACO_CODE_MCP_CORE_READ_TOOL).
 DEFAULT_OVERFLOW_DIR = "danaco-tools-results"
 OUTPUT_LOCK = threading.Lock()
 TOOL_THREADS: list[threading.Thread] = []
@@ -78,7 +78,7 @@ ERROR_CODES = ("not_found", "protected_path", "stale", "no_match", "ambiguous", 
 DENIED_CODES = ("protected_path", "disabled", "ssrf_blocked", "permission")
 LIMIT_CODES = ("limit", "too_large", "timeout")
 AREAS = ("FILES", "SHELL", "WEB", "TASKS", "CORE")
-SEEN_LIMIT = 256  # wpisów pamięci wydanych wyników dla DANACO_CODE_MCP_CORE_DEDUPE=auto
+SEEN_LIMIT = 256  # Stała ogranicza liczbę wpisów pamięci wydanych wyników dla DANACO_CODE_MCP_CORE_DEDUPE=auto.
 RESERVED_KEYS = ("ok", "meta", "activity", "error", "digest", "saved_to", "unchanged", "next_cursor", "danaco")
 #: Oznaczenia modelu i środowiska (specyfikacja oznaczeń): jedna stała na wariant; pozostałe moduły importują je stąd (żaden moduł nie zapisuje brzmienia osobno).
 DESCRIPTION_MAX_CHARS = 10000  # Najdłuższy opis narzędzia w znakach; klient Code CLI przyjmuje do CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH.
@@ -119,13 +119,13 @@ DANACO_META: dict[str, str] = {"model": "danaco-agent-5-0", "agent": "Danaco Age
 
 
 def strip_mark(text: str) -> str:
-    """Treść wyniku bez pierwszego wiersza oznaczenia (odwrotność `stamp_text`; teksty bez oznaczenia bez zmian)."""
+    """Zwraca treść wyniku bez pierwszego wiersza oznaczenia (odwrotność `stamp_text`; teksty bez oznaczenia zostają bez zmian)."""
     first, separator, rest = text.partition("\n")
     return rest if separator and first.startswith(MARK_SHORT) else text
 
 
 def stamp_text(text: str, verbosity: str = "normal") -> str:
-    """Pierwszy wiersz wyniku: oznaczenie PEŁNE w trybie verbose, KRÓTKIE w pozostałych; idempotentnie."""
+    """Dodaje pierwszy wiersz wyniku: oznaczenie PEŁNE w trybie verbose, KRÓTKIE w pozostałych; operacja jest idempotentna."""
     if text.startswith(MARK_SHORT):
         return text
     return (MARK_FULL if verbosity == "verbose" else MARK_SHORT) + "\n" + text
@@ -136,7 +136,7 @@ class ArgumentError(ValueError):
 
 
 class ToolError(Exception):
-    """Błąd narzędzia nowego typu: kod z ERROR_CODES, komunikat i podpowiedź z gotowym poprawnym wywołaniem."""
+    """Klasa reprezentuje błąd narzędzia nowego typu: kod z ERROR_CODES, komunikat i podpowiedź z gotowym poprawnym wywołaniem."""
 
     def __init__(self, code: str, message: str, hint: str = "") -> None:
         super().__init__(message)
@@ -176,7 +176,7 @@ def setting(area: str, param: str, call_value: Any = None, default: Any = None, 
             choices: Collection[str] | None = None) -> Any:
     """Wartość efektywna: pole wywołania > DANACO_CODE_MCP_<OBSZAR>_<PARAM> > DANACO_CODE_MCP_CORE_<PARAM> > domyślna z kodu.
 
-    Nieczytelna wartość zmiennej na następny poziom hierarchii i wpis ostrzeżenia w dzienniku bezpieczeństwa (bez wartości)."""
+    Nieczytelna wartość zmiennej przekazuje wybór na następny poziom hierarchii i zapisuje ostrzeżenie w dzienniku bezpieczeństwa (bez wartości)."""
     if call_value is not None and call_value != "":
         return call_value
     for name in dict.fromkeys((f"DANACO_CODE_MCP_{area.upper()}_{param.upper()}", f"DANACO_CODE_MCP_CORE_{param.upper()}")):
@@ -191,7 +191,7 @@ def setting(area: str, param: str, call_value: Any = None, default: Any = None, 
 
 
 def area_enabled(area: str) -> bool:
-    """Głowa grupy `DANACO_CODE_MCP_<OBSZAR>_ENABLED`; brak wpisu = włączona."""
+    """Zwraca stan głowy grupy `DANACO_CODE_MCP_<OBSZAR>_ENABLED`; brak wpisu oznacza grupę włączoną."""
     return str(mcp_environment.env_get(f"DANACO_CODE_MCP_{area.upper()}_ENABLED", "1")).strip() != "0"
 
 
@@ -203,7 +203,7 @@ def mask_results_enabled() -> bool:
 
 
 def allowed_tools(area: str) -> tuple[str, ...] | None:
-    """Narzędzia obszaru dozwolone dla konta; None = wszystkie. Lista `DANACO_CODE_MCP_<OBSZAR>_TOOLS_ALLOWED` obowiązuje tylko
+    """Zwraca narzędzia obszaru dozwolone dla konta; None oznacza wszystkie. Lista `DANACO_CODE_MCP_<OBSZAR>_TOOLS_ALLOWED` obowiązuje tylko
     przy włączonej głowie `DANACO_CODE_MCP_<OBSZAR>_TOOLS_FILTER_ENABLED=1`."""
     if str(mcp_environment.env_get(f"DANACO_CODE_MCP_{area.upper()}_TOOLS_FILTER_ENABLED", "0")).strip() != "1":
         return None
@@ -245,13 +245,13 @@ def result_limit() -> int:
 
 
 def read_tool_hint() -> str:
-    """Nazwa narzędzia odczytu podawana w komunikatach o przelewie wyniku (DANACO_CODE_MCP_CORE_READ_TOOL; domyślnie `READ_TOOL`)."""
+    """Zwraca nazwę narzędzia odczytu podawaną w komunikatach o przelewie wyniku (DANACO_CODE_MCP_CORE_READ_TOOL; domyślnie `READ_TOOL`)."""
     return str(mcp_environment.env_get("DANACO_CODE_MCP_CORE_READ_TOOL", "")).strip() or READ_TOOL
 
 
 def schema(properties: dict[str, Any], required: list[str] | None = None, *, always_required: bool = False,
            required_first: bool = True) -> dict[str, Any]:
-    """Schemat wejścia narzędzia: jeden obiekt bez pól spoza `properties`.
+    """Buduje schemat wejścia narzędzia: jeden obiekt bez pól spoza `properties`.
 
     Domyślnie `required` występuje tylko, gdy niepuste, przed `additionalProperties`. Serwery istniejące zachowują swój układ
     kluczy (bajt w bajt): agents — `always_required=True`; programs — `required_first=False` (required po additionalProperties)."""
@@ -293,7 +293,7 @@ def number_argument(arg: dict[str, Any], name: str, default: float | None, low: 
 
 
 def integer_argument(arg: dict[str, Any], name: str, default: int, low: int, high: int) -> int:
-    """Liczba całkowita; napis akceptowany tylko w postaci cyfr (z minusem)."""
+    """Zwraca liczbę całkowitą; napis jest akceptowany tylko w postaci cyfr (z minusem)."""
     value = arg.get(name, default)
     if isinstance(value, str) and value.strip().lstrip("-").isdigit():
         value = int(value.strip())
@@ -371,16 +371,16 @@ def begin_links() -> None:
 
 
 def note_link(path: str, description: str, kind: str = "file", rel: str = "") -> None:
-    """Odnośnik rdzenia do pliku wyniku w bieżącym wywołaniu. `kind`: `overflow` (plik nadwyżki), `session` (plik katalogu `files/`
-    sesji; `rel` = ścieżka względna) albo `file` (inny plik). Bez wywołania `begin_links` odnośniki czeka kolejne wywołanie."""
+    """Zapisuje odnośnik rdzenia do pliku wyniku w bieżącym wywołaniu. Argument `kind` przyjmuje `overflow` (plik nadwyżki), `session` (plik katalogu `files/`
+    sesji; `rel` zawiera ścieżkę względną) albo `file` (inny plik). Bez wywołania `begin_links` odnośniki przechodzą do kolejnego wywołania."""
     if not hasattr(_LINKS, "core"):
         begin_links()
     _LINKS.core.append({"path": str(path), "description": description, "kind": kind, "rel": rel})
 
 
 def add_call_link(path_or_uri: str, description: str = "", mime: str = "", name: str = "") -> None:
-    """Odnośnik narzędzia bieżącego wywołania dla serwerów, których narzędzia przekazują krotki (programs, agents); to samo, co
-    `ToolResult.add_link`. Ścieżka bezwzględna albo adres `danaco://` / `file://`."""
+    """Dodaje odnośnik narzędzia bieżącego wywołania dla serwerów, których narzędzia przekazują krotki (programs, agents); działa tak samo jak
+    `ToolResult.add_link`. Argument to ścieżka bezwzględna albo adres `danaco://` / `file://`."""
     if not hasattr(_LINKS, "tool"):
         begin_links()
     _LINKS.tool.append(link_item(path_or_uri, description, mime, name))
@@ -430,7 +430,7 @@ def _file_uri(path: str) -> str:
 
 
 def _core_link_uri(item: dict[str, str]) -> str:
-    """Adres odnośnika rdzenia według specyfikacji: `danaco://overflow/<nazwa>`, `danaco://session/files/<ścieżka względna>` albo `file://`."""
+    """Zwraca adres odnośnika rdzenia według specyfikacji: `danaco://overflow/<nazwa>`, `danaco://session/files/<ścieżka względna>` albo `file://`."""
     path, kind = item["path"], item.get("kind", "file")
     if kind == "overflow":
         uri = "danaco://overflow/" + urllib.parse.quote(os.path.basename(path))
@@ -442,8 +442,8 @@ def _core_link_uri(item: dict[str, str]) -> str:
 
 
 def _tool_link_uri(item: dict[str, str]) -> str:
-    """Adres odnośnika narzędzia: ścieżka bezwzględna na `file://`; `danaco://` tylko do zasobu zarejestrowanego w tym procesie, inaczej
-    wpis ostrzeżenia w dzienniku bezpieczeństwa (bez wartości) i pusty adres (odnośnik pominięty)."""
+    """Zwraca adres odnośnika narzędzia: ścieżkę bezwzględną zamienia na `file://`; `danaco://` przyjmuje tylko dla zasobu zarejestrowanego w tym procesie, w przeciwnym razie zapisuje
+    ostrzeżenie w dzienniku bezpieczeństwa (bez wartości) i zwraca pusty adres (odnośnik jest pominięty)."""
     raw = str(item.get("uri") or item.get("path") or "")
     if raw.startswith("danaco://"):
         if _resource_registered(raw):
@@ -467,8 +467,8 @@ def _link_block(item: dict[str, str], from_core: bool) -> dict[str, str] | None:
 
 
 def result_link_blocks(core_links: list[dict[str, str]], tool_links: list[dict[str, str]], failed: bool = False) -> list[dict[str, str]]:
-    """Bloki `resource_link` odpowiedzi: najpierw odnośniki rdzenia, potem narzędzia, bez powtórzeń `uri`, najwyżej
-    `DANACO_CODE_MCP_CORE_RESULT_LINKS_MAX` (20). Pusta lista przy `DANACO_CODE_MCP_CORE_RESULT_LINKS=0` i w odpowiedzi z błędem."""
+    """Zwraca bloki `resource_link` odpowiedzi: najpierw odnośniki rdzenia, potem narzędzia, bez powtórzeń `uri`, najwyżej
+    `DANACO_CODE_MCP_CORE_RESULT_LINKS_MAX` (20). Wynik to pusta lista przy `DANACO_CODE_MCP_CORE_RESULT_LINKS=0` i w odpowiedzi z błędem."""
     if failed or not result_links_enabled():
         return []
     limit = max(1, int(setting("CORE", "RESULT_LINKS_MAX", default=20, kind="int")))
@@ -595,14 +595,14 @@ def _empty(value: Any) -> bool:
 
 
 def render_pairs(data: dict[str, Any], order: list[str] | None = None) -> str:
-    """Wiersz `klucz=wartość` z pól skalarnych niepustych, w podanej kolejności."""
+    """Zwraca wiersz `klucz=wartość` z pól skalarnych niepustych, w podanej kolejności."""
     keys = order if order is not None else list(data)
     return " ".join(f"{k}={kv_value(data[k])}" for k in keys if k in data and not _empty(data[k])
                     and isinstance(data[k], (str, int, float, bool)))
 
 
 def render_rows(rows: list[dict[str, Any]], order: list[str]) -> str:
-    """Wiersze tabelaryczne rozdzielone tabulatorem, bez nagłówka."""
+    """Zwraca wiersze tabelaryczne rozdzielone tabulatorem, bez nagłówka."""
     return "\n".join("\t".join(str(row.get(k, "")) for k in order) for row in rows)
 
 
@@ -615,7 +615,7 @@ def _without_empty(value: Any) -> Any:
 
 
 def render_json(data: dict[str, Any]) -> str:
-    """JSON bez odstępów i bez pól pustych; klucze w kolejności danych wyniku."""
+    """Zwraca JSON bez odstępów i bez pól pustych; klucze występują w kolejności danych wyniku."""
     return json.dumps(_without_empty(data), ensure_ascii=False, separators=(",", ":"))
 
 
@@ -665,7 +665,7 @@ def _render_early(result: ToolResult, env: dict[str, Any], mode: str, verbosity:
 
 
 def _render_fields(env: dict[str, Any], fields: list[str]) -> str:
-    """Pola wybrane przez `fields` jako `klucz=wartość`: skalary w zapisie `kv_value`, listy i obiekty jako zwarty JSON; `OK`, gdy puste."""
+    """Zwraca pola wybrane przez `fields` jako `klucz=wartość`: skalary w zapisie `kv_value`, listy i obiekty jako zwarty JSON; `OK`, gdy puste."""
     parts: list[str] = []
     for key in dict.fromkeys(field.split(".")[0] for field in fields):
         value = env.get(key)
@@ -693,7 +693,7 @@ def _render_body(result: ToolResult, env: dict[str, Any], mode: str, verbosity: 
 
 def render_text(result: ToolResult, env: dict[str, Any], mode: str, verbosity: str, text_mode: str, fields: list[str] | None,
                 header: str = "") -> str:
-    """Tekst wyniku jako funkcja danych: błąd, „bez zmian”, zapis `save_to`, potwierdzenie albo treść."""
+    """Zwraca tekst wyniku jako funkcję danych: błąd, „bez zmian”, zapis `save_to`, potwierdzenie albo treść."""
     early = _render_early(result, env, mode, verbosity)
     if early is not None:
         return f"{header}\n{early}" if header and verbosity == "verbose" and result.saved else early
@@ -729,7 +729,7 @@ def _lint_findings(text: str, lines: list[str], mode: str) -> list[tuple[str, bo
 
 
 def lint_text(text: str, mode: str = "text", verbatim: Iterable[str] | str = ()) -> list[str]:
-    """Naruszenia reguł czystego wyniku w ramie tekstu (pusta lista = czysty). Wiersz nagłówkowy `@ …` (verbose) jest pomijany.
+    """Zwraca naruszenia reguł czystego wyniku w ramie tekstu (pusta lista oznacza wynik czysty). Wiersz nagłówkowy `@ …` (verbose) jest pomijany.
 
     `verbatim` to fragmenty treści pobranej albo odczytanej (dokument, plik, strona): są pomijane, bo narzędzie nie ma wpływu na ich
     postać (na przykład nagłówki Markdown w stronie). Sprawdzana jest tylko rama dodana przez narzędzie."""
@@ -757,7 +757,7 @@ COMMON_MATRIX: dict[str, set[str] | None] = {
     "save_to": {"glob", "grep", "read", "notebook_edit", "shell", "shell_job", "web_fetch", "web_search", "task_list", "edit", "report"},
     "note": {"write", "edit", "notebook_edit", "shell", "task_create", "task_update"},
 }
-#: Poziom pola wspólnego: V = zawsze (także basic), S = standard i full, F = tylko full.
+#: Poziom pola wspólnego określa litera: V oznacza zawsze (także basic), S standard i full, F tylko full.
 COMMON_LEVELS = {"verbosity": "V", "fields": "S", "format": "S", "meta": "F", "budget_tokens": "F", "unchanged_since": "S",
                  "cursor": "S", "save_to": "S", "note": "F"}
 COMMON_FIELDS: dict[str, tuple[dict[str, Any], str]] = {
@@ -802,40 +802,40 @@ def schema_level() -> str:
 
 
 def short_name(name: str) -> str:
-    """Klucz macierzy pól wspólnych: nazwa źródłowa bez `danaco_` albo odwzorowanie nazwy po zbudowaniu (`naming.LEGACY_SHORT`)."""
+    """Zwraca klucz macierzy pól wspólnych: nazwa źródłowa bez `danaco_` albo odwzorowanie nazwy po zbudowaniu (`naming.LEGACY_SHORT`)."""
     from danaco_core import naming
     return naming.legacy_short(name)
 
 
 @dataclasses.dataclass
 class ToolResult:
-    """Wynik narzędzia nowego typu: dane (do `structuredContent`) + treść istotna (do tekstu) + wskazówki dla rdzenia."""
+    """Klasa przenosi wynik narzędzia nowego typu: dane (do `structuredContent`), treść istotną (do tekstu) i wskazówki dla rdzenia."""
 
     data: dict[str, Any] = dataclasses.field(default_factory=dict)
-    text: str | None = None          # treść istotna; None na potwierdzenie z `confirm`
-    confirm: dict[str, str] | None = None  # {"quiet": "OK …", "compact": "OK …"}
-    markdown: str | None = None      # postać dla format=markdown
-    summary: str | None = None       # postać dla trybu tekstu summary
-    digest: str = ""                 # zdanie po polsku do dziennika aktywności
-    etag: str = ""                   # skrót treści do `unchanged_since`
+    text: str | None = None          # Pole zawiera treść istotną; None oznacza potwierdzenie z `confirm`.
+    confirm: dict[str, str] | None = None  # Pole zawiera potwierdzenia w postaci {"quiet": "OK …", "compact": "OK …"}.
+    markdown: str | None = None      # Pole zawiera postać dla format=markdown.
+    summary: str | None = None       # Pole zawiera postać dla trybu tekstu summary.
+    digest: str = ""                 # Pole zawiera zdanie po polsku do dziennika aktywności.
+    etag: str = ""                   # Pole zawiera skrót treści do `unchanged_since`.
     next_cursor: str = ""
-    control: list[str] = dataclasses.field(default_factory=list)  # linie sterujące (ucięcie, warn:, unblocked:)
+    control: list[str] = dataclasses.field(default_factory=list)  # Pole zawiera linie sterujące (ucięcie, warn:, unblocked:).
     truncated: bool = False
     cached: bool = False
     hidden_by_policy: int = 0
     saved_tokens_est: int = 0
     limits_hit: list[str] = dataclasses.field(default_factory=list)
-    target: str = ""                 # cel w skrócie do wiersza strumienia
+    target: str = ""                 # Pole zawiera cel w skrócie do wiersza strumienia.
     ref: str = ""
     detail: list[str] = dataclasses.field(default_factory=list)
     status: str = ""                 # Wymusza status zdarzenia (ok, unchanged, error, denied, limit, running, exited, stopped).
     hint: str = ""
     saved: dict[str, Any] | None = None  # Wypełnia rdzeń przy save_to.
     allow_save: bool = True          # False: wynik nie nadaje się do save_to (na przykład potwierdzenie).
-    verbatim: list[str] | str = dataclasses.field(default_factory=list)  # treść dosłowna (dokument, plik, strona) w `text`; pomijana przez lint
-    blocks: list[dict[str, Any]] = dataclasses.field(default_factory=list)  # dodatkowe bloki content (na przykład obraz) po bloku tekstowym; tylko bez błędu
+    verbatim: list[str] | str = dataclasses.field(default_factory=list)  # Pole zawiera treść dosłowną (dokument, plik, strona) w `text`; lint ją pomija.
+    blocks: list[dict[str, Any]] = dataclasses.field(default_factory=list)  # Pole zawiera dodatkowe bloki content (na przykład obraz) po bloku tekstowym; występują tylko bez błędu.
     is_error: bool = False           # True: odpowiedź ma isError:true i ok:false mimo wyniku (na przykład kod wyjścia polecenia ≠ 0).
-    links: list[dict[str, str]] = dataclasses.field(default_factory=list)  # odnośniki do plików wyniku: bloki `resource_link` po bloku tekstowym
+    links: list[dict[str, str]] = dataclasses.field(default_factory=list)  # Pole zawiera odnośniki do plików wyniku jako bloki `resource_link` po bloku tekstowym.
 
     def add_link(self, path_or_uri: str, description: str = "", mime: str = "", name: str = "") -> None:
         """Dodaje odnośnik do pliku wyniku (ścieżka bezwzględna, `file://` albo `danaco://`); rdzeń wylicza `uri`, `name` i `mimeType`."""
@@ -844,7 +844,7 @@ class ToolResult:
 
 @dataclasses.dataclass
 class Context:
-    """Kontekst wywołania przekazywany obsłudze narzędzia nowego typu."""
+    """Klasa niesie kontekst wywołania przekazywany obsłudze narzędzia nowego typu."""
 
     server: Server
     spec: ToolSpec
@@ -891,7 +891,7 @@ class ToolSpec:
     result_properties: dict[str, Any] = dataclasses.field(default_factory=dict)
     kind: str = "read"
     common: list[str] | None = None
-    levels: dict[str, str] = dataclasses.field(default_factory=dict)  # poziom pól własnych: B (domyślnie), S albo F
+    levels: dict[str, str] = dataclasses.field(default_factory=dict)  # Pole zawiera poziom pól własnych: B (domyślnie), S albo F.
     target: Callable[[dict[str, Any]], str] | None = None
     etag_line: bool = False  # True: pierwszy wiersz wyniku w trybie domyślnym niesie etag (`@ etag=…`) dla unchanged_since.
     mask_output: bool = False  # True: treść wyniku przechodzi przez wspólny filtr maskujący poświadczenia (`mcp_guard.mask_result`).
@@ -906,7 +906,7 @@ class ToolSpec:
         return [f for f, who in COMMON_MATRIX.items() if who is _ALL or self.short in who]
 
     def format_key(self) -> str:
-        """Nazwa pola postaci wyniku: `format`, a przy kolizji z polem własnym `result_format`."""
+        """Zwraca nazwę pola postaci wyniku: `format`, a przy kolizji z polem własnym `result_format`."""
         return "result_format" if "format" in self.properties else "format"
 
     def field_property(self, field: str) -> dict[str, Any]:
@@ -956,7 +956,7 @@ def _type_matches(value: Any, declared: list[Any]) -> bool:
 
 
 def check_against_schema(data: dict[str, Any], output_schema: dict[str, Any]) -> list[str]:
-    """Zgodność `structuredContent` z `outputSchema` (wymagane pola i typy pól najwyższego poziomu)."""
+    """Sprawdza zgodność `structuredContent` z `outputSchema` (wymagane pola i typy pól najwyższego poziomu)."""
     problems = [f"brak pola wymaganego {name}" for name in output_schema.get("required", []) if name not in data]
     for name, definition in output_schema.get("properties", {}).items():
         if name not in data:
@@ -983,7 +983,7 @@ def _place(result: dict[str, Any], head: str, rest: str, value: Any) -> None:
 
 
 def select_fields(env: dict[str, Any], fields: list[str], allowed: dict[str, Any]) -> dict[str, Any]:
-    """Wybór pól wyniku (`fields`, także ścieżki `a.b`); nieznana nazwa na ToolError z listą dozwolonych."""
+    """Wybiera pola wyniku (`fields`, także ścieżki `a.b`); nieznana nazwa kończy się błędem ToolError z listą dozwolonych."""
     names = [name for name in allowed if name not in ("ok", "meta", "activity", "error", "digest", "saved_to", "unchanged", "etag",
                                                       "next_cursor")]
     result: dict[str, Any] = {"ok": env.get("ok", True)}
@@ -1007,7 +1007,7 @@ def select_fields(env: dict[str, Any], fields: list[str], allowed: dict[str, Any
 
 
 class ServerOptions(TypedDict, total=False):
-    """Opcjonalne ustawienia `Server` (argumenty nazwane)."""
+    """Klasa opisuje opcjonalne ustawienia `Server` (argumenty nazwane)."""
 
     names: list[str] | None
     area: str | None
@@ -1020,7 +1020,7 @@ class ServerOptions(TypedDict, total=False):
 
 @dataclasses.dataclass
 class _Call:
-    """Stan jednego wywołania narzędzia nowego typu, przekazywany między etapami budowy odpowiedzi."""
+    """Klasa przechowuje stan jednego wywołania narzędzia nowego typu i przekazuje go między etapami budowy odpowiedzi."""
 
     spec: ToolSpec
     arg: dict[str, Any]
@@ -1041,7 +1041,7 @@ class _Call:
 
 
 def _as_result(produced: Any) -> ToolResult:
-    """Wynik obsługi narzędzia jako `ToolResult`, ze znakami zastępczymi (nazwy plików spoza UTF-8) zamienionymi na `\\xNN`."""
+    """Zwraca wynik obsługi narzędzia jako `ToolResult`, ze znakami zastępczymi (nazwy plików spoza UTF-8) zamienionymi na `\\xNN`."""
     if isinstance(produced, ToolResult):
         result = produced
     elif isinstance(produced, str):
@@ -1059,7 +1059,7 @@ _DISK_FULL_ERRORS = (errno.ENOSPC, errno.EDQUOT, errno.EROFS)
 
 
 def _predictable_failure(caught: Exception) -> tuple[str, str, str] | None:
-    """(kod, komunikat, podpowiedź) dla niepowodzeń przewidywalnych w narzędziach plikowych: brak uprawnień, brak miejsca na dysku
+    """Zwraca krotkę (kod, komunikat, podpowiedź) dla niepowodzeń przewidywalnych w narzędziach plikowych: brak uprawnień, brak miejsca na dysku
     (także limit przydziału i system plików tylko do odczytu) oraz zbyt głębokie zagnieżdżenie danych; None dla innych wyjątków."""
     if isinstance(caught, PermissionError):
         return "permission", "Brak uprawnień systemu plików do wykonania operacji.", "Sprawdź prawa do pliku i katalogu."
@@ -1097,7 +1097,7 @@ def _mask_value(value: Any, found: list[str]) -> Any:
 
 
 def _mask_result(tool: str, result: ToolResult) -> None:
-    """Wspólny filtr rdzenia: treść wyniku (tekst, postacie, linie sterujące, treść dosłowna, dane) bez poświadczeń. Zamaskowane
+    """Wspólny filtr rdzenia usuwa poświadczenia z treści wyniku (tekst, postacie, linie sterujące, treść dosłowna, dane). Zamaskowane
     rodzaje trafiają do dziennika bezpieczeństwa i do szczegółów zdarzenia w dzienniku aktywności (bez wartości)."""
     found: list[str] = []
     for name in ("text", "markdown", "summary", "control", "verbatim", "data"):
@@ -1167,7 +1167,7 @@ def _stamp_result(result: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 class Server:
-    """Serwer MCP po stdio: protokół, wątek na wywołanie, serializacja wyjścia, wywołanie narzędzi obu rodzajów."""
+    """Klasa realizuje serwer MCP po stdio: protokół, wątek na wywołanie, serializację wyjścia i wywołanie narzędzi obu rodzajów."""
 
     def __init__(self, name: str, version: str, tools: Callable[[], dict[str, Any]],
                  instructions: str | Callable[[], str], **options: Unpack[ServerOptions]) -> None:
@@ -1186,7 +1186,7 @@ class Server:
         self.log_level: str | None = None  # Poziom z `logging/setLevel` (ma pierwszeństwo nad DANACO_CODE_MCP_CORE_LOG_NOTIFY_LEVEL).
         session_summary.set_server(name)
 
-    # -- wyjście
+    # Poniżej leżą metody wyjścia.
     def respond(self, id_: Any, result: dict[str, Any] | None = None, error: dict[str, Any] | None = None) -> None:
         if id_ is not None and mcp_detach.capture(id_, result, error):
             return  # Wywołanie przeniesione w tło: odpowiedź trafiła do zadania job-N.
@@ -1201,7 +1201,7 @@ class Server:
         self._send(message)
 
     def _send(self, message: dict[str, Any]) -> None:
-        """Jedyna ścieżka zapisu komunikatu JSON-RPC na wyjście (odpowiedzi i powiadomienia), pod `OUTPUT_LOCK`."""
+        """To jedyna ścieżka zapisu komunikatu JSON-RPC na wyjście (odpowiedzi i powiadomienia); działa pod `OUTPUT_LOCK`."""
         if self._emit:
             self._emit(message)
             return
@@ -1217,7 +1217,7 @@ class Server:
     def error_result(self, id_: Any, text: str) -> None:
         self.respond(id_, {"content": [{"type": "text", "text": text}], "isError": True})
 
-    # -- lista narzędzi
+    # Poniżej leżą metody listy narzędzi.
     def tool_names(self) -> list[str]:
         return list(self._names) if self._names is not None else list(self._tools())
 
@@ -1235,7 +1235,7 @@ class Server:
             result.append(tool)
         return result
 
-    # -- wywołanie
+    # Poniżej leżą metody wywołania.
     def call_tool(self, id_: Any, name: str, arg: dict[str, Any]) -> None:
         session_summary.set_server(self.name)  # Proces z kilkoma serwerami (testy) podpisuje pulpit nazwą serwera bieżącego wywołania.
         progress = mcp_notify.current()
@@ -1304,8 +1304,8 @@ class Server:
         do plików wyniku i nie trafia do `structuredContent` ani do dziennika."""
         text, data = result
         links = data.get("links") if isinstance(data, dict) else None
-        blocks = data.get("content_blocks") if isinstance(data, dict) else None  # bloki po tekście, przed odnośnikami
-        log_extra = data.get("log_extra") if isinstance(data, dict) else None  # pola tylko dla structured.jsonl
+        blocks = data.get("content_blocks") if isinstance(data, dict) else None  # Bloki występują po tekście i przed odnośnikami.
+        log_extra = data.get("log_extra") if isinstance(data, dict) else None  # Pola trafiają tylko do structured.jsonl.
         if isinstance(data, dict) and any(key in data for key in ("links", "content_blocks", "log_extra")):
             data = {key: value for key, value in data.items() if key not in ("links", "content_blocks", "log_extra")}
         failed = bool(self.is_error(data)) if self.is_error else False
@@ -1372,7 +1372,7 @@ class Server:
                                         f"(DANACO_CODE_MCP_{self.area}_TOOLS_ALLOWED: {', '.join(allowed)}).", "Nie należy szukać obejścia.")
 
     def _start_timer(self, call: _Call) -> threading.Timer | None:
-        """Zdarzenie „w toku” dla długich operacji (exec, net) po `ACTIVITY_VIEW_START_AFTER_MS`."""
+        """Zgłasza zdarzenie „w toku” dla długich operacji (exec, net) po `ACTIVITY_VIEW_START_AFTER_MS`."""
         delay = int(setting("CORE", "ACTIVITY_VIEW_START_AFTER_MS", default=2000, kind="int"))
         if call.spec.kind not in ("exec", "net") or not activity.view_enabled() or delay <= 0:
             return None
@@ -1410,7 +1410,7 @@ class Server:
         target = spec.target(arg) if spec.target else _default_target(arg)
         activity.record(activity.make_event(session, spec.name, spec.kind, "running", target, "Operacja w toku", phase="start", corr=corr))
 
-    # -- budowa odpowiedzi narzędzia nowego typu
+    # Poniżej leżą metody budowy odpowiedzi narzędzia nowego typu.
     def _build_response(self, call: _Call) -> dict[str, Any]:
         strict = bool(setting("CORE", "CLEAN_STRICT", default=True, kind="bool"))
         self._fill_envelope(call, strict)
@@ -1418,7 +1418,7 @@ class Server:
         return self._compose(call, strict)
 
     def _fill_envelope(self, call: _Call, strict: bool) -> None:
-        """Koperta wyniku: `ok`, dane, `etag`, kursor, błąd, odpowiedź „bez zmian”, zapis `save_to` i wybór pól."""
+        """Uzupełnia kopertę wyniku: `ok`, dane, `etag`, kursor, błąd, odpowiedź „bez zmian”, zapis `save_to` i wybór pól."""
         result = call.result
         call.env = {"ok": not call.failed}
         data = _envelope_data(call.spec, result, strict)
@@ -1426,7 +1426,7 @@ class Server:
         if call.error:
             call.env["error"] = {k: v for k, v in call.error.items() if v}
             if setting("CORE", "ERRORS", default="compact", choices=("compact", "verbose")) == "compact":
-                call.env["error"].pop("detail", None)  # nazwa klasy wyjątku tylko w trybie verbose
+                call.env["error"].pop("detail", None)  # Nazwa klasy wyjątku pozostaje tylko w trybie verbose.
             return
         call.env.update(data)
         if call.etag:
@@ -1486,7 +1486,7 @@ class Server:
 
     @staticmethod
     def _settle_status(call: _Call) -> None:
-        """Status zdarzenia: błąd wyniku, odmowa, limit albo status wymuszony przez narzędzie."""
+        """Ustala status zdarzenia: błąd wyniku, odmowa, limit albo status wymuszony przez narzędzie."""
         result, error = call.result, call.error
         if call.status == "ok" and result.is_error:
             call.status = "error"
@@ -1496,7 +1496,7 @@ class Server:
             call.status = result.status
 
     def _compose(self, call: _Call, strict: bool) -> dict[str, Any]:
-        """Tekst, `meta`, zdarzenie dziennika i odpowiedź MCP na podstawie gotowej koperty."""
+        """Buduje tekst, `meta`, zdarzenie dziennika i odpowiedź MCP na podstawie gotowej koperty."""
         result, ctx, env, error = call.result, call.ctx, call.env, call.error
         digest = result.digest or activity.digest_for(call.spec.name, {**(result.data or {}), **({"error": error} if error else {})},
                                                       call.status, ctx.note if ctx else "")
@@ -1544,10 +1544,10 @@ class Server:
         env, result = call.env, call.result
         content: list[dict[str, Any]] = [{"type": "text", "text": text}]
         if not call.failed and not env.get("unchanged") and not env.get("saved_to"):
-            content.extend(result.blocks)  # bloki (na przykład obraz) tylko przy treści wydanej modelowi w tej odpowiedzi
+            content.extend(result.blocks)  # Bloki (na przykład obraz) dochodzą tylko przy treści wydanej modelowi w tej odpowiedzi.
         if setting("CORE", "ACTIVITY_VIEW_BLOCK", default=False, kind="bool") and activity.view_enabled() and activity.block_wanted(event):
             content.append({"type": "text", "text": activity.format_row(event), "annotations": {"audience": ["user"]}})
-        append_result_links(content, result.links, call.failed, bool(env.get("unchanged")))  # po tekście i blokach obrazu; poza kopertą i dziennikiem
+        append_result_links(content, result.links, call.failed, bool(env.get("unchanged")))  # Odnośniki stoją po tekście i blokach obrazu, poza kopertą i dziennikiem.
         activity.record_structured(call.session, call.request_id, call.spec.name, {k: v for k, v in env.items() if k != "activity"},
                                    call.status, event.get("seq"))
         response: dict[str, Any] = {"content": content}
@@ -1581,7 +1581,7 @@ class Server:
                 meta["saved_tokens_est"] = result.saved_tokens_est
         return meta
 
-    # -- protokół
+    # Poniżej leżą metody protokołu.
     def handle(self, message: dict[str, Any], sync: bool = False) -> None:
         method, id_ = message.get("method"), message.get("id")
         if id_ is None:
@@ -1618,9 +1618,9 @@ class Server:
         self.respond(id_, {"protocolVersion": version, "capabilities": capabilities,
                            "serverInfo": {"name": self.name, "version": self.version}, "instructions": instructions})
 
-    # -- zasoby MCP (moduł mcp_resources; ładowany dopiero przy użyciu)
+    # Poniżej leżą metody zasobów MCP (moduł mcp_resources ładuje się dopiero przy użyciu).
     def _attach_resources(self) -> Any:
-        """Moduł `mcp_resources` związany z wysyłką tego serwera, z zarejestrowanymi zasobami rdzenia (idempotentnie)."""
+        """Zwraca moduł `mcp_resources` związany z wysyłką tego serwera, z zarejestrowanymi zasobami rdzenia; operacja jest idempotentna."""
         module = importlib.import_module("danaco_core.mcp_resources")
         module.bind(self._send)
         module.register_core()
@@ -1699,7 +1699,7 @@ class Server:
         thread.start()
 
     def _run_call(self, id_: Any, name: str, arguments: dict[str, Any], token: Any) -> None:
-        """Obsługa `tools/call` z kontekstem powiadomień postępu (`mcp_notify`); kontekst zamykany także po wyjątku."""
+        """Obsługuje `tools/call` z kontekstem powiadomień postępu (`mcp_notify`); kontekst jest zamykany także po wyjątku."""
         mcp_notify.open_call(token, self._send, id_, self.area or "CORE")
         try:
             self.call_tool(id_, name, arguments)

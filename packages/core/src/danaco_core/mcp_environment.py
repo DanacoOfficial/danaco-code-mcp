@@ -45,12 +45,12 @@ FAMILY_PREFIXES = (config.PREFIX,)
 
 
 def env_names(name: str) -> list[str]:
-    """Nazwa zmiennej do odczytu: dokładnie podana (bez aliasów)."""
+    """Zwraca nazwę zmiennej do odczytu: dokładnie podaną (bez aliasów)."""
     return [name]
 
 
 def env_get(name: str, default: str | None = None) -> str | None:
-    """Wartość zmiennej środowiska `name` albo `default`."""
+    """Zwraca wartość zmiennej środowiska `name` albo `default`."""
     return config.raw(name, default)
 
 
@@ -88,7 +88,7 @@ def server_name() -> str:
 
 
 def config_root() -> str:
-    """Korzeń repozytorium konfiguracji: `DANACO_CODE_MCP_CONFIG_ROOT`, a bez niej `/<serwer>/danaco-config`."""
+    """Zwraca korzeń repozytorium konfiguracji: `DANACO_CODE_MCP_CONFIG_ROOT`, a bez niej `/<serwer>/danaco-config`."""
     return config.raw("DANACO_CODE_MCP_CONFIG_ROOT") or f"/{server_name()}/danaco-config"
 
 
@@ -102,7 +102,7 @@ SUBAGENT_LAYOUTS = ("subagents/*-{id8}", "*/subagents/*-{id8}", "*/*/subagents/*
 
 
 def session_bases() -> list[str]:
-    """Katalogi `sessions`: obok `CLAUDE_CONFIG_DIR`, w `HOME` oraz `/<serwer>/danaco-users/sessions/<konto>`."""
+    """Zwraca katalogi `sessions`: obok `CLAUDE_CONFIG_DIR`, w `HOME` oraz `/<serwer>/danaco-users/sessions/<konto>`."""
     config_directory = config.raw("CLAUDE_CONFIG_DIR", "").strip()
     home = config.raw("HOME", "").strip()
     bases = [os.path.join(os.path.dirname(config_directory.rstrip("/")), "sessions")] if config_directory else []
@@ -114,14 +114,14 @@ def session_bases() -> list[str]:
 
 
 def find_session_dirs(id8: str) -> list[str]:
-    """Katalogi sesji `*-<id8>`: sesje główne i podagenci (`subagents/`)."""
+    """Zwraca katalogi sesji `*-<id8>`: sesje główne i podagenci (`subagents/`)."""
     patterns = [layout.format(id8=id8) for layout in SESSION_LAYOUTS + SUBAGENT_LAYOUTS]
     found = (path for base in session_bases() for pattern in patterns for path in glob.glob(os.path.join(base, pattern)))
     return list(dict.fromkeys(path for path in found if os.path.isdir(path)))
 
 
 def resolve_session_dir() -> str:
-    """Katalog sesji z $DANACO_SESSION albo odtworzony po id8 (CLAUDE_CODE_SESSION_ID)."""
+    """Zwraca katalog sesji z $DANACO_SESSION albo odtworzony po id8 (CLAUDE_CODE_SESSION_ID)."""
     current = config.raw("DANACO_SESSION", "").strip()
     if current and os.path.isdir(current):
         return current
@@ -196,13 +196,13 @@ def _allowed(name: str, names: frozenset[str], prefixes: tuple[str, ...]) -> boo
 
 
 def server_environment(source: dict[str, str] | None = None) -> dict[str, str]:
-    """Środowisko procesu serwera: zmienne z listy dozwolonej, bez nazw niosących poświadczenia."""
+    """Zwraca środowisko procesu serwera: zmienne z listy dozwolonej, bez nazw niosących poświadczenia."""
     env = config.environment() if source is None else source
     return {k: v for k, v in env.items() if k != MARKER and _allowed(k, SERVER_NAMES, SERVER_PREFIXES)}
 
 
 def command_environment(source: dict[str, str] | None = None, /, **extra: str) -> dict[str, str]:
-    """Środowisko polecenia `run` albo procesu pomocniczego: zestaw systemowy i zmienne `extra`."""
+    """Zwraca środowisko polecenia `run` albo procesu pomocniczego: zestaw systemowy i zmienne `extra`."""
     env = config.environment() if source is None else source
     result = {k: v for k, v in env.items() if _allowed(k, COMMAND_NAMES, COMMAND_PREFIXES)}
     result.update(extra)

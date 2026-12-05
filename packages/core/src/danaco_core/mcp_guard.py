@@ -99,14 +99,14 @@ def _load_secrets_guard() -> ModuleType | None:
 
 
 def status() -> dict[str, Any]:
-    """Źródło listy chronionej: `secrets_guard` albo `fallback` (z przyczyną) — do jawnego raportu."""
+    """Zwraca źródło listy chronionej: `secrets_guard` albo `fallback` (z przyczyną) — do jawnego raportu."""
     module = _load_secrets_guard()
     return {"source": "secrets_guard" if module else "fallback", "file": _STATE["source"], "reason": _STATE["reason"],
             "protected_env": protected_entries()}
 
 
 def protected_entries() -> list[str]:
-    """Ścieżki z DANACO_CODE_MCP_FILES_PATHS_PROTECTED (dwukropki; puste elementy pomijane)."""
+    """Zwraca ścieżki z DANACO_CODE_MCP_FILES_PATHS_PROTECTED (oddzielone dwukropkami; puste elementy są pomijane)."""
     return [p for p in mcp_environment.env_get("DANACO_CODE_MCP_FILES_PATHS_PROTECTED", "").split(":") if p.strip()]
 
 
@@ -155,7 +155,7 @@ def _announce_source() -> None:
 
 
 def canonical(path: str, cwd: str | None = None) -> tuple[str, str]:
-    """(postać leksykalna, postać rozwiązana): `~`, ścieżka względna wobec `cwd`, `..`, dowiązania symboliczne."""
+    """Zwraca parę (postać leksykalna, postać rozwiązana) i obsługuje `~`, ścieżkę względną wobec `cwd`, `..` oraz dowiązania symboliczne."""
     if not isinstance(path, str) or not path.strip() or "\x00" in path:
         raise PolicyDenied("Ścieżka jest pusta albo zawiera znak zerowy.")
     expanded = os.path.expanduser(path.strip())
@@ -189,7 +189,7 @@ FALLBACK_TREES = ("/root", "/etc/shadow", "/etc/gshadow")
 
 
 def _fallback_hit(path: str) -> bool:
-    """Lista zapasowa bez `secrets_guard`: pliki środowiska (`.env`, `.env.*` poza szablonami, `*.env`), `/root` i hasła systemowe."""
+    """Sprawdza listę zapasową bez `secrets_guard`: pliki środowiska (`.env`, `.env.*` poza szablonami, `*.env`), `/root` i hasła systemowe."""
     name = os.path.basename(path)
     env_file = name == ".env" or name.endswith(".env") or (name.startswith(".env.") and not name.endswith(ENV_TEMPLATE_SUFFIXES))
     return env_file or any(path == tree or path.startswith(tree + "/") or (tree.startswith("/etc/") and path.startswith(tree)) for tree in FALLBACK_TREES)
@@ -239,12 +239,12 @@ def check_path(op: str, path: str, cwd: str | None = None, tool: str = "") -> st
 
 
 def filter_paths(paths: Iterable[str], cwd: str | None = None) -> list[str]:
-    """Ścieżki niechronione z podanego zbioru (kolejność zachowana)."""
+    """Zwraca ścieżki niechronione z podanego zbioru (kolejność jest zachowana)."""
     return partition_paths(paths, cwd)[0]
 
 
 def partition_paths(paths: Iterable[str], cwd: str | None = None) -> tuple[list[str], int]:
-    """(ścieżki niechronione, liczba ukrytych przez politykę) — do licznika `hidden_by_policy`."""
+    """Zwraca parę (ścieżki niechronione, liczba ukrytych przez politykę) do licznika `hidden_by_policy`."""
     allowed: list[str] = []
     hidden = 0
     for item in paths:
@@ -256,10 +256,10 @@ def partition_paths(paths: Iterable[str], cwd: str | None = None) -> tuple[list[
 
 
 def exclusion_globs(root: str) -> list[str]:
-    """Wzorce `!…` dla `rg --glob`: chronione wpisy z DANACO_CODE_MCP_FILES_PATHS_PROTECTED leżące w `root` i człony według tej samej reguły co `is_protected`.
+    """Zwraca wzorce `!…` dla `rg --glob`: chronione wpisy z DANACO_CODE_MCP_FILES_PATHS_PROTECTED leżące w `root` i człony według tej samej reguły co `is_protected`.
 
     `rg` liczy wzorce względne od katalogu roboczego procesu, nie od przeszukiwanego katalogu, więc wpisy mają postać `!**/<ścieżka
-    względna do root>/**` (niezależną od katalogu roboczego; może też ukryć jednakowo nazwany katalog w innym miejscu drzewa)."""
+    względna do root>/**`. Wzorzec jest niezależny od katalogu roboczego i może też ukryć jednakowo nazwany katalog w innym miejscu drzewa."""
     segments = ALWAYS_SEGMENTS if _load_secrets_guard() else FALLBACK_SEGMENTS
     patterns = [f"!**/{name}/**" for name in segments]
     base = os.path.realpath(root)
@@ -272,7 +272,7 @@ def exclusion_globs(root: str) -> list[str]:
 _BLOCK = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)", re.DOTALL)
 _AUTH_HEADER = re.compile(r"(?im)^(\s*(?:proxy-)?authorization\s*:\s*)(?:(?:bearer|basic|token|digest)\s+)?\S+.*$")
 _BEARER = re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}")
-#: Fragmenty nazw niosących poświadczenie (zakres `RAW_SECRET_NAME` z `secrets_guard`, w tym nazwy polskie).
+#: Wzorzec obejmuje fragmenty nazw niosących poświadczenie (zakres `RAW_SECRET_NAME` z `secrets_guard`, w tym nazwy polskie).
 _FRAGMENT = (r"[A-Za-z0-9_]*(?:TOKEN|SECRET|SEKRET|KLUCZ|HASLO|HASŁO|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_KEY|"
              r"AUTH(?:ORIZATION)?(?![A-Za-z]))[A-Za-z0-9_]*")
 _PAIR = re.compile(r"(?P<name>\b" + _FRAGMENT + r")(?P<sep>[\"']?\s*[=:]\s*)(?P<value>\"[^\"\n]*\"|'[^'\n]*'|[^\s\"',;]+)", re.IGNORECASE)
@@ -330,15 +330,15 @@ def _masked(text: str, marker: _Marker, strict: bool, found: list[str] | None) -
 def mask(text: str) -> str:
     """Zastępuje poświadczenia znacznikiem [ZAMASKOWANO]: bloki kluczy prywatnych, Authorization/Bearer, znane formaty
     (JWT, ghp_, sk-, AKIA, xox i inne), dane w adresie URL, hasła w poleceniach, nagłówki z kluczem oraz pary nazwa=wartość dla
-    nazw z fragmentami TOKEN/SECRET/PASSWORD/API_KEY/PRIVATE_KEY/AUTH. Używane w dzienniku i nagłówkach żądań."""
+    nazw z fragmentami TOKEN/SECRET/PASSWORD/API_KEY/PRIVATE_KEY/AUTH. Funkcja działa w dzienniku i w nagłówkach żądań."""
     if not text:
         return text
     return _masked(text, lambda _kind: MASK, False, None)
 
 
 def mask_result(text: str) -> tuple[str, list[str]]:
-    """Maskowanie treści wyniku narzędzia: znacznik `[ZAMASKOWANO: <rodzaj>]` i lista rodzajów (po jednym wpisie na zamaskowany
-    fragment). Reguły jak w `mask`, z progiem 16 znaków dla wartości zmiennych."""
+    """Maskuje treść wyniku narzędzia: znacznik `[ZAMASKOWANO: <rodzaj>]` i lista rodzajów (po jednym wpisie na zamaskowany
+    fragment). Reguły są takie same jak w `mask`, z progiem 16 znaków dla wartości zmiennych."""
     if not text:
         return text, []
     found: list[str] = []

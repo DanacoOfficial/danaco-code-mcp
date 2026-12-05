@@ -76,8 +76,8 @@ def view_enabled() -> bool:
 def block_wanted(event: dict[str, Any]) -> bool:
     """Czy zdarzenie dołącza wiersz aktywności do wyniku jako blok dla użytkownika (przy `ACTIVITY_VIEW_BLOCK=1`).
 
-    `DANACO_CODE_MCP_CORE_ACTIVITY_VIEW_BLOCK_ON`: `all` (domyślnie) — każde zdarzenie; `errors` — status error, denied, limit albo exited;
-    `mutations` — rodzaj write, exec, task albo report. Nieznana wartość działa jak `all`."""
+    Zmienna `DANACO_CODE_MCP_CORE_ACTIVITY_VIEW_BLOCK_ON` przyjmuje wartości: `all` (domyślnie) oznacza każde zdarzenie; `errors` oznacza status error, denied, limit albo exited;
+    `mutations` oznacza rodzaj write, exec, task albo report. Nieznana wartość działa jak `all`."""
     mode = mcp_environment.env_get("DANACO_CODE_MCP_CORE_ACTIVITY_VIEW_BLOCK_ON", "all").strip().lower()
     if mode == "errors":
         return event.get("status") in BLOCK_ERROR_STATUSES
@@ -87,7 +87,7 @@ def block_wanted(event: dict[str, Any]) -> bool:
 
 
 def plural(count: float, one: str, few: str, many: str) -> str:
-    """Odmiana polska: 1 plik, 2 pliki, 5 plików, 22 pliki, 12 plików."""
+    """Zwraca polską odmianę rzeczownika po liczbie: 1 plik, 2 pliki, 5 plików, 22 pliki, 12 plików."""
     if count == 1:
         return one
     if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14:
@@ -105,7 +105,7 @@ def clip(text: str, limit: int) -> str:
 
 
 def format_duration(milliseconds: float) -> str:
-    """Czas w polskim zapisie: `0,2 s`, `38,0 s`, `4 min 12 s`."""
+    """Zwraca czas w polskim zapisie: `0,2 s`, `38,0 s`, `4 min 12 s`."""
     seconds = milliseconds / 1000
     if seconds < 60:
         return f"{seconds:.1f}".replace(".", ",") + " s"
@@ -205,7 +205,7 @@ UNCHANGED_DIGESTS = {"read": "Plik bez zmian od odczytu", "glob": "Wynik bez zmi
 
 
 def digest_for(tool: str, data: dict[str, Any], status: str = "ok", note: str = "") -> str:
-    """Jedno zdanie po polsku bez treści plików i bez powtarzania celu; zamaskowane i przycięte do DIGEST_MAX_CHARS."""
+    """Zwraca jedno zdanie po polsku bez treści plików i bez powtarzania celu; zamaskowane i przycięte do DIGEST_MAX_CHARS."""
     from danaco_core import naming
     short = naming.legacy_short(tool)
     text: str
@@ -223,7 +223,7 @@ def digest_for(tool: str, data: dict[str, Any], status: str = "ok", note: str = 
 
 
 class EventOptions(TypedDict, total=False):
-    """Pola zdarzenia podawane jako argumenty nazwane `make_event`."""
+    """Opisuje pola zdarzenia podawane jako argumenty nazwane `make_event`."""
 
     phase: str
     elapsed_ms: int | None
@@ -250,7 +250,7 @@ def _detail_rows(detail: list[str] | None, status: str) -> list[str]:
 
 def make_event(session: str, tool: str, kind: str, status: str, target: str = "", digest: str = "",
                **options: Unpack[EventOptions]) -> dict[str, Any]:
-    """Zdarzenie strumienia bez `seq` (nadawany przy zapisie); pola puste pomijane. `exit_code` dotyczy statusu `exited`."""
+    """Buduje zdarzenie strumienia bez `seq` (nadawany przy zapisie); pola puste są pomijane. `exit_code` dotyczy statusu `exited`."""
     event_status = status if status in STATUS_LABELS else "ok"
     event: dict[str, Any] = {
         "v": FORMAT_VERSION, "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "session": session,
@@ -265,7 +265,7 @@ def make_event(session: str, tool: str, kind: str, status: str, target: str = ""
 
 
 def format_row(event: dict[str, Any]) -> str:
-    """Wiersz czytelny (bez końcowego \\n) z ewentualnymi wierszami `detail`, ≤ 200 znaków każdy."""
+    """Zwraca wiersz czytelny (bez końcowego \\n) z ewentualnymi wierszami `detail`, ≤ 200 znaków każdy."""
     clock = event.get("ts", "")[11:19] or "00:00:00"
     label = STATUS_LABELS.get(event.get("status", "ok"), "OK")
     if event.get("status") == "exited" and event.get("exit_code") is not None:
@@ -397,7 +397,7 @@ STRING_LIMIT = 4000
 
 
 def _masked(value: Any) -> Any:
-    """Kopia struktury z zamaskowanymi poświadczeniami i przyciętymi długimi napisami."""
+    """Zwraca kopię struktury z zamaskowanymi poświadczeniami i przyciętymi długimi napisami."""
     if isinstance(value, str):
         return clip_text(mcp_guard.mask(value))
     if isinstance(value, dict):
@@ -450,7 +450,7 @@ def prune_once() -> None:
 
 
 def iter_events(session: str) -> Iterator[dict[str, Any]]:
-    """Zdarzenia sesji z activity.jsonl w kolejności zapisu (dla `danaco_report`); uszkodzone wiersze pomijane."""
+    """Zwraca zdarzenia sesji z activity.jsonl w kolejności zapisu (dla `danaco_report`); uszkodzone wiersze są pomijane."""
     path = os.path.join(results_output.session_dir(session), "activity.jsonl")
     try:
         with open(path, encoding="utf-8") as stream:

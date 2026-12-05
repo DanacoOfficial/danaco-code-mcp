@@ -25,7 +25,7 @@ from typing import Any, Protocol
 
 
 class Handle(Protocol):
-    """Zadanie w tle założone dla przeniesionego wywołania."""
+    """Protokół opisuje zadanie w tle założone dla przeniesionego wywołania."""
 
     job_id: str
 
@@ -41,7 +41,7 @@ class Slot:
     tool: str
     deliver: Callable[[str, Handle], None]
     cancel: Callable[[], None]
-    state: str = "running"  # running następnie detached następnie done albo running następnie done
+    state: str = "running"  # Pole zawiera stan: running, potem detached, potem done albo running, potem done.
     handle: Handle | None = None
     timer: threading.Timer | None = None
 
@@ -127,7 +127,7 @@ def close(request_id: Any) -> None:
 
 
 def result_text(result: dict[str, Any] | None, error: dict[str, Any] | None) -> tuple[str, bool]:
-    """Tekst odpowiedzi narzędzia (bloki `text` i odnośniki) oraz znacznik błędu."""
+    """Zwraca tekst odpowiedzi narzędzia (bloki `text` i odnośniki) oraz znacznik błędu."""
     if error:
         return f"Błąd JSON-RPC {error.get('code', '')}: {error.get('message', '')}", True
     result = result or {}

@@ -38,7 +38,7 @@ sys.dont_write_bytecode = True
 
 
 class SaveError(Exception):
-    """Nieprawidłowy cel `save_to` (kod błędu invalid_argument)."""
+    """Wyjątek oznacza nieprawidłowy cel `save_to` (kod błędu invalid_argument)."""
 
     code = "invalid_argument"
 
@@ -48,7 +48,7 @@ def results_dir() -> str:
 
 
 def safe_session(session: str) -> str:
-    """Identyfikator sesji bezpieczny jako nazwa katalogu."""
+    """Zwraca identyfikator sesji bezpieczny jako nazwa katalogu."""
     cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", session or "")[:80].strip(".")
     return cleaned or "bez-sesji"
 
@@ -107,7 +107,7 @@ def _create(target: str, overwrite: bool) -> tuple[int, str]:
 
 
 def size_text(size: int) -> str:
-    """Rozmiar pliku w opisie odnośnika: bajty, KB albo MB z jednym miejscem po przecinku."""
+    """Zwraca rozmiar pliku w opisie odnośnika: bajty, KB albo MB z jednym miejscem po przecinku."""
     if size < 1024:
         return f"{size} B"
     if size < 1024 * 1024:
@@ -116,7 +116,7 @@ def size_text(size: int) -> str:
 
 
 def _note_saved_link(core: Any, save_to: str, session: str, written: str, size: int) -> None:
-    """Odnośnik rdzenia do zapisanego pliku (`zapis save_to (<rozmiar>)`): ścieżka względna na zasób sesji `files/`, bezwzględna na plik."""
+    """Zapisuje odnośnik rdzenia do zapisanego pliku (`zapis save_to (<rozmiar>)`): ścieżkę względną zamienia na zasób sesji `files/`, a bezwzględną na plik."""
     description = f"zapis save_to ({size_text(size)})"
     base = os.path.realpath(os.path.join(session_dir(session), "files"))
     target = os.path.realpath(written)
@@ -131,7 +131,7 @@ def save_text(text: str, save_to: str, session: str, tool: str = "", preview_lin
     target = resolve_save_target(save_to, session, tool)
     overwrite = mcp_environment.env_get("DANACO_CODE_MCP_CORE_SAVE_TO_OVERWRITE", "0").strip() == "1"
     from danaco_core import mcp_core  # Import w funkcji: rdzeń importuje ten moduł (cykl).
-    stamped = text if text.startswith(mcp_core.MARK_SHORT) else mcp_core.MARK_FULL + "\n" + text  # pierwszy wiersz pliku wyniku
+    stamped = text if text.startswith(mcp_core.MARK_SHORT) else mcp_core.MARK_FULL + "\n" + text  # Oznaczenie staje się pierwszym wierszem pliku wyniku.
     data = stamped.encode("utf-8")
     fd, written = _create(target, overwrite)
     try:
@@ -142,7 +142,7 @@ def save_text(text: str, save_to: str, session: str, tool: str = "", preview_lin
             written = target
     except OSError as error:
         try:
-            os.unlink(written)  # niedokończony plik (tymczasowy albo częściowy)
+            os.unlink(written)  # Niedokończony plik (tymczasowy albo częściowy) jest usuwany.
         except OSError:
             pass
         raise SaveError(f"Zapis save_to nie powiódł się: {error.strerror or error.__class__.__name__}.") from None

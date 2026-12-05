@@ -35,7 +35,7 @@ FLAT_CLIENTS = ("render",)
 ENTRY_PATTERN = re.compile(r"^Danaco[A-Z0-9][A-Za-z0-9]*$")
 EMPTY_SCHEMA = {"type": "object", "properties": {}, "additionalProperties": False}
 ENTRY_ANNOTATIONS = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
-#: Narzędzia katalogu programów udostępniane po wywołaniu dowolnej kategorii.
+#: Stała wymienia narzędzia katalogu programów udostępniane po wywołaniu dowolnej kategorii.
 PROGRAMS_COMMON = ("ProgramsDescribe", "ProgramsRun", "SearchPrograms", "ProgramsCatalog")
 PROGRAMS_COMMON_KEY = "Programs"
 VM_CATALOG = "VmCatalog"
@@ -43,17 +43,17 @@ VM_CATALOG = "VmCatalog"
 
 @dataclasses.dataclass(frozen=True)
 class Entry:
-    """Pozycja startowa: nazwa, tytuł, opis (do 450 znaków) i sposób doboru członków grupy."""
+    """Klasa opisuje pozycję startową: nazwa, tytuł, opis (do 450 znaków) i sposób doboru członków grupy."""
 
     name: str
     title: str
     description: str
     program: str = ""        # Klucz programu: wszystkie narzędzia programu należą do grupy.
-    prefix: str = ""         # przedrostek nazw narzędzi (pule maszyn)
+    prefix: str = ""         # Pole zawiera przedrostek nazw narzędzi (pule maszyn).
     extra: tuple[str, ...] = ()
     category: str = ""       # Narzędzie kategorii programów (`Programs<Kategoria>`), do którego pozycja przekazuje wywołanie.
-    subcategory: str = ""    # klucz podkategorii katalogu: pozycja widoczna po otwarciu kategorii `parent`
-    parent: str = ""         # pozycja kategorii nadrzędnej (`Danaco<Kategoria>`) dla podkategorii
+    subcategory: str = ""    # Pole zawiera klucz podkategorii katalogu; pozycja jest widoczna po otwarciu kategorii `parent`.
+    parent: str = ""         # Pole wskazuje pozycję kategorii nadrzędnej (`Danaco<Kategoria>`) dla podkategorii.
 
     def members(self, by_program: dict[str, list[str]]) -> list[str]:
         """Narzędzia grupy obecne w serwerze; grupa bez własnych narzędzi (na przykład pula spoza przydziału) jest pusta."""
@@ -217,12 +217,12 @@ INSTRUCTIONS = (
 
 
 def enabled() -> bool:
-    """Tryb grup: `DANACO_CODE_MCP_CORE_GROUPS` (domyślnie włączony)."""
+    """Zwraca tryb grup: `DANACO_CODE_MCP_CORE_GROUPS` (domyślnie włączony)."""
     return mcp_core.setting("CORE", "GROUPS", default=True, kind="bool") is not False
 
 
 def problems(name: str) -> list[str]:
-    """Naruszenia nazwy pozycji grupy: wzorzec `Danaco<Grupa>` (klasa nazw poza słownikiem rodzin narzędzi) i długość."""
+    """Zwraca naruszenia nazwy pozycji grupy: wzorzec `Danaco<Grupa>` (klasa nazw poza słownikiem rodzin narzędzi) i długość."""
     found: list[str] = []
     if not ENTRY_PATTERN.match(name):
         found.append(f"{name}: pozycja grupy musi pasować do {ENTRY_PATTERN.pattern}")
@@ -232,7 +232,7 @@ def problems(name: str) -> list[str]:
 
 
 def shorten(text: str, limit: int = DESCRIPTION_LIMIT) -> str:
-    """Opis skrócony do `limit` znaków: część przed `# Instrukcje` (pierwszy akapit), cięcie na końcu zdania albo słowa."""
+    """Zwraca opis skrócony do `limit` znaków: część przed `# Instrukcje` (pierwszy akapit), cięcie na końcu zdania albo słowa."""
     head = re.split(r"\n\s*#\s*Instrukcje|\n\s*\n", str(text or "").strip(), maxsplit=1)[0]
     head = re.sub(r"\s+", " ", head).strip()
     if len(head) <= limit:
@@ -245,12 +245,12 @@ def shorten(text: str, limit: int = DESCRIPTION_LIMIT) -> str:
 
 
 def is_category(name: str) -> bool:
-    """Narzędzie kategorii programów (`Programs<Kategoria>`), ukryte za pozycją `Danaco<Kategoria>`."""
+    """Zwraca narzędzie kategorii programów (`Programs<Kategoria>`), które jest ukryte za pozycją `Danaco<Kategoria>`."""
     return name.startswith(PROGRAMS_COMMON_KEY) and name not in PROGRAMS_COMMON
 
 
 def tool_group_schema() -> dict:
-    """Schemat pozycji grupy narzędzi: bez pola wykaz narzędzi grupy, z polem `tool` udostępnienie tylko tego narzędzia."""
+    """Zwraca schemat pozycji grupy narzędzi: bez pola wykaz narzędzi grupy, z polem `tool` udostępnienie tylko tego narzędzia."""
     return {"type": "object", "properties": {"tool": {"type": "string", "description": (
         "Nazwa narzędzia grupy z wykazu; udostępnia wyłącznie to narzędzie z pełnym schematem parametrów. Domyślnie brak: "
         "wynikiem jest wykaz narzędzi grupy.")}}, "additionalProperties": False}
@@ -269,7 +269,7 @@ def entry(name: str) -> Entry | None:
     return None
 
 
-#: Pozycja kategorii na klucz kategorii katalogu (`subcategories.json` programu programs).
+#: Mapa przypisuje pozycji kategorii klucz kategorii katalogu (`subcategories.json` programu programs).
 CATEGORY_KEYS = {"Danaco3d": "3d", "DanacoAi": "ai", "DanacoAudio": "audio", "DanacoCode": "code", "DanacoData": "data",
                  "DanacoDevops": "devops", "DanacoDiagnostics": "diagnostics", "DanacoDocuments": "documents",
                  "DanacoGraphics": "graphics", "DanacoImages": "images", "DanacoMobile": "mobile", "DanacoOwn": "danaco",
@@ -312,7 +312,7 @@ def sub_entries() -> tuple[Entry, ...]:
 
 
 def membership(by_program: dict[str, list[str]]) -> dict[str, list[str]]:
-    """Klucz grupy na narzędzia: pozycje `Danaco*` z członkami oraz klucz `Programs` (narzędzia katalogu)."""
+    """Zwraca mapę klucza grupy na narzędzia: pozycje `Danaco*` z członkami oraz klucz `Programs` (narzędzia katalogu)."""
     groups = {item.name: item.members(by_program) for item in ENTRIES}
     groups = {key: names for key, names in groups.items() if names}
     common = [name for names in by_program.values() for name in names if name in PROGRAMS_COMMON]
@@ -326,7 +326,7 @@ def grouped_names(by_program: dict[str, list[str]]) -> set[str]:
     return {name for names in membership(by_program).values() for name in names}
 
 
-#: Opisy poziomu drugiego (do 450 znaków) narzędzi w wykazie otwartej grupy; brak wpisu = pierwszy akapit opisu narzędzia.
+#: Stała zawiera opisy poziomu drugiego (do 450 znaków) narzędzi w wykazie otwartej grupy; brak wpisu oznacza pierwszy akapit opisu narzędzia.
 LEVEL2: dict[str, str] = {
     "Nurt": "Wykonuje programy języka Danaco Nurt: odczyt, wyszukiwanie i zmiany plików, uruchamianie programów bez powłoki, procesy, git i sieć. Każda zmiana trafia do dziennika i daje się cofnąć poleceniem undo. To podstawowe narzędzie pracy agenta w systemie.",
     "Bash": "Wykonuje polecenia powłoki bash, zachowując katalog roboczy, zmienne i aktywowane środowiska między kolejnymi wywołaniami. Polecenie dłuższe niż limit czasu nie jest przerywane, lecz działa dalej w tle. Do czytania, wyszukiwania i edycji plików służą narzędzia plikowe.",
@@ -415,7 +415,7 @@ LEVEL2: dict[str, str] = {
 
 
 def listing(name: str, tools: Iterable[dict], instructions: str = "") -> str:
-    """Wynik otwarcia grupy (poziom 2): narzędzia z opisami do 450 znaków i sposób wywołania."""
+    """Zwraca wynik otwarcia grupy (poziom 2): narzędzia z opisami do 450 znaków i sposób wywołania."""
     rows = [f"Narzędzia grupy {name}. Wybrane narzędzie udostępnia wywołanie {name} z polem tool (np. tool=\"Read\"); "
             "potem jest ono dostępne jako mcp__Danaco__<Narzędzie> z pełnym schematem parametrów.", ""]
     for tool in tools:

@@ -56,11 +56,11 @@ sys.dont_write_bytecode = True
 SCHEMA_VERSION = 1
 FILE_NAME = "session.json"
 LOCK_NAME = "session.json.lock"
-WINDOW_S = 0.5                    # okno łączenia zapisów
-TEXT_LIMIT = 200                  # najdłuższy napis w obiekcie
+WINDOW_S = 0.5                    # Stała określa okno łączenia zapisów.
+TEXT_LIMIT = 200                  # Stała określa najdłuższy napis w obiekcie.
 SCAN_LIMIT = 20 * 1024 * 1024     # Ile bajtów dziennika czyta jeden przebieg (i pierwszy przebieg w całości).
 TAIL_BYTES = 64 * 1024            # Ile końca activity.md wystarcza na ostatnie zdarzenia.
-RUNNING_KEEP = 200                # najwyżej tyle niezakończonych wywołań w pamięci przebiegu
+RUNNING_KEEP = 200                # Stała ogranicza liczbę niezakończonych wywołań w pamięci przebiegu.
 STATUS_COUNTERS = ("ok", "unchanged", "error", "denied", "limit", "exited", "stopped")
 COUNTER_KEYS = ("calls", *STATUS_COUNTERS, "masked", "truncated")
 TASK_KEYS = ("total", "open", "pending", "in_progress", "blocked", "ready", "done", "cancelled", "overdue")
@@ -70,7 +70,7 @@ READER_MODULES = {"tasks": "danaco_tasks.store", "jobs": "danaco_shell.jobs", "a
 _SERVER = {"name": ""}
 _LOCK = threading.Lock()
 _SLOTS: dict[str, dict[str, Any]] = {}   # Katalog sesji na {next, timer, pending, session}.
-_SCANS: dict[str, dict[str, Any]] = {}   # katalog sesji na stan przyrostowego odczytu dziennika
+_SCANS: dict[str, dict[str, Any]] = {}   # Słownik przypisuje katalogowi sesji stan przyrostowego odczytu dziennika.
 _WRITE_LOCK = threading.Lock()
 
 
@@ -85,11 +85,11 @@ def set_server(name: str) -> None:
 
 def _text(value: Any) -> str:
     masked = mcp_guard.mask(str(value))
-    return masked if len(masked) <= TEXT_LIMIT else activity.clip(masked, TEXT_LIMIT)  # wiersze activity.md bez zmiany odstępów
+    return masked if len(masked) <= TEXT_LIMIT else activity.clip(masked, TEXT_LIMIT)  # Wiersze activity.md zachowują odstępy.
 
 
 def _clean(value: Any) -> Any:
-    """Kopia struktury z napisami po `mask` i przyciętymi do TEXT_LIMIT."""
+    """Zwraca kopię struktury z napisami po `mask` i przyciętymi do TEXT_LIMIT."""
     if isinstance(value, str):
         return _text(value)
     if isinstance(value, dict):
@@ -115,7 +115,7 @@ def _setting(area: str, param: str) -> str:
 
 
 def tasks_state_path(session_name: str) -> str:
-    """Plik stanu zadań sesji (jak `danaco_tasks.store.store_path`)."""
+    """Zwraca plik stanu zadań sesji (tak samo jak `danaco_tasks.store.store_path`)."""
     explicit = _setting("TASKS", "DIR")
     if explicit:
         base = explicit
@@ -128,12 +128,12 @@ def tasks_state_path(session_name: str) -> str:
 
 
 def jobs_directory() -> str:
-    """Katalog zadań w tle (jak `danaco_shell.tools.jobs_dir`)."""
+    """Zwraca katalog zadań w tle (tak samo jak `danaco_shell.tools.jobs_dir`)."""
     return _setting("SHELL", "JOBS_DIR") or os.path.join(config.raw("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "shell-jobs")
 
 
 def account() -> str:
-    """Konto serwera: DANACO_CODE_MCP_ACCOUNT albo nazwa użytkownika procesu (bez poświadczeń)."""
+    """Zwraca konto serwera: DANACO_CODE_MCP_ACCOUNT albo nazwę użytkownika procesu (bez poświadczeń)."""
     name = config.raw("DANACO_CODE_MCP_ACCOUNT", "").strip()
     if name:
         return name
@@ -147,7 +147,7 @@ def server_name() -> str:
     return _SERVER["name"] or os.path.splitext(os.path.basename(sys.argv[0] or ""))[0]
 
 
-# -- dziennik: liczniki przyrostowe i trwające wywołania
+# Poniżej leży dziennik: liczniki przyrostowe i trwające wywołania.
 
 def _fresh_scan() -> dict[str, Any]:
     return {"inode": None, "offset": 0, "counters": dict.fromkeys(COUNTER_KEYS, 0), "partial": False, "open": {}}
@@ -178,7 +178,7 @@ def _absorb(scan: dict[str, Any], event: dict[str, Any]) -> None:
 
 
 def _scan_events(directory: str) -> dict[str, Any]:
-    """Stan odczytu `activity.jsonl` po doczytaniu nowych bajtów (całych wierszy)."""
+    """Zwraca stan odczytu `activity.jsonl` po doczytaniu nowych bajtów (całych wierszy)."""
     scan = _SCANS.setdefault(directory, _fresh_scan())
     path = os.path.join(directory, "activity.jsonl")
     try:
@@ -222,7 +222,7 @@ def _running(scan: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _last_events(directory: str, limit: int) -> list[str]:
-    """Ostatnie `limit` wierszy `activity.md` (bez oznaczenia pliku i bez wierszy `  > przyczyna`)."""
+    """Zwraca ostatnie `limit` wierszy `activity.md` (bez oznaczenia pliku i bez wierszy `  > przyczyna`)."""
     path = os.path.join(directory, "activity.md")
     try:
         with open(path, "rb") as stream:
@@ -238,7 +238,7 @@ def _last_events(directory: str, limit: int) -> list[str]:
     return rows[-limit:] if limit > 0 else []
 
 
-# -- pliki wyników
+# Poniżej leżą pliki wyników.
 
 def _count_files(directory: str) -> int:
     total = 0
@@ -256,7 +256,7 @@ def _overflow_count() -> int:
         return 0
 
 
-# -- budowa obiektu
+# Poniżej leży budowa obiektu.
 
 def _tasks(session_name: str) -> dict[str, int]:
     module = _reader("tasks")
