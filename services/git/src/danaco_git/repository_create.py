@@ -204,6 +204,7 @@ def plan(options: CreateOptions, paths: dict[str, str], kind: str) -> list[dict[
 
 
 def create_layout(options: CreateOptions, paths: dict[str, str], journal: Journal) -> list[str]:
+    """Zakłada pełny układ katalogu projektu i zwraca ścieżki z pierwszego poziomu (podkatalogi i dzienniki wynikają z układu standardu)."""
     created: list[str] = []
     try:
         os.mkdir(paths["project"])
@@ -223,7 +224,7 @@ def create_layout(options: CreateOptions, paths: dict[str, str], journal: Journa
             created.append(path)
     except OSError as error:
         raise GitError("internal", f"Utworzenie drzewa katalogów w {paths['project']}: {error}") from None
-    return [paths["project"], *created]
+    return [paths["project"], *[path for path in created if os.path.dirname(path) == paths["project"]]]
 
 
 def remote_url(options: CreateOptions) -> str:
