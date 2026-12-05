@@ -1,0 +1,10 @@
+[Unit]
+Description=App
+ConditionPathExists=!/srv/app/disabled
+
+[Service]
+ExecStart=/usr/bin/postgres
+AssertPathExists=/srv/app/license
+
+[Install]
+WantedBy=multi-user.target

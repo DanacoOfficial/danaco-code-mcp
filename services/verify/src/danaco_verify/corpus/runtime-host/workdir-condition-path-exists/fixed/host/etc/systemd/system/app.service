@@ -1,0 +1,9 @@
+[Unit]
+Description=App
+ConditionPathExists=/srv/app/enabled
+
+[Service]
+ExecStart=/usr/bin/postgres
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=App
+
+[Service]
+EnvironmentFile=/etc/app/app.env
+ExecStart=$APP_HOME/bin/run
+
+[Install]
+WantedBy=multi-user.target

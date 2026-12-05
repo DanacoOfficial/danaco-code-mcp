@@ -1,0 +1,8 @@
+[Unit]
+Description=Caddy of cloud
+
+[Service]
+ExecStart=/usr/bin/caddy run --config /srv/nexus/shared/caddy/Caddyfile
+
+[Install]
+WantedBy=multi-user.target

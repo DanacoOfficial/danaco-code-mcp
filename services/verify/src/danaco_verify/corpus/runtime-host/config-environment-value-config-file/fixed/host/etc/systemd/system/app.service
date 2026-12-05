@@ -1,0 +1,9 @@
+[Unit]
+Description=App
+
+[Service]
+EnvironmentFile=/etc/app/app.env
+ExecStart=/usr/bin/postgres
+
+[Install]
+WantedBy=multi-user.target

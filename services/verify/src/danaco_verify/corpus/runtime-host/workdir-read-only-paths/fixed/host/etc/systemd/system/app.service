@@ -1,0 +1,9 @@
+[Unit]
+Description=App
+
+[Service]
+ExecStart=/usr/bin/postgres
+ReadOnlyPaths=/srv/app/config
+
+[Install]
+WantedBy=multi-user.target

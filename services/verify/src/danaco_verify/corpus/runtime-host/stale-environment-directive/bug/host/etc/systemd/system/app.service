@@ -1,0 +1,9 @@
+[Unit]
+Description=App
+
+[Service]
+Environment=DATA_DIR=/srv/environments/dev/nexus/data/app
+ExecStart=/usr/bin/postgres
+
+[Install]
+WantedBy=multi-user.target

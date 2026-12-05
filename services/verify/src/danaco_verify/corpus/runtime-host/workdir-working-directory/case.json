@@ -1,0 +1,15 @@
+{
+  "area": "runtime-host",
+  "expect": [
+    {
+      "rule": "runtime-host.unit-workdir-missing",
+      "path": "host/etc/systemd/system/app.service",
+      "line": 5
+    }
+  ],
+  "config": {
+    "host_root": "host",
+    "require_systemd": false
+  },
+  "scope": "full"
+}

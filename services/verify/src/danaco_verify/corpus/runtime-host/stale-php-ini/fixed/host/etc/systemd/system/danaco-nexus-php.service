@@ -1,0 +1,8 @@
+[Unit]
+Description=PHP of cloud
+
+[Service]
+ExecStart=/usr/bin/php-fpm --php-ini /etc/php/nextcloud.ini
+
+[Install]
+WantedBy=multi-user.target

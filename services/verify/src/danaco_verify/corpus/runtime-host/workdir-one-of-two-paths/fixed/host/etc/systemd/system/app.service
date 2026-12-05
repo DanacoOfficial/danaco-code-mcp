@@ -1,0 +1,10 @@
+[Unit]
+Description=App
+
+[Service]
+ExecStart=/usr/bin/postgres
+ReadWritePaths=/srv/app/a /srv/app/b -/srv/app/optional
+InaccessiblePaths=-/srv/app/hidden
+
+[Install]
+WantedBy=multi-user.target

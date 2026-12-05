@@ -1,0 +1,9 @@
+[Unit]
+Description=Postgres of Nexus
+
+[Service]
+ExecStart=/usr/bin/postgres
+ReadWritePaths=/srv/nexus/data/postgres
+
+[Install]
+WantedBy=multi-user.target
