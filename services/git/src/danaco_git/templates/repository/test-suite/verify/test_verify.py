@@ -14,6 +14,7 @@ import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -76,13 +77,14 @@ class ConfigurabilityTests(unittest.TestCase):
 
     def test_default_outside_config_is_reported_and_inside_is_allowed(self):
         source = 'import os\nA = os.environ.get("APP_MODE", "dev")\n'
-        self.assertEqual(rules(source, env_example="APP_MODE=\n"), ["default-outside-config"])
-        self.assertEqual(rules(source, path="app/config.py", env_example="APP_MODE=\n"), [])
+        self.assertEqual(rules(source, env_example="# tryb\nAPP_MODE=\n"), ["default-outside-config", "variable-read-outside-config"])
+        self.assertEqual(rules(source, path="app/config.py", env_example="# tryb\nAPP_MODE=\n"), [])
 
     def test_variable_documentation_is_checked_both_ways(self):
         source = 'import os\nA = os.environ["APP_MODE"]\n'
-        self.assertEqual(rules(source, env_example="# opis\nOTHER=\n"), ["variable-undocumented", "variable-unused"])
-        self.assertEqual(rules(source, env_example="APP_MODE=\n"), [])
+        self.assertEqual(rules(source, path="app/config.py", env_example="# opis\nOTHER=\n"), ["variable-undocumented", "variable-unused"])
+        self.assertEqual(rules(source, path="app/config.py", env_example="# opis\nAPP_MODE=\n"), [])
+        self.assertEqual(rules(source, path="app/config.py", env_example="APP_MODE=\n"), ["variable-description-missing"])
 
     def test_script_environment_reads_with_and_without_defaults(self):
         reads = configurability.environment_reads('const a = process.env.A ?? "x";\nconst b = process.env["B"];\nos.Getenv("C")\nenv::var("D")\n')
@@ -124,16 +126,14 @@ class PureFunctionTests(unittest.TestCase):
         configured = [{"path": "x", "stack": "go"}]
         self.assertEqual(verify.find_components("/unused", ["pyproject.toml"], {"components": configured}), configured)
 
-    def test_static_plan_depends_on_stack_and_changed_files(self):
+    def test_static_plan_contains_only_dead_code_of_python(self):
         python = {"path": ".", "stack": "python"}
-        self.assertEqual([item[0] for item in verify.static_plan(python, None)], ["ruff", "mypy", "martwy kod"])
+        self.assertEqual([item[0] for item in verify.static_plan(python, None)], ["martwy kod"])
         self.assertEqual(verify.static_plan(python, []), [])
         self.assertEqual(verify.static_plan(python, ["pyproject.toml"]), [])
-        self.assertEqual(verify.static_plan(python, ["a.py"])[0][2][-1], "a.py")
-        self.assertEqual(len(verify.static_plan({"path": "web", "stack": "node"}, ["a.ts"])), 2)
-        self.assertEqual(len(verify.static_plan({"path": ".", "stack": "go"}, None)), 3)
-        self.assertEqual(len(verify.static_plan({"path": ".", "stack": "rust"}, None)), 2)
-        self.assertEqual(verify.static_plan({"path": ".", "stack": "unknown"}, None), [])
+        self.assertEqual(verify.static_plan(python, ["a.py"])[0][2][1], "a.py")
+        for stack in ("node", "go", "rust", "unknown"):
+            self.assertEqual(verify.static_plan({"path": ".", "stack": stack}, None), [], stack)
 
     def test_changes_belong_to_the_deepest_matching_component(self):
         components = [{"path": ".", "stack": "rust"}, {"path": "app", "stack": "node"}, {"path": "svc", "stack": "python"}]
@@ -277,10 +277,7 @@ class RootTests(RepositoryCase):
     def install(self):
         """Funkcja kopiuje narzędzia weryfikacji do tymczasowego repozytorium i zapisuje konfigurację."""
         target = os.path.join(self.root, "tools", "verify")
-        os.makedirs(target)
-        for name in ("verify.py", "configurability.py"):
-            with open(os.path.join(VERIFY_DIRECTORY, name), encoding="utf-8") as source, open(os.path.join(target, name), "w", encoding="utf-8") as stream:
-                stream.write(source.read())
+        shutil.copytree(VERIFY_DIRECTORY, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         self.write(".github/verify.json", json.dumps({"mode": "report"}))
         self.write("a.py", "A = 1\n")
         self.commit()
