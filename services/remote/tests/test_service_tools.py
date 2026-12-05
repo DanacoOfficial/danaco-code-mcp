@@ -6,7 +6,7 @@
 # Responsibility:   Testy integracyjne usługi zdalnej.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy integracyjne usługi zdalnej: punkt MCP, wykaz narzędzi, odmowa bez klucza, katalog programów i narzędzia maszyn."""
 from __future__ import annotations

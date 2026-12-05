@@ -6,7 +6,7 @@
 # Responsibility:   Narzędzie VmCatalog.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Narzędzie VmCatalog: tekst wykazu, bloki `resource_link` (wykaz maszyn `danaco://programs/vms`, skill puli, skill wspólny i `vms.json`),
 wyłączenie odnośników zmienną `DANACO_CODE_MCP_CORE_RESULT_LINKS` oraz zasób wykazu maszyn. Serwer Danaco w osobnym procesie na katalogu próbnym."""

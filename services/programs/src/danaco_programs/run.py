@@ -6,7 +6,7 @@
 # Responsibility:   Elementy narzędzia ProgramsRun.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Elementy narzędzia ProgramsRun: ucięcie i zapis wyjścia, konto na nexusie, odnośniki do wyników i podgląd obrazu."""
 from __future__ import annotations

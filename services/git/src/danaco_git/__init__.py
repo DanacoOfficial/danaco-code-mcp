@@ -6,7 +6,7 @@
 # Responsibility:   Program git pakietu Danaco MCP.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Program git pakietu Danaco MCP: stan, diff, historia i bezpieczne zapisy repozytorium (GitStatus … GitBranch)."""
 

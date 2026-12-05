@@ -6,7 +6,7 @@
 # Responsibility:   Testy narzędzia Status.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy narzędzia Status: rejestracja, układ tekstu, sekcje, etag i `unchanged_since`, formaty, `fields`, błędy argumentów,
 odnośniki, zdarzenie dziennika i funkcje renderujące. Serwery działają w procesie testu; zadania w tle i agentów

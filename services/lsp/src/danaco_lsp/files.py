@@ -6,7 +6,7 @@
 # Responsibility:   Odczyt plików źródłowych tylko ze zwykłych plików w granicy rozmiaru.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Odczyt plików źródłowych tylko ze zwykłych plików w granicy rozmiaru."""
 from __future__ import annotations

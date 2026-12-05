@@ -6,7 +6,7 @@
 # Responsibility:   Testy pulpitu sesji `session.json` w programie Session.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy pulpitu sesji `session.json` w programie Session: liczniki, zadania, budowa z plików przy kilku procesach, maskowanie,
 przełączniki i ograniczanie zapisów. Zadania czyta `read_state` programu Tasks; zadania w tle i agentów zastępują

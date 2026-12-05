@@ -6,7 +6,7 @@
 # Responsibility:   Testy bezpieczeństwa i odporności narzędzi odczytu.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy bezpieczeństwa i odporności narzędzi odczytu: pliki nieregularne, filtry czasu przez politykę ścieżek, nazwy plików spoza UTF-8
 oraz budżety wyników wyliczane z `MAX_MCP_OUTPUT_TOKENS`."""

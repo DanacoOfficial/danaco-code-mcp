@@ -6,7 +6,7 @@
 # Responsibility:   Klient LSP po stdio.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Klient LSP po stdio: ramki Content-Length, żądania z oczekiwaniem, powiadomienia, diagnostyka i synchronizacja dokumentów."""
 from __future__ import annotations

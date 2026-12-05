@@ -6,7 +6,7 @@
 # Responsibility:   Testy modułu web_http.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy modułu web_http: ochrona SSRF, połączenie z zatwierdzonym adresem IP, przekierowania, pamięć podręczna, dekompresja,
 TLS. Testy nie wymagają rdzenia MCP ani dostępu do sieci."""

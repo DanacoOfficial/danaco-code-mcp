@@ -6,7 +6,7 @@
 # Responsibility:   Prompty MCP i zasoby katalogu programu Programs.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Prompty MCP i zasoby katalogu programu Programs: `prompts/list`, `prompts/get`, zasoby `danaco://programs/…`, przeładowanie przydziału
 i zdolności `initialize` na tymczasowym katalogu programów (serwer Danaco w trybie local)."""

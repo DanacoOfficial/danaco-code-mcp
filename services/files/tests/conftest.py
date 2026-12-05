@@ -6,7 +6,7 @@
 # Responsibility:   Ścieżki importu testów programu Files.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Ścieżki importu testów programu Files: rdzeń, pakiet programu oraz wspólne testy rdzenia (`test_mcp_core`)."""
 from __future__ import annotations

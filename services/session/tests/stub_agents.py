@@ -6,7 +6,7 @@
 # Responsibility:   Źródło zastępcze sekcji `agents` pulpitu sesji w testach.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Źródło zastępcze sekcji `agents` pulpitu sesji w testach: czytnik `read_state` zwraca listę ustawioną przez test.
 

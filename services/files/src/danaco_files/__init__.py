@@ -6,7 +6,7 @@
 # Responsibility:   Program Files serwera MCP Danaco.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Program Files serwera MCP Danaco: narzędzia plikowe montowane przez build do serwera Danaco."""
 

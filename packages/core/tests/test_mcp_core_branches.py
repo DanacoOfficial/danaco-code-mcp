@@ -6,7 +6,7 @@
 # Responsibility:   Gałęzie rdzenia `mcp_core` pomijane przez pozostałe testy.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Gałęzie rdzenia `mcp_core` pomijane przez pozostałe testy: ustawienia, przelew do pliku, wybór pól zagnieżdżonych, wynik
 w postaciach skróconych, błędne argumenty, zapis odpowiedzi ze znakami zastępczymi i pętla `serve` w procesie testu."""

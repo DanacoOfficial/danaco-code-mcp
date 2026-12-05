@@ -6,7 +6,7 @@
 # Responsibility:   Testy narzędzi pul maszyn wirtualnych (program Vm w serwerze Danaco).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy narzędzi pul maszyn wirtualnych (program Vm w serwerze Danaco): lista narzędzi, budowa polecenia `danaco-vm`, błędy, zrzut ekranu.
 

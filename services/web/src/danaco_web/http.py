@@ -6,7 +6,7 @@
 # Responsibility:   Transport HTTP narzędzi `Fetch` i `SearchWeb`.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Transport HTTP narzędzi `Fetch` i `SearchWeb`: ochrona SSRF, połączenie z zatwierdzonym adresem IP, przekierowania,
 pamięć podręczna z warunkowym GET, dekompresja z limitem. Tylko biblioteka standardowa.

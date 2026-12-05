@@ -6,7 +6,7 @@
 # Responsibility:   Akcje zadań cyklicznych.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Akcje zadań cyklicznych: polecenie bash w tle (własna grupa procesów, wyjście do pliku, limit czasu, blokada nakładania) albo wpis do
 skrzynki sesji `inbox.jsonl`.

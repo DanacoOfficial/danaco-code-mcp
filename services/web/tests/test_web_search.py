@@ -6,7 +6,7 @@
 # Responsibility:   Testy narzędzia SearchWeb.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy narzędzia SearchWeb: parser wyników na plikach-wzorcach HTML, żądanie do dostawcy, zabezpieczenia adresów (SSRF),
 wyłączanie zmienną oraz zdarzenia podglądu operatora. Bez dostępu do sieci (lokalny serwer HTTP)."""

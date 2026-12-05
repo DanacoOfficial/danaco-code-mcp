@@ -6,7 +6,7 @@
 # Responsibility:   Widok `view=timeline` narzędzia TaskList.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Widok `view=timeline` narzędzia TaskList: grupy wg terminu due (funkcje widoku ze stałym czasem i serwer po stdio), stronicowanie,
 konflikt z group_by, format json, brak zmian widoków list/summary/board/tree oraz odnośniki `resource_link` wyniku listy."""

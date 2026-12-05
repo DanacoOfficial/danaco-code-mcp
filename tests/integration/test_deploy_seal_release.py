@@ -6,7 +6,7 @@
 # Responsibility:   Prawa wydania.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Prawa wydania: `seal_release` zdejmuje ACL i setgid oraz ustawia 0755 katalogom i plikom wykonywalnym, a 0644 pozostałym plikom."""
 from __future__ import annotations

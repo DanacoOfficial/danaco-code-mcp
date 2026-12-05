@@ -6,7 +6,7 @@
 # Responsibility:   Pomoc testów.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Pomoc testów: serwer Danaco (skrypt `services/server/src/mcp_server.py`) w osobnym procesie po stdio, w izolowanym środowisku.
 

@@ -6,7 +6,7 @@
 # Responsibility:   Testy regresji ustaleń przeglądu kodu programu Shell.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy regresji ustaleń przeglądu kodu programu Shell: opcje powłoki użytkownika (`noclobber`, `IFS`), przesłonięte polecenia
 wbudowane, migawka stanu (prawa, zapis tylko przez bieżącą powłokę, funkcje pomocnicze), wyścigi przejścia w tło, ponowienie zadania i maskowanie etykiety."""

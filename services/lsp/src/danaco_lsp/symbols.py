@@ -6,7 +6,7 @@
 # Responsibility:   Lokalny indeks symboli bez serwera języka.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Lokalny indeks symboli bez serwera języka: `ast` dla Pythona, `ctags` (gdy dostępny) albo wyrażenia regularne dla pozostałych języków."""
 from __future__ import annotations

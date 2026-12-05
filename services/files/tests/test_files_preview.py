@@ -6,7 +6,7 @@
 # Responsibility:   Testy zdarzeń podglądu operatora.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy zdarzeń podglądu operatora: `change` po Write, Edit i NotebookEdit oraz `search` po SearchFile i SearchContent."""
 from __future__ import annotations

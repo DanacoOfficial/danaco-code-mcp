@@ -6,7 +6,7 @@
 # Responsibility:   Program Agents serwera Danaco.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Program Agents serwera Danaco: nazwy narzędzi, schematy zgodne z serwerem legacy, nowe nazwy w opisach i wynikach, kontrola dostępu
 agenta głównego, zasoby, porządek `sys.path` i odporność na brak pliku legacy. Prawdziwi agenci nie są uruchamiani."""

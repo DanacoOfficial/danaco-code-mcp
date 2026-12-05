@@ -6,7 +6,7 @@
 # Responsibility:   Wykaz języków, rozszerzeń i serwerów LSP; wybór serwera dostępnego na hoście (`command -v`).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wykaz języków, rozszerzeń i serwerów LSP; wybór serwera dostępnego na hoście (`command -v`)."""
 from __future__ import annotations

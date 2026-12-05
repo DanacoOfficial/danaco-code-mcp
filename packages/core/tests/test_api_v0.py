@@ -6,7 +6,7 @@
 # Responsibility:   Kontrakt core v0.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kontrakt core v0: każda nazwa z API_V0 istnieje w module, a pakiet nie zależy od modułów programów."""
 from __future__ import annotations

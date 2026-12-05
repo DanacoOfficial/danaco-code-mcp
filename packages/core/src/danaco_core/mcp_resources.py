@@ -6,7 +6,7 @@
 # Responsibility:   Zasoby MCP serwerów Danaco (`resources/*`, adresy `danaco://…`).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zasoby MCP serwerów Danaco (`resources/*`, adresy `danaco://…`): rejestr dostawców, odczyt z ochroną ścieżek i maskowaniem, subskrypcje
 oraz powiadomienia `notifications/resources/updated` i `notifications/resources/list_changed`.

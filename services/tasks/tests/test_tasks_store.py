@@ -6,7 +6,7 @@
 # Responsibility:   Testy magazynu zadań (tasks_store) i widoków (tasks_views).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy magazynu zadań (tasks_store) i widoków (tasks_views): bez mcp_core."""
 from __future__ import annotations

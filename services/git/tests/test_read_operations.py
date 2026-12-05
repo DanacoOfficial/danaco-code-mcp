@@ -6,7 +6,7 @@
 # Responsibility:   Testy operacji odczytu.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy operacji odczytu: stan, historia, rewizja i diff na repozytorium tymczasowym."""
 from __future__ import annotations

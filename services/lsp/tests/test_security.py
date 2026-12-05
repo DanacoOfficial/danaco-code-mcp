@@ -6,7 +6,7 @@
 # Responsibility:   Testy regresji bezpieczeństwa programu lsp.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy regresji bezpieczeństwa programu lsp: pliki chronione w wynikach serwera, pliki specjalne i zbyt duże, zamykanie procesów
 z potomkami, zapis do zablokowanego serwera oraz bezpieczne ustawienia serwerów."""

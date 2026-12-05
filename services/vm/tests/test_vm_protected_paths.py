@@ -6,7 +6,7 @@
 # Responsibility:   Narzędzia Vm.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Narzędzia Vm: ścieżki po stronie serwera (Upload, Get, Render, Sheet, Screenshot) przechodzą politykę ścieżek chronionych."""
 import os

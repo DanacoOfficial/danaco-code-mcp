@@ -6,7 +6,7 @@
 # Responsibility:   Widok wyniku ProgramsRun.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Widok wyniku ProgramsRun: postęp trzech faz, odnośniki `resource_link` z rodzajem pliku, podgląd obrazu, pole `preview` oraz zdarzenia
 panelu procesów podglądu operatora. Serwer Danaco po stdio w trybie local na tymczasowym katalogu wymiany; wykonanie lokalne, więc

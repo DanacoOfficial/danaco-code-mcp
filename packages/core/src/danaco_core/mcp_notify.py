@@ -6,7 +6,7 @@
 # Responsibility:   Powiadomienia serwerów MCP.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Powiadomienia serwerów MCP: postęp (`notifications/progress`, wywołania z `_meta.progressToken`) i dziennik (`logging`); tekst wyniku bez zmian.
 

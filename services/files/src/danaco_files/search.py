@@ -6,7 +6,7 @@
 # Responsibility:   Wyszukiwanie plików i treści dla `SearchFile`, `SearchContent` i `Stat` (czysta logika, tylko biblioteka standardowa oraz `rg` jako podproces; bez `mcp_core` i bez `mcp_guard`).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wyszukiwanie plików i treści dla `SearchFile`, `SearchContent` i `Stat` (czysta logika, tylko biblioteka standardowa
 oraz `rg` jako podproces; bez `mcp_core` i bez `mcp_guard`).

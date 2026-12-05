@@ -6,7 +6,7 @@
 # Responsibility:   `Jobs`.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """`Jobs`: akcja `wait_any`, pole `progress_regex`, postęp oczekiwania, zasoby `danaco://job/...` i `danaco://jobs`,
 subskrypcja stanu zadania oraz odnośniki wyniku. Serwer działa po stdio w osobnym procesie."""

@@ -6,7 +6,7 @@
 # Responsibility:   Skille maszyn spoza przydziału maszyn profilu (sekcja `vms` pliku DANACO_CODE_MCP_ASSIGNMENT).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Skille maszyn spoza przydziału maszyn profilu (sekcja `vms` pliku DANACO_CODE_MCP_ASSIGNMENT).
 

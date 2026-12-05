@@ -6,7 +6,7 @@
 # Responsibility:   Wspólny filtr rdzenia maskujący poświadczenia w wynikach `Read`, `SearchContent`, `Bash`, `Jobs` i `danaco_web_fetch` (zapis `[ZAMASKOWANO.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wspólny filtr rdzenia maskujący poświadczenia w wynikach `Read`, `SearchContent`, `Bash`, `Jobs`
 i `danaco_web_fetch` (zapis `[ZAMASKOWANO: <rodzaj>]`, wpis w dzienniku bezpieczeństwa i w szczegółach zdarzenia)."""

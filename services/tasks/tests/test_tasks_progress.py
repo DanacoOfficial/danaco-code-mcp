@@ -6,7 +6,7 @@
 # Responsibility:   Pole `progress` w TaskCreate.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Pole `progress` w TaskCreate: walidacja, magazyn, kopia natywna, pasek postępu w widokach list|summary|board|tree i w tasks.md
 (DANACO_CODE_MCP_TASKS_PROGRESS_BAR), odnośniki `danaco://task/<numer>` w wyniku."""

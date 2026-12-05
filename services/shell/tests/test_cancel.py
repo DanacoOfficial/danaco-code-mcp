@@ -6,7 +6,7 @@
 # Responsibility:   Anulowanie wywołań (notifications/cancelled).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Anulowanie wywołań (notifications/cancelled): Bash i PowerShell zatrzymują proces i nie wysyłają odpowiedzi, Jobs i Monitor
 przerywają oczekiwanie; ostrzeżenie o limicie JOBS_MAX przy przejściu w tło."""

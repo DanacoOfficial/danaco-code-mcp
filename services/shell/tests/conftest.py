@@ -6,7 +6,7 @@
 # Responsibility:   Testy programu shell.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy programu shell: domyślnie bez czekania wywołania na koniec zadania w tle (DANACO_CODE_MCP_SHELL_FOLLOW=0), aby testy
 przejścia w tło widziały wynik `BG job-N` po 3 s; zachowanie z czekaniem sprawdza `test_follow.py`."""

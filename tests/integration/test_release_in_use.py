@@ -6,7 +6,7 @@
 # Responsibility:   Ochrona wydań.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Ochrona wydań: proces serwera trzyma deskryptor katalogu wydania, a wdrożenie (`releases_in_use`) widzi to wydanie w /proc."""
 from __future__ import annotations

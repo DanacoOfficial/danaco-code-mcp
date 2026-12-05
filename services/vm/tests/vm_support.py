@@ -6,7 +6,7 @@
 # Responsibility:   Wspólne elementy testów programu Vm.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wspólne elementy testów programu Vm: serwer Danaco w osobnym procesie z mockiem klienta `danaco-vm` i próbnym katalogiem programów."""
 from __future__ import annotations

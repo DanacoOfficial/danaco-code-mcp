@@ -6,7 +6,7 @@
 # Responsibility:   Zasoby i powiadomienia programu Session.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zasoby i powiadomienia programu Session: `updated` dla `danaco://session/report.md` po zapisie raportu, odczyt zasobu raportu,
 render Markdown zasobu `danaco://session/status` (moduł `status_renderer`) oraz kopie raportu w katalogu `$DANACO_SESSION`."""

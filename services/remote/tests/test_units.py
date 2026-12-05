@@ -6,7 +6,7 @@
 # Responsibility:   Testy jednostkowe usługi zdalnej.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy jednostkowe usługi zdalnej: konfiguracja, uwierzytelnianie, operacje na plikach, limity i księga zużycia."""
 from __future__ import annotations

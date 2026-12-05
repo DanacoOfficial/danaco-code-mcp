@@ -6,7 +6,7 @@
 # Responsibility:   Bash.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Bash: trwała sesja (cwd, zmienne, funkcje, aliasy), exit i odtworzenie z migawki, przejście w tło po timeout, tło ze stanem sesji,
 wykonanie jednorazowe (cwd), powłoki nazwane, Jobs shells, Monitor, PowerShell i zdarzenia podglądu."""

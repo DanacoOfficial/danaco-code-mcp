@@ -6,7 +6,7 @@
 # Responsibility:   Widok wyniku `SearchContent` (PW-32).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Widok wyniku `SearchContent` (PW-32): odnośniki `file://` przy `files_with_matches` (PW-03) i powiadomienia postępu `przeszukuję` (PW-01).
 

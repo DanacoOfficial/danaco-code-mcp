@@ -6,7 +6,7 @@
 # Responsibility:   Zdarzenia podglądu operatora emitowane przez narzędzia programu Files; błąd zapisu nie przerywa narzędzia.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zdarzenia podglądu operatora emitowane przez narzędzia programu Files; błąd zapisu nie przerywa narzędzia."""
 from __future__ import annotations

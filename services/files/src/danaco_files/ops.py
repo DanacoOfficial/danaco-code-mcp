@@ -6,7 +6,7 @@
 # Responsibility:   Operacje na plikach wspólne dla narzędzi programu Files (czysta logika, tylko biblioteka standardowa, bez `mcp_core`).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Operacje na plikach wspólne dla narzędzi programu Files (czysta logika, tylko biblioteka standardowa, bez `mcp_core`).
 

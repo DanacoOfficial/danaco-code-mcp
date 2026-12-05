@@ -6,7 +6,7 @@
 # Responsibility:   Testy programu Tasks.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy programu Tasks: kontrakt narzędzi, zgodność pól z wbudowanymi Task*, czysty wynik, tablica tasks.md (w tym przekreślenie
 zadań ukończonych i kopia w $DANACO_SESSION), zdarzenia podglądu, mirror w formacie Code CLI, filtry, widoki, stronicowanie,

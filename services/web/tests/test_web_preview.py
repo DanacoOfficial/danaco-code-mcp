@@ -6,7 +6,7 @@
 # Responsibility:   Testy zdarzeń podglądu operatora narzędzia Fetch (`preview.emit("web", "Fetch", …)`) na lokalnym serwerze HTTP.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy zdarzeń podglądu operatora narzędzia Fetch (`preview.emit("web", "Fetch", …)`) na lokalnym serwerze HTTP."""
 from __future__ import annotations

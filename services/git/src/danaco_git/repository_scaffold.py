@@ -6,7 +6,7 @@
 # Responsibility:   Szablon repozytorium.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Szablon repozytorium: profile, wykaz plików, podstawianie wartości i zapis plików z ich trybami (narzędzie GitRepositoryCreate)."""
 from __future__ import annotations
