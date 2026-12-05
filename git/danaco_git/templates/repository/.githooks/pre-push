@@ -39,4 +39,5 @@ while read -r _ local_sha remote_ref remote_sha; do
   fi
 done
 
+python3 -I tools/standard/check-project-standard.py --full
 bash tests/run-all.sh

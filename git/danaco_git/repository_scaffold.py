@@ -66,6 +66,8 @@ class Values:
     project_directory: str
     date: str
     year: str
+    standard_mode: str = "block"
+    host_independent: bool = False
 
     def as_mapping(self) -> dict[str, str]:
         return {
@@ -73,7 +75,8 @@ class Values:
             "PROFILE": self.profile, "ORGANIZATION": self.owner, "DEFAULT_BRANCH": DEFAULT_BRANCH, "VERSION": INITIAL_VERSION,
             "DATE": self.date, "YEAR": self.year, "REQUIRED_DIRECTORIES": " ".join(PROFILES[self.profile]),
             "REQUIRED_CHECKS": ", ".join(REQUIRED_CHECKS), "CODE_OWNERS": " ".join(self.code_owners),
-            "PROJECT_DIRECTORY": self.project_directory,
+            "PROJECT_DIRECTORY": self.project_directory, "STANDARD_MODE": self.standard_mode,
+            "HOST_INDEPENDENT": "true" if self.host_independent else "false",
         }
 
 
@@ -83,11 +86,12 @@ def title_from_name(name: str) -> str:
 
 
 def build_values(name: str, profile: str, description: str, tagline: str, title: str, owner: str,
-                 code_owners: tuple[str, ...], project_directory: str) -> Values:
+                 code_owners: tuple[str, ...], project_directory: str, standard_mode: str = "block",
+                 host_independent: bool = False) -> Values:
     now = time.gmtime()
     return Values(project=name, title=title or title_from_name(name), description=description, tagline=tagline or description,
                   profile=profile, owner=owner, code_owners=code_owners, project_directory=project_directory,
-                  date=time.strftime("%Y-%m-%d", now), year=str(now.tm_year))
+                  standard_mode=standard_mode, host_independent=host_independent, date=time.strftime("%Y-%m-%d", now), year=str(now.tm_year))
 
 
 def load_manifest(directory: str = TEMPLATES_DIRECTORY) -> list[Entry]:

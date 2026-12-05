@@ -50,3 +50,10 @@ tests/run-all.sh	test-suite/run-all.sh	full	0755
 tools/ci/check-commits.sh	tools/ci/check-commits.sh	full	0755
 tools/ci/check-headers.sh	tools/ci/check-headers.sh	full	0755
 tools/ci/install-gitleaks.sh	tools/ci/install-gitleaks.sh	full	0755
+tools/standard/check-project-standard.py	tools/standard/check-project-standard.py	full	0644
+tools/standard/polish-members.txt	tools/standard/polish-members.txt	full	0644
+tools/standard/README.md	tools/standard/README.md	full	0644
+.github/project-standard.json	.github/project-standard.json	full	0644
+.github/standard-exceptions.tsv	.github/standard-exceptions.tsv	full	0644
+tests/standard/test_check_project_standard.py	test-suite/standard/test_check_project_standard.py	full	0644
+tests/standard/test-standard.sh	test-suite/standard/test-standard.sh	full	0755
