@@ -34,7 +34,7 @@ def max_servers() -> int:
 
 
 class Pool:
-    """Pula klientów LSP; dostęp serializowany blokadą, wygaszanie przez wątek tła uruchamiany przy pierwszym użyciu."""
+    """Klasa przechowuje pulę klientów LSP; dostęp serializuje blokada, a wygaszanie wykonuje wątek tła uruchamiany przy pierwszym użyciu."""
 
     def __init__(self, factory=client.LspClient) -> None:  # noqa: ANN001 — fabryka podmieniana w testach
         self._factory = factory

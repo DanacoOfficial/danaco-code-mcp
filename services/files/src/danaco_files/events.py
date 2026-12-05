@@ -20,12 +20,12 @@ MAX_NAME_BYTES = 100
 
 
 def clean(text: str) -> str:
-    """Tekst bez znaków zastępczych (nazwy spoza UTF-8), bezpieczny do zapisu w dzienniku JSON."""
+    """Zwraca tekst bez znaków zastępczych (nazwy spoza UTF-8), bezpieczny do zapisu w dzienniku JSON."""
     return os.fsencode(str(text)).decode("utf-8", "backslashreplace")
 
 
 def short_name(path: str) -> str:
-    """Nazwa bazowa przycięta do MAX_NAME_BYTES bajtów UTF-8."""
+    """Zwraca nazwę bazową przyciętą do MAX_NAME_BYTES bajtów UTF-8."""
     base = os.path.basename(path) or "plik"
     return base.encode("utf-8", "replace")[:MAX_NAME_BYTES].decode("utf-8", "ignore")
 

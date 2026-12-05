@@ -163,12 +163,12 @@ def render_repository(destination: str, values: Values, directory: str = TEMPLAT
     return written
 
 
-#: Pełny układ katalogu projektu (standard projektu 2.2): katalogi względem korzenia projektu, rodzic przed dzieckiem.
+#: Krotka opisuje pełny układ katalogu projektu (standard projektu 2.2): katalogi leżą względem korzenia projektu, rodzic przed dzieckiem.
 PROJECT_DIRECTORIES = ("repository", "worktrees", "releases", "environments", "environments/previews", "environments/staging", "environments/production", "build", "data",
                        "data/staging", "data/production", "data/previews", "logs", "logs/staging", "logs/production", "requests", "requests/inbox", "requests/outbox",
                        "requests/state", "danaco-official")
 DEPLOYMENTS_HEADER = "czas_utc\takcja\telement\tetap\twydanie\tcommit\twynik\tkonto\tpoprzednie\n"
-#: Pliki układu projektu: ścieżka względem korzenia projektu i początkowa treść.
+#: Słownik wymienia pliki układu projektu: ścieżkę względem korzenia projektu i początkową treść.
 PROJECT_FILES = (("logs/deployments.tsv", DEPLOYMENTS_HEADER), (".deployments.lock", ""))
 #: Drzewo projektu do README: (nazwa, opis, dzieci); katalogi kont wstawia się przed `.deployments.lock`.
 TREE = (

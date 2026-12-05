@@ -59,7 +59,7 @@ class CallContext:
         self.enabled, self.after_s, self.interval_s = (False, 0.0, 0.0) if token is None else _settings(area)
 
 
-# -- anulowanie wywołań (`notifications/cancelled`, MCP): zdarzenie na identyfikator żądania trwającego `tools/call`
+# Poniżej leży obsługa anulowania wywołań (`notifications/cancelled`, MCP): jedno zdarzenie przypada na identyfikator żądania trwającego `tools/call`.
 _CANCEL_LOCK = threading.Lock()
 _CANCEL_EVENTS: dict[Any, threading.Event] = {}
 _SUPPRESSED: set[Any] = set()
@@ -236,13 +236,13 @@ def channel_enabled() -> bool:
 
 
 def set_level(level: str) -> None:
-    """Poziom z `logging/setLevel` (do końca procesu); przy `off` zmiennej ignorowany."""
+    """Ustawia poziom z `logging/setLevel` (do końca procesu); przy `off` w zmiennej jest ignorowany."""
     if level in LEVELS and channel_enabled():
         _log_state["level"] = level
 
 
 def effective_level() -> str | None:
-    """Poziom z `logging/setLevel` albo ze zmiennej; None, gdy kanał wyłączony."""
+    """Zwraca poziom z `logging/setLevel` albo ze zmiennej; None, gdy kanał jest wyłączony."""
     variable = _variable_level()
     return None if variable == "off" else (_log_state["level"] or variable)
 

@@ -132,8 +132,8 @@ class RaceTests(ReviewCase):
         self.run_shell("Z=zachowane; cd /tmp")
         first: list = []
         second: list = []
-        # reguła trzech sekund: A przechodzi w tło po 3 s i kończy się chwilę później; B zaczyna czekać na powłokę (najwyżej 3 s) po 1,2 s,
-        # więc powłoka zwalnia się w oknie jego oczekiwania i B dostaje nową powłokę odtworzoną z migawki
+        # Reguła trzech sekund działa tak: A przechodzi w tło po 3 s i kończy się chwilę później; B zaczyna czekać na powłokę (najwyżej 3 s) po 1,2 s,
+        # więc powłoka zwalnia się w oknie jego oczekiwania i B dostaje nową powłokę odtworzoną z migawki.
         a = threading.Thread(target=lambda: first.append(self.run_shell(f"touch {self.root}/started; perl -e 'select(undef,undef,undef,3.6)'; echo A-koniec")))
         a.start()
         self.wait_file("started")
@@ -180,7 +180,7 @@ class JobsFixTests(ReviewCase):
         self.assertTrue(self.text(first).startswith("BG job-1 po 3s"), self.text(first))
         self.assertTrue(self.wait_finished("job-1").startswith("DONE"))
         rerun = self.job(action="rerun", job_id="job-1")
-        self.assertRegex(self.text(rerun), r"^JOB job-2$")  # wynik od razu (zadanie w tle), bez oczekiwania 3 s na pierwszym planie
+        self.assertRegex(self.text(rerun), r"^JOB job-2$")  # Wynik przychodzi od razu (zadanie w tle), bez oczekiwania 3 s na pierwszym planie.
         meta = shell_jobs.read_json(str(self.root / "jobs" / "sess-shell" / "job-2" / "meta.json"))
         self.assertEqual((meta["timeout_s"], meta["background"], meta["rerun_of"]), (60, True, "job-1"))
         status = self.wait_finished("job-2")

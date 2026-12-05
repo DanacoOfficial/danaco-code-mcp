@@ -76,7 +76,7 @@ class CancelTests(unittest.TestCase):
         time.sleep(0.5)
         self.assertEqual(self.replies(41), [])
         self.assertFalse(marker.exists())
-        self.assertFalse(mcp_notify.response_suppressed(41))  # rejestr wyczyszczony po zakończeniu wywołania
+        self.assertFalse(mcp_notify.response_suppressed(41))  # Rejestr jest czyszczony po zakończeniu wywołania.
 
     def test_session_survives_cancel(self) -> None:
         tools.SERVER.handle({"jsonrpc": "2.0", "id": 50, "method": "tools/call",
@@ -94,7 +94,7 @@ class CancelTests(unittest.TestCase):
         tools.SERVER.handle({"jsonrpc": "2.0", "id": 60, "method": "tools/call",
                              "params": {"name": "Bash", "arguments": {"command": "perl -e 'select(undef,undef,undef,20)'", "background": True}}}, sync=True)
         started = time.monotonic()
-        self.start(61, "Jobs", {"action": "status", "wait_s": 3})  # reguła trzech sekund: wait_s najwyżej 3 s
+        self.start(61, "Jobs", {"action": "status", "wait_s": 3})  # Reguła trzech sekund ogranicza wait_s do 3 s.
         time.sleep(0.5)
         self.cancel(61)
         self.assertTrue(self.wait_until(lambda: not [t for t in tools.core.TOOL_THREADS if t.is_alive()], 10))

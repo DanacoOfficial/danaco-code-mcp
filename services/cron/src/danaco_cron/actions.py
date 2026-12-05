@@ -49,7 +49,7 @@ def _emit(*args: Any, **fields: Any) -> None:
 
 
 def default_timeout() -> int:
-    """Domyślny limit czasu polecenia w sekundach (zmienna środowiskowa, od 1 do doby)."""
+    """Zwraca domyślny limit czasu polecenia w sekundach (zmienna środowiskowa, od 1 do doby)."""
     return min(MAX_TIMEOUT_S, max(1, mcp_environment.env_int(TIMEOUT_VARIABLE, DEFAULT_TIMEOUT_S)))
 
 

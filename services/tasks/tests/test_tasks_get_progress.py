@@ -30,7 +30,7 @@ BAR = "postęp: 40 % [████░░░░░░]"
 
 
 def stamped(text: str) -> str:
-    """Tekst bez znaczników czasu (`<TS>`), jak w zrzutach."""
+    """Zwraca tekst bez znaczników czasu (`<TS>`), tak jak w zrzutach."""
     return re.sub(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", "<TS>", text)
 
 

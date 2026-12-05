@@ -28,7 +28,7 @@ from test_web_mcp import WebServerCase  # noqa: E402
 
 PAGES = TESTS / "fixtures" / "web"
 LONG_CELL = "x" * 300
-BIG_BODY = (b"0123456789abcdef" * 4096) * 32  # 2 097 152 B; limit pobierania ustawiony wyżej w testach
+BIG_BODY = (b"0123456789abcdef" * 4096) * 32  # Treść ma 2 097 152 B, a testy ustawiają wyższy limit pobierania.
 fixtures.STATIC_ROUTES["/tables.html"] = {"body": (PAGES / "tables.html").read_text(encoding="utf-8").replace("LONG_CELL", LONG_CELL).encode()}
 fixtures.STATIC_ROUTES["/no-tables.html"] = {"body": (PAGES / "no-tables.html").read_bytes()}
 fixtures.STATIC_ROUTES["/big.txt"] = {"body": BIG_BODY, "ctype": "text/plain"}

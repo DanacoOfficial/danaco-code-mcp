@@ -34,13 +34,13 @@ AREA = "WEB"
 FETCH = "Fetch"
 DEFAULT_PAGE_BYTES = 9500
 MAX_PAGE_BYTES = 9700
-PAGE_MARGIN = 300  # miejsce na linię sterującą w limicie wyniku rdzenia
+PAGE_MARGIN = 300  # Stała rezerwuje miejsce na linię sterującą w limicie wyniku rdzenia.
 READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True}
 
 
 @dataclasses.dataclass
 class FetchRequest:
-    """Parametry jednego pobrania, wspólne dla adresu głównego i adresów dodatkowych."""
+    """Klasa przechowuje parametry jednego pobrania, wspólne dla adresu głównego i adresów dodatkowych."""
 
     method: str
     options: web_render.RenderOptions
@@ -78,7 +78,7 @@ def to_tool_error(error: web_http.WebError) -> core.ToolError:
 
 
 def http_error(resp: web_http.Response) -> core.ToolError | None:
-    """Błąd narzędzia dla odpowiedzi HTTP >= 400 (kody listy rdzenia); None dla pozostałych."""
+    """Zwraca błąd narzędzia dla odpowiedzi HTTP od 400 wzwyż (kody listy rdzenia); dla pozostałych zwraca None."""
     status = resp.status
     if status < 400:
         return None
@@ -109,7 +109,7 @@ def _options(arg: dict, fmt: str, main_only: bool) -> web_render.RenderOptions:
 
 
 def _table_argument(arg: dict, fmt: str) -> int:
-    """Numer tabeli (od 1) z pola table; 0 = wszystkie. Pole wymaga result_format=tables."""
+    """Zwraca numer tabeli (od 1) z pola table; 0 oznacza wszystkie. Pole wymaga result_format=tables."""
     if arg.get("table") is None:
         return 0
     if fmt != "tables":
@@ -118,7 +118,7 @@ def _table_argument(arg: dict, fmt: str) -> int:
 
 
 def _progress_message(host: str, received: int, total: int | None) -> str:
-    """Opis postępu pobrania: `pobieram <host> · <MB> MB z <MB> MB` (bez całości, gdy brak Content-Length)."""
+    """Zwraca opis postępu pobrania: `pobieram <host> · <MB> MB z <MB> MB` (bez całości, gdy brak Content-Length)."""
     def megabytes(value: float) -> str:
         return f"{value / 1048576:.1f}".replace(".", ",") + " MB"
 
@@ -152,7 +152,7 @@ class _Progress:
 
 
 def _progress_hooks(url: str) -> dict:
-    """Haki postępu dla `web_http.fetch`; puste poza wywołaniem z tokenem postępu (na przykład w wątkach pobierania wsadowego)."""
+    """Zwraca haki postępu dla `web_http.fetch`; są puste poza wywołaniem z tokenem postępu (na przykład w wątkach pobierania wsadowego)."""
     ctx = mcp_notify.current()
     if ctx is None or ctx.token is None:
         return {}
@@ -170,7 +170,7 @@ def _emit_preview(url: str, resp: web_http.Response | None, summary: str) -> Non
 
 
 def _fetch_one(url: str, request: FetchRequest, cfg: web_http.FetchConfig) -> tuple:
-    """(odpowiedź, wynik renderowania) jednego adresu; błędy sieciowe jako core.ToolError."""
+    """Zwraca parę (odpowiedź, wynik renderowania) jednego adresu; błędy sieciowe zgłasza jako core.ToolError."""
     fmt = request.options.result_format
     resp = None
     try:
@@ -209,7 +209,7 @@ def _fetch_mode(arg: dict) -> tuple[str, str, bool]:
 
 
 def _fetch_request(arg: dict, cfg: web_http.FetchConfig, mode: tuple[str, str, bool]) -> FetchRequest:
-    """Parametry pobrania z pól wywołania (opcje renderowania, limity czasu i prób, przekierowania, pamięć podręczna)."""
+    """Buduje parametry pobrania z pól wywołania (opcje renderowania, limity czasu i prób, przekierowania, pamięć podręczna)."""
     method, fmt, main_only = mode
     return FetchRequest(
         method=method, options=_options(arg, fmt, main_only), headers=arg.get("headers"),
@@ -284,7 +284,7 @@ def _batch(first: str, extra, request: FetchRequest, cfg: web_http.FetchConfig, 
 
 
 def page_limit() -> int:
-    """Największa strona: limit wyniku rdzenia pomniejszony o miejsce na linię sterującą."""
+    """Zwraca największą stronę: limit wyniku rdzenia pomniejszony o miejsce na linię sterującą."""
     return max(200, min(MAX_PAGE_BYTES, core.result_limit() - PAGE_MARGIN))
 
 

@@ -51,7 +51,7 @@ def install_fake_vm(root: Path) -> None:
 
 
 def base_environment(root: Path, catalog: Path, with_fake_vm: bool = True) -> dict[str, str]:
-    """Środowisko serwera: mock `danaco-vm` na początku PATH, katalog próbny, sesja w katalogu tymczasowym; bez zmiennych testującego."""
+    """Zwraca środowisko serwera: mock `danaco-vm` stoi na początku PATH, katalog próbny, sesja w katalogu tymczasowym; bez zmiennych testującego."""
     env = {name: value for name, value in os.environ.items()
            if not name.startswith(("DANACO_CODE_MCP_", "DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_", "MAX_MCP_OUTPUT"))}
     path = f"{root / 'bin'}:/usr/bin:/bin" if with_fake_vm else "/usr/bin:/bin"
@@ -62,7 +62,7 @@ def base_environment(root: Path, catalog: Path, with_fake_vm: bool = True) -> di
 
 
 class Client:
-    """Serwer w osobnym procesie: odpowiedzi według `id`, powiadomienia (bez `id`) na liście `notes`."""
+    """Klasa uruchamia serwer w osobnym procesie: odpowiedzi zbiera według `id`, a powiadomienia (bez `id`) na liście `notes`."""
 
     def __init__(self, env: dict[str, str]) -> None:
         self.process = subprocess.Popen([sys.executable, str(ENTRY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -97,7 +97,7 @@ class Client:
 
 
 def preview_events(root: Path, kind: str = "vm") -> list[dict]:
-    """Zdarzenia podglądu z dziennika events.jsonl katalogu podglądu sesji `root` (rodzaj `kind`)."""
+    """Zwraca zdarzenia podglądu z dziennika events.jsonl katalogu podglądu sesji `root` (rodzaj `kind`)."""
     journal = root / "preview" / "events.jsonl"
     if not journal.exists():
         return []

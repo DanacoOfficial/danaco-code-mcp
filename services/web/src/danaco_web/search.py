@@ -151,7 +151,7 @@ def parse_results(html_text: str, base: str) -> list[dict]:
 
 
 def build_query(arg: dict) -> tuple[str, str]:
-    """(zapytanie z operatorem site:, zapytanie bez operatora); walidacja pól query i site."""
+    """Zwraca parę (zapytanie z operatorem site:, zapytanie bez operatora) i waliduje pola query i site."""
     query = core.text_argument(arg, "query", required=True, high=MAX_QUERY).strip()
     if not query:
         raise core.ArgumentError("Pole query nie może być puste.")
@@ -165,7 +165,7 @@ def build_query(arg: dict) -> tuple[str, str]:
 
 
 def request_address(sent_query: str, lang: str) -> str:
-    """Adres żądania do dostawcy: parametr q oraz (dla znanego języka) region kl; nic poza tym."""
+    """Zwraca adres żądania do dostawcy: parametr q oraz (dla znanego języka) region kl; nic poza tym."""
     params = {"q": sent_query}
     region = (FULL_REGIONS.get(lang.lower()) or REGIONS.get(lang.lower().split("-")[0])) if lang else None
     if region:

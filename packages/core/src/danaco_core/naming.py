@@ -23,9 +23,9 @@ PREFIX = f"mcp__{SERVER_NAME}__"
 MAX_LENGTH = 64 - len(PREFIX)
 NAME_PATTERN = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 
-#: Zamknięty słownik rodzin pojęciowych (B.3.2); pierwszy człon nazwy.
+#: Zamknięty słownik wymienia rodziny pojęciowe (B.3.2); każda jest pierwszym członem nazwy.
 FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git", "Project")
-#: Zamknięta lista nazw bez rodziny (B.3.3).
+#: Zamknięta lista zawiera nazwy bez rodziny (B.3.3).
 BARE: tuple[str, ...] = ("Read", "Write", "Edit", "Stat", "NotebookEdit", "Bash", "Jobs", "PowerShell", "Fetch", "Report", "Status",
                          "Monitor", "Lsp", "Nurt")
 
@@ -53,7 +53,7 @@ def full_name(name: str) -> str:
 
 
 def family(name: str) -> str:
-    """Rodzina nazwy (`Search`, `Task`…) albo pusty napis dla nazwy „bare” i nazwy spoza słownika."""
+    """Zwraca rodzinę nazwy (`Search`, `Task`…) albo pusty napis dla nazwy „bare” i nazwy spoza słownika."""
     for candidate in sorted(FAMILIES, key=len, reverse=True):
         if name.startswith(candidate) and (len(name) == len(candidate) or not name[len(candidate)].islower()):
             return candidate
@@ -61,14 +61,14 @@ def family(name: str) -> str:
 
 
 def legacy_short(name: str) -> str:
-    """Klucz macierzy pól wspólnych: nazwa źródłowa bez `danaco_` albo odwzorowanie nazwy po zbudowaniu."""
+    """Zwraca klucz macierzy pól wspólnych: nazwa źródłowa bez `danaco_` albo odwzorowanie nazwy po zbudowaniu."""
     if name.startswith("danaco_"):
         return name.removeprefix("danaco_")
     return LEGACY_SHORT.get(name, name)
 
 
 def problems(name: str) -> list[str]:
-    """Lista naruszeń jednej nazwy po zbudowaniu (pusta = nazwa poprawna)."""
+    """Zwraca listę naruszeń jednej nazwy po zbudowaniu (pusta lista oznacza nazwę poprawną)."""
     found: list[str] = []
     if not NAME_PATTERN.match(name):
         found.append(f"{name}: nazwa musi pasować do {NAME_PATTERN.pattern}")
@@ -82,7 +82,7 @@ def problems(name: str) -> list[str]:
 
 
 def check(names_by_program: Mapping[str, Iterable[str]]) -> list[str]:
-    """Naruszenia zbioru nazw wszystkich programów: reguły pojedynczej nazwy oraz kolizje między programami (B.5)."""
+    """Zwraca naruszenia zbioru nazw wszystkich programów: reguły pojedynczej nazwy oraz kolizje między programami (B.5)."""
     owners: dict[str, list[str]] = {}
     found: list[str] = []
     for program, names in names_by_program.items():

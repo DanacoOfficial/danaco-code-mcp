@@ -408,7 +408,7 @@ class MirrorTests(StoreCase):
 
 
 def make_views(*specs) -> dict:
-    """Zadania jako słownik widoków dla testów widoków: ts.public na ręcznie złożonych rekordach."""
+    """Zwraca zadania jako słownik widoków dla testów widoków: ts.public na ręcznie złożonych rekordach."""
     tasks = {}
     for index, spec in enumerate(specs, start=1):
         tasks[str(index)] = {"id": str(index), "subject": spec["subject"], "description": "", "status": spec.get("status", "pending"),

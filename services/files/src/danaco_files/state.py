@@ -142,7 +142,7 @@ def record_read(session: str, path: str, sha256: str, mtime: float, size: int | 
 
 
 def get_read(session: str, path: str) -> dict | None:
-    """Ostatni odczyt pliku w sesji (pamięć procesu, potem dysk) albo None."""
+    """Zwraca ostatni odczyt pliku w sesji (pamięć procesu, potem dysk) albo None."""
     key = _key(path)
     with _LOCK:
         entry = _MEMORY.get(session, {}).get(key)
@@ -185,7 +185,7 @@ def save_snapshot(session: str, path: str, sha256: str, text: str, max_bytes: in
 
 
 def load_snapshot(session: str, path: str) -> tuple[str, str] | None:
-    """(sha256, treść) poprzedniej migawki albo None."""
+    """Zwraca parę (sha256, treść) poprzedniej migawki albo None."""
     try:
         with open(_snapshot_path(session, path), encoding="utf-8") as stream:
             data = json.load(stream)

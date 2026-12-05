@@ -47,7 +47,7 @@ def week_tasks() -> list[dict]:
 
 class TimelineViewTests(unittest.TestCase):
     def test_groups_headers_and_order(self):
-        """Test 1: pięć grup w kolejności z nagłówkami i sumą estimate_min (pomijaną dla 0)."""
+        """Test sprawdza pięć grup w kolejności z nagłówkami i sumą estimate_min (pomijaną dla 0)."""
         items = week_tasks()
         text = tv.render_view("timeline", list(reversed(items)), {t["id"]: t for t in items}, False, "", now=NOW)
         headers = [line for line in text.splitlines() if line.startswith("==")]

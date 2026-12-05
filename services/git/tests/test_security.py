@@ -26,7 +26,7 @@ SECRET = "TAJNA-WARTOSC-12345"
 
 
 class ProtectedCase(helpers.RepoCase):
-    """Repozytorium z katalogiem `cfg` objętym ochroną ścieżek (DANACO_CODE_MCP_FILES_PATHS_PROTECTED)."""
+    """Klasa tworzy repozytorium z katalogiem `cfg` objętym ochroną ścieżek (DANACO_CODE_MCP_FILES_PATHS_PROTECTED)."""
 
     def setUp(self) -> None:
         super().setUp()

@@ -88,7 +88,7 @@ class BashSessionTests(unittest.TestCase):
         self.assertIn("BG job-", text)
         self.assertIn("po 3s", text)
         job_id = re.search(r"BG (job-\d+)", text).group(1)
-        for _ in range(6):  # wait_s w Jobs jest ucinane do 3 s, więc czeka pętla wywołań
+        for _ in range(6):  # Wartość wait_s w Jobs jest ucinana do 3 s, więc czeka pętla wywołań.
             failed, text, _ = self.call("Jobs", {"action": "status", "job_id": job_id, "wait_s": 3})
             if not text.startswith("RUN"):
                 break

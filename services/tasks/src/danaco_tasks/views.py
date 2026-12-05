@@ -37,7 +37,7 @@ PROGRESS_BAR_WIDTH = 10
 
 
 def kv(value) -> str:
-    """Wartość pary `klucz=wartość`: cudzysłów przy spacji, tabulatorze, `=` i `"`."""
+    """Zwraca wartość pary `klucz=wartość`: cudzysłów przy spacji, tabulatorze, `=` i `"`."""
     text = str(value)
     if not text or re.search(r"[\s=\"]", text):
         return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
@@ -45,7 +45,7 @@ def kv(value) -> str:
 
 
 def parse_time(text: str) -> float | None:
-    """Czas UTC z `RRRR-MM-DD[THH:MM[:SS]][Z]` jako sekundy epoki; None dla pustego/niepoprawnego."""
+    """Zamienia czas UTC z `RRRR-MM-DD[THH:MM[:SS]][Z]` na sekundy epoki; dla pustego lub niepoprawnego zapisu zwraca None."""
     match = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?Z?$", text or "")
     if not match:
         return None
@@ -78,7 +78,7 @@ class TaskFilter(TypedDict, total=False):
 
 
 def _matches_fields(task: dict, criteria: TaskFilter, statuses: tuple[str, ...]) -> bool:
-    """Warunki na polach zadania: status, wykonawca, tag, zadanie nadrzędne i rewizja magazynu."""
+    """Sprawdza warunki na polach zadania: status, wykonawca, tag, zadanie nadrzędne i rewizja magazynu."""
     assignee, tag, parent_id, changed_since = (criteria.get("assignee", ""), criteria.get("tag", ""), criteria.get("parent_id", ""),
                                                criteria.get("changed_since"))
     return not (
@@ -90,7 +90,7 @@ def _matches_fields(task: dict, criteria: TaskFilter, statuses: tuple[str, ...])
 
 
 def _matches_content(task: dict, by_id: dict, criteria: TaskFilter, now: float) -> bool:
-    """Warunki wyliczane: gotowość do podjęcia, szukany tekst i przekroczony termin."""
+    """Sprawdza warunki wyliczane: gotowość do podjęcia, szukany tekst i przekroczony termin."""
     needle = criteria.get("search", "").casefold().strip()
     text = f"{task['subject']} {task.get('description', '')} {' '.join(task.get('tags', []))}".casefold()
     return not ((criteria.get("ready") and not ts.is_ready(task, by_id))
@@ -99,7 +99,7 @@ def _matches_content(task: dict, by_id: dict, criteria: TaskFilter, now: float) 
 
 
 def filter_tasks(items: list[dict], by_id: dict, **criteria: Unpack[TaskFilter]) -> tuple[list[dict], int]:
-    """Zadania spełniające wszystkie podane warunki oraz liczba ukrytych starych ukończonych (gdy `include_done` fałszywe)."""
+    """Zwraca zadania spełniające wszystkie podane warunki oraz liczbę ukrytych starych ukończonych (gdy `include_done` fałszywe)."""
     now = criteria.get("now")
     now = time.time() if now is None else now
     statuses = _statuses(criteria.get("status", ""))
@@ -152,7 +152,7 @@ def sort_tasks(items: list[dict], sort: str = "id", order: str = "asc") -> list[
 
 
 def group_tasks(items: list[dict], group_by: str) -> list[tuple[str, list[dict]]]:
-    """Grupy w kolejności pierwszego wystąpienia (status — w kolejności tablicy)."""
+    """Zwraca grupy w kolejności pierwszego wystąpienia (status — w kolejności tablicy)."""
     groups: dict[str, list[dict]] = {}
     for task in items:
         if group_by == "tag":
@@ -169,7 +169,7 @@ def group_tasks(items: list[dict], group_by: str) -> list[tuple[str, list[dict]]
 
 
 def lean(task: dict) -> dict:
-    """Widok zadania w danych listy: bez opisu i historii."""
+    """Zwraca widok zadania w danych listy: bez opisu i historii."""
     return {k: task[k] for k in LIST_FIELDS if task.get(k) not in (None, "", [])}
 
 
@@ -181,25 +181,25 @@ def counts(items: list[dict]) -> dict:
 
 
 def progress(count: dict) -> int:
-    """Postęp w procentach: zakończone / (wszystkie bez anulowanych)."""
+    """Zwraca postęp w procentach jako stosunek zakończonych do wszystkich bez anulowanych."""
     total = sum(count.values()) - count.get("cancelled", 0)
     return round(100 * count.get("completed", 0) / total) if total else 0
 
 
 def task_progress(task: dict) -> int | None:
-    """Pole `progress` zadania (0–100) albo None, gdy brak wartości."""
+    """Zwraca pole `progress` zadania (0–100) albo None, gdy brak wartości."""
     value = task.get("progress")
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def progress_bar_text(value: int) -> str:
-    """Pasek postępu `[████░░░░░░] 40 %` (10 znaków, pełny blok = 10 %)."""
+    """Zwraca pasek postępu `[████░░░░░░] 40 %` (10 znaków, pełny blok = 10 %)."""
     full = max(0, min(PROGRESS_BAR_WIDTH, value // 10))
     return f"[{'█' * full}{'░' * (PROGRESS_BAR_WIDTH - full)}] {value} %"
 
 
 def progress_stats(items: list[dict]) -> tuple[int, int]:
-    """Liczba zadań z polem `progress` i średni postęp w procentach (połówki w górę); (0, 0) bez takich zadań."""
+    """Zwraca liczbę zadań z polem `progress` i średni postęp w procentach (połówki w górę); bez takich zadań zwraca (0, 0)."""
     values = [v for v in (task_progress(t) for t in items) if v is not None]
     return (len(values), (2 * sum(values) + len(values)) // (2 * len(values))) if values else (0, 0)
 
@@ -215,7 +215,7 @@ def summary_data(items: list[dict], by_id: dict) -> dict:
 
 
 def row(task: dict, by_id: dict, indent: str = "", with_status: bool = True, progress_bar: bool = False) -> str:
-    """Wiersz zadania: `id<TAB>status<TAB>priority<TAB>temat` + pary wykonawca/wait/due/tags (tylko niepuste)."""
+    """Zwraca wiersz zadania: `id<TAB>status<TAB>priority<TAB>temat` + pary wykonawca/wait/due/tags (tylko niepuste)."""
     cells = [task["id"]]
     if with_status:
         cells.append(task["status"])
@@ -337,7 +337,7 @@ TIMELINE_GROUPS = ("po terminie", "dziś", "ten tydzień", "później", "bez ter
 
 
 def timeline_group(task: dict, now: float) -> str:
-    """Grupa osi czasu według daty `due` (UTC): po terminie, dziś, ten tydzień (do niedzieli włącznie), później albo bez terminu."""
+    """Zwraca grupę osi czasu według daty `due` (UTC): po terminie, dziś, ten tydzień (do niedzieli włącznie), później albo bez terminu."""
     due = parse_time(str(task.get("due", "")))
     if due is None:
         return TIMELINE_GROUPS[4]
@@ -352,7 +352,7 @@ def timeline_group(task: dict, now: float) -> str:
 
 
 def timeline_sorted(items: list[dict], now: float) -> list[dict]:
-    """Zadania w kolejności osi czasu: grupa, termin `due` rosnąco, potem kolejność wejściowa (sortowanie stabilne)."""
+    """Zwraca zadania w kolejności osi czasu: grupa, termin `due` rosnąco, potem kolejność wejściowa (sortowanie stabilne)."""
     def key(task: dict) -> tuple[int, float]:
         due = parse_time(str(task.get("due", "")))
         return TIMELINE_GROUPS.index(timeline_group(task, now)), due if due is not None else 0.0
@@ -360,7 +360,7 @@ def timeline_sorted(items: list[dict], now: float) -> list[dict]:
 
 
 def timeline_groups(items: list[dict], now: float) -> list[dict]:
-    """Niepuste grupy osi czasu: `{name, count, estimate_min, tasks}` w kolejności grup; zadania według `timeline_sorted`."""
+    """Zwraca niepuste grupy osi czasu: `{name, count, estimate_min, tasks}` w kolejności grup; zadania według `timeline_sorted`."""
     members: dict[str, list[dict]] = {}
     for task in timeline_sorted(items, now):
         members.setdefault(timeline_group(task, now), []).append(task)
@@ -423,7 +423,7 @@ def get_progress_suffix(task: dict) -> str:
 
 def render_card(task: dict, by_id: dict, blockers: list[dict] | None = None, markdown: bool = False, history: list | None = None,
                 description_max: int = 0) -> str:
-    """Karta jednego zadania: temat, pary pól, opis, blokady z ich stanem i historia (ostatnie wpisy)."""
+    """Buduje kartę jednego zadania: temat, pary pól, opis, blokady z ich stanem i historia (ostatnie wpisy)."""
     pairs = [(ASSIGNEE, task.get(ASSIGNEE)), ("tags", ",".join(task.get("tags", []))),
              ("blockedBy", ",".join(task.get("blockedBy", []))), ("blocks", ",".join(task.get("blocks", []))),
              ("parent", task.get("parent_id")), ("due", task.get("due")), ("estimate_min", task.get("estimate_min")), ("rev", task.get("rev"))]
@@ -443,7 +443,7 @@ def render_card(task: dict, by_id: dict, blockers: list[dict] | None = None, mar
 
 
 def _card_notes(task: dict, description: str) -> list[str]:
-    """Wiersze karty po wierszu pól: forma czynna, kryterium ukończenia, opis i podsumowanie ukończenia (tylko niepuste)."""
+    """Zwraca wiersze karty po wierszu pól: forma czynna, kryterium ukończenia, opis i podsumowanie ukończenia (tylko niepuste)."""
     lines = []
     if task.get("activeForm"):
         lines.append(f"activeForm={kv(task['activeForm'])}")
@@ -476,15 +476,15 @@ def _change(value) -> str:
 
 
 def board_counter(count: dict) -> str:
-    """Licznik: otwarte (pending + blocked), w toku, zrobione."""
+    """Zwraca licznik: otwarte (pending i blocked), w toku, zrobione."""
     return f"otwarte {count['pending'] + count['blocked']} · w toku {count['in_progress']} · zrobione {count['completed']}"
 
 
 def render_board_file(tasks: dict, session: str, rev: int, now: float, progress_bar: bool = False) -> str:
-    """Zawartość `tasks.md` w katalogu wyników sesji: licznik na górze i sekcje według statusu (Markdown, po polsku).
+    """Buduje zawartość `tasks.md` w katalogu wyników sesji: licznik na górze i sekcje według statusu (Markdown, po polsku).
 
-    `progress_bar`: zadania z polem `progress` dostają wpis `Postęp [pasek] n %` (tablica bez żadnego postępu jest bez zmian).
-    Temat zadania `completed` jest przekreślony (`~~temat~~`), co panel operatora odtwarza jako skreślony punkt."""
+    Argument `progress_bar` powoduje, że zadania z polem `progress` dostają wpis `Postęp [pasek] n %` (tablica bez żadnego postępu jest bez zmian).
+    Temat zadania `completed` jest przekreślony (`~~temat~~`), a panel operatora odtwarza go jako skreślony punkt."""
     items = sort_tasks(list(tasks.values()), "priority")
     by_id = tasks
     count = counts(items)

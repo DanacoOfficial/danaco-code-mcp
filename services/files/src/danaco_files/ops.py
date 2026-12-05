@@ -47,14 +47,14 @@ PROGRAM_DIRS = ("/danaco-nexus/danaco-programs/bin", "/usr/local/bin", "/usr/bin
 BOMS = ((codecs.BOM_UTF32_LE, "utf-32", "utf-32le"), (codecs.BOM_UTF32_BE, "utf-32", "utf-32be"),
         (codecs.BOM_UTF8, "utf-8-sig", "utf-8"), (codecs.BOM_UTF16_LE, "utf-16", "utf-16le"),
         (codecs.BOM_UTF16_BE, "utf-16", "utf-16be"))
-#: Limity zasobów konwersji obrazu (`magick`): pamięć i dysk pomocniczy, przed plikiem wejściowym.
+#: Argumenty ograniczają zasoby konwersji obrazu (`magick`): pamięć i dysk pomocniczy; stoją przed plikiem wejściowym.
 IMAGE_RESOURCE_LIMITS = ("-limit", "memory", "512MiB", "-limit", "disk", "2GiB")
 IMAGE_MIME = {"png": "image/png", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
 CONVERTIBLE = {"bmp": "image/bmp", "tiff": "image/tiff", "ico": "image/x-icon"}
 
 
 def find_program(name: str) -> str:
-    """Ścieżka programu: PATH, potem katalog programów Danaco, `/usr/local/bin`, `/usr/bin`; pusty napis, gdy brak."""
+    """Zwraca ścieżkę programu, szukając w PATH, potem katalog programów Danaco, `/usr/local/bin`, `/usr/bin`; pusty napis, gdy brak."""
     if os.path.isabs(name):
         return name if os.access(name, os.X_OK) else ""
     found = shutil.which(name)
@@ -68,7 +68,7 @@ def find_program(name: str) -> str:
 
 
 def run_program(name: str, args: list[str], timeout: float = 60, stdin: bytes | None = None) -> tuple[int, bytes, str]:
-    """(kod, stdout, stderr) programu uruchomionego bez powłoki; -1 gdy brak programu, -2 przy przekroczeniu czasu."""
+    """Zwraca krotkę (kod, stdout, stderr) programu uruchomionego bez powłoki; -1 oznacza brak programu, -2 przekroczenie czasu."""
     program = find_program(name)
     if not program:
         return -1, b"", f"program {name} niedostępny"
@@ -117,7 +117,7 @@ def open_regular(path: str, verify: Callable[[str], None] | None = None) -> Bina
 
 
 def scan_file(path: str, verify: Callable[[str], None] | None = None) -> dict:
-    """Jeden przebieg po pliku zwykłym: sha256, rozmiar, mtime, liczniki końców wierszy i początek (do wykrycia typu)."""
+    """Wykonuje jeden przebieg po pliku zwykłym i zwraca: sha256, rozmiar, mtime, liczniki końców wierszy i początek (do wykrycia typu)."""
     digest = hashlib.sha256()
     crlf = lf = cr = 0
     head = b""
@@ -135,7 +135,7 @@ def scan_file(path: str, verify: Callable[[str], None] | None = None) -> dict:
             digest.update(chunk)
             size += len(chunk)
             inside = chunk.count(b"\r\n")
-            across = 1 if previous_cr and chunk.startswith(b"\n") else 0  # \r\n rozdzielone granicą porcji
+            across = 1 if previous_cr and chunk.startswith(b"\n") else 0  # Para \r\n może być rozdzielona granicą porcji.
             crlf += inside + across
             lf += chunk.count(b"\n") - inside - across
             cr += chunk.count(b"\r") - inside
@@ -160,7 +160,7 @@ def iso_utc(timestamp: float) -> str:
 
 
 def detect_byte_order_mark(head: bytes) -> tuple[str, str]:
-    """(kodek Pythona, nazwa kodowania) dla BOM; ('', '') gdy brak."""
+    """Zwraca parę (kodek Pythona, nazwa kodowania) dla BOM; ('', '') oznacza brak BOM."""
     for mark, codec, name in BOMS:
         if head.startswith(mark):
             return codec, name
@@ -168,7 +168,7 @@ def detect_byte_order_mark(head: bytes) -> tuple[str, str]:
 
 
 def guess_encoding(head: bytes, fallback=DEFAULT_ENCODINGS) -> str:
-    """Nazwa kodowania na podstawie początku pliku (BOM, UTF-8, potem kodowania zapasowe)."""
+    """Zwraca nazwę kodowania na podstawie początku pliku (BOM, UTF-8, potem kodowania zapasowe)."""
     _, name = detect_byte_order_mark(head)
     if name:
         return name
@@ -215,7 +215,7 @@ def _image_mime(path: str, head: bytes) -> str:
 
 
 def classify(path: str, head: bytes) -> tuple[str, str]:
-    """(rodzaj, szczegół): ('image', mime), ('pdf', ''), ('notebook', ''), ('binary', opis), ('text', '')."""
+    """Zwraca parę (rodzaj, szczegół): ('image', mime), ('pdf', ''), ('notebook', ''), ('binary', opis), ('text', '')."""
     mime = _image_mime(path, head)
     if mime:
         return "image", mime
@@ -229,8 +229,8 @@ def classify(path: str, head: bytes) -> tuple[str, str]:
 
 
 def decode_bytes(raw: bytes, encoding: str = "", fallback=DEFAULT_ENCODINGS) -> tuple[str, str, bool]:
-    """(tekst, nazwa kodowania, czy był BOM). Jawne `encoding` ma pierwszeństwo (błędne bajty na U+FFFD); w przeciwnym razie
-    BOM, a potem kolejne kodowania z `fallback`. Nazwa nieznana na LookupError."""
+    """Zwraca krotkę (tekst, nazwa kodowania, czy był BOM). Jawne `encoding` ma pierwszeństwo (błędne bajty zamieniają się na U+FFFD); w przeciwnym razie funkcja próbuje
+    BOM, a potem kolejne kodowania z `fallback`. Nazwa nieznana kończy się błędem LookupError."""
     codec, name = detect_byte_order_mark(raw[:4])
     if codec and not encoding:
         return raw.decode(codec, "replace"), name, True
@@ -247,7 +247,7 @@ def decode_bytes(raw: bytes, encoding: str = "", fallback=DEFAULT_ENCODINGS) -> 
 
 
 def split_lines(text: str) -> list[str]:
-    """Wiersze tekstu bez końców (\\n, \\r\\n i samotne \\r); bez wiersza pustego po ostatnim końcu wiersza."""
+    """Zwraca wiersze tekstu bez końców (\\n, \\r\\n i samotne \\r) i bez wiersza pustego po ostatnim końcu wiersza."""
     if "\r" in text:
         text = text.replace("\r\n", "\n").replace("\r", "\n")
     lines = text.split("\n")
@@ -263,7 +263,7 @@ def truncate_line(line: str, max_columns: int) -> str:
 
 
 def number_lines(numbered: list[tuple[int, str]], numbers: bool = True, indent: str = "") -> list[str]:
-    """Wiersze w postaci `<numer>\\t<tekst>` albo samego tekstu."""
+    """Zwraca wiersze w postaci `<numer>\\t<tekst>` albo samego tekstu."""
     return [f"{indent}{number}\t{text}" if numbers else f"{indent}{text}" for number, text in numbered]
 
 
@@ -278,7 +278,7 @@ def fit_lines(lines: list[str], max_chars: int) -> int:
 
 
 def parse_ranges(ranges, total: int, maximum: int = 50) -> list[tuple[int, int]]:
-    """Lista [od, do] (1-based, włącznie) na scalone, posortowane zakresy w granicach pliku. ValueError z komunikatem."""
+    """Zamienia listę [od, do] (1-based, włącznie) na scalone, posortowane zakresy w granicach pliku. Błąd zgłasza jako ValueError z komunikatem."""
     if not isinstance(ranges, list) or not ranges:
         raise ValueError("Pole ranges musi być niepustą listą par [od, do].")
     if len(ranges) > maximum:
@@ -307,7 +307,7 @@ def merge_ranges(ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def around_ranges(lines: list[str], pattern: str, context: int = 3, maximum_matches: int = 50) -> tuple[list[tuple[int, int]], int]:
-    """(zakresy wokół wierszy pasujących do wyrażenia, liczba trafień). re.error na ValueError."""
+    """Zwraca parę (zakresy wokół wierszy pasujących do wyrażenia, liczba trafień). Błąd re.error zamienia na ValueError."""
     try:
         expression = re.compile(pattern)
     except re.error as error:
@@ -319,7 +319,7 @@ def around_ranges(lines: list[str], pattern: str, context: int = 3, maximum_matc
 
 
 def parse_pages(spec: str, total: int, maximum: int) -> list[int]:
-    """„3”, „1-5”, „2,5-7” na posortowana lista stron w granicach dokumentu; ValueError dla niepoprawnej postaci."""
+    """Zamienia zapisy „3”, „1-5”, „2,5-7” na posortowaną listę stron w granicach dokumentu; ValueError dla niepoprawnej postaci."""
     pages: set[int] = set()
     for part in re.split(r"\s*,\s*", spec.strip()):
         match = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", part)
@@ -350,7 +350,7 @@ def _python_signature(node) -> str:
 
 
 def _python_nodes(tree) -> list[tuple[int, int, int, str, str, str]]:
-    """(początek, koniec, głębokość, rodzaj, podpis, nazwa kwalifikowana) dla klas i funkcji."""
+    """Zwraca krotki (początek, koniec, głębokość, rodzaj, podpis, nazwa kwalifikowana) dla klas i funkcji."""
     found: list[tuple[int, int, int, str, str, str]] = []
 
     def walk(body, depth: int, scope: str) -> None:
@@ -453,7 +453,7 @@ def ctags_outline(path: str) -> list[tuple[int, int | None, int, str]] | None:
 
 
 def outline_for(path: str, text: str, lines: list[str]) -> tuple[list[tuple[int, int | None, int, str]], str]:
-    """Zarys według rozszerzenia: (wiersze, użyta metoda: ast|markdown|json|csv|ctags|wzorce)."""
+    """Zwraca zarys według rozszerzenia: (wiersze, użyta metoda: ast|markdown|json|csv|ctags|wzorce)."""
     suffix = os.path.splitext(path)[1].lower()
     if suffix in (".py", ".pyi"):
         try:
@@ -504,7 +504,7 @@ def format_outline(rows: list[tuple[int, int | None, int, str]]) -> list[str]:
 
 
 def block_end(lines: list[str], start: int) -> int:
-    """Koniec bloku rozpoczętego w wierszu `start` (1-based): nawiasy klamrowe albo wcięcie. Heurystyka dla języków bez parsera."""
+    """Zwraca koniec bloku rozpoczętego w wierszu `start` (1-based), wykrywany po nawiasach klamrowych albo wcięciu. To heurystyka dla języków bez parsera."""
     first = lines[start - 1]
     depth, seen = 0, False
     if "{" in first or (start < len(lines) and lines[start].strip().startswith("{")):
@@ -530,7 +530,7 @@ def block_end(lines: list[str], start: int) -> int:
 
 
 def _symbol_candidates(path: str, text: str, lines: list[str]) -> list[tuple[int, int, str]]:
-    """(początek, koniec, nazwa kwalifikowana) symboli pliku: z AST dla Pythona, z Universal Ctags dla pozostałych."""
+    """Zwraca krotki (początek, koniec, nazwa kwalifikowana) symboli pliku: z AST dla Pythona, z Universal Ctags dla pozostałych."""
     if os.path.splitext(path)[1].lower() in (".py", ".pyi"):
         return [(start, end, qualified) for start, end, _, _, _, qualified in _python_nodes(ast.parse(text))]
     candidates: list[tuple[int, int, str]] = []
@@ -542,7 +542,7 @@ def _symbol_candidates(path: str, text: str, lines: list[str]) -> list[tuple[int
 
 
 def find_symbol(path: str, text: str, lines: list[str], name: str) -> tuple[int, int]:
-    """Zakres wierszy (początek, koniec) symbolu `Klasa.metoda` lub `funkcja`; LookupError z listą bliskich nazw."""
+    """Zwraca zakres wierszy (początek, koniec) symbolu `Klasa.metoda` lub `funkcja`; przy braku symbolu zgłasza LookupError z listą bliskich nazw."""
     candidates = _symbol_candidates(path, text, lines)
     exact = [c for c in candidates if c[2] == name] or [c for c in candidates if c[2].split(".")[-1] == name]
     if exact:
@@ -606,7 +606,7 @@ def _webp_size(raw: bytes) -> tuple[int, int] | None:
 
 
 def _jpeg_size(raw: bytes) -> tuple[int, int] | None:
-    """Wymiary z pierwszego znacznika ramki (SOFn) w strumieniu JPEG."""
+    """Zwraca wymiary z pierwszego znacznika ramki (SOFn) w strumieniu JPEG."""
     position = 2
     while position + 9 < len(raw):
         if raw[position] != 0xFF:
@@ -625,7 +625,7 @@ def _jpeg_size(raw: bytes) -> tuple[int, int] | None:
 
 
 def image_size(raw: bytes) -> tuple[int, int] | None:
-    """(szerokość, wysokość) dla PNG, GIF, JPEG i WebP; None, gdy nierozpoznane."""
+    """Zwraca parę (szerokość, wysokość) dla PNG, GIF, JPEG i WebP; None oznacza format nierozpoznany."""
     try:
         if raw.startswith(b"\x89PNG\r\n\x1a\n"):
             width, height = struct.unpack(">II", raw[16:24])
@@ -689,7 +689,7 @@ def pdf_page_count(path: str) -> int:
 
 
 def pdf_text(path: str, first: int, last: int, layout: bool = True) -> tuple[list[str], str]:
-    """Strony `first`…`last` jako lista tekstów stron; drugi element: komunikat błędu (pusty, gdy ok)."""
+    """Zwraca strony `first`…`last` jako listę tekstów stron; drugi element to komunikat błędu (pusty, gdy wszystko jest w porządku)."""
     args = (["-layout"] if layout else []) + ["-enc", "UTF-8", "-f", str(first), "-l", str(last), path, "-"]
     code, out, error = run_program("pdftotext", args, timeout=120)
     if code != 0:
@@ -701,7 +701,7 @@ def pdf_text(path: str, first: int, last: int, layout: bool = True) -> tuple[lis
 
 
 def pdf_render(path: str, page: int, dpi: int = 100) -> bytes:
-    """Strona PDF jako PNG (pdftoppm); puste bajty przy błędzie."""
+    """Zwraca stronę PDF jako PNG (pdftoppm); przy błędzie zwraca puste bajty."""
     with tempfile.TemporaryDirectory() as directory:
         root = os.path.join(directory, "p")
         code, _, _ = run_program("pdftoppm", ["-png", "-r", str(dpi), "-f", str(page), "-l", str(page), "-singlefile", path, root], timeout=120)
@@ -713,7 +713,7 @@ def pdf_render(path: str, page: int, dpi: int = 100) -> bytes:
 
 
 def notebook_lines(text: str) -> list[str]:
-    """Komórki notatnika .ipynb jako wiersze tekstu: nagłówek komórki, źródło, liczba wyjść (bez zawartości wyjść i obrazów)."""
+    """Zwraca komórki notatnika .ipynb jako wiersze tekstu: nagłówek komórki, źródło, liczba wyjść (bez zawartości wyjść i obrazów)."""
     data = json.loads(text)
     if not isinstance(data, dict) or not isinstance(data.get("cells", []), list) \
             or not all(isinstance(cell, dict) for cell in data.get("cells", [])):

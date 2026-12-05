@@ -44,7 +44,7 @@ class ReadCase(files_tests.FilesCase):
         return self.put("symbols_module.py", (FIXTURES / "symbols_module.py").read_bytes())
 
     def call_with_token(self, arguments: dict, env: dict | None = None, token: object = "tok") -> tuple[dict, list[dict]]:
-        """(odpowiedź, powiadomienia postępu) jednego wywołania `Read` z `progressToken`; odstęp i próg czasu zerowane przez środowisko."""
+        """Zwraca parę (odpowiedź, powiadomienia postępu) jednego wywołania `Read` z `progressToken`; odstęp i próg czasu zerowane przez środowisko."""
         self.out.clear()
         params = {"name": "Read", "arguments": arguments, "_meta": {"progressToken": token}}
         with mock.patch.dict(os.environ, env if env is not None else PROGRESS_ENV), mock.patch.object(mcp_notify, "MIN_INTERVAL_MS", 0):

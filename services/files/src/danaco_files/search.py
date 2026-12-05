@@ -45,9 +45,9 @@ EXCLUDE_PRESETS = {
 
 
 def parse_time_spec(spec: str, now: float | None = None, reference: Callable[[str], str] | None = None) -> float:
-    """Moment graniczny: data ISO (`2026-11-01`, `2026-11-01T10:00:00Z`), względny (`30m`, `2h`, `7d`, `2w`) albo plik wzorcowy.
+    """Zwraca moment graniczny: data ISO (`2026-11-01`, `2026-11-01T10:00:00Z`), względny (`30m`, `2h`, `7d`, `2w`) albo plik wzorcowy.
 
-    `reference` przekształca ścieżkę pliku wzorcowego przed odczytem czasu (w serwerze: kontrola polityki ścieżek, która rzuca
+    `reference` przekształca ścieżkę pliku wzorcowego przed odczytem czasu (w serwerze jest to kontrola polityki ścieżek, która rzuca
     wyjątek dla ścieżek chronionych), więc czas modyfikacji i istnienie plików chronionych nie są ujawniane."""
     spec = spec.strip()
     now = time.time() if now is None else now
@@ -77,7 +77,7 @@ MAX_BRACE_ALTERNATIVES = 1000
 
 
 def expand_braces(pattern: str) -> list[str]:
-    """`a.{py,js}` na [`a.py`, `a.js`]; zagnieżdżenia rozwijane rekurencyjnie. Wzorzec rozwijający się do ponad
+    """Zamienia `a.{py,js}` na [`a.py`, `a.js`] i rozwija zagnieżdżenia rekurencyjnie. Wzorzec rozwijający się do ponad
     `MAX_BRACE_ALTERNATIVES` alternatyw jest odrzucany (ValueError), zanim lista urośnie wykładniczo."""
     start = pattern.find("{")
     if start < 0:
@@ -103,7 +103,7 @@ def expand_braces(pattern: str) -> list[str]:
 
 
 def _bracket_to_regex(item: str, index: int) -> tuple[str, int]:
-    """Klasa znaków `[abc]` albo `[!abc]` od pozycji `index`: (fragment wyrażenia, następna pozycja)."""
+    """Zamienia klasę znaków `[abc]` albo `[!abc]` od pozycji `index` na parę (fragment wyrażenia, następna pozycja)."""
     end = item.find("]", index + 2)
     if end < 0:
         return re.escape(item[index]), index + 1
@@ -140,14 +140,14 @@ def _glob_alternative(item: str) -> str:
 
 
 def glob_to_regex(pattern: str) -> re.Pattern[str]:
-    """Wzorzec glob (`*`, `?`, `[ ]`, `**`, `{a,b}`) na wyrażenie dla ścieżki względnej z `/`."""
+    """Zamienia wzorzec glob (`*`, `?`, `[ ]`, `**`, `{a,b}`) na wyrażenie dla ścieżki względnej z `/`."""
     alternatives = [_glob_alternative(item) for item in expand_braces(pattern.strip("/") if pattern.strip("/") else pattern)]
     return re.compile("^(?:" + "|".join(alternatives) + ")$")
 
 
 def exclude_to_regex(pattern: str) -> re.Pattern[str]:
     """Wykluczenie w stylu gitignore: bez `/` pasuje do dowolnego członu ścieżki, ze `/` — od korzenia; obejmuje podkatalogi."""
-    body = glob_to_regex(pattern.rstrip("/")).pattern[4:-2]  # bez „^(?:” na początku i „)$” na końcu
+    body = glob_to_regex(pattern.rstrip("/")).pattern[4:-2]  # Kod odcina „^(?:” na początku i „)$” na końcu.
     if "/" in pattern.strip("/"):
         return re.compile(f"^(?:{body})(?:/.*)?$")
     return re.compile(f"^(?:.*/)?(?:{body})(?:/.*)?$")
@@ -182,7 +182,7 @@ class GlobOptions:
     name_regex: str = ""
     time_budget_s: float = 30.0
     scan_max: int = 3_000_000
-    on_progress: Callable[[int, int], None] | None = None   # (przejrzane wpisy, trafienia), wołana co GLOB_PROGRESS_EVERY wpisów
+    on_progress: Callable[[int, int], None] | None = None   # Funkcja przyjmuje (przejrzane wpisy, trafienia), a kod woła ją co GLOB_PROGRESS_EVERY wpisów.
 
 
 GLOB_PROGRESS_EVERY = 1000
@@ -206,7 +206,7 @@ def _entry_record(path: str, kind: str) -> dict[str, Any] | None:
 
 
 class _GlobScan:
-    """Przebieg wyszukiwania glob: filtry wpisu (wzorzec, wykluczenia, nazwa, czas, rozmiar, polityka) i zbierany wynik."""
+    """Klasa prowadzi przebieg wyszukiwania glob: filtry wpisu (wzorzec, wykluczenia, nazwa, czas, rozmiar, polityka) i zbierany wynik."""
 
     def __init__(self, options: GlobOptions, protected: Callable[[str], bool]) -> None:
         self.options = options
@@ -230,7 +230,7 @@ class _GlobScan:
         return bool(self.excludes) and any(item.match(relative) for item in self.excludes)
 
     def _within_limits(self, record: dict[str, Any], kind: str) -> bool:
-        """Czas modyfikacji w granicach `newer_than` i `older_than` oraz rozmiar pliku w granicach `min_size` i `max_size`."""
+        """Sprawdza, czy czas modyfikacji mieści się w granicach `newer_than` i `older_than`, a rozmiar pliku w granicach `min_size` i `max_size`."""
         options = self.options
         if options.newer_than is not None and record["mtime"] <= options.newer_than:
             return False
@@ -291,7 +291,7 @@ class _GlobScan:
         return path, relative, depth
 
     def walk(self, start: str) -> None:
-        """Przeglądanie drzewa od `start` (stos, bez rekurencji) do wyczerpania albo przekroczenia czasu lub liczby wpisów."""
+        """Przegląda drzewo od `start` (stos, bez rekurencji) do wyczerpania albo przekroczenia czasu lub liczby wpisów."""
         root = self.options.root
         stack = [(start, os.path.relpath(start, root).replace(os.sep, "/") if start != root else "", 0)]
         while stack:
@@ -310,7 +310,7 @@ class _GlobScan:
 
 
 def glob_search(options: GlobOptions, protected: Callable[[str], bool], file_list: list[str] | None = None) -> GlobResult:
-    """Wpisy pasujące do wzorca. `file_list` (na przykład z `rg --files`) zastępuje przechodzenie po drzewie (tryb respect_gitignore)."""
+    """Zwraca wpisy pasujące do wzorca. `file_list` (na przykład z `rg --files`) zastępuje przechodzenie po drzewie (tryb respect_gitignore)."""
     scan = _GlobScan(options, protected)
     root = options.root
     if file_list is not None:
@@ -327,7 +327,7 @@ def glob_search(options: GlobOptions, protected: Callable[[str], bool], file_lis
 
 
 def sort_entries(entries: list[dict[str, Any]], key: str, order: str) -> list[dict[str, Any]]:
-    """Sortowanie wpisów; domyślnie mtime malejąco (najnowsze pierwsze), nazwa i rozmiar: nazwa rosnąco, rozmiar malejąco."""
+    """Sortuje wpisy; domyślnie mtime malejąco (najnowsze pierwsze), a dla nazwy i rozmiaru: nazwa rosnąco, rozmiar malejąco."""
     order = order or ("asc" if key == "name" else "desc")
     reverse = order == "desc"
     selector = {"mtime": lambda e: (e["mtime"], e["path"]), "size": lambda e: (e["size"], e["path"]), "name": lambda e: e["path"]}[key]
@@ -335,7 +335,7 @@ def sort_entries(entries: list[dict[str, Any]], key: str, order: str) -> list[di
 
 
 def factor_paths(paths: list[str]) -> tuple[str, list[str]]:
-    """(wspólny prefiks katalogu, ścieżki względne) — styl `factored`."""
+    """Zwraca parę (wspólny prefiks katalogu, ścieżki względne) dla stylu `factored`."""
     if not paths:
         return "", []
     prefix = os.path.commonpath(paths) if len(paths) > 1 else os.path.dirname(paths[0])
@@ -345,7 +345,7 @@ def factor_paths(paths: list[str]) -> tuple[str, list[str]]:
 
 
 def tree_lines(paths: list[str], root: str, with_counts: bool = True) -> list[str]:
-    """Drzewo z wcięciami i licznikami plików w katalogach."""
+    """Zwraca drzewo z wcięciami i licznikami plików w katalogach."""
     counts: dict[str, int] = {}
     structure: dict[str, Any] = {}
     for path in paths:
@@ -373,7 +373,7 @@ def tree_lines(paths: list[str], root: str, with_counts: bool = True) -> list[st
 
 
 def group_counts(paths: list[str], root: str, mode: str, depth: int = 1) -> list[tuple[str, int]]:
-    """Liczniki plików według katalogu (do `depth` członów względem korzenia) albo rozszerzenia."""
+    """Zwraca liczniki plików według katalogu (do `depth` członów względem korzenia) albo rozszerzenia."""
     counter: dict[str, int] = {}
     for path in paths:
         relative = os.path.relpath(path, root)
@@ -387,7 +387,7 @@ def group_counts(paths: list[str], root: str, mode: str, depth: int = 1) -> list
 
 
 def glob_size_text(size: int) -> str:
-    """Rozmiar czytelny dla widoku `sizes`: bajty (`300 B`) albo kB, MB, GB (podstawa 1024) z jednym miejscem po przecinku (`1,4 kB`)."""
+    """Zwraca rozmiar czytelny dla widoku `sizes`: bajty (`300 B`) albo kB, MB, GB (podstawa 1024) z jednym miejscem po przecinku (`1,4 kB`)."""
     if size < 1024:
         return f"{size} B"
     value = float(size)
@@ -399,9 +399,9 @@ def glob_size_text(size: int) -> str:
 
 
 def glob_size_groups(entries: list[dict[str, Any]], root: str, depth: int = 1) -> tuple[list[dict[str, Any]], int, int]:
-    """Agregacja plików według katalogów do `depth` członów względem `root` (widok `sizes`).
+    """Agreguje pliki według katalogów do `depth` członów względem `root` (widok `sizes`).
 
-    Plik wchodzi do sum każdego katalogu nadrzędnego od głębokości 1 do `depth`; pliki leżące bezpośrednio w `root` tworzą wiersz `.`.
+    Plik wchodzi do sum każdego katalogu nadrzędnego od głębokości 1 do `depth`, a pliki leżące bezpośrednio w `root` tworzą wiersz `.`.
     Zwraca (wiersze `{key, size, files}` malejąco po rozmiarze, a przy równych rozmiarach rosnąco po ścieżce; suma rozmiarów; liczba plików)."""
     totals: dict[str, list[int]] = {}
     total_size = 0
@@ -449,7 +449,7 @@ GrepItem = tuple[str, int, str, int]
 
 @dataclass
 class GrepResult:
-    files: dict[str, dict[str, Any]] = field(default_factory=dict)   # ścieżka na {"count": n, "items": [(rodzaj, numer, tekst, offset)]}
+    files: dict[str, dict[str, Any]] = field(default_factory=dict)   # Słownik przypisuje ścieżce wartość {"count": n, "items": [(rodzaj, numer, tekst, offset)]}.
     order: list[str] = field(default_factory=list)
     files_searched: int = 0
     matches_total: int = 0
@@ -628,7 +628,7 @@ def run_grep(options: GrepOptions, protected: Callable[[str], bool]) -> GrepResu
 
 
 def collapse_blocks(items: list[GrepItem], context: bool) -> list[GrepItem]:
-    """Elementy jednego pliku z separatorem `--` między nieciągłymi blokami kontekstu."""
+    """Zwraca elementy jednego pliku z separatorem `--` między nieciągłymi blokami kontekstu."""
     if not context:
         return items
     result: list[GrepItem] = []
@@ -642,7 +642,7 @@ def collapse_blocks(items: list[GrepItem], context: bool) -> list[GrepItem]:
 
 
 class GrepLineOptions(TypedDict, total=False):
-    """Opcje składania wierszy wyniku `grep_lines` (argumenty nazwane)."""
+    """Klasa opisuje opcje składania wierszy wyniku `grep_lines` (argumenty nazwane)."""
 
     numbers: bool
     max_columns: int
@@ -706,7 +706,7 @@ def _content_rows(result: GrepResult, order: list[str], style: str, options: Gre
 
 
 def grep_lines(result: GrepResult, mode: str, style: str, **options: Unpack[GrepLineOptions]) -> list[str]:
-    """Wiersze wyniku według `output_mode` (content|files_with_matches|count) i stylu (`text`: plik:wiersz:tekst; `compact`: grupy)."""
+    """Zwraca wiersze wyniku według `output_mode` (content|files_with_matches|count) i stylu (`text`: plik:wiersz:tekst; `compact`: grupy)."""
     order = _ordered_paths(result, options.get("sort", ""))
     if options.get("count_by"):
         return _count_rows(result, order, options["count_by"], style)
@@ -721,7 +721,7 @@ def grep_lines(result: GrepResult, mode: str, style: str, **options: Unpack[Grep
 
 
 def python_enclosing(cache: dict[str, Any]) -> Callable[[str, int], str]:
-    """Funkcja (ścieżka, wiersz) na nazwa kwalifikowana najgłębszej klasy/funkcji Pythona obejmującej wiersz."""
+    """Zwraca funkcję, która dla pary (ścieżka, wiersz) podaje nazwę kwalifikowaną najgłębszej klasy lub funkcji Pythona obejmującej wiersz."""
     import ast
 
     def lookup(file: str, line: int) -> str:
@@ -762,7 +762,7 @@ def _account_name(uid: int) -> str:
 
 
 def stat_entry(path: str, columns: list[str], want_hash: bool = False) -> dict[str, Any]:
-    """Metadane jednej ścieżki (bez treści). Pola nieistniejącej ścieżki: tylko `exists: false`."""
+    """Zwraca metadane jednej ścieżki (bez treści). Dla nieistniejącej ścieżki zwraca tylko pole `exists: false`."""
     entry: dict[str, Any] = {"path": path}
     try:
         info = os.lstat(path)

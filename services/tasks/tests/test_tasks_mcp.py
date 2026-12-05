@@ -97,7 +97,7 @@ class ContractTests(ServerCase):
         self.assertEqual(sorted(self.tools()), ["TaskCreate", "TaskGet", "TaskList", "TaskUpdate"])
 
     def test_input_names_match_builtin_task_tools(self):
-        """D-11: pola wejścia wbudowanych TaskCreate/TaskGet/TaskUpdate zachowane w schematach."""
+        """Test sprawdza, że schematy zachowują pola wejścia wbudowanych TaskCreate, TaskGet i TaskUpdate."""
         tools = self.tools()
         create = set(tools["TaskCreate"]["inputSchema"]["properties"])
         update = set(tools["TaskUpdate"]["inputSchema"]["properties"])
@@ -624,7 +624,7 @@ class MirrorTests(ServerCase):
 
 
 class DefaultOutputTests(ServerCase):
-    """Domyślny tryb rdzenia: odpowiedź bez structuredContent, pełne dane w pliku structured.jsonl sesji."""
+    """Testy sprawdzają domyślny tryb rdzenia: odpowiedź nie ma structuredContent, a pełne dane trafiają do pliku structured.jsonl sesji."""
 
     def setUp(self) -> None:
         super().setUp()

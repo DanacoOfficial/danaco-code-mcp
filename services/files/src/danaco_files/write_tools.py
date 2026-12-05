@@ -208,7 +208,7 @@ def _register(session: str, path: str, data: bytes, st: os.stat_result) -> None:
 
 
 def _check_fresh(session: str, path: str, raw: bytes, expect_sha: str) -> dict | None:
-    """Kontrola „zmieniony od odczytu”: skrót wskazany jawnie albo z rejestru odczytów sesji.
+    """Wykonuje kontrolę „zmieniony od odczytu” na skrócie wskazanym jawnie albo z rejestru odczytów sesji.
 
     Zwraca wpis rejestru (None, gdy kontrola opiera się na expect_sha256 albo jest wyłączona)."""
     current = _sha(raw)
@@ -265,16 +265,16 @@ def require_read_lines(entry: dict, text: str, ops: list) -> None:
 
 @dataclasses.dataclass
 class TextDocument:
-    """Plik tekstowy: surowe bajty, tekst roboczy (EOL CRLF sprowadzone do LF), kodowanie, BOM i styl końców wierszy."""
+    """Klasa opisuje plik tekstowy: surowe bajty, tekst roboczy (EOL CRLF sprowadzone do LF), kodowanie, BOM i styl końców wierszy."""
 
     raw: bytes
-    text: str          # tekst roboczy: dla plików z samym CRLF zamienione na LF
+    text: str          # Pole zawiera tekst roboczy; dla plików z samym CRLF kod zamienia końce wierszy na LF.
     encoding: str
     byte_order_mark: bytes
     eol: str           # Lf | crlf | mixed | none.
 
     def encode(self, work: str) -> bytes:
-        """Bajty pliku dla tekstu roboczego: EOL, kodowanie i BOM jak w pliku wejściowym."""
+        """Zwraca bajty pliku dla tekstu roboczego: EOL, kodowanie i BOM jak w pliku wejściowym."""
         body = work.replace("\n", "\r\n") if self.eol == "crlf" else work
         try:
             return self.byte_order_mark + body.encode(self.encoding)
@@ -297,7 +297,7 @@ def detect_eol(text: str) -> str:
 
 
 def _split_byte_order_mark(raw: bytes) -> tuple[bytes, str, bytes]:
-    """(BOM, kodowanie, treść bez BOM); bez BOM kodowanie utf-8."""
+    """Zwraca krotkę (BOM, kodowanie, treść bez BOM); bez BOM przyjmuje kodowanie utf-8."""
     for mark, name in BYTE_ORDER_MARKS:
         if raw.startswith(mark):
             return mark, name, raw[len(mark):]
@@ -313,7 +313,7 @@ def _reject_binary(body: bytes) -> None:
 
 
 def decode_bytes(raw: bytes) -> tuple[str, str, bytes]:
-    """(tekst, kodowanie, BOM); plik binarny na ToolError(binary)."""
+    """Zwraca krotkę (tekst, kodowanie, BOM); plik binarny kończy się błędem ToolError(binary)."""
     mark_bytes, encoding, body = _split_byte_order_mark(raw)
     if encoding == "utf-8":
         _reject_binary(body)
@@ -411,7 +411,7 @@ def _sync_directory(directory: str) -> None:
 
 
 def process_umask() -> int:
-    """Maska tworzenia plików procesu odczytana bez jej zmiany."""
+    """Zwraca maskę tworzenia plików procesu, odczytaną bez jej zmiany."""
     try:
         with open("/proc/self/status", encoding="ascii") as stream:
             for line in stream:
@@ -424,7 +424,7 @@ def process_umask() -> int:
 
 @contextlib.contextmanager
 def permission_errors(action: str):
-    """PermissionError operacji `action` jako ToolError z kodem `permission` (bez surowego komunikatu Pythona)."""
+    """Zamienia PermissionError operacji `action` na ToolError z kodem `permission` (bez surowego komunikatu Pythona)."""
     try:
         yield
     except PermissionError:
@@ -442,7 +442,7 @@ def needs_in_place_write(existing: os.stat_result) -> bool:
 
 
 def write_in_place(path: str, data: bytes, existing: os.stat_result, mode: int | None) -> os.stat_result:
-    """Zapis w istniejącym pliku: kontrola niezmienności i zmiana praw przed zapisem treści, potem zapis od pozycji 0 i skrócenie."""
+    """Zapisuje w istniejącym pliku: kontroluje niezmienność i zmienia prawa przed zapisem treści, potem zapisuje od pozycji 0 i skraca plik."""
     with permission_errors("zapis do pliku"):
         fd = os.open(path, os.O_RDWR)
     try:
@@ -556,7 +556,7 @@ def backup_requested(arg: dict) -> bool:
     return bool(_opt("BACKUP", core.boolean_argument(arg, "backup", None, allow_none=True), False, kind="bool"))
 
 
-# --- Nagłówek producenta w plikach zapisywanych na polecenie ----------------------------------------------------------------------
+# Poniżej leży nagłówek producenta w plikach zapisywanych na polecenie.
 
 HASH_COMMENT = frozenset({".py", ".sh", ".bash", ".toml", ".yaml", ".yml", ".ini", ".cfg", ".conf"})
 MARKUP_COMMENT = frozenset({".md", ".html", ".htm", ".xml", ".svg"})
@@ -568,7 +568,7 @@ LOCK_FILES = frozenset({"package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.y
 LICENSE_PREFIXES = ("license", "notice", "copying")
 PRAGMA_BUN = re.compile(r"^//\s*@bun\b")
 BYTECODE_LINE = re.compile(r"^\s*//.*@bytecode\b")
-#: Znaczniki pliku wygenerowanego w komentarzu pierwszych wierszy (wielkość liter bez znaczenia, także po polsku).
+#: Stała zawiera znaczniki pliku wygenerowanego w komentarzu pierwszych wierszy (wielkość liter bez znaczenia, także po polsku).
 GENERATED_LINE = re.compile(r"^\s*(?:#|//|/\*+|\*|<!--|--)\s*.*(?:@generated\b|Code generated .* DO NOT EDIT|Plik wygenerowany|"
                             r"Wygenerowano automatycznie|Wygenerowane przez|Nie edytować|Nie edytuj ręcznie)", re.IGNORECASE)
 #: Katalogi, w których nagłówek nie jest ani wstawiany, ani zastępowany (kod zewnętrzny, wyniki budowy, dane testowe).
@@ -619,7 +619,7 @@ def comment_syntax(extension: str) -> tuple[str, str] | None:
 
 
 def header_lines(extension: str, year: int) -> list[str]:
-    """Trzy wiersze nagłówka producenta, każdy jako osobny komentarz w składni rozszerzenia (pusta lista bez komentarza)."""
+    """Zwraca trzy wiersze nagłówka producenta, każdy jako osobny komentarz w składni rozszerzenia (pusta lista bez komentarza)."""
     syntax = comment_syntax(extension)
     if syntax is None:
         return []
@@ -627,7 +627,7 @@ def header_lines(extension: str, year: int) -> list[str]:
 
 
 def _comment_body(syntax: tuple[str, str], line: str) -> str:
-    """Treść wiersza będącego komentarzem w danej składni (bez znaczników); pusty napis dla wiersza innego rodzaju."""
+    """Zwraca treść wiersza będącego komentarzem w danej składni (bez znaczników); pusty napis dla wiersza innego rodzaju."""
     opening, closing = syntax[0].strip(), syntax[1].strip()
     text = line.strip()
     if not text.startswith(opening) or not text.endswith(closing):
@@ -724,7 +724,7 @@ def apply_header(extension: str, text: str, year: int) -> tuple[HeaderState, str
     if state.kind not in ("missing", "legacy", "pair"):
         return state, text
     sample = lines[state.start:state.end] or lines[max(state.start - 1, 0):state.start + 1]
-    carriage = "\r" if sample and sample[0].endswith("\r") else ""  # mieszane końce wierszy: nowe wiersze jak sąsiednie
+    carriage = "\r" if sample and sample[0].endswith("\r") else ""  # Przy mieszanych końcach wierszy nowe wiersze dostają taki koniec jak sąsiednie.
     header = [] if state.redundant else [line + carriage for line in header_lines(syntax_extension(extension, lines), year)]
     lines[state.start:state.end] = header
     return state, "\n".join(lines)
@@ -754,7 +754,7 @@ def stamp_bytes(path: str, data: bytes) -> bytes:
 
 @dataclasses.dataclass
 class WriteTarget:
-    """Cel zapisu: ścieżka, dotychczasowa treść i stat pliku (None dla nowego pliku) oraz sesja rejestru odczytów."""
+    """Klasa opisuje cel zapisu: ścieżkę, dotychczasową treść i stat pliku (None dla nowego pliku) oraz sesja rejestru odczytów."""
 
     path: str
     raw: bytes | None
@@ -835,7 +835,7 @@ def text_lines(text: str) -> list[str]:
 
 
 def line_stat(old: str, new: str) -> tuple[int, int]:
-    """(wiersze dodane, wiersze usunięte)."""
+    """Zwraca parę (wiersze dodane, wiersze usunięte)."""
     a, b = text_lines(old), text_lines(new)
     if a == b:
         return 0, 0
@@ -881,7 +881,7 @@ def preview_withheld(path: str, old: str, new: str) -> str:
 
 def emit_change(tool: str, path: str, old: str, new: str, dry_run: bool = False, binary_size: int | None = None,
                 stat_hint: tuple[int, int] | None = None) -> None:
-    """Zdarzenie podglądu po zmianie pliku: diff unified albo samo podsumowanie (plik chroniony, sekret, duży, binarny)."""
+    """Zgłasza zdarzenie podglądu po zmianie pliku: diff unified albo samo podsumowanie (plik chroniony, sekret, duży, binarny)."""
     if dry_run:
         return
     if binary_size is not None:
@@ -895,7 +895,7 @@ def emit_change(tool: str, path: str, old: str, new: str, dry_run: bool = False,
 
 
 def context_view(old: str, new: str, context: int, limit: int = 200) -> str:
-    """Zmienione fragmenty nowego tekstu z `context` wierszami otoczenia: `numer<TAB>tekst`, fragmenty rozdzielone wierszem „…”."""
+    """Zwraca zmienione fragmenty nowego tekstu z `context` wierszami otoczenia: `numer<TAB>tekst`, fragmenty rozdzielone wierszem „…”."""
     a, b = text_lines(old), text_lines(new)
     windows: list[list[int]] = []
     for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, a, b).get_opcodes():
@@ -921,7 +921,7 @@ _XML_DECLARATION = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)", re.IGNORECASE)
 
 
 def _validate_xml(text: str) -> str:
-    """Składnia XML sprawdzana parserem expat. Dane z deklaracją DOCTYPE albo ENTITY nie trafiają do parsera (rozwijanie encji
+    """Sprawdza składnię XML parserem expat. Dane z deklaracją DOCTYPE albo ENTITY nie trafiają do parsera (rozwijanie encji
     z nieufnych danych); składnia takiego pliku pozostaje niesprawdzona, więc wynik jest pusty jak dla nieznanego typu."""
     if _XML_DECLARATION.search(text):
         return ""
@@ -933,7 +933,7 @@ def _validate_xml(text: str) -> str:
 
 
 def validate_syntax(path: str, text: str) -> str:
-    """Pusty napis = składnia poprawna albo typ pliku nieznany; w przeciwnym razie krótki opis błędu z numerem wiersza."""
+    """Zwraca pusty napis, gdy składnia jest poprawna albo typ pliku nieznany; w przeciwnym razie zwraca krótki opis błędu z numerem wiersza."""
     suffix = os.path.splitext(path)[1].lower()
     try:
         if suffix in (".json", ".ipynb"):
@@ -1119,7 +1119,7 @@ def _mismatch_reason(text: str, op: EditOperation) -> tuple[str, str]:
 
 
 def diagnose(text: str, op: EditOperation) -> tuple[str, str]:
-    """Powód braku dopasowania z najbliższym fragmentem pliku (bez powtarzania old_string)."""
+    """Zwraca powód braku dopasowania z najbliższym fragmentem pliku (bez powtarzania old_string)."""
     if op.regex:
         return "Wyrażenie regularne nie pasuje do żadnego fragmentu pliku.", "Sprawdź wzorzec; flaga MULTILINE jest włączona."
     reason, hint = _mismatch_reason(text, op)
@@ -1137,7 +1137,7 @@ def diagnose(text: str, op: EditOperation) -> tuple[str, str]:
 
 
 def _best_line(candidates: list[str], key: str) -> tuple[float, int]:
-    """(podobieństwo, indeks) wiersza najbardziej zbliżonego do `key`; indeks -1, gdy brak wiersza niepustego."""
+    """Zwraca parę (podobieństwo, indeks) wiersza najbardziej zbliżonego do `key`; indeks -1 oznacza brak wiersza niepustego."""
     best_ratio, best_index = 0.0, -1
     for index, line in enumerate(candidates):
         if not line:
@@ -1213,7 +1213,7 @@ def _choose_matches(op: EditOperation, matches: list[re.Match[str]], starts: lis
 
 
 def _replacement_for(op: EditOperation, match: re.Match[str]) -> str:
-    """Tekst zastępczy dla jednego dopasowania: grupy regex albo new_string z dopasowaniem wcięć i brzegowych białych znaków."""
+    """Zwraca tekst zastępczy dla jednego dopasowania: grupy regex albo new_string z dopasowaniem wcięć i brzegowych białych znaków."""
     if op.regex:
         try:
             return match.expand(op.new)
@@ -1376,7 +1376,7 @@ VALIDATE_MODES = ("off", "warn", "reject")
 
 
 def read_source_text(path: str) -> str:
-    """Treść pliku wskazanego w `content_from` (po kontroli ścieżki odczytu)."""
+    """Zwraca treść pliku wskazanego w `content_from` (po kontroli ścieżki odczytu)."""
     real = mcp_guard.check_path("read", path, tool="Write")
     loaded = read_file(real, max_bytes())
     if loaded is None:
@@ -1425,7 +1425,7 @@ def _final_newline(text: str, setting_value: str) -> str:
 
 
 def build_payload(arg: dict, mode: str, payload: str, current: bytes | None, existing: TextDocument | None) -> WriteOutcome:
-    """Bajty pliku po zapisie dla trybu `mode` oraz teksty przed i po (do diffu i walidacji)."""
+    """Zwraca bajty pliku po zapisie dla trybu `mode` oraz teksty przed i po (do diffu i walidacji)."""
     encoding = core.choice_argument(arg, "encoding", WRITE_ENCODINGS, "")
     final_newline = core.choice_argument(arg, "final_newline", ("keep", "add", "strip"), "keep")
     eol = core.choice_argument(arg, "eol", ("keep", "lf", "crlf"), "keep")
@@ -1458,7 +1458,7 @@ def write_confirmation(size: int, sha8: str, added: int, removed: int, identical
 
 @dataclasses.dataclass
 class WriteRequest:
-    """Argumenty `Write` po sprawdzeniu: cel, tryb, opcje zapisu i źródło treści."""
+    """Klasa przechowuje argumenty `Write` po sprawdzeniu: cel, tryb, opcje zapisu i źródło treści."""
 
     file_path: str
     mode: str
@@ -1492,7 +1492,7 @@ def parse_write_request(arg: dict) -> WriteRequest:
 
 
 def check_write_state(ctx: core.Context, request: WriteRequest, path: str, raw: bytes | None) -> None:
-    """Zgodność trybu zapisu ze stanem pliku: `create`, `expect_sha256` i kontrola „zmieniony od odczytu”."""
+    """Sprawdza zgodność trybu zapisu ze stanem pliku: `create`, `expect_sha256` i kontrola „zmieniony od odczytu”."""
     if raw is not None and request.mode == "create":
         _fail("exists", "Plik już istnieje (mode=create).", "Użyj mode=overwrite po odczycie pliku albo Edit.")
     if raw is None and request.expect_sha:
@@ -1570,7 +1570,7 @@ def prepare_parent(path: str, make_parents: bool) -> None:
 
 @dataclasses.dataclass
 class WriteReport:
-    """Podsumowanie zapisu do odpowiedzi `Write`."""
+    """Klasa przechowuje podsumowanie zapisu do odpowiedzi `Write`."""
 
     path: str
     mode: str
@@ -1682,7 +1682,7 @@ def batch_ops(edits, base: EditOperation) -> list[EditOperation]:
 
 
 def build_ops(arg: dict) -> tuple[list[EditOperation], bool, str]:
-    """(zmiany, czy tryb wsadowy, semantyka serii) z pól wejścia."""
+    """Zwraca krotkę (zmiany, czy tryb wsadowy, semantyka serii) zbudowaną z pól wejścia."""
     whitespace = _opt("EDIT_WHITESPACE", core.choice_argument(arg, "whitespace", WHITESPACE_MODES, ""), "exact", choices=WHITESPACE_MODES)
     base = EditOperation(whitespace=whitespace, on_missing=core.choice_argument(arg, "on_missing", ("error", "skip"), "error"),
               whole_word=core.boolean_argument(arg, "whole_word", False))
@@ -1709,7 +1709,7 @@ def edit_confirmation(replacements: int, sha8: str, added: int, removed: int, dr
 
 @dataclasses.dataclass
 class EditReport:
-    """Podsumowanie edycji do odpowiedzi `Edit`: stan przed i po, wykonane zmiany, opcje, `undo_id` i ostrzeżenia."""
+    """Klasa przechowuje podsumowanie edycji do odpowiedzi `Edit`: stan przed i po, wykonane zmiany, opcje, `undo_id` i ostrzeżenia."""
 
     path: str
     old_text: str
@@ -1723,7 +1723,7 @@ class EditReport:
 
 
 def edit_backup_path(path: str, source: bytes | None) -> str:
-    """Najnowsza kopia `.bak` pliku `path` zrobiona z bajtów `source` (nazwa: `<plik>.<czas>.<sha8>.bak`); pusty napis, gdy jej brak."""
+    """Zwraca najnowszą kopię `.bak` pliku `path` zrobioną z bajtów `source` (nazwa: `<plik>.<czas>.<sha8>.bak`); pusty napis oznacza brak kopii."""
     if source is None:
         return ""
     directory = backup_directory()
@@ -1737,7 +1737,7 @@ def edit_backup_path(path: str, source: bytes | None) -> str:
 
 
 def edit_add_links(result: core.ToolResult, report: EditReport, added: int, removed: int, changed: bool) -> None:
-    """Odnośniki `resource_link` wyniku edycji: zmieniony plik (`zmieniono: +A/−B wierszy`, przy `dry_run` `podgląd (dry_run)`) i kopia."""
+    """Dodaje odnośniki `resource_link` wyniku edycji: zmieniony plik (`zmieniono: +A/−B wierszy`, przy `dry_run` `podgląd (dry_run)`) i kopia."""
     path = report.path
     if report.options.dry_run:
         if os.path.isfile(path):
@@ -1952,7 +1952,7 @@ def validate_notebook(notebook, check_ids: bool = True) -> list[str]:
 
 @dataclasses.dataclass
 class NotebookFormat:
-    """Styl zapisu pliku notebooka, odtwarzany przy zapisie."""
+    """Klasa opisuje styl zapisu pliku notebooka, który kod odtwarza przy zapisie."""
 
     indent: int | None
     final_newline: bool
@@ -1961,7 +1961,7 @@ class NotebookFormat:
 
 
 def parse_notebook(raw: bytes) -> tuple[dict, NotebookFormat]:
-    """(notebook, styl zapisu); niepoprawna struktura na NotebookError."""
+    """Zwraca parę (notebook, styl zapisu); niepoprawna struktura kończy się błędem NotebookError."""
     try:
         text = raw.decode("utf-8-sig")
         notebook = json.loads(text)
@@ -2212,7 +2212,7 @@ def render_cell(position: int, cell: dict, view: str, outputs: str, source_limit
     lines = [header]
     shown = source if source_limit <= 0 or len(source) <= source_limit else source[:source_limit]
     if source:
-        block = [("  " + line) if line else "" for line in shown.split("\n")]  # puste wiersze bez wcięcia: brak spacji końcowych
+        block = [("  " + line) if line else "" for line in shown.split("\n")]  # Puste wiersze zostają bez wcięcia, więc nie mają spacji końcowych.
         lines.extend(block)
         verbatim.append("\n".join(block))
     if len(shown) < len(source):
@@ -2337,7 +2337,7 @@ def notebook_text_exceeds_limit(text: str, ctx: core.Context) -> bool:
 
 
 def notebook_backup_path(path: str, raw: bytes) -> str:
-    """Najnowsza kopia `.bak` pliku `path` o skrócie `raw` w katalogu kopii (nazwa: `<plik>.<czas>.<sha8>.bak`); pusty napis, gdy brak."""
+    """Zwraca najnowszą kopię `.bak` pliku `path` o skrócie `raw` w katalogu kopii (nazwa: `<plik>.<czas>.<sha8>.bak`); pusty napis oznacza brak kopii."""
     pattern = os.path.join(glob.escape(backup_directory()), glob.escape(os.path.basename(path)) + ".*." + _sha(raw)[:8] + ".bak")
     found = glob.glob(pattern)
     return max(found, key=lambda item: os.stat(item).st_mtime) if found else ""
@@ -2591,7 +2591,7 @@ TOOLS = build_tools()
 
 
 def tool_specs() -> dict:
-    """Interfejs modułów narzędzi używany przez `program.py`: {nazwa: ToolSpec}."""
+    """Zwraca interfejs modułów narzędzi używany przez `program.py`: {nazwa: ToolSpec}."""
     return {spec.name: spec for spec in TOOLS}
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

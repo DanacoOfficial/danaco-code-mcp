@@ -35,7 +35,7 @@ ACTIVITY_LINES_DEFAULT = 10
 ACTIVITY_LINES_MAX = 50
 OWN_ROWS_SLACK = 500          # Ile dodatkowych wierszy dziennika czyta odcisk, aby pominąć własne wiersze `status`.
 PROGRESS_MAX = 80
-JOBS_FINISHED_SHOWN = 5       # najwyżej tyle zakończonych zadań w wierszu `Joby`
+JOBS_FINISHED_SHOWN = 5       # Stała ogranicza liczbę zakończonych zadań w wierszu `Joby`.
 JOB_LABELS = {"running": activity.STATUS_LABELS["running"], "done": activity.STATUS_LABELS["ok"], "failed": activity.STATUS_LABELS["exited"],
               "stopped": activity.STATUS_LABELS["stopped"], "lost": "UTRACONE"}
 AGENT_WORKING_STATES = ("starting", "working")
@@ -66,7 +66,7 @@ def enabled() -> bool:
     return core.area_enabled("CORE") and bool(core.setting("CORE", "STATUS_ENABLED", default=True, kind="bool"))
 
 
-# -- argumenty
+# Poniżej leżą argumenty.
 
 def _argument_error(message: str) -> core.ToolError:
     return core.ToolError("invalid_argument", f"Błąd argumentów: {message}", 'Przykład: sections=["jobs","agents"], activity_lines=5.')
@@ -90,7 +90,7 @@ def parse_activity_lines(arg: dict[str, Any]) -> int:
         raise _argument_error(str(error)) from None
 
 
-# -- czas
+# Poniżej leży obsługa czasu.
 
 def _epoch(stamp: Any) -> float | None:
     """Czas ISO UTC (`RRRR-MM-DDTGG:MM:SSZ`, także bez `Z` i ze spacją) jako sekundy epoki; None, gdy napis nie jest czasem."""
@@ -111,7 +111,7 @@ def _elapsed(stamp: Any, now: float) -> str:
     return _clock(now - started) if started is not None else "--:--:--"
 
 
-# -- odczyt obiektu pulpitu (odporny na brakujące pola)
+# Poniżej leży odczyt obiektu pulpitu, który znosi brakujące pola.
 
 def _as_int(value: Any) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else 0
@@ -137,7 +137,7 @@ def _working_agents(summary: dict[str, Any]) -> int:
     return sum(1 for agent in _list(summary, "agents") if isinstance(agent, dict) and agent.get("state") in AGENT_WORKING_STATES)
 
 
-# -- wiersze tekstu
+# Poniżej leżą wiersze tekstu.
 
 def _tasks_line(summary: dict[str, Any]) -> str:
     tasks = _tasks(summary)
@@ -218,9 +218,9 @@ def _chosen(summary: dict[str, Any], sections: tuple[str, ...] | list[str] | Non
 
 
 def render_text(summary: dict[str, Any], sections: tuple[str, ...] | list[str] | None = None, now: float | None = None) -> str:
-    """Układ tekstowy pulpitu (verbosity normal): wiersze sekcji w stałej kolejności, wybrane przez `sections` (None = wszystkie).
+    """Zwraca układ tekstowy pulpitu (verbosity normal): wiersze sekcji w stałej kolejności, wybrane przez `sections` (None = wszystkie).
 
-    Sekcja pusta ma postać `<Nazwa>: brak` (zadania, wyniki i dziennik mają zawsze treść); wiersz ostrzeżeń znika, gdy ich brak."""
+    Sekcja pusta ma postać `<Nazwa>: brak` (zadania, wyniki i dziennik mają zawsze treść), a wiersz ostrzeżeń znika, gdy ich brak."""
     now = time.time() if now is None else now
     lines: list[str] = []
     for name in _chosen(summary, sections):
@@ -240,14 +240,14 @@ def render_text(summary: dict[str, Any], sections: tuple[str, ...] | list[str] |
 
 
 def render_quiet(summary: dict[str, Any]) -> str:
-    """Jeden wiersz (verbosity quiet): zadania otwarte/zamknięte, joby w toku, agenci pracujący, odmowy i błędy."""
+    """Zwraca jeden wiersz (verbosity quiet): zadania otwarte/zamknięte, joby w toku, agenci pracujący, odmowy i błędy."""
     tasks, counters = _tasks(summary), _counters(summary)
     return (f"OK zadania {_as_int(tasks.get('open'))}/{_as_int(tasks.get('done'))} · joby {_running_jobs(summary)} · agenci {_working_agents(summary)}"
             f" · odmowy {_as_int(counters.get('denied'))} · błędy {_as_int(counters.get('error'))}")
 
 
 def render_counters(summary: dict[str, Any]) -> str:
-    """Wiersz `Liczniki` dodawany w verbosity verbose."""
+    """Zwraca wiersz `Liczniki`, który kod dodaje w verbosity verbose."""
     counters = _counters(summary)
     names = (("wywołania", "calls"), ("ok", "ok"), ("błędy", "error"), ("odmowy", "denied"), ("limity", "limit"), ("kody", "exited"),
              ("zamaskowane", "masked"), ("ucięte", "truncated"))
@@ -263,7 +263,7 @@ def render_compact(summary: dict[str, Any], sections: tuple[str, ...] | list[str
 
 
 def render_markdown(summary: dict[str, Any], sections: tuple[str, ...] | list[str] | None = None, now: float | None = None) -> str:
-    """Pulpit jako Markdown: sekcje jako nagłówki `###` z listami; publiczny render także dla zasobu `danaco://session/status` (PW-50).
+    """Zwraca pulpit jako Markdown: sekcje jako nagłówki `###` z listami; to publiczny render także dla zasobu `danaco://session/status`.
 
     `summary` to obiekt `session_summary.build` (albo zawartość `session.json`); `sections` wybiera podzbiór (None = wszystkie)."""
     now = time.time() if now is None else now
@@ -314,10 +314,10 @@ def _markdown_agents(summary: dict[str, Any], now: float) -> list[str]:
     return rows + ([f"- zakończonych: {len(agents) - len(working)}"] if len(agents) > len(working) else [])
 
 
-# -- etag
+# Poniżej leży obliczanie etagu.
 
 def fingerprint(summary: dict[str, Any], rows: list[str], sections: tuple[str, ...], lines: int) -> dict[str, Any]:
-    """Odcisk pulpitu do etagu: wybrane sekcje bez `generated_at`; w dzienniku bez własnych wierszy `status` (`rows` = szeroki ogon
+    """Zwraca odcisk pulpitu do etagu: wybrane sekcje bez `generated_at`; w dzienniku bez własnych wierszy `status` (`rows` = szeroki ogon
     dziennika), a liczniki bez `calls`, `ok` i `unchanged`."""
     keys = {key for name in sections for key in SECTION_KEYS[name]}
     stable = {key: value for key, value in summary.items() if key in keys and key != "last_events"}
@@ -328,7 +328,7 @@ def fingerprint(summary: dict[str, Any], rows: list[str], sections: tuple[str, .
     return stable
 
 
-# -- obsługa
+# Poniżej leży obsługa narzędzia.
 
 def _data(summary: dict[str, Any], sections: tuple[str, ...]) -> dict[str, Any]:
     keys = set(BASE_KEYS) | {key for name in sections for key in SECTION_KEYS[name]}
@@ -403,7 +403,7 @@ def _target(arg: dict[str, Any]) -> str:
 
 
 def spec() -> core.ToolSpec:
-    """Definicja narzędzia Status."""
+    """Zwraca definicję narzędzia Status."""
     return core.ToolSpec(
         TOOL_NAME, status, "Pulpit sesji", DESCRIPTION,
         {"sections": {"type": "array", "items": {"type": "string", "enum": list(SECTIONS)}, "maxItems": len(SECTIONS),

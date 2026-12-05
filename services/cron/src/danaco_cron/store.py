@@ -34,7 +34,7 @@ class StoreError(Exception):
 
 
 def session_base(create: bool = False) -> str:
-    """Katalog sesji: `$DANACO_SESSION` albo katalog wyników sesji (`results_output`), gdy zmiennej brak."""
+    """Zwraca katalog sesji: `$DANACO_SESSION` albo katalog wyników sesji (`results_output`), gdy zmiennej brak."""
     session = mcp_environment.writable_session_dir()
     if session:
         return session
@@ -65,7 +65,7 @@ def parse_time(text: str) -> datetime.datetime:
 
 
 class Document:
-    """Zawartość magazynu w trakcie transakcji: `jobs` (lista słowników) i licznik identyfikatorów `seq`."""
+    """Klasa przechowuje zawartość magazynu w trakcie transakcji: `jobs` (lista słowników) i licznik identyfikatorów `seq`."""
 
     def __init__(self, data: dict[str, Any]) -> None:
         self.seq = int(data.get("seq", 0))
@@ -87,7 +87,7 @@ class Document:
 
 @contextlib.contextmanager
 def transaction() -> Iterator[Document]:
-    """Wyłączny dostęp do magazynu: odczyt, modyfikacja `Document` i atomowy zapis przy wyjściu bez wyjątku."""
+    """Zapewnia wyłączny dostęp do magazynu: odczytuje i modyfikuje `Document`, a przy wyjściu bez wyjątku zapisuje go atomowo."""
     root = directory(create=True)
     with _THREAD_LOCK, open(os.path.join(root, "jobs.lock"), "a+", opener=lambda name, flags: os.open(name, flags, 0o600)) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -134,7 +134,7 @@ def _write(path: str, data: dict[str, Any]) -> None:
 
 
 def snapshot() -> list[dict[str, Any]]:
-    """Kopia wszystkich zadań (bez modyfikacji magazynu poza utworzeniem katalogu)."""
+    """Zwraca kopię wszystkich zadań (bez modyfikacji magazynu poza utworzeniem katalogu)."""
     with transaction() as document:
         return [dict(job) for job in document.jobs]
 

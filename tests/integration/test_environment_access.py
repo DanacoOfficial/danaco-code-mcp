@@ -36,7 +36,7 @@ NAME = re.compile(r"\bDANACO_CODE_MCP_[A-Z0-9]+(?:_[A-Z0-9]+)*(?![A-Za-z0-9_<{])
 
 
 def server_files() -> list[Path]:
-    """Pliki kodu serwera: źródła pakietów i programów, polecenie `danaco-header` i skrypt wdrożenia (bez testów i szablonów)."""
+    """Zwraca pliki kodu serwera: źródła pakietów i programów, polecenie `danaco-header` i skrypt wdrożenia (bez testów i szablonów)."""
     found = [path for pattern in ("packages/*/src/**/*.py", "services/*/src/**/*.py") for path in ROOT.glob(pattern)
              if "templates" not in path.parts and "__pycache__" not in path.parts]
     found += [ROOT / "tools" / "danaco-header", ROOT / "deploy" / "danaco_code_mcp_deploy.py"]

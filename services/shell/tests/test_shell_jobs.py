@@ -43,7 +43,7 @@ class CleaningTests(unittest.TestCase):
     def test_collapse_cr_keeps_last_version_of_redrawn_line(self):
         bar = "pobieranie 10%\rpobieranie 55%\rpobieranie 100%\nkoniec\n"
         self.assertEqual(sj.collapse_cr(bar), "pobieranie 100%\nkoniec\n")
-        self.assertEqual(sj.collapse_cr("abcdef\rxy\n"), "xycdef\n")  # nadpisanie początku jak w terminalu
+        self.assertEqual(sj.collapse_cr("abcdef\rxy\n"), "xycdef\n")  # Nadpisanie początku działa jak w terminalu.
         self.assertEqual(sj.collapse_cr("a\r\nb\r\n"), "a\nb\n")  # CRLF to zwykły koniec wiersza.
         self.assertEqual(sj.collapse_cr("tekst bez cr"), "tekst bez cr")
 
@@ -262,7 +262,7 @@ class ComposeOutputTests(unittest.TestCase):
 
 
 class JobCase(unittest.TestCase):
-    """Wspólne przygotowanie: menedżer zadań w katalogu tymczasowym i sprzątanie procesów."""
+    """Przygotowuje wspólne środowisko testu: menedżera zadań w katalogu tymczasowym i sprząta procesy."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -345,7 +345,7 @@ class JobLifecycleTests(JobCase):
         Path(source).write_text("z pliku\n", encoding="utf-8")
         job = self.run_job("cat", stdin_file=source)
         self.assertEqual(self.stdout(job), "z pliku\n")
-        job = self.run_job("cat; echo koniec")  # bez stdin: EOF od razu, bez blokady
+        job = self.run_job("cat; echo koniec")  # Bez stdin polecenie dostaje EOF od razu, więc się nie blokuje.
         self.assertEqual(self.stdout(job), "koniec\n")
 
     def test_environment_is_exactly_the_given_one(self):
@@ -463,7 +463,7 @@ class JobManagerTests(JobCase):
 
     def test_list_returns_background_jobs_in_order(self):
         a = self.run_job("true", background=True)
-        self.run_job("true")  # pierwszy plan
+        self.run_job("true")  # Polecenie działa na pierwszym planie.
         b = self.run_job("true", background=True)
         self.assertEqual([j.job_id for j in self.mgr.list_jobs(background_only=True)], [a.job_id, b.job_id])
         self.assertEqual(len(self.mgr.list_jobs()), 3)
@@ -634,7 +634,7 @@ class WaitEventTests(JobCase):
         with mock.patch.object(sj, "READ_CAP", 2048):
             returned, seconds = self.elapsed(job, timeout=10, pattern=re.compile("TARGET"))
         self.assertLess(seconds, 8)
-        self.assertGreater(returned[0], 0)  # trafienie w późniejszej porcji, nie w pierwszych 2 KiB
+        self.assertGreater(returned[0], 0)  # Trafienie leży w późniejszej porcji, a nie w pierwszych 2 KiB.
 
     def test_streams_are_matched_separately_by_line(self):
         job = self.run_job("printf 'partial'; echo ERR_LINE >&2; perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)

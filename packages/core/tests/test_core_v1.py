@@ -200,7 +200,7 @@ class PreviewTests(unittest.TestCase):
 
     def test_store_diff_failure_returns_empty(self) -> None:
         with tempfile.TemporaryDirectory() as session, mock.patch.dict(os.environ, {"DANACO_SESSION": session}):
-            open(os.path.join(session, "preview"), "w").close()  # plik w miejscu katalogu podglądu
+            open(os.path.join(session, "preview"), "w").close()  # Plik stoi w miejscu katalogu podglądu.
             self.assertEqual(preview.store_diff("/tmp/a", "+x\n"), "")
             self.assertEqual(preview.store_diff("/tmp/" + "n" * 300, "+x\n"), "")
             self.assertIsNone(preview.emit("change", "Edit", target="/tmp/a"))

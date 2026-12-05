@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 from . import config
 
 ENV_VARIABLES = ("DANACO_CODE_MCP_ASSIGNMENT",)
-# Znaki rozdzielające słowa polecenia powłoki: odstępy, operatory, nawiasy, przekierowania, cudzysłowy, podstawienia.
+# Wzorzec obejmuje znaki rozdzielające słowa polecenia powłoki: odstępy, operatory, nawiasy, przekierowania, cudzysłowy, podstawienia.
 SEPARATORS = re.compile(r"[\s;&|()<>`'\"$]+")
 
 
@@ -44,7 +44,7 @@ def fold(text: str) -> str:
 
 
 def category_key(name: str) -> str:
-    """Klucz porównania kategorii: forma bez znaków diakrytycznych, małe litery."""
+    """Zwraca klucz porównania kategorii: formę bez znaków diakrytycznych, zapisaną małymi literami."""
     return fold(str(name))
 
 
@@ -114,7 +114,7 @@ def _closed(error: str) -> Assignment:
 
 
 def signature() -> tuple[int, int] | None:
-    """Stan pliku przydziału (czas modyfikacji w ns, rozmiar); None bez zmiennej albo przy pliku nieczytelnym."""
+    """Zwraca stan pliku przydziału (czas modyfikacji w ns, rozmiar); None bez zmiennej albo przy pliku nieczytelnym."""
     for variable in ENV_VARIABLES:
         if config.raw(variable):
             try:

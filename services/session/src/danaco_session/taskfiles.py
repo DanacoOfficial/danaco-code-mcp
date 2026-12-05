@@ -28,13 +28,13 @@ sys.dont_write_bytecode = True
 STATUSES = ("pending", "in_progress", "completed", "blocked", "cancelled")
 RESOLVED = ("completed", "cancelled")
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2, "low": 3}
-#: Wartości domyślne ustawień obszaru zadań wypisywane przez akcję config raportu (zgodne z `danaco_tasks.store.SETTING_DEFAULTS`).
+#: Słownik zawiera wartości domyślne ustawień obszaru zadań, które wypisuje akcja config raportu (zgodne z `danaco_tasks.store.SETTING_DEFAULTS`).
 TASKS_SETTING_DEFAULTS = {"MAX": 500, "HISTORY_KEEP": 50, "LIST_DONE_DAYS": 7, "LIST_FORMAT": "compact", "AUTO_UNBLOCK": True,
                           "BOARD_SYNC": True, "DEDUPE": False, "NATIVE_SYNC": True}
 
 
 class StoreError(Exception):
-    """Błąd odczytu magazynu albo argumentów raportu: kod zgodny z kodami rdzenia, komunikat (pełne zdanie) i podpowiedź."""
+    """Wyjątek opisuje błąd odczytu magazynu albo argumentów raportu: kod zgodny z kodami rdzenia, komunikat (pełne zdanie) i podpowiedź."""
 
     def __init__(self, code: str, message: str, hint: str = ""):
         super().__init__(message)
@@ -46,7 +46,7 @@ def iso(timestamp: float) -> str:
 
 
 def parse_time(text: str) -> float | None:
-    """Czas UTC z `RRRR-MM-DD[THH:MM[:SS]][Z]` jako sekundy epoki; None dla pustego albo niepoprawnego."""
+    """Zamienia czas UTC z `RRRR-MM-DD[THH:MM[:SS]][Z]` na sekundy epoki; dla pustego albo niepoprawnego zapisu zwraca None."""
     match = re.match(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?Z?$", text or "")
     if not match:
         return None
@@ -95,7 +95,7 @@ def read_tasks(path: str) -> dict[str, dict]:
 
 
 def views(tasks: dict[str, dict]) -> list[dict]:
-    """Widoki zadań dla raportu: pola zadania bez historii i rewizji magazynu, z wyliczonym `blocks`."""
+    """Zwraca widoki zadań dla raportu: pola zadania bez historii i rewizji magazynu, z wyliczonym `blocks`."""
     blocks: dict[str, list[str]] = {tid: [] for tid in tasks}
     for tid, task in tasks.items():
         for blocker in task.get("blockedBy", []):

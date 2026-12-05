@@ -43,7 +43,7 @@ def etag_length() -> int:
 
 
 def etag(content: Any, length: int | None = None) -> str:
-    """Skrót treści: bytes, str albo struktura JSON (serializowana deterministycznie)."""
+    """Zwraca skrót treści: bytes, str albo struktura JSON (serializowana deterministycznie)."""
     if isinstance(content, str):
         raw = content.encode("utf-8", "surrogatepass")  # Nazwy plików spoza UTF-8 zawierają znaki zastępcze.
     elif isinstance(content, (bytes, bytearray)):
@@ -80,7 +80,7 @@ def _private_dir(path: str) -> bool:
 
 
 class ContentCache:
-    """LRU w pamięci i na dysku; wartość to napis. Wątkowo bezpieczny."""
+    """Klasa przechowuje wpisy LRU w pamięci i na dysku; wartość to napis. Jest bezpieczna wątkowo."""
 
     def __init__(self, memory_bytes: int = 32 * 1024 * 1024, directory: str | None = None, disk_bytes: int | None = None):
         self.memory_bytes = memory_bytes
@@ -95,7 +95,7 @@ class ContentCache:
         return os.path.join(directory, hashlib.sha256(key.encode("utf-8")).hexdigest()[:40] + ".json") if directory else None
 
     def get(self, key: str, validator: tuple[Any, ...] | list[Any] = ()) -> str | None:
-        """Wartość wpisu albo None (brak, inny walidator). Trafienie z dysku trafia też do pamięci."""
+        """Zwraca wartość wpisu albo None (brak, inny walidator). Trafienie z dysku trafia też do pamięci."""
         with self._lock:
             item = self._items.get(key)
             if item is not None:
@@ -184,7 +184,7 @@ class CursorExpired(Exception):
 
 
 class SnapshotStore:
-    """Migawki wyniku (lista pozycji + opis) dla stronicowania `cursor` bez ponownego przeszukiwania."""
+    """Klasa przechowuje migawki wyniku (lista pozycji i opis) dla stronicowania `cursor` bez ponownego przeszukiwania."""
 
     def __init__(self, ttl_s: int | None = None, max_snapshots: int | None = None, directory: str | None = None):
         self.ttl_s = ttl_s if ttl_s is not None else mcp_environment.env_int("DANACO_CODE_MCP_CORE_CURSOR_TTL_S", 300)
@@ -246,7 +246,7 @@ class SnapshotStore:
         return record
 
     def page(self, cursor: str, size: int, session: str = "") -> tuple[list[Any], str | None, int]:
-        """Strona migawki od pozycji zakodowanej w kursorze: (pozycje, kursor następnej strony albo None, liczba pozycji)."""
+        """Zwraca stronę migawki od pozycji zakodowanej w kursorze: (pozycje, kursor następnej strony albo None, liczba pozycji)."""
         record = self.get(cursor, session)
         snapshot, start = self.split_cursor(cursor)
         end = start + max(1, size)

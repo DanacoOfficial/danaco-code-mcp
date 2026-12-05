@@ -60,11 +60,11 @@ FLAG_CRF = "--crf"
 FLAG_STATE = "--stan"
 FLAG_FILE = "--plik"
 
-# Nazwy publiczne (angielskie) na wartości `--profil` klienta danaco-vm.
+# Słownik przypisuje nazwom publicznym (angielskim) wartości `--profil` klienta danaco-vm.
 STUDIO_PROFILES = {"graphics": "grafika", "web": "strony", "3d": "3d", "animation": "animacja", "video": "wideo"}
 ANDROID_PROFILES = {"phone": "telefon", "tablet": "tablet"}
 
-# Katalogi skilli maszyn w katalogu programów.
+# Słownik wskazuje katalogi skilli maszyn w katalogu programów.
 POOL_SKILLS = {"windows": "maszyna-windows", "android": "android-emulator", "linux": "maszyna-linux",
                "design-studio": "vm-design-studio"}
 COMMON_SKILL = "maszyny-wirtualne"

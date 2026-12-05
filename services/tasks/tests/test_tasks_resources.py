@@ -31,7 +31,7 @@ WINDOW_S = 1.0
 
 
 def normalized(text: str) -> str:
-    """Tekst bez wiersza etag (`@ …`), wiersza podpisu rdzenia (`Danaco Agent […]`) i białych znaków na końcach wierszy."""
+    """Zwraca tekst bez wiersza etag (`@ …`), wiersza podpisu rdzenia (`Danaco Agent […]`) i białych znaków na końcach wierszy."""
     return "\n".join(line.rstrip() for line in text.splitlines() if not line.startswith(("@ ", "Danaco Agent ["))).strip()
 
 
@@ -77,7 +77,7 @@ class ListingTests(TasksResourceCase):
         self.create(server, "Otwarte")
         server.call("TaskUpdate", {"taskId": "1", "status": "completed"})
         uris = [item["uri"] for item in server.request("resources/list")["result"]["resources"]]
-        self.assertIn(ONE, uris)  # zamknięte przed chwilą: w oknie LIST_DONE_DAYS
+        self.assertIn(ONE, uris)  # Zadanie zamknięte przed chwilą mieści się w oknie LIST_DONE_DAYS.
         store = Path(self.tmp) / "tasks" / f"{base.SESSION}.json"
         data = json.loads(store.read_text(encoding="utf-8"))
         data["tasks"]["1"]["closed_at"] = "2020-01-01T00:00:00Z"
@@ -138,7 +138,7 @@ class ReadTests(TasksResourceCase):
 
 class NotificationTests(TasksResourceCase):
     def test_update_notifies_from_store_hook_within_one_second(self):
-        """Test 3: po `TaskUpdate` `updated` dla `tasks.md`, `danaco://task/1` i `danaco://tasks` w ≤1 s; nie dla `danaco://task/2`."""
+        """Test sprawdza, że po `TaskUpdate` serwer zgłasza `updated` dla `tasks.md`, `danaco://task/1` i `danaco://tasks` w ciągu 1 s, a nie dla `danaco://task/2`."""
         server = self.start_tasks()
         self.create(server, "Pierwsze")
         self.create(server, "Drugie")
@@ -211,7 +211,7 @@ class StoreHookTests(unittest.TestCase):
             store.update(["2"], {"status": "deleted"})
             self.assertEqual(calls[-1], ["2"])
             count = len(calls)
-            store.update(["1"], {"priority": "high"})  # bez zmiany: brak zapisu, brak haka
+            store.update(["1"], {"priority": "high"})  # Bez zmiany nie ma zapisu ani haka.
             self.assertEqual(len(calls), count)
 
             def failing(_ids: list[str]) -> None:

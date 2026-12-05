@@ -27,12 +27,12 @@ _SEARCH_DAYS = 366 * 5
 
 
 class ScheduleError(ValueError):
-    """Nieprawidłowy harmonogram."""
+    """Wyjątek oznacza nieprawidłowy harmonogram."""
 
 
 @dataclass(frozen=True)
 class Schedule:
-    """Harmonogram: `interval_s` > 0 dla interwału, w przeciwnym razie pięć zbiorów pól cron."""
+    """Klasa opisuje harmonogram: `interval_s` większe od 0 oznacza interwał, w przeciwnym razie pięć zbiorów pól cron."""
 
     text: str
     interval_s: int = 0
@@ -45,7 +45,7 @@ class Schedule:
     weekdays_any: bool = True
 
     def next_after(self, moment: datetime.datetime) -> datetime.datetime:
-        """Pierwszy termin ściśle po `moment` (czas lokalny bez strefy)."""
+        """Zwraca pierwszy termin ściśle po `moment` (czas lokalny bez strefy)."""
         if self.interval_s:
             return moment + datetime.timedelta(seconds=self.interval_s)
         start = moment.replace(second=0, microsecond=0) + datetime.timedelta(minutes=1)
@@ -129,7 +129,7 @@ def parse(text: str) -> Schedule:
 
 
 def parse_expiry(text: str, now: datetime.datetime) -> datetime.datetime:
-    """Wygaśnięcie: czas względny (`+2h`, `30m`, `1d`) albo data ISO 8601 (czas lokalny, gdy bez strefy)."""
+    """Zwraca wygaśnięcie: czas względny (`+2h`, `30m`, `1d`) albo datę ISO 8601 (czas lokalny, gdy bez strefy)."""
     value = str(text).strip()
     match = _DURATION.match(value)
     if match:

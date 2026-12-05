@@ -38,7 +38,7 @@ DEFAULT_ACCEPT = "text/html,application/xhtml+xml,application/json;q=0.9,text/pl
 NO_BYPASS_HINT = "Nie należy szukać obejścia."
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 RETRY_STATUSES = (429, 502, 503, 504)
-#: Nagłówki żądania dozwolone w polu `headers` (bez Authorization, Cookie i podobnych).
+#: Zbiór zawiera nagłówki żądania dozwolone w polu `headers` (bez Authorization, Cookie i podobnych).
 ALLOWED_HEADERS = ("accept", "accept-language", "cache-control", "if-none-match", "if-modified-since", "range", "referer",
                    "user-agent")
 METADATA_HOSTS = ("metadata.google.internal", "metadata.goog", "metadata", "instance-data", "instance-data.ec2.internal",
@@ -50,7 +50,7 @@ NAT64_NETWORK = ipaddress.ip_network("64:ff9b::/96")
 
 
 class WebError(Exception):
-    """Błąd operacji sieciowej. `code` pochodzi z listy kodów rdzenia: invalid_argument, ssrf_blocked, not_found, network,
+    """Wyjątek opisuje błąd operacji sieciowej. `code` pochodzi z listy kodów rdzenia: invalid_argument, ssrf_blocked, not_found, network,
     loop, binary, no_match."""
 
     def __init__(self, code: str, message: str, hint: str = "", retryable: bool = False):
@@ -78,12 +78,12 @@ class FetchConfig:
 class Response:
     status: int
     reason: str
-    url: str                                  # adres końcowy po przekierowaniach
-    headers: dict[str, str]                   # nazwy małymi literami; powtórzone łączone przecinkiem
+    url: str                                  # Pole zawiera adres końcowy po przekierowaniach.
+    headers: dict[str, str]                   # Nazwy są zapisane małymi literami, a powtórzone nagłówki łączy przecinek.
     raw_headers: list[tuple[str, str]]
     body: bytes
-    truncated: bool = False                   # pobieranie przerwane limitem max_bytes
-    redirects: list[tuple[int, str]] = dataclasses.field(default_factory=list)   # [(status, adres)]
+    truncated: bool = False                   # Pole oznacza pobieranie przerwane limitem max_bytes.
+    redirects: list[tuple[int, str]] = dataclasses.field(default_factory=list)   # Pole zawiera listę par [(status, adres)].
     cache: str = "miss"                       # Miss | hit | revalidated | bypass.
     elapsed_ms: int = 0
     version: str = "1.1"
@@ -92,17 +92,17 @@ class Response:
 @dataclasses.dataclass(frozen=True)
 class Target:
     scheme: str
-    host: str          # ASCII (IDNA), małe litery, bez nawiasów IPv6
+    host: str          # Pole zawiera host w ASCII (IDNA), małymi literami, bez nawiasów IPv6.
     port: int
     path_query: str
-    url: str           # postać znormalizowana bez fragmentu
+    url: str           # Pole zawiera postać znormalizowaną bez fragmentu.
 
 
 _QUOTE_SAFE = "/%:@!$&'()*+,;=~-._[]"
 
 
 def _split_url(url: Any) -> tuple[urllib.parse.SplitResult, int | None]:
-    """Adres po kontroli długości, znaków sterujących, schematu, hosta i danych uwierzytelniających oraz jego port."""
+    """Zwraca adres po kontroli długości, znaków sterujących, schematu, hosta i danych uwierzytelniających oraz jego port."""
     if not isinstance(url, str) or not url.strip():
         raise WebError("invalid_argument", "Pole url jest wymagane.", 'Podaj pełny adres, np. url="https://example.org/".')
     url = url.strip()
@@ -125,7 +125,7 @@ def _split_url(url: Any) -> tuple[urllib.parse.SplitResult, int | None]:
 
 
 def _ascii_host(hostname: str) -> str:
-    """Nazwa hosta małymi literami, bez końcowej kropki, w postaci ASCII (IDNA)."""
+    """Zwraca nazwę hosta małymi literami, bez końcowej kropki, w postaci ASCII (IDNA)."""
     host = hostname.rstrip(".").lower()
     if not host:
         raise WebError("invalid_argument", "Adres nie zawiera nazwy hosta.")
@@ -190,7 +190,7 @@ def blocked_reason(ip) -> str:
 
 
 def parse_denied(raw) -> tuple:
-    """Lista odrzucanych hostów z napisu rozdzielonego przecinkami albo białymi znakami, albo z listy."""
+    """Zwraca listę odrzucanych hostów z napisu rozdzielonego przecinkami albo białymi znakami, albo z listy."""
     if isinstance(raw, str):
         raw = [item for item in re.split(r"[,\s]+", raw) if item]
     return tuple(str(item).strip().lower() for item in raw or () if str(item).strip())
@@ -269,7 +269,7 @@ def _check_addresses(host: str, ips: list[str], cfg: FetchConfig) -> None:
 
 
 def resolve_host(host: str, port: int, cfg: FetchConfig, timeout: float | None = None) -> list[str]:
-    """Adresy IP hosta zatwierdzone przez politykę sieci (lista niepusta) albo WebError."""
+    """Zwraca adresy IP hosta zatwierdzone przez politykę sieci (lista niepusta) albo zgłasza WebError."""
     host = host.rstrip(".").lower()
     _check_host_name(host, cfg)
     try:
@@ -354,7 +354,7 @@ def _write_private(path: str, data: bytes) -> None:
 
 
 class DiskCache:
-    """Pamięć podręczna na dysku (pliki 0600 w katalogu 0700): dla klucza plik metadanych JSON i plik treści."""
+    """Klasa realizuje pamięć podręczną na dysku (pliki 0600 w katalogu 0700): dla klucza zapisuje plik metadanych JSON i plik treści."""
 
     def __init__(self, directory: str, max_bytes: int = 64 * 1024 * 1024):
         self.directory, self.max_bytes = directory, max_bytes
@@ -539,7 +539,7 @@ def _read_body(resp: http.client.HTTPResponse, encoding: str, plan: RequestPlan)
 
 @dataclasses.dataclass
 class RequestPlan:
-    """Parametry żądania wspólne dla wszystkich kroków przekierowań: metoda, nagłówki, limity i nagłówki warunkowego GET."""
+    """Klasa przechowuje parametry żądania wspólne dla wszystkich kroków przekierowań: metoda, nagłówki, limity i nagłówki warunkowego GET."""
 
     method: str
     headers: dict[str, str]
@@ -547,10 +547,10 @@ class RequestPlan:
     timeout: float
     max_bytes: int
     conditional: dict[str, str]
-    deadline: float = 0.0     # chwila (time.monotonic) końca łącznego limitu czasu: połączenie, nagłówki, treść i powtórzenia
-    expired: bool = False     # ustawiane przez wątek nadzorczy po wymuszeniu zamknięcia połączenia
-    on_progress: Callable[[int, int | None], None] | None = None  # (odebrane bajty, Content-Length albo None) po każdym odczycie treści
-    on_retry: Callable[[int, int, str], None] | None = None       # (numer próby, liczba prób, przyczyna) przed powtórzeniem
+    deadline: float = 0.0     # Pole zawiera chwilę (time.monotonic) końca łącznego limitu czasu: połączenie, nagłówki, treść i powtórzenia.
+    expired: bool = False     # Wątek nadzorczy ustawia to pole po wymuszeniu zamknięcia połączenia.
+    on_progress: Callable[[int, int | None], None] | None = None  # Funkcja przyjmuje (odebrane bajty, Content-Length albo None) i wywołuje się po każdym odczycie treści.
+    on_retry: Callable[[int, int, str], None] | None = None       # Funkcja przyjmuje (numer próby, liczba prób, przyczyna) i wywołuje się przed powtórzeniem.
 
 
 def _notify(hook: Callable[..., None] | None, *args: Any) -> None:
@@ -561,7 +561,7 @@ def _notify(hook: Callable[..., None] | None, *args: Any) -> None:
 
 
 def _remaining(plan: RequestPlan) -> float:
-    """Sekundy do końca łącznego limitu czasu; po jego upływie WebError (bez powtórzenia)."""
+    """Zwraca sekundy do końca łącznego limitu czasu; po jego upływie zgłasza WebError (bez powtórzenia)."""
     left = plan.deadline - time.monotonic()
     if left <= 0 or plan.expired:
         raise WebError("network", "Przekroczono czas pobierania.")
@@ -603,7 +603,7 @@ def _send_request(conn: http.client.HTTPConnection, plan: RequestPlan, target: T
 
 
 def _merge_headers(raw: list[tuple[str, str]]) -> dict[str, str]:
-    """Nagłówki odpowiedzi (nazwy małymi literami); powtórzone łączone przecinkiem, `set-cookie` znakiem nowej linii."""
+    """Zwraca nagłówki odpowiedzi (nazwy małymi literami); powtórzone łączone przecinkiem, `set-cookie` znakiem nowej linii."""
     merged: dict[str, str] = {}
     for name, value in raw:
         lowered = name.lower()
@@ -637,7 +637,7 @@ def _single_request(target: Target, ips: list[str], headers: dict[str, str], pla
 
 
 def _chain_headers(cfg: FetchConfig, custom: dict[str, str], conditional: dict[str, str] | None) -> dict[str, str]:
-    """Nagłówki jednego kroku: domyślne, pole `headers` (nazwy w zapisie Capitalized-Words) i nagłówki warunkowe pierwszego kroku."""
+    """Zwraca nagłówki jednego kroku: domyślne, pole `headers` (nazwy w zapisie Capitalized-Words) i nagłówki warunkowe pierwszego kroku."""
     request_headers = {
         "User-Agent": cfg.user_agent, "Accept": DEFAULT_ACCEPT, "Connection": "close",
         "Accept-Encoding": "gzip, deflate" if cfg.compression else "identity"}
@@ -675,7 +675,7 @@ def _request_chain(url: str, plan: RequestPlan, cfg: FetchConfig, first_ips: lis
 
 
 class FetchOptions(TypedDict, total=False):
-    """Opcje `fetch` (argumenty nazwane)."""
+    """Klasa opisuje opcje `fetch` (argumenty nazwane)."""
 
     method: str
     headers: Any
@@ -690,7 +690,7 @@ class FetchOptions(TypedDict, total=False):
 
 
 class CacheQuery(NamedTuple):
-    """Warunki użycia wpisu pamięci podręcznej: tryb `cache`, limit bajtów żądania i chwila odniesienia."""
+    """Klasa opisuje warunki użycia wpisu pamięci podręcznej: tryb `cache`, limit bajtów żądania i chwila odniesienia."""
 
     mode: str
     limit: int
@@ -813,7 +813,7 @@ def fetch(url: str, **options: Unpack[FetchOptions]) -> Response:
 
 
 def _active_store(cfg: FetchConfig, method: str, has_custom_headers: bool, cache_mode: str) -> DiskCache | None:
-    """Pamięć podręczna dla tego żądania albo None (wyłączona, niedostępna, metoda inna niż GET, własne nagłówki, `cache=bypass`)."""
+    """Zwraca pamięć podręczną dla tego żądania albo None (wyłączona, niedostępna, metoda inna niż GET, własne nagłówki, `cache=bypass`)."""
     if not cfg.cache_dir or cfg.cache_ttl_s <= 0:
         return None
     store = DiskCache(cfg.cache_dir, cfg.cache_max_bytes)

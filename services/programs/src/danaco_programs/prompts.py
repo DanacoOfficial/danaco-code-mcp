@@ -97,7 +97,7 @@ def prompt_name(directory: str, used: set[str]) -> str:
 
 
 def first_sentence(path: str) -> str:
-    """Pierwsze zdanie treści SKILL.md (po nagłówku YAML, bez wierszy tytułów); pusty napis, gdy pliku brak."""
+    """Zwraca pierwsze zdanie treści SKILL.md (po nagłówku YAML, bez wierszy tytułów); pusty napis, gdy pliku brak."""
     try:
         stamp = os.stat(path).st_mtime_ns
         cached = _SENTENCES.get((path, stamp))
@@ -123,7 +123,7 @@ def first_sentence(path: str) -> str:
 
 
 def skills() -> list[Skill]:
-    """Skille przydziału w kolejności: kategoria (jak categories.json), nazwa programu; potem skille wspólne bez programu według nazwy."""
+    """Zwraca skille przydziału w kolejności: kategoria (jak categories.json), nazwa programu; potem skille wspólne bez programu według nazwy."""
     source = _source()
     index = source.index
     index.refresh()
@@ -175,7 +175,7 @@ def _cut(data: bytes, omitted: int) -> tuple[bytes, int]:
 
 
 def skill_text(skill: Skill) -> str:
-    """Treść SKILL.md do `RESOURCES_MAX_BYTES` (ucięta do pełnego wiersza z dopiskiem), po maskowaniu poświadczeń."""
+    """Zwraca treść SKILL.md do `RESOURCES_MAX_BYTES` (ucięta do pełnego wiersza z dopiskiem), po maskowaniu poświadczeń."""
     try:
         with open(skill.file, "rb") as stream:
             size = os.fstat(stream.fileno()).st_size

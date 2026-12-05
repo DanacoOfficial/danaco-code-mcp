@@ -38,7 +38,7 @@ ACCOUNT_RETRY_S = 60.0
 
 
 def truncate(text: str, full_path: str = "") -> str:
-    """Wyjście polecenia w odpowiedzi ProgramsRun: do MAX_OUTPUT znaków (początek i koniec), z ścieżką pliku z pełnym wyjściem."""
+    """Skraca wyjście polecenia w odpowiedzi ProgramsRun: do MAX_OUTPUT znaków (początek i koniec), z ścieżką pliku z pełnym wyjściem."""
     if len(text) <= MAX_OUTPUT:
         return text
     head = MAX_OUTPUT * 3 // 8
@@ -61,13 +61,13 @@ def save_output(results_dir: str, name: str, text: str) -> str:
 
 
 def tail_lines(*streams: str) -> list[str]:
-    """Ostatnie niepuste wiersze wyjścia (stdout, potem stderr) do zdarzenia podglądu; wiersz najwyżej TAIL_LINE_CHARS znaków."""
+    """Zwraca ostatnie niepuste wiersze wyjścia (stdout, potem stderr) do zdarzenia podglądu; wiersz ma najwyżej TAIL_LINE_CHARS znaków."""
     lines = [line.rstrip() for text in streams for line in text.splitlines() if line.strip()]
     return [line[:TAIL_LINE_CHARS] for line in lines[-TAIL_LINES:]]
 
 
 def nexus_account(local: bool, ssh_command: list[str], nexus: str, environment: dict[str, str] | None = None) -> str | None:
-    """Konto serwera na nexusie (zapamiętane w procesie; porażka ssh na ACCOUNT_RETRY_S s); lokalnie bieżące konto."""
+    """Zwraca konto serwera na nexusie (zapamiętane w procesie; po porażce ssh ponawia po ACCOUNT_RETRY_S s); lokalnie zwraca bieżące konto."""
     if _ACCOUNT.get("name"):
         return _ACCOUNT["name"]
     if local:
@@ -88,7 +88,7 @@ def nexus_account(local: bool, ssh_command: list[str], nexus: str, environment: 
 
 
 def file_kind(name: str) -> str:
-    """Rodzaj pliku wyniku po rozszerzeniu (obraz, pdf, tekst, wideo, audio, plik)."""
+    """Zwraca rodzaj pliku wyniku po rozszerzeniu (obraz, pdf, tekst, wideo, audio, plik)."""
     extension = os.path.splitext(name)[1].lstrip(".").lower()
     for kind, extensions in KIND_EXTENSIONS.items():
         if extension in extensions:
@@ -97,7 +97,7 @@ def file_kind(name: str) -> str:
 
 
 def human_size(size: int) -> str:
-    """Rozmiar w opisie odnośnika: `300 B`, `12 kB`, `1,2 MB`."""
+    """Zwraca rozmiar w opisie odnośnika: `300 B`, `12 kB`, `1,2 MB`."""
     if size < 1000:
         return f"{size} B"
     if size < 1_000_000:
@@ -106,7 +106,7 @@ def human_size(size: int) -> str:
 
 
 def result_links(stdout_path: str, stderr_path: str, files: list[str]) -> list[dict[str, str]]:
-    """Odnośniki wyniku ProgramsRun: zapisane stdout i stderr, potem pliki wyników z rodzajem i rozmiarem w opisie."""
+    """Zwraca odnośniki wyniku ProgramsRun: zapisane stdout i stderr, potem pliki wyników z rodzajem i rozmiarem w opisie."""
     links = [{"uri": path, "name": "", "mime": "text/plain", "description": label}
              for path, label in ((stdout_path, "pełne stdout"), (stderr_path, "pełne stderr")) if path]
     for path in files:
@@ -120,7 +120,7 @@ def result_links(stdout_path: str, stderr_path: str, files: list[str]) -> list[d
 
 
 def preview_entries(results_dir: str, files: list[str]) -> list[dict[str, object]]:
-    """Pole `preview` zapisu structured.jsonl: `{name, kind, bytes}` pierwszych plików o rozpoznanym rodzaju."""
+    """Zwraca pole `preview` zapisu structured.jsonl: `{name, kind, bytes}` pierwszych plików o rozpoznanym rodzaju."""
     entries: list[dict[str, object]] = []
     for path in files:
         kind = file_kind(path)
@@ -137,9 +137,9 @@ def preview_entries(results_dir: str, files: list[str]) -> list[dict[str, object
 
 
 def preview_image_block(files: list[str], max_bytes: int) -> dict[str, str] | None:
-    """Blok `image` z pierwszego obrazu wykazu (PNG, JPEG, GIF, WebP) mieszczącego się w `max_bytes`; None, gdy brak takiego obrazu.
+    """Zwraca blok `image` z pierwszego obrazu wykazu (PNG, JPEG, GIF, WebP) mieszczącego się w `max_bytes`; None oznacza brak takiego obrazu.
 
-    Skalowanie i konwersja obrazów większych leżą w programie Files, do którego Programs nie ma dostępu (kontrakt programu v1)."""
+    Skalowanie i konwersję większych obrazów wykonuje program Files, do którego Programs nie ma dostępu (kontrakt programu v1)."""
     for path in files:
         extension = os.path.splitext(path)[1].lstrip(".").lower()
         if file_kind(path) != "obraz" or extension not in INLINE_IMAGE_EXTENSIONS:

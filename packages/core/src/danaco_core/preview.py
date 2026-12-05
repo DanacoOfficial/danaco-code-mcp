@@ -67,7 +67,7 @@ def _now() -> str:
 
 
 def _mask(value: Any) -> Any:
-    """Maskowanie poświadczeń w polach zdarzenia przed zapisem na dysk (napisy rekurencyjnie, także w listach i słownikach)."""
+    """Maskuje poświadczenia w polach zdarzenia przed zapisem na dysk (napisy rekurencyjnie, także w listach i słownikach)."""
     from danaco_core import mcp_guard
     if isinstance(value, str):
         return mcp_guard.mask(value)
@@ -80,7 +80,7 @@ def _mask(value: Any) -> Any:
 
 @contextlib.contextmanager
 def _locked(root: str) -> Iterator[None]:
-    """Blokada wątków i procesów piszących do tego samego katalogu podglądu (kilka serwerów sesji, ponowne starty)."""
+    """Zakłada blokadę wątków i procesów piszących do tego samego katalogu podglądu (kilka serwerów sesji, ponowne starty)."""
     with _LOCK:
         fd = os.open(os.path.join(root, ".lock"), os.O_WRONLY | os.O_CREAT, FILE_MODE)
         try:
@@ -164,7 +164,7 @@ def _key(item: dict[str, Any]) -> Any:
 
 def _append(event: dict[str, Any]) -> None:
     root = directory(create=True)
-    line = json.dumps(event, ensure_ascii=False) + "\n"  # nazwy plików spoza UTF-8 (surogaty) jako \udcXX po backslashreplace
+    line = json.dumps(event, ensure_ascii=False) + "\n"  # Nazwy plików spoza UTF-8 (surogaty) trafiają do zapisu jako \udcXX po backslashreplace.
     with _locked(root):
         journal = os.path.join(root, "events.jsonl")
         try:
@@ -209,7 +209,7 @@ def _notify() -> None:
 
 
 def render_markdown() -> str:
-    """Widok podglądu: procesy, wyszukiwania, zmiany plików, sieć i agenci — ostatnie zdarzenia każdego rodzaju."""
+    """Buduje widok podglądu: procesy, wyszukiwania, zmiany plików, sieć i agenci, czyli ostatnie zdarzenia każdego rodzaju."""
     titles = {"process": "Procesy", "search": "Wyszukiwania", "change": "Zmiany plików", "git": "Git", "web": "Sieć", "agent": "Agenci",
               "task": "Zadania", "vm": "Maszyny", "report": "Raport"}
     lines = ["# Podgląd sesji", ""]

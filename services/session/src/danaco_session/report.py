@@ -40,7 +40,7 @@ PROBLEM_STATUSES = ("error", "denied", "limit", "exited")
 STATS_GROUPS = {"errors": ("error", "limit"), "denied": ("denied",), "exited": ("exited",), "stopped": ("stopped",)}
 WORK_KINDS = ("write", "exec", "net")
 CONFIG_PREFIXES = ("DANACO_CODE_MCP_", "DANACO_CODE_MCP_")
-#: Wartości domyślne ustawień rdzenia używanych przez raport (obszar zadań: taskfiles.TASKS_SETTING_DEFAULTS).
+#: Słownik zawiera wartości domyślne ustawień rdzenia używanych przez raport (obszar zadań opisuje taskfiles.TASKS_SETTING_DEFAULTS).
 CORE_SETTING_DEFAULTS = {"REPORT_ENABLED": True, "REPORT_MAX_LINES": DEFAULT_MAX_LINES, "REPORT_AUTOSAVE": True, "ACTIVITY_LEVEL": "all"}
 PATH_SETTINGS = (("DANACO_CODE_MCP_CORE_RESULTS_DIR", "$TMPDIR/danaco-tools/activity"), ("DANACO_CODE_MCP_TASKS_DIR", "$DANACO_SESSION/tasks (bez prawa zapisu: $TMPDIR/danaco-tools/tasks)"),
                  ("DANACO_CODE_MCP_TASKS_NATIVE_DIR", "$CLAUDE_CONFIG_DIR/tasks"))
@@ -66,7 +66,7 @@ def saved() -> None:
 
 
 def config_defaults() -> list[tuple[str, str]]:
-    """Znane zmienne z wartością domyślną; liczby i wartości logiczne w zapisie zmiennych środowiska (1/0)."""
+    """Zwraca znane zmienne z wartością domyślną; liczby i wartości logiczne występują w zapisie zmiennych środowiska (1/0)."""
     def text(value) -> str:
         return str(int(value)) if isinstance(value, bool) else str(value)
     known = [(name, "1") for name in HEAD_SETTINGS]
@@ -101,7 +101,7 @@ def clean_items(items) -> list[dict]:
 
 
 class ReportLog:
-    """Wpisy ręczne (items.jsonl, dopisywanie) i nagłówek (meta.json) raportu jednej sesji w jej katalogu reports."""
+    """Klasa zarządza wpisami ręcznymi (items.jsonl, dopisywanie) i nagłówkiem (meta.json) raportu jednej sesji w jej katalogu reports."""
 
     def __init__(self, directory: str):
         self.items_path = os.path.join(directory, "items.jsonl")
@@ -150,7 +150,7 @@ class ReportLog:
 
 
 def scope_start(scope: str, since: str, now: float) -> str:
-    """Dolna granica czasu zdarzeń (ISO UTC) albo pusty napis. Niepoprawne since to błąd wejścia."""
+    """Zwraca dolną granicę czasu zdarzeń (ISO UTC) albo pusty napis. Niepoprawne since jest błędem wejścia."""
     parsed = tf.parse_time(since) if since else None
     if since and parsed is None:
         raise tf.StoreError("invalid_argument", "Pole since musi mieć postać RRRR-MM-DD albo RRRR-MM-DDTGG:MM[:SS]Z.")
@@ -234,9 +234,9 @@ def _task_lines(tasks: list[dict]) -> tuple[list[str], list[str], list[str]]:
 
 def build_report(events: list[dict], tasks: list[dict], items: list[dict], meta: dict, max_lines: int = DEFAULT_MAX_LINES,
                  notes: list[str] | None = None) -> dict:
-    """Sekcje done/problem/decision/next. Puste sekcje są pomijane; każda sekcja ma najwyżej max_lines pozycji.
+    """Buduje sekcje done/problem/decision/next. Puste sekcje są pomijane; każda sekcja ma najwyżej max_lines pozycji.
 
-    notes: dodatkowe wiersze sekcji problem (na przykład pominięte źródła danych)."""
+    Argument notes zawiera dodatkowe wiersze sekcji problem (na przykład pominięte źródła danych)."""
     task_done, task_problems, task_next = _task_lines(tasks)
     sections = {
         "done": _item_lines(items, "done") + task_done + _work_lines(events),
@@ -260,13 +260,13 @@ def overflow_lines(sections: dict[str, list[str]], max_lines: int) -> list[list[
 
 
 def page_sections(entries: list[list[str]]) -> dict[str, list[str]]:
-    """Strona pozycji [rodzaj, wiersz] zgrupowana w sekcje raportu (tylko niepuste, w kolejności `KINDS`)."""
+    """Zwraca stronę pozycji [rodzaj, wiersz] zgrupowaną w sekcje raportu (tylko niepuste, w kolejności `KINDS`)."""
     return {kind: [line for entry_kind, line in entries if entry_kind == kind] for kind in KINDS
             if any(entry_kind == kind for entry_kind, _ in entries)}
 
 
 def render_report_text(report: dict) -> str:
-    """Tekst zwarty: tytuł, streszczenie i sekcje (nagłówek bez wcięcia, pozycje z wcięciem dwóch spacji)."""
+    """Zwraca tekst zwarty: tytuł, streszczenie i sekcje (nagłówek bez wcięcia, pozycje z wcięciem dwóch spacji)."""
     lines = [report[k] for k in ("title", "summary") if report.get(k)]
     for kind in KINDS:
         if kind in report["sections"]:
@@ -276,7 +276,7 @@ def render_report_text(report: dict) -> str:
 
 
 def mark_markdown(markdown: str) -> str:
-    """Raport zapisywany do pliku: pierwszy wiersz (komentarz) i stopka z oznaczeniem PEŁNYM; idempotentnie."""
+    """Dodaje do raportu zapisywanego do pliku pierwszy wiersz (komentarz) i stopkę z oznaczeniem PEŁNYM; operacja jest idempotentna."""
     from danaco_core import mcp_core  # Import w funkcji: rdzeń i moduły narzędzi wzajemnie się wołają (cykl).
     if mcp_core.MARK_FULL in markdown:
         return markdown
@@ -296,7 +296,7 @@ def render_report_markdown(report: dict, generated: str) -> str:
 
 
 def render_items_text(items: list[dict], meta: dict) -> str:
-    """Widok akcji show: tytuł, streszczenie i wpisy ręczne według rodzaju."""
+    """Zwraca widok akcji show: tytuł, streszczenie i wpisy ręczne według rodzaju."""
     report = {"sections": {k: v for k, v in ((kind, _item_lines(items, kind)) for kind in KINDS) if v}, **meta}
     return render_report_text(report)
 
@@ -333,7 +333,7 @@ def render_stats_text(stats: dict) -> str:
 
 
 def config_rows(environ: dict) -> list[dict]:
-    """Efektywne zmienne DANACO_CODE_MCP_*: znane z domyślną wartością oraz dodatkowe ustawione w środowisku (wartości maskowane)."""
+    """Zwraca efektywne zmienne DANACO_CODE_MCP_*: znane z domyślną wartością oraz dodatkowe ustawione w środowisku (wartości maskowane)."""
     rows = []
     defaults = config_defaults()
     known = {name for name, _ in defaults}
@@ -389,7 +389,7 @@ def report_check_scope_of_fields(arg: dict, action: str) -> None:
 
 
 def report_clean_statuses(value) -> list[str]:
-    """Stany dziennika z pola `statuses` (najwyżej 8, wyłącznie ze stanów dziennika); brak wartości = wszystkie (lista pusta)."""
+    """Zwraca stany dziennika z pola `statuses` (najwyżej 8, wyłącznie ze stanów dziennika); brak wartości oznacza wszystkie (lista pusta)."""
     if value is None:
         return []
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
@@ -405,7 +405,7 @@ def report_clean_statuses(value) -> list[str]:
 
 
 def report_clean_tools(value) -> list[str]:
-    """Klucze nazw narzędzi z pola `tools` (najwyżej 30); brak wartości = wszystkie (lista pusta). Klucz to nazwa małymi literami
+    """Zwraca klucze nazw narzędzi z pola `tools` (najwyżej 30); brak wartości oznacza wszystkie (lista pusta). Klucz to nazwa małymi literami
     bez znaków `_` i bez przedrostka `danaco_`, więc `TaskCreate`, `taskcreate` i `danaco_task_create` wskazują to samo narzędzie."""
     if value is None:
         return []
@@ -417,19 +417,19 @@ def report_clean_tools(value) -> list[str]:
 
 
 def tool_key(name: str) -> str:
-    """Klucz porównania nazw narzędzi: małe litery, bez przedrostka `danaco_` i bez znaków `_`."""
+    """Zwraca klucz porównania nazw narzędzi: małe litery, bez przedrostka `danaco_` i bez znaków `_`."""
     return name.strip().lower().removeprefix("danaco_").replace("_", "")
 
 
 def report_select_events(events: list[dict], statuses: list[str], tools: list[str], limit: int) -> tuple[list[dict], list[dict]]:
-    """Zdarzenia po filtrach: (ostatnie `limit` w kolejności czasu, starsze od najnowszego do najstarszego)."""
+    """Zwraca zdarzenia po filtrach: (ostatnie `limit` w kolejności czasu, starsze od najnowszego do najstarszego)."""
     chosen = [e for e in events if (not statuses or e.get("status", "ok") in statuses) and (not tools or tool_key(e.get("tool", "")) in tools)]
     cut = max(0, len(chosen) - limit)
     return chosen[cut:], list(reversed(chosen[:cut]))
 
 
 def report_mask_event(event: dict) -> dict:
-    """Kopia zdarzenia z zamaskowanymi poświadczeniami w polach tekstowych (także w `detail`)."""
+    """Zwraca kopię zdarzenia z zamaskowanymi poświadczeniami w polach tekstowych (także w `detail`)."""
     return {key: (mcp_guard.mask(value) if isinstance(value, str) else [mcp_guard.mask(str(line)) for line in value]
                   if isinstance(value, list) else value) for key, value in event.items()}
 
@@ -444,7 +444,7 @@ def report_activity_text(shown: list[dict], total: int) -> str:
 
 
 def report_task_rows(tasks: list[dict]) -> list[list[str]]:
-    """Wiersze tabeli zadań [numer, status, temat, postęp, termin] według numeru zadania."""
+    """Zwraca wiersze tabeli zadań [numer, status, temat, postęp, termin] według numeru zadania."""
     ordered = sorted(tasks, key=lambda t: (len(str(t.get("id", ""))), str(t.get("id", ""))))
     return [[str(t.get("id", "")), str(t.get("status", "")), str(t.get("subject", "")),
              TASK_PROGRESS.get(t.get("status", ""), "0%"), str(t.get("due", "") or "—")] for t in ordered]
@@ -481,7 +481,7 @@ def report_render_html(report: dict, tasks: list[dict], events: list[dict], gene
 
 
 def report_render_json(report: dict, generated: str, session: str) -> str:
-    """Struktura koperty `render`: ok, sekcje, tytuł, streszczenie i źródła; dodatkowo `generated_at` i `session`."""
+    """Zwraca strukturę koperty `render`: ok, sekcje, tytuł, streszczenie i źródła; dodatkowo `generated_at` i `session`."""
     return json.dumps({"ok": True, **report, "generated_at": generated, "session": session}, ensure_ascii=False, indent=1) + "\n"
 
 

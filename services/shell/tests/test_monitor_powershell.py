@@ -31,7 +31,7 @@ class MonitorTests(base.ShellCase):
         return self.call("Monitor", arguments)
 
     def body(self, result: dict) -> list[str]:
-        """Wiersze wyniku Monitor bez nagłówka i wiersza kursora."""
+        """Zwraca wiersze wyniku Monitor bez nagłówka i wiersza kursora."""
         lines = self.text(result).split("\n")
         return [line for line in lines[1:] if not line.startswith("cursor: ")]
 
@@ -145,7 +145,7 @@ class MonitorTests(base.ShellCase):
         self.assertEqual(lines, [f"{job_id} | przed", f"{job_id} | po"])
 
     def test_monitor_refuses_wait_over_three_seconds(self):
-        # wait_s w Monitor najwyżej 3 s (schemat maximum 3); większa wartość jest odrzucana
+        # Wartość wait_s w Monitor wynosi najwyżej 3 s (schemat maximum 3), a większa wartość jest odrzucana.
         job_id = self.background("true")
         result = self.monitor(job_id=job_id, wait_s=4)
         self.assertTrue(result["isError"])
@@ -202,7 +202,7 @@ class PowerShellTests(base.ShellCase):
         self.assertRegex(self.text(result), r"^BG job-\d+ po 3s\n")
         job_id = result["structuredContent"]["jobId"]
         out = ""
-        for _ in range(5):  # wait_s w Jobs jest ucinane do 3 s, więc czeka pętla wywołań
+        for _ in range(5):  # Wartość wait_s w Jobs jest ucinana do 3 s, więc czeka pętla wywołań.
             out = self.text(self.job(action="output", job_id=job_id, wait_s=3, until="exit"))
             if not out.startswith("RUN"):
                 break

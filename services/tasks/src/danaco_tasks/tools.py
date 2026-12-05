@@ -110,7 +110,7 @@ def warn_lines(warnings: list[str]) -> list[str]:
 
 
 def emit_task(tool: str, task: dict, status: str = "") -> None:
-    """Zdarzenie podglądu `task` dla zmienionego zadania: cel `#<numer>`, opis `temat · status`, postęp i numer zadania."""
+    """Zgłasza zdarzenie podglądu `task` dla zmienionego zadania: cel `#<numer>`, opis `temat · status`, postęp i numer zadania."""
     status = status or task["status"]
     preview.emit("task", tool, state=PREVIEW_STATES.get(status, "running"), target=f"#{task['id']}",
                  summary=f"{task['subject']} · {status}", task_ref=task["id"], progress=tv.task_progress(task))
@@ -160,7 +160,7 @@ def create_progress_specs(specs: list) -> list:
 
 
 def create_links(result: core.ToolResult, created: list[str]) -> None:
-    """Odnośniki wyniku: karta każdego utworzonego zadania i tablica sesji (przy BOARD_SYNC=1)."""
+    """Dodaje odnośniki wyniku: kartę każdego utworzonego zadania i tablicę sesji (przy BOARD_SYNC=1)."""
     for tid in created:
         result.add_link(TASK_PREFIX + tid, f"Zadanie {tid}.", "text/markdown", f"zadanie {tid}")
     if created and core.setting(AREA, "BOARD_SYNC", default=DEFAULTS["BOARD_SYNC"], kind="bool"):
@@ -265,7 +265,7 @@ def list_filters(arg: dict, include_done: bool) -> dict:
 
 
 def list_page(arg: dict, ctx: core.Context, ordered_ids: list[str]) -> tuple[list[str], str]:
-    """Strona identyfikatorów (limit/offset albo cursor) i kursor następnej strony."""
+    """Zwraca stronę identyfikatorów (limit/offset albo cursor) i kursor następnej strony."""
     limit, offset = whole(arg, "limit", 0, 10000), whole(arg, "offset", 0, 10**6)
     if ctx.cursor:
         page, nxt, _ = ctx.snapshots.page(ctx.cursor, limit or CURSOR_PAGE, ctx.session)
@@ -278,7 +278,7 @@ def list_page(arg: dict, ctx: core.Context, ordered_ids: list[str]) -> tuple[lis
 
 
 def list_timeline_footer(ctx: core.Context, next_cursor: str) -> str:
-    """Wiersz `…[+<liczba pozostałych wierszy zadań>L, cursor=<kursor>]` pod stroną widoku timeline."""
+    """Zwraca wiersz `…[+<liczba pozostałych wierszy zadań>L, cursor=<kursor>]` pod stroną widoku timeline."""
     _items, _following, total = ctx.snapshots.page(next_cursor, 1, ctx.session)
     return f"…[+{max(0, total - int(next_cursor.rsplit('.', 1)[1]))}L, cursor={next_cursor}]"
 
@@ -367,7 +367,7 @@ def update_digest(outcome: dict, changes: dict) -> str:
 
 
 def emit_update(store: ts.TaskStore, outcome: dict, removed: dict[str, dict]) -> None:
-    """Zdarzenia podglądu po TaskUpdate: zmienione zadania (stan z magazynu po zmianie) i usunięte (temat sprzed zmiany)."""
+    """Zgłasza zdarzenia podglądu po TaskUpdate: zmienione zadania (stan z magazynu po zmianie) i usunięte (temat sprzed zmiany)."""
     changed = [item["id"] for item in outcome["updated"] if item["fields"] or item.get("statusChange")]
     for view in store.get(changed) if changed else []:
         emit_task("TaskUpdate", view)
@@ -408,7 +408,7 @@ def task_update(arg: dict, ctx: core.Context) -> core.ToolResult:
 
 
 def update_add_links(result: core.ToolResult, changed: list[str]) -> None:
-    """Odnośniki `resource_link` zmienionych zadań (`danaco://task/<id>`) i tablicy `danaco://session/tasks.md`; po usunięciu tylko tablica."""
+    """Dodaje odnośniki `resource_link` zmienionych zadań (`danaco://task/<id>`) i tablicy `danaco://session/tasks.md`; po usunięciu tylko tablica."""
     for tid in changed:
         result.add_link(TASK_PREFIX + tid, f"zadanie {tid}", "text/markdown")
     result.add_link(BOARD_URI, "tablica zadań sesji", "text/markdown")
@@ -488,7 +488,7 @@ SHARED_FIELDS = {
 
 
 def create_spec() -> core.ToolSpec:
-    """Definicja narzędzia TaskCreate."""
+    """Zwraca definicję narzędzia TaskCreate."""
     return (
         core.ToolSpec(
             "TaskCreate", task_create, "Utworzenie zadania", CREATE_DESCRIPTION,
@@ -520,7 +520,7 @@ def create_spec() -> core.ToolSpec:
 
 
 def get_spec() -> core.ToolSpec:
-    """Definicja narzędzia TaskGet."""
+    """Zwraca definicję narzędzia TaskGet."""
     return (
         core.ToolSpec(
             "TaskGet", task_get, "Odczyt zadania", GET_DESCRIPTION,
@@ -547,7 +547,7 @@ def get_spec() -> core.ToolSpec:
 
 
 def list_spec() -> core.ToolSpec:
-    """Definicja narzędzia TaskList."""
+    """Zwraca definicję narzędzia TaskList."""
     return (
         core.ToolSpec(
             "TaskList", task_list, "Lista zadań", LIST_DESCRIPTION,
@@ -578,7 +578,7 @@ def list_spec() -> core.ToolSpec:
 
 
 def update_spec() -> core.ToolSpec:
-    """Definicja narzędzia TaskUpdate."""
+    """Zwraca definicję narzędzia TaskUpdate."""
     unchanged = "Domyślnie bez zmiany."
     return (
         core.ToolSpec(
@@ -651,7 +651,7 @@ def resource_text(spec: core.ToolSpec, arg: dict) -> str:
 
 
 def list_task_resources() -> list[dict]:
-    """Zadania otwarte i zamknięte w ciągu LIST_DONE_DAYS (jak domyślna lista `TaskList`), rosnąco według numeru."""
+    """Zwraca zadania otwarte i zamknięte w ciągu LIST_DONE_DAYS (jak domyślna lista `TaskList`), rosnąco według numeru."""
     try:
         tasks = make_store(core.session_id()).snapshot()["tasks"]
     except ts.StoreError:
@@ -684,7 +684,7 @@ def register_resources() -> None:
 
 
 def tool_definitions() -> dict:
-    """Narzędzia programu Tasks pod nazwami po zbudowaniu."""
+    """Zwraca narzędzia programu Tasks pod nazwami po zbudowaniu."""
     return {"TaskCreate": create_spec(), "TaskGet": get_spec(), "TaskList": list_spec(), "TaskUpdate": update_spec()}
 
 

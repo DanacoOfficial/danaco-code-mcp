@@ -36,7 +36,7 @@ def cells(row: str) -> list[str]:
 
 class SizesCase(base.FilesCase):
     def make_tree(self) -> str:
-        """Katalog a: 3 pliki po 100 B (300 B); katalog b: 1 plik 1000 B; katalog c w b: 2 pliki po 50 B."""
+        """Tworzy katalog a z 3 plikami po 100 B (300 B), katalog b z 1 plikiem 1000 B i katalog c w b z 2 plikami po 50 B."""
         for index in range(3):
             self.put(f"tree/a/f{index}.txt", "x" * 100)
         self.put("tree/b/big.bin", "y" * 1000)
@@ -83,7 +83,7 @@ class SizesViewTests(SizesCase):
         lines = self.body("SearchFile", {"pattern": "**/*.txt", "path": root, "view": "sizes", "path_style": "relative"}).split("\n")
         self.assertEqual([cells(line)[1:] for line in lines[:-1]], [["3", "a"], ["2", "b"]])
         self.assertEqual(lines[-1], "razem: 400 B w 5 plikach")
-        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):  # min_size ma poziom full
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):  # Pole min_size ma poziom full.
             lines = self.body("SearchFile", {"pattern": "**/*", "path": root, "view": "sizes", "min_size": "100", "path_style": "relative"}).split("\n")
         self.assertEqual(lines[-1], "razem: 1,3 kB w 4 plikach")
 
@@ -97,7 +97,7 @@ class SizesViewTests(SizesCase):
     def test_type_directory_is_an_argument_error(self):
         result = self.result("SearchFile", {"pattern": "**/*", "path": self.make_tree(), "view": "sizes", "type": "d"})
         self.assertTrue(result["isError"])
-        self.assertEqual(result["structuredContent"]["error"]["code"], "invalid_argument")  # narzędzia nowego typu: ArgumentError na invalid_argument
+        self.assertEqual(result["structuredContent"]["error"]["code"], "invalid_argument")  # W narzędziach nowego typu ArgumentError oznacza kod invalid_argument.
         self.assertIn("type=d", core.strip_mark(result["content"][0]["text"]))
 
     def test_list_and_tree_views_are_unchanged(self):

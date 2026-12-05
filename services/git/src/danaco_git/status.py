@@ -22,7 +22,7 @@ _BRANCH = re.compile(r"^(?P<name>.+?)(?:\.\.\.(?P<upstream>\S+))?(?: \[(?P<track
 
 
 def parse_branch(line: str) -> dict[str, Any]:
-    """Wiersz `## …` z `status --porcelain -b`: nazwa, upstream, ahead, behind, odłączony HEAD, brak rewizji."""
+    """Rozbiera wiersz `## …` z `status --porcelain -b`: nazwa, upstream, ahead, behind, odłączony HEAD, brak rewizji."""
     text = line[3:] if line.startswith("## ") else line
     info: dict[str, Any] = {"branch": "", "upstream": "", "ahead": 0, "behind": 0, "detached": False, "initial": False}
     if text.startswith("No commits yet on "):

@@ -52,8 +52,8 @@ DEFAULT_MAX_BYTES = 1048576
 MIN_MAX_BYTES = 1024
 LIST_LIMIT = 500
 LIST_NOTE = " (pierwsze 500)"
-NOTIFY_INTERVAL_S = 0.5      # najmniejszy odstęp powiadomień dla tego samego adresu
-OBSERVE_INTERVAL_S = 2.0     # okres odpytywania mtime plików sesji
+NOTIFY_INTERVAL_S = 0.5      # Stała określa najmniejszy odstęp powiadomień dla tego samego adresu.
+OBSERVE_INTERVAL_S = 2.0     # Stała określa okres odpytywania mtime plików sesji.
 OVERFLOW_PREFIX = "danaco://overflow/"
 SESSION_PREFIX = "danaco://session/"
 FILES_PREFIX = SESSION_PREFIX + "files/"
@@ -82,7 +82,7 @@ class Provider:
     name: str
     description: str
     mime: str
-    list_fn: Callable[[], list[dict[str, Any]]]         # [{uri, name, description, mimeType}]; dla szablonu istniejące egzemplarze
+    list_fn: Callable[[], list[dict[str, Any]]]         # Funkcja zwraca [{uri, name, description, mimeType}]; dla szablonu zwraca istniejące egzemplarze.
     read_fn: Callable[[str, dict[str, str]], ReadResult]  # (uri, params) zwraca (bytes | str | Path, mime) albo Path.
     subscribable: bool = False
     greedy: bool = False                                # True: zmienna szablonu obejmuje także `/`.
@@ -123,7 +123,7 @@ MUTE_S = OBSERVE_INTERVAL_S + 1.0
 GROUPS = ((SESSION_PREFIX + "activity.md", SESSION_PREFIX + "activity.jsonl"), (SESSION_PREFIX + "session.json", SESSION_PREFIX + "status"))
 
 
-# -- ustawienia
+# Poniżej leżą ustawienia.
 
 def enabled() -> bool:
     """`DANACO_CODE_MCP_CORE_RESOURCES` (domyślnie 1): serwer udostępnia zasoby; nieczytelna wartość = domyślna."""
@@ -131,12 +131,12 @@ def enabled() -> bool:
 
 
 def max_bytes() -> int:
-    """`DANACO_CODE_MCP_CORE_RESOURCES_MAX_BYTES` (domyślnie 1048576, najmniej 1024)."""
+    """Zwraca wartość `DANACO_CODE_MCP_CORE_RESOURCES_MAX_BYTES` (domyślnie 1048576, najmniej 1024)."""
     value = int(mcp_core.setting("CORE", "RESOURCES_MAX_BYTES", default=DEFAULT_MAX_BYTES, kind="int"))
     return max(MIN_MAX_BYTES, value)
 
 
-# -- rejestr
+# Poniżej leży rejestr.
 
 def register(provider: Provider) -> None:
     """Rejestruje dostawcę (serwer woła przy starcie, przed `initialize`); ponowna rejestracja tego samego adresu zastępuje poprzednią."""
@@ -176,10 +176,10 @@ SMALL_PROVIDER = 50  # Dostawca z najwyżej tyloma pozycjami trafia na wykaz prz
 
 
 def list_resources() -> list[dict[str, Any]]:
-    """Suma `list_fn` dostawców (stałe i szablonowe), bez stronicowania, najwyżej 500 pozycji (nadwyżka ucięta z dopiskiem w `description`).
+    """Zwraca sumę `list_fn` dostawców (stałe i szablonowe), bez stronicowania, najwyżej 500 pozycji (nadwyżka jest ucięta z dopiskiem w `description`).
 
-    Najpierw dostawcy mali (zasoby sesji, zadania, stan), potem duzi (na przykład skille katalogu programów), więc duży dostawca jednego programu
-    nie wypiera z limitu zasobów pozostałych programów; kolejność w obu grupach jest kolejnością rejestracji."""
+    Najpierw idą dostawcy mali (zasoby sesji, zadania, stan), potem duzi (na przykład skille katalogu programów), więc duży dostawca jednego programu
+    nie wypiera z limitu zasobów pozostałych programów. Kolejność w obu grupach jest kolejnością rejestracji."""
     listed: list[tuple[Provider, list[Any]]] = []
     for provider in providers():
         try:
@@ -202,19 +202,19 @@ def list_resources() -> list[dict[str, Any]]:
 
 
 def list_templates() -> list[dict[str, Any]]:
-    """Szablony adresów dostawców szablonowych: `uriTemplate`, `name`, `description`, `mimeType`."""
+    """Zwraca szablony adresów dostawców szablonowych: `uriTemplate`, `name`, `description`, `mimeType`."""
     return [{"uriTemplate": provider.uri, "name": provider.name, "description": provider.description, "mimeType": provider.mime}
             for provider in providers() if provider.is_template]
 
 
-# -- odczyt
+# Poniżej leży odczyt zasobów.
 
 def _is_text(mime: str) -> bool:
     return mime.startswith("text/") or mime in TEXT_MIMES
 
 
 def _read_file(path: pathlib.Path, limit: int) -> tuple[bytes, int]:
-    """Pierwsze `limit` bajtów pliku i liczba pominiętych bajtów."""
+    """Zwraca pierwsze `limit` bajtów pliku i liczbę pominiętych bajtów."""
     with open(path, "rb") as stream:
         size = os.fstat(stream.fileno()).st_size
         data = stream.read(limit)
@@ -297,7 +297,7 @@ def _rebaseline(uris: tuple[str, ...]) -> None:
 
 
 def read(uri: str) -> dict[str, Any]:
-    """Odczyt zasobu `uri` przez dostawcę: ochrona ścieżek, ucięcie do `RESOURCES_MAX_BYTES`, maskowanie tekstu, dziennik aktywności."""
+    """Odczytuje zasób `uri` przez dostawcę: stosuje ochronę ścieżek, ucięcie do `RESOURCES_MAX_BYTES`, maskowanie tekstu, dziennik aktywności."""
     if not isinstance(uri, str) or not uri.strip():
         raise ResourceError(CODE_INVALID, "ERR invalid_argument: pole uri musi być niepustym napisem.")
     found = _find(uri)
@@ -324,7 +324,7 @@ def read(uri: str) -> dict[str, Any]:
     return {"contents": [content]}
 
 
-# -- subskrypcje i powiadomienia
+# Poniżej leżą subskrypcje i powiadomienia.
 
 def bind(send: Callable[[dict[str, Any]], None]) -> None:
     """Funkcja wysyłki komunikatów serwera (`Server._send`, zapis pod `OUTPUT_LOCK`); od tej chwili powiadomienia mogą wychodzić."""
@@ -415,7 +415,7 @@ def _throttled(key: str, message: dict[str, Any]) -> None:
 
 
 def notify_updated(uri: str) -> None:
-    """`notifications/resources/updated {"uri": uri}` — tylko dla zasobu subskrybowanego; odstęp ≥ 500 ms dla tego samego adresu."""
+    """Wysyła `notifications/resources/updated {"uri": uri}` tylko dla zasobu subskrybowanego; odstęp dla tego samego adresu wynosi co najmniej 500 ms."""
     if not enabled():
         return
     with _LOCK:
@@ -430,14 +430,14 @@ def notify_list_changed() -> None:
         _throttled(LIST_CHANGED_KEY, {"jsonrpc": "2.0", "method": "notifications/resources/list_changed"})
 
 
-# -- obserwator plików sesji
+# Poniżej leży obserwator plików sesji.
 
 def _session_dir() -> str:
     return mcp_core.results_output.session_dir(mcp_core.session_id())
 
 
 def _report_path(directory: str) -> str:
-    """Ostatni plik raportu w `reports/`: eksport md (najnowszy plik inny niż autosave `report.md`), inaczej `report.md`."""
+    """Zwraca ostatni plik raportu w `reports/`: eksport md (najnowszy plik inny niż autosave `report.md`), inaczej `report.md`."""
     reports = os.path.join(directory, "reports")
     newest, stamp = "", -1.0
     try:
@@ -551,14 +551,14 @@ def reset() -> None:
         _STATE.update(send=None, closed=False)
 
 
-# -- zasoby wspólne rdzenia (każdy serwer)
+# Poniżej leżą zasoby wspólne rdzenia (każdy serwer je udostępnia).
 
 def _quote(name: str) -> str:
     return urllib.parse.quote(name)
 
 
 def _overflow_dirs() -> list[pathlib.Path]:
-    """Katalogi nadwyżki wyników: domyślny rdzenia i katalogi `danaco-*-results` serwerów (na przykład programów) w `$TMPDIR`; bez tworzenia."""
+    """Zwraca katalogi nadwyżki wyników: domyślny rdzenia i katalogi `danaco-*-results` serwerów (na przykład programów) w `$TMPDIR`; bez tworzenia."""
     base = pathlib.Path(config.raw("TMPDIR") or str(pathlib.Path.home() / ".cache"))
     found = [base / mcp_core.DEFAULT_OVERFLOW_DIR]
     try:

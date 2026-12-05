@@ -48,7 +48,7 @@ def environment(readonly: bool = True) -> dict[str, str]:
 
 
 def command(args: list[str], readonly: bool = True, overrides: tuple[str, ...] = ()) -> list[str]:
-    """Pełne polecenie git. Odczyt wyłącza wykonywanie kodu z konfiguracji repozytorium (fsmonitor, haki, filtry z `overrides`)."""
+    """Zwraca pełne polecenie git. Odczyt wyłącza wykonywanie kodu z konfiguracji repozytorium (fsmonitor, haki, filtry z `overrides`)."""
     settings = ["core.quotepath=off", "color.ui=never", "core.fsmonitor=false"]
     if readonly:
         settings += ["core.hooksPath=/dev/null", "core.untrackedCache=false", *overrides]
@@ -162,7 +162,7 @@ def protected_pathspecs(root: str, listing: list[str], paths: list[str] | None =
 
 
 def branch_name(root: str, value: str) -> str:
-    """Nazwa gałęzi zgodna z `git check-ref-format --branch`."""
+    """Zwraca nazwę gałęzi zgodną z `git check-ref-format --branch`."""
     text = (value or "").strip()
     if not text or text.startswith("-"):
         raise GitError("invalid_argument", f"Niedozwolona nazwa gałęzi: {value!r}.")
@@ -175,7 +175,7 @@ def current_branch(root: str) -> str:
 
 
 def head_branch(root: str) -> str:
-    """Gałąź wskazywana przez HEAD (także nieutworzona); pusty napis przy odłączonym HEAD."""
+    """Zwraca gałąź wskazywaną przez HEAD (także nieutworzoną); pusty napis przy odłączonym HEAD."""
     return run(root, ["symbolic-ref", "--quiet", "--short", "HEAD"], allow_failure=True).strip()
 
 
@@ -184,7 +184,7 @@ def git_directory(root: str) -> str:
 
 
 def operation_in_progress(root: str) -> str:
-    """Nazwa trwającej operacji wieloetapowej (rebase, cherry-pick, revert) albo pusty napis."""
+    """Zwraca nazwę trwającej operacji wieloetapowej (rebase, cherry-pick, revert) albo pusty napis."""
     directory = git_directory(root)
     for name, label in (("rebase-merge", "rebase"), ("rebase-apply", "rebase"), ("CHERRY_PICK_HEAD", "cherry-pick"), ("REVERT_HEAD", "revert")):
         if os.path.exists(os.path.join(directory, name)):

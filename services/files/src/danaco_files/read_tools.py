@@ -41,24 +41,24 @@ from danaco_core import mcp_notify
 from danaco_core import mcp_notify as notify
 from danaco_files import events
 
-STAT_HASH_PROGRESS_BYTES = 64 * 1024 * 1024  # `Stat`: powyżej tej sumy rozmiarów haszowanych plików idzie powiadomienie postępu
+STAT_HASH_PROGRESS_BYTES = 64 * 1024 * 1024  # Dla `Stat` powyżej tej sumy rozmiarów haszowanych plików klient dostaje powiadomienie postępu.
 
 READ_ANNOTATIONS = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 MAX_BATCH = 20
 MAX_STAT_PATHS = 200
 MAX_GREP_PATHS = 200
 GLOB_COLUMNS = ("path", "size", "mtime", "mode", "type", "lines")
-CONTROL_RESERVE = 160   # znaki zarezerwowane w odpowiedzi odczytu na linie sterujące (offset=, ostrzeżenia)
-LIST_RESERVE = 500      # znaki zarezerwowane w odpowiedzi listowej na linie sterujące (cursor=, ostrzeżenia)
+CONTROL_RESERVE = 160   # Stała rezerwuje znaki w odpowiedzi odczytu na linie sterujące (offset=, ostrzeżenia).
+LIST_RESERVE = 500      # Stała rezerwuje znaki w odpowiedzi listowej na linie sterujące (cursor=, ostrzeżenia).
 
 
 def _list_budget() -> int:
-    """Znaki wierszy strony wyniku listowego: limit wyniku rdzenia (z `MAX_MCP_OUTPUT_TOKENS`) bez rezerwy na linie sterujące."""
+    """Zwraca liczbę znaków wierszy strony wyniku listowego: limit wyniku rdzenia (z `MAX_MCP_OUTPUT_TOKENS`) bez rezerwy na linie sterujące."""
     return max(200, core.result_limit() - LIST_RESERVE)
 
 
 def prop(kind: str, text: str, default: str, **extra) -> dict:
-    """Definicja pola schematu: zdanie opisu z jawną wartością domyślną."""
+    """Buduje definicję pola schematu: zdanie opisu z jawną wartością domyślną."""
     return {"type": kind, "description": f"{text.rstrip('.')}. Domyślnie {default}.", **extra}
 
 
@@ -109,9 +109,9 @@ def _require_exists(real: str, original: str, directory: bool = False) -> None:
 
 
 def _page_items(ctx, items: list, offset: int, limit: int, label: str, render: _Render | None = None) -> tuple[list[str], list[str], str]:
-    """Strona wyniku listowego: (wiersze, linie sterujące, kursor następnej strony).
+    """Zwraca stronę wyniku listowego: (wiersze, linie sterujące, kursor następnej strony).
 
-    Kursor z poprzedniej odpowiedzi czyta migawkę bez ponownego przeszukiwania; przy ucięciu powstaje migawka z kursorem.
+    Kursor z poprzedniej odpowiedzi pozwala czytać migawkę bez ponownego przeszukiwania; przy ucięciu powstaje migawka z kursorem.
     Przy podanym `render` migawka trzyma wpisy, a wiersze powstają jeden po drugim do wyczerpania budżetu strony; poza stroną
     renderowany jest najwyżej jeden wpis (ten, którego wiersz się nie zmieścił)."""
     start, snapshot_id = max(offset, 0), ""
@@ -161,7 +161,7 @@ SELECTORS = ("ranges", "around", "tail", "symbol", "json_path")
 
 @dataclass
 class Selection:
-    """Wynik wyboru treści: wiersze numerowane (`numbered`) albo gotowe wiersze (`rows`) oraz wskaźnik dalszej części."""
+    """Klasa przechowuje wynik wyboru treści: wiersze numerowane (`numbered`) albo gotowe wiersze (`rows`) oraz wskaźnik dalszej części."""
 
     mode: str = "lines"
     numbered: list = field(default_factory=list)
@@ -272,7 +272,7 @@ def _select_ranges(arg: dict, lines: list[str]) -> Selection:
 
 
 def _select_since(ctx, arg: dict, real: str, scan: dict, text: str, lines: list[str]) -> Selection:
-    """Zmiany od poprzedniego odczytu (`diff_since`); bez migawki pełna treść z ostrzeżeniem."""
+    """Zwraca zmiany od poprzedniego odczytu (`diff_since`); bez migawki zwraca pełną treść z ostrzeżeniem."""
     selection = _select_diff(ctx, arg, real, scan, text)
     if selection:
         return selection
@@ -338,13 +338,13 @@ def _base_meta(scan: dict, kind: str) -> dict:
 
 
 def _fit_rows(rows: list[str], budget: int) -> tuple[list[str], int]:
-    """(wiersze mieszczące się w budżecie, liczba pominiętych)."""
+    """Zwraca parę (wiersze mieszczące się w budżecie, liczba pominiętych)."""
     fit = ops.fit_lines(rows, budget)
     return rows[:fit], len(rows) - fit
 
 
 def _text_rows(ctx, arg: dict, selection: Selection, lines: list[str], kind: str, indent: str) -> list[str]:
-    """Wiersze wyniku dla wybranej treści: ponumerowane i przycięte do `max_columns` albo gotowe wiersze (zarys, JSON, diff)."""
+    """Buduje wiersze wyniku dla wybranej treści: ponumerowane i przycięte do `max_columns` albo gotowe wiersze (zarys, JSON, diff)."""
     if selection.mode != "lines":
         return [indent + row for row in selection.rows] if indent else selection.rows
     numbers = _flag(arg, "numbers", ctx.setting("READ_NUMBERS", None, True, kind="bool") is not False) and kind != "notebook"
@@ -472,7 +472,7 @@ def _pdf_pages_as_images(ctx, real: str, scan: dict, meta: dict, pages: list[int
 
 
 def _pdf_pages(ctx, arg: dict, real: str) -> tuple[int, list[int], int]:
-    """(liczba stron pliku, wybrane strony, limit stron na odczyt)."""
+    """Zwraca krotkę (liczba stron pliku, wybrane strony, limit stron na odczyt)."""
     total_pages = ops.pdf_page_count(real)
     if total_pages <= 0:
         raise core.ToolError("invalid_argument", "Nie udało się odczytać liczby stron PDF (plik uszkodzony, zaszyfrowany albo brak pdfinfo).",
@@ -594,7 +594,7 @@ def _read_single(arg: dict, ctx, requested: str, max_chars: int) -> core.ToolRes
 
 
 def _read_batch(arg: dict, ctx, requested: list[str], max_chars: int) -> core.ToolResult:
-    """Odczyt wielu plików: grupy `ścieżka` + wiersze z wcięciem dwóch spacji; budżet znaków dzielony między pliki."""
+    """Odczytuje wiele plików: wynik to grupy `ścieżka` z wierszami wciętymi o dwie spacje, a budżet znaków dzieli się między pliki."""
     known = _hash_map(arg.get("known"), "known")
     per_file = max(400, max_chars // len(requested)) - CONTROL_RESERVE
     groups: list[str] = []
@@ -678,7 +678,7 @@ def _split_absolute_pattern(pattern: str, base: str) -> tuple[str, str]:
 
 
 def _glob_filters(arg: dict) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Filtry czasu (`newer_than`, `older_than`) i rozmiaru (`min_size`, `max_size`) po rozpoznaniu zapisu."""
+    """Zwraca filtry czasu (`newer_than`, `older_than`) i rozmiaru (`min_size`, `max_size`) po rozpoznaniu zapisu."""
     def reference(path: str) -> str:
         return _guarded(path, "stat", "SearchFile")
 
@@ -754,7 +754,7 @@ def _glob_row(entry: dict, columns: list[str], root: str, style: str) -> str:
 
 
 class _Render:
-    """Leniwy render wiersza strony listowej: funkcja wpis na wiersz oraz serializowalny deskryptor odtwarzający render dla kolejnych stron kursora."""
+    """Klasa renderuje leniwie wiersz strony listowej: funkcja wpis na wiersz oraz serializowalny deskryptor odtwarzający render dla kolejnych stron kursora."""
 
     __slots__ = ("fn", "meta")
 
@@ -819,7 +819,7 @@ def _glob_tracked_search(options: search.GlobOptions, root: str) -> search.GlobR
 
 
 def _glob_sizes_row(item: dict, descriptor: dict) -> str:
-    """Wiersz widoku sizes: rozmiar (wyrównany do prawej), liczba plików, dwie spacje i ścieżka według path_style."""
+    """Buduje wiersz widoku sizes: rozmiar (wyrównany do prawej), liczba plików, dwie spacje i ścieżka według path_style."""
     key = item["key"]
     path = (descriptor["root"] if key == "." else os.path.join(descriptor["root"], key)) if descriptor["style"] == "absolute" else key
     return f"{search.glob_size_text(item['size']):>{descriptor['width']}} {item['files']}  {path}"
@@ -827,9 +827,9 @@ def _glob_sizes_row(item: dict, descriptor: dict) -> str:
 
 def _glob_sizes_result(arg: dict, ctx, entries: list[dict], root: str, data: dict[str, Any], control: list[str],
                        common: dict[str, Any]) -> core.ToolResult:
-    """Widok `sizes`: agregacja rozmiarów i liczby plików pasujących do wzorca według katalogów, od największych, oraz wiersz `razem`.
+    """Buduje widok `sizes`: agreguje rozmiary i liczbę plików pasujących do wzorca według katalogów, od największych, i dodaje wiersz `razem`.
 
-    Wiersz `razem` kończy ostatnią stronę (migawka kursora niesie sumy w deskryptorze renderu); `count_only` zwraca sam ten wiersz."""
+    Wiersz `razem` kończy ostatnią stronę (migawka kursora niesie sumy w deskryptorze renderu), a `count_only` zwraca sam ten wiersz."""
     depth = core.integer_argument(arg, "group_depth", 1, 1, 20)
     rows, total_size, total_files = search.glob_size_groups(entries, root, depth)
     total = search.glob_size_total_line(total_size, total_files)
@@ -867,12 +867,12 @@ def _glob_sizes_cursor_page(ctx, limit: int, descriptor: dict) -> core.ToolResul
 
 
 def _emit_search(tool: str, path: str, pattern: str, count: int, first: list[str]) -> None:
-    """Zdarzenie podglądu operatora po wyszukiwaniu: liczba trafień i pierwsze 10 pozycji."""
+    """Zgłasza zdarzenie podglądu operatora po wyszukiwaniu: liczba trafień i pierwsze 10 pozycji."""
     events.search(tool, path, pattern, count, first)
 
 
 def _emit_grep(options: search.GrepOptions, found: search.GrepResult, files_matched: int, sort: str, mode: str = "content") -> None:
-    """Podgląd wyszukiwania zgodny z trybem wyniku: `plik:wiersz` (content), ścieżki (files_with_matches), `plik:liczba` (count)."""
+    """Zgłasza podgląd wyszukiwania zgodny z trybem wyniku: `plik:wiersz` (content), ścieżki (files_with_matches), `plik:liczba` (count)."""
     target = options.paths[0] if len(options.paths) == 1 else ", ".join(options.paths)
     ordered = list(search._ordered_paths(found, sort))  # noqa: SLF001 — ta sama kolejność co w wyniku
     if options.files_without_match:
@@ -983,7 +983,7 @@ def _apply_replace(found: search.GrepResult, options: search.GrepOptions, replac
 
 
 def _grep_mode(arg: dict, ctx, found: search.GrepResult, mode: str, files_matched: int, notes: list[str]) -> str:
-    """Tryb wyniku: przy `adaptive` i wielu trafieniach liczniki zamiast treści (z podpowiedzią w `notes`)."""
+    """Zwraca tryb wyniku: przy `adaptive` i wielu trafieniach zwraca liczniki zamiast treści (z podpowiedzią w `notes`)."""
     adaptive_limit = _setting_int(ctx, "GREP_COUNT_FIRST_MAX", None, 50)
     if _flag(arg, "adaptive") and mode == "content" and 0 < adaptive_limit < found.matches_total:
         notes.append(f"hint: {found.matches_total} dopasowań w {files_matched} plikach; zawęź path, glob lub type, potem content")
@@ -1021,7 +1021,7 @@ def _grep_matches(found: search.GrepResult, max_columns: int, limit: int) -> lis
 
 
 def _run_grep(arg: dict, options: search.GrepOptions, mode: str) -> search.GrepResult:
-    """Wyszukiwanie z przekształceniem błędów programu na błędy narzędzia; `replace` tylko w trybie content."""
+    """Wyszukuje i przekształca błędy programu na błędy narzędzia; `replace` działa tylko w trybie content."""
     try:
         found = search.run_grep(options, guard.is_protected)
     except FileNotFoundError as error:
@@ -1035,7 +1035,7 @@ def _run_grep(arg: dict, options: search.GrepOptions, mode: str) -> search.GrepR
 
 
 def _grep_data(found: search.GrepResult, options: search.GrepOptions) -> tuple[dict[str, Any], int, list[str]]:
-    """(dane wyniku, liczba plików z trafieniem, ostrzeżenia)."""
+    """Zwraca krotkę (dane wyniku, liczba plików z trafieniem, ostrzeżenia)."""
     files_matched = len(found.without_match) if options.files_without_match else sum(1 for path in found.order if found.files[path]["count"])
     data: dict[str, Any] = {"files_searched": found.files_searched, "files_matched": files_matched, "matches_total": found.matches_total}
     if found.hidden_by_policy:
@@ -1156,7 +1156,7 @@ def _stat_handler(arg: dict, ctx) -> core.ToolResult:
     if hidden:
         data["hidden_by_policy"] = hidden
     result = core.ToolResult(data=data, text=text, etag=cache.etag(text), hidden_by_policy=hidden, target=f"{len(paths)} ścieżek")
-    for entry in entries:  # odnośniki: istniejące pliki zwykłe spoza listy chronionej (katalogi i dowiązania — bez bloku)
+    for entry in entries:  # Odnośniki dotyczą istniejących plików zwykłych spoza listy chronionej; katalogi i dowiązania nie dostają bloku.
         if entry.get("exists") and entry.get("type") == "f" and not entry.get("protected"):
             result.add_link(guard.canonical(entry["path"])[0], "", "", os.path.basename(entry["path"]))
     return result
@@ -1345,7 +1345,7 @@ def _first_arg(key: str):
 
 
 def tool_specs() -> dict:
-    """Narzędzia odczytu serwera plików; interfejs modułów narzędzi używany przez `program.py`."""
+    """Zwraca narzędzia odczytu serwera plików; to interfejs modułów narzędzi używany przez `program.py`."""
     read_properties, read_levels, read_result = _read_schema()
     glob_properties, glob_levels, glob_result = _glob_schema()
     grep_properties, grep_levels, grep_result = _grep_schema()

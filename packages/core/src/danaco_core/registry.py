@@ -30,17 +30,17 @@ RESOURCE_METHODS = mcp_core.RESOURCE_METHODS
 
 @dataclasses.dataclass
 class ProgramInfo:
-    """Deklaracja programu monorepo dla serwera zagregowanego."""
+    """Klasa deklaruje program monorepo dla serwera zagregowanego."""
 
-    key: str                                   # klucz programu (`shell`, `files`…), także człon zmiennej `…_TOOLS_<KLUCZ>_ENABLED`
-    title: str                                 # nazwa programu (`Danaco Shell`)
-    server: Any                                # egzemplarz `mcp_core.Server` (albo podklasy) z narzędziami pod nazwami po zbudowaniu
-    setup: Callable[[], None] | None = None    # rejestracja zasobów i stanu programu, wołana raz przed pętlą stdio
-    readers: dict[str, str] = dataclasses.field(default_factory=dict)  # sekcja pulpitu na moduł z `read_state` (session_summary)
-    status_renderer: str = ""                  # moduł z `render_markdown(document)` dla zasobu `danaco://session/status`
-    methods: tuple[str, ...] = ()              # dodatkowe metody JSON-RPC obsługiwane przez serwer programu (na przykład `prompts/list`)
-    capabilities: dict[str, Any] = dataclasses.field(default_factory=dict)  # zdolności dokładane do odpowiedzi `initialize`
-    area: str = ""                             # obszar ustawień; domyślnie klucz wielkimi literami
+    key: str                                   # Pole zawiera klucz programu (`shell`, `files`…), który jest też członem zmiennej `…_TOOLS_<KLUCZ>_ENABLED`.
+    title: str                                 # Pole zawiera nazwę programu (`Danaco Shell`).
+    server: Any                                # Pole zawiera egzemplarz `mcp_core.Server` (albo podklasy) z narzędziami pod nazwami po zbudowaniu.
+    setup: Callable[[], None] | None = None    # Pole zawiera rejestrację zasobów i stanu programu, którą serwer woła raz przed pętlą stdio.
+    readers: dict[str, str] = dataclasses.field(default_factory=dict)  # Pole przypisuje sekcję pulpitu modułowi z `read_state` (session_summary).
+    status_renderer: str = ""                  # Pole wskazuje moduł z `render_markdown(document)` dla zasobu `danaco://session/status`.
+    methods: tuple[str, ...] = ()              # Pole zawiera dodatkowe metody JSON-RPC, które obsługuje serwer programu (na przykład `prompts/list`).
+    capabilities: dict[str, Any] = dataclasses.field(default_factory=dict)  # Pole zawiera zdolności, które serwer dokłada do odpowiedzi `initialize`.
+    area: str = ""                             # Pole wskazuje obszar ustawień; domyślnie jest to klucz zapisany wielkimi literami.
 
     @property
     def enabled(self) -> bool:
@@ -92,16 +92,16 @@ def owner(tool: str) -> ProgramInfo | None:
 
 
 class AggregateServer(mcp_core.Server):
-    """Jeden serwer MCP `Danaco` nad serwerami programów; kontrola nazw (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”) przy starcie i przy każdym `tools/list`."""
+    """Klasa udostępnia jeden serwer MCP `Danaco` nad serwerami programów i wykonuje kontrolę nazw (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”) przy starcie i przy każdym `tools/list`."""
 
     def __init__(self, version: str, instructions: str = "") -> None:
         super().__init__(naming.SERVER_NAME, version, self._merged_tools, self._merged_instructions)
         self._preamble = instructions
-        self._owners: dict[str, str] = {}  # nazwa narzędzia na klucz programu, odświeżane przy tools/list
+        self._owners: dict[str, str] = {}  # Słownik przypisuje nazwie narzędzia klucz programu i odświeża się przy tools/list.
         self._assignment_stat = assignment.signature()
-        self._client: str | None = None    # clientInfo.name z initialize; None = bez klienta (lista płaska)
-        self._opened: set[str] = set()     # kategorie otwarte w tej sesji (pozycje podkategorii, narzędzia katalogu)
-        self._enabled: set[str] = set()    # pojedyncze narzędzia grup udostępnione polem `tool`
+        self._client: str | None = None    # Pole zawiera clientInfo.name z initialize; None oznacza brak klienta (lista płaska).
+        self._opened: set[str] = set()     # Zbiór zawiera kategorie otwarte w tej sesji (pozycje podkategorii, narzędzia katalogu).
+        self._enabled: set[str] = set()    # Zbiór zawiera pojedyncze narzędzia grup, które udostępniono polem `tool`.
         self._groups_lock = threading.Lock()
 
     def _merged_tools(self) -> dict[str, Any]:
@@ -111,7 +111,7 @@ class AggregateServer(mcp_core.Server):
         return merged
 
     def grouping(self) -> bool:
-        """Tryb pozycji startowych: klient z `clientInfo` spoza `groups.FLAT_CLIENTS` i `DANACO_CODE_MCP_CORE_GROUPS` różne od 0."""
+        """Zwraca tryb pozycji startowych: włączony, gdy klient z `clientInfo` leży poza `groups.FLAT_CLIENTS`, a `DANACO_CODE_MCP_CORE_GROUPS` jest różne od 0."""
         return self._client is not None and self._client not in groups.FLAT_CLIENTS and groups.enabled()
 
     def _program_instructions(self, key: str) -> str:
@@ -171,7 +171,7 @@ class AggregateServer(mcp_core.Server):
         return flat, by_program
 
     def tools_list(self) -> list[dict[str, Any]]:
-        """Lista płaska (wszystkie narzędzia i pozycje grup) albo, w trybie grup, pozycje startowe i narzędzia grup otwartych."""
+        """Zwraca listę płaską (wszystkie narzędzia i pozycje grup) albo, w trybie grup, pozycje startowe i narzędzia grup otwartych."""
         flat, by_program = self._flat_tools()
         membership = groups.membership(by_program)
         entries = [groups.entry_definition(item) for item in groups.ENTRIES if item.name in membership]
@@ -246,7 +246,7 @@ class AggregateServer(mcp_core.Server):
         if id_ is not None and method == "tools/call":
             params = message.get("params") or {}
             name = str(params.get("name", "")) if isinstance(params, dict) else ""
-            if assignment.changed_since(self._assignment_stat):  # zmiana przydziału: przeładowanie i list_changed przy dowolnym narzędziu
+            if assignment.changed_since(self._assignment_stat):  # Zmiana przydziału wywołuje przeładowanie i list_changed przy dowolnym narzędziu.
                 self._assignment_stat = assignment.signature()
                 _reload_programs()
                 self._owners = {}
@@ -255,7 +255,7 @@ class AggregateServer(mcp_core.Server):
                 arguments = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
                 self._call_entry(id_, item, str(arguments.get("tool") or "").strip())
                 return
-            if item is not None:  # pozycja kategorii albo podkategorii: wywołanie narzędzia kategorii (wykaz podkategorii albo programów)
+            if item is not None:  # Pozycja kategorii albo podkategorii wywołuje narzędzie kategorii (wykaz podkategorii albo programów).
                 name = item.category
                 arguments = {"subcategory": item.subcategory} if item.subcategory else {}
                 message = {**message, "params": {**params, "name": name, "arguments": arguments}}
@@ -265,7 +265,7 @@ class AggregateServer(mcp_core.Server):
                 self._open(groups.PROGRAMS_COMMON_KEY)  # Kategoria programów udostępnia narzędzia katalogu (opis, uruchomienie).
             target = self._owner(name)
             if target is None and name:
-                _reload_programs()  # nowa kategoria po zmianie przydziału: przeładowanie przed odpowiedzią „nieznane narzędzie”
+                _reload_programs()  # Nowa kategoria po zmianie przydziału wymaga przeładowania przed odpowiedzią „nieznane narzędzie”.
                 target = self._owner(name)
             if target is not None:
                 target.server.handle(message, sync)
@@ -338,7 +338,7 @@ def _install_session_hooks() -> None:
 
 
 def dump_tools_list() -> str:
-    """`tools/list` w postaci JSON (dla `services/server/src/check_tool_names.py` i testów integracyjnych)."""
+    """Zwraca `tools/list` w postaci JSON (dla `services/server/src/check_tool_names.py` i testów integracyjnych)."""
     server = AggregateServer("check")
     return json.dumps(server.tools_list(), ensure_ascii=False, indent=1)
 

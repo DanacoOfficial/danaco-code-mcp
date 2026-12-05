@@ -56,7 +56,7 @@ def write_session_copy(path: str, content: str) -> list[str]:
 
 
 def emit_report(tool: str, target: str, summary: str, state: str = "ok") -> None:
-    """Zdarzenie podglądu `report` dla renderu albo eksportu raportu."""
+    """Zgłasza zdarzenie podglądu `report` dla renderu albo eksportu raportu."""
     preview.emit("report", tool, state=state, target=target, summary=summary)
 
 
@@ -65,7 +65,7 @@ def store_path(session: str) -> str:
 
 
 def report_tasks(sessions: list[str], start: str) -> tuple[list[dict], list[str]]:
-    """Zadania sesji z podanej listy (jeden plik magazynu na sesję) zmienione od `start` i wiersz o pominiętych sesjach.
+    """Zwraca zadania sesji z podanej listy (jeden plik magazynu na sesję) zmienione od `start` i wiersz o pominiętych sesjach.
 
     Plik nieczytelny albo z niepoprawnym JSON jest pomijany; powód trafia do zwracanej listy."""
     found, skipped = [], []
@@ -118,7 +118,7 @@ def report_link(result: core.ToolResult, session: str, name: str = REPORT_FILE) 
 
 
 def report_link_status(result: core.ToolResult) -> core.ToolResult:
-    """Odnośnik do stanu sesji (`danaco://session/status`) dla wyniku `stats`."""
+    """Dodaje odnośnik do stanu sesji (`danaco://session/status`) dla wyniku `stats`."""
     uri = mcp_resources.SESSION_PREFIX + "status"
     if mcp_resources.is_registered(uri):
         result.add_link(uri, "stan sesji")
@@ -126,7 +126,7 @@ def report_link_status(result: core.ToolResult) -> core.ToolResult:
 
 
 def report_activity_arguments(arg: dict) -> tuple[list[str], list[str], int]:
-    """Pola action=activity: stany, narzędzia i liczba zdarzeń (domyślnie 50, 1–500)."""
+    """Zwraca pola action=activity: stany, narzędzia i liczbę zdarzeń (domyślnie 50, 1–500)."""
     statuses, tools = rt.report_clean_statuses(arg.get("statuses")), rt.report_clean_tools(arg.get("tools"))
     try:
         limit = core.integer_argument({"limit": arg["limit"]} if arg.get("limit") is not None else {}, "limit", rt.ACTIVITY_LIMIT_DEFAULT,
@@ -149,7 +149,7 @@ def report_activity(arg: dict, ctx: core.Context, sessions: list[str], start: st
 
 
 def report_activity_page(arg: dict, ctx: core.Context) -> core.ToolResult:
-    """Starsze zdarzenia dziennika z migawki `cursor` (strona = `limit`, domyślnie 50), w kolejności czasu."""
+    """Zwraca starsze zdarzenia dziennika z migawki `cursor` (strona = `limit`, domyślnie 50), w kolejności czasu."""
     _statuses, _tools, limit = report_activity_arguments({"limit": arg.get("limit")})
     meta = ctx.snapshots.get(ctx.cursor, ctx.session).get("meta", {})
     if meta.get("view") != rt.ACTIVITY_VIEW:
@@ -205,7 +205,7 @@ def report_export(arg: dict, ctx: core.Context, sessions: list[str], start: str)
 
 
 def report_page(ctx: core.Context) -> core.ToolResult:
-    """Kolejna strona pozycji raportu ponad `REPORT_MAX_LINES` z migawki wskazanej przez `cursor` (wielkość strony = REPORT_MAX_LINES)."""
+    """Zwraca kolejną stronę pozycji raportu ponad `REPORT_MAX_LINES` z migawki wskazanej przez `cursor` (wielkość strony = REPORT_MAX_LINES)."""
     if ctx.snapshots.get(ctx.cursor, ctx.session).get("meta", {}).get("view") == rt.ACTIVITY_VIEW:
         raise core.ToolError("invalid_argument", "Kursor pochodzi z action=activity.", 'Przykład: action="activity", cursor="<next_cursor>".')
     page, following, total = ctx.snapshots.page(ctx.cursor, report_max_lines() or rt.DEFAULT_MAX_LINES, ctx.session)
@@ -269,7 +269,7 @@ def report(arg: dict, ctx: core.Context) -> core.ToolResult:
     if not report_enabled():
         raise core.ToolError("disabled", "Raport jest wyłączony (DANACO_CODE_MCP_CORE_REPORT_ENABLED=0 albo DANACO_CODE_MCP_CORE_ENABLED=0).")
     if arg.get("action") in (None, ""):
-        core.choice_argument(arg, "action", rt.ACTIONS_BASE, "", blank_default=False)  # brak action: komunikat z pięcioma pierwotnymi wartościami
+        core.choice_argument(arg, "action", rt.ACTIONS_BASE, "", blank_default=False)  # Przy braku action kod zwraca komunikat z pięcioma pierwotnymi wartościami.
     action = core.choice_argument(arg, "action", rt.ACTIONS, "", blank_default=False)
     scope = core.choice_argument(arg, "scope", rt.SCOPES, "session")
     rt.report_check_scope_of_fields(arg, action)
@@ -315,7 +315,7 @@ REPORT_DESCRIPTION = (
 
 
 def report_spec() -> core.ToolSpec:
-    """Definicja narzędzia Report."""
+    """Zwraca definicję narzędzia Report."""
     return (
         core.ToolSpec(
             "Report", report, "Raport sesji", REPORT_DESCRIPTION,
@@ -352,7 +352,7 @@ def report_spec() -> core.ToolSpec:
 
 
 def notify_report_changed() -> None:
-    """Hak raportu po zapisie (autosave, wpisy ręczne): `updated` dla `danaco://session/report.md` (plik raportu uznany za znany obserwatorowi)."""
+    """Zgłasza po zapisie raportu (autosave, wpisy ręczne) powiadomienie `updated` dla `danaco://session/report.md` (plik raportu uznany za znany obserwatorowi)."""
     mcp_resources.session_changed(os.path.basename(mcp_resources.watched_path(REPORT_URI)))
 
 
@@ -362,7 +362,7 @@ def register_resources() -> None:
 
 
 def tool_definitions() -> dict:
-    """Narzędzia programu Session pod nazwami po zbudowaniu; Report i Status tylko przy włączonych funkcjach."""
+    """Zwraca narzędzia programu Session pod nazwami po zbudowaniu; Report i Status tylko przy włączonych funkcjach."""
     tools = {}
     if report_enabled():
         tools["Report"] = report_spec()

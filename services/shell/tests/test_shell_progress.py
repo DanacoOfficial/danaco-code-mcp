@@ -45,7 +45,7 @@ QUIET_PERIOD_S = 1.0
 
 
 def server_environment(tmp: str) -> dict[str, str]:
-    """Środowisko procesu serwera: katalogi sesji, zadań i dziennika w katalogu tymczasowym testu."""
+    """Zwraca środowisko procesu serwera: katalogi sesji, zadań i dziennika w katalogu tymczasowym testu."""
     return {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_CODE_MCP_CORE_RESULTS_DIR": f"{tmp}/activity",
             "DANACO_CODE_MCP_SHELL_JOBS_DIR": f"{tmp}/jobs", "DANACO_CODE_MCP_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
             "DANACO_CODE_MCP_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp,
@@ -140,7 +140,7 @@ class StdioTests(unittest.TestCase):
         self.servers.append(server)
         return server
 
-    # 1. procent w powiadomieniach postępu (wyjście jest zapisywane do pliku zadania, więc ticker czyta jego koniec)
+    # Pierwszy przypadek: procent w powiadomieniach postępu (wyjście trafia do pliku zadania, więc ticker czyta jego koniec).
     def test_percent_grows_in_progress_notifications(self) -> None:
         server = self.start(**FAST)
         reply, before = server.call("Bash", token="p1", command=PERCENT_COMMAND, progress_regex=PERCENT_REGEX)
@@ -151,7 +151,7 @@ class StdioTests(unittest.TestCase):
         self.assertTrue(any(text.startswith("for i in 1 2 3") and " wierszy · " in text for text in progress_texts(before)))
         self.assertEqual(text_of(reply).splitlines()[-3:], ["33%", "66%", "99%"])
 
-    # 2. tekst wyniku bez zmian
+    # Drugi przypadek: tekst wyniku pozostaje bez zmian.
     def test_result_text_is_identical_with_progress_regex(self) -> None:
         server = self.start(**FAST)
         with_regex, _ = server.call("Bash", command="echo 10%; echo 50%", progress_regex=PERCENT_REGEX)
@@ -167,7 +167,7 @@ class StdioTests(unittest.TestCase):
         _reply, before = server.call("Bash", token="b", command=PERCENT_COMMAND)
         self.assertTrue([text for text in progress_texts(before) if PERCENT_SUFFIX.search(text)])
 
-    # 3. niepoprawne wyrażenie
+    # Trzeci przypadek: wyrażenie jest niepoprawne.
     def test_invalid_regex_is_an_argument_error(self) -> None:
         server = self.start()
         reply, _ = server.call("Bash", command="echo x", progress_regex="(")
@@ -176,7 +176,7 @@ class StdioTests(unittest.TestCase):
         too_long, _ = server.call("Bash", command="echo x", progress_regex="a" * 201)
         self.assertTrue(too_long["result"]["isError"])
 
-    # 4. filtr powiadomienia o końcu zadania w tle
+    # Czwarty przypadek: działa filtr powiadomienia o końcu zadania w tle.
     def finished_logs(self, level: str = "info", command: str = "exit 1", **extra: object) -> list[dict]:
         env = extra.pop("env", {})
         server = self.start(**env)
@@ -221,7 +221,7 @@ class StdioTests(unittest.TestCase):
         reply, _ = self.start().call("Bash", command="echo x", notify="always")
         self.assertTrue(reply["result"]["isError"])
 
-    # 5. odnośniki zadania w tle: bez zasobu `danaco://job/...` serwer podaje pliki zadania
+    # Piąty przypadek: odnośniki zadania w tle; bez zasobu `danaco://job/...` serwer podaje pliki zadania.
     def test_background_result_has_resource_links_to_job_files(self) -> None:
         server = self.start(DANACO_CODE_MCP_CORE_RESOURCES="0")  # Serwer obsługuje zasoby zadań, więc pliki podaje tylko przy wyłączonych zasobach.
         reply, _ = server.call("Bash", command="echo tlo", background=True)
@@ -249,10 +249,10 @@ class StdioTests(unittest.TestCase):
         short, _ = server.call("Bash", command="echo krotko")
         self.assertEqual([block["type"] for block in short["result"]["content"]], ["text"])
 
-    # 6. przekroczenie czasu pierwszego planu: powiadomienia do odpowiedzi BG (polecenie działa dalej), po odpowiedzi nic
+    # Szósty przypadek: po przekroczeniu czasu pierwszego planu powiadomienia trafiają do odpowiedzi BG (polecenie działa dalej), a po odpowiedzi nie przychodzi nic.
     def test_timeout_notifies_until_the_reply_and_then_nothing(self) -> None:
         server = self.start(**FAST)
-        reply, before = server.call("Bash", token="t1", command="perl -e 'select(undef,undef,undef,30)'")  # reguła trzech sekund: bez pola, stałe 3 s
+        reply, before = server.call("Bash", token="t1", command="perl -e 'select(undef,undef,undef,30)'")  # Reguła trzech sekund działa bez pola i ustala stałe 3 s.
         self.assertFalse(reply["result"]["isError"])
         self.assertIn("BG job-1 po 3s", text_of(reply))
         self.assertGreaterEqual(len(progress_texts(before)), 1)
@@ -261,7 +261,7 @@ class StdioTests(unittest.TestCase):
         self.assertEqual(server.after_reply(reply), [])
         server.request("tools/call", {"name": "Jobs", "arguments": {"action": "stop", "job_id": "job-1", "grace_s": 0}})
 
-    # 7. plik stanu zadania
+    # Siódmy przypadek: testy sprawdzają plik stanu zadania.
     def job_meta(self, server: StdioServer, job: str = "job-1") -> dict:
         found = list(Path(server.tmp, "jobs").glob(f"*/{job}/meta.json"))
         self.assertEqual(len(found), 1)

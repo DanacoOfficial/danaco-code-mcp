@@ -23,7 +23,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))  # Realpath: podmiana dowiązania instalacji nie zmienia kodu działającego procesu.
 VERSION = "1.0.0"
-#: Kolejność programów = kolejność narzędzi w `tools/list`.
+#: Kolejność programów jest kolejnością narzędzi w `tools/list`.
 PROGRAMS = ("shell", "files", "web", "tasks", "session", "agents", "programs", "vm", "cron", "lsp", "git")
 INSTRUCTIONS = ("Serwer Danaco łączy programy narzędzi Danaco Code CLI. Nazwy narzędzi: mcp__Danaco__<Narzędzie>. "
                 "Polecenia powłoki wykonuje Bash, procesy w tle obsługuje Jobs, obserwację strumieniową Monitor.")

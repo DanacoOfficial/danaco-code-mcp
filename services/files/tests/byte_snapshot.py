@@ -109,7 +109,7 @@ TS_PATTERN = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d
 
 
 def case_id(index: int) -> str:
-    """Identyfikator przypadku `<narzędzie>-<nr>`; numer liczony w obrębie narzędzia, od 01."""
+    """Zwraca identyfikator przypadku `<narzędzie>-<nr>`; numer liczony w obrębie narzędzia, od 01."""
     tool = CASES[index].tool
     return f"{tool}-{sum(1 for other in CASES[:index + 1] if other.tool == tool):02d}"
 
