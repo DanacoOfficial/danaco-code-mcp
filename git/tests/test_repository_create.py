@@ -4,7 +4,9 @@
 """Testy narzędzia GitRepositoryCreate: szablon, wpis w katalogu, zestaw reguł, kody błędów, cofanie i brak ścieżek serwera."""
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import sys
 import re
 import subprocess
@@ -43,6 +45,7 @@ def scaffold_values(profile: str) -> repository_scaffold.Values:
 class ScaffoldTests(helpers.unittest.TestCase):
     def render(self, profile: str) -> tuple[str, list[str]]:
         directory = tempfile.mkdtemp(prefix="git-repository-test-")
+        self.addCleanup(shutil.rmtree, directory, True)
         return directory, repository_scaffold.render_repository(directory, scaffold_values(profile))
 
     def test_names(self) -> None:
@@ -105,6 +108,9 @@ class ScaffoldTests(helpers.unittest.TestCase):
         subprocess.run(["git", "add", "-A"], cwd=directory, check=True)
         standard = subprocess.run([sys.executable, "-I", "tools/standard/check-project-standard.py", "--full", "--mode", "block"], cwd=directory, capture_output=True, text=True)
         self.assertEqual(standard.returncode, 0, standard.stdout + standard.stderr)
+        configurability = subprocess.run([sys.executable, "-I", "tools/verify/verify.py", "--level", "full", "--only", "config", "--json"], cwd=directory, capture_output=True, text=True)
+        steps = json.loads(configurability.stdout)["steps"]
+        self.assertEqual([(step["stage"], step["status"], step["detail"]) for step in steps], [("config", "ok", [])])
         for script in ("tests/standard/test-standard.sh", "tests/verify/test-verify.sh"):
             done = subprocess.run(["bash", script], cwd=directory, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
             self.assertEqual(done.returncode, 0, script + done.stdout + done.stderr)

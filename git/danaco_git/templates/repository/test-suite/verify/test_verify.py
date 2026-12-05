@@ -273,6 +273,88 @@ class LevelTests(RepositoryCase):
         self.assertIn("--offline", calls[0][6])
 
 
+class SandboxTests(RepositoryCase):
+    def run_sandbox(self, action):
+        """Funkcja uruchamia akcję między startem a końcem piaskownicy przebiegu testów i zwraca krok wyniku."""
+        sandbox = verify.TestSandbox(self.root)
+        sandbox.start()
+        self.addCleanup(shutil_rmtree, sandbox.directory)
+        action(sandbox)
+        return sandbox.finish()
+
+    def test_clean_run_passes_and_restores_the_environment(self):
+        before = os.environ.get("TMPDIR")
+        step = self.run_sandbox(lambda sandbox: None)
+        self.assertEqual((step.name, step.status, step.detail), ("tests.leaves-no-files", "ok", []))
+        self.assertEqual(os.environ.get("TMPDIR"), before)
+
+    def test_environment_points_to_the_run_directory_during_the_run(self):
+        seen = []
+        self.run_sandbox(lambda sandbox: seen.append((os.environ["TMPDIR"], sandbox.directory)))
+        self.assertEqual(seen[0][0], seen[0][1])
+
+    def test_file_left_in_the_run_directory_is_reported_with_its_place(self):
+        def action(sandbox):
+            with open(os.path.join(sandbox.directory, "leak.txt"), "w", encoding="utf-8") as stream:
+                stream.write("x")
+            os.makedirs(os.path.join(sandbox.directory, "left-dir"))
+        step = self.run_sandbox(action)
+        self.assertEqual(step.status, "fail")
+        self.assertTrue(any(line.startswith("leak.txt: pozostało w katalogu tymczasowym") for line in step.detail))
+        self.assertTrue(any(line.startswith("left-dir: pozostało") for line in step.detail))
+
+    def test_run_directory_is_removed_after_the_check(self):
+        sandbox = verify.TestSandbox(self.root)
+        sandbox.start()
+        sandbox.finish()
+        self.assertFalse(os.path.exists(sandbox.directory))
+
+    def test_new_untracked_file_in_the_repository_is_reported(self):
+        self.write("a.py", "A = 1\n")
+        self.commit()
+        step = self.run_sandbox(lambda sandbox: self.write("test-result.txt", "x"))
+        self.assertEqual(step.status, "fail")
+        self.assertTrue(any(line.startswith("test-result.txt: nowy plik nieśledzony") for line in step.detail))
+
+    def test_files_that_existed_before_the_run_are_not_reported(self):
+        self.write("a.py", "A = 1\n")
+        self.commit()
+        self.write("draft.txt", "x")
+        self.assertEqual(self.run_sandbox(lambda sandbox: None).status, "ok")
+
+    def test_new_entry_in_the_project_directory_is_reported(self):
+        project = os.path.join(self.root, "project")
+        repository = os.path.join(project, "repository")
+        os.makedirs(repository)
+        subprocess.run(["git", "-C", repository, "init", "-q", "-b", "main"], check=True)
+        sandbox = verify.TestSandbox(repository)
+        sandbox.start()
+        self.addCleanup(shutil_rmtree, sandbox.directory)
+        os.makedirs(os.path.join(project, "worktrees"))
+        with open(os.path.join(project, "worktrees", "left.txt"), "w", encoding="utf-8") as stream:
+            stream.write("x")
+        step = sandbox.finish()
+        self.assertEqual(step.status, "fail")
+        self.assertTrue(any(line.startswith("worktrees/") and "katalogu projektu" in line for line in step.detail))
+
+    def test_project_entries_are_empty_outside_a_project_layout(self):
+        self.assertEqual(verify.project_entries(self.root), set())
+
+    def test_levels_with_tests_add_the_check_and_levels_without_tests_do_not(self):
+        self.write("a.py", "A = 1\n")
+        self.commit()
+        with_tests = verify.run_level(self.root, {}, "full", "main", {"2"})
+        self.assertIn("tests.leaves-no-files", [step.name for step in with_tests])
+        without_tests = verify.run_level(self.root, {}, "full", "main", {"5"})
+        self.assertNotIn("tests.leaves-no-files", [step.name for step in without_tests])
+
+
+def shutil_rmtree(path):
+    """Funkcja usuwa katalog bez błędu, gdy już go nie ma."""
+    import shutil
+    shutil.rmtree(path, ignore_errors=True)
+
+
 class MainTests(RepositoryCase):
     def run_main(self, *arguments):
         output, errors = io.StringIO(), io.StringIO()
