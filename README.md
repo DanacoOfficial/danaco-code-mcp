@@ -28,7 +28,7 @@ Monorepo narzędzi MCP Danaco. Każdy program to osobny podkatalog (podsystem), 
 | `vm/` | Danaco Vm | `VmCatalog`, `Vm<Pula><Operacja>` (Windows, Android, Linux, DesignStudio; 42) |
 | `cron/` | Danaco Cron | `CronCreate`, `CronList`, `CronDelete` |
 | `lsp/` | Danaco Lsp | `Lsp`, `SearchCode` |
-| `git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit` |
+| `git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepositoryCreate` |
 | `agents/` | Danaco Agents | port wstrzymany; narzędzia agentów działają na serwerze `danaco-agents-mcp` (`deploy/README.md`, sekcja „Procedura”) |
 
 ## Narzędzia natywne

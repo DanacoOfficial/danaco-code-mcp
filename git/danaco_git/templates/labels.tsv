@@ -1,0 +1,23 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           templates/labels.tsv
+# Responsibility:   Unified set of labels of the repositories of DanacoOfficial.
+# Dependencies:     danaco_project_create.github_remote
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
+# Kolumny: nazwa, kolor bez #, opis (tabulator jako separator).
+bug	D73A4A	Incorrect behaviour of the product
+documentation	0084B2	Documentation only
+duplicate	CFD3D7	Already reported elsewhere
+enhancement	1AB4EA	New feature or change of behaviour
+question	D876E3	Question about usage
+wontfix	FFFFFF	Will not be changed
+dependencies	22325C	Update of a dependency
+security	B60205	Security issue or hardening
+ci	5319E7	Continuous integration, workflows and build
+breaking-change	E99695	Change that breaks compatibility
+release	FDD000	Preparation or publication of a release
+needs-triage	FBCA04	New report awaiting assessment

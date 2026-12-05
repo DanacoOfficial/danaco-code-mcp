@@ -16,7 +16,7 @@ class ProgramTests(helpers.unittest.TestCase):
     def test_declaration(self) -> None:
         info = program.program()
         self.assertEqual((info.key, info.title), ("git", "Danaco Git"))
-        self.assertEqual(info.tool_names(), ["GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit"])
+        self.assertEqual(info.tool_names(), ["GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit", "GitRepositoryCreate"])
         self.assertEqual(naming.check({"git": info.tool_names()}), [])
 
     def test_descriptions_follow_style(self) -> None:

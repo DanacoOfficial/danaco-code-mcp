@@ -1,0 +1,63 @@
+# Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/ci.yml
+# Responsibility:   Checks required for a merge: static analysis, tests, gitleaks.
+# Dependencies:     tools/ci, tests
+# Author:           Danaco Official
+# Version:          @@VERSION@@, @@DATE@@
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Analiza statyczna
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Nagłówki plików
+        run: bash tools/ci/check-headers.sh
+      - name: Białe znaki i końce wierszy
+        run: git diff --check "$(git hash-object -t tree /dev/null)" HEAD
+      - name: Skrypty powłoki (shellcheck)
+        run: git ls-files '*.sh' '.githooks/*' | xargs --no-run-if-empty shellcheck
+      - name: Commity pull requesta (Conventional Commits, DCO)
+        if: github.event_name == 'pull_request'
+        run: bash tools/ci/check-commits.sh "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+
+  tests:
+    name: Testy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Testy repozytorium i składników
+        run: bash tests/run-all.sh
+
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Instalacja gitleaks z kontrolą sumy SHA-256
+        run: bash tools/ci/install-gitleaks.sh
+      - name: Skan historii
+        run: gitleaks git --no-banner --redact --verbose .

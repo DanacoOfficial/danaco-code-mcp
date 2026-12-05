@@ -1,0 +1,47 @@
+# Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/codeql.yml
+# Responsibility:   CodeQL analysis of the repository.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          @@VERSION@@, @@DATE@@
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Analiza CodeQL. Języki: `actions` (workflow tego repozytorium). Po dodaniu kodu w obsługiwanym języku
+# (javascript-typescript, python, go, java-kotlin, csharp, cpp, ruby, swift, rust) dopisuje się go do `language` w macierzy.
+name: CodeQL
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"

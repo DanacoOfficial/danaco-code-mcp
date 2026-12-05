@@ -56,7 +56,7 @@ AGENT_NAMES = {"danaco_agent_start": "AgentStart", "danaco_agent_result": "Agent
 GROUP_ENTRIES = {
     "DanacoShell": ("Bash", "PowerShell", "Jobs", "Monitor"),
     "DanacoFiles": ("Read", "Write", "Edit", "SearchFile", "SearchContent", "Stat", "NotebookEdit"),
-    "DanacoGit": ("GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit"),
+    "DanacoGit": ("GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit", "GitRepositoryCreate"),
     "DanacoLsp": ("Lsp", "SearchCode"),
     "DanacoWeb": ("Fetch", "SearchWeb"),
     "DanacoTasks": ("TaskCreate", "TaskGet", "TaskList", "TaskUpdate"),
@@ -102,9 +102,9 @@ POOL_NAMES = {"danaco-vm-windows": "Windows", "danaco-vm-android": "Android", "d
 #: GitLog, GitShow i GitBranch nie są dopisywane: ich pracę przejmuje Nurt (grupy poleceń code i git).
 #: Narzędzia zapisujące albo wykonujące polecenia: dopisywane tylko profilom z równoważnym uprawnieniem (Bash albo Write/Edit).
 PRIVILEGED_NEW_TOOLS = {"PowerShell": ("Bash",), "CronCreate": ("Bash",), "CronDelete": ("Bash",), "CronList": ("Bash",),
-                        "GitCommit": ("Write", "Edit")}
+                        "GitCommit": ("Write", "Edit"), "GitRepositoryCreate": ("Write", "Edit")}
 NEW_TOOLS = {"Bash": ("Monitor", "PowerShell"), "Fetch": ("SearchWeb",), "TaskCreate": ("CronCreate", "CronList", "CronDelete"),
-             "Read": ("GitCommit",)}
+             "Read": ("GitCommit", "GitRepositoryCreate")}
 LEGACY_NAME = re.compile(r"^mcp__(?P<server>danaco-[a-z0-9-]+)__(?P<tool>[a-z0-9_]+)$")
 
 
