@@ -16,6 +16,7 @@ from __future__ import annotations
 from danaco_verify.area import Area, AreaContext
 from danaco_verify.finding import AreaResult
 from danaco_verify.registry import register
+from danaco_verify.techniques.compat import use_chain
 from danaco_verify.techniques.languages import ecosystems
 from danaco_verify.techniques.web import runtime_check, seo_check
 
@@ -32,7 +33,9 @@ class StepArea(Area):
     def run(self, ctx: AreaContext) -> list[AreaResult]:
         """Zwraca kroki modułu jako wyniki obszaru."""
         configuration = {**ctx.config, **ctx.area_config(self.id), "fix": ctx.fix}
-        return [AreaResult(self.id, step.name, step.status, step.seconds, list(step.detail), list(step.findings)) for step in self.execute(ctx, configuration)]
+        with use_chain(ctx.providers):
+            steps = self.execute(ctx, configuration)
+        return [AreaResult(self.id, step.name, step.status, step.seconds, list(step.detail), list(step.findings)) for step in steps]
 
 
 @register

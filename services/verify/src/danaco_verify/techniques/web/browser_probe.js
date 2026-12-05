@@ -12,6 +12,19 @@
 const fs = require("fs");
 const path = require("path");
 const { chromium } = require("playwright");
+const http = require("http");
+
+// Tryb zdalny: serwer plików statycznych z katalogu config.serveDir na 127.0.0.1, bo przeglądarka zdalnego hosta nie dosięga serwera lokalnego.
+function serve(directory) {
+  const server = http.createServer((request, response) => {
+    const name = decodeURIComponent(request.url.split("?")[0]);
+    let target = path.join(directory, path.normalize(name));
+    if (fs.existsSync(target) && fs.statSync(target).isDirectory()) target = path.join(target, "index.html");
+    if (!target.startsWith(path.resolve(directory)) || !fs.existsSync(target)) { response.statusCode = 404; response.end("nie znaleziono"); return; }
+    response.end(fs.readFileSync(target));
+  });
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server)));
+}
 
 const LABEL_SCRIPT = () => {
   const skipped = new Set(["hidden", "submit", "button", "reset", "image"]);
@@ -60,8 +73,8 @@ async function visit(browser, config, route) {
   record.images = media.images;
   record.fonts = media.fonts;
   record.labels = await page.evaluate(LABEL_SCRIPT);
-  if (config.axePath && config.axe !== false) {
-    await page.addScriptTag({ path: config.axePath });
+  if ((config.axePath || config.axeInline) && config.axe !== false) {
+    await page.addScriptTag(config.axePath ? { path: config.axePath } : { content: require("axe-core").source });
     const outcome = await page.evaluate((tags) => axe.run(document, { runOnly: { type: "tag", values: tags } }), config.tags || ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]);
     record.axe = outcome.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, url: v.helpUrl, nodes: v.nodes.map((n) => ({ target: n.target.join(" "), html: n.html.slice(0, 200) })) }));
   }
@@ -81,6 +94,11 @@ async function visit(browser, config, route) {
 
 async function main() {
   const config = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+  let server = null;
+  if (config.serveDir) {
+    server = await serve(path.resolve(config.serveDir));
+    config.baseUrl = "http://127.0.0.1:" + server.address().port;
+  }
   const options = { headless: true, args: ["--no-sandbox"] };
   const browser = await chromium.launch(options);
   const records = [];
@@ -89,7 +107,7 @@ async function main() {
       try { records.push(await visit(browser, config, route)); }
       catch (error) { records.push({ route, navigation: String(error.message || error) }); }
     }
-  } finally { await browser.close(); }
+  } finally { await browser.close(); if (server) server.close(); }
   fs.writeFileSync(config.resultPath, JSON.stringify({ records }));
 }
 

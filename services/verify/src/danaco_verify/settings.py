@@ -53,6 +53,9 @@ class Settings:
     plugins: tuple[str, ...] = field(default_factory=tuple)
     workdir: str = ""
     base: str = "origin/main"
+    node_modules: str = ""
+    browsers_path: str = ""
+    axe_path: str = ""
 
     @classmethod
     def from_environment(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -69,7 +72,8 @@ class Settings:
         return cls(programs_dir=_list(env, "PROGRAMS_DIR", os.pathsep), remote_url=url, remote_token_file=token,
                    remote_tool=env.get(PREFIX + "REMOTE_TOOL", "").strip() or "ProgramsRun", remote_timeout=_integer(env, "REMOTE_TIMEOUT", 900, 5, 86400),
                    step_timeout=_integer(env, "STEP_TIMEOUT", 900, 5, 86400), plugins=_list(env, "PLUGINS", ","),
-                   workdir=env.get(PREFIX + "WORKDIR", "").strip() or tempfile.gettempdir(), base=env.get(PREFIX + "BASE", "").strip() or "origin/main")
+                   workdir=env.get(PREFIX + "WORKDIR", "").strip() or tempfile.gettempdir(), base=env.get(PREFIX + "BASE", "").strip() or "origin/main",
+                     node_modules=env.get(PREFIX + "NODE_MODULES", "").strip(), browsers_path=env.get(PREFIX + "BROWSERS_PATH", "").strip(), axe_path=env.get(PREFIX + "AXE_PATH", "").strip())
 
 
 DESCRIPTION = [
@@ -82,6 +86,9 @@ DESCRIPTION = [
     ("PLUGINS", "moduły Pythona z dodatkowymi obszarami (rozdzielone przecinkami), importowane przy starcie", "brak"),
     ("WORKDIR", "katalog nadrzędny katalogów roboczych przebiegu", "katalog tymczasowy systemu"),
     ("BASE", "gałąź bazowa porównań zmian", "origin/main"),
+    ("NODE_MODULES", "katalog globalnych modułów node z Playwrightem (NODE_PATH sondy przeglądarki)", "wynik `npm root -g`"),
+    ("BROWSERS_PATH", "katalog silników przeglądarek Playwrighta", "katalog wskazany przez `playwright install --dry-run`"),
+    ("AXE_PATH", "plik axe.min.js wstrzykiwany do stron", "axe-core z katalogu modułów node"),
 ]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

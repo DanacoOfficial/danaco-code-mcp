@@ -21,7 +21,9 @@ Zmienne:
   DANACO_CODE_MCP_VERIFY_PROVIDER_URL      adres dostawcy programów po HTTPS (tryb zdalny); do czasu publikacji interfejsu wtyczek tryb zdalny kończy się jawnym błędem."""
 from __future__ import annotations
 
+import glob
 import os
+import re
 import shutil
 import subprocess
 
@@ -35,6 +37,40 @@ BROWSER_PROGRAMS = ("node", "lighthouse")
 def setting(name: str, default: str = "") -> str:
     """Funkcja zwraca wartość zmiennej DANACO_CODE_MCP_VERIFY_<name> albo wartość domyślną."""
     return os.environ.get(PREFIX + name, default)
+
+
+def _output(program: str, arguments: list[str]) -> str:
+    """Funkcja zwraca standardowe wyjście programu z PATH albo pusty napis, gdy programu nie ma albo zakończył się błędem."""
+    found = shutil.which(program, path=os.pathsep.join(filter(None, [setting("PROGRAMS_BIN"), os.environ.get("PATH", "")])))
+    if found is None:
+        return ""
+    try:
+        done = subprocess.run([found, *arguments], capture_output=True, text=True, check=False, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def node_modules() -> str:
+    """Funkcja zwraca katalog globalnych modułów node: ze zmiennej NODE_MODULES, a gdy jej nie ma z `npm root -g`."""
+    return setting("NODE_MODULES") or _output("npm", ["root", "-g"]).strip()
+
+
+def browsers_path() -> str:
+    """Funkcja zwraca katalog silników Playwrighta: ze zmiennej BROWSERS_PATH, a gdy jej nie ma katalog nadrzędny miejsca instalacji z `playwright install --dry-run chromium`."""
+    if setting("BROWSERS_PATH"):
+        return setting("BROWSERS_PATH")
+    match = re.search(r"Install location:\s+(\S+)", _output("playwright", ["install", "--dry-run", "chromium"]))
+    return os.path.dirname(match.group(1)) if match else ""
+
+
+def axe_path() -> str:
+    """Funkcja zwraca plik axe.min.js: ze zmiennej AXE_PATH, a gdy jej nie ma pierwszy axe-core w katalogu modułów node albo w modułach zagnieżdżonych."""
+    if setting("AXE_PATH"):
+        return setting("AXE_PATH")
+    modules = node_modules()
+    found = sorted(glob.glob(os.path.join(modules, "axe-core", "axe.min.js")) + glob.glob(os.path.join(modules, "*", "node_modules", "axe-core", "axe.min.js"))) if modules else []
+    return found[0] if found else ""
 
 
 def locate(name: str) -> str:
@@ -54,10 +90,11 @@ def run_program(name: str, arguments: list[str], cwd: str, timeout: int, environ
         raise ToolFailure("tryb zdalny dostawcy programów (DANACO_CODE_MCP_VERIFY_PROVIDER_URL) czeka na interfejs wtyczek; ustaw tryb lokalny")
     program = locate(name)
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
-    if setting("NODE_MODULES"):
-        env["NODE_PATH"] = setting("NODE_MODULES")
-    if setting("BROWSERS_PATH"):
-        env["PLAYWRIGHT_BROWSERS_PATH"] = setting("BROWSERS_PATH")
+    if name in BROWSER_PROGRAMS:
+        if node_modules():
+            env["NODE_PATH"] = node_modules()
+        if browsers_path():
+            env["PLAYWRIGHT_BROWSERS_PATH"] = browsers_path()
     if name in BROWSER_PROGRAMS:
         env["TMPDIR"] = cwd
     env.update(environment or {})

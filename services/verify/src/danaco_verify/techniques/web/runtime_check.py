@@ -29,8 +29,10 @@ import threading
 import time
 import urllib.parse
 
+from danaco_verify.techniques import compat  # noqa: E402
 from danaco_verify.techniques.compat import Finding, Step, ToolFailure, ToolMissing, read_text  # noqa: E402
-from danaco_verify.techniques.web.provider import run_program, setting  # noqa: E402
+from danaco_verify.techniques.web import provider  # noqa: E402
+from danaco_verify.techniques.web.provider import run_program  # noqa: E402
 
 PROBE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "browser_probe.js")
 SITE_CANDIDATES = ("dist", "out", "build", "public", "site", ".")
@@ -240,25 +242,77 @@ def build_copy(root: str, settings: dict, workdir: str) -> tuple[str, str, Findi
     return copy, output, None
 
 
-def run_probe(settings: dict, base: str, routes: list[str], workdir: str, baseline: str) -> tuple[list[dict], Finding | None]:
-    """Funkcja uruchamia sondę w Chromium i zwraca zapisy tras; brak node, Playwrighta albo przeglądarki daje ustalenie runtime.browser-missing."""
-    axe = setting("AXE_PATH")
-    if settings.get("axe", True) and not os.path.isfile(axe):
-        return [], environment_failure("brak pliku axe-core (DANACO_CODE_MCP_VERIFY_AXE_PATH); kontrola dostępności nie może być pominięta")
-    spec = {"baseUrl": base, "routes": routes, "axePath": axe, "axe": settings.get("axe", True), "tags": settings.get("tags", ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]),
-            "shotsDir": os.path.join(workdir, "shots"), "baselineDir": baseline if os.path.isdir(baseline) else "", "resultPath": os.path.join(workdir, "probe.json"), "timeout": settings.get("timeout", 30)}
-    spec_path = os.path.join(workdir, "probe-config.json")
-    with open(spec_path, "w", encoding="utf-8") as stream:
-        json.dump(spec, stream)
-    try:
-        code, _, error_text = run_program("node", [PROBE, spec_path], workdir, int(settings.get("probe_timeout", 900)))
-    except (ToolMissing, ToolFailure) as error:
-        return [], environment_failure(str(error))
-    if code or not os.path.isfile(spec["resultPath"]):
-        message = (error_text.strip().splitlines() or ["brak komunikatu"])[0]
-        return [], environment_failure(message) if any(item in error_text for item in MODULE_ERRORS) else environment_failure("sonda zakończyła się błędem: " + message)
+def read_records(spec: dict) -> list[dict]:
+    """Funkcja czyta zapisy tras z pliku wyniku sondy."""
     with open(spec["resultPath"], encoding="utf-8") as stream:
-        return json.load(stream)["records"], None
+        return json.load(stream)["records"]
+
+
+def remote_files(site: str, baseline: str, spec: dict) -> dict[str, bytes]:
+    """Funkcja zbiera pliki wysyłane na serwer zdalny: sondę, konfigurację, pliki strony (`site/`) i zrzuty wzorcowe (`baseline/`); przekroczenie limitu rozmiaru to ToolFailure."""
+    files: dict[str, bytes] = {}
+    total = 0
+    with open(PROBE, "rb") as stream:
+        files["browser_probe.js"] = stream.read()
+    for prefix, directory in (("site", site), ("baseline", baseline)):
+        for folder, _, names in os.walk(directory) if os.path.isdir(directory) else []:
+            for name in names:
+                full = os.path.join(folder, name)
+                with open(full, "rb") as stream:
+                    content = stream.read()
+                total += len(content)
+                if total > compat.UPLOAD_LIMIT:
+                    raise ToolFailure(f"pliki strony i zrzutów do wysłania na serwer zdalny przekraczają {compat.UPLOAD_LIMIT // (1024 * 1024)} MiB")
+                files[prefix + "/" + os.path.relpath(full, directory).replace(os.sep, "/")] = content
+    remote = {**spec, "serveDir": "site", "baseUrl": "", "axePath": "", "axeInline": bool(spec["axe"]), "shotsDir": "shots", "baselineDir": "baseline" if spec["baselineDir"] else "", "resultPath": "probe.json"}
+    files["probe-config.json"] = json.dumps(remote).encode("utf-8")
+    return files
+
+
+def run_remote_probe(spec: dict, site: str, baseline: str, workdir: str, timeout: int) -> list[dict]:
+    """Funkcja uruchamia sondę na serwerze zdalnym: wysyła stronę i konfigurację, odbiera zapisy tras i zrzuty (do katalogu roboczego); błąd sondy to ToolFailure."""
+    done = provider.execute("node", ["browser_probe.js", "probe-config.json"], workdir, timeout, files=remote_files(site, baseline, spec), remote_only=True)
+    for name, content in done.files.items():
+        target = os.path.normpath(os.path.join(workdir, name))
+        if os.path.isabs(name) or not target.startswith(os.path.normpath(workdir) + os.sep):
+            continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "wb") as stream:
+            stream.write(content)
+    if done.code or "probe.json" not in done.files:
+        raise ToolFailure((done.stderr.strip().splitlines() or ["brak komunikatu"])[0])
+    with open(os.path.join(workdir, "probe.json"), encoding="utf-8") as stream:
+        return json.load(stream)["records"]
+
+
+def run_probe(settings: dict, base: str, routes: list[str], workdir: str, baseline: str, site: str = "") -> tuple[list[dict], Finding | None]:
+    """Funkcja uruchamia sondę w Chromium przez łańcuch dostawców (najpierw lokalnie, potem na serwerze zdalnym) i zwraca zapisy tras; ustalenie runtime.browser-missing tylko wtedy, gdy żaden dostawca nie działa."""
+    chain = compat.current_chain()
+    use_axe = bool(settings.get("axe", True))
+    axe = provider.axe_path(chain, workdir) if use_axe else ""
+    spec = {"baseUrl": base, "routes": routes, "axePath": axe, "axe": use_axe, "tags": settings.get("tags", ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]),
+            "shotsDir": os.path.join(workdir, "shots"), "baselineDir": baseline if os.path.isdir(baseline) else "", "resultPath": os.path.join(workdir, "probe.json"), "timeout": settings.get("timeout", 30)}
+    timeout = int(settings.get("probe_timeout", 900))
+    failure = "brak pliku axe-core (DANACO_CODE_MCP_VERIFY_AXE_PATH albo axe-core w modułach node); kontrola dostępności nie może być pominięta"
+    if axe or not use_axe:
+        spec_path = os.path.join(workdir, "probe-config.json")
+        with open(spec_path, "w", encoding="utf-8") as stream:
+            json.dump(spec, stream)
+        try:
+            code, _, error_text = run_program("node", [PROBE, spec_path], workdir, timeout)
+        except (ToolMissing, ToolFailure) as error:
+            failure = str(error)
+        else:
+            if not code and os.path.isfile(spec["resultPath"]):
+                return read_records(spec), None
+            message = (error_text.strip().splitlines() or ["brak komunikatu"])[0]
+            failure = message if any(item in error_text for item in MODULE_ERRORS) else "sonda zakończyła się błędem: " + message
+    if chain.remote is not None:
+        try:
+            return run_remote_probe(spec, site or workdir, baseline, workdir, timeout), None
+        except (ToolMissing, ToolFailure) as error:
+            failure = f"{failure}; dostawca zdalny: {error}"
+    return [], environment_failure(failure)
 
 
 def update_baseline(workdir: str, baseline: str) -> int:
@@ -292,7 +346,7 @@ def analyze(root: str, config: dict, workdir: str, fix: bool = False) -> list[Fi
     try:
         base = f"http://127.0.0.1:{port}"
         baseline = os.path.join(root, settings.get("baseline", "tests/visual-baseline"))
-        records, failure = run_probe(settings, base, routes, workdir, baseline)
+        records, failure = run_probe(settings, base, routes, workdir, baseline, site)
         if failure is not None:
             return [failure]
         found = convert(records, Locator(root, site, prefix), site, base + "/")

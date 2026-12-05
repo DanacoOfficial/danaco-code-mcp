@@ -31,7 +31,7 @@ import urllib.parse
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), ".."))
 from findings import Finding, Step, ToolFailure, ToolMissing, read_text  # noqa: E402
-from provider import run_program, setting  # noqa: E402
+from provider import axe_path, run_program  # noqa: E402
 
 PROBE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "browser_probe.js")
 SITE_CANDIDATES = ("dist", "out", "build", "public", "site", ".")
@@ -243,7 +243,7 @@ def build_copy(root: str, settings: dict, workdir: str) -> tuple[str, str, Findi
 
 def run_probe(settings: dict, base: str, routes: list[str], workdir: str, baseline: str) -> tuple[list[dict], Finding | None]:
     """Funkcja uruchamia sondę w Chromium i zwraca zapisy tras; brak node, Playwrighta albo przeglądarki daje ustalenie runtime.browser-missing."""
-    axe = setting("AXE_PATH")
+    axe = axe_path()
     if settings.get("axe", True) and not os.path.isfile(axe):
         return [], environment_failure("brak pliku axe-core (DANACO_CODE_MCP_VERIFY_AXE_PATH); kontrola dostępności nie może być pominięta")
     spec = {"baseUrl": base, "routes": routes, "axePath": axe, "axe": settings.get("axe", True), "tags": settings.get("tags", ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]),
