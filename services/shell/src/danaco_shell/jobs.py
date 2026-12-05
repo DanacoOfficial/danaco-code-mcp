@@ -40,11 +40,11 @@ TERM_GRACE_S = 5
 STARTUP_GRACE_S = 30                # Tyle czasu zadanie bez PID runnera jest uznawane za startujące.
 PROGRESS_VARIABLE = "DANACO_CODE_MCP_SHELL_JOB_PROGRESS"
 READ_CAP = 4 * 1024 * 1024          # Ile bajtów wyjścia czyta jedno wywołanie w całości.
-READ_HEAD = 1024 * 1024             # przy większym wyjściu: początek...
-CWD_VARIABLE = "__DANACO_CWD_FILE"  # zmienna powłoki (nie środowiska) z plikiem stanu katalogu
+READ_HEAD = 1024 * 1024             # Stała ogranicza początek wyjścia, który odczyt zachowuje przy większym wyjściu.
+CWD_VARIABLE = "__DANACO_CWD_FILE"  # Stała nazywa zmienną powłoki (nie środowiska) z plikiem stanu katalogu.
 
 
-# Pliki pomocnicze
+# Poniżej leżą pliki pomocnicze.
 
 def atomic_write(path: str, text: str, mode: int = 0o600) -> None:
     """Zapis atomowy: plik tymczasowy w tym samym katalogu i `os.replace`; po błędzie plik tymczasowy jest usuwany."""
@@ -81,7 +81,7 @@ def safe_name(value: str) -> str:
 
 
 def process_start(pid: int) -> str:
-    """Czas startu procesu w jednostkach jądra (pole 22 `/proc/<pid>/stat`); pusty napis, gdy brak procesu."""
+    """Zwraca czas startu procesu w jednostkach jądra (pole 22 `/proc/<pid>/stat`); pusty napis, gdy brak procesu."""
     try:
         with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as stream:
             return stream.read().rsplit(")", 1)[1].split()[19]
@@ -155,7 +155,7 @@ def file_lines(path: str) -> int:
     return count_newlines(path) + (0 if last == b"\n" else 1)
 
 
-# Czyszczenie wyjścia
+# Poniżej leży czyszczenie wyjścia.
 
 ANSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[()][A-Za-z0-9]|\x1b[@-Z\\-_=>]")
 
@@ -181,7 +181,7 @@ def collapse_cr(text: str) -> str:
 
 
 def collapse_repeats(text: str, minimum: int = 2) -> str:
-    """Kolejne identyczne wiersze (niepuste) na `wiersz (×N)`."""
+    """Zamienia kolejne identyczne wiersze (niepuste) na `wiersz (×N)`."""
     lines = text.split("\n")
     out: list[str] = []
     index = 0
@@ -207,15 +207,15 @@ def clean_text(text: str, *, ansi: bool = True, cr: bool = True, repeats: bool =
 
 
 def format_duration_compact(milliseconds: float) -> str:
-    """Czas trwania do wiersza wyniku: jedno miejsce po kropce i sufiks `s`, poniżej 0,05 s `<0.1s`.
+    """Zwraca czas trwania do wiersza wyniku: jedno miejsce po kropce i sufiks `s`, poniżej 0,05 s `<0.1s`.
     Dziennik aktywności używa polskiego zapisu z activity.format_duration."""
     return "<0.1s" if milliseconds < 50 else f"{milliseconds / 1000:.1f}s"
 
 
-# Ucięcie wyjścia: głowa i ogon
+# Poniżej leży ucięcie wyjścia: głowa i ogon.
 
 def split_head_tail(text: str, limit: int, head_ratio: float = 0.375) -> tuple[str, str, int]:
-    """(głowa, ogon, liczba pominiętych wierszy); tekst w granicach `limit` na (text, '', 0). Cięcie na granicach wierszy."""
+    """Zwraca krotkę (głowa, ogon, liczba pominiętych wierszy); tekst w granicach `limit` daje (text, '', 0). Cięcie odbywa się na granicach wierszy."""
     if len(text) <= limit:
         return text, "", 0
     head_size = int(limit * head_ratio)
@@ -231,7 +231,7 @@ def split_head_tail(text: str, limit: int, head_ratio: float = 0.375) -> tuple[s
     return head, tail, (len(middle.split("\n")) if middle else 0)
 
 
-# Wybór wierszy
+# Poniżej leży wybór wierszy.
 
 ERROR_RE = re.compile(r"\b(error|errors|fail|failed|failure|fatal|exception|traceback|panic|denied|cannot|unable|"
                       r"błąd|błędy|niepowodzenie)\b|\bnot found\b|command not found|No such file", re.IGNORECASE)
@@ -258,7 +258,7 @@ def filter_text(text: str, pattern: re.Pattern[str], context: int = 0, max_lines
     return "\n".join(out)
 
 
-# Odczyt strumieni
+# Poniżej leży odczyt strumieni.
 
 def read_chunk(path: str, offset: int, limit_bytes: int, final: bool) -> tuple[str, int]:
     """Odczyt od `offset`: zwraca (tekst, nowe przesunięcie). Przy trwającym zadaniu (`final=False`) kończy na ostatnim pełnym
@@ -291,14 +291,14 @@ def read_window(path: str, offset: int, final: bool, cap: int = READ_CAP) -> tup
     head, head_end = read_chunk(path, offset, READ_HEAD, True)
     tail_start = size - (cap - READ_HEAD)
     tail, new_offset = read_chunk(path, tail_start, cap - READ_HEAD, final)
-    if tail and tail_start > 0:  # pierwszy, prawdopodobnie niepełny wiersz ogona
+    if tail and tail_start > 0:  # Pierwszy wiersz ogona jest prawdopodobnie niepełny.
         tail = tail[tail.find("\n") + 1:] if "\n" in tail else tail
     skipped = count_newlines(path, head_end, tail_start)
     return head.rstrip("\n") + "\n" + tail, new_offset, skipped
 
 
 def parse_cursor(value: str) -> tuple[int, int]:
-    """Kursor odczytu przyrostowego `<stdout>.<stderr>` (przesunięcia w bajtach)."""
+    """Rozbiera kursor odczytu przyrostowego `<stdout>.<stderr>` (przesunięcia w bajtach)."""
     match = re.fullmatch(r"(\d+)\.(\d+)", (value or "").strip())
     if not match:
         raise ValueError(value)
@@ -338,8 +338,8 @@ HEAD_RATIO_BY_MODE = {"head": 1.0, "tail": 0.0}
 
 def compose_output(stdout_path: str, stderr_path: str, merged: bool, options: OutputOptions, *, offsets: tuple[int, int] = (0, 0),
                    final: bool = True) -> Output:
-    """Tekst wyjścia według trybu: odczyt od przesunięć, czyszczenie, wybór wierszy i ucięcie na głowę i ogon.
-    W miejscu cięcia stoi jeden wiersz `…[+<N>L, plik=<ścieżka>]`; pliki wyjścia nie są zmieniane."""
+    """Zwraca tekst wyjścia według trybu: odczyt od przesunięć, czyszczenie, wybór wierszy i ucięcie na głowę i ogon.
+    W miejscu cięcia stoi jeden wiersz `…[+<N>L, plik=<ścieżka>]`, a pliki wyjścia nie są zmieniane."""
     out = Output(stdout_offset=offsets[0], stderr_offset=offsets[1], stdout_lines=file_lines(stdout_path),
                  stderr_lines=0 if merged else file_lines(stderr_path))
     skipped_lines = 0
@@ -388,7 +388,7 @@ def compose_output(stdout_path: str, stderr_path: str, merged: bool, options: Ou
 
 
 def percent_from(*texts: str) -> float | None:
-    """Postęp w procentach z ostatniego wiersza zawierającego `NN%` (plik `progress`, potem koniec wyjścia)."""
+    """Zwraca postęp w procentach z ostatniego wiersza zawierającego `NN%` (plik `progress`, potem koniec wyjścia)."""
     for text in texts:
         for line in reversed([x for x in (text or "").replace("\r", "\n").split("\n") if x.strip()][-5:]):
             found = re.findall(r"(\d{1,3}(?:\.\d+)?)\s*%", line)
@@ -409,16 +409,16 @@ def tail_of(path: str, size: int = 4096) -> str:
         return ""
 
 
-# Postęp z wyrażenia regularnego (pole `progress_regex`)
+# Poniżej leży postęp z wyrażenia regularnego (pole `progress_regex`).
 
-PROGRESS_REGEX_MAX = 200            # najdłuższe wyrażenie `progress_regex` (znaki)
+PROGRESS_REGEX_MAX = 200            # Stała określa najdłuższe wyrażenie `progress_regex` (w znakach).
 PROGRESS_WINDOW = 16 * 1024         # Ile końcowych bajtów wyjścia przeszukuje procent (tanio, bez czytania całego pliku).
 NOTIFY_MODES = ("none", "exit", "error")
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
 
 
 def compile_progress_regex(source: str) -> re.Pattern[str] | None:
-    """Wyrażenie `progress_regex` skompilowane albo None (puste, za długie, niepoprawne)."""
+    """Zwraca wyrażenie `progress_regex` skompilowane albo None (puste, za długie, niepoprawne)."""
     if not source or len(source) > PROGRESS_REGEX_MAX:
         return None
     try:
@@ -441,7 +441,7 @@ def regex_percent(text: str, pattern: re.Pattern[str]) -> float | None:
 
 
 def _raw_tail(path: str, size: int) -> str:
-    """Koniec pliku do przeszukania wzorcem: bez sekwencji sterujących, a `\\r` (paski postępu) traktowany jak koniec wiersza."""
+    """Zwraca koniec pliku do przeszukania wzorcem: bez sekwencji sterujących, a `\\r` (paski postępu) traktowany jak koniec wiersza."""
     total = file_size(path)
     try:
         with open(path, "rb") as stream:
@@ -461,7 +461,7 @@ def output_percent(stdout_path: str, stderr_path: str, pattern: re.Pattern[str],
     return None if best is None else best[1]
 
 
-# Runner: proces nadzorujący zadanie
+# Poniżej leży runner, czyli proces nadzorujący zadanie.
 
 def _decode_status(status: int) -> tuple[int, str]:
     if os.WIFSIGNALED(status):
@@ -494,7 +494,7 @@ def _wait_child(pid: int, pidfd: int | None, timeout: float | None) -> tuple[int
 
 def _limits_applier(limits: dict):
     def apply() -> None:
-        import resource  # tylko Linux/Unix; wywoływane w potomku przed exec
+        import resource  # Moduł istnieje tylko w systemach Linux i Unix; kod wywołuje go w potomku przed exec.
         if limits.get("max_mem_mb"):
             size = int(limits["max_mem_mb"]) * 1024 * 1024
             resource.setrlimit(resource.RLIMIT_AS, (size, size))
@@ -618,14 +618,14 @@ class Job:
     stdin_path: str = ""
     result: dict | None = None
     lost: bool = False
-    progress_regex: str = ""   # wyrażenie z grupą 1 liczbową (pole `progress_regex` albo DANACO_CODE_MCP_SHELL_PROGRESS_REGEX przy starcie)
-    notify: str = ""           # none|error|exit: powiadomienie o końcu zadania w tle (pole `notify` albo DANACO_CODE_MCP_SHELL_JOBS_NOTIFY przy starcie)
+    progress_regex: str = ""   # Pole zawiera wyrażenie z grupą 1 liczbową (pole `progress_regex` albo DANACO_CODE_MCP_SHELL_PROGRESS_REGEX przy starcie).
+    notify: str = ""           # Pole przyjmuje none, error albo exit i określa powiadomienie o końcu zadania w tle (pole `notify` albo DANACO_CODE_MCP_SHELL_JOBS_NOTIFY przy starcie).
     handed_off: bool = False   # Polecenie pierwszego planu przekazane w tło po upływie `timeout_s` (wtedy `timeout_s` nie jest limitem zadania).
-    internal: bool = False     # wywołanie narzędzia przeniesione w tło przez rdzeń (wątek procesu serwera, bez własnego procesu i sygnałów)
+    internal: bool = False     # Pole oznacza wywołanie narzędzia przeniesione w tło przez rdzeń (wątek procesu serwera, bez własnego procesu i sygnałów).
 
     @property
     def progress_pct(self) -> float | None:
-        """Procent postępu z ostatniego trafienia `progress_regex` w wyjściu zadania (0–100) albo None; liczony z końca plików, nie zapisywany."""
+        """Zwraca procent postępu z ostatniego trafienia `progress_regex` w wyjściu zadania (0–100) albo None; liczony z końca plików, nie zapisywany."""
         pattern = compile_progress_regex(self.progress_regex)
         return None if pattern is None else output_percent(self.stdout_path, self.stderr_path, pattern)
 
@@ -708,7 +708,7 @@ def job_from_directory(directory: str) -> Job | None:
 
 
 class ManagerOptions(TypedDict, total=False):
-    """Opcje `JobManager` (argumenty nazwane)."""
+    """Klasa opisuje opcje `JobManager` (argumenty nazwane)."""
 
     jobs_max: int
     keep_days: float
@@ -752,7 +752,7 @@ class JobManager:
         self.on_state = options.get("on_state")    # (zadanie, powód): start, exit, stop, stall — zasób stanu zadania; jego błąd jest pomijany.
         self.session_dir = os.path.join(jobs_dir, safe_name(session))
         self._events: dict[str, threading.Event] = {}
-        self._cancels: dict[str, Callable[[], None]] = {}  # zadania wewnętrzne: anulowanie wywołania narzędzia (Jobs action=stop)
+        self._cancels: dict[str, Callable[[], None]] = {}  # Słownik przypisuje zadaniom wewnętrznym anulowanie wywołania narzędzia (Jobs action=stop).
         self._lock = threading.Lock()
 
     def _changed(self, reason: str) -> None:
@@ -784,7 +784,7 @@ class JobManager:
                 wait = min(max(0.2, limit - job.idle_s() + 0.2), 30.0)
             event.wait(wait)
 
-    # -- katalog sesji i stan katalogu roboczego
+    # Poniżej leżą katalog sesji i stan katalogu roboczego.
     def ensure_dirs(self) -> None:
         os.makedirs(self.jobs_dir, mode=0o700, exist_ok=True)
         os.makedirs(self.session_dir, mode=0o700, exist_ok=True)
@@ -794,7 +794,7 @@ class JobManager:
         return os.path.join(self.session_dir, "cwd")
 
     def get_cwd(self, default: str) -> str:
-        """Katalog zapamiętany z poprzedniego wywołania (istniejący), inaczej `default`."""
+        """Zwraca katalog zapamiętany z poprzedniego wywołania (istniejący), inaczej `default`."""
         try:
             with open(self.cwd_state_path, encoding="utf-8") as stream:
                 value = stream.read().strip()
@@ -806,7 +806,7 @@ class JobManager:
         self.ensure_dirs()
         atomic_write(self.cwd_state_path, path)
 
-    # -- uruchamianie
+    # Poniżej leży uruchamianie.
     def _allocate(self) -> tuple[str, str]:
         self.ensure_dirs()
         number = 1 + max([int(x[4:]) for x in os.listdir(self.session_dir) if re.fullmatch(r"job-\d+", x)] or [0])
@@ -841,7 +841,7 @@ class JobManager:
         return job
 
     def _write_spec(self, job: Job, options: StartOptions) -> None:
-        """Pliki wyjścia, wejście z `stdin_text` i `spec.json` dla runnera."""
+        """Zapisuje pliki wyjścia, wejście z `stdin_text` i `spec.json` dla runnera."""
         for name in ("stdout.txt", "stderr.txt", "progress"):
             os.close(os.open(os.path.join(job.directory, name), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600))
         stdin_text = options.get("stdin_text")
@@ -856,8 +856,8 @@ class JobManager:
             "limits": job.limits})
 
     def start(self, command: str, **options: Unpack[StartOptions]) -> Job:
-        """Uruchamia zadanie (runner w tle) i zwraca je bez czekania. `JobLimit` przy przekroczeniu liczby zadań w tle.
-        Zadanie w tle jest rezerwowane pod blokadą (zapis meta.json bez PID), więc równoległe starty nie przekroczą limitu."""
+        """Uruchamia zadanie (runner w tle) i zwraca je bez czekania. Przy przekroczeniu liczby zadań w tle zgłasza `JobLimit`.
+        Kod rezerwuje zadanie w tle pod blokadą (zapis meta.json bez PID), więc równoległe starty nie przekroczą limitu."""
         job = self._reserve(command, options)
         directory = job.directory
         self._write_spec(job, options)
@@ -889,7 +889,7 @@ class JobManager:
         self._state_changed(job, "job-start")
         return job
 
-    # -- zadania zewnętrzne: polecenia trwałej sesji powłoki (proces bash sesji pełni rolę runnera)
+    # Poniżej leżą zadania zewnętrzne: polecenia trwałej sesji powłoki (proces bash sesji pełni rolę runnera).
     def begin_external(self, command: str, *, pid: int, **options: Unpack[StartOptions]) -> Job:
         """Rejestruje polecenie wykonywane przez proces zewnętrzny (`pid`, własna grupa procesów) jako zadanie: katalog, meta.json, pliki
         wyjścia i `pgid`; wynik `result.json` zapisuje proces zewnętrzny albo `finish_external`."""
@@ -915,7 +915,7 @@ class JobManager:
         self._changed("job-background")
         self._state_changed(job, "job-background")
 
-    # -- zadania wewnętrzne: wywołanie narzędzia przeniesione w tło przez rdzeń po 3 s (mcp_detach); runnerem jest proces serwera
+    # Poniżej leżą zadania wewnętrzne: wywołanie narzędzia przeniesione w tło przez rdzeń po 3 s (mcp_detach); runnerem jest proces serwera.
     def begin_internal(self, tool: str, cancel: Callable[[], None] | None = None) -> Job:
         """Zakłada zadanie w tle dla trwającego wywołania narzędzia `tool`; limit zadań w tle go nie dotyczy (wywołanie już trwa)."""
         job = self._reserve(f"{tool} (wywołanie narzędzia)", {"cwd": os.getcwd(), "env": {}, "label": tool})
@@ -944,7 +944,7 @@ class JobManager:
         self.finish_external(job)
 
     def _stop_internal(self, job: Job, signal_name: str) -> Job:
-        """Zatrzymanie zadania wewnętrznego: anulowanie wywołania (jak `notifications/cancelled`), bez sygnałów do procesu serwera."""
+        """Zatrzymuje zadanie wewnętrzne: anulowanie wywołania (jak `notifications/cancelled`), bez sygnałów do procesu serwera."""
         cancel = self._cancels.pop(job.job_id, None)
         if cancel is not None:
             with contextlib.suppress(Exception):
@@ -997,15 +997,15 @@ class JobManager:
             return ""
         return value if value and os.path.isdir(value) else ""
 
-    # -- stan
+    # Poniżej leży stan zadań.
     def refresh(self, job: Job) -> Job:
-        """Odczyt stanu z plików: wynik runnera albo wykrycie zaginionego runnera."""
+        """Odczytuje stan z plików: wynik runnera albo wykrywa zaginionego runnera."""
         if job.result is not None:
             return job
         job.result = read_json(os.path.join(job.directory, "result.json"))
         starting = job.runner_pid == 0 and time.time() - job.started < STARTUP_GRACE_S
         if job.result is None and not starting and not process_alive(job.runner_pid, job.runner_start):
-            job.result = read_json(os.path.join(job.directory, "result.json"))  # wyścig: wynik zapisany tuż przed końcem
+            job.result = read_json(os.path.join(job.directory, "result.json"))  # Występuje wyścig: runner zapisał wynik tuż przed końcem.
             job.lost = job.result is None
         return job
 
@@ -1030,12 +1030,12 @@ class JobManager:
         return jobs
 
     def display_state(self, job: Job) -> str:
-        """Etykieta stanu: RUN, STALL (brak wyjścia dłużej niż `stall_s`), DONE, FAIL, STOP."""
+        """Zwraca etykietę stanu: RUN, STALL (brak wyjścia dłużej niż `stall_s`), DONE, FAIL, STOP."""
         if job.state == "running" and self.stall_s > 0 and job.idle_s() >= self.stall_s:
             return "STALL"
         return STATE_LABELS[job.state]
 
-    # -- oczekiwanie
+    # Poniżej leży oczekiwanie na zadania.
     def wait_done(self, job: Job, timeout: float, honor_cancel: bool = True) -> Job:
         """Czeka do zakończenia zadania albo upływu `timeout` s (albo anulowania wywołania, gdy `honor_cancel`)."""
         end = time.monotonic() + max(0.0, timeout)
@@ -1101,7 +1101,7 @@ class JobManager:
             else:
                 time.sleep(min(remaining, 0.1))
 
-    # -- zatrzymanie, sprzątanie
+    # Poniżej leżą zatrzymanie i sprzątanie.
     def stop(self, job: Job, signal_name: str = "TERM", grace_s: float = TERM_GRACE_S) -> Job:
         """Zatrzymuje całą grupę procesów polecenia; po `grace_s` bez zakończenia — KILL."""
         self.refresh(job)
@@ -1207,10 +1207,10 @@ def _last_line(text: str, limit: int) -> str | None:
 
 
 def read_state(jobs_dir: str, session: str) -> list[dict[str, Any]]:
-    """Zadania sesji z plików katalogu `jobs_dir` (bez uruchamiania czegokolwiek i bez zmiany plików): lista
+    """Zwraca zadania sesji z plików katalogu `jobs_dir` (bez uruchamiania czegokolwiek i bez zmiany plików): lista
     {id, label, state, since, exit_code, progress_pct, last_progress}; `state` jak w `Job.state` (running, done, failed, stopped, lost),
-    `since` = ISO UTC startu, `last_progress` = ostatni niepusty wiersz pliku postępu (≤ 80 znaków). Brak katalogu daje pustą listę.
-    Funkcja nie importuje rdzenia; czyta ją pulpit sesji (`session_summary.py`)."""
+    `since` to czas startu w ISO UTC, `last_progress` to ostatni niepusty wiersz pliku postępu (do 80 znaków). Brak katalogu daje pustą listę.
+    Funkcja nie importuje rdzenia, a korzysta z niej pulpit sesji (`session_summary.py`)."""
     manager = JobManager(jobs_dir, session)
     rows: list[dict[str, Any]] = []
     for job in manager.list_jobs():

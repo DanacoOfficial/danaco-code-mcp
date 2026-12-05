@@ -27,7 +27,7 @@ from danaco_core import mcp_notify
 from danaco_shell import jobs as shell_jobs
 
 UNTIL = ("match", "exit", "timeout")
-#: Najdłuższe oczekiwanie jednego wywołania (reguła trzech sekund, taksonomia nazw, sekcja „Program Danaco Shell”); ta sama wartość co `tools.WAIT_MAX_S`.
+#: Stała określa najdłuższe oczekiwanie jednego wywołania (reguła trzech sekund, taksonomia nazw, sekcja „Program Danaco Shell”) i ma tę samą wartość co `tools.WAIT_MAX_S`.
 WAIT_MAX_S = 3
 READ_LIMIT = 256 * 1024
 POLL_S = 0.25
@@ -73,7 +73,7 @@ def read_new(path: str, offset: int, final: bool) -> tuple[list[str], int]:
 
 def watched_jobs(mgr: shell_jobs.JobManager, job_id: str, offsets: dict[str, Any], since: float = 0.0,
                  reported: list[str] | None = None) -> list[shell_jobs.Job]:
-    """Zadanie wskazane albo działające zadania w tle; z kursorem także zadania zakończone po poprzednim przeglądzie (start i koniec między wywołaniami)."""
+    """Zwraca zadanie wskazane albo działające zadania w tle; z kursorem także zadania zakończone po poprzednim przeglądzie (start i koniec między wywołaniami)."""
     if job_id:
         try:
             return [mgr.get(job_id)]

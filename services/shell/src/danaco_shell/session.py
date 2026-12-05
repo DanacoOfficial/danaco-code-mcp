@@ -96,8 +96,8 @@ __danaco_done() {
 
 
 def limit_prefix(limits: dict[str, int]) -> str:
-    """Ograniczenia polecenia pierwszego planu w podpowłoce: pamięć wirtualna (MB), czas CPU (s), obniżenie priorytetu (nice).
-    Podpowłoka chroni proces sesji przed limitem; stan sesji po takim poleceniu się nie zmienia."""
+    """Nakłada ograniczenia polecenia pierwszego planu w podpowłoce: pamięć wirtualna (MB), czas CPU (s), obniżenie priorytetu (nice).
+    Podpowłoka chroni proces sesji przed limitem, a stan sesji po takim poleceniu się nie zmienia."""
     parts = []
     if int(limits.get("max_mem_mb") or 0) > 0:
         parts.append(f"ulimit -S -v {int(limits['max_mem_mb']) * 1024} || exit 125; ")
@@ -113,7 +113,7 @@ class SessionBusy(RuntimeError):
 
 
 class ShellSession:
-    """Proces `bash` sesji z kanałem sygnałów końca (fd 3); jedno polecenie naraz."""
+    """Klasa prowadzi proces `bash` sesji z kanałem sygnałów końca (fd 3) i wykonuje jedno polecenie naraz."""
 
     def __init__(self, name: str, state_dir: str, env: dict[str, str], cwd: str) -> None:
         self.name, self.state_dir = name, state_dir
@@ -287,7 +287,7 @@ class SessionPool:
                  "job": item.current.job_id if item.current and item.busy() else ""} for name, item in sorted(items)]
 
     def prelude(self, name: str) -> str:
-        """Skrypt odtwarzający stan powłoki `name` w osobnym procesie (zadanie w tle): migawka bez katalogu roboczego."""
+        """Zwraca skrypt odtwarzający stan powłoki `name` w osobnym procesie (zadanie w tle); migawka nie zawiera katalogu roboczego."""
         state = os.path.join(self.state_dir(name), "state.sh")
         return f"[ -f {shlex.quote(state)} ] && source -- {shlex.quote(state)} 2>/dev/null; true" if os.path.isfile(state) else ""
 

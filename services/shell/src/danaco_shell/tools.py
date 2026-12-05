@@ -53,18 +53,18 @@ RESULT_LIMIT = core.RESULT_LIMIT
 UNLIMITED_CHARS = 1 << 30
 #: Reguła 3 sekund (taksonomia nazw, sekcja „Program Danaco Shell”): stały czas pierwszego planu Bash i PowerShell; dłuższe polecenie przechodzi w tło bez przerywania.
 FOREGROUND_S = 3
-#: Najdłuższe czekanie jednego wywołania Jobs i Monitor (`wait_s`), zgodne z regułą 3 sekund.
+#: Stała określa najdłuższe czekanie jednego wywołania Jobs i Monitor (`wait_s`) zgodnie z regułą trzech sekund.
 WAIT_MAX_S = 3
 #: Polecenia czekające, zakazane na pierwszym planie (stały zakaz): w pozycji polecenia, także po sudo, nohup, time, env i nice.
 WAITING_COMMAND = re.compile(
     r"(?:^|[;&|(\n`]|\$\()\s*(?:(?:sudo|nohup|time|env|nice|command|builtin|exec)\s+(?:-\S+\s+)*)*"
     r"(?P<name>sleep|usleep|wait|watch|(?i:start-sleep)|tail\s+(?:\S+\s+)*-(?:-follow|[a-zA-Z]*[fF][a-zA-Z]*)\b|read\s+(?:\S+\s+)*-[a-zA-Z]*t)(?=\s|$|;|&|\||\))")
-STANDARD_LEVEL = "S"  # kody poziomów schematu rdzenia: S widoczne od standard, F tylko na full
+STANDARD_LEVEL = "S"  # Stała zawiera kody poziomów schematu rdzenia: S jest widoczny od standard, F tylko na full.
 FULL_LEVEL = "F"
 STATE_PL = {"running": "działa", "done": "zakończone", "failed": "zakończone błędem", "stopped": "zatrzymane", "lost": "utracone"}
 
 NOTIFY_PARAM = "JOBS_NOTIFY"  # DANACO_CODE_MCP_SHELL_JOBS_NOTIFY (none|error|exit, domyślnie exit); pole `notify` ma pierwszeństwo.
-PROGRESS_REGEX_PARAM = "PROGRESS_REGEX"  # DANACO_CODE_MCP_SHELL_PROGRESS_REGEX (domyślne wyrażenie z grupą 1 liczbową; puste = wyłączone)
+PROGRESS_REGEX_PARAM = "PROGRESS_REGEX"  # Stała nazywa zmienną DANACO_CODE_MCP_SHELL_PROGRESS_REGEX (domyślne wyrażenie z grupą 1 liczbową; puste oznacza wyłączone).
 _MANAGERS: dict = {}
 _MANAGERS_LOCK = threading.Lock()
 
@@ -74,7 +74,7 @@ def shell_setting(param: str, call=None, default=None, kind: str = "str", choice
     return core.setting(AREA, param, call, default, kind, choices)
 
 
-# Zadania sesji
+# Poniżej leżą zadania sesji.
 
 def jobs_dir() -> str:
     default = os.path.join(config.raw("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "shell-jobs")
@@ -82,7 +82,7 @@ def jobs_dir() -> str:
 
 
 def journal_status(job: shell_jobs.Job) -> str:
-    """Status zdarzenia dziennika dla zakończonego zadania: ok, stopped, limit, exited (kod ≠ 0) albo error (utrata, błąd uruchomienia)."""
+    """Zwraca status zdarzenia dziennika dla zakończonego zadania: ok, stopped, limit, exited (kod ≠ 0) albo error (utrata, błąd uruchomienia)."""
     if job.state == "done":
         return "ok"
     if job.state == "stopped":
@@ -95,7 +95,7 @@ def journal_status(job: shell_jobs.Job) -> str:
 
 
 def finish_event(job: shell_jobs.Job) -> None:
-    """Wpis o zakończeniu zadania w tle w dzienniku aktywności (jedno zdanie, bez treści wyjścia)."""
+    """Zapisuje w dzienniku aktywności wpis o zakończeniu zadania w tle (jedno zdanie, bez treści wyjścia)."""
     if not job.background or not shell_setting("JOBS_DIGEST", default=True, kind="bool") or not activity.view_enabled():
         return
     name = mcp_guard.mask(job.label) or job.job_id
@@ -120,7 +120,7 @@ def finish_event(job: shell_jobs.Job) -> None:
 
 
 def notify_finish(job: shell_jobs.Job) -> None:
-    """Powiadomienie klienta o zakończeniu zadania w tle: `JOBS_NOTIFY` = exit (domyślnie, zawsze), error (tylko kod ≠ 0) albo none."""
+    """Powiadamia klienta o zakończeniu zadania w tle: `JOBS_NOTIFY` = exit (domyślnie, zawsze), error (tylko kod ≠ 0) albo none."""
     mode = shell_setting(NOTIFY_PARAM, job.notify if job.notify in shell_jobs.NOTIFY_MODES else None, "exit", choices=shell_jobs.NOTIFY_MODES)
     code = job.exit_code
     failed = code != 0
@@ -137,7 +137,7 @@ _POOLS: dict = {}
 
 
 def session_pool(mgr: shell_jobs.JobManager) -> shell_session.SessionPool:
-    """Pula trwałych powłok bieżącej sesji (katalog stanu obok zadań sesji)."""
+    """Zwraca pulę trwałych powłok bieżącej sesji (katalog stanu leży obok zadań sesji)."""
     with _MANAGERS_LOCK:
         pool = _POOLS.get(mgr.session_dir)
         if pool is None:
@@ -173,7 +173,7 @@ shell_jobs.CANCEL_CHECK = mcp_notify.cancelled  # Oczekiwanie Jobs kończy się 
 
 
 def manager() -> shell_jobs.JobManager:
-    """Menedżer zadań bieżącej sesji; ustawienia (limity, sprzątanie) odświeżane przy każdym wywołaniu."""
+    """Zwraca menedżera zadań bieżącej sesji; ustawienia (limity, sprzątanie) odświeżają się przy każdym wywołaniu."""
     session, directory = core.session_id(), jobs_dir()
     with _MANAGERS_LOCK:
         mgr = _MANAGERS.get((session, directory))
@@ -192,7 +192,7 @@ def manager() -> shell_jobs.JobManager:
     return mgr
 
 
-# Środowisko i katalog roboczy
+# Poniżej leżą środowisko i katalog roboczy.
 
 def env_allowed_names() -> list[str]:
     return shell_setting("ENV_ALLOWED", default=["DANACO_SESSION", "TMPDIR"], kind="list")
@@ -217,7 +217,7 @@ def child_environment(extra: dict | None = None) -> dict:
 
 
 def env_argument(arg: dict) -> dict:
-    """Pole `env`: tylko nazwy z listy dozwolonej, nigdy nazwy niosące poświadczenia; wartości napisowe do 4096 znaków."""
+    """Przetwarza pole `env`: przepuszcza tylko nazwy z listy dozwolonej, nigdy nazwy niosące poświadczenia; wartości napisowe do 4096 znaków."""
     value = arg.get("env")
     if value in (None, {}):
         return {}
@@ -283,7 +283,7 @@ def regex_argument(arg: dict, name: str):
 
 
 def output_options(arg: dict, *, pattern=None) -> shell_jobs.OutputOptions:
-    """Opcje wyjścia z pól wywołania i ustawień."""
+    """Buduje opcje wyjścia z pól wywołania i ustawień."""
     explicit = core.choice_argument(arg, "output", OUTPUT_MODES, "")
     mode = shell_setting("OUTPUT_MODE", explicit or None, "auto", choices=OUTPUT_MODES)
     if arg.get("tail") is True and not explicit:
@@ -297,10 +297,10 @@ def output_options(arg: dict, *, pattern=None) -> shell_jobs.OutputOptions:
         ansi=shell_setting("STRIP_ANSI", default=True, kind="bool"), cr=shell_setting("COLLAPSE_CR", default=True, kind="bool"), repeats=repeats)
 
 
-# Narzędzie Bash
+# Poniżej leży narzędzie Bash.
 
 def failure_line(job: shell_jobs.Job) -> str:
-    """Pierwszy wiersz wyniku polecenia zakończonego niepowodzeniem: TIMEOUT, SIG, LOST albo EXIT."""
+    """Zwraca pierwszy wiersz wyniku polecenia zakończonego niepowodzeniem: TIMEOUT, SIG, LOST albo EXIT."""
     elapsed = shell_jobs.format_duration_compact(job.duration_ms)
     if job.timed_out:
         return f"TIMEOUT {job.timeout_s}s"
@@ -352,7 +352,7 @@ class ShellRequest:
 
 
 def progress_regex_argument(arg: dict) -> str:
-    """Pole `progress_regex` (≤200 znaków, poprawne wyrażenie) albo DANACO_CODE_MCP_SHELL_PROGRESS_REGEX; pusty napis = brak postępu w procentach.
+    """Zwraca pole `progress_regex` (do 200 znaków, poprawne wyrażenie) albo DANACO_CODE_MCP_SHELL_PROGRESS_REGEX; pusty napis oznacza brak postępu w procentach.
     Wyrażenie ze zmiennej, które jest niepoprawne albo za długie, jest pomijane (wyłączone), bo zmienna nie jest argumentem wywołania."""
     source = core.text_argument(arg, "progress_regex", high=shell_jobs.PROGRESS_REGEX_MAX)
     if source:
@@ -367,7 +367,7 @@ def progress_regex_argument(arg: dict) -> str:
 
 
 def notify_argument(arg: dict) -> str:
-    """Pole `notify` (none, exit, error) albo DANACO_CODE_MCP_SHELL_JOBS_NOTIFY (domyślnie exit); poza background=true bez skutku."""
+    """Zwraca pole `notify` (none, exit, error) albo DANACO_CODE_MCP_SHELL_JOBS_NOTIFY (domyślnie exit); poza background=true nie ma skutku."""
     explicit = core.choice_argument(arg, "notify", shell_jobs.NOTIFY_MODES, "")
     return shell_setting(NOTIFY_PARAM, explicit or None, "exit", choices=shell_jobs.NOTIFY_MODES)
 
@@ -433,7 +433,7 @@ def remember_end_cwd(mgr: shell_jobs.JobManager, job: shell_jobs.Job, start_cwd:
 
 
 def session_end_cwd(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: ShellRequest) -> str:
-    """Katalog trwałej powłoki po poleceniu (plik `cwd` zadania); zapamiętany także dla zadań w tle i PowerShell."""
+    """Zwraca katalog trwałej powłoki po poleceniu (plik `cwd` zadania); zapamiętuje go także dla zadań w tle i PowerShell."""
     try:
         with open(os.path.join(job.directory, "cwd"), encoding="utf-8") as handle:
             value = handle.read()
@@ -446,7 +446,7 @@ def session_end_cwd(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: Sh
 
 
 def foreground_data(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: ShellRequest, out: shell_jobs.Output) -> dict:
-    """Dane wyniku polecenia na pierwszym planie (kod, sygnał, błąd runnera, zużycie zasobów i ścieżki wyjścia)."""
+    """Buduje dane wyniku polecenia na pierwszym planie (kod, sygnał, błąd runnera, zużycie zasobów i ścieżki wyjścia)."""
     data = {"timedOut": job.timed_out, "durationMs": job.duration_ms, "cwd": session_end_cwd(mgr, job, request),
             "stdoutPath": job.stdout_path, "stderrPath": job.stderr_path, "truncated": out.truncated, "jobId": job.job_id,
             "state": job.state, "outputLines": out.stdout_lines + out.stderr_lines}
@@ -464,7 +464,7 @@ def foreground_data(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: Sh
 
 
 def failed_foreground_result(job: shell_jobs.Job, result: core.ToolResult, out: shell_jobs.Output, suffix: str, digest_data: dict) -> core.ToolResult:
-    """Wynik polecenia zakończonego niepowodzeniem: pierwszy wiersz TIMEOUT, SIG, LOST albo EXIT, potem wyjście."""
+    """Buduje wynik polecenia zakończonego niepowodzeniem: pierwszy wiersz TIMEOUT, SIG, LOST albo EXIT, potem wyjście."""
     text = failure_line(job) + suffix + ("\n" + out.text if out.text else "")
     result.text, result.confirm = text, {"quiet": text, "compact": text}
     result.status = journal_status(job)
@@ -520,7 +520,7 @@ JOBS_URI = "danaco://jobs"
 
 
 def job_uri(job_id: str, kind: str) -> str:
-    """Adres zasobu zadania: `danaco://job/<id>/stdout|stderr|status`."""
+    """Zwraca adres zasobu zadania: `danaco://job/<id>/stdout|stderr|status`."""
     return f"danaco://job/{job_id}/{kind}"
 
 
@@ -538,7 +538,7 @@ def jobs_link(result: core.ToolResult) -> None:
 
 
 def resource_job(params: dict) -> shell_jobs.Job:
-    """Zadanie z parametru `id` adresu zasobu: ValueError dla identyfikatora spoza `job-N` (-32602), FileNotFoundError dla nieznanego (-32002)."""
+    """Zwraca zadanie z parametru `id` adresu zasobu: ValueError dla identyfikatora spoza `job-N` (-32602), FileNotFoundError dla nieznanego (-32002)."""
     job_id = params.get("id", "")
     if not JOB_ID_RE.fullmatch(job_id):
         raise ValueError("identyfikator zadania musi mieć postać job-N.")
@@ -559,14 +559,14 @@ def read_job_stream(kind: str):
 
 
 def read_job_status(_uri: str, params: dict):
-    """Tekst jak `action=status` (wiersz stanu zadania)."""
+    """Zwraca tekst taki jak `action=status` (wiersz stanu zadania)."""
     job = resource_job(params)
     mgr = manager()
     return status_row(mgr, mgr.refresh(job)), "text/plain"
 
 
 def read_jobs(_uri: str, _params: dict):
-    """Tekst jak `action=list`."""
+    """Zwraca tekst taki jak `action=list`."""
     return list_jobs_result(manager()).text, "text/plain"
 
 
@@ -849,7 +849,7 @@ def foreground_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
 
 
 def start_job(mgr: shell_jobs.JobManager, request: ShellRequest, rerun_of: str = "") -> shell_jobs.Job:
-    """Zadanie w tle z zatwierdzonego żądania (Bash background, rerun): stan trwałej powłoki odtwarzany przed poleceniem."""
+    """Uruchamia zadanie w tle z zatwierdzonego żądania (Bash background, rerun); stan trwałej powłoki odtwarza przed poleceniem."""
     prelude = session_pool(mgr).prelude(request.shell)
     if prelude and request.extra_env:  # Eksporty z migawki nie mogą nadpisać pola env.
         prelude += "\n" + "".join(f"export {name}={shlex.quote(str(value))}; " for name, value in request.extra_env.items()) + "true"
@@ -920,7 +920,7 @@ def tool_powershell(arg: dict, ctx: core.Context) -> core.ToolResult:
     return foreground_result(mgr, job, request, "PowerShell")
 
 
-# Narzędzie Jobs
+# Poniżej leży narzędzie Jobs.
 
 def find_job(mgr: shell_jobs.JobManager, arg: dict, *, required: bool = False) -> shell_jobs.Job:
     job_id = core.text_argument(arg, "job_id", high=40)
@@ -947,7 +947,7 @@ def status_row(mgr: shell_jobs.JobManager, job: shell_jobs.Job, with_percent: bo
 
 
 def job_data(mgr: shell_jobs.JobManager, job: shell_jobs.Job) -> dict:
-    """Dane zadania do `structuredContent` (pola puste pomijane przez render)."""
+    """Buduje dane zadania do `structuredContent` (render pomija pola puste)."""
     idle = job.idle_s() if not job.finished else 0
     percent = None
     if not job.finished:
@@ -1019,7 +1019,7 @@ def list_jobs_result(mgr: shell_jobs.JobManager, regex: str = "") -> core.ToolRe
     rows = []
     for job in jobs:
         if regex:
-            job.progress_regex = regex  # tylko w pamięci tego wywołania, plik zadania bez zmian
+            job.progress_regex = regex  # Wartość trafia tylko do pamięci tego wywołania, a plik zadania zostaje bez zmian.
         row = status_row(mgr, job, with_percent=bool(regex))
         rows.append(row + (f" {core.kv_value(job.label)}" if job.label else ""))
     listed = ("jobId", "label", "state", "ageSeconds", "idleSeconds", "exitCode", "stalled", "percent")
@@ -1090,7 +1090,7 @@ def rerun_job_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, ctx: core.
 
 
 def read_offsets(arg: dict) -> tuple[int, int]:
-    """Przesunięcia strumieni, od których czytać: z `cursor` (poprzednia odpowiedź) albo z `since`."""
+    """Zwraca przesunięcia strumieni, od których należy czytać: z `cursor` (poprzednia odpowiedź) albo z `since`."""
     try:
         if arg.get("cursor"):
             return shell_jobs.parse_cursor(str(arg["cursor"]))
@@ -1102,7 +1102,7 @@ def read_offsets(arg: dict) -> tuple[int, int]:
 
 
 def read_job_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, arg: dict, ctx: core.Context, action: str) -> core.ToolResult:
-    """Akcje status i output: opcjonalne czekanie na zdarzenie, potem odczyt stanu albo przyrostu wyjścia."""
+    """Obsługuje akcje status i output: opcjonalnie czeka na zdarzenie, potem odczytuje stan albo przyrost wyjścia."""
     offsets = read_offsets(arg)
     pattern, offsets = wait_for_event(mgr, job, arg, offsets, "exit" if action == "status" else "any")
     mgr.refresh(job)
@@ -1199,11 +1199,11 @@ def tool_shell_job(arg: dict, ctx: core.Context) -> core.ToolResult:
     if action == "rerun":
         return rerun_job_result(mgr, job, ctx)
     if action in ("status", "output") and arg.get("progress_regex"):
-        job.progress_regex = explicit_progress_regex(arg)  # tylko w pamięci tego wywołania, plik zadania bez zmian
+        job.progress_regex = explicit_progress_regex(arg)  # Wartość trafia tylko do pamięci tego wywołania, a plik zadania zostaje bez zmian.
     return read_job_result(mgr, job, arg, ctx, action)
 
 
-# Definicje narzędzi
+# Poniżej leżą definicje narzędzi.
 
 SHELL_TEXT = """Wykonuje polecenie bash; katalog roboczy, zmienne, funkcje, aliasy, opcje i aktywowane środowiska przechodzą do kolejnych wywołań.
 
@@ -1407,7 +1407,7 @@ SERVER = core.Server("Danaco Shell", VERSION, tool_definitions, INSTRUCTIONS, ar
 
 
 class DetachedCall:
-    """Zadanie job-N wywołania narzędzia przeniesionego w tło przez rdzeń (`mcp_detach`)."""
+    """Klasa reprezentuje zadanie job-N wywołania narzędzia przeniesionego w tło przez rdzeń (`mcp_detach`)."""
 
     def __init__(self, mgr: shell_jobs.JobManager, job: shell_jobs.Job) -> None:
         self.mgr, self.job, self.job_id = mgr, job, job.job_id
