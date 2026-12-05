@@ -9,7 +9,7 @@
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Bloki `resource_link` w wyniku ProgramsCatalog: odnośnik do zasobu katalogu, odnośniki do skilli programów kategorii, odnośniki `file://`
-przy wyłączonych zasobach, kategoria spoza przydziału, `DANACO_TOOLS_CORE_RESULT_LINKS=0` i `tools/list` bez różnic."""
+przy wyłączonych zasobach, kategoria spoza przydziału, `DANACO_CODE_MCP_CORE_RESULT_LINKS=0` i `tools/list` bez różnic."""
 from __future__ import annotations
 
 import tempfile
@@ -44,7 +44,7 @@ class CatalogLinksTests(unittest.TestCase):
         if assignment is not None:
             path = self.root / "assignment.json"
             write_json(path, assignment)
-            variables["DANACO_ASSIGNMENT"] = str(path)
+            variables["DANACO_CODE_MCP_ASSIGNMENT"] = str(path)
         client = Client(variables)
         self.clients.append(client)
         return client
@@ -78,12 +78,12 @@ class CatalogLinksTests(unittest.TestCase):
 
     def test_result_links_disabled_gives_no_blocks(self):
         for arguments in ({}, {"category": "data"}):
-            result = self.call(arguments, {"categories": ["data"]}, DANACO_TOOLS_CORE_RESULT_LINKS="0")
+            result = self.call(arguments, {"categories": ["data"]}, DANACO_CODE_MCP_CORE_RESULT_LINKS="0")
             self.assertEqual(links_of(result), [])
             self.assertEqual(len(result["content"]), 1)
 
     def test_resources_disabled_gives_file_links(self):
-        result = self.call({"category": "data"}, {"categories": ["data"]}, DANACO_TOOLS_CORE_RESOURCES="0")
+        result = self.call({"category": "data"}, {"categories": ["data"]}, DANACO_CODE_MCP_CORE_RESOURCES="0")
         links = links_of(result)
         self.assertEqual([link["uri"] for link in links],
                          [(self.catalog / "categories.json").as_uri(), (self.catalog / "skills" / "csvx-skill" / "SKILL.md").as_uri(),
@@ -91,18 +91,18 @@ class CatalogLinksTests(unittest.TestCase):
         self.assertEqual(links[0]["mimeType"], "application/json")
 
     def test_links_limit_keeps_catalog_first(self):
-        result = self.call({"category": "data"}, {"categories": ["data"]}, DANACO_TOOLS_CORE_RESULT_LINKS_MAX="2")
+        result = self.call({"category": "data"}, {"categories": ["data"]}, DANACO_CODE_MCP_CORE_RESULT_LINKS_MAX="2")
         self.assertEqual([link["uri"] for link in links_of(result)], ["danaco://programs/catalog", "danaco://programs/skill/csvx-skill"])
 
     def test_text_is_identical_with_and_without_links(self):
         for arguments in ({}, {"category": "data"}):
             with_links = self.call(arguments, {"categories": ["data"]})["content"][0]["text"]
-            without = self.call(arguments, {"categories": ["data"]}, DANACO_TOOLS_CORE_RESULT_LINKS="0")["content"][0]["text"]
+            without = self.call(arguments, {"categories": ["data"]}, DANACO_CODE_MCP_CORE_RESULT_LINKS="0")["content"][0]["text"]
             self.assertEqual(with_links, without)
 
     def test_tools_list_unchanged_by_links(self):
-        off = support.tools_list(dict(self.env, DANACO_TOOLS_CORE_RESULT_LINKS="0"))
-        on = support.tools_list(dict(self.env, DANACO_TOOLS_CORE_RESULT_LINKS="1"))
+        off = support.tools_list(dict(self.env, DANACO_CODE_MCP_CORE_RESULT_LINKS="0"))
+        on = support.tools_list(dict(self.env, DANACO_CODE_MCP_CORE_RESULT_LINKS="1"))
         self.assertEqual(on, off)
         self.assertIn("ProgramsCatalog", [tool["name"] for tool in on])
 

@@ -40,16 +40,16 @@ SHELL_SERVER = ROOT / "services" / "server" / "src" / "mcp_server.py"
 PERCENT_COMMAND = "for i in 1 2 3; do echo $((i*33))%; perl -e 'select(undef,undef,undef,0.7)'; done"
 PERCENT_REGEX = r"(\d+)%"
 PERCENT_SUFFIX = re.compile(r" · (\d+(?:\.\d+)?) %$")
-FAST = {"DANACO_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DANACO_TOOLS_CORE_PROGRESS_INTERVAL_MS": "300"}
+FAST = {"DANACO_CODE_MCP_CORE_PROGRESS_AFTER_MS": "0", "DANACO_CODE_MCP_CORE_PROGRESS_INTERVAL_MS": "300"}
 QUIET_PERIOD_S = 1.0
 
 
 def server_environment(tmp: str) -> dict[str, str]:
     """Środowisko procesu serwera: katalogi sesji, zadań i dziennika w katalogu tymczasowym testu."""
-    return {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_TOOLS_CORE_RESULTS_DIR": f"{tmp}/activity",
-            "DANACO_TOOLS_SHELL_JOBS_DIR": f"{tmp}/jobs", "DANACO_TOOLS_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
-            "DANACO_TOOLS_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp,
-            "DANACO_TOOLS_SHELL_FOLLOW": os.environ.get("DANACO_TOOLS_SHELL_FOLLOW", "0")}
+    return {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_CODE_MCP_CORE_RESULTS_DIR": f"{tmp}/activity",
+            "DANACO_CODE_MCP_SHELL_JOBS_DIR": f"{tmp}/jobs", "DANACO_CODE_MCP_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
+            "DANACO_CODE_MCP_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp,
+            "DANACO_CODE_MCP_SHELL_FOLLOW": os.environ.get("DANACO_CODE_MCP_SHELL_FOLLOW", "0")}
 
 
 class StdioServer:
@@ -163,7 +163,7 @@ class StdioTests(unittest.TestCase):
         server = self.start(**FAST)
         _reply, before = server.call("Bash", token="a", command=PERCENT_COMMAND)
         self.assertFalse([text for text in progress_texts(before) if PERCENT_SUFFIX.search(text)])
-        server = self.start(DANACO_TOOLS_SHELL_PROGRESS_REGEX=PERCENT_REGEX, **FAST)
+        server = self.start(DANACO_CODE_MCP_SHELL_PROGRESS_REGEX=PERCENT_REGEX, **FAST)
         _reply, before = server.call("Bash", token="b", command=PERCENT_COMMAND)
         self.assertTrue([text for text in progress_texts(before) if PERCENT_SUFFIX.search(text)])
 
@@ -204,9 +204,9 @@ class StdioTests(unittest.TestCase):
         self.assertRegex(logs[0]["params"]["data"], r"^job-1 zakończony: kod 0, ")
 
     def test_variable_is_the_default_when_the_field_is_omitted(self) -> None:
-        self.assertEqual(self.finished_logs(env={"DANACO_TOOLS_SHELL_JOBS_NOTIFY": "none"}), [])
-        self.assertEqual(len(self.finished_logs(env={"DANACO_TOOLS_SHELL_JOBS_NOTIFY": "error"})), 1)
-        self.assertEqual(len(self.finished_logs(notify="exit", env={"DANACO_TOOLS_SHELL_JOBS_NOTIFY": "none"})), 1, "Pole ma pierwszeństwo.")
+        self.assertEqual(self.finished_logs(env={"DANACO_CODE_MCP_SHELL_JOBS_NOTIFY": "none"}), [])
+        self.assertEqual(len(self.finished_logs(env={"DANACO_CODE_MCP_SHELL_JOBS_NOTIFY": "error"})), 1)
+        self.assertEqual(len(self.finished_logs(notify="exit", env={"DANACO_CODE_MCP_SHELL_JOBS_NOTIFY": "none"})), 1, "Pole ma pierwszeństwo.")
 
     def test_notify_without_background_is_accepted_and_has_no_effect(self) -> None:
         server = self.start()
@@ -223,7 +223,7 @@ class StdioTests(unittest.TestCase):
 
     # 5. odnośniki zadania w tle: bez zasobu `danaco://job/...` serwer podaje pliki zadania
     def test_background_result_has_resource_links_to_job_files(self) -> None:
-        server = self.start(DANACO_TOOLS_CORE_RESOURCES="0")  # serwer obsługuje zasoby zadań, więc pliki podaje tylko przy wyłączonych zasobach
+        server = self.start(DANACO_CODE_MCP_CORE_RESOURCES="0")  # serwer obsługuje zasoby zadań, więc pliki podaje tylko przy wyłączonych zasobach
         reply, _ = server.call("Bash", command="echo tlo", background=True)
         blocks = reply["result"]["content"]
         self.assertEqual(blocks[0]["type"], "text")
@@ -233,7 +233,7 @@ class StdioTests(unittest.TestCase):
         server.finish("job-1")
 
     def test_result_links_off_means_no_blocks(self) -> None:
-        server = self.start(DANACO_TOOLS_CORE_RESULT_LINKS="0")
+        server = self.start(DANACO_CODE_MCP_CORE_RESULT_LINKS="0")
         reply, _ = server.call("Bash", command="echo tlo", background=True)
         self.assertEqual([block["type"] for block in reply["result"]["content"]], ["text"])
         server.finish("job-1")
@@ -279,7 +279,7 @@ class StdioTests(unittest.TestCase):
         self.assertEqual((meta["progress_regex"], meta["notify"]), ("", "exit"), "Bez pól: domyślne ze zmiennych.")
 
     def test_job_state_file_records_values_from_variables(self) -> None:
-        server = self.start(DANACO_TOOLS_SHELL_PROGRESS_REGEX=PERCENT_REGEX, DANACO_TOOLS_SHELL_JOBS_NOTIFY="none")
+        server = self.start(DANACO_CODE_MCP_SHELL_PROGRESS_REGEX=PERCENT_REGEX, DANACO_CODE_MCP_SHELL_JOBS_NOTIFY="none")
         server.call("Bash", command="echo 7%", background=True)
         server.finish("job-1")
         meta = self.job_meta(server)

@@ -16,7 +16,7 @@ FROM docker.io/library/python:3.13-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    DANACO_REMOTE_CONFIG=/etc/danaco-code-mcp/remote.toml
+    DANACO_CODE_MCP_REMOTE_CONFIG=/etc/danaco-code-mcp/remote.toml
 
 RUN useradd --system --home-dir /var/lib/danaco-code-mcp --shell /usr/sbin/nologin danaco-code-remote \
  && mkdir -p /opt/danaco-code-mcp /var/lib/danaco-code-mcp /etc/danaco-code-mcp \

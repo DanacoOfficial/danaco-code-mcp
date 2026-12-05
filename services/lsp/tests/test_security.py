@@ -47,7 +47,7 @@ class ProtectedResultTests(FakeOptionsCase):
     def setUp(self) -> None:
         super().setUp()
         self.secret_file = helpers.write(self.root, "restricted/keys.py", f"def haslo_api():\n    return '{SECRET}'\n")
-        patcher = mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": os.path.join(self.root, "restricted")})
+        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_PATHS_PROTECTED": os.path.join(self.root, "restricted")})
         patcher.start()
         self.addCleanup(patcher.stop)
         command = self.fake_command(foreign_uri=client.path_to_uri(self.secret_file))

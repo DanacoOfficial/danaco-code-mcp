@@ -55,10 +55,10 @@ Szablon repozytorium zawiera kontrolę zgodności ze standardem projektu Danaco:
 
 | Zmienna | Znaczenie | Domyślnie |
 |---|---|---|
-| `DANACO_CODE_CLI_TOOLS_GIT_ENABLED` | włączenie programu | 1 |
-| `DANACO_TOOLS_GIT_TIMEOUT_S` | limit czasu jednego polecenia git | 30 |
-| `DANACO_TOOLS_GIT_PROTECTED_BRANCHES` | gałęzie chronione (wzorce rozdzielone przecinkami; pusta wartość wyłącza) | `main,master,release/*` |
-| `DANACO_TOOLS_GIT_CONVENTIONAL_COMMITS` | wymóg Conventional Commits (0 wyłącza) | 1 |
+| `DANACO_CODE_MCP_GIT_ENABLED` | włączenie programu | 1 |
+| `DANACO_CODE_MCP_GIT_TIMEOUT_S` | limit czasu jednego polecenia git | 30 |
+| `DANACO_CODE_MCP_GIT_PROTECTED_BRANCHES` | gałęzie chronione (wzorce rozdzielone przecinkami; pusta wartość wyłącza) | `main,master,release/*` |
+| `DANACO_CODE_MCP_GIT_CONVENTIONAL_COMMITS` | wymóg Conventional Commits (0 wyłącza) | 1 |
 
 ## Testy
 

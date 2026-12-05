@@ -11,7 +11,7 @@
 """Przydział programów profilu: które programy katalogu widzi i może uruchomić serwer MCP danaco-programs-mcp.
 
 Plik przydziału (JSON) składa `danaco-code-cli` z sekcji `programs` pliku `tools.json` profilu i podaje serwerowi
-w zmiennej DANACO_ASSIGNMENT (ścieżka do pliku):
+w zmiennej DANACO_CODE_MCP_ASSIGNMENT (ścieżka do pliku):
 
     {"categories": ["devops", "security"], "programs": ["ffmpeg9"], "all": false}
 
@@ -30,8 +30,9 @@ import os
 import re
 import unicodedata
 from dataclasses import dataclass, field
+from . import config
 
-ENV_VARIABLES = ("DANACO_ASSIGNMENT",)
+ENV_VARIABLES = ("DANACO_CODE_MCP_ASSIGNMENT",)
 # Znaki rozdzielające słowa polecenia powłoki: odstępy, operatory, nawiasy, przekierowania, cudzysłowy, podstawienia.
 SEPARATORS = re.compile(r"[\s;&|()<>`'\"$]+")
 
@@ -103,8 +104,8 @@ def load(path: str | None) -> Assignment:
 
 def from_environment() -> Assignment:
     for variable in ENV_VARIABLES:
-        if os.environ.get(variable):
-            return load(os.environ[variable])
+        if config.raw(variable):
+            return load(config.raw(variable))
     return Assignment()
 
 
@@ -115,9 +116,9 @@ def _closed(error: str) -> Assignment:
 def signature() -> tuple[int, int] | None:
     """Stan pliku przydziału (czas modyfikacji w ns, rozmiar); None bez zmiennej albo przy pliku nieczytelnym."""
     for variable in ENV_VARIABLES:
-        if os.environ.get(variable):
+        if config.raw(variable):
             try:
-                info = os.stat(os.environ[variable])
+                info = os.stat(config.raw(variable))
             except OSError:
                 return None
             return info.st_mtime_ns, info.st_size

@@ -10,8 +10,8 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Konfiguracja usługi zdalnej
 
-Konfiguracja pochodzi z pliku TOML wskazanego opcją `--config` albo zmienną `DANACO_REMOTE_CONFIG`. Każde pole można nadpisać zmienną środowiska
-`DANACO_REMOTE_<NAZWA_POLA>` zapisaną wielkimi literami (na przykład `DANACO_REMOTE_LISTEN_PORT`). Listy w zmiennych środowiska rozdziela przecinek.
+Konfiguracja pochodzi z pliku TOML wskazanego opcją `--config` albo zmienną `DANACO_CODE_MCP_REMOTE_CONFIG`. Każde pole można nadpisać zmienną środowiska
+`DANACO_CODE_MCP_REMOTE_<NAZWA_POLA>` zapisaną wielkimi literami (na przykład `DANACO_CODE_MCP_REMOTE_LISTEN_PORT`). Listy w zmiennych środowiska rozdziela przecinek.
 Nieznane pole pliku kończy start błędem. Polecenie `--check` sprawdza konfigurację i kończy działanie. Przykładowy plik leży w
 `remote/deploy/remote.example.toml`.
 
@@ -38,7 +38,7 @@ Usługa nie zawiera ścieżek ani adresów przypisanych do konkretnego serwera: 
 |---|---|---|
 | `programs_dir` | wymagane | katalog programów (ścieżka bezwzględna) |
 | `catalog_dir` | `<programs_dir>/catalog` | katalog z rejestrem programów: `registry/*.json`, `categories.json`, `vms.json`, `skills/` |
-| `assignment_file` | pusty | plik przydziału programów i maszyn profilu (zmienna `DANACO_ASSIGNMENT` programów); pusty oznacza cały katalog |
+| `assignment_file` | pusty | plik przydziału programów i maszyn profilu (zmienna `DANACO_CODE_MCP_ASSIGNMENT` programów); pusty oznacza cały katalog |
 | `transfers_dir` | `/var/lib/danaco-code-mcp/transfers` | katalog transferów plików |
 | `state_dir` | `/var/lib/danaco-code-mcp/state` | katalog stanu: rozliczenie zużycia |
 | `vm_client_dir` | pusty | katalog dopisywany na początek zmiennej PATH, gdy polecenie `danaco-vm` nie leży w standardowej ścieżce |

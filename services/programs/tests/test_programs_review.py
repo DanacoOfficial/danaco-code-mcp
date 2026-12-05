@@ -75,8 +75,8 @@ class RemoteWithoutNexusTests(ReviewTestCase):
             fake.parent.mkdir(exist_ok=True)
             fake.write_text(FAKE_FAIL.format(log=self.log), encoding="utf-8")
             fake.chmod(0o755)
-        self.env = dict(support.base_environment(self.root, self.catalog), DANACO_PROGRAMS_MODE="remote",
-                        DANACO_NEXUS_HOST="nexus.invalid", PATH=f"{self.root / 'bin'}:{os.environ['PATH']}")
+        self.env = dict(support.base_environment(self.root, self.catalog), DANACO_CODE_MCP_PROGRAMS_MODE="remote",
+                        DANACO_CODE_MCP_NEXUS_HOST="nexus.invalid", PATH=f"{self.root / 'bin'}:{os.environ['PATH']}")
 
     def attempts(self, program: str) -> int:
         lines = self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
@@ -117,7 +117,7 @@ class ReloadAndCatalogChangeTests(ReviewTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.catalog = support.build_catalog(self.root, vms={"command": "danaco-vm", "vms": {"linux": {"system": "Debian 13"}}})
-        self.env = dict(support.base_environment(self.root, self.catalog), DANACO_TOOLS_PROGRAMS_ASSIGNMENT_RELOAD="1")
+        self.env = dict(support.base_environment(self.root, self.catalog), DANACO_CODE_MCP_PROGRAMS_ASSIGNMENT_RELOAD="1")
 
     def assign(self, data: dict) -> Path:
         path = self.root / "assignment.json"
@@ -130,7 +130,7 @@ class ReloadAndCatalogChangeTests(ReviewTestCase):
 
     def test_reload_is_triggered_by_call_of_another_program(self):
         write_json(self.root / "assignment.json", {"categories": ["data"]})
-        client = self.start(dict(self.env, DANACO_ASSIGNMENT=str(self.root / "assignment.json")))
+        client = self.start(dict(self.env, DANACO_CODE_MCP_ASSIGNMENT=str(self.root / "assignment.json")))
         self.assertNotIn("ProgramsVideo", [tool["name"] for tool in client.request("tools/list")["result"]["tools"]])
         self.assign({"categories": ["data", "video"]})
         client.call("VmCatalog")
@@ -139,7 +139,7 @@ class ReloadAndCatalogChangeTests(ReviewTestCase):
 
     def test_newly_assigned_category_tool_works_at_first_call(self):
         write_json(self.root / "assignment.json", {"categories": ["data"]})
-        client = self.start(dict(self.env, DANACO_ASSIGNMENT=str(self.root / "assignment.json")))
+        client = self.start(dict(self.env, DANACO_CODE_MCP_ASSIGNMENT=str(self.root / "assignment.json")))
         client.request("tools/list")
         self.assign({"categories": ["data", "video"]})
         reply = client.call("ProgramsVideo")
@@ -203,7 +203,7 @@ class RunInputTests(ReviewTestCase):
         secret = self.root / "secret"
         secret.mkdir()
         (secret / "key.txt").write_text("x", encoding="utf-8")
-        env["DANACO_TOOLS_FILES_PATHS_PROTECTED"] = str(secret)
+        env["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = str(secret)
         client = self.start(env)
         marker = self.root / "ran"
         reply = client.call("ProgramsRun", {"command": f"touch {marker}", "files": [str(secret / "key.txt")]})
@@ -243,7 +243,7 @@ class MachineSkillsTests(ReviewTestCase):
         if vms_section is not None:
             data["vms"] = vms_section
         write_json(self.root / "assignment.json", data)
-        client = self.start(dict(support.base_environment(self.root, catalog), DANACO_ASSIGNMENT=str(self.root / "assignment.json")))
+        client = self.start(dict(support.base_environment(self.root, catalog), DANACO_CODE_MCP_ASSIGNMENT=str(self.root / "assignment.json")))
         return [prompt["name"] for prompt in client.request("prompts/list")["result"]["prompts"]]
 
     def test_prompts_of_machines_outside_zones_are_hidden(self):

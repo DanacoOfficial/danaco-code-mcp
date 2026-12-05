@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Reguła 3 s w rdzeniu: wywołanie, które nie odpowiada w DANACO_TOOLS_CORE_DETACH_AFTER_S, przechodzi w tło (mcp_detach)."""
+"""Reguła 3 s w rdzeniu: wywołanie, które nie odpowiada w DANACO_CODE_MCP_CORE_DETACH_AFTER_S, przechodzi w tło (mcp_detach)."""
 import os
 import threading
 import time
@@ -57,7 +57,7 @@ class DetachTests(unittest.TestCase):
             return handle
 
         mcp_detach.register(starter, exempt=("Exempt",))
-        self.env = mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_DETACH_AFTER_S": "0.2"})
+        self.env = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_DETACH_AFTER_S": "0.2"})
         self.env.start()
 
     def tearDown(self) -> None:

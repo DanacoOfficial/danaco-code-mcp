@@ -22,8 +22,8 @@ a kontrakt importów zabrania rdzeniowi importować moduły narzędzi, więc naz
 (`_reader`); żaden import statyczny nie łączy rdzenia z narzędziami. Brak modułu albo błąd odczytu daje sekcję pustą (zera).
 
 `refresh(reason)` ma okno 500 ms na katalog sesji: pierwsze wywołanie zapisuje od razu, kolejne w oknie łączą się w jeden zapis po jego
-upływie (wątek-timer demon); `flush()` wykonuje zapis końcowy przed wyjściem serwera. Zmienna: DANACO_TOOLS_CORE_SESSION_SUMMARY (1; 0 = brak
-pliku i brak wyzwalaczy); przy DANACO_CODE_CLI_TOOLS_CORE_ENABLED=0 pliku też nie ma (jak dziennika).
+upływie (wątek-timer demon); `flush()` wykonuje zapis końcowy przed wyjściem serwera. Zmienna: DANACO_CODE_MCP_CORE_SESSION_SUMMARY (1; 0 = brak
+pliku i brak wyzwalaczy); przy DANACO_CODE_MCP_CORE_ENABLED=0 pliku też nie ma (jak dziennika).
 
 Obiekt (`schema_version` 1): generated_at, session, account, server, counters {calls, ok, unchanged, error, denied, limit, exited,
 stopped, masked, truncated, partial}, running, tasks, jobs, agents, last_events, results_dir, results {files, reports, overflow},
@@ -49,6 +49,7 @@ from danaco_core import activity
 from danaco_core import mcp_environment
 from danaco_core import mcp_guard
 from danaco_core import results_output
+from . import config
 
 sys.dont_write_bytecode = True
 
@@ -74,7 +75,7 @@ _WRITE_LOCK = threading.Lock()
 
 
 def enabled() -> bool:
-    return mcp_environment.core_enabled() and mcp_environment.env_get("DANACO_TOOLS_CORE_SESSION_SUMMARY", "1").strip() != "0"
+    return mcp_environment.core_enabled() and mcp_environment.env_get("DANACO_CODE_MCP_CORE_SESSION_SUMMARY", "1").strip() != "0"
 
 
 def set_server(name: str) -> None:
@@ -106,7 +107,7 @@ def _reader(section: str) -> ModuleType | None:
 
 
 def _setting(area: str, param: str) -> str:
-    for name in dict.fromkeys((f"DANACO_CODE_CLI_TOOLS_{area}_{param}", f"DANACO_CODE_CLI_TOOLS_CORE_{param}")):
+    for name in dict.fromkeys((f"DANACO_CODE_MCP_{area}_{param}", f"DANACO_CODE_MCP_CORE_{param}")):
         raw = mcp_environment.env_get(name)
         if raw and raw.strip():
             return raw.strip()
@@ -118,9 +119,9 @@ def tasks_state_path(session_name: str) -> str:
     explicit = _setting("TASKS", "DIR")
     if explicit:
         base = explicit
-    elif os.environ.get("DANACO_SESSION", "").strip() and (mcp_environment.writable_session_dir()
-                                                         or not os.path.exists(os.environ["DANACO_SESSION"].strip())):
-        base = os.path.join(os.environ["DANACO_SESSION"].strip(), "tasks")
+    elif config.raw("DANACO_SESSION", "").strip() and (mcp_environment.writable_session_dir()
+                                                         or not os.path.exists(config.raw("DANACO_SESSION").strip())):
+        base = os.path.join(config.raw("DANACO_SESSION").strip(), "tasks")
     else:
         base = os.path.join(mcp_environment.temp_dir(), "danaco-tools", "tasks")
     return os.path.join(base, session_name + ".json")
@@ -128,12 +129,12 @@ def tasks_state_path(session_name: str) -> str:
 
 def jobs_directory() -> str:
     """Katalog zadań w tle (jak `danaco_shell.tools.jobs_dir`)."""
-    return _setting("SHELL", "JOBS_DIR") or os.path.join(os.environ.get("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "shell-jobs")
+    return _setting("SHELL", "JOBS_DIR") or os.path.join(config.raw("TMPDIR") or tempfile.gettempdir(), "danaco-tools", "shell-jobs")
 
 
 def account() -> str:
-    """Konto serwera: DANACO_ACCOUNT albo nazwa użytkownika procesu (bez poświadczeń)."""
-    name = os.environ.get("DANACO_ACCOUNT", "").strip()
+    """Konto serwera: DANACO_CODE_MCP_ACCOUNT albo nazwa użytkownika procesu (bez poświadczeń)."""
+    name = config.raw("DANACO_CODE_MCP_ACCOUNT", "").strip()
     if name:
         return name
     try:
@@ -248,7 +249,7 @@ def _count_files(directory: str) -> int:
 
 def _overflow_count() -> int:
     from danaco_core import mcp_core  # import w funkcji: rdzeń importuje ten moduł (cykl)
-    base = os.environ.get("TMPDIR") or os.path.join(os.path.expanduser("~"), ".cache")
+    base = config.raw("TMPDIR") or os.path.join(os.path.expanduser("~"), ".cache")
     try:
         return sum(1 for name in os.listdir(os.path.join(base, mcp_core.DEFAULT_OVERFLOW_DIR)) if name.endswith(".txt"))
     except OSError:

@@ -141,7 +141,7 @@ RUNNING_STATES = ("starting", "working")
 
 
 def follow_enabled() -> bool:
-    """Czekanie AgentStart na koniec tury agenta (DANACO_TOOLS_AGENTS_FOLLOW, domyślnie nie): Code CLI nie przenosi wywołania
+    """Czekanie AgentStart na koniec tury agenta (DANACO_CODE_MCP_AGENTS_FOLLOW, domyślnie nie): Code CLI nie przenosi wywołania
     MCP w tło, więc czekanie blokuje model; domyślnie AgentStart wraca od razu z numerem agenta."""
     return core.setting("AGENTS", "FOLLOW", default=False, kind="bool") is True
 

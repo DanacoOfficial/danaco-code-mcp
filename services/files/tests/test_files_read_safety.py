@@ -232,7 +232,7 @@ class NonUtf8NameTests(base.FilesCase):
     def test_server_process_writes_valid_json_for_such_names(self):
         request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                    "params": {"name": "SearchFile", "arguments": {"pattern": "*.txt", "path": str(self.work), "format": "json"}}}
-        environment = {name: value for name, value in os.environ.items() if not name.startswith(("DANACO_CODE_CLI_TOOLS_", "DANACO_TOOLS_"))}
+        environment = {name: value for name, value in os.environ.items() if not name.startswith(("DANACO_CODE_MCP_", "DANACO_CODE_MCP_"))}
         done = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[3] / "services" / "server" / "src" / "mcp_server.py")], input=json.dumps(request) + "\n", text=True,
                               capture_output=True, env=environment, timeout=60, check=False)
         self.assertEqual(done.returncode, 0, done.stderr)

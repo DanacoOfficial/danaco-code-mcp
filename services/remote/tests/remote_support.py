@@ -33,7 +33,7 @@ for entry in (ROOT / "packages" / "core" / "src", ROOT / "services" / "programs"
 SERVICE_KEY = "klucz-uslugi-testowy-0123456789abcdef"
 KEY_HEADER = "X-Danaco-Service-Key"
 USER_HEADER = "X-Danaco-User"
-CODE_CLI_REPOSITORY = Path(os.environ.get("DANACO_CODE_CLI_REPOSITORY", "/danaco-nexus/danaco-projects/danaco-code-cli/repository"))
+CODE_CLI_REPOSITORY = Path(os.environ.get("DANACO_CODE_MCP_CODE_CLI_REPOSITORY", "/danaco-nexus/danaco-projects/danaco-code-cli/repository"))
 CATEGORIES = {"data": "Programy do danych.", "video": "Programy do wideo."}
 SKILLS = {"zliczaj-skill": "Treść skilla programu zliczaj.\n", "dlugi-skill": "Wiersz skilla.\n" * 40}
 TOOLS = [

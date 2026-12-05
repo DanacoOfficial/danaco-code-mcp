@@ -72,7 +72,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider remote/tests
 
 Testy uruchamiają usługę w osobnym procesie na wolnym porcie, z próbnym poleceniem `danaco-vm` (sesje jednorazowe w katalogu tymczasowym) i próbną
 bramą. Test `test_code_cli_client.py` wykonuje kod klienta przekazywania plików z repozytorium Code CLI środowiskiem Bun i wymaga zmiennej
-`DANACO_CODE_CLI_REPOSITORY`, gdy repozytorium leży w innym miejscu niż domyślne.
+`DANACO_CODE_MCP_CODE_CLI_REPOSITORY`, gdy repozytorium leży w innym miejscu niż domyślne.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

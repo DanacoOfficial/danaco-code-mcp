@@ -9,7 +9,7 @@
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy odnośników `resource_link` i postępu narzędzia `Stat` (PW-33): bloki dla istniejących plików zwykłych spoza listy chronionej,
-`DANACO_TOOLS_CORE_RESULT_LINKS=0`, odpowiedź „bez zmian” oraz powiadomienie postępu haszowania."""
+`DANACO_CODE_MCP_CORE_RESULT_LINKS=0`, odpowiedź „bez zmian” oraz powiadomienie postępu haszowania."""
 from __future__ import annotations
 
 import os
@@ -54,7 +54,7 @@ class StatLinkTests(files_tests.FilesCase):
 
     def test_text_is_identical_with_links_disabled(self):
         enabled = self.ok("Stat", self.arguments)
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_RESULT_LINKS": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_RESULT_LINKS": "0"}):
             disabled = self.ok("Stat", self.arguments)
         self.assertEqual(links_of(disabled), [])
         self.assertEqual(enabled["content"][0]["text"], disabled["content"][0]["text"])

@@ -34,7 +34,7 @@ LOGGER = logging.getLogger("danaco_remote")
 def main(argv: list[str] | None = None) -> int:
     """Uruchamia usługę albo, z opcją `--check`, sprawdza konfigurację; zwraca kod wyjścia procesu."""
     parser = argparse.ArgumentParser(prog="danaco_remote", description="Usługa zdalna programów Danaco (MCP Streamable HTTP).")
-    parser.add_argument("--config", help="plik konfiguracji TOML (domyślnie zmienna DANACO_REMOTE_CONFIG)")
+    parser.add_argument("--config", help="plik konfiguracji TOML (domyślnie zmienna DANACO_CODE_MCP_REMOTE_CONFIG)")
     parser.add_argument("--check", action="store_true", help="sprawdza konfigurację i kończy działanie")
     arguments = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(asctime)s %(levelname)s %(name)s %(message)s")

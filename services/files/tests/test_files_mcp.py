@@ -67,7 +67,7 @@ class FilesCase(fixtures.ServerCase):
 
     def setUp(self) -> None:
         super().setUp()
-        extra = mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_STATE_DIR": str(self.root / "state"), "CLAUDE_CODE_SESSION_ID": SESSION})
+        extra = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_STATE_DIR": str(self.root / "state"), "CLAUDE_CODE_SESSION_ID": SESSION})
         extra.start()
         self.addCleanup(extra.stop)
         self.server = core.Server("Danaco", "test", tools.tool_specs, "instructions", area="FILES", emit=self.out.append)
@@ -120,7 +120,7 @@ class LoaderAndContractTests(unittest.TestCase):
     def test_read_hint_names_the_built_tool(self):
         files_program.program()
         with mock.patch.dict(os.environ):
-            for name in mcp_environment.env_names("DANACO_TOOLS_CORE_READ_TOOL"):
+            for name in mcp_environment.env_names("DANACO_CODE_MCP_CORE_READ_TOOL"):
                 os.environ.pop(name, None)
             self.assertEqual(core.read_tool_hint(), "mcp__Danaco__Read")
 
@@ -144,7 +144,7 @@ class LoaderAndContractTests(unittest.TestCase):
             self.assertTrue(spec.definition()["annotations"]["readOnlyHint"])
 
     def test_basic_level_hides_extension_fields(self):
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SCHEMA_LEVEL": "basic"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "basic"}):
             properties = tools.tool_specs()["Read"].definition()["inputSchema"]["properties"]
         self.assertEqual(set(properties) - {"verbosity"}, {"file_path", "offset", "limit"})
 
@@ -153,7 +153,7 @@ class LoaderAndContractTests(unittest.TestCase):
                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
                     {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
                      "params": {"name": "Stat", "arguments": {"paths": [str(ROOT / "deploy" / "servers.tsv")]}}}]
-        environment = {name: value for name, value in os.environ.items() if not name.startswith(("DANACO_CODE_CLI_TOOLS_", "DANACO_TOOLS_"))}
+        environment = {name: value for name, value in os.environ.items() if not name.startswith(("DANACO_CODE_MCP_", "DANACO_CODE_MCP_"))}
         done = subprocess.run([sys.executable, str(ENTRYPOINT)], input="\n".join(json.dumps(m) for m in requests) + "\n",
                               text=True, capture_output=True, env=environment, timeout=60, check=True)
         replies = {json.loads(line)["id"]: json.loads(line) for line in done.stdout.splitlines()}
@@ -168,7 +168,7 @@ class ProcessImageTests(unittest.TestCase):
             image = Path(directory) / "a.png"
             image.write_bytes(png_bytes(5, 3))
             request = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "Read", "arguments": {"file_path": str(image)}}}
-            environment = {name: value for name, value in os.environ.items() if not name.startswith(("DANACO_CODE_CLI_TOOLS_", "DANACO_TOOLS_"))}
+            environment = {name: value for name, value in os.environ.items() if not name.startswith(("DANACO_CODE_MCP_", "DANACO_CODE_MCP_"))}
             environment.update(TMPDIR=directory)
             done = subprocess.run([sys.executable, str(ENTRYPOINT)], input=json.dumps(request) + "\n", text=True,
                                   capture_output=True, env=environment, timeout=60, check=True)
@@ -203,7 +203,7 @@ class ReadTextTests(FilesCase):
 
     def test_default_limit_and_next_offset_paging(self):
         path = self.put("big.txt", "".join(f"w{i}\n" for i in range(1, 51)))
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_READ_MAX_LINES": "20"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_MAX_LINES": "20"}):
             result = self.ok("Read", {"file_path": path})
         text = strip_etag(core.strip_mark(result["content"][0]["text"]))
         self.assertTrue(text.startswith("1\tw1\n"))
@@ -250,7 +250,7 @@ class ReadTextTests(FilesCase):
 
     def test_outline_first_applies_only_to_plain_reads_above_threshold(self):
         path = self.put("c.py", "".join(f"def f{i}(): pass\n" for i in range(30)))
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_READ_OUTLINE_THRESHOLD": "10"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_OUTLINE_THRESHOLD": "10"}):
             self.assertEqual(self.body("Read", {"file_path": path}).split("\n")[0], "1\tdef f0()")
             self.assertEqual(self.body("Read", {"file_path": path, "limit": 1}), "1\tdef f0(): pass")
         self.assertEqual(self.body("Read", {"file_path": path, "outline_first": True}).split("\n")[0], "1\tdef f0()")
@@ -303,7 +303,7 @@ class ReadTextTests(FilesCase):
         self.assertEqual(strip_etag(core.strip_mark(cp1250["content"][0]["text"])), "1\tzażółć gęślą")
         self.assertEqual(cp1250["structuredContent"]["encoding"], "cp1250")
         iso = self.put("i.txt", "zażółć\n".encode("iso-8859-2"))
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):
             self.assertEqual(self.body("Read", {"file_path": iso, "encoding": "iso-8859-2"}), "1\tzażółć")
             self.assertEqual(self.error_code("Read", {"file_path": iso, "encoding": "no-such-codec"}), "invalid_argument")
         utf16 = self.ok("Read", {"file_path": self.put("u.txt", "zażółć\n".encode("utf-16"))})
@@ -313,7 +313,7 @@ class ReadTextTests(FilesCase):
     def test_long_lines_are_truncated_with_marker(self):
         path = self.put("l.txt", "a" * 6000 + "\nshort\n")
         self.assertEqual(self.body("Read", {"file_path": path, "limit": 1}), "1\t" + "a" * 4000 + "…[+2000 zn.]")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):
             self.assertEqual(self.body("Read", {"file_path": path, "limit": 1, "max_columns": 50}), "1\t" + "a" * 50 + "…[+5950 zn.]")
 
     def test_empty_file_offset_past_end_directory_and_missing_path(self):
@@ -338,7 +338,7 @@ class ReadTextTests(FilesCase):
 
     def test_file_above_size_limit_is_refused_with_hint(self):
         path = self.put("h.txt", "x" * 100)
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_READ_FULL_MAX_BYTES": "50"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_FULL_MAX_BYTES": "50"}):
             self.assertEqual(self.error_code("Read", {"file_path": path}), "too_large")
             self.assertRegex(self.body("Read", {"file_path": path, "header_only": True}), r"^kind=text size=100 ")
 
@@ -436,13 +436,13 @@ class ProtectedPathTests(FilesCase):
 
     def test_extra_protected_paths_from_environment(self):
         other = self.put("private/data.txt", "private\n")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": str(self.work / "private")}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_PATHS_PROTECTED": str(self.work / "private")}):
             self.assert_denied("Read", {"file_path": other})
             self.assertNotIn("data.txt", self.body("SearchFile", {"pattern": "**/*", "path": str(self.work)}))
 
     def test_denied_attempts_are_audited_without_content(self):
         self.result("Read", {"file_path": self.secret})
-        audit = Path(os.environ["DANACO_TOOLS_CORE_AUDIT_FILE"]).read_text(encoding="utf-8")
+        audit = Path(os.environ["DANACO_CODE_MCP_CORE_AUDIT_FILE"]).read_text(encoding="utf-8")
         self.assertIn('"decision":"deny"', audit)
         self.assertNotIn(SECRET, audit)
         self.assertNotIn(self.secret, audit)
@@ -499,7 +499,7 @@ class GlobToolTests(FilesCase):
         base = {"path": str(self.work), "pattern": "**/*.py", "sort": "name"}
         rows = self.body("SearchFile", {**base, "columns": ["size", "mode"]}).split("\n")
         self.assertEqual(rows[0], f"{self.work}/a.py\t{len('a.py')}\t644")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):
             self.assertEqual(self.body("SearchFile", {**base, "columns": ["lines"]}).split("\n")[0], f"{self.work}/a.py\t1")
         self.assertEqual(self.body("SearchFile", {**base, "path_style": "relative"}).split("\n"), ["a.py", "src/b.py", "src/c.py", "z/e.py"])
         factored = self.body("SearchFile", {**base, "path_style": "factored"}).split("\n")
@@ -538,7 +538,7 @@ class GlobToolTests(FilesCase):
         self.put("a.txt", "a")
         arguments = {"pattern": "**/*", "path": str(self.work), "include_hidden": True}
         self.assertNotIn("HEAD", self.body("SearchFile", arguments))
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):
             self.assertIn("HEAD", self.body("SearchFile", {**arguments, "exclude_preset": ["none"]}))
 
 
@@ -575,7 +575,7 @@ class GrepToolTests(FilesCase):
         self.assertEqual(counts, {"a.py": "2", "sub/b.txt": "3", "c.js": "1"})
         self.assertEqual(sorted(self.body("SearchContent", {"pattern": "target", "path": str(self.work), "count_by": "ext"}).split("\n")),
                          sorted([".txt:3", ".py:2", ".js:1"]))
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_GREP_COUNT_FIRST_MAX": "2"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_GREP_COUNT_FIRST_MAX": "2"}):
             adaptive = self.grep(pattern="target", output_mode="content", adaptive=True)
         self.assertIn("hint: 6 dopasowań w 3 plikach", adaptive)
         self.assertNotIn("target here", adaptive)
@@ -602,7 +602,7 @@ class GrepToolTests(FilesCase):
         self.assertRegex(self.grep(**base, dedupe_lines=True), r"^return 'target'\t×2\t.*a\.py:4,.*a\.py:7$")
         self.assertEqual(self.grep(**base, only_matching=True), "a.py:4:target\na.py:7:target")
         self.assertIn("\t@alpha", self.grep(**base, enclosing=True))
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):
             self.assertIn("return 'TARGET-X'", self.grep(**base, replace="TARGET-X"))
             self.assertIn("return 'arg-et'", self.grep(pattern="t(arg)et", replace="${1}-et", output_mode="content", glob="a.py"))
 
@@ -616,7 +616,7 @@ class GrepToolTests(FilesCase):
         self.build()
         self.assertEqual(self.error_code("SearchContent", {"pattern": "(", "path": str(self.work)}), "invalid_argument")
         self.assertEqual(self.grep(pattern="no-such-pattern"), "0")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_GREP_BACKEND": "rg-missing"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_GREP_BACKEND": "rg-missing"}):
             self.assertEqual(self.error_code("SearchContent", {"pattern": "target", "path": str(self.work)}), "not_found")
         self.assertEqual(self.error_code("SearchContent", {"pattern": "target", "path": str(self.work / "missing")}), "not_found")
 
@@ -663,20 +663,20 @@ class ImageToolTests(FilesCase):
         self.assertEqual(len(self.ok("Read", {"file_path": self.put("t.txt", "x\n")})["content"]), 1)
 
     def test_describe_mode_returns_text_only(self):
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_READ_IMAGE_MODE": "describe"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_IMAGE_MODE": "describe"}):
             result = self.ok("Read", {"file_path": self.put("a.png", png_bytes(6, 4))})
         self.assertEqual([block["type"] for block in result["content"]], ["text", "resource_link"])  # bez bloku obrazu; odnośnik do pliku źródłowego
         self.assertRegex(strip_etag(core.strip_mark(result["content"][0]["text"])), r"^obraz 6x4 image/png \d+B$")
 
     def test_oversized_image_without_converter_is_reported_not_dumped(self):
         path = self.put("big.png", png_bytes(30, 30))
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_READ_IMAGE_MAX_DIM": "10"}), mock.patch("danaco_files.ops.find_program", lambda name: ""):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_IMAGE_MAX_DIM": "10"}), mock.patch("danaco_files.ops.find_program", lambda name: ""):
             self.assertEqual(self.error_code("Read", {"file_path": path}), "too_large")
 
     def test_oversized_image_is_scaled_when_converter_exists(self):
         if not ops.find_program("magick"):
             self.skipTest("magick niedostępny")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_READ_IMAGE_MAX_DIM": "10"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_IMAGE_MAX_DIM": "10"}):
             result = self.ok("Read", {"file_path": self.put("big.png", png_bytes(40, 40))})
         data = result["structuredContent"]
         self.assertTrue(data["converted"])
@@ -721,7 +721,7 @@ class PlainTextResultTests(FilesCase):
 
     def setUp(self) -> None:
         super().setUp()
-        patcher = mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_STRUCTURED_OUTPUT": "0"})
+        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT": "0"})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -744,7 +744,7 @@ class PlainTextResultTests(FilesCase):
 
     def test_second_identical_png_read_with_auto_dedupe_has_no_image_block(self):
         path = self.put("a.png", png_bytes(4, 4))
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_DEDUPE": "auto"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_DEDUPE": "auto"}):
             first = self.ok("Read", {"file_path": path})
             second = self.ok("Read", {"file_path": path})
         self.assertEqual([block["type"] for block in first["content"]], ["text", "image", "resource_link"])
@@ -765,7 +765,7 @@ class VerbatimContentTests(FilesCase):
             problems.extend(found)
             return found
 
-        with mock.patch.object(core, "lint_text", spy), mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_CLEAN_STRICT": "1"}):
+        with mock.patch.object(core, "lint_text", spy), mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_CLEAN_STRICT": "1"}):
             self.ok(name, arguments)
         self.assertTrue(calls, "linter nie został wywołany")
         return problems
@@ -826,9 +826,9 @@ class CleanOutputTests(FilesCase):
 
     def test_area_switch_and_account_filter(self):
         path = self.put("a.txt", "x\n")
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_FILES_ENABLED": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_ENABLED": "0"}):
             self.assertEqual(self.error_code("Read", {"file_path": path}), "disabled")
-        with mock.patch.dict(os.environ, {"DANACO_MAIN_AGENT_FILES_TOOLS_FILTER_ENABLED": "1", "DANACO_MAIN_AGENT_FILES_TOOLS_ALLOWED": "SearchFile"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_TOOLS_FILTER_ENABLED": "1", "DANACO_CODE_MCP_FILES_TOOLS_ALLOWED": "SearchFile"}):
             self.assertEqual(self.error_code("Read", {"file_path": path}), "disabled")
             self.ok("SearchFile", {"pattern": "*", "path": str(self.work)})
 
@@ -888,7 +888,7 @@ class ReviewFixTests(FilesCase):
     @unittest.skipUnless(HAVE_RG, "rg niedostępny")
     def test_replace_with_invalid_template_is_an_argument_error(self):
         self.put("a.txt", "target\n")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SCHEMA_LEVEL": "full"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": "full"}):
             self.assertEqual(self.error_code("SearchContent", {"pattern": "target", "path": str(self.work), "output_mode": "content",
                                                               "replace": r"\q"}), "invalid_argument")
 
@@ -935,7 +935,7 @@ class ReviewFixTests(FilesCase):
         if not (ops.find_program("pdftoppm") and ops.find_program("pdfinfo")):
             self.skipTest("narzędzia PDF niedostępne")
         path = self.put("a.pdf", read_tests.PdfTests.PDF)
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_READ_PDF_IMAGE_PAGES": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_PDF_IMAGE_PAGES": "1"}):
             result = self.ok("Read", {"file_path": path, "pdf_mode": "image"})
         self.assertEqual(strip_etag(core.strip_mark(result["content"][0]["text"])), 'strony 1-1\n…[+1 stron, pages="2-2"]')
         self.assertEqual(len(result["content"]), 3)  # tekst, jedna strona jako obraz i odnośnik do pliku źródłowego

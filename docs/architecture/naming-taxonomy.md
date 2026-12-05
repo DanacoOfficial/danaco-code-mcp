@@ -92,7 +92,7 @@ Wyjaśnienie decyzji dotyczących podziału:
 | Protokół MCP | Serwer JSON-RPC 2.0 po stdio, `ToolSpec`, schematy, walidacja argumentów, koperta wyniku, pola wspólne (`verbosity`, `fields`, `format`, `meta`, `budget_tokens`, `unchanged_since`, `cursor`, `save_to`, `note`), poziomy schematu, powiadomienia postępu, dziennik do klienta, prompty i zasoby (`danaco://…`) | `mcp_core`, `mcp_notify`, `mcp_resources` |
 | Guard bezpieczeństwa | Kontrola ścieżek chronionych, maskowanie poświadczeń, dziennik bezpieczeństwa (audyt), lista dozwolonych zmiennych | `mcp_guard` |
 | Środowisko | Filtrowanie środowiska procesu, **odtwarzanie `DANACO_SESSION`** (katalog sesji) i identyfikatora sesji z dozwolonych źródeł, rozpoznawanie trzech form zmiennych (sekcja „Zmienne środowiskowe”) | `mcp_environment` |
-| Zasoby | Katalog wyników sesji, zapis `save_to`, pulpit `session.json`, przydział programów (`DANACO_ASSIGNMENT`) wspólny dla `programs` i `vm` | `results_output`, `session_summary`, `assignment` |
+| Zasoby | Katalog wyników sesji, zapis `save_to`, pulpit `session.json`, przydział programów (`DANACO_CODE_MCP_ASSIGNMENT`) wspólny dla `programs` i `vm` | `results_output`, `session_summary`, `assignment` |
 | Dziennik | Dziennik aktywności `activity.jsonl` i `activity.md`, koperta strukturalna `structured.jsonl`, zdarzenia podglądu (sekcja „Kryterium nadzoru w oknie klienta i oznaczenia podglądu”) | `activity` |
 | Cache | Etag, odpowiedź „bez zmian”, pamięć podręczna LRU, migawki dla `cursor` | `cache` |
 | Agregacja (nowe) | Rejestr programów, `ProgramInfo`, kontrola nazw (sekcja „Gwarancja globalnej unikalności”), słownik rodzin | nowe: `core/registry`, `core/naming` |
@@ -182,7 +182,7 @@ Build **musi** zapewnić unikalność nazw między wszystkimi programami. Mechan
    - nazwa „bare” jest zadeklarowana przez więcej niż jeden program.
 2. **Wyjątek dla narzędzi dynamicznych.** Narzędzia kategorii `Programs<Kategoria>` powstają z katalogu programów przy starcie; kontrola unikalności obejmuje je w tej samej fazie (tabela aliasów kategorii, sekcja „Kategorie programów: `Programs3d`/`ProgramsAi` albo jedno `ProgramsCategory`”).
 3. **Test CI** (`core/tests/test_naming`): wczytuje manifesty wszystkich programów i sprawdza zbiór nazw bez uruchamiania serwera; drugi test porównuje odpowiedź `tools/list` zagregowanego serwera z sumą manifestów.
-4. **Zakres wyłączania.** Wyłączenie programu zmienną grupy (`DANACO_CODE_CLI_TOOLS_<PROGRAM>_ENABLED=0`) usuwa jego narzędzia z montażu; nazwy pozostałych narzędzi nie zmieniają się.
+4. **Zakres wyłączania.** Wyłączenie programu zmienną grupy (`DANACO_CODE_MCP_<PROGRAM>_ENABLED=0`) usuwa jego narzędzia z montażu; nazwy pozostałych narzędzi nie zmieniają się.
 
 ### B.6 Konwencja zmiennych środowiskowych (skrót)
 
@@ -460,8 +460,8 @@ Trzy formy tej samej zmiennej; żadna nie zawiera `DCC_`. Dozwolone są wyłącz
 
 | Forma | Zapis | Zastosowanie |
 |---|---|---|
-| Pełna | `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>` | wyłącznie głowy grup (przełącznik grupy, np. `DANACO_CODE_CLI_TOOLS_SHELL_ENABLED`); decyzja Danaco Official z 11.11.2026 |
-| Skrócona | `DANACO_<GRUPA>_<PODGRUPA>_<NAZWA>` | zmienne należące do grupy (bez członu `CODE_CLI`), np. `DANACO_TOOLS_SHELL_FOLLOW`; decyzja Danaco Official z 11.11.2026 |
+| Pełna | `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>` | wyłącznie głowy grup (przełącznik grupy, np. `DANACO_CODE_MCP_SHELL_ENABLED`); decyzja Danaco Official z 11.11.2026 |
+| Skrócona | `DANACO_<GRUPA>_<PODGRUPA>_<NAZWA>` | zmienne należące do grupy (bez członu `CODE_CLI`), np. `DANACO_CODE_MCP_SHELL_FOLLOW`; decyzja Danaco Official z 11.11.2026 |
 | Alias | `DANACO_<NAZWA>` | wyłącznie singletony (zmienne o nazwie unikalnej w całym zbiorze) |
 
 Zasady:
@@ -471,7 +471,7 @@ Zasady:
 3. **Alias tylko dla singletonów.** Alias `DANACO_<NAZWA>` jest dozwolony, gdy `NAZWA` jest unikalna w całym rejestrze. Kontrola unikalności aliasów jest częścią testu `test_env_forms`.
 4. **Pierwszeństwo przy jednoczesnym ustawieniu kilku form** (wartości różne): pełna, następnie długa-skrócona, następnie alias; konflikt wartości zapisuje ostrzeżenie w dzienniku bezpieczeństwa (bez wartości), zgodnie z obecnym mechanizmem.
 5. **Hierarchia ustawień** pozostaje bez zmian co do zasady: pole wywołania → zmienna podgrupy narzędzia (`…_TOOLS_<PROGRAM>_…`) → zmienna `…_TOOLS_CORE_…` → wartość domyślna z kodu.
-6. **Głowy grup.** `DANACO_CODE_CLI_TOOLS_<PODGRUPA>_ENABLED` (domyślnie `1`; `0` wyłącza program w montażu). Dla nowych programów: `…_TOOLS_SESSION_ENABLED`, `…_TOOLS_PROGRAMS_ENABLED`, `…_TOOLS_VM_ENABLED`, `…_TOOLS_CRON_ENABLED`, `…_TOOLS_LSP_ENABLED`, `…_TOOLS_GIT_ENABLED`, `…_TOOLS_AGENTS_ENABLED`.
+6. **Głowy grup.** `DANACO_CODE_MCP_<PODGRUPA>_ENABLED` (domyślnie `1`; `0` wyłącza program w montażu). Dla nowych programów: `…_TOOLS_SESSION_ENABLED`, `…_TOOLS_PROGRAMS_ENABLED`, `…_TOOLS_VM_ENABLED`, `…_TOOLS_CRON_ENABLED`, `…_TOOLS_LSP_ENABLED`, `…_TOOLS_GIT_ENABLED`, `…_TOOLS_AGENTS_ENABLED`.
 7. **Znaczniki protokołu** `[DCC_*_AGENT]` podlegają tej samej konwencji (sekcja „Znaczniki protokołu `[DCC_*_AGENT]`”).
 8. **Zmienne wrażliwe.** Reguła blokowania zmiennych niosących poświadczenia (`TOKEN`, `SECRET`, `PASSWORD`, `API_KEY`, `AUTH`) nie zmienia się; dopasowanie członów dotyczy wszystkich trzech form.
 
@@ -481,42 +481,42 @@ Nazwy zmiennych pochodzą z rozpoznania kodu (`mcp_core`, `cache`, `mcp_guard`, 
 
 | Obecna zmienna | Grupa / podgrupa / nazwa | Forma pełna | Forma długa-skrócona | Alias |
 |---|---|---|---|---|
-| `DCC_TOOLS_CORE_RESULT_MAX_CHARS` | TOOLS / CORE / RESULT_MAX_CHARS | `DANACO_CODE_CLI_TOOLS_CORE_RESULT_MAX_CHARS` | `DANACO_TOOLS_CORE_RESULT_MAX_CHARS` | — |
-| `DCC_TOOLS_CORE_STRUCTURED_OUTPUT` | TOOLS / CORE / STRUCTURED_OUTPUT | `DANACO_CODE_CLI_TOOLS_CORE_STRUCTURED_OUTPUT` | `DANACO_TOOLS_CORE_STRUCTURED_OUTPUT` | `DANACO_STRUCTURED_OUTPUT` |
-| `DCC_TOOLS_CORE_SCHEMA_LEVEL` | TOOLS / CORE / SCHEMA_LEVEL | `DANACO_CODE_CLI_TOOLS_CORE_SCHEMA_LEVEL` | `DANACO_TOOLS_CORE_SCHEMA_LEVEL` | `DANACO_SCHEMA_LEVEL` |
-| `DCC_TOOLS_CORE_CACHE_DIR` | TOOLS / CORE / CACHE_DIR | `DANACO_CODE_CLI_TOOLS_CORE_CACHE_DIR` | `DANACO_TOOLS_CORE_CACHE_DIR` | `DANACO_CACHE_DIR` |
-| `DCC_TOOLS_CORE_RESULTS_DIR` | TOOLS / CORE / RESULTS_DIR | `DANACO_CODE_CLI_TOOLS_CORE_RESULTS_DIR` | `DANACO_TOOLS_CORE_RESULTS_DIR` | `DANACO_RESULTS_DIR` |
-| `DCC_TOOLS_CORE_GUARDS_DIR` | TOOLS / CORE / GUARDS_DIR | `DANACO_CODE_CLI_TOOLS_CORE_GUARDS_DIR` | `DANACO_TOOLS_CORE_GUARDS_DIR` | `DANACO_GUARDS_DIR` |
-| `DCC_TOOLS_CORE_ACTIVITY_LEVEL` | TOOLS / CORE / ACTIVITY_LEVEL | `DANACO_CODE_CLI_TOOLS_CORE_ACTIVITY_LEVEL` | `DANACO_TOOLS_CORE_ACTIVITY_LEVEL` | `DANACO_ACTIVITY_LEVEL` |
-| `DCC_TOOLS_CORE_PROGRESS_INTERVAL_MS` | TOOLS / CORE / PROGRESS_INTERVAL_MS | `DANACO_CODE_CLI_TOOLS_CORE_PROGRESS_INTERVAL_MS` | `DANACO_TOOLS_CORE_PROGRESS_INTERVAL_MS` | — |
-| `DANACO_CODE_CLI_TOOLS_FILES_ENABLED` (już pełna) | TOOLS / FILES / ENABLED | `DANACO_CODE_CLI_TOOLS_FILES_ENABLED` | `DANACO_TOOLS_FILES_ENABLED` | — |
-| `DCC_TOOLS_FILES_PATHS_PROTECTED` | TOOLS / FILES / PATHS_PROTECTED | `DANACO_CODE_CLI_TOOLS_FILES_PATHS_PROTECTED` | `DANACO_TOOLS_FILES_PATHS_PROTECTED` | `DANACO_PATHS_PROTECTED` |
-| `DCC_TOOLS_FILES_GREP_BACKEND` | TOOLS / FILES / GREP_BACKEND | `DANACO_CODE_CLI_TOOLS_FILES_GREP_BACKEND` (nazwa do zmiany na `SEARCH_CONTENT_BACKEND` po zmianie narzędzia) | `DANACO_TOOLS_FILES_GREP_BACKEND` | — |
-| `DCC_TOOLS_SHELL_JOBS_NOTIFY` | TOOLS / SHELL / JOBS_NOTIFY | `DANACO_CODE_CLI_TOOLS_SHELL_JOBS_NOTIFY` | `DANACO_TOOLS_SHELL_JOBS_NOTIFY` | — |
-| `DCC_TOOLS_SHELL_PROGRESS_REGEX` | TOOLS / SHELL / PROGRESS_REGEX | `DANACO_CODE_CLI_TOOLS_SHELL_PROGRESS_REGEX` | `DANACO_TOOLS_SHELL_PROGRESS_REGEX` | — |
-| `DCC_TOOLS_WEB_FETCH_USER_AGENT` | TOOLS / WEB / FETCH_USER_AGENT | `DANACO_CODE_CLI_TOOLS_WEB_FETCH_USER_AGENT` | `DANACO_TOOLS_WEB_FETCH_USER_AGENT` | — |
-| `DCC_TOOLS_WEB_HOSTS_DENIED` | TOOLS / WEB / HOSTS_DENIED | `DANACO_CODE_CLI_TOOLS_WEB_HOSTS_DENIED` | `DANACO_TOOLS_WEB_HOSTS_DENIED` | — |
-| `DCC_TOOLS_TASKS_DIR` | TOOLS / TASKS / DIR | `DANACO_CODE_CLI_TOOLS_TASKS_DIR` | `DANACO_TOOLS_TASKS_DIR` | — |
+| `DCC_TOOLS_CORE_RESULT_MAX_CHARS` | TOOLS / CORE / RESULT_MAX_CHARS | `DANACO_CODE_MCP_CORE_RESULT_MAX_CHARS` | `DANACO_CODE_MCP_CORE_RESULT_MAX_CHARS` | — |
+| `DCC_TOOLS_CORE_STRUCTURED_OUTPUT` | TOOLS / CORE / STRUCTURED_OUTPUT | `DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT` | `DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT` | `DANACO_STRUCTURED_OUTPUT` |
+| `DCC_TOOLS_CORE_SCHEMA_LEVEL` | TOOLS / CORE / SCHEMA_LEVEL | `DANACO_CODE_MCP_CORE_SCHEMA_LEVEL` | `DANACO_CODE_MCP_CORE_SCHEMA_LEVEL` | `DANACO_SCHEMA_LEVEL` |
+| `DCC_TOOLS_CORE_CACHE_DIR` | TOOLS / CORE / CACHE_DIR | `DANACO_CODE_MCP_CORE_CACHE_DIR` | `DANACO_CODE_MCP_CORE_CACHE_DIR` | `DANACO_CACHE_DIR` |
+| `DCC_TOOLS_CORE_RESULTS_DIR` | TOOLS / CORE / RESULTS_DIR | `DANACO_CODE_MCP_CORE_RESULTS_DIR` | `DANACO_CODE_MCP_CORE_RESULTS_DIR` | `DANACO_RESULTS_DIR` |
+| `DCC_TOOLS_CORE_GUARDS_DIR` | TOOLS / CORE / GUARDS_DIR | `DANACO_CODE_MCP_CORE_GUARDS_DIR` | `DANACO_CODE_MCP_CORE_GUARDS_DIR` | `DANACO_GUARDS_DIR` |
+| `DCC_TOOLS_CORE_ACTIVITY_LEVEL` | TOOLS / CORE / ACTIVITY_LEVEL | `DANACO_CODE_MCP_CORE_ACTIVITY_LEVEL` | `DANACO_CODE_MCP_CORE_ACTIVITY_LEVEL` | `DANACO_ACTIVITY_LEVEL` |
+| `DCC_TOOLS_CORE_PROGRESS_INTERVAL_MS` | TOOLS / CORE / PROGRESS_INTERVAL_MS | `DANACO_CODE_MCP_CORE_PROGRESS_INTERVAL_MS` | `DANACO_CODE_MCP_CORE_PROGRESS_INTERVAL_MS` | — |
+| `DANACO_CODE_MCP_FILES_ENABLED` (już pełna) | TOOLS / FILES / ENABLED | `DANACO_CODE_MCP_FILES_ENABLED` | `DANACO_CODE_MCP_FILES_ENABLED` | — |
+| `DCC_TOOLS_FILES_PATHS_PROTECTED` | TOOLS / FILES / PATHS_PROTECTED | `DANACO_CODE_MCP_FILES_PATHS_PROTECTED` | `DANACO_CODE_MCP_FILES_PATHS_PROTECTED` | `DANACO_PATHS_PROTECTED` |
+| `DCC_TOOLS_FILES_GREP_BACKEND` | TOOLS / FILES / GREP_BACKEND | `DANACO_CODE_MCP_FILES_GREP_BACKEND` (nazwa do zmiany na `SEARCH_CONTENT_BACKEND` po zmianie narzędzia) | `DANACO_CODE_MCP_FILES_GREP_BACKEND` | — |
+| `DCC_TOOLS_SHELL_JOBS_NOTIFY` | TOOLS / SHELL / JOBS_NOTIFY | `DANACO_CODE_MCP_SHELL_JOBS_NOTIFY` | `DANACO_CODE_MCP_SHELL_JOBS_NOTIFY` | — |
+| `DCC_TOOLS_SHELL_PROGRESS_REGEX` | TOOLS / SHELL / PROGRESS_REGEX | `DANACO_CODE_MCP_SHELL_PROGRESS_REGEX` | `DANACO_CODE_MCP_SHELL_PROGRESS_REGEX` | — |
+| `DCC_TOOLS_WEB_FETCH_USER_AGENT` | TOOLS / WEB / FETCH_USER_AGENT | `DANACO_CODE_MCP_WEB_FETCH_USER_AGENT` | `DANACO_CODE_MCP_WEB_FETCH_USER_AGENT` | — |
+| `DCC_TOOLS_WEB_HOSTS_DENIED` | TOOLS / WEB / HOSTS_DENIED | `DANACO_CODE_MCP_WEB_HOSTS_DENIED` | `DANACO_CODE_MCP_WEB_HOSTS_DENIED` | — |
+| `DCC_TOOLS_TASKS_DIR` | TOOLS / TASKS / DIR | `DANACO_CODE_MCP_TASKS_DIR` | `DANACO_CODE_MCP_TASKS_DIR` | — |
 | `DCC_BACKGROUND_AGENT_BUDGET_MAX_USD` | BACKGROUND_AGENT / BUDGET / MAX_USD | `DANACO_CODE_CLI_BACKGROUND_AGENT_BUDGET_MAX_USD` | `DANACO_BACKGROUND_AGENT_BUDGET_MAX_USD` | — |
 | `DCC_BACKGROUND_AGENT_TURNS_MAX` | BACKGROUND_AGENT / TURNS / MAX | `DANACO_CODE_CLI_BACKGROUND_AGENT_TURNS_MAX` | `DANACO_BACKGROUND_AGENT_TURNS_MAX` | — |
 | `DCC_BACKGROUND_AGENTS_RUNNING_LIMIT` | BACKGROUND_AGENT / RUNNING / LIMIT (ujednolicenie liczby pojedynczej) | `DANACO_CODE_CLI_BACKGROUND_AGENT_RUNNING_LIMIT` | `DANACO_BACKGROUND_AGENT_RUNNING_LIMIT` | — |
 | `DCC_BACKGROUND_AGENTS_NOTIFY` | BACKGROUND_AGENT / NOTIFY (bez podgrupy) | `DANACO_CODE_CLI_BACKGROUND_AGENT_NOTIFY` | `DANACO_BACKGROUND_AGENT_NOTIFY` | — |
-| `DCC_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED` | MAIN_AGENT / BACKGROUND_TOOLS / ALLOWED | `DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED` | `DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED` | — |
+| `DCC_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED` | MAIN_AGENT / BACKGROUND_TOOLS / ALLOWED | `DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED` | `DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED` | — |
 | `DCC_WORKFLOW_ORCHESTRATOR_TOOLS` | WORKFLOW / ORCHESTRATOR / TOOLS | `DANACO_CODE_CLI_WORKFLOW_ORCHESTRATOR_TOOLS` | `DANACO_WORKFLOW_ORCHESTRATOR_TOOLS` | — |
 | `DANACO_SESSION` (katalog sesji) | RUNTIME / CORE / SESSION | `DANACO_CODE_CLI_RUNTIME_CORE_SESSION` | `DANACO_RUNTIME_CORE_SESSION` | `DANACO_SESSION` |
 | `DANACO_CODE_CLI_SESSION_ID` (UUID sesji) | RUNTIME / CORE / SESSION_ID | `DANACO_CODE_CLI_RUNTIME_CORE_SESSION_ID` | `DANACO_RUNTIME_CORE_SESSION_ID` | `DANACO_SESSION_ID` |
-| `DANACO_ACCOUNT` | RUNTIME / CORE / ACCOUNT | `DANACO_CODE_CLI_RUNTIME_CORE_ACCOUNT` | `DANACO_RUNTIME_CORE_ACCOUNT` | `DANACO_ACCOUNT` |
-| `DANACO_CONFIG_ROOT` | RUNTIME / CORE / CONFIG_ROOT | `DANACO_CODE_CLI_RUNTIME_CORE_CONFIG_ROOT` | `DANACO_RUNTIME_CORE_CONFIG_ROOT` | `DANACO_CONFIG_ROOT` |
-| `DANACO_ASSIGNMENT` | RUNTIME / PROGRAMS / ASSIGNMENT | `DANACO_CODE_CLI_RUNTIME_PROGRAMS_ASSIGNMENT` | `DANACO_RUNTIME_PROGRAMS_ASSIGNMENT` | `DANACO_ASSIGNMENT` |
-| `DANACO_CATALOG` | RUNTIME / PROGRAMS / CATALOG | `DANACO_CODE_CLI_RUNTIME_PROGRAMS_CATALOG` | `DANACO_RUNTIME_PROGRAMS_CATALOG` | `DANACO_CATALOG` |
-| `DANACO_PROGRAMS_MODE` | RUNTIME / PROGRAMS / MODE | `DANACO_CODE_CLI_RUNTIME_PROGRAMS_MODE` | `DANACO_RUNTIME_PROGRAMS_MODE` | `DANACO_PROGRAMS_MODE` |
+| `DANACO_CODE_MCP_ACCOUNT` | RUNTIME / CORE / ACCOUNT | `DANACO_CODE_CLI_RUNTIME_CORE_ACCOUNT` | `DANACO_RUNTIME_CORE_ACCOUNT` | `DANACO_CODE_MCP_ACCOUNT` |
+| `DANACO_CODE_MCP_CONFIG_ROOT` | RUNTIME / CORE / CONFIG_ROOT | `DANACO_CODE_CLI_RUNTIME_CORE_CONFIG_ROOT` | `DANACO_RUNTIME_CORE_CONFIG_ROOT` | `DANACO_CODE_MCP_CONFIG_ROOT` |
+| `DANACO_CODE_MCP_ASSIGNMENT` | RUNTIME / PROGRAMS / ASSIGNMENT | `DANACO_CODE_CLI_RUNTIME_PROGRAMS_ASSIGNMENT` | `DANACO_RUNTIME_PROGRAMS_ASSIGNMENT` | `DANACO_CODE_MCP_ASSIGNMENT` |
+| `DANACO_CODE_MCP_CATALOG` | RUNTIME / PROGRAMS / CATALOG | `DANACO_CODE_CLI_RUNTIME_PROGRAMS_CATALOG` | `DANACO_RUNTIME_PROGRAMS_CATALOG` | `DANACO_CODE_MCP_CATALOG` |
+| `DANACO_CODE_MCP_PROGRAMS_MODE` | RUNTIME / PROGRAMS / MODE | `DANACO_CODE_CLI_RUNTIME_PROGRAMS_MODE` | `DANACO_RUNTIME_PROGRAMS_MODE` | `DANACO_CODE_MCP_PROGRAMS_MODE` |
 | `DANACO_WRITE_SCOPE` | RUNTIME / AGENTS / WRITE_SCOPE | `DANACO_CODE_CLI_RUNTIME_AGENTS_WRITE_SCOPE` | `DANACO_RUNTIME_AGENTS_WRITE_SCOPE` | `DANACO_WRITE_SCOPE` |
 | `DANACO_SUBAGENT_CHANNEL_KEY` | RUNTIME / AGENTS / SUBAGENT_CHANNEL_KEY | `DANACO_CODE_CLI_RUNTIME_AGENTS_SUBAGENT_CHANNEL_KEY` | `DANACO_RUNTIME_AGENTS_SUBAGENT_CHANNEL_KEY` | `DANACO_SUBAGENT_CHANNEL_KEY` |
 
 Uwagi do tabeli:
 
 - Aliasy w wierszach „TOOLS / CORE” są **propozycją** wyłącznie dla nazw, które po przeglądzie rejestru okażą się unikalne; test `test_env_forms` odrzuca alias, który występuje więcej niż raz.
-- Zmienne `DANACO_SESSION`, `DANACO_ACCOUNT`, `DANACO_CONFIG_ROOT`, `DANACO_ASSIGNMENT`, `DANACO_CATALOG`, `DANACO_PROGRAMS_MODE`, `DANACO_WRITE_SCOPE` są już dziś w postaci aliasu (prefiks `DANACO_`); przebudowa dodaje im formę pełną i długą-skróconą bez usuwania aliasu.
+- Zmienne `DANACO_SESSION`, `DANACO_CODE_MCP_ACCOUNT`, `DANACO_CODE_MCP_CONFIG_ROOT`, `DANACO_CODE_MCP_ASSIGNMENT`, `DANACO_CODE_MCP_CATALOG`, `DANACO_CODE_MCP_PROGRAMS_MODE`, `DANACO_WRITE_SCOPE` są już dziś w postaci aliasu (prefiks `DANACO_`); przebudowa dodaje im formę pełną i długą-skróconą bez usuwania aliasu.
 - `DANACO_CODE_CLI_SESSION_ID` jest dziś w postaci pełnej bez grupy `RUNTIME`; wyrównanie do układu grupa/podgrupa/nazwa wymaga zmiany zapisu u odbiorców (programy odczytujące identyfikator sesji, w tym `danaco-session-title` i `danaco-session-takeover`).
 
 ### D.3 Znaczniki protokołu `[DCC_*_AGENT]`
@@ -575,7 +575,7 @@ Dodatkowo do rozstrzygnięcia: `ListMcpResources`/`ReadMcpResource` (odczyt zaso
 | Limit opisów serwera (ryzyko limitu opisów serwera) | zużywa budżet (16 opisów do 160 znaków pierwszego zdania) | oszczędza budżet |
 | Zgodność z obecnym zachowaniem | pełna | zmiana kontraktu |
 | Dynamika katalogu | narzędzia generowane przy starcie; kontrola unikalności nazw (sekcja „Gwarancja globalnej unikalności”) | brak generowania; walidacja wartości `category` |
-| Uprawnienia | możliwość selektywnego zezwolenia kategorii na poziomie nazwy | jedno uprawnienie; przydział (`DANACO_ASSIGNMENT`) i tak filtruje kategorie |
+| Uprawnienia | możliwość selektywnego zezwolenia kategorii na poziomie nazwy | jedno uprawnienie; przydział (`DANACO_CODE_MCP_ASSIGNMENT`) i tak filtruje kategorie |
 
 **Rekomendacja:** wariant osobnych narzędzi, z generowaniem przy starcie i **tabelą aliasów kategorii** (`categories-names.json`, część programu `programs`) mapującą klucz kategorii na człon nazwy. Tabela jest konieczna, ponieważ:
 

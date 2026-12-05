@@ -30,12 +30,12 @@ narzędziem `VmCatalog` przeniesionym z programu Programs. Manifest narzędzi: `
   dotychczasowych serwerów pul, pole `job` wskazuje sesję (domyślnie 8 pierwszych znaków `DANACO_CODE_CLI_SESSION_ID`, a bez niej `CLAUDE_CODE_SESSION_ID`).
 - Odczyt skilla maszyny (`VmCatalog` z polem `pool` albo `Vm<Pula>Info`) przed Start i każdą operacją poza Status jest wymogiem
   procedury; hook konta egzekwuje go dla polecenia `danaco-vm` w `Bash`, a nie dla narzędzi Vm.
-- Przydział maszyn: sekcja `vms` pliku z `DANACO_ASSIGNMENT` (`{"zones": ["linux"], "all": false}`) ogranicza narzędzia pul, `VmCatalog`
+- Przydział maszyn: sekcja `vms` pliku z `DANACO_CODE_MCP_ASSIGNMENT` (`{"zones": ["linux"], "all": false}`) ogranicza narzędzia pul, `VmCatalog`
   i wywołania (`danaco_vm/zones.py`); brak sekcji albo `all` równe true to wszystkie pule, plik nieczytelny zamyka wszystkie. Plik jest
   czytany przy każdym zapytaniu; powiadomienia o zmianie listy wysyła rdzeń.
 - Sesja maszyny jest jednorazowa: wyniki pobiera się narzędziem Get przed Stop.
 - Start, Stop, Status, Screenshot, Sheet i Preview zasilają panel maszyn podglądu operatora (zdarzenia rodzaju `vm`).
-- `VmCatalog` czyta `vms.json` i skille z katalogu programów (`DANACO_CATALOG` albo katalog nexusa); w trybie remote korzysta z kopii
+- `VmCatalog` czyta `vms.json` i skille z katalogu programów (`DANACO_CODE_MCP_CATALOG` albo katalog nexusa); w trybie remote korzysta z kopii
   odświeżanej przez program Programs, a przy wyłączonym Programs odświeża własną kopię `vms.json` i skilli w wątku tła.
 
 ## Uruchomienie i testy

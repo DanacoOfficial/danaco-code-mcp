@@ -81,17 +81,17 @@ class RegistrationTests(StatusCase):
     def test_field_levels(self):
         for level, expected in (("basic", {"sections", "activity_lines", "verbosity"}),
                                 ("standard", {"sections", "activity_lines", "verbosity", "fields", "format", "unchanged_since"})):
-            with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_SCHEMA_LEVEL": level}):
+            with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_SCHEMA_LEVEL": level}):
                 self.assertEqual(set(self.tools()["Status"]["inputSchema"]["properties"]), expected, level)
 
     def test_status_switch_removes_only_this_tool(self):
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_STATUS_ENABLED": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_STATUS_ENABLED": "0"}):
             self.assertEqual(sorted(self.tools()), ["Report"])
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_REPORT_ENABLED": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_REPORT_ENABLED": "0"}):
             self.assertIn("Status", self.tools())
 
     def test_core_head_off_gives_disabled_code(self):
-        with mock.patch.dict(os.environ, {"DANACO_CODE_CLI_TOOLS_CORE_ENABLED": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_ENABLED": "0"}):
             self.assertNotIn("Status", self.tools())
             forced = core.Server("Danaco", "test", lambda: {"Status": status_tool.spec()}, "i", emit=self.out.append)
             self.out.clear()
@@ -322,7 +322,7 @@ class LinkTests(StatusCase):
 
     def test_links_can_be_switched_off(self):
         self.create_task("pierwsze")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_RESULT_LINKS": "0"}), mock.patch.dict(sys.modules, {"mcp_resources": self.registry()}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_RESULT_LINKS": "0"}), mock.patch.dict(sys.modules, {"mcp_resources": self.registry()}):
             self.assertEqual(self.links(), [])
 
 
@@ -343,7 +343,7 @@ class ActivityEventTests(StatusCase):
         self.assertEqual(last["status"], "unchanged")
 
     def test_mutations_level_skips_the_read_event(self):
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_CORE_ACTIVITY_LEVEL": "mutations"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_ACTIVITY_LEVEL": "mutations"}):
             self.status()
         self.assertEqual([e for e in self.events() if e["tool"] == "Status"], [])
 

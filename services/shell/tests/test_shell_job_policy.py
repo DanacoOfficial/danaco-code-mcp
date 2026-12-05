@@ -31,7 +31,7 @@ import test_shell_mcp as base
 class WaitCeilingTests(base.ShellCase):
     def test_until_and_wait_for_without_wait_s_stop_at_the_ceiling(self):
         slow = self.background("perl -e 'select(undef,undef,undef,30)'")
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_WAIT_MAX_S": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_WAIT_MAX_S": "1"}):
             for arguments in ({"until": "exit"}, {"until": "any"}, {"wait_for": "never-appears"}):
                 with self.subTest(arguments=arguments):
                     started = time.monotonic()
@@ -42,7 +42,7 @@ class WaitCeilingTests(base.ShellCase):
     def test_ceiling_comes_from_the_wait_variable(self):
         # reguła 3 sekund: sufit wynosi 3 s, a zmienna może go tylko skrócić (wartości powyżej 3 s go nie podnoszą)
         for value, expected in (("1", 1), ("2", 2), ("3", 3), ("7", 3), ("120", 3)):
-            with self.subTest(value=value), mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_WAIT_MAX_S": value}):
+            with self.subTest(value=value), mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_WAIT_MAX_S": value}):
                 self.assertEqual(base.shell.wait_ceiling(), expected)
         self.assertEqual(base.shell.wait_ceiling(), 3)
 
@@ -77,7 +77,7 @@ class RerunValidationTests(base.ShellCase):
         self.assert_refused_without_new_job(job_id, "protected_path")
 
     def test_environment_variables_must_still_be_allowed(self):
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_ENV_ALLOWED": "EXTRA_VALUE"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_ENV_ALLOWED": "EXTRA_VALUE"}):
             job_id, _ = self.finished_job("echo $EXTRA_VALUE", env={"EXTRA_VALUE": "x"})
             fresh = self.job(action="rerun", job_id=job_id)
             self.assertFalse(fresh["isError"], self.text(fresh))
@@ -86,14 +86,14 @@ class RerunValidationTests(base.ShellCase):
 
     def test_administrator_limits_apply_to_the_repetition(self):
         job_id, _ = self.finished_job("true", max_cpu_s=100)
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_LIMIT_CPU_S": "7"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_LIMIT_CPU_S": "7"}):
             fresh = self.job(action="rerun", job_id=job_id)["structuredContent"]["jobId"]
         meta = shell_jobs.read_json(str(self.root / "jobs" / "sess-shell" / fresh / "meta.json"))
         self.assertEqual(meta["limits"]["max_cpu_s"], 7)
 
     def test_timeout_above_the_current_ceiling_is_refused(self):
         job_id, _ = self.finished_job("true", timeout_s=50)
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_TIMEOUT_MAX_S": "10"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_TIMEOUT_MAX_S": "10"}):
             self.assert_refused_without_new_job(job_id, "invalid_argument")
 
     def test_repetition_keeps_command_label_timeout_and_merge_setting(self):

@@ -32,9 +32,9 @@ PYTHON = sys.executable
 
 def server_environment(tmp: str) -> dict[str, str]:
     """Środowisko serwera: wszystkie katalogi stanu w `tmp`, `DANACO_SESSION` wskazuje `tmp`."""
-    return {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_TOOLS_CORE_RESULTS_DIR": f"{tmp}/activity",
-            "DANACO_TOOLS_TASKS_DIR": f"{tmp}/tasks", "DANACO_TOOLS_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
-            "DANACO_TOOLS_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp, "CLAUDE_CODE_SESSION_ID": SESSION}
+    return {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_CODE_MCP_CORE_RESULTS_DIR": f"{tmp}/activity",
+            "DANACO_CODE_MCP_TASKS_DIR": f"{tmp}/tasks", "DANACO_CODE_MCP_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
+            "DANACO_CODE_MCP_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp, "CLAUDE_CODE_SESSION_ID": SESSION}
 
 
 class Stdio:

@@ -16,7 +16,7 @@ import shutil
 
 from danaco_core import mcp_environment
 
-SERVERS_VARIABLE = "DANACO_TOOLS_LSP_SERVERS"
+SERVERS_VARIABLE = "DANACO_CODE_MCP_LSP_SERVERS"
 
 #: język -> (rozszerzenia, kandydaci poleceń serwera w kolejności preferencji)
 LANGUAGES: dict[str, tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]] = {

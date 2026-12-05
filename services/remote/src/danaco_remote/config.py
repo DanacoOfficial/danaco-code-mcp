@@ -10,8 +10,8 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Konfiguracja usługi zdalnej: plik TOML, nadpisania zmiennymi środowiska i kontrola poprawności.
 
-Plik konfiguracji wskazuje opcja wiersza poleceń `--config` albo zmienna `DANACO_REMOTE_CONFIG`. Każde pole pliku można nadpisać
-zmienną `DANACO_REMOTE_<NAZWA_POLA>` zapisaną wielkimi literami. Położenie katalogu programów, katalogu przekazywania plików,
+Plik konfiguracji wskazuje opcja wiersza poleceń `--config` albo zmienna `DANACO_CODE_MCP_REMOTE_CONFIG`. Każde pole pliku można nadpisać
+zmienną `DANACO_CODE_MCP_REMOTE_<NAZWA_POLA>` zapisaną wielkimi literami. Położenie katalogu programów, katalogu przekazywania plików,
 katalogu stanu i adres bramy pochodzą wyłącznie z tej konfiguracji, a usługa nie zawiera ścieżki ani adresu przypisanego do
 konkretnego serwera.
 """
@@ -23,8 +23,9 @@ import pathlib
 import tomllib
 from collections.abc import Mapping
 from typing import Any
+from danaco_core import config
 
-ENV_PREFIX = "DANACO_REMOTE_"
+ENV_PREFIX = "DANACO_CODE_MCP_REMOTE_"
 MIN_KEY_LENGTH = 24
 KNOWN_POOLS = ("linux", "windows", "android", "design-studio")
 
@@ -105,8 +106,8 @@ def _read_key_file(path: str) -> str:
 
 
 def load_settings(config_path: str | None = None, environ: Mapping[str, str] | None = None) -> Settings:
-    """Wczytuje konfigurację: wartości domyślne, plik TOML i nadpisania zmiennymi `DANACO_REMOTE_*`; klucz usługi z pliku klucza."""
-    environ = os.environ if environ is None else environ
+    """Wczytuje konfigurację: wartości domyślne, plik TOML i nadpisania zmiennymi `DANACO_CODE_MCP_REMOTE_*`; klucz usługi z pliku klucza."""
+    environ = config.environment() if environ is None else environ
     path = config_path or environ.get(ENV_PREFIX + "CONFIG", "")
     data: dict[str, Any] = {}
     if path:

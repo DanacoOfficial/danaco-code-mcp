@@ -107,7 +107,7 @@ repozytorium (pola Module, Responsibility, Dependencies, Author, Version, Licens
 
 - Nazwy narzędzi: PascalCase, pierwszy człon = rodzina pojęciowa (Search, Task, Agent, Vm, Programs, Cron, Git) albo nazwa z listy
   bare (`naming.BARE`); kontrola: `python3 services/server/src/check_tool_names.py --list`.
-- Zmienne środowiskowe: `DANACO_TOOLS_<PROGRAM>_<NAZWA>` i `DANACO_CODE_CLI_*`; ujednolicenie do `DANACO_CODE_MCP_<NAZWA>` jest osobną zmianą.
+- Zmienne środowiskowe: `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>`, opisane w `.env.example` i w rejestrze `VARIABLES` modułu `packages/core/src/danaco_core/config.py`, który jako jedyny czyta środowisko procesu; zmienne platformy (`DANACO_SESSION`, `CLAUDE_*`, `HOME`, `PATH`, `TMPDIR`) zostają bez zmian.
 - Nazwy plików, katalogów i identyfikatory po angielsku; komentarze, dokumentacja i opisy narzędzi po polsku.
 
 Repozytorium zdalne: GitHub `DanacoOfficial/danaco-code-mcp` (prywatne).

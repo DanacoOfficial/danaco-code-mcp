@@ -15,7 +15,7 @@
 | **Klucz programu** | `agents` |
 | **Pakiet** | `agents/danaco_agents` (punkt wejścia: `danaco_agents.program.program()`) |
 | **Źródło** | serwer `/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-agents-mcp.py`, ładowany z pliku jako moduł `danaco_agents_legacy` (kod logiki nie jest kopiowany) |
-| **Zmienna wyłączająca** | `DANACO_CODE_CLI_TOOLS_AGENTS_ENABLED=0` |
+| **Zmienna wyłączająca** | `DANACO_CODE_MCP_AGENTS_ENABLED=0` |
 | **Grupa startowa** | `DanacoAgents` |
 
 ## Narzędzia
