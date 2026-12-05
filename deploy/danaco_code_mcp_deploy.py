@@ -2,6 +2,13 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           deploy/danaco_code_mcp_deploy.py
+# Responsibility:   Wdrożenie serwera MCP `Danaco` w miejsce serwerów `danaco-*-mcp` (także `danaco-agents-mcp`.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
 """Wdrożenie serwera MCP `Danaco` w miejsce serwerów `danaco-*-mcp` (także `danaco-agents-mcp`: narzędzia Agent*).
 
 Tryb domyślny `--check` niczego nie zapisuje: wypisuje plan zmian (instalacja, wpis launchera, `servers.tsv`, pliki `tools.json`
@@ -43,7 +50,12 @@ CONFIG_ROOT = Path("/danaco-nexus/danaco-config")
 LAUNCHER = CONFIG_ROOT / "danaco-code-cli-config" / "code-cli" / "danaco-code-cli-launcher"
 TOOLS_FILES_ROOTS = (CONFIG_ROOT / "danaco-users-config", CONFIG_ROOT / "danaco-code-cli-config" / "templates")
 HOOK_ROOTS = (CONFIG_ROOT / "danaco-server-config", CONFIG_ROOT / "danaco-code-cli-config")
-INSTALLED_PARTS = ("core", "shell", "files", "web", "tasks", "session", "programs", "vm", "cron", "lsp", "git", "agents", "build")
+#: Ścieżki repozytorium kopiowane do wydania (układ wydania jest układem repozytorium; usługa zdalna `services/remote` nie jest instalowana).
+INSTALLED_PARTS = ("packages/core", "services/shell", "services/files", "services/web", "services/tasks", "services/session",
+                   "services/programs", "services/vm", "services/cron", "services/lsp", "services/git", "services/agents", "services/server")
+#: Plik uruchamiający serwer, względem korzenia wydania i repozytorium.
+ENTRYPOINT = "services/server/src/mcp_server.py"
+PREVIOUS_LINK_FILE = "install-link.txt"  # w kopii wdrożenia: cel dowiązania instalacji sprzed --apply (wycofanie przywraca dowiązanie)
 REPLACED_SERVERS = ("danaco-programs-mcp", "danaco-files-mcp", "danaco-shell-mcp", "danaco-web-mcp", "danaco-tasks-mcp",
                     "danaco-vm-windows", "danaco-vm-android", "danaco-vm-linux", "danaco-vm-design-studio", "danaco-agents-mcp")
 KEPT_SERVERS: tuple[str, ...] = ()
@@ -135,7 +147,7 @@ def served_names() -> set[str]:
     listę narzędzi razem z pozycjami grup."""
     request = "\n".join(json.dumps(item) for item in ({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
                                                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})) + "\n"
-    completed = subprocess.run([sys.executable, str(REPOSITORY / "build" / "danaco_mcp.py")], input=request, capture_output=True,
+    completed = subprocess.run([sys.executable, str(REPOSITORY / ENTRYPOINT)], input=request, capture_output=True,
                                text=True, timeout=120, check=False, env=os.environ | {GROUPS_VARIABLE: "0"})
     for line in completed.stdout.splitlines():
         try:
@@ -150,7 +162,7 @@ def served_names() -> set[str]:
 def subcategory_entries() -> dict[str, tuple[str, ...]]:
     """Pozycje podkategorii katalogu (`programs/danaco_programs/subcategories.json`) -> narzędzie kategorii nadrzędnej."""
     try:
-        data = json.loads((REPOSITORY / "programs" / "danaco_programs" / "subcategories.json").read_text(encoding="utf-8"))
+        data = json.loads((REPOSITORY / "services" / "programs" / "src" / "danaco_programs" / "subcategories.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     tools = {"3d": "Programs3d", "danaco": "ProgramsOwn"}
@@ -256,7 +268,7 @@ def unified(path: Path, before: str, after: str) -> str:
 def wrapper_text() -> str:
     return ('#!/usr/bin/env python3\n# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official\n'
             '"""Serwer MCP Danaco (monorepo danaco-code-mcp) uruchamiany przez launcher z katalogu serwerów MCP."""\n'
-            'import runpy\n\nrunpy.run_path("/danaco-nexus/danaco-programs/agents/danaco-code-mcp/build/danaco_mcp.py", run_name="__main__")\n')
+            f'import runpy\n\nrunpy.run_path("{INSTALL_DIRECTORY / ENTRYPOINT}", run_name="__main__")\n')
 
 
 def plan(served: set[str], missing: list[str]) -> list[tuple[str, Path, str, str]]:
@@ -539,9 +551,12 @@ def backup(paths: list[Path]) -> Path:
     with tarfile.open(target / "files.tar", "w") as archive:
         for path in existing:
             archive.add(str(path), recursive=False)
-    acl = subprocess.run(["getfacl", "-p", "--absolute-names", *map(str, existing)], capture_output=True, text=True, check=False).stdout
+    acl = subprocess.run(["getfacl", "-p", "--absolute-names", *map(str, existing)], capture_output=True, text=True, check=False,
+                         stdin=subprocess.DEVNULL).stdout if existing else ""
     (target / "acl.txt").write_text(acl, encoding="utf-8")
     (target / "manifest.txt").write_text("\n".join(f"{'existing' if p.exists() else 'new'}\t{p}" for p in paths) + "\n", encoding="utf-8")
+    if INSTALL_DIRECTORY.is_symlink():
+        (target / PREVIOUS_LINK_FILE).write_text(os.readlink(INSTALL_DIRECTORY) + "\n", encoding="utf-8")
     return target
 
 
@@ -560,8 +575,23 @@ def rollback(name: str) -> int:
         if state == "new" and path:
             with contextlib.suppress(FileNotFoundError):
                 os.unlink(path)
+    previous = source / PREVIOUS_LINK_FILE
+    if previous.is_file():
+        restore_install_link(Path(previous.read_text(encoding="utf-8").strip()))
     print(f"Przywrócono pliki z {source}. Następny krok: danaco-code-cli-admin render.")
     return 0
+
+
+def restore_install_link(target: Path) -> None:
+    """Atomowo przywraca dowiązanie instalacji do wydania sprzed `--apply`; brak wydania w katalogu wydań pozostawia dowiązanie bez zmian."""
+    if not target.is_dir():
+        print(f"Wydanie {target} nie istnieje; dowiązanie instalacji bez zmian.", file=sys.stderr)
+        return
+    link = INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + ".link-new")
+    with contextlib.suppress(FileNotFoundError):
+        link.unlink()
+    link.symlink_to(target)
+    os.replace(link, INSTALL_DIRECTORY)
 
 
 def write_preserving(path: Path, text: str) -> None:
@@ -613,7 +643,7 @@ def main(argv: list[str]) -> int:
     if os.geteuid() != 0:
         print("--apply wymaga konta root (sudo) w sesji uwierzytelnionej przez Danaco Official.", file=sys.stderr)
         return 2
-    saved = backup([path for _kind, path, _before, _after in changes]) if changes else None
+    saved = backup([path for _kind, path, _before, _after in changes]) if changes or stale else None
     release = install() if stale or changes else None
     for _kind, path, _before, after in changes:
         write_preserving(path, after)
@@ -624,3 +654,7 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main(sys.argv[1:]))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

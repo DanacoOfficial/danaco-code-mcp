@@ -1,10 +1,46 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .gitignore
+# Responsibility:   Files that git does not track.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# System i edytory
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+
+# Zmienne środowiska i sekrety: wartości leżą poza repozytorium (magazyn sekretów środowiska uruchomieniowego)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Wyniki budowy i zależności
+build/
+dist/
+target/
+node_modules/
 __pycache__/
 *.pyc
 .pytest_cache/
 .venv/
-*.log
+
+# Drzewa robocze gałęzi leżą poza repozytorium (katalog worktrees/ projektu); katalog .worktrees/ nie jest używany
 .worktrees/
 
-# Kopie poświadczeń OAuth konta (nie wchodzą do repozytorium)
-danaco-official/backups/
-/danaco-official/projects/
+# Dzienniki i raporty
+*.log
+gitleaks-report*
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
