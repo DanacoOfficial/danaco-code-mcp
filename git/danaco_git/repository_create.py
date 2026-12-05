@@ -49,6 +49,7 @@ class CreateOptions:
     catalog: repository_catalog.CatalogTarget | None = None
     remote_protocol: str = "ssh"
     token_file: str = ""
+    advanced_security: bool = False
     local_only: bool = False
     dry_run: bool = False
     keep_on_failure: bool = False
@@ -240,9 +241,13 @@ def configure_remote(options: CreateOptions, kind: str, client: repository_remot
     else:
         skipped.append({"step": "custom_properties", "reason": "właściciel jest kontem osobistym (właściwości istnieją tylko w organizacji)"})
     github["labels"] = repository_remote.synchronize_labels(client, owner, name, repository_remote.load_labels())
-    security = repository_remote.configure_security(client, owner, name)
+    advanced = options.advanced_security or options.visibility == "public"
+    security = repository_remote.configure_security(client, owner, name, advanced)
     github["security"] = security
-    unavailable = [feature for feature, state in security.items() if state != "enabled"]
+    not_requested = [feature for feature, state in security.items() if state == "not_requested"]
+    unavailable = [feature for feature, state in security.items() if state == "unavailable"]
+    if not_requested:
+        skipped.append({"step": "security_paid", "reason": f"funkcje płatne w repozytoriach prywatnych nie są włączane bez advanced_security=true: {', '.join(not_requested)}"})
     if unavailable:
         skipped.append({"step": "security", "reason": f"niedostępne w planie lub polityce właściciela: {', '.join(unavailable)}"})
     return options.visibility == "public" or security.get("code-security") == "enabled"
