@@ -101,3 +101,19 @@ uzasadnienie. Wiersz bez uzasadnienia jest błędem weryfikacji.
 <!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
+
+## Etap 3: migracje, zależności, nazwy, nagłówki, kontrakty i właściwości
+
+Każdy obszar leży w pakiecie `tools/verify/<obszar>/` i ma technikę o tej samej nazwie (`--only migrations` itd.). Ustalenia mają regułę, plik, wiersz, wyjaśnienie po polsku i poprawkę; tryb `--fix` poprawia tylko to, co da się zmienić bez zgadywania.
+
+| Obszar | Reguły | `--fix` | Zmienne środowiska |
+|---|---|---|---|
+| `migrations` | `migrations.up-failed`, `down-failed`, `down-incomplete`, `roundtrip-schema-differs`, `irreversible-unmarked`, `destructive-unmarked`, `checksum-mismatch`, `checksum-unlisted`, `checksum-orphan` | dopisuje brakujące sumy do `.github/migration-checksums.tsv` | `DANACO_CODE_MCP_VERIFY_MIGRATIONS_{USER,TIMEOUT,REQUIRE_DOWN,CHECKSUMS,IGNORE_TABLES,DATABASE}` |
+| `dependencies` | `dependencies.undeclared`, `unused`, `duplicate`, `range-conflict`, `version-skew`, `lockfile-mismatch` | brak | `DANACO_CODE_MCP_VERIFY_DEPENDENCIES_{IGNORE,MAX_FILE_BYTES}` |
+| `names` | `names.polish-member`, `names.polish-identifier` | zmienia nazwę pliku i odwołania | `DANACO_CODE_MCP_VERIFY_NAMES_{MEMBERS,TRANSLATIONS,EXCEPTIONS}` |
+| `headers` | `headers.responsibility-generic`, `headers.version-date`, `headers.comment-language` | usuwa datę z pola Version | `DANACO_CODE_MCP_VERIFY_HEADERS_ALLOW_DATE` |
+| `contracts` | `contracts.route-missing`, `route-undocumented`, `required-unhandled`, `version-mismatch`, `status-undeclared`, `ref-unresolved` | brak | `DANACO_CODE_MCP_VERIFY_CONTRACTS_{CHECK_STATUS,MAX_FILE_BYTES}` |
+| `properties` | `properties.unexpected-exception`, `hang`, `return-type` (Python, Hypothesis) | brak | `DANACO_CODE_MCP_VERIFY_PROPERTIES_{MAX_EXAMPLES,CALL_SECONDS,FILE_TIMEOUT,MAX_FILES}` |
+| konfigurowalność (`configurability.py`) | dodane `domain` i `size-literal` | brak | — |
+
+Migracje wykonują się na tymczasowym PostgreSQL (initdb, pg_ctl na 127.0.0.1 i wolnym porcie, katalog usuwany po przebiegu). Programy zewnętrzne wywołuje jedna funkcja `migrations/programs.py:run_program`, punkt podmiany na dostawcę programów. Brak słownika nazw, biblioteki yaml albo pytest z Hypothesis daje ustalenie `environment.*` (niesprawdzone), nigdy zaliczenie. Cykle importów między modułami wykrywa grupa reguł `graph` (`import-cycle`). Testy właściwości dla TypeScript (fast-check), Rust (proptest) i Go (natywny fuzzing) zgłaszają `environment.properties-<ekosystem>`: harnessu jeszcze nie ma.

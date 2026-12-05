@@ -158,7 +158,7 @@ def analyze_file(root: str, path: str, text: str, config: dict, workdir: str) ->
     with open(target, "w", encoding="utf-8") as stream:
         stream.write(harness(path, root, items, settings.value(config, "max_examples"), settings.value(config, "call_seconds")))
     try:
-        code, out, err = run_program("pytest", ["-q", "-p", "no:cacheprovider", "-rf", "--tb=line", target], workdir, settings.value(config, "file_timeout"))
+        code, out, err = run_program("pytest", ["-q", "-p", "no:cacheprovider", "-rf", "--tb=line", target], workdir, settings.value(config, "file_timeout"), {"COLUMNS": "1000"})
     except ToolFailure as error:
         return [Finding("environment.properties-run", path, 1, 1, f"przebieg testów właściwości nie zakończył się: {error}")]
     found = parse_output(out + "\n" + err, items, path)

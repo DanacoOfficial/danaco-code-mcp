@@ -29,7 +29,6 @@ CONTRIBUTING.md	CONTRIBUTING.md	full	0644
 LICENSE	LICENSE	all	0644
 NOTICE	NOTICE	all	0644
 README.md	README.archive.md	archive	0644
-README.md	README.md	full	0644
 SECURITY.md	SECURITY.md	full	0644
 apps/README.md	apps/README.md	dir:apps	0644
 contracts/README.md	contracts/README.md	dir:contracts	0644
@@ -99,7 +98,15 @@ tests/verify/test-verify.sh	test-suite/verify/test-verify.sh	full	0755
 tests/verify/test_techniques.py	test-suite/verify/test_techniques.py	full	0644
 tests/verify/test_rules.py	test-suite/verify/test_rules.py	full	0644
 tests/verify/test_configurability_corpus.py	test-suite/verify/test_configurability_corpus.py	full	0644
+tools/verify/contracts/__init__.py	tools/verify/contracts/__init__.py	full	0644
+tools/verify/contracts/checks.py	tools/verify/contracts/checks.py	full	0644
+tools/verify/contracts/settings.py	tools/verify/contracts/settings.py	full	0644
+tools/verify/properties/__init__.py	tools/verify/properties/__init__.py	full	0644
+tools/verify/properties/checks.py	tools/verify/properties/checks.py	full	0644
+tools/verify/properties/settings.py	tools/verify/properties/settings.py	full	0644
+tests/verify/test_contract_checks.py	test-suite/verify/test_contract_checks.py	full	0644
 tests/verify/test_dependency_checks.py	test-suite/verify/test_dependency_checks.py	full	0644
 tests/verify/test_header_checks.py	test-suite/verify/test_header_checks.py	full	0644
 tests/verify/test_migration_checks.py	test-suite/verify/test_migration_checks.py	full	0644
 tests/verify/test_name_checks.py	test-suite/verify/test_name_checks.py	full	0644
+tests/verify/test_property_checks.py	test-suite/verify/test_property_checks.py	full	0644

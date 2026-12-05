@@ -14,7 +14,6 @@ import importlib.util
 import io
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -277,7 +276,9 @@ class RootTests(RepositoryCase):
     def install(self):
         """Funkcja kopiuje narzędzia weryfikacji do tymczasowego repozytorium i zapisuje konfigurację."""
         target = os.path.join(self.root, "tools", "verify")
-        shutil.copytree(VERIFY_DIRECTORY, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        os.makedirs(target)
+        import shutil as copier  # noqa: PLC0415
+        copier.copytree(VERIFY_DIRECTORY, target, dirs_exist_ok=True, ignore=copier.ignore_patterns("__pycache__", "*.pyc"))
         self.write(".github/verify.json", json.dumps({"mode": "report"}))
         self.write("a.py", "A = 1\n")
         self.commit()
