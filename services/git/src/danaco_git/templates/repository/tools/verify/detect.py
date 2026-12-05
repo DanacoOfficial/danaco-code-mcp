@@ -28,9 +28,10 @@ from dependencies import checks as dependency_checks
 from migrations import checks as migration_checks
 from headers import checks as header_checks
 from names import checks as name_checks
+from properties import checks as property_checks
 from findings import TOOLING_PREFIXES, Finding
 
-TECHNIQUES = ("static-deep", "tests", "hollow", "race", "flaky", "mutation", "rules", "migrations", "dependencies", "names", "headers", "contracts")
+TECHNIQUES = ("static-deep", "tests", "hollow", "race", "flaky", "mutation", "rules", "migrations", "dependencies", "names", "headers", "contracts", "properties")
 ECOSYSTEMS = ("python", "typescript", "go", "rust", "sql")
 EXTENSIONS = {"python": (".py",), "typescript": (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"), "go": (".go",), "rust": (".rs",), "sql": (".sql",)}
 DEFAULT_FLAKY_REPEATS = 3
@@ -87,6 +88,7 @@ HANDLERS: dict[str, dict[str, Callable[..., list[Finding]]]] = {
     "flaky": {"python": _flaky},
     "rules": {"repository": _rules},
     "dependencies": {"repository": lambda r, f, c, w: dependency_checks.analyze(r, tracked(r) if f is None else f, c, w)},
+    "properties": {"repository": lambda r, f, c, w: property_checks.analyze(r, tracked(r) if f is None else f, c, w)},
     "contracts": {"repository": lambda r, f, c, w: contract_checks.analyze(r, tracked(r), c, w)},
     "headers": {"repository": lambda r, f, c, w: header_checks.analyze(r, tracked(r) if f is None else f, c, w)},
     "names": {"repository": lambda r, f, c, w: name_checks.analyze(r, tracked(r) if f is None else f, c, w)},

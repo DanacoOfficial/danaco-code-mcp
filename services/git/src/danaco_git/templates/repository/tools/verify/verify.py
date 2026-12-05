@@ -47,10 +47,10 @@ MODES = ("report", "block")
 LEVELS = {
     "pre-commit": ("static", "rules", "hollow", "config", "standard", "secrets"),
     "pre-push": ("static", "rules", "deep", "hollow", "tests", "config", "standard", "secrets"),
-    "full": ("static", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "migrations", "dependencies", "names", "headers", "contracts", "property", "config", "standard", "secrets"),
-    "release": ("static", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts", "property", "config", "standard", "secrets", "audit"),
+    "full": ("static", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "migrations", "dependencies", "names", "headers", "contracts", "properties", "property", "config", "standard", "secrets"),
+    "release": ("static", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts", "properties", "property", "config", "standard", "secrets", "audit"),
 }
-STAGE_NUMBERS = {"static": 1, "rules": 1, "deep": 1, "tests": 2, "race": 2, "quality": 3, "hollow": 3, "mutation": 3, "flaky": 3, "migrations": 4, "dependencies": 4, "names": 1, "headers": 1, "contracts": 4, "property": 4, "config": 5, "standard": 6, "secrets": 6, "audit": 7}
+STAGE_NUMBERS = {"static": 1, "rules": 1, "deep": 1, "tests": 2, "race": 2, "quality": 3, "hollow": 3, "mutation": 3, "flaky": 3, "migrations": 4, "dependencies": 4, "names": 1, "headers": 1, "contracts": 4, "properties": 4, "property": 4, "config": 5, "standard": 6, "secrets": 6, "audit": 7}
 SANDBOX_STAGES = ("tests", "race", "quality", "mutation", "flaky", "property", "migrations")
 PYTEST_PARALLEL = ["-n", "auto", "--dist", "loadfile"]
 MANIFESTS = {"pyproject.toml": "python", "requirements.txt": "python", "package.json": "node", "go.mod": "go", "Cargo.toml": "rust"}
@@ -528,7 +528,7 @@ def run_level(root: str, config: dict, level: str, base: str, only: set[str] | N
                 steps += shell_tests(root, config, timeout)
             elif stage == "rules":
                 steps += rules.run_rules(root, config, files, changed if staged else None, None, fix)
-            elif stage in ("deep", "race", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts"):
+            elif stage in ("deep", "race", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts", "properties"):
                 scope = technique_files(stage, level, changed, root, base, mutation_scope)
                 if scope is not None and not scope:
                     continue
