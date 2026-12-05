@@ -146,8 +146,21 @@ class ScaffoldTests(helpers.unittest.TestCase):
             target = os.path.join(directory, "README.md")
             repository_scaffold.render_project_readme(target, scaffold_values("aplikacja"), ("workspace",))
             text = Path(target).read_text(encoding="utf-8")
-        self.assertIn("└── workspace/", text)
+        self.assertIn("├── workspace/", text)
+        self.assertIn("└── .deployments.lock", text)
         self.assertIn("| `workspace/` |", text)
+        self.assertNotIn("@@", text)
+
+    def test_project_readme_shows_the_full_layout_of_the_standard(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            target = os.path.join(directory, "README.md")
+            repository_scaffold.render_project_readme(target, scaffold_values("aplikacja"), ())
+            text = Path(target).read_text(encoding="utf-8")
+        for name in ("releases/", "environments/", "previews/", "staging/", "production/", "build/", "data/", "logs/", "deployments.tsv", "requests/", "inbox/", "outbox/", "state/",
+                     "danaco-official/", "worktrees/", "repository/", ".deployments.lock"):
+            self.assertIn(name, text)
+        self.assertNotIn("pustych katalogów się nie zakłada", text)
+        self.assertNotIn("powstają, gdy projekt dostaje wydania", text)
         self.assertNotIn("@@", text)
 
     def test_labels_are_unique_and_complete(self) -> None:
@@ -308,7 +321,20 @@ class ToolTests(helpers.RepoCase):
         self.assertFalse(result.get("isError"), self.text(result))
         data = self.data(result)
         project = os.path.join(self.parent, "acme-sample")
-        self.assertEqual(sorted(os.listdir(project)), ["README.md", "repository", "workspace", "worktrees"])
+        self.assertEqual(sorted(os.listdir(project)), sorted([".deployments.lock", "README.md", "build", "danaco-official", "data", "environments", "logs", "releases", "repository", "requests",
+                                                              "workspace", "worktrees"]))
+        for relative in repository_scaffold.PROJECT_DIRECTORIES:
+            self.assertTrue(os.path.isdir(os.path.join(project, relative)), relative)
+        for relative in ("environments/previews", "environments/staging", "environments/production", "data/staging", "data/production", "data/previews", "logs/staging", "logs/production",
+                         "requests/inbox", "requests/outbox", "requests/state"):
+            self.assertTrue(os.path.isdir(os.path.join(project, relative)), relative)
+        with open(os.path.join(project, "logs", "deployments.tsv"), encoding="utf-8") as stream:
+            self.assertEqual(stream.read(), repository_scaffold.DEPLOYMENTS_HEADER)
+        self.assertEqual(os.path.getsize(os.path.join(project, ".deployments.lock")), 0)
+        with open(os.path.join(project, "README.md"), encoding="utf-8") as stream:
+            readme = stream.read()
+        self.assertIn("environments/", readme)
+        self.assertNotIn("pustych katalogów się nie zakłada", readme)
         self.assertEqual(oct(os.stat(project).st_mode & 0o7777), "0o2775")
         subject = helpers.git(os.path.join(project, "repository"), "log", "--format=%s")
         self.assertEqual(subject.strip(), repository_create.COMMIT_SUBJECT)

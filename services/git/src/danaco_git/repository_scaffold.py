@@ -163,18 +163,55 @@ def render_repository(destination: str, values: Values, directory: str = TEMPLAT
     return written
 
 
+#: Pełny układ katalogu projektu (standard projektu 2.2): katalogi względem korzenia projektu, rodzic przed dzieckiem.
+PROJECT_DIRECTORIES = ("repository", "worktrees", "releases", "environments", "environments/previews", "environments/staging", "environments/production", "build", "data",
+                       "data/staging", "data/production", "data/previews", "logs", "logs/staging", "logs/production", "requests", "requests/inbox", "requests/outbox",
+                       "requests/state", "danaco-official")
+DEPLOYMENTS_HEADER = "czas_utc\takcja\telement\tetap\twydanie\tcommit\twynik\tkonto\tpoprzednie\n"
+#: Pliki układu projektu: ścieżka względem korzenia projektu i początkowa treść.
+PROJECT_FILES = (("logs/deployments.tsv", DEPLOYMENTS_HEADER), (".deployments.lock", ""))
+#: Drzewo projektu do README: (nazwa, opis, dzieci); katalogi kont wstawia się przed `.deployments.lock`.
+TREE = (
+    ("README.md", "ten opis", ()),
+    ("repository/", "jedyny klon repozytorium, gałąź main", ()),
+    ("worktrees/", "drzewa robocze gałęzi w toku (puste, gdy nic nie trwa)", ()),
+    ("releases/", "niezmienne wydania: releases/<element>/<RRRRMMDD-GGMMSS>-<commit>/", ()),
+    ("environments/", "wskaźniki do wydań", (("previews/", "podglądy PR: pr-<N>/<element>", ()), ("staging/", "<element>/current", ()),
+                                                ("production/", "<element>/current i previous", ()))),
+    ("build/", "trwałe drzewa budowy poza repozytorium: build/<element>/", ()),
+    ("data/", "trwałe dane niezależne od wydań", (("staging/", "data/staging/<element>/", ()), ("production/", "data/production/<element>/", ()),
+                                               ("previews/", "dane podglądów: pr-<N>/", ()))),
+    ("logs/", "dzienniki", (("deployments.tsv", "historia operacji wydań", ()), ("staging/", "logi plikowe: <element>/", ()), ("production/", "logi plikowe: <element>/", ()))),
+    ("requests/", "wnioski projektu", (("inbox/", "wnioski o konta, porty i strony", ()), ("outbox/", "odpowiedzi", ()), ("state/", "stan wniosków", ()))),
+    ("danaco-official/", "katalog konta danaco-official w projekcie", ()),
+)
+LOCK_ENTRY = (".deployments.lock", "blokada wykluczająca równoległe operacje wydań", ())
+#: Wiersze tabeli README dla pozycji poza trzema stałymi wierszami szablonu: (pozycja, rola, kto tworzy, trwały).
+ROWS = (("releases/", "niezmienne wydania tylko do odczytu", "wydanie serwerowe", "tak"), ("environments/", "wskaźniki do wydań (previews, staging, production)", "wydanie serwerowe", "tak"),
+        ("build/", "trwałe drzewa budowy poza repozytorium", "skrypty budowy", "tak"), ("data/", "trwałe dane i bazy (staging, production, previews)", "aplikacje", "tak"),
+        ("logs/", "deployments.tsv i logi plikowe (staging, production)", "wydanie serwerowe", "tak"), ("requests/", "wnioski projektu (inbox, outbox, state)", "projekt", "tak"),
+        ("danaco-official/", "katalog konta danaco-official", "GitRepositoryCreate", "tak"), (".deployments.lock", "blokada operacji wydań", "GitRepositoryCreate", "tak"))
+
+
+def tree_lines(entries: tuple, prefix: str = "") -> list[str]:
+    """Zwraca wiersze drzewa dla wpisów (nazwa, opis, dzieci) z gałęziami `├──` i `└──`."""
+    lines: list[str] = []
+    for index, (name, comment, children) in enumerate(entries):
+        last = index == len(entries) - 1
+        lines.append(f"{prefix}{'└──' if last else '├──'} {name}" + (f"  {comment}" if comment else ""))
+        lines += tree_lines(children, prefix + ("    " if last else "│   "))
+    return lines
+
+
 def project_tree(account_directories: tuple[str, ...]) -> tuple[str, str]:
-    """Buduje drzewo katalogów projektu i wiersze tabeli dla katalogów kont do README katalogu projektu."""
-    lines = ["├── README.md        ten opis", "├── repository/      klon repozytorium, gałąź main",
-             "├── worktrees/       drzewa robocze gałęzi w toku (puste, gdy nic nie trwa)"]
-    rows = ""
-    for index, name in enumerate(account_directories):
-        branch = "└──" if index == len(account_directories) - 1 else "├──"
-        lines.append(f"{branch} {name}/ katalog podany przez zlecającego")
-        rows += f"| `{name}/` | katalog podany przez zlecającego | zlecający | tak |\n"
-    if not account_directories:
-        lines[-1] = lines[-1].replace("├──", "└──", 1)
-    return "\n".join(lines), rows
+    """Buduje pełne drzewo katalogów projektu (standard 2.2) i wiersze tabeli README; katalogi kont spoza układu stałego idą przed `.deployments.lock`."""
+    fixed = {name.rstrip("/") for name, _, _ in TREE}
+    extra = tuple(name for name in account_directories if name not in fixed)
+    entries = TREE + tuple((f"{name}/", "katalog podany przez zlecającego", ()) for name in extra) + (LOCK_ENTRY,)
+    rows = "".join(f"| `{name}` | {role} | {who} | {durable} |\n" for name, role, who, durable in ROWS[:-1])
+    rows += "".join(f"| `{name}/` | katalog podany przez zlecającego | zlecający | tak |\n" for name in extra)
+    rows += "| `{}` | {} | {} | {} |\n".format(*ROWS[-1])
+    return "\n".join(tree_lines(entries)), rows
 
 
 def render_project_readme(path: str, values: Values, account_directories: tuple[str, ...],

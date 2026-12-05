@@ -22,8 +22,8 @@ narzędziem `GitRepositoryCreate` dnia @@DATE@@.
 @@PROJECT_TREE@@
 ```
 
-Katalogi `releases/`, `environments/`, `data/` i `logs/` powstają, gdy projekt dostaje wydania serwerowe
-(wydania, środowiska, dane, dzienniki); pustych katalogów się nie zakłada.
+Układ jest pełny od założenia projektu (standard projektu 2.2): `releases/`, `environments/`, `build/`, `data/`, `logs/`
+i `requests/` istnieją od początku i czekają na wydania serwerowe, dane, dzienniki i wnioski.
 
 ## Kto korzysta
 Osoby i agenci pracujący nad projektem.
