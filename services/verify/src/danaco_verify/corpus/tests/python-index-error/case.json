@@ -1,0 +1,14 @@
+{
+  "area": "tests",
+  "expect": [
+    {
+      "rule": "test.failed.exception",
+      "path": "src/items.py"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "pytest"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "clippy:unwrap_used",
+      "path": "src/lib.rs"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "cargo"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "oxlint:eslint(use-isnan)",
+      "path": "src/check.js"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "oxlint"
+  ]
+}

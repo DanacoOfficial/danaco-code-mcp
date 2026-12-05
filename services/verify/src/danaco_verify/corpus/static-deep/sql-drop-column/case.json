@@ -1,0 +1,15 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "squawk:ban-drop-column",
+      "path": "migrations/002.sql"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "squawk",
+    "sqlfluff"
+  ]
+}

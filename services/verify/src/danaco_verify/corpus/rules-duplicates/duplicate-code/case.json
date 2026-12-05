@@ -1,0 +1,16 @@
+{
+  "area": "rules-duplicates",
+  "expect": [
+    {
+      "rule": "structure.duplicate-code",
+      "path": "src/b.py"
+    }
+  ],
+  "config": {
+    "rules": {
+      "duplicate_window": 4,
+      "max_duplicate_ratio": 1
+    }
+  },
+  "scope": "full"
+}

@@ -1,0 +1,115 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/verify/src/danaco_verify/area.py
+# Responsibility:   Plugin interface: the Area base class and the context passed to an area.
+# Dependencies:     danaco_verify/finding.py, danaco_verify/providers.py, danaco_verify/settings.py
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+"""Interfejs wtyczki: obszar (Area) to jedna rodzina kontroli. Obszar deklaruje identyfikator, tytuł, zakresy, programy i ekosystemy, a w metodzie analyze zwraca ustalenia
+z dokładnym miejscem. Kontekst (AreaContext) daje obszarowi pliki, konfigurację, tryb poprawek i dostawcę programów."""
+from __future__ import annotations
+
+import os
+import subprocess
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+
+from danaco_verify.finding import FAIL, MISSING, OK, AreaResult, Finding
+from danaco_verify.providers import ProgramMissing, ProviderChain, ProviderError, RunResult
+from danaco_verify.settings import Settings
+
+SCOPES = ("staged", "full", "release")
+
+
+@dataclass
+class AreaContext:
+    """Klasa AreaContext opisuje jedno wywołanie obszaru: korzeń repozytorium, zakres, tryb, pliki, konfigurację, dostawcę programów i katalog roboczy."""
+
+    root: str
+    scope: str
+    mode: str
+    files: list[str]
+    config: dict
+    settings: Settings
+    providers: ProviderChain
+    workdir: str
+    all_files: list[str] = field(default_factory=list)
+    changed_files: list[str] | None = None
+
+    @property
+    def fix(self) -> bool:
+        """Zwraca prawdę w trybie fix: obszar może zapisać poprawki i oznaczyć ustalenia fix_applied=True."""
+        return self.mode == "fix"
+
+    def area_config(self, area: str) -> dict:
+        """Zwraca konfigurację obszaru z sekcji areas.<id> pliku .github/verify.json (pusty słownik, gdy jej nie ma)."""
+        return dict(self.config.get("areas", {}).get(area, {}))
+
+    def path(self, relative: str) -> str:
+        """Zwraca ścieżkę bezwzględną pliku repozytorium."""
+        return os.path.join(self.root, relative)
+
+    def read(self, relative: str) -> str:
+        """Czyta plik repozytorium jako UTF-8 (znaki niepoprawne zastępowane) i zamyka go."""
+        with open(self.path(relative), encoding="utf-8", errors="replace") as stream:
+            return stream.read()
+
+    def select(self, *suffixes: str) -> list[str]:
+        """Zwraca pliki zakresu o podanych rozszerzeniach (bez argumentów wszystkie pliki zakresu)."""
+        return [name for name in self.files if not suffixes or name.endswith(suffixes)]
+
+    def run_program(self, program: str, arguments: Sequence[str], *, cwd: str | None = None, extra: Sequence[str] = (), env: Mapping[str, str] | None = None,
+                    stdin: str | None = None, timeout: int | None = None, files: Mapping[str, bytes] | None = None) -> RunResult:
+        """Uruchamia program zewnętrzny przez dostawcę (lokalnie albo zdalnie); brak programu to ProgramMissing z instrukcją."""
+        return self.providers.run(program, arguments, cwd or self.root, extra=extra, env=env, stdin=stdin, timeout=timeout, files=files)
+
+    def git(self, *arguments: str) -> str:
+        """Zwraca wyjście polecenia git w korzeniu repozytorium (bez zmiennych GIT_*, które ustawiają hooki)."""
+        environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_") or key == "GIT_INDEX_FILE"}
+        done = subprocess.run(["git", "-C", self.root, *arguments], capture_output=True, text=True, check=False, env=environment, errors="replace")
+        return done.stdout
+
+
+class Area:
+    """Klasa Area jest klasą bazową obszaru. Podklasa ustawia pola klasy i implementuje analyze (albo run, gdy chce zwrócić kilka kroków)."""
+
+    id: str = ""
+    title: str = ""
+    scopes: tuple[str, ...] = ("full", "release")
+    ecosystems: tuple[str, ...] = ()
+    programs: tuple[str, ...] = ()
+    fixable: bool = False
+    corpus: str = ""  # Katalog korpusu względem pakietu danaco_verify (domyślnie corpus/<id>).
+
+    def analyze(self, ctx: AreaContext) -> list[Finding]:
+        """Zwraca ustalenia obszaru dla kontekstu; ustalenia środowiskowe (rule zaczyna się od environment.) oznaczają obszar niesprawdzony."""
+        raise NotImplementedError
+
+    def run(self, ctx: AreaContext) -> list[AreaResult]:
+        """Wykonuje obszar i zwraca kroki z czasem i statusem; ProgramMissing daje status missing z instrukcją, ProviderError status fail z opisem."""
+        started = time.perf_counter()
+        try:
+            found = [item if item.area else Finding(**{**item.__dict__, "area": self.id}) for item in self.analyze(ctx)]
+        except ProgramMissing as error:
+            return [AreaResult(self.id, self.title, MISSING, time.perf_counter() - started, [f"błąd: {error}"])]
+        except ProviderError as error:
+            return [AreaResult(self.id, self.title, FAIL, time.perf_counter() - started, [f"program kontroli nie wykonał pracy: {error}"])]
+        real = [item for item in found if not item.environment]
+        environment = [item for item in found if item.environment]
+        elapsed = time.perf_counter() - started
+        detail = [item.render() for item in found]
+        if any(not item.fix_applied for item in real):
+            return [AreaResult(self.id, self.title, FAIL, elapsed, detail, found)]
+        if real:
+            return [AreaResult(self.id, self.title, OK, elapsed, detail, found)]
+        if environment:
+            return [AreaResult(self.id, self.title, MISSING, elapsed, ["niesprawdzone: " + environment[0].message, *detail], found)]
+        return [AreaResult(self.id, self.title, OK, elapsed, [], [])]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

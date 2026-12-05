@@ -1,0 +1,16 @@
+{
+  "area": "mutation",
+  "expect": [
+    {
+      "rule": "mutation.survived",
+      "path": "src/price.ts"
+    }
+  ],
+  "config": {
+    "mutation_scope": "all"
+  },
+  "scope": "full",
+  "requires": [
+    "vitest"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "mypy:union-attr",
+      "path": "src/lookup.py"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "mypy",
+    "ruff"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "area": "hollow",
+  "expect": [
+    {
+      "rule": "hollow.no-assertion",
+      "path": "tests/test_totals.py"
+    }
+  ],
+  "config": {},
+  "scope": "full"
+}

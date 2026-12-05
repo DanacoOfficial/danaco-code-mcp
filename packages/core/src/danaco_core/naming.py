@@ -24,7 +24,7 @@ MAX_LENGTH = 64 - len(PREFIX)
 NAME_PATTERN = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 
 #: Zamknięty słownik rodzin pojęciowych (B.3.2); pierwszy człon nazwy.
-FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git")
+FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git", "Project")
 #: Zamknięta lista nazw bez rodziny (B.3.3).
 BARE: tuple[str, ...] = ("Read", "Write", "Edit", "Stat", "NotebookEdit", "Bash", "Jobs", "PowerShell", "Fetch", "Report", "Status",
                          "Monitor", "Lsp", "Nurt")

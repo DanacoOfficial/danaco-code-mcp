@@ -41,6 +41,7 @@ tools/                     gate.sh (bramka testów), danaco-header, standard/ (k
 
 | Katalog | Program | Narzędzia |
 |---|---|---|
+<<<<<<< HEAD
 | `services/shell/` | Danaco Shell | `Bash`, `Jobs`, `Monitor`, `PowerShell` |
 | `services/files/` | Danaco Files | `Read`, `Write`, `Edit`, `NotebookEdit`, `Stat`, `SearchFile`, `SearchContent` |
 | `services/web/` | Danaco Web | `Fetch`, `SearchWeb` |
@@ -50,8 +51,21 @@ tools/                     gate.sh (bramka testów), danaco-header, standard/ (k
 | `services/vm/` | Danaco Vm | `VmCatalog`, `Vm<Pula><Operacja>` (Windows, Android, Linux, DesignStudio; 42) |
 | `services/cron/` | Danaco Cron | `CronCreate`, `CronList`, `CronDelete` |
 | `services/lsp/` | Danaco Lsp | `Lsp`, `SearchCode` |
-| `services/git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepositoryCreate` |
+| `services/git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepositoryCreate`, `ProjectVerify` |
 | `services/agents/` | Danaco Agents | narzędzia `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList` (opis: `services/agents/program.md`) |
+=======
+| `shell/` | Danaco Shell | `Bash`, `Jobs`, `Monitor`, `PowerShell` |
+| `files/` | Danaco Files | `Read`, `Write`, `Edit`, `NotebookEdit`, `Stat`, `SearchFile`, `SearchContent` |
+| `web/` | Danaco Web | `Fetch`, `SearchWeb` |
+| `tasks/` | Danaco Tasks | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` |
+| `session/` | Danaco Session | `Report`, `Status` |
+| `programs/` | Danaco Programs | `SearchPrograms`, `ProgramsCatalog`, `ProgramsDescribe`, `ProgramsRun`, `Programs<Kategoria>` (16) |
+| `vm/` | Danaco Vm | `VmCatalog`, `Vm<Pula><Operacja>` (Windows, Android, Linux, DesignStudio; 42) |
+| `cron/` | Danaco Cron | `CronCreate`, `CronList`, `CronDelete` |
+| `lsp/` | Danaco Lsp | `Lsp`, `SearchCode` |
+| `git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepositoryCreate`, `ProjectVerify` |
+| `agents/` | Danaco Agents | port wstrzymany; narzędzia agentów działają na serwerze `danaco-agents-mcp` (`deploy/README.md`, sekcja „Procedura”) |
+>>>>>>> c2e2837 (fix(verify): complete the template manifest, the Project tool family and the integration of the stage 3 modules)
 
 ## Narzędzia natywne
 

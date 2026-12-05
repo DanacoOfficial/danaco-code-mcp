@@ -125,7 +125,7 @@ class HistoryTests(helpers.RepoCase):
         self.assertEqual(history.render_log({"commits": [], "next_skip": None}), "Brak rewizji.")
 
     def test_log_refs_rendered(self) -> None:
-        helpers.git(self.root, "tag", "v1")
+        helpers.git(self.root, "-c", "tag.gpgsign=false", "tag", "v1")
         self.assertIn("v1", history.render_log(history.log(self.root, max_count=1)))
 
     def test_log_of_empty_repository(self) -> None:

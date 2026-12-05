@@ -1,0 +1,15 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "sqlfluff:PRS",
+      "path": "queries/users.sql"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "sqlfluff",
+    "squawk"
+  ]
+}
