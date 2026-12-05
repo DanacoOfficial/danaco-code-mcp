@@ -619,7 +619,7 @@ def migration_references(ctx: Context) -> list[str]:
 
 def first_changed_line(diff: str) -> int:
     """Zwraca numer pierwszego zmienionego wiersza nowej wersji pliku z różnicy w formacie unified (1, gdy zmiana tylko usuwa wiersze)."""
-    match = re.search(r"^@@ -\S+ \+(\d+)", diff, re.MULTILINE)
+    match = re.search(r"^@{2} -\S+ \+(\d+)", diff, re.MULTILINE)
     return max(1, int(match.group(1))) if match else 1
 
 
