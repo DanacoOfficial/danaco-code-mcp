@@ -87,7 +87,7 @@ Polecenia pierwszego planu działają w sesji bash (stan przechodzi między wywo
 - `tools/gate.sh` — testy rdzenia i programów (osobne procesy), testy wdrożenia, kontrola nazw, start serwera i `tools/list`.
 - `python3 -I tools/standard/check-project-standard.py --full` — kontrola standardu projektu (naruszeń ma być 0).
 - Haki git (`git config core.hooksPath .githooks`): `pre-commit` uruchamia kontrolę standardu na zmianach w indeksie, `pre-push` pełną kontrolę
-  standardu i testy repozytorium (`tests/run-all.sh`, w tym bramkę).
+  standardu; testy programów uruchamia `tools/gate.sh` jednym przebiegiem przed zgłoszeniem zmiany do scalenia.
 - `deploy/danaco_code_mcp_deploy.py --check` — plan wdrożenia; `--apply` w sesji uwierzytelnionej przez Danaco Official; `--rollback KOPIA`
   przywraca pliki i dowiązanie instalacji (`deploy/README.md`).
 

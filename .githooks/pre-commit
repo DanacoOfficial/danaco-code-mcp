@@ -10,10 +10,11 @@
 # Version:          0.1.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Hak pre-commit: poziom pre-commit pełnej weryfikacji lokalnej (kilka sekund) na zmianach w indeksie.
+# Hak pre-commit: odrzucenie zapisów rozmów w indeksie, potem poziom pre-commit pełnej weryfikacji lokalnej (kilka sekund) na zmianach w indeksie.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
+bash tools/ci/check-no-transcripts.sh --staged
 python3 -I tools/verify/verify.py --root "$root" --level pre-commit

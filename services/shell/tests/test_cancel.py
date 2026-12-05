@@ -69,7 +69,7 @@ class CancelTests(unittest.TestCase):
 
     def test_cancelled_bash_is_stopped_and_gets_no_response(self) -> None:
         marker = Path(self.tmp, "marker")
-        self.start(41, "Bash", {"command": f"python3 -c 'import time; time.sleep(20)'; touch {marker}"})
+        self.start(41, "Bash", {"command": f"perl -e 'select(undef,undef,undef,20)'; touch {marker}"})
         self.assertTrue(self.wait_until(lambda: any((d / "pgid").exists() for d in self.job_dirs())))
         self.cancel(41)
         self.assertTrue(self.wait_until(lambda: any((d / "result.json").exists() for d in self.job_dirs())))
@@ -81,7 +81,7 @@ class CancelTests(unittest.TestCase):
     def test_session_survives_cancel(self) -> None:
         tools.SERVER.handle({"jsonrpc": "2.0", "id": 50, "method": "tools/call",
                              "params": {"name": "Bash", "arguments": {"command": "export KEEP=1"}}}, sync=True)
-        self.start(51, "Bash", {"command": "python3 -c 'import time; time.sleep(20)'"})
+        self.start(51, "Bash", {"command": "perl -e 'select(undef,undef,undef,20)'"})
         self.assertTrue(self.wait_until(lambda: len(self.job_dirs()) >= 2 and (self.job_dirs()[-1] / "pgid").exists()))
         self.cancel(51)
         self.assertTrue(self.wait_until(lambda: (self.job_dirs()[-1] / "result.json").exists()))
@@ -92,7 +92,7 @@ class CancelTests(unittest.TestCase):
 
     def test_cancel_interrupts_jobs_wait(self) -> None:
         tools.SERVER.handle({"jsonrpc": "2.0", "id": 60, "method": "tools/call",
-                             "params": {"name": "Bash", "arguments": {"command": "python3 -c 'import time; time.sleep(20)'", "background": True}}}, sync=True)
+                             "params": {"name": "Bash", "arguments": {"command": "perl -e 'select(undef,undef,undef,20)'", "background": True}}}, sync=True)
         started = time.monotonic()
         self.start(61, "Jobs", {"action": "status", "wait_s": 3})  # reguła 3 sekund: wait_s najwyżej 3 s
         time.sleep(0.5)
@@ -107,9 +107,9 @@ class CancelTests(unittest.TestCase):
     def test_handoff_over_limit_warns(self) -> None:
         with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_MAX": "1"}):
             tools.SERVER.handle({"jsonrpc": "2.0", "id": 70, "method": "tools/call",
-                                 "params": {"name": "Bash", "arguments": {"command": "python3 -c 'import time; time.sleep(20)'", "background": True}}}, sync=True)
+                                 "params": {"name": "Bash", "arguments": {"command": "perl -e 'select(undef,undef,undef,20)'", "background": True}}}, sync=True)
             tools.SERVER.handle({"jsonrpc": "2.0", "id": 71, "method": "tools/call",
-                                 "params": {"name": "Bash", "arguments": {"command": "python3 -c 'import time; time.sleep(20)'"}}}, sync=True)
+                                 "params": {"name": "Bash", "arguments": {"command": "perl -e 'select(undef,undef,undef,20)'"}}}, sync=True)
         text = "".join(b.get("text", "") for b in self.replies(71)[0]["result"]["content"])
         self.assertIn("BG job-", text)
         self.assertIn("przy limicie 1", text)

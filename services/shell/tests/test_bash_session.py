@@ -83,7 +83,7 @@ class BashSessionTests(unittest.TestCase):
 
     def test_03_timeout_moves_to_background(self) -> None:
         # reguła 3 sekund: polecenie dłuższe niż 3 s przechodzi w tło bez przerywania (bez pola timeout_s)
-        failed, text, data = self.call("Bash", {"command": "python3 -c 'import time; time.sleep(4)'; echo slow-done"})
+        failed, text, data = self.call("Bash", {"command": "perl -e 'select(undef,undef,undef,4)'; echo slow-done"})
         self.assertFalse(failed, text)
         self.assertIn("BG job-", text)
         self.assertIn("po 3s", text)

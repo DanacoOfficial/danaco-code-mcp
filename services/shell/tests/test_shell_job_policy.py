@@ -30,7 +30,7 @@ import test_shell_mcp as base
 
 class WaitCeilingTests(base.ShellCase):
     def test_until_and_wait_for_without_wait_s_stop_at_the_ceiling(self):
-        slow = self.background("python3 -c 'import time; time.sleep(30)'")
+        slow = self.background("perl -e 'select(undef,undef,undef,30)'")
         with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_WAIT_MAX_S": "1"}):
             for arguments in ({"until": "exit"}, {"until": "any"}, {"wait_for": "never-appears"}):
                 with self.subTest(arguments=arguments):

@@ -116,7 +116,7 @@ class SnapshotFileTests(ReviewCase):
         self.run_shell("V=stara")
         outcome: list = []
         thread = threading.Thread(target=lambda: outcome.append(
-            self.run_shell("V=zmiana_w_tle; cd /; touch started; python3 -c 'import time; time.sleep(5)'")))
+            self.run_shell("V=zmiana_w_tle; cd /; touch started; perl -e 'select(undef,undef,undef,5)'")))
         thread.start()
         thread.join()
         self.assertTrue(self.text(outcome[0]).startswith("BG "), self.text(outcome[0]))
@@ -134,7 +134,7 @@ class RaceTests(ReviewCase):
         second: list = []
         # reguła 3 sekund: A przechodzi w tło po 3 s i kończy się chwilę później; B zaczyna czekać na powłokę (najwyżej 3 s) po 1,2 s,
         # więc powłoka zwalnia się w oknie jego oczekiwania i B dostaje nową powłokę odtworzoną z migawki
-        a = threading.Thread(target=lambda: first.append(self.run_shell(f"touch {self.root}/started; python3 -c 'import time; time.sleep(3.6)'; echo A-koniec")))
+        a = threading.Thread(target=lambda: first.append(self.run_shell(f"touch {self.root}/started; perl -e 'select(undef,undef,undef,3.6)'; echo A-koniec")))
         a.start()
         self.wait_file("started")
         time.sleep(1.2)
@@ -159,7 +159,7 @@ class RaceTests(ReviewCase):
         with mock.patch.object(shell_session.ShellSession, "detach", slow_detach), \
                 mock.patch.object(shell, "finish_event", lambda job: seen.append(job.background)):
             # polecenie kończy się w trakcie opóźnionego przekazania w tło (przekazanie po 3 s trwa jeszcze 1,2 s)
-            result = self.run_shell("python3 -c 'import time; time.sleep(3.6)'; echo gotowe")
+            result = self.run_shell("perl -e 'select(undef,undef,undef,3.6)'; echo gotowe")
             self.assertTrue(self.wait_for(lambda: bool(seen)))
         self.assertEqual(seen, [True], self.text(result))
 
@@ -176,7 +176,7 @@ class JobsFixTests(ReviewCase):
 
     def test_rerun_of_a_handed_off_job_keeps_the_job_limit_and_has_no_foreground_phase(self):
         # reguła 3 sekund: timeout_s jest limitem całego zadania w tle, więc rerun przenosi go do nowego zadania w tle (bez pierwszego planu)
-        first = self.run_shell("python3 -c 'import time; time.sleep(4)'; echo zakonczone-normalnie", timeout_s=60)
+        first = self.run_shell("perl -e 'select(undef,undef,undef,4)'; echo zakonczone-normalnie", timeout_s=60)
         self.assertTrue(self.text(first).startswith("BG job-1 po 3s"), self.text(first))
         self.assertTrue(self.wait_finished("job-1").startswith("DONE"))
         rerun = self.job(action="rerun", job_id="job-1")

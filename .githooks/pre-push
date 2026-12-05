@@ -4,13 +4,13 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           .githooks/pre-push
-# Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range, pre-push level of the local verification.
-# Dependencies:     tools/verify/verify.py, gitleaks
+# Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range, full project standard check.
+# Dependencies:     tools/standard/check-project-standard.py, gitleaks
 # Author:           Danaco Official
 # Version:          0.1.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Hak pre-push: zakaz bezpośredniego push do main i usunięcia main, gitleaks na wypychanym zakresie, testy.
+# Hak pre-push: zakaz bezpośredniego push do main i usunięcia main, gitleaks na wypychanym zakresie, pełna kontrola standardu.
 # Zmiany trafiają do main przez pull request i kolejkę scalania.
 set -euo pipefail
 
@@ -42,4 +42,6 @@ while read -r _ local_sha remote_ref remote_sha; do
   fi
 done
 
-python3 -I tools/verify/verify.py --root "$root" --level pre-push --only static,tests,config,standard
+# Kontrola standardu projektu w pełnym zakresie. Testy programów uruchamia `tools/gate.sh` jednym przebiegiem przed zgłoszeniem zmiany do scalenia:
+# każdy program ma stan globalny procesu i własny katalog testów, więc selekcja testów dotkniętych zmianą (`verify.py --level pre-push`) tu nie działa.
+python3 -I tools/standard/check-project-standard.py --full --root "$root"

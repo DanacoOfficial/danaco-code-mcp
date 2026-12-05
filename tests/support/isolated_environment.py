@@ -15,7 +15,7 @@ katalogu z zmiennej `TMPDIR`, gdy zmienne `DANACO_TOOLS_CORE_*` nie wskazują in
 te pliki w katalogu tymczasowym uruchamiającego. Wtyczka ustawia zmienną `TMPDIR` na własny katalog procesu testowego od konfiguracji pytest
 (przed testami i przed przygotowaniem klas testowych) i usuwa ten katalog razem z zawartością po przebiegu. Katalogi tworzone przez sam test
 przez moduł `tempfile` zostają tam, gdzie wskazuje pierwotny `TMPDIR`, więc ich przecieki nadal wykrywa kontrola `tests.leaves-no-files`.
-Wtyczka nie zmienia zmiennych `DANACO_SESSION` ani innych zmiennych konfiguracji."""
+Wtyczka usuwa też zmienne konfiguracji serwera i sesji (`SCRUBBED_PREFIXES`, `SCRUBBED_NAMES`) oraz wyłącza globalną konfigurację git na czas testów, więc wynik testów nie zależy od sesji ani od konta uruchamiającego."""
 from __future__ import annotations
 
 import os
@@ -25,7 +25,12 @@ import tempfile
 import pytest
 
 SCRATCH_PREFIX = "isolated-state-"
-_STATE: dict[str, str | None] = {"scratch": "", "previous": None}
+#: Zmienne konfiguracji serwera i sesji, które test ustawia sam; wartości z sesji uruchamiającej nie mogą zmieniać wyniku testu.
+SCRUBBED_PREFIXES = ("DANACO_TOOLS_", "DANACO_CODE_CLI_", "DCC_", "DANACO_MAIN_AGENT_")
+SCRUBBED_NAMES = ("DANACO_SESSION", "DANACO_ACCOUNT", "DANACO_ASSIGNMENT", "DANACO_CONFIG_ROOT", "CLAUDE_CODE_SESSION_ID")
+#: Konfiguracja git środowiska (podpisywanie commitów i tagów, tożsamość) nie obowiązuje w repozytoriach testowych.
+GIT_ISOLATION = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+_STATE: dict[str, object] = {"scratch": "", "previous": None, "removed": {}, "git": {}}
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -34,10 +39,22 @@ def pytest_configure(config: pytest.Config) -> None:
     _STATE["previous"] = os.environ.get("TMPDIR")
     _STATE["scratch"] = tempfile.mkdtemp(prefix=SCRATCH_PREFIX)
     os.environ["TMPDIR"] = str(_STATE["scratch"])
+    removed = {name: value for name, value in os.environ.items() if name.startswith(SCRUBBED_PREFIXES) or name in SCRUBBED_NAMES}
+    for name in removed:
+        del os.environ[name]
+    _STATE["removed"] = removed
+    _STATE["git"] = {name: os.environ.get(name) for name in GIT_ISOLATION}
+    os.environ.update(GIT_ISOLATION)
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
-    """Przywraca poprzednią wartość `TMPDIR` i usuwa katalog prywatny procesu."""
+    """Przywraca zmienne środowiska, w tym `TMPDIR`, i usuwa katalog prywatny procesu."""
+    os.environ.update(_STATE["removed"])  # type: ignore[arg-type]
+    for name, value in _STATE["git"].items():  # type: ignore[attr-defined]
+        if value is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = value
     previous = _STATE["previous"]
     if previous is None:
         os.environ.pop("TMPDIR", None)

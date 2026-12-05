@@ -382,7 +382,7 @@ class JobLifecycleTests(JobCase):
         self.assertIn("runnerError", job.result)
 
     def test_progress_file_and_percent(self):
-        job = self.run_job('echo 42% > "$DANACO_TOOLS_SHELL_JOB_PROGRESS"; python3 -c "import time; time.sleep(30)" & wait', wait=0, background=True)
+        job = self.run_job('echo 42% > "$DANACO_TOOLS_SHELL_JOB_PROGRESS"; perl -e "select(undef,undef,undef,30)" & wait', wait=0, background=True)
         end = time.time() + 5
         while time.time() < end and not Path(job.progress_path).read_text().strip():
             time.sleep(0.05)
@@ -393,20 +393,20 @@ class JobLifecycleTests(JobCase):
 class GroupKillTests(JobCase):
     def test_timeout_kills_whole_process_group_and_reports_124(self):
         started = time.time()
-        job = self.run_job("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; wait", timeout_s=1)
+        job = self.run_job("perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; wait", timeout_s=1)
         child = self.read_pid("child.pid")
         self.assertLess(time.time() - started, 12)
         self.assertEqual((job.exit_code, job.timed_out, job.state), (124, True, "failed"))
         self.assertTrue(self.wait_dead(child), "proces potomny przeżył limit czasu")
 
     def test_timeout_escalates_to_kill_for_term_ignoring_command(self):
-        job = self.run_job("trap '' TERM; python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; wait", timeout_s=1, wait=20)
+        job = self.run_job("trap '' TERM; perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; wait", timeout_s=1, wait=20)
         child = self.read_pid("child.pid")
         self.assertEqual((job.exit_code, job.timed_out), (124, True))
         self.assertTrue(self.wait_dead(child), "potomek ignorujący TERM przeżył limit czasu")
 
     def test_stop_kills_whole_group_and_marks_stopped(self):
-        job = self.run_job("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; python3 -c 'import time; time.sleep(300)' & wait", wait=0, background=True)
+        job = self.run_job("perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; perl -e 'select(undef,undef,undef,300)' & wait", wait=0, background=True)
         child = self.read_pid("child.pid")
         self.assertEqual(self.mgr.get(job.job_id).state, "running")
         self.mgr.stop(job, "TERM", 3)
@@ -415,7 +415,7 @@ class GroupKillTests(JobCase):
         self.assertTrue(self.wait_dead(child), "proces potomny przeżył stop")
 
     def test_stop_escalates_after_grace(self):
-        job = self.run_job("trap '' TERM; python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; wait", wait=0, background=True)
+        job = self.run_job("trap '' TERM; perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; wait", wait=0, background=True)
         child = self.read_pid("child.pid")
         started = time.time()
         self.mgr.stop(job, "TERM", 0.5)
@@ -428,7 +428,7 @@ class GroupKillTests(JobCase):
         self.assertEqual(self.mgr.stop(job).state, "done")
 
     def test_normal_exit_does_not_kill_daemon_started_in_background(self):
-        job = self.run_job("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid", wait=10)
+        job = self.run_job("perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid", wait=10)
         child = self.read_pid("child.pid")
         self.assertEqual(job.state, "done")
         self.assertTrue(sj.process_alive(child))
@@ -438,7 +438,7 @@ class GroupKillTests(JobCase):
 class JobManagerTests(JobCase):
     def test_background_job_returns_immediately_and_state_is_read_from_files(self):
         started = time.time()
-        job = self.run_job("python3 -c 'import time; time.sleep(0.6)'; echo gotowe", wait=0, background=True, label="budowa")
+        job = self.run_job("perl -e 'select(undef,undef,undef,0.6)'; echo gotowe", wait=0, background=True, label="budowa")
         self.assertLess(time.time() - started, 3)
         self.assertEqual(self.mgr.get(job.job_id).state, "running")
         self.mgr.wait_done(job, 10)
@@ -455,9 +455,9 @@ class JobManagerTests(JobCase):
 
     def test_jobs_max_limits_running_background_jobs_only(self):
         for _ in range(3):
-            self.run_job("python3 -c 'import time; time.sleep(300)'", wait=0, background=True)
+            self.run_job("perl -e 'select(undef,undef,undef,300)'", wait=0, background=True)
         with self.assertRaises(sj.JobLimit):
-            self.run_job("python3 -c 'import time; time.sleep(300)'", wait=0, background=True)
+            self.run_job("perl -e 'select(undef,undef,undef,300)'", wait=0, background=True)
         foreground = self.run_job("true")  # pierwszy plan nie liczy się do limitu
         self.assertEqual(foreground.state, "done")
 
@@ -489,7 +489,7 @@ class JobManagerTests(JobCase):
         self.assertEqual(sj.STATE_LABELS[fresh.state], "FAIL")
 
     def test_stalled_label_after_idle_time(self):
-        job = self.run_job("python3 -c 'import time; time.sleep(300)'", wait=0, background=True)
+        job = self.run_job("perl -e 'select(undef,undef,undef,300)'", wait=0, background=True)
         self.mgr.stall_s = 1
         old = time.time() - 30
         for name in ("stdout.txt", "stderr.txt", "progress"):
@@ -501,7 +501,7 @@ class JobManagerTests(JobCase):
 
     def test_purge_removes_only_finished_and_old_enough(self):
         done = self.run_job("true")
-        running = self.run_job("python3 -c 'import time; time.sleep(300)'", wait=0, background=True)
+        running = self.run_job("perl -e 'select(undef,undef,undef,300)'", wait=0, background=True)
         self.assertEqual(self.mgr.purge(older_than_s=3600), 0)
         self.assertEqual(self.mgr.purge(), 1)
         self.assertFalse(os.path.exists(done.directory))
@@ -510,7 +510,7 @@ class JobManagerTests(JobCase):
     def test_prune_old_removes_only_finished_jobs_older_than_keep_days(self):
         old_done = self.run_job("true")
         new_done = self.run_job("true")
-        running = self.run_job("python3 -c 'import time; time.sleep(300)'", wait=0, background=True)
+        running = self.run_job("perl -e 'select(undef,undef,undef,300)'", wait=0, background=True)
         long_ago = time.time() - 3 * 86400
         result = os.path.join(old_done.directory, "result.json")
         data = sj.read_json(result)
@@ -564,7 +564,7 @@ class ReservationTests(JobCase):
 
             def start(started=started, refused=refused):
                 try:
-                    started.append(self.run_job("python3 -c 'import time; time.sleep(30)'", wait=0, background=True))
+                    started.append(self.run_job("perl -e 'select(undef,undef,undef,30)'", wait=0, background=True))
                 except sj.JobLimit:
                     refused.append(1)
 
@@ -579,7 +579,7 @@ class ReservationTests(JobCase):
             self.assertEqual(self.mgr.running_background(), [])
 
     def test_reserved_job_without_runner_pid_counts_as_running(self):
-        job = self.run_job("python3 -c 'import time; time.sleep(30)'", wait=0, background=True)
+        job = self.run_job("perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)
         meta = sj.read_json(os.path.join(job.directory, "meta.json"))
         meta.update(runner_pid=0, runner_start="")
         sj.write_json(os.path.join(job.directory, "meta.json"), meta)
@@ -624,40 +624,40 @@ class WaitEventTests(JobCase):
         return returned, time.time() - started
 
     def test_wait_for_pattern_returns_match_before_job_ends(self):
-        job = self.run_job("echo start; python3 -c 'import time; time.sleep(0.4)'; echo READY; python3 -c 'import time; time.sleep(30)'", wait=0, background=True)
+        job = self.run_job("echo start; perl -e 'select(undef,undef,undef,0.4)'; echo READY; perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)
         _, seconds = self.elapsed(job, timeout=10, pattern=re.compile("READY"))
         self.assertLess(seconds, 8)
         self.assertFalse(job.finished)
 
     def test_wait_for_pattern_beyond_the_read_cap_is_still_found(self):
-        job = self.run_job("seq 1 3000; echo TARGET; python3 -c 'import time; time.sleep(30)'", wait=0, background=True)
+        job = self.run_job("seq 1 3000; echo TARGET; perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)
         with mock.patch.object(sj, "READ_CAP", 2048):
             returned, seconds = self.elapsed(job, timeout=10, pattern=re.compile("TARGET"))
         self.assertLess(seconds, 8)
         self.assertGreater(returned[0], 0)  # trafienie w późniejszej porcji, nie w pierwszych 2 KiB
 
     def test_streams_are_matched_separately_by_line(self):
-        job = self.run_job("printf 'partial'; echo ERR_LINE >&2; python3 -c 'import time; time.sleep(30)'", wait=0, background=True)
+        job = self.run_job("printf 'partial'; echo ERR_LINE >&2; perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)
         _, seconds = self.elapsed(job, timeout=10, pattern=re.compile("^ERR_LINE$"))
         self.assertLess(seconds, 8)
         self.assertFalse(job.finished)
 
     def test_pattern_does_not_match_across_the_stream_boundary(self):
-        job = self.run_job("printf 'tail-of-stdout'; echo head-of-stderr >&2; python3 -c 'import time; time.sleep(30)'", wait=0, background=True)
+        job = self.run_job("printf 'tail-of-stdout'; echo head-of-stderr >&2; perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)
         _, seconds = self.elapsed(job, timeout=1.5, pattern=re.compile("stdouthead"))
         self.assertGreaterEqual(seconds, 1.4)
 
     def test_wait_until_exit_and_timeout(self):
-        job = self.run_job("python3 -c 'import time; time.sleep(0.3)'", wait=0, background=True)
+        job = self.run_job("perl -e 'select(undef,undef,undef,0.3)'", wait=0, background=True)
         self.elapsed(job, timeout=10, until="exit")
         self.assertTrue(job.finished)
-        slow = self.run_job("python3 -c 'import time; time.sleep(30)'", wait=0, background=True)
+        slow = self.run_job("perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)
         _, seconds = self.elapsed(slow, timeout=0.5, until="exit")
         self.assertLess(seconds, 3)
         self.assertFalse(slow.finished)
 
     def test_wait_until_output_returns_on_new_complete_line(self):
-        job = self.run_job("python3 -c 'import time; time.sleep(0.3)'; echo fresh; python3 -c 'import time; time.sleep(30)'", wait=0, background=True)
+        job = self.run_job("perl -e 'select(undef,undef,undef,0.3)'; echo fresh; perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)
         _, seconds = self.elapsed(job, timeout=10, until="output")
         self.assertLess(seconds, 8)
         out = sj.compose_output(job.stdout_path, job.stderr_path, False, sj.OutputOptions(), final=False)
@@ -666,7 +666,7 @@ class WaitEventTests(JobCase):
         self.assertGreaterEqual(seconds, 0.3)  # po przesunięciu za wierszem czekanie kończy się czasem
 
     def test_wait_without_pattern_ignores_blank_output(self):
-        job = self.run_job("echo; python3 -c 'import time; time.sleep(30)'", wait=0, background=True)
+        job = self.run_job("echo; perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)
         _, seconds = self.elapsed(job, timeout=0.6, until="output")
         self.assertGreaterEqual(seconds, 0.5)
 

@@ -108,6 +108,14 @@ class ShellCase(unittest.TestCase):
         self.assertRegex(self.text(result), r"^JOB job-\d+$")
         return result["structuredContent"]["jobId"]
 
+    def finished_job_text(self, job_id: str, action: str = "output", seconds: float = 90) -> str:
+        """Czeka na zakończenie zadania w tle: pojedyncze wywołanie Jobs czeka najwyżej 3 s, więc test odpytuje do chwili wyniku DONE albo FAIL."""
+        deadline = time.monotonic() + seconds
+        text = self.text(self.job(action=action, job_id=job_id, wait_s=3, until="exit"))
+        while not text.startswith(("DONE ", "FAIL ")) and time.monotonic() < deadline:
+            text = self.text(self.job(action=action, job_id=job_id, wait_s=3, until="exit"))
+        return text
+
     def read_pid(self, name: str = "child.pid", seconds: float = 5) -> int:
         path = self.root / name
         end = time.time() + seconds
@@ -287,7 +295,7 @@ class ForegroundTests(ShellCase):
         self.assertEqual(killed["structuredContent"]["signal"], "KILL")
         self.assertEqual(killed["structuredContent"]["exitCode"], 137)
         started = time.time()
-        timeout = self.run_shell("python3 -c 'import time; time.sleep(30)'")  # reguła 3 sekund: pierwszy plan nie zabija polecenia, tylko przechodzi w tło po 3 s
+        timeout = self.run_shell("perl -e 'select(undef,undef,undef,30)'")  # reguła 3 sekund: pierwszy plan nie zabija polecenia, tylko przechodzi w tło po 3 s
         self.assertRegex(self.text(timeout), r"^BG job-\d+ po 3s\n")
         self.assertFalse(timeout["isError"])
         self.assertIs(timeout["structuredContent"]["timedOut"], False)
@@ -298,7 +306,7 @@ class ForegroundTests(ShellCase):
     def test_timeout_has_no_default_and_maximum_comes_from_variable(self):
         # reguła 3 sekund: zmienna TIMEOUT_DEFAULT_S została usunięta (jest ignorowana), a bez timeout_s zadanie w tle nie ma limitu
         with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_TIMEOUT_DEFAULT_S": "1"}):
-            unlimited = self.run_shell("python3 -c 'import time; time.sleep(30)'")
+            unlimited = self.run_shell("perl -e 'select(undef,undef,undef,30)'")
             self.assertRegex(self.text(unlimited), r"^BG job-\d+ po 3s\n")
             self.assertNotIn("Limit całego zadania", self.text(unlimited))
             job_id = unlimited["structuredContent"]["jobId"]
@@ -313,7 +321,7 @@ class ForegroundTests(ShellCase):
 
     def test_timeout_keeps_the_process_group_alive_until_the_job_is_stopped(self):
         # reguła 3 sekund: przejście w tło po 3 s nie zabija procesów; kończy je dopiero Jobs action=stop (polecenie `wait` jest zakazane na pierwszym planie)
-        result = self.run_shell("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; python3 -c 'import time; time.sleep(300)'")
+        result = self.run_shell("perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; perl -e 'select(undef,undef,undef,300)'")
         self.assertRegex(self.text(result), r"^BG job-\d+ po 3s\n")
         job_id = result["structuredContent"]["jobId"]
         child = self.read_pid()
@@ -502,7 +510,7 @@ class ForegroundTests(ShellCase):
 
     def test_text_passes_the_clean_output_lint_in_every_mode(self):
         scenarios = (("echo a; echo b", {}), ("exit 2", {}), ("echo x >&2; exit 1", {}), ("seq 1 3000", {"max_output_chars": 500}),
-                     ("python3 -c 'import time; time.sleep(30)'", {"timeout_s": 100}), ("true", {}), ("kill -9 $$", {}))
+                     ("perl -e 'select(undef,undef,undef,30)'", {"timeout_s": 100}), ("true", {}), ("kill -9 $$", {}))
         for command, extra in scenarios:
             for fmt in ("text", "compact"):
                 for verbosity in ("normal", "quiet"):
@@ -620,26 +628,26 @@ class DirectoryAndEnvironmentTests(ShellCase):
 class BackgroundJobTests(ShellCase):
     def test_background_returns_immediately_with_job_id_and_paths(self):
         started = time.time()
-        result = self.run_shell("python3 -c 'import time; time.sleep(30)'", background=True, description="długie czekanie")
+        result = self.run_shell("perl -e 'select(undef,undef,undef,30)'", background=True, description="długie czekanie")
         self.assertLess(time.time() - started, 3)
         self.assertEqual(self.text(result), "JOB job-1")
         data = result["structuredContent"]
         self.assertEqual((data["jobId"], data["state"]), ("job-1", "running"))
         self.assertTrue(Path(data["stdoutPath"]).exists())
         self.assertEqual(result["structuredContent"]["activity"]["status"], "running")
-        self.assertEqual(self.text(self.run_shell("python3 -c 'import time; time.sleep(30)'", background=True, verbosity="quiet")), "JOB job-2")
+        self.assertEqual(self.text(self.run_shell("perl -e 'select(undef,undef,undef,30)'", background=True, verbosity="quiet")), "JOB job-2")
 
     def test_background_has_no_default_limit_but_honours_explicit_timeout(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(30)'")
+        job_id = self.background("perl -e 'select(undef,undef,undef,30)'")
         meta = shell_jobs.read_json(str(self.root / "jobs" / "sess-shell" / job_id / "meta.json"))
         self.assertEqual(meta["timeout_s"], 0)
-        limited = self.background("python3 -c 'import time; time.sleep(30)'", timeout_s=1)
+        limited = self.background("perl -e 'select(undef,undef,undef,30)'", timeout_s=1)
         status = self.job(action="status", job_id=limited, wait_s=15)
         self.assertRegex(self.text(status), rf"^FAIL {limited} 124 \d+s$")
         self.assertIs(status["structuredContent"]["timedOut"], True)
 
     def test_status_row_follows_the_grammar(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(30)'")
+        job_id = self.background("perl -e 'select(undef,undef,undef,30)'")
         row = self.text(self.job(action="status", job_id=job_id))
         self.assertRegex(row, rf"^RUN {job_id} - \d+s$")
         done = self.background("true")
@@ -648,8 +656,8 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(self.text(self.job(action="status", job_id=failed, wait_s=10)), rf"^FAIL {failed} 5 \d+s$")
 
     def test_status_without_job_id_uses_the_latest_background_job(self):
-        self.background("python3 -c 'import time; time.sleep(30)'")
-        second = self.background("python3 -c 'import time; time.sleep(30)'")
+        self.background("perl -e 'select(undef,undef,undef,30)'")
+        second = self.background("perl -e 'select(undef,undef,undef,30)'")
         self.assertIn(second, self.text(self.job(action="status")))
         self.assertRegex(self.text(self.job(action="status", job_id="job-99")), r"^ERR not_found: ")
 
@@ -663,12 +671,12 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(self.text(self.job(action="stop")), r"^ERR invalid_argument: ")
 
     def test_wait_s_waits_for_exit_and_respects_the_ceiling(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(0.6)'; echo gotowe")
+        job_id = self.background("perl -e 'select(undef,undef,undef,0.6)'; echo gotowe")
         started = time.time()
         row = self.text(self.job(action="status", job_id=job_id, wait_s=20))
         self.assertRegex(row, rf"^DONE {job_id} 0 ")
         self.assertLess(time.time() - started, 10)
-        slow = self.background("python3 -c 'import time; time.sleep(30)'")
+        slow = self.background("perl -e 'select(undef,undef,undef,30)'")
         started = time.time()  # reguła 3 sekund: wait_s ponad 3 jest ucinane do 3 s (bez zmiennej)
         self.assertRegex(self.text(self.job(action="status", job_id=slow, wait_s=100)), rf"^RUN {slow} ")
         self.assertGreaterEqual(time.time() - started, 2.9)
@@ -679,7 +687,7 @@ class BackgroundJobTests(ShellCase):
             self.assertLess(time.time() - started, 6)
 
     def test_output_is_incremental_through_cursor(self):
-        job_id = self.background("echo one; python3 -c 'import time; time.sleep(0.5)'; echo two; python3 -c 'import time; time.sleep(0.5)'; echo three; python3 -c 'import time; time.sleep(30)'")
+        job_id = self.background("echo one; perl -e 'select(undef,undef,undef,0.5)'; echo two; perl -e 'select(undef,undef,undef,0.5)'; echo three; perl -e 'select(undef,undef,undef,30)'")
         first = self.job(action="output", job_id=job_id, wait_s=10, wait_for="two")
         self.assertEqual(self.text(first), "two")
         cursor = first["structuredContent"]["next_cursor"]
@@ -692,7 +700,7 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual(self.text(everything), "one\ntwo\nthree")
 
     def test_output_wait_returns_on_new_output_and_keeps_partial_lines_back(self):
-        job_id = self.background("printf 'pół'; python3 -c 'import time; time.sleep(0.6)'; printf ' wiersza\\n'; python3 -c 'import time; time.sleep(30)'")
+        job_id = self.background("printf 'pół'; perl -e 'select(undef,undef,undef,0.6)'; printf ' wiersza\\n'; perl -e 'select(undef,undef,undef,30)'")
         result = self.job(action="output", job_id=job_id, wait_s=10)
         self.assertEqual(self.text(result), "pół wiersza")
 
@@ -719,7 +727,7 @@ class BackgroundJobTests(ShellCase):
 
     def test_list_shows_rows_labels_and_empty_marker(self):
         self.assertEqual(self.text(self.job(action="list")), "0")
-        first = self.background("python3 -c 'import time; time.sleep(30)'", label="build główny")
+        first = self.background("perl -e 'select(undef,undef,undef,30)'", label="build główny")
         second = self.background("true")
         self.job(action="status", job_id=second, wait_s=10)
         self.run_shell("true")  # pierwszy plan nie trafia na listę
@@ -731,7 +739,7 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual([j["jobId"] for j in data], [first, second])
 
     def test_stop_kills_the_whole_group_and_marks_the_job_stopped(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; python3 -c 'import time; time.sleep(300)' & wait")
+        job_id = self.background("perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; perl -e 'select(undef,undef,undef,300)' & wait")
         child = self.read_pid()
         result = self.job(action="stop", job_id=job_id, grace_s=3)
         self.assertEqual(self.text(result), f"OK stop {job_id}")
@@ -742,13 +750,13 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual(self.text(again), f"OK stop {job_id}")
 
     def test_stop_with_kill_signal_and_ignored_term(self):
-        job_id = self.background("trap '' TERM; python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; wait")
+        job_id = self.background("trap '' TERM; perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; wait")
         child = self.read_pid()
         started = time.time()
         self.job(action="stop", job_id=job_id, grace_s=0.5)
         self.assertLess(time.time() - started, 10)
         self.assertTrue(self.wait_dead(child))
-        killed = self.background("python3 -c 'import time; time.sleep(300)'")
+        killed = self.background("perl -e 'select(undef,undef,undef,300)'")
         self.assertEqual(self.text(self.job(action="stop", job_id=killed, signal="KILL")), f"OK stop {killed}")
 
     def test_rerun_starts_a_new_job_with_the_same_command_and_label(self):
@@ -765,7 +773,7 @@ class BackgroundJobTests(ShellCase):
 
     def test_purge_removes_finished_jobs_only(self):
         done = self.background("true")
-        running = self.background("python3 -c 'import time; time.sleep(30)'")
+        running = self.background("perl -e 'select(undef,undef,undef,30)'")
         self.job(action="status", job_id=done, wait_s=10)
         self.assertEqual(self.text(self.job(action="purge", older_than_s=3600)), "OK purge 0")
         self.assertEqual(self.text(self.job(action="purge")), "OK purge 1")
@@ -774,15 +782,15 @@ class BackgroundJobTests(ShellCase):
 
     def test_jobs_max_limits_concurrent_background_jobs(self):
         with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_MAX": "2"}):
-            self.background("python3 -c 'import time; time.sleep(30)'")
-            self.background("python3 -c 'import time; time.sleep(30)'")
-            refused = self.run_shell("python3 -c 'import time; time.sleep(30)'", background=True)
+            self.background("perl -e 'select(undef,undef,undef,30)'")
+            self.background("perl -e 'select(undef,undef,undef,30)'")
+            refused = self.run_shell("perl -e 'select(undef,undef,undef,30)'", background=True)
             self.assertTrue(refused["isError"])
             self.assertRegex(self.text(refused), r"^ERR limit: .*\nhint: .*action=stop")
             self.assertEqual(self.text(self.run_shell("echo pierwszy plan")), "pierwszy plan")
 
     def test_lost_job_is_an_error_result(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(300)' & echo $! > child.pid; wait")
+        job_id = self.background("perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; wait")
         self.read_pid()
         job_dir = self.root / "jobs" / "sess-shell" / job_id
         meta = shell_jobs.read_json(str(job_dir / "meta.json"))
@@ -826,7 +834,7 @@ class BackgroundJobTests(ShellCase):
         outcomes = []
 
         def start():
-            outcomes.append(self.text(self.run_shell("python3 -c 'import time; time.sleep(30)'", background=True)))
+            outcomes.append(self.text(self.run_shell("perl -e 'select(undef,undef,undef,30)'", background=True)))
 
         with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_MAX": "2"}):
             threads = [threading.Thread(target=start) for _ in range(8)]
@@ -849,7 +857,7 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(self.text(read), r"^DONE job-1 0 \d+s\nz pierwszego planu$")
 
     def test_stalled_job_is_labelled_stall(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(30)'")
+        job_id = self.background("perl -e 'select(undef,undef,undef,30)'")
         with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_STALL_S": "1"}):
             time.sleep(1.3)
             result = self.job(action="status", job_id=job_id)
@@ -858,14 +866,14 @@ class BackgroundJobTests(ShellCase):
             self.assertGreaterEqual(result["structuredContent"]["idleSeconds"], 1)
 
     def test_progress_percent_comes_from_the_progress_file_or_output(self):
-        job_id = self.background('echo 40% > "$DANACO_TOOLS_SHELL_JOB_PROGRESS"; python3 -c "import time; time.sleep(30)"')
+        job_id = self.background('echo 40% > "$DANACO_TOOLS_SHELL_JOB_PROGRESS"; perl -e "select(undef,undef,undef,30)"')
         end = time.time() + 5
         while time.time() < end and "percent" not in self.job(action="status", job_id=job_id)["structuredContent"]:
             time.sleep(0.1)
         self.assertEqual(self.job(action="status", job_id=job_id)["structuredContent"]["percent"], 40.0)
 
     def test_finish_of_background_job_is_written_to_the_activity_journal(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(0.3)'", label="budowa")
+        job_id = self.background("perl -e 'select(undef,undef,undef,0.3)'", label="budowa")
         failed = self.background("exit 3")
         end = time.time() + 10
         rows = []
@@ -887,7 +895,7 @@ class BackgroundJobTests(ShellCase):
             self.assertEqual(finished, [])
 
     def test_stopped_job_is_journaled_as_stopped_and_foreground_exit_code_as_exited(self):
-        stopped = self.background("python3 -c 'import time; time.sleep(300)'", label="serwer")
+        stopped = self.background("perl -e 'select(undef,undef,undef,300)'", label="serwer")
         self.job(action="stop", job_id=stopped, grace_s=3)
         foreground = self.run_shell("exit 4")
         self.assertTrue(foreground["isError"])
@@ -908,14 +916,14 @@ class BackgroundJobTests(ShellCase):
         self.assertEqual((shell_events[-1]["status"], shell_events[-1]["exit_code"]), ("exited", 4))
 
     def test_jobs_are_private_to_the_session(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(30)'")
+        job_id = self.background("perl -e 'select(undef,undef,undef,30)'")
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "other-session"}):
             self.assertRegex(self.text(self.job(action="status", job_id=job_id)), r"^ERR not_found: ")
             self.assertEqual(self.text(self.job(action="list")), "0")
         self.assertRegex(self.text(self.job(action="status", job_id=job_id)), rf"^RUN {job_id} ")
 
     def test_job_tool_text_passes_the_clean_output_lint(self):
-        job_id = self.background("echo a; python3 -c 'import time; time.sleep(0.2)'; echo b")
+        job_id = self.background("echo a; perl -e 'select(undef,undef,undef,0.2)'; echo b")
         calls = ({"action": "status", "job_id": job_id, "wait_s": 10}, {"action": "output", "job_id": job_id},
                  {"action": "list"}, {"action": "purge"}, {"action": "output", "job_id": "job-77"})
         for arguments in calls:
@@ -933,7 +941,7 @@ class SurvivalAndProtocolTests(ShellCase):
         env = dict(os.environ, DANACO_TOOLS_SHELL_JOBS_DIR=str(self.root / "jobs2"))
         messages = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
                     {"jsonrpc": "2.0", "id": 2, "method": "tools/call",
-                     "params": {"name": "Bash", "arguments": {"command": "python3 -c 'import time; time.sleep(1)'; echo przeżyło > survived.txt", "background": True}}}]
+                     "params": {"name": "Bash", "arguments": {"command": "perl -e 'select(undef,undef,undef,1)'; echo przeżyło > survived.txt", "background": True}}}]
         done = subprocess.run([sys.executable, str(SERVER_FILE)], input="\n".join(json.dumps(m) for m in messages) + "\n",
                               capture_output=True, text=True, env=env, timeout=60, cwd=self.root, check=False)
         replies = {message["id"]: message for message in map(json.loads, done.stdout.splitlines()) if "id" in message}

@@ -28,7 +28,7 @@ for entry in ("packages/core/src", "services/shell/src"):
 
 from danaco_shell import tools  # noqa: E402
 
-SLOW = 'python3 -c "import time; time.sleep(5)"; echo zakonczone'
+SLOW = 'perl -e "select(undef,undef,undef,5)"; echo zakonczone'
 
 
 class FollowTests(unittest.TestCase):
@@ -87,7 +87,7 @@ class FollowTests(unittest.TestCase):
         self.assertIn("zakonczone", outcome[0][1])
 
     def test_background_true_returns_final_result(self) -> None:
-        failed, text = self.call("Bash", {"command": 'python3 -c "import time; time.sleep(1)"; echo z-tla', "background": True})
+        failed, text = self.call("Bash", {"command": 'perl -e "select(undef,undef,undef,1)"; echo z-tla', "background": True})
         self.assertFalse(failed, text)
         self.assertIn("z-tla", text)
 

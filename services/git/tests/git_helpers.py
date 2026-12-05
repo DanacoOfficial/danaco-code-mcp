@@ -27,7 +27,8 @@ for entry in (ROOT / "packages" / "core" / "src", ROOT / "services" / "git" / "s
 
 from danaco_git import program  # noqa: E402
 
-CLEAN_ENV = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+# Polecenia git testu nie czytają konfiguracji konta ani systemu (podpisywanie commitów i tagów, tożsamość): repozytorium testowe ustawia je lokalnie.
+CLEAN_ENV = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")} | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 def git(root: str, *args: str, check: bool = True) -> str:
