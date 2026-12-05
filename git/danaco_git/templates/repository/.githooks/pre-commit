@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .githooks/pre-commit
+# Responsibility:   Pre-commit hook: file headers and gitleaks on staged changes.
+# Dependencies:     tools/ci/check-headers.sh, gitleaks
+# Author:           Danaco Official
+# Version:          @@VERSION@@, @@DATE@@
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Hak pre-commit: nagłówki plików i gitleaks na zmianach w indeksie.
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+bash tools/ci/check-headers.sh --staged
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: brak programu gitleaks; zainstaluj go przed commitem" >&2
+  exit 1
+fi
+gitleaks git --pre-commit --staged --no-banner --redact .

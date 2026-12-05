@@ -15,6 +15,7 @@ Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: 
 | Git Show | `GitShow` | Git i diff (`git` z `diff_ref`) | zbudowane |
 | Git Commit | `GitCommit` | Git i diff (`git` z `diff_ref` rewizji) | zbudowane — pod polityką zapisów w repozytorium |
 | Git Branch | `GitBranch` | Git i diff (`git`: gałąź bieżąca) | zbudowane — bez usuwania gałęzi |
+| Git Repository Create | `GitRepositoryCreate` | Git i diff (`git`: katalog projektu) | zbudowane — narzędzie globalne, parametry podaje wywołujący |
 
 ## Polityka zapisów w repozytorium (moduł `policy`)
 
@@ -23,6 +24,16 @@ Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: 
 - Katalog w `files` jest rozwijany, a każdy plik w indeksie przechodzi kontrolę (nazwy bez rozróżniania wielkości liter, `mcp_guard.is_protected`); po odmowie albo błędzie indeks wraca do stanu sprzed wywołania.
 - Odmowa przy odłączonym HEAD, w trakcie rebase/cherry-pick/revert i przy niescalonych konfliktach (`ls-files --unmerged`).
 - Brak `--no-verify`, push, force, usuwania gałęzi i przepisywania historii. Haki repozytorium są wykonywane; limit czasu kończy grupę procesów git i zdejmuje `index.lock` utworzony przez wywołanie.
+
+## Zakładanie projektu (GitRepositoryCreate)
+
+- Parametry wymagane: `name`, `parent_directory` (ścieżka bezwzględna), `owner`, `description`, `profile`. Kod nie zawiera ścieżek hosta ani wartości domyślnych na nie wskazujących; kroki zależne od serwera są opcjonalne i działają wyłącznie przy jawnych parametrach (`account_directories`, `directory_mode`, `catalog`, `token_file`).
+- Lokalnie: drzewo `<parent_directory>/<name>` (`README.md`, `repository/`, `worktrees/`), szablon z `danaco_git/templates` według profilu, nagłówki i stopki plików, banery jasny i ciemny (`rsvg-convert`, czcionki dołączone do programu), jeden commit z podpisem DCO i stopką autorstwa, `core.hooksPath=.githooks`.
+- GitHub (`gh`): repozytorium, ustawienia scalania, tematy, właściwości organizacji istniejące w schemacie, 12 etykiet, próba włączenia funkcji bezpieczeństwa (stan faktyczny w wyniku), zestaw reguł „Kolejka scalania”, push gałęzi `main`. Zakładanie wymaga zakresu tokenu `repo`; źródłem tokenu jest konto `gh`, a przy braku zakresu plik z `GH_TOKEN` podany w `token_file`.
+- Wpis w katalogu projektów (opcjonalny `catalog`): gałąź i PR bez scalania w repozytorium wskazanym przez wywołującego.
+- `dry_run` zwraca plan i listę plików bez zmian. Po błędzie narzędzie cofa katalog, repozytorium GitHub i PR utworzone w tym wywołaniu (`keep_on_failure` wyłącza cofanie).
+- Kody błędów: `invalid_argument`, `exists`, `not_found`, `permission`, `unavailable`, `protected_path`, `internal`.
+- Dane szablonu: `danaco_git/templates` (`manifest.tsv`, `repository/`, `project/`, `labels.tsv`, `assets/`, `fonts/`). Katalog testów szablonu nazywa się `test-suite`, bo wdrożenie pomija katalogi o nazwie `tests`; w repozytorium projektu plik trafia do `tests/`. Kopią szablonu na GitHub jest `DanacoOfficial/danaco-repository-template`.
 
 ## Odczyt i ochrona treści
 

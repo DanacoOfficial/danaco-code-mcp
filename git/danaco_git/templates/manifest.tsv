@@ -1,0 +1,52 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           templates/manifest.tsv
+# Responsibility:   Inventory of the files of the repository template.
+# Dependencies:     danaco_project_create.rendering
+# Author:           Danaco Official
+# Version:          1.0.0, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
+# Wykaz szablonu repozytorium: plik docelowy, plik szablonu w repository/, warunek, tryb ósemkowy.
+# Warunki: all (każdy profil), full (każdy profil poza archiwum), archive (tylko archiwum), dir:<katalog> (profil wymaga katalogu),
+# codeql (repozytorium z dostępnym CodeQL, poza archiwum).
+.editorconfig	.editorconfig	all	0644
+.env.example	.env.example	full	0644
+.gitattributes	.gitattributes	all	0644
+.githooks/pre-commit	.githooks/pre-commit	full	0755
+.githooks/pre-push	.githooks/pre-push	full	0755
+.github/CODEOWNERS	.github/CODEOWNERS	all	0644
+.github/ISSUE_TEMPLATE/bug_report.yml	.github/ISSUE_TEMPLATE/bug_report.yml	full	0644
+.github/ISSUE_TEMPLATE/config.yml	.github/ISSUE_TEMPLATE/config.yml	full	0644
+.github/ISSUE_TEMPLATE/feature_request.yml	.github/ISSUE_TEMPLATE/feature_request.yml	full	0644
+.github/PULL_REQUEST_TEMPLATE.md	.github/PULL_REQUEST_TEMPLATE.md	full	0644
+.github/assets/README.md	.github/assets/README.md	full	0644
+.github/dependabot.yml	.github/dependabot.yml	full	0644
+.github/workflows/ci.yml	.github/workflows/ci.yml	full	0644
+.github/workflows/codeql.yml	.github/workflows/codeql.yml	codeql	0644
+.gitignore	.gitignore	all	0644
+CHANGELOG.md	CHANGELOG.md	full	0644
+CODE_OF_CONDUCT.md	CODE_OF_CONDUCT.md	full	0644
+CONTRIBUTING.md	CONTRIBUTING.md	full	0644
+LICENSE	LICENSE	all	0644
+NOTICE	NOTICE	all	0644
+README.md	README.archive.md	archive	0644
+README.md	README.md	full	0644
+SECURITY.md	SECURITY.md	full	0644
+apps/README.md	apps/README.md	dir:apps	0644
+contracts/README.md	contracts/README.md	dir:contracts	0644
+deploy/README.md	deploy/README.md	dir:deploy	0644
+docs/README.md	docs/README.md	full	0644
+docs/conventions/branches-and-releases.md	docs/conventions/branches-and-releases.md	full	0644
+docs/conventions/commits.md	docs/conventions/commits.md	full	0644
+docs/conventions/licensing.md	docs/conventions/licensing.md	full	0644
+docs/conventions/naming.md	docs/conventions/naming.md	full	0644
+packages/README.md	packages/README.md	dir:packages	0644
+services/README.md	services/README.md	dir:services	0644
+tests/README.md	test-suite/README.md	dir:tests	0644
+tests/repository/test-layout.sh	test-suite/repository/test-layout.sh	full	0755
+tests/run-all.sh	test-suite/run-all.sh	full	0755
+tools/ci/check-commits.sh	tools/ci/check-commits.sh	full	0755
+tools/ci/check-headers.sh	tools/ci/check-headers.sh	full	0755
+tools/ci/install-gitleaks.sh	tools/ci/install-gitleaks.sh	full	0755
