@@ -14,3 +14,7 @@
 Aplikacje użytkownika (web, windows, android, extension). Każda aplikacja ma katalog `apps/<aplikacja>/` z `src/`, `tests/` i `README.md`.
 
 Aplikacja nie importuje innej aplikacji ani usługi; komunikuje się z usługami przez typy z `contracts/`.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -14,3 +14,7 @@
 Przepis wydania projektu: `release.conf` (elementy, ścieżki, jednostki, adresy kontroli stanu) i `steps/` (`build-<element>`, `activate-<element>`).
 
 Plik `release.conf` powstaje razem z pierwszym elementem wydawanym na serwerze; jest czytany, nie wykonywany.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

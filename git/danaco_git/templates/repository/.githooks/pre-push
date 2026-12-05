@@ -4,8 +4,8 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           .githooks/pre-push
-# Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range, tests.
-# Dependencies:     tests/run-all.sh, gitleaks
+# Responsibility:   Pre-push hook: no push to main, gitleaks on the pushed range, pre-push level of the local verification.
+# Dependencies:     tools/verify/verify.py, gitleaks
 # Author:           Danaco Official
 # Version:          @@VERSION@@, @@DATE@@
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -39,5 +39,4 @@ while read -r _ local_sha remote_ref remote_sha; do
   fi
 done
 
-python3 -I tools/standard/check-project-standard.py --full
-bash tests/run-all.sh
+python3 -I tools/verify/verify.py --level pre-push --only static,tests,config,standard

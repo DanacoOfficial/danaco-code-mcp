@@ -24,7 +24,7 @@ Model to trunk-based development: jedna gałąź długożyjąca `main` i krótko
 ## Ochrona main
 
 - zmiana wchodzi przez pull request i kolejkę scalania (merge commit);
-- wymagane kontrole: „Analiza statyczna”, „Testy”, „Gitleaks”;
+- wymagany status commita `danaco/verification` (pełna weryfikacja lokalna) i aktualność gałęzi względem `main`;
 - zakaz force-push i usunięcia `main`;
 - historia `main` zawiera merge commity, więc wymóg liniowej historii nie jest włączony (jest sprzeczny z merge commit).
 
@@ -36,3 +36,7 @@ Model to trunk-based development: jedna gałąź długożyjąca `main` i krótko
 - Wersje wstępne mają postać `1.2.0-rc.1`; metadane budowy po plusie.
 - Wydanie serwerowe powstaje z commita wypchniętego na GitHub według `deploy/release.conf` (gdy projekt ma wydania
   serwerowe); identyfikator wydania to `<RRRRMMDD-GGMMSS>-<commit>`.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

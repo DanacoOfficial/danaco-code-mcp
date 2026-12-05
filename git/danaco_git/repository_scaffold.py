@@ -31,7 +31,7 @@ PROFILES: dict[str, tuple[str, ...]] = {
     "archiwum": (),
 }
 #: Nazwy zadań workflow `ci.yml`; są wymaganymi kontrolami zestawu reguł gałęzi domyślnej.
-REQUIRED_CHECKS = ("Analiza statyczna", "Testy", "Gitleaks")
+REQUIRED_CHECKS = ("danaco/verification",)
 PROFILE_TOPICS = {
     "aplikacja": "application", "usluga": "service", "wieloskladnikowy": "multi-component",
     "biblioteka": "library", "konfiguracja": "configuration", "archiwum": "archive",
@@ -109,8 +109,8 @@ def load_manifest(directory: str = TEMPLATES_DIRECTORY) -> list[Entry]:
     return entries
 
 
-def applies(entry: Entry, profile: str, codeql: bool) -> bool:
-    """Sprawdza, czy plik wchodzi do repozytorium o danym profilu: all, full (bez archiwum), archive, dir:<katalog>, codeql."""
+def applies(entry: Entry, profile: str) -> bool:
+    """Sprawdza, czy plik wchodzi do repozytorium o danym profilu: all, full (bez archiwum), archive, dir:<katalog>."""
     condition = entry.condition
     if condition == "all":
         return True
@@ -118,8 +118,6 @@ def applies(entry: Entry, profile: str, codeql: bool) -> bool:
         return profile != "archiwum"
     if condition == "archive":
         return profile == "archiwum"
-    if condition == "codeql":
-        return codeql and profile != "archiwum"
     if condition.startswith("dir:"):
         return condition[4:] in PROFILES[profile]
     raise ScaffoldError(f"manifest.tsv: nieznany warunek {condition}")
@@ -135,17 +133,17 @@ def substitute(text: str, mapping: dict[str, str], source: str) -> str:
     return PLACEHOLDER.sub(replace, text)
 
 
-def planned_files(profile: str, codeql: bool, directory: str = TEMPLATES_DIRECTORY) -> list[str]:
+def planned_files(profile: str, directory: str = TEMPLATES_DIRECTORY) -> list[str]:
     """Zwraca ścieżki plików repozytorium, które powstaną dla profilu."""
-    return [entry.target for entry in load_manifest(directory) if applies(entry, profile, codeql)]
+    return [entry.target for entry in load_manifest(directory) if applies(entry, profile)]
 
 
-def render_repository(destination: str, values: Values, codeql: bool, directory: str = TEMPLATES_DIRECTORY) -> list[str]:
+def render_repository(destination: str, values: Values, directory: str = TEMPLATES_DIRECTORY) -> list[str]:
     """Zapisuje pliki szablonu w katalogu repozytorium i zwraca ścieżki względne zapisanych plików."""
     mapping = values.as_mapping()
     written: list[str] = []
     for entry in load_manifest(directory):
-        if not applies(entry, values.profile, codeql):
+        if not applies(entry, values.profile):
             continue
         with open(os.path.join(directory, "repository", entry.template), encoding="utf-8") as stream:
             content = substitute(stream.read(), mapping, entry.template)

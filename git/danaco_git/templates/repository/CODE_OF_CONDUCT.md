@@ -37,3 +37,7 @@ doświadczenia i wykształcenia.
 
 Opiekunowie projektu usuwają wypowiedzi i wkład niezgodne z kodeksem oraz mogą ograniczyć udział w projekcie.
 Naruszenia zgłasza się prywatnie na adres support@danaco-group.pl; zgłoszenia są rozpatrywane poufnie i bezstronnie.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
