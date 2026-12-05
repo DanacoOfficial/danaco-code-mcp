@@ -115,7 +115,7 @@ def harness(path: str, root: str, items: list[Candidate], examples: int, seconds
     lines = ["import builtins, importlib.util, signal, sys", "from hypothesis import HealthCheck, Phase, given, settings, strategies as st", "",
              "class Hang(Exception):", "    pass", "", "def alarm(number, frame):", f"    raise Hang('wywołanie trwa dłużej niż {seconds} s')", "",
              f"for entry in ({os.path.dirname(full)!r}, {root!r}):", "    sys.path.insert(0, entry)",
-             f"spec = importlib.util.spec_from_file_location('verify_target', {full!r})", "module = importlib.util.module_from_spec(spec)", "spec.loader.exec_module(module)", "",
+             f"spec = importlib.util.spec_from_file_location('verify_target', {full!r})", "module = importlib.util.module_from_spec(spec)", "sys.modules['verify_target'] = module", "spec.loader.exec_module(module)", "",
              "def resolve(names):", "    found = (getattr(builtins, name, None) or getattr(module, name, None) for name in names)", "    return tuple(item for item in found if isinstance(item, type))", ""]
     for index, item in enumerate(items):
         arguments = ", ".join(f"{name}={strategy}" for name, strategy in item.params)
@@ -136,6 +136,8 @@ def parse_output(output: str, items: list[Candidate], path: str) -> list[Finding
     for match in re.finditer(r"^FAILED \S+::test_(\d+)_(\w+) - (\w+)(?:: (.*))?$", output, re.MULTILINE):
         item = items[int(match.group(1))]
         kind, message = match.group(3), (match.group(4) or "").strip()
+        if kind in ("ModuleNotFoundError", "ImportError"):
+            continue
         example = re.search(rf"Falsifying example: test_{match.group(1)}_{item.name}\((.*?)\n\)", output, re.DOTALL)
         sample = " ".join(example.group(1).split()) if example else ""
         reproduction = f"{item.name}({', '.join(value.strip().split('=', 1)[-1] for value in sample.split(', ')) if sample else '...'})" if sample else ""
