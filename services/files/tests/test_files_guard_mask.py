@@ -43,7 +43,7 @@ def variables(**values: str | None) -> Iterator[None]:
         yield
 
 
-#: Trzy ustawienia z opisu M1: (opis, zmienne, czy wartość ma pozostać widoczna).
+#: Trzy ustawienia opisane krotką: (opis, zmienne, czy wartość ma pozostać widoczna).
 SCENARIOS = (
     ("głowa CORE=0 nie wyłącza filtra", {HEAD: "0", SWITCH: None}, False),
     ("MASK_RESULTS=0 wyłącza filtr", {HEAD: "0", SWITCH: "0"}, True),

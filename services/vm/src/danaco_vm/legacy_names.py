@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/vm/src/danaco_vm/legacy_names.py
-# Responsibility:   Interfejs zgodny z hookami /danaco-nexus/danaco-config i klientem `danaco-vm`; zmiana nazw w etapie zmiennych.
+# Responsibility:   Interfejs zgodny z hookami repozytorium konfiguracji Danaco i klientem `danaco-vm`.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05

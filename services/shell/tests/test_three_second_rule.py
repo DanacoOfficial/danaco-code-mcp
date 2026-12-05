@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/shell/tests/test_three_second_rule.py
-# Responsibility:   Reguła 3 sekund (taksonomia nazw, sekcja „Program Danaco Shell”).
+# Responsibility:   Reguła trzech sekund (taksonomia nazw, sekcja „Program Danaco Shell”).
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Reguła 3 sekund (taksonomia nazw, sekcja „Program Danaco Shell”): pierwszy plan Bash i PowerShell najwyżej 3 s, przejście w tło bez przerywania, `timeout_s` jako limit
+"""Reguła trzech sekund (taksonomia nazw, sekcja „Program Danaco Shell”): pierwszy plan Bash i PowerShell najwyżej 3 s, przejście w tło bez przerywania, `timeout_s` jako limit
 zadania w tle, zakaz poleceń czekających na pierwszym planie, `wait_s` w Jobs i Monitor najwyżej 3 s, opisy narzędzi."""
 from __future__ import annotations
 

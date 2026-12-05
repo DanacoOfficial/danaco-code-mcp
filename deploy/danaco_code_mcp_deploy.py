@@ -89,9 +89,9 @@ GROUP_ENTRIES = {
 #: Zmienna serwera Danaco: wartość 0 daje pełną, płaską listę narzędzi razem z pozycjami grup (kontrola nazw wdrożenia).
 GROUPS_VARIABLE = "DANACO_CODE_MCP_CORE_GROUPS"
 NEW_PREFIX = "mcp__Danaco__"
-#: Natywne narzędzie Bash Code CLI jest wyłączane w profilach, które mają mcp__Danaco__Bash (decyzja wdrożenia 2026-11-08).
+#: Natywne narzędzie Bash Code CLI jest wyłączane w profilach, które mają mcp__Danaco__Bash.
 NATIVE_BASH_OFF = True
-#: Narzędzia wbudowane Code CLI zastąpione odpowiednikami serwera Danaco (decyzja Danaco Official 2026-11-10): wbudowane jest usuwane
+#: Narzędzia wbudowane Code CLI zastąpione odpowiednikami serwera Danaco: wbudowane jest usuwane
 #: z listy `builtin` profilu, który ma odpowiednik w liście `mcp`. Ścieżki chronione obejmuje guard serwera Danaco.
 DUPLICATE_BUILTINS = {
     "Read": "Read", "Edit": "Edit", "Write": "Write", "Glob": "SearchFile", "Grep": "SearchContent", "PowerShell": "PowerShell",
