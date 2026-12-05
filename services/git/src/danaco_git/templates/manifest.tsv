@@ -123,3 +123,8 @@ tools/verify/languages/ecosystems.py	tools/verify/languages/ecosystems.py	full	0
 tools/verify/languages/provider.py	tools/verify/languages/provider.py	full	0644
 tools/verify/languages/python_rules.py	tools/verify/languages/python_rules.py	full	0644
 tools/verify/languages/suites.py	tools/verify/languages/suites.py	full	0644
+tools/verify/languages/typescript_rules.py	tools/verify/languages/typescript_rules.py	full	0644
+tools/verify/languages/go_rules.py	tools/verify/languages/go_rules.py	full	0644
+tools/verify/languages/rust_rules.py	tools/verify/languages/rust_rules.py	full	0644
+tools/verify/languages/shell_rules.py	tools/verify/languages/shell_rules.py	full	0644
+tools/verify/languages/sql_rules.py	tools/verify/languages/sql_rules.py	full	0644

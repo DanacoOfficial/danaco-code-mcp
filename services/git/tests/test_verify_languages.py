@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, "..", "danaco_git", "templates", "repository", "tools", "verify"))
 from findings import ToolFailure, ToolMissing  # noqa: E402
-from languages import ecosystems, provider, python_rules  # noqa: E402
+from languages import ecosystems, go_rules, provider, python_rules, rust_rules, shell_rules, sql_rules, typescript_rules  # noqa: E402
 
 CORPUS = os.path.join(HERE, "verify_corpus", "languages")
 MIN_BUG, MIN_GOOD = 5, 3
@@ -79,10 +79,12 @@ class EcosystemCorpus(unittest.TestCase):
         self.assertEqual("go.mod", found["go"][0])
 
 
-class PythonRuleCorpus(unittest.TestCase):
-    """Klasa PythonRuleCorpus sprawdza reguły Pythona: ustalenie w wierszu znacznika BUG w każdym przykładzie z błędem i brak ustaleń w poprawnych."""
+class RuleCorpusBase:
+    """Klasa RuleCorpusBase sprawdza reguły języka: ustalenie w wierszu znacznika BUG w każdym przykładzie z błędem i brak ustaleń w poprawnych."""
 
-    corpus = load("python.json")
+    corpus: dict = {}
+    analyzer = staticmethod(lambda path, text: [])
+    path = "src/x.py"
 
     def test_every_rule_has_enough_examples(self) -> None:
         for rule, cases in self.corpus.items():
@@ -93,14 +95,21 @@ class PythonRuleCorpus(unittest.TestCase):
         for rule, cases in self.corpus.items():
             for number, lines in enumerate(cases["bug"], 1):
                 marked = next(index for index, text in enumerate(lines, 1) if "BUG" in text)
-                found = python_rules.analyze_source("src/x.py", "\n".join(lines) + "\n")
-                self.assertIn((rule, "src/x.py", marked), {(item.rule, item.path, item.line) for item in found}, f"{rule} bug {number}: {[item.render() for item in found]}")
+                found = self.analyzer(self.path, "\n".join(lines) + "\n")
+                self.assertIn((rule, self.path, marked), {(item.rule, item.path, item.line) for item in found}, f"{rule} bug {number}: {[item.render() for item in found]}")
 
     def test_correct_code_is_not_reported(self) -> None:
         for rule, cases in self.corpus.items():
             for number, lines in enumerate(cases["good"], 1):
-                found = [item for item in python_rules.analyze_source("src/x.py", "\n".join(lines) + "\n") if item.rule == rule]
+                found = [item for item in self.analyzer(self.path, "\n".join(lines) + "\n") if item.rule == rule]
                 self.assertEqual([], found, f"{rule} good {number}: {[item.render() for item in found]}")
+
+
+class PythonRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa PythonRuleCorpus uruchamia korpus reguł Pythona."""
+
+    corpus = load("python.json")
+    analyzer = staticmethod(python_rules.analyze_source)
 
     def test_finding_has_column_and_explanation(self) -> None:
         found = python_rules.analyze_source("src/x.py", "def read(p):\n    f = open(p)\n    return f.read()\n")
@@ -111,6 +120,82 @@ class PythonRuleCorpus(unittest.TestCase):
     def test_syntax_error_is_a_finding(self) -> None:
         found = python_rules.analyze_source("src/x.py", "def broken(:\n")
         self.assertEqual(["python.syntax-error"], [item.rule for item in found])
+
+
+class TypeScriptRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa TypeScriptRuleCorpus uruchamia korpus reguł TypeScript i JavaScript."""
+
+    corpus = load("typescript.json")
+    analyzer = staticmethod(typescript_rules.analyze_source)
+    path = "src/x.ts"
+
+    def test_finding_has_column(self) -> None:
+        found = typescript_rules.analyze_source("src/x.ts", "export function f(a: any) {}\n")
+        self.assertEqual([("ts.exported-any", 1, 20)], [(item.rule, item.line, item.column) for item in found])
+
+    def test_strings_and_comments_do_not_trigger(self) -> None:
+        text = "/* export function f(a: any) {} */\nconst s = 'export function g(a: any) {}';\n"
+        self.assertEqual([], typescript_rules.analyze_source("src/x.ts", text))
+
+
+class GoRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa GoRuleCorpus uruchamia korpus reguł Go."""
+
+    corpus = load("go.json")
+    analyzer = staticmethod(go_rules.analyze_source)
+    path = "src/x.go"
+
+    def test_unchecked_error_has_column(self) -> None:
+        found = go_rules.analyze_source("src/x.go", "func f() {\n\t_ = os.Remove(p)\n}\n")
+        self.assertEqual([("go.ignored-error", 2, 2)], [(item.rule, item.line, item.column) for item in found])
+
+
+class RustRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa RustRuleCorpus uruchamia korpus reguł Rust."""
+
+    corpus = load("rust.json")
+    analyzer = staticmethod(rust_rules.analyze_source)
+    path = "src/x.rs"
+
+    def test_test_directories_are_not_production(self) -> None:
+        self.assertEqual([], rust_rules.analyze_source("tests/api.rs", "fn t() { x.unwrap(); }\n"))
+        self.assertEqual([], rust_rules.analyze_source("src/a_test.rs", "fn t() { x.unwrap(); }\n"))
+
+    def test_unwrap_has_column(self) -> None:
+        found = rust_rules.analyze_source("src/x.rs", "fn f() {\n    x.unwrap();\n}\n")
+        self.assertEqual([("rs.unwrap-in-production", 2, 6)], [(item.rule, item.line, item.column) for item in found])
+
+
+class ShellRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa ShellRuleCorpus uruchamia korpus reguł Shell."""
+
+    corpus = load("shell.json")
+    analyzer = staticmethod(shell_rules.analyze_source)
+    path = "scripts/x.sh"
+
+    def test_unquoted_variable_has_column(self) -> None:
+        found = shell_rules.analyze_source("x.sh", "#!/bin/sh\nset -eu\ncd $target\n")
+        self.assertEqual([("sh.unquoted-variable", 3, 4)], [(item.rule, item.line, item.column) for item in found])
+
+    def test_missing_strict_mode_names_the_missing_options(self) -> None:
+        found = shell_rules.analyze_source("x.sh", "#!/bin/bash\nset -e\n")
+        self.assertIn("-u", found[0].message)
+        self.assertIn("pipefail", found[0].message)
+
+
+class SqlRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa SqlRuleCorpus uruchamia korpus reguł SQL."""
+
+    corpus = load("sql.json")
+    analyzer = staticmethod(sql_rules.analyze_source)
+    path = "db/migrations/001_init.sql"
+
+    def test_only_migration_paths_need_a_transaction(self) -> None:
+        self.assertEqual([], sql_rules.analyze_source("queries/report.sql", "CREATE TABLE t (id int);\n"))
+
+    def test_multiline_statement_reports_its_first_line(self) -> None:
+        found = sql_rules.analyze_source("db/migrations/001.sql", "BEGIN;\n\nUPDATE t\n  SET a = 1;\nCOMMIT;\n")
+        self.assertEqual([("sql.update-without-where", 3)], [(item.rule, item.line) for item in found])
 
 
 class ProviderTests(unittest.TestCase):
