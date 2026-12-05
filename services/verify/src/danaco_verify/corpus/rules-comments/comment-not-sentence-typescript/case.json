@@ -1,0 +1,13 @@
+{
+  "area": "rules-comments",
+  "expect": [
+    {
+      "rule": "comments.sentence",
+      "path": "src/calc.ts"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

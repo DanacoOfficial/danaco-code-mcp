@@ -1,0 +1,16 @@
+{
+  "area": "rules-directories",
+  "expect": [
+    {
+      "rule": "structure.depth",
+      "path": "src/lib/util",
+      "line": 1
+    }
+  ],
+  "config": {
+    "rules": {
+      "max_depth": 2
+    }
+  },
+  "scope": "full"
+}

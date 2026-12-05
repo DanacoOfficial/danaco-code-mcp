@@ -1,0 +1,13 @@
+{
+  "area": "rules-graph",
+  "expect": [
+    {
+      "rule": "structure.import-cycle",
+      "path": "src/a.ts"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

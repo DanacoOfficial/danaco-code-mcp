@@ -1,0 +1,10 @@
+{
+  "area": "conflicts",
+  "expect": [
+    {
+      "rule": "conflict.file",
+      "path": "src/app.py.BASE.1234",
+      "line": 1
+    }
+  ]
+}

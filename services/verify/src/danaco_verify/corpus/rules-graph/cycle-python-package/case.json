@@ -1,0 +1,13 @@
+{
+  "area": "rules-graph",
+  "expect": [
+    {
+      "rule": "structure.import-cycle",
+      "path": "pkg/x.py"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

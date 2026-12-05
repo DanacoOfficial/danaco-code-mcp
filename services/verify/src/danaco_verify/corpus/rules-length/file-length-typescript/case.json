@@ -1,0 +1,15 @@
+{
+  "area": "rules-length",
+  "expect": [
+    {
+      "rule": "structure.file-length",
+      "path": "src/big.ts"
+    }
+  ],
+  "config": {
+    "rules": {
+      "max_file_lines": 5
+    }
+  },
+  "scope": "full"
+}

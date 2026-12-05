@@ -1,0 +1,14 @@
+{
+  "area": "rules-directories",
+  "expect": [
+    {
+      "rule": "structure.single-file-directory",
+      "path": "lib/lonely",
+      "line": 1
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

@@ -1,0 +1,14 @@
+{
+  "area": "race",
+  "expect": [
+    {
+      "rule": "race.data-race",
+      "path": "touch.go"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "go"
+  ]
+}

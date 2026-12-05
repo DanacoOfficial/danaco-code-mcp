@@ -27,7 +27,7 @@ LOGGING = {"debug", "info", "warning", "warn", "error", "exception", "critical",
 
 
 def dotted(node: ast.AST) -> str:
-    """Funkcja zwraca nazwę kropkową wywoływanego obiektu (np. `subprocess.Popen`) albo pusty napis."""
+    """Funkcja zwraca nazwę kropkową wywoływanego obiektu, na przykład `subprocess.Popen`, albo pusty napis."""
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):

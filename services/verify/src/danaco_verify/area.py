@@ -85,7 +85,7 @@ class Area:
     ecosystems: tuple[str, ...] = ()
     programs: tuple[str, ...] = ()
     fixable: bool = False
-    corpus: str = ""  # Katalog korpusu względem pakietu danaco_verify (domyślnie corpus/<id>).
+    corpus: str = ""  # Katalog korpusu leży względem pakietu danaco_verify, a domyślnie jest to corpus/<id>.
 
     def analyze(self, ctx: AreaContext) -> list[Finding]:
         """Zwraca ustalenia obszaru dla kontekstu; ustalenia środowiskowe (rule zaczyna się od environment.) oznaczają obszar niesprawdzony."""

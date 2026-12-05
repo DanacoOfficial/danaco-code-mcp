@@ -1,0 +1,11 @@
+{
+  "area": "hollow",
+  "expect": [
+    {
+      "rule": "hollow.snapshot-only",
+      "path": "src/price.test.ts"
+    }
+  ],
+  "config": {},
+  "scope": "full"
+}

@@ -1,0 +1,3 @@
+# Wyjątki.
+config.hardcoded-value	src/*	.*	Wartość pochodzi z danych testowych.
+config.hardcoded-value	docs/*	.*

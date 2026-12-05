@@ -1,0 +1,12 @@
+{
+  "area": "config",
+  "expect": [
+    {
+      "rule": "config.exceptions",
+      "path": ".github/verify-exceptions.tsv",
+      "line": 1
+    }
+  ],
+  "config": {},
+  "scope": "full"
+}

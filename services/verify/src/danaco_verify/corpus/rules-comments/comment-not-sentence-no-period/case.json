@@ -1,0 +1,11 @@
+{
+  "area": "rules-comments",
+  "expect": [
+    {
+      "rule": "comments.sentence",
+      "path": "src/calc.py"
+    }
+  ],
+  "config": {},
+  "scope": "full"
+}

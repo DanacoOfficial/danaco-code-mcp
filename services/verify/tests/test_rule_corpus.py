@@ -60,7 +60,7 @@ def directory_corpus(counts: dict[str, list[int]]) -> None:
 
 
 def language_corpus(counts: dict[str, list[int]]) -> None:
-    """Funkcja liczy korpus języków (`language_corpus/*.json`: reguła → listy bug i good)."""
+    """Funkcja liczy korpus języków (`language_corpus/*.json`: reguła na listy bug i good)."""
     directory = os.path.join(HERE, "language_corpus", "languages")
     for name in sorted(os.listdir(directory)):
         if name.endswith(".json"):
@@ -92,7 +92,7 @@ def call_corpus(counts: dict[str, list[int]]) -> None:
             for call in ast.walk(function):
                 if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr in ("corpus", "assert_corpus") and len(call.args) >= 2 \
                         and isinstance(call.args[0], ast.Constant) and isinstance(call.args[0].value, str):
-                    add(counts, call.args[0].value, MIN_BUG, MIN_GOOD)  # pomocnik corpus/assert_corpus sam wymaga co najmniej pięciu błędnych i trzech poprawnych przypadków
+                    add(counts, call.args[0].value, MIN_BUG, MIN_GOOD)  # Pomocnik corpus albo assert_corpus sam wymaga co najmniej pięciu błędnych i trzech poprawnych przypadków.
 
 
 def table_corpus(counts: dict[str, list[int]]) -> None:
@@ -118,6 +118,13 @@ def table_corpus(counts: dict[str, list[int]]) -> None:
     add(counts, "engine.area-crashed", len(test_real_project_regressions.CRASH_BUGS), len(test_real_project_regressions.CRASH_GOODS))
     for rule, names in test_property_checks.BUGS.items():
         add(counts, rule, len(names), len(test_property_checks.OKS))
+    import test_ecosystem_examples as examples  # noqa: PLC0415
+    add(counts, "ecosystem.tool-missing", len(examples.TOOL_BUGS), len(examples.TOOL_OKS))
+    add(counts, "ecosystem.no-suite", len(examples.NO_SUITE_BUGS), len(examples.NO_SUITE_OKS))
+    add(counts, "suite.unreadable", len(examples.UNREADABLE_BUGS), len(examples.UNREADABLE_OKS))
+    import test_external_examples as external  # noqa: PLC0415
+    add(counts, "secrets.detected", len(external.SECRETS_BUGS), len(external.SECRETS_OKS))
+    add(counts, "audit.vulnerable-dependency", len(external.AUDIT_BUGS), len(external.AUDIT_OKS))
 
 
 def example_counts() -> dict[str, list[int]]:
