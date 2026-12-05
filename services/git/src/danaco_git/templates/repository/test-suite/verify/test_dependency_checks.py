@@ -45,7 +45,7 @@ def two(first, second):
     return {"a/package.json": template.format(first), "b/package.json": template.format(second)}
 
 
-# (nazwa, pliki, reguła, ścieżka, wiersz)
+# Tabela ma kolumny: nazwa, pliki, reguła, ścieżka i wiersz.
 BUGS = [
     ("undeclared-py-import", {"pyproject.toml": PYPROJECT, "app.py": "import requests\nimport flask\n"}, "undeclared", "app.py", 2),
     ("undeclared-py-from", {"pyproject.toml": PYPROJECT, "app.py": "import requests\n\nfrom numpy import array\n"}, "undeclared", "app.py", 3),
@@ -83,7 +83,7 @@ BUGS = [
     ("lock-cargo-missing", {"Cargo.toml": CARGO, "Cargo.lock": CARGO_LOCK.split("[[package]]\nname = \"serde\"")[0]}, "lockfile-mismatch", "Cargo.toml", 6),
     ("lock-go-sum-missing", {"go.mod": GOMOD, "go.sum": "github.com/other/pkg v1.0.0 h1:abc=\n"}, "lockfile-mismatch", "go.mod", 5),
 ]
-# (nazwa, pliki, reguła)
+# Tabela ma kolumny: nazwa, pliki i reguła.
 OKS = [
     ("undeclared-alias-yaml", {"pyproject.toml": '[project]\nname = "a"\ndependencies = ["pyyaml>=6"]\n', "app.py": "import yaml\n"}, "undeclared"),
     ("undeclared-stdlib-local-optional", {"pyproject.toml": PYPROJECT, "app.py": "import os\nimport requests\nimport helper\ntry:\n    import orjson\nexcept ImportError:\n    orjson = None\n", "helper.py": "x = 1\n"}, "undeclared"),

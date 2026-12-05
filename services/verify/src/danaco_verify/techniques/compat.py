@@ -127,7 +127,7 @@ def run_tool(argv: list[str], cwd: str, timeout: int, environment: dict[str, str
         done = chain.remote.run(program[len(REMOTE_MARK):], arguments, cwd, files=_upload(cwd), timeout=timeout)
         return done.code, done.stdout, done.stderr
     environment_final = {name: value for name, value in os.environ.items() if not name.startswith("GIT_") or name == "GIT_INDEX_FILE"}
-    environment_final.setdefault("NODE_DISABLE_COMPILE_CACHE", "1")  # node nie zostawia katalogu node-compile-cache w TMPDIR przebiegu
+    environment_final.setdefault("NODE_DISABLE_COMPILE_CACHE", "1")  # Node nie zostawia katalogu node-compile-cache w TMPDIR przebiegu.
     environment_final.update(environment or {})
     try:
         done = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=environment_final, check=False, errors="replace")
