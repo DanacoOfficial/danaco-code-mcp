@@ -26,6 +26,8 @@ import xml.etree.ElementTree as ElementTree
 from findings import TOOLING_PREFIXES, Finding, ToolFailure, need, read_text, relative, run_tool
 
 ECOSYSTEM = "python"
+#: Wywołania, które FastAPI i Starlette wymagają w wartościach domyślnych parametrów (wstrzykiwanie zależności); reguła B008 nie jest dla nich wadą.
+RUFF_IMMUTABLE_CALLS = "lint.flake8-bugbear.extend-immutable-calls=[" + ", ".join(repr("fastapi." + name) for name in ("Depends", "Query", "Body", "File", "Form", "Header", "Cookie", "Path", "Security", "UploadFile")) + "]"
 RUFF_SELECT = "B,F,E9,PLE,PLW,RET,SIM,ASYNC,RUF006,RUF012,S102,S110,S301,S307,S506,S602,S608"
 TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$|(^|/)tests?/[^/]*\.py$")
 FRAME = re.compile(r"^(?P<path>[^\s:][^:\n]*\.py):(?P<line>\d+): ", re.MULTILINE)
@@ -94,7 +96,7 @@ def _ruff(root: str, targets: list[str], workdir: str, fix: bool = False) -> lis
     if not fix:
         return before
     program = need("ruff")
-    code, _, errors = run_tool([program, "check", "--isolated", "--no-cache", "--select", RUFF_SELECT, "--fix", "--exit-zero", *targets], root, 300)
+    code, _, errors = run_tool([program, "check", "--isolated", "--no-cache", "--select", RUFF_SELECT, "--config", RUFF_IMMUTABLE_CALLS, "--fix", "--exit-zero", *targets], root, 300)
     if code != 0:
         raise ToolFailure(f"ruff --fix zakończył się kodem {code}: {errors.strip()[-200:]}")
     remaining = _ruff_run(root, targets)
@@ -114,7 +116,7 @@ def _ruff(root: str, targets: list[str], workdir: str, fix: bool = False) -> lis
 
 def _ruff_run(root: str, targets: list[str]) -> list[Finding]:
     program = need("ruff")
-    code, output, errors = run_tool([program, "check", "--isolated", "--no-cache", "--select", RUFF_SELECT, "--output-format", "json", *targets], root, 300)
+    code, output, errors = run_tool([program, "check", "--isolated", "--no-cache", "--select", RUFF_SELECT, "--config", RUFF_IMMUTABLE_CALLS, "--output-format", "json", *targets], root, 300)
     if code not in (0, 1):
         raise ToolFailure(f"ruff zakończył się kodem {code}: {errors.strip()[-200:]}")
     found = []

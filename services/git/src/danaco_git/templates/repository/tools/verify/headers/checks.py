@@ -69,7 +69,7 @@ def header_findings(path: str, text: str, allow_date: bool, fix: bool) -> tuple[
         if not match:
             continue
         number, column = index + 1, match.start("value") + 1
-        if match.group("name") == "Responsibility" and generic(match.group("value"), path):
+        if match.group("name") == "Responsibility" and not os.path.basename(path).startswith(".") and generic(match.group("value"), path):
             found.append(Finding("headers.responsibility-generic", path, number, column, f"pole Responsibility „{match.group('value')}” jest ogólnikowe; nie mówi, co moduł robi ani czym różni się od innych.",
                                  "opisz konkretną odpowiedzialność modułu jednym pełnym zdaniem (co, na czym, z jakim wynikiem)", "headers", ""))
         elif match.group("name") == "Version" and DATE.search(match.group("value")) and not allow_date:

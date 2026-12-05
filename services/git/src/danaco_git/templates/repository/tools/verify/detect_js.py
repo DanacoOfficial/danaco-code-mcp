@@ -27,6 +27,8 @@ TEST_FILE = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$|(^|/)(__tests__|tests?)/")
 TSC_ERROR = re.compile(r"^(?P<path>.+?)\((?P<line>\d+),(?P<column>\d+)\): error (?P<code>TS\d+): (?P<message>.*)$")
 ENVIRONMENT_CODES = {"TS2307", "TS2688", "TS7016", "TS2792", "TS2882", "TS5101", "TS5102", "TS5107", "TS5110"}
 STACK_FRAME = re.compile(r"(?:\(|\s)(?P<path>/[^\s():]+|[A-Za-z]:[^\s():]+):(?P<line>\d+):(?P<column>\d+)")
+#: Reguły kategorii podejrzanego kodu, które są preferencjami stylu, a nie wadami (obiekty z polami z podkreśleniem, kolejność tablic, zakres funkcji, this w eksporcie); dają szum bez wskazania błędu.
+OXLINT_STYLE_RULES = ("no-underscore-dangle", "no-array-sort", "consistent-function-scoping", "no-this-in-exported-function")
 TSC_FLAGS = ("--noEmit", "--strict", "--noUncheckedIndexedAccess", "--noImplicitReturns", "--noFallthroughCasesInSwitch")
 
 
@@ -89,7 +91,7 @@ def _tsc(root: str, directory: str, config: dict) -> list[Finding]:
 
 def _oxlint(root: str, targets: list[str]) -> list[Finding]:
     program = need("oxlint")
-    code, output, errors = run_tool([program, "-f", "json", "-D", "correctness", "-D", "suspicious", *targets], root, 300)
+    code, output, errors = run_tool([program, "-f", "json", "-D", "correctness", "-D", "suspicious", *[item for rule in OXLINT_STYLE_RULES for item in ("-A", rule)], *targets], root, 300)
     start = output.find("{")
     if start < 0:
         if code not in (0, 1):

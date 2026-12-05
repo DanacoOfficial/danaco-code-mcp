@@ -16,13 +16,15 @@ import os
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_DEPENDENCIES_"
 DEFAULT_MAX_FILE_BYTES = 2_000_000
+#: Moduły dostarczane przez program-gospodarza (Blender), a nie przez manifest projektu; import takiego modułu nie jest zależnością niezadeklarowaną.
+HOST_PROVIDED = frozenset({"bpy", "bmesh", "mathutils", "bpy-extras", "bpy-types", "bgl", "blf", "gpu", "gpu-extras", "idprop", "bl-math", "aud"})
 
 
 def ignored(config: dict) -> set[str]:
     """Funkcja zwraca nazwy pakietów pomijanych w kontroli (zmienna środowiska, a gdy jej nie ma, pole `ignore` konfiguracji)."""
     raw = os.environ.get(PREFIX + "IGNORE")
     items = raw.split(",") if raw is not None else list(config.get("ignore", ()))
-    return {item.strip().lower() for item in items if item.strip()}
+    return {item.strip().lower() for item in items if item.strip()} | HOST_PROVIDED
 
 
 def max_file_bytes(config: dict) -> int:
