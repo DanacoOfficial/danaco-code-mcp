@@ -6,7 +6,7 @@
 # Responsibility:   Punkt wejścia usługi zdalnej.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Punkt wejścia usługi zdalnej: `python3 -m danaco_remote --config <plik.toml>`.
 

@@ -6,7 +6,7 @@
 # Responsibility:   Odnośniki `resource_link` w wynikach `NotebookEdit`.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Odnośniki `resource_link` w wynikach `NotebookEdit`: tekst wyniku bez zmian, bloki po bloku tekstowym."""
 from __future__ import annotations

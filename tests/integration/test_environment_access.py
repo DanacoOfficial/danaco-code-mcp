@@ -6,7 +6,7 @@
 # Responsibility:   Checks that only the configuration module reads the process environment and that the variable names are consistent.
 # Dependencies:     packages/core/src/danaco_core/config.py
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Test dostępu do środowiska: kod serwera czyta zmienne środowiska wyłącznie przez moduł `danaco_core.config`.
 

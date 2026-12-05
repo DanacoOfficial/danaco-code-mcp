@@ -6,7 +6,7 @@
 # Responsibility:   Pulpit sesji `session.json` w katalogu wyników.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Pulpit sesji `session.json` w katalogu wyników: liczniki, trwające wywołania, zadania, zadania w tle, agenci, ostatnie zdarzenia i
 ostrzeżenia w jednym pliku, który aplikacja desktop czyta bez parsowania `activity.jsonl`.

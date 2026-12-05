@@ -6,7 +6,7 @@
 # Responsibility:   Karta zadania `TaskGet`.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Karta zadania `TaskGet`: wiersz postępu (`progress`), sufiks postępu zadania blokującego i odnośniki `resource_link` do kart zadań."""
 from __future__ import annotations

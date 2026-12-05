@@ -6,7 +6,7 @@
 # Responsibility:   Tests of the migrations.applied-changed rule and of the default exemption of migrations, fixtures and data files from headers.
 # Dependencies:     tools/standard/check-project-standard.py, tools/standard/add-headers.py, git
 # Author:           Danaco Official
-# Version:          0.1.0, 2026-12-05
+# Version:          0.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy reguły `migrations.applied-changed` (zmiana treści migracji istniejącej w tagu wydania albo w origin/main) i domyślnego wyłączenia migracji, fixtures i plików danych z nagłówków."""
 import contextlib

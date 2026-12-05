@@ -6,7 +6,7 @@
 # Responsibility:   `Bash` (PW-40).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """`Bash` (PW-40): pola `progress_regex` i `notify`, procent w powiadomieniach postępu, filtr powiadomienia o końcu zadania w tle,
 pola stanu zadania i odnośniki wyniku. Serwer działa po stdio w osobnym procesie; funkcje czyste i odnośniki sprawdza się w procesie testu."""

@@ -6,7 +6,7 @@
 # Responsibility:   Zasoby sesji programu Tasks.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zasoby sesji programu Tasks: `danaco://task/{id}` i `danaco://tasks` (wykaz, odczyt, błędy adresu), powiadomienia `updated` z haków
 magazynu zadań (bez obserwatora mtime) oraz liczniki zadań w zasobie `danaco://session/status`."""

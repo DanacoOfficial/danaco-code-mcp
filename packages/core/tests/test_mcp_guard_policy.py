@@ -6,7 +6,7 @@
 # Responsibility:   Testy polityki ścieżek `mcp_guard` pod kątem mutacji.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy polityki ścieżek `mcp_guard` pod kątem mutacji: odmowa przy błędzie (fail-closed), katalog roboczy przekazywany do
 `secrets_guard`, ścieżki względne w zmiennej chronionej, ładowanie guardu, dziennik decyzji i reguły wykluczeń."""

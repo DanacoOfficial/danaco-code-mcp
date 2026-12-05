@@ -6,7 +6,7 @@
 # Responsibility:   Testy modułu web_render.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy modułu web_render: dekodowanie, konwersja HTML na markdown i tekst, wybór treści głównej, sekcji i fragmentów, JSON,
 stronicowanie. Dane pochodzą z lokalnego serwera HTTP."""

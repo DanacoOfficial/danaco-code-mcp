@@ -6,7 +6,7 @@
 # Responsibility:   Testy regresji bezpieczeństwa programu cron.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy regresji bezpieczeństwa programu cron: zgoda na polecenie, limit czasu, blokada nakładania, kończenie grup procesów,
 terminy zaległe, prawa plików i wartości spoza ASCII w harmonogramie."""

@@ -6,7 +6,7 @@
 # Responsibility:   Czekanie wywołania na koniec zadania (DANACO_CODE_MCP_SHELL_FOLLOW=1, wartość domyślna serwera).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Czekanie wywołania na koniec zadania (DANACO_CODE_MCP_SHELL_FOLLOW=1, wartość domyślna serwera): polecenie dłuższe niż 3 s
 i polecenie z background=true kończą wywołanie dopiero z wynikiem końcowym, a powłoka sesji jest zwolniona po 3 s."""

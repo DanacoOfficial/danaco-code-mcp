@@ -6,7 +6,7 @@
 # Responsibility:   Zamiana odpowiedzi HTTP na tekst wyniku `Fetch`.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zamiana odpowiedzi HTTP na tekst wyniku `Fetch`: dekodowanie, HTML na markdown albo tekst, wybór treści głównej,
 sekcji i fragmentów, wycinek JSON, stronicowanie. Tylko biblioteka standardowa."""

@@ -6,7 +6,7 @@
 # Responsibility:   Operacje narzędzia Lsp.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Operacje narzędzia Lsp: żądania do serwera języka z normalizacją wyników oraz rezerwa na analizie lokalnej (ast, ctags, regex)."""
 from __future__ import annotations

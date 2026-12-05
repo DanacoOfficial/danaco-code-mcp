@@ -6,7 +6,7 @@
 # Responsibility:   Odnośniki `resource_link` do skilli w wyniku SearchPrograms (serwer Danaco w trybie local na tymczasowym katalogu programów).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Odnośniki `resource_link` do skilli w wyniku SearchPrograms (serwer Danaco w trybie local na tymczasowym katalogu programów): adres,
 nazwa i opis odnośnika, zakres przydziału, wyłączniki oraz schemat wejścia narzędzia."""

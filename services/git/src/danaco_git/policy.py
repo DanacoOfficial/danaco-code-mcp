@@ -6,7 +6,7 @@
 # Responsibility:   Polityka zapisów w repozytorium.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Polityka zapisów w repozytorium: gałęzie chronione, konwencja komunikatów, stopka autorstwa, pliki z poświadczeniami."""
 from __future__ import annotations

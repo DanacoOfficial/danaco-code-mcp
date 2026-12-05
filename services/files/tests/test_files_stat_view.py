@@ -6,7 +6,7 @@
 # Responsibility:   Testy odnośników `resource_link` i postępu narzędzia `Stat` (PW-33).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy odnośników `resource_link` i postępu narzędzia `Stat` (PW-33): bloki dla istniejących plików zwykłych spoza listy chronionej,
 `DANACO_CODE_MCP_CORE_RESULT_LINKS=0`, odpowiedź „bez zmian” oraz powiadomienie postępu haszowania."""

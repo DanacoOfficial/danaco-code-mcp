@@ -6,7 +6,7 @@
 # Responsibility:   Deklaracja programu Shell dla serwera Danaco (kontrakt `docs/architecture/program-contract-v1.md`).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Deklaracja programu Shell dla serwera Danaco (kontrakt `docs/architecture/program-contract-v1.md`)."""
 from __future__ import annotations

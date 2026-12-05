@@ -6,7 +6,7 @@
 # Responsibility:   Testy cache.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy cache.py: etag, odpowiedź „bez zmian” (unchanged_since), LRU pamięci i dysku, migawki kursora."""
 from __future__ import annotations

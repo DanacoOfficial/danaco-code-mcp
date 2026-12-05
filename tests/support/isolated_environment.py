@@ -6,7 +6,7 @@
 # Responsibility:   Pytest plugin that gives every test process its own scratch directory for the default state paths of the server.
 # Dependencies:     pytest
 # Author:           Danaco Official
-# Version:          0.1.0, 2026-12-05
+# Version:          0.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wtyczka pytest izolująca stan domyślny serwera od środowiska uruchomienia testów.
 

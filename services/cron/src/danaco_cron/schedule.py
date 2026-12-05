@@ -6,7 +6,7 @@
 # Responsibility:   Harmonogram.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Harmonogram: wyrażenie cron 5-polowe albo interwał (`every 10m`) oraz obliczanie kolejnego terminu uruchomienia."""
 from __future__ import annotations

@@ -6,7 +6,7 @@
 # Responsibility:   Bloki `resource_link` wyniku ProgramsDescribe.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Bloki `resource_link` wyniku ProgramsDescribe: skill (zasób `danaco://programs/skill/…`), plik programu (`file://`, tylko gdy istnieje
 lokalnie) i wpis rejestru; tekst wyniku bez zmian, brak bloków przy błędzie i przy `DANACO_CODE_MCP_CORE_RESULT_LINKS=0`. Serwer Danaco

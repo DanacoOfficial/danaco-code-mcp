@@ -6,7 +6,7 @@
 # Responsibility:   Testy regresji podglądu zmian.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy regresji podglądu zmian: pomijanie diffu (rozmiar, sekrety, binaria), długie nazwy, tryby SearchContent, oznaczenie `.py`."""
 from __future__ import annotations

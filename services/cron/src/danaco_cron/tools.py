@@ -6,7 +6,7 @@
 # Responsibility:   Narzędzia programu cron.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Narzędzia programu cron: CronCreate, CronList, CronDelete (nazwy po zbudowaniu)."""
 from __future__ import annotations

@@ -6,7 +6,7 @@
 # Responsibility:   Testy bloków `resource_link` w wyniku `Edit` (PW-35).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy bloków `resource_link` w wyniku `Edit` (PW-35): zmieniony plik, kopia `backup=true`, `undo`, `dry_run`, błędy bez bloków."""
 from __future__ import annotations

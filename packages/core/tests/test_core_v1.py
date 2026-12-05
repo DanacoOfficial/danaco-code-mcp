@@ -6,7 +6,7 @@
 # Responsibility:   core v1.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """core v1: reguły nazw, serwer zagregowany (routing tools/call, tools/list, kontrola kolizji) i kanał podglądu."""
 from __future__ import annotations

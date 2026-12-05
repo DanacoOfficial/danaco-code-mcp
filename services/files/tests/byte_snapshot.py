@@ -6,7 +6,7 @@
 # Responsibility:   Zrzut wyników narzędzi programu Files do porównania bajt w bajt ze zrzutami źródłowego serwera plików (PW-01).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zrzut wyników narzędzi programu Files do porównania bajt w bajt ze zrzutami źródłowego serwera plików (PW-01).
 

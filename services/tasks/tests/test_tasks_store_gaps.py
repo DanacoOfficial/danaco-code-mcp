@@ -6,7 +6,7 @@
 # Responsibility:   Luki testów `tasks_store` wskazane przez testy mutacyjne.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Luki testów `tasks_store` wskazane przez testy mutacyjne: zależności, wczytywanie stanu, tworzenie wsadu, walidacja pól,
 zmiana z kontrolą rewizji i odczyt z historią."""

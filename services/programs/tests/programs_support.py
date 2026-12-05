@@ -6,7 +6,7 @@
 # Responsibility:   Wspólne elementy testów programu Programs.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Wspólne elementy testów programu Programs: serwer Danaco w osobnym procesie (tryb local, tymczasowy katalog programów) i dane próbne."""
 from __future__ import annotations

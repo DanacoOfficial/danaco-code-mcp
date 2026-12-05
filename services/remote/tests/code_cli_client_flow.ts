@@ -6,7 +6,7 @@
 // Responsibility:   Implements code_cli_client_flow.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          1.0.0, 2026-12-05
+// Version:          1.0.0
 // License:          see the LICENSE file or https://www.danaco-group.pl
 // Skrypt testowy: wykonuje klienta przekazywania plików i opakowanie ProgramsRun z repozytorium Code CLI względem usługi zdalnej.
 // Argumenty: repozytorium Code CLI, adres punktu MCP, adres punktu plików, token, katalog roboczy, polecenie, pliki wejściowe (po przecinku).

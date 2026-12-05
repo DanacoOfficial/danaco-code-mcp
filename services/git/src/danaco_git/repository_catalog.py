@@ -6,7 +6,7 @@
 # Responsibility:   Opcjonalny wpis projektu w dokumencie katalogu projektów wskazanym przez zlecającego.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Opcjonalny wpis projektu w dokumencie katalogu projektów wskazanym przez zlecającego: gałąź i pull request bez scalania."""
 from __future__ import annotations

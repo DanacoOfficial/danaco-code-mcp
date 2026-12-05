@@ -6,7 +6,7 @@
 # Responsibility:   Testy regresji ustaleń przeglądu kodu programu Programs.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy regresji ustaleń przeglądu kodu programu Programs: synchronizacja katalogu w trybie remote, przeładowanie przydziału,
 powiadomienia o zmianie kategorii, pliki wejściowe ProgramsRun, błędy po starcie zadania i skille maszyn spoza przydziału."""

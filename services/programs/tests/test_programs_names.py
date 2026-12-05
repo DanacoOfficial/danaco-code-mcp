@@ -6,7 +6,7 @@
 # Responsibility:   Nazwy narzędzi programu Programs (taksonomia nazw, sekcje „Reguły nazewnictwa”, „Program Danaco Programs” i „Kategorie programów”).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Nazwy narzędzi programu Programs (taksonomia nazw, sekcje „Reguły nazewnictwa”, „Program Danaco Programs” i „Kategorie programów”): narzędzia wspólne, narzędzia kategorii z tabeli aliasów, brak dawnych nazw
 w opisach i instrukcjach oraz deklaracja `ProgramInfo`."""

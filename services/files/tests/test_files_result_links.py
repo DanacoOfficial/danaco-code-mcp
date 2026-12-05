@@ -6,7 +6,7 @@
 # Responsibility:   Testy bloków `resource_link` w wyniku narzędzia (PW-03).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy bloków `resource_link` w wyniku narzędzia (PW-03): odnośniki rdzenia (nadwyżka, `save_to`), `ToolResult.links`, serwery krotkowe,
 zmienne `DANACO_CODE_MCP_CORE_RESULT_LINKS` i `DANACO_CODE_MCP_CORE_RESULT_LINKS_MAX`, kolejność bloków oraz zasada adresów `danaco://`.

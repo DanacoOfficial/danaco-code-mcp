@@ -6,7 +6,7 @@
 # Responsibility:   Single configuration module: reads the process environment, holds the typed registry of DANACO_CODE_MCP variables and validates it.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Moduł konfiguracji serwera MCP Danaco: jedyne miejsce, które czyta i zapisuje środowisko procesu.
 

@@ -6,7 +6,7 @@
 # Responsibility:   Bloki `resource_link` w wyniku ProgramsCatalog.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Bloki `resource_link` w wyniku ProgramsCatalog: odnośnik do zasobu katalogu, odnośniki do skilli programów kategorii, odnośniki `file://`
 przy wyłączonych zasobach, kategoria spoza przydziału, `DANACO_CODE_MCP_CORE_RESULT_LINKS=0` i `tools/list` bez różnic."""

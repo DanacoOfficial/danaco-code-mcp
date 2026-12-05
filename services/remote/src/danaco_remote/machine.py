@@ -6,7 +6,7 @@
 # Responsibility:   Narzędzia maszyn wirtualnych Danaco dla użytkowników zdalnych oraz zdalne uruchamianie programów w maszynie Linux.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Narzędzia maszyn wirtualnych Danaco dla użytkowników zdalnych oraz zdalne uruchamianie programów w maszynie Linux.
 

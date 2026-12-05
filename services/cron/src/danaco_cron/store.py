@@ -6,7 +6,7 @@
 # Responsibility:   Trwały magazyn zadań cyklicznych.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Trwały magazyn zadań cyklicznych: plik JSON w katalogu `cron` sesji, chroniony blokadą pliku (`flock`) i blokadą wątków."""
 from __future__ import annotations

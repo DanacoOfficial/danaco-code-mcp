@@ -6,7 +6,7 @@
 # Responsibility:   Testy mcp_core.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy mcp_core: protokół, argumenty, przelew, ustawienia, ToolSpec (pola wspólne, poziomy schematu, koperta, render,
 etag/unchanged, save_to, fields, budżet, błędy zwarte, dziennik aktywności) oraz filtr środowiska zmiennych sterujących."""

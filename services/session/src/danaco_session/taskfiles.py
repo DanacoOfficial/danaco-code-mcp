@@ -6,7 +6,7 @@
 # Responsibility:   Odczyt zadań sesji z plików magazynu programu Tasks, bez importu tego programu (programy nie importują się wzajemnie).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Odczyt zadań sesji z plików magazynu programu Tasks, bez importu tego programu (programy nie importują się wzajemnie).
 

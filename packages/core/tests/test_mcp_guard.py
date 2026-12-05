@@ -6,7 +6,7 @@
 # Responsibility:   Testy mcp_guard.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy mcp_guard: check_path (.., dowiązania, ścieżki względne), filter_paths, mask, dziennik decyzji, źródło listy chronionej."""
 from __future__ import annotations

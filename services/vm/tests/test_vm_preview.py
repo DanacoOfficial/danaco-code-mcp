@@ -6,7 +6,7 @@
 # Responsibility:   Zdarzenia panelu maszyn podglądu operatora (rodzaj `vm`).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zdarzenia panelu maszyn podglądu operatora (rodzaj `vm`): start, stop, status, zrzut ekranu, arkusz i podgląd. Serwer Danaco
 w osobnym procesie z mockiem `danaco-vm`; zdarzenia czytane z dziennika podglądu katalogu sesji."""

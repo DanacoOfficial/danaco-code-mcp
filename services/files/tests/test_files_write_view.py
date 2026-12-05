@@ -6,7 +6,7 @@
 # Responsibility:   Testy odnośników `resource_link` w wyniku `Write` (PW-34).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy odnośników `resource_link` w wyniku `Write` (PW-34): zapis, brak zmian, dry_run, kopia, odrzucenia."""
 from __future__ import annotations

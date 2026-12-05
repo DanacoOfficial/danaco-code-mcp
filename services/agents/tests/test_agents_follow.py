@@ -6,7 +6,7 @@
 # Responsibility:   AgentStart otwarty do końca tury agenta.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """AgentStart otwarty do końca tury agenta: wynik końcowy w odpowiedzi, przełącznik DANACO_CODE_MCP_AGENTS_FOLLOW, anulowanie
 zatrzymuje agenta."""

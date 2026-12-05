@@ -6,7 +6,7 @@
 # Responsibility:   Testy programu Web (narzędzie Fetch).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy programu Web (narzędzie Fetch): schemat, wywołania na lokalnym serwerze HTTP, mapowanie błędów, save_to, stronicowanie,
 proces stdio serwera Danaco."""

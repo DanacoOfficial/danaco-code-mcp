@@ -6,7 +6,7 @@
 # Responsibility:   Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_MCP_CORE_ENABLED`.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_MCP_CORE_ENABLED`: wyłącza je wyłącznie
 `DANACO_CODE_MCP_CORE_MASK_RESULTS=0` (`Read`, `SearchContent`, `Bash`). Głowa CORE nadal wyłącza dziennik aktywności."""

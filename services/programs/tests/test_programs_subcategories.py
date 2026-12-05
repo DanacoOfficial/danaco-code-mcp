@@ -6,7 +6,7 @@
 # Responsibility:   Podkategorie katalogu.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Podkategorie katalogu: kategoria z podziałem zwraca wykaz podkategorii (i programy spoza podziału), pole `subcategory` zwraca
 programy podkategorii, nieznana podkategoria daje błąd argumentów."""

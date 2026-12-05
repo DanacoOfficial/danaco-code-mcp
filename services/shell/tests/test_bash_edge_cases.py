@@ -6,7 +6,7 @@
 # Responsibility:   Bash w trwałej sesji.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Bash w trwałej sesji: wywołania równoległe (busy), zatrzymanie polecenia pierwszego planu z innego wywołania, wejście standardowe,
 błędy składni, `set -e`, niepoprawny UTF-8, limity zasobów w tle, katalog job-N polecenia pierwszego planu i cykl przejścia w tło."""

@@ -6,7 +6,7 @@
 # Responsibility:   Testy `SearchFile` (PW-31).
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-05
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy `SearchFile` (PW-31): widok `view=sizes` (agregacja rozmiarów wg katalogów, `razem`, `count_only`, `type=d`, stronicowanie
 kursorem) oraz powiadomienia postępu przeszukiwania (`przeszukuję · … wpisów · … trafień · hh:mm:ss`)."""
