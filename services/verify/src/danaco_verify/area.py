@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 from danaco_verify.finding import FAIL, MISSING, OK, AreaResult, Finding
 from danaco_verify.providers import ProgramMissing, ProviderChain, ProviderError, RunResult
-from danaco_verify.settings import Settings
+from danaco_verify.settings import Settings, area_environment
 
 SCOPES = ("staged", "full", "release")
 
@@ -46,8 +46,10 @@ class AreaContext:
         return self.mode == "fix"
 
     def area_config(self, area: str) -> dict:
-        """Zwraca konfigurację obszaru z sekcji areas.<id> pliku .github/verify.json (pusty słownik, gdy jej nie ma)."""
-        return dict(self.config.get("areas", {}).get(area, {}))
+        """Zwraca konfigurację obszaru: sekcja areas.<id> pliku .github/verify.json (pusty słownik, gdy jej nie ma) z nadpisaniem zmiennymi `DANACO_CODE_MCP_VERIFY_AREA_<ID>_<KLUCZ>`."""
+        merged = dict(self.config.get("areas", {}).get(area, {}))
+        merged.update(area_environment(area))
+        return merged
 
     def path(self, relative: str) -> str:
         """Zwraca ścieżkę bezwzględną pliku repozytorium."""

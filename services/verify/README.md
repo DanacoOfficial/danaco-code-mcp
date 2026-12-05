@@ -37,6 +37,14 @@ Agenci i hooki projektów Danaco (narzędzie MCP, polecenie), wydania na innych 
 ## Sprzątanie
 Silnik tworzy katalog roboczy przebiegu w `DANACO_CODE_MCP_VERIFY_WORKDIR` i usuwa go po przebiegu; testy używają katalogów tymczasowych i nic po sobie nie zostawiają.
 
+## Progi i ścieżki obszarów
+
+Każdy próg i każdą ścieżkę obszaru (na przykład `max_complexity` obszaru `rules-length`, `test_timeout` obszaru `tests`, `site` obszaru `runtime`) ustawia sekcja `areas.<obszar>` pliku `.github/verify.json`
+albo zmienna `DANACO_CODE_MCP_VERIFY_AREA_<OBSZAR>_<KLUCZ>` (obszar wielkimi literami, myślniki jako podkreślenia, klucz wielkimi literami; na przykład
+`DANACO_CODE_MCP_VERIFY_AREA_RULES_LENGTH_MAX_COMPLEXITY=12`). Wartość to JSON (liczba, lista, napis w cudzysłowie) albo zwykły napis; zmienna ma pierwszeństwo przed plikiem. Wartości domyślne
+zapisano w kodzie obszaru, a wykaz zmiennych silnika wypisuje `danaco-project-verify --list-areas`. Kod silnika nie zawiera ścieżek serwera; programy znajduje dostawca lokalny
+(`DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR`, PATH), a gdy ich nie ma, dostawca zdalny serwera MCP po HTTPS (`DANACO_CODE_MCP_VERIFY_REMOTE_URL`).
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
