@@ -1,0 +1,15 @@
+{
+  "area": "runtime-host",
+  "expect": [
+    {
+      "rule": "runtime-host.stale-layout-reference",
+      "path": "host/etc/php/nextcloud.ini",
+      "line": 2
+    }
+  ],
+  "config": {
+    "host_root": "host",
+    "require_systemd": false
+  },
+  "scope": "full"
+}

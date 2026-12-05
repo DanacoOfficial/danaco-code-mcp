@@ -1,0 +1,20 @@
+{
+  "area": "runtime-host",
+  "expect": [
+    {
+      "rule": "runtime-host.unit-exec-missing",
+      "path": "host/etc/systemd/system/danaco-nexus-alerts.service",
+      "line": 5
+    },
+    {
+      "rule": "runtime-host.unit-exec-missing",
+      "path": "host/etc/systemd/system/danaco-nexus-monitor.service",
+      "line": 5
+    }
+  ],
+  "config": {
+    "host_root": "host",
+    "require_systemd": false
+  },
+  "scope": "full"
+}

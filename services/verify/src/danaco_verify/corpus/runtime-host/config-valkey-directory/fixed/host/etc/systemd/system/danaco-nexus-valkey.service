@@ -1,0 +1,8 @@
+[Unit]
+Description=Valkey
+
+[Service]
+ExecStart=/usr/bin/valkey-server /etc/valkey/valkey.conf
+
+[Install]
+WantedBy=multi-user.target

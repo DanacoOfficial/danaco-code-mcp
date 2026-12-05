@@ -31,6 +31,18 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 
 Pełny opis interfejsu wtyczek: plik `plugin-interface.md` w tym katalogu.
 
+## Obszar runtime-host
+Obszar `runtime-host` sprawdza stan środowiska hosta z systemd i działa w zakresach `full` i `release` (tryby `check` i `fix`; obszar niczego nie zmienia na hoście). Poza hostem z systemd (brak katalogu `/run/systemd/system`) krok ma status `skipped`, a nie błąd. Reguły czytają wyłącznie istnienie ścieżek: wartości sekretów nie są czytane, a plik środowiska jest czytany tylko po kluczach, których wartość jest ścieżką bezwzględną (klucze o nazwach z `SECRET`, `PASSW`, `TOKEN`, `PRIVATE`, `CREDENTIAL`, `SALT`, `API_KEY` i `AUTH` są pomijane, o ile nie kończą się `_FILE`, `_PATH` lub `_DIR`).
+
+| Reguła | Warunek zgłoszenia |
+|---|---|
+| `runtime-host.unit-exec-missing` | plik z `ExecStartPre`, `ExecStart`, `ExecStartPost`, `ExecReload`, `ExecStop` albo `ExecStopPost` (po rozwinięciu `EnvironmentFile`, `Environment` i dowiązań takich jak `current`) nie istnieje, jest katalogiem albo nie ma prawa wykonywania; przedrostek `-` dopuszcza brak pliku |
+| `runtime-host.unit-workdir-missing` | `WorkingDirectory`, `RootDirectory`, `ReadWritePaths`, `ReadOnlyPaths`, `InaccessiblePaths`, `BindPaths`, `BindReadOnlyPaths`, `ConditionPathExists`, `ConditionPathIsDirectory` albo `AssertPathExists` wskazuje nieistniejącą ścieżkę; pomijane są ścieżki z przedrostkiem `-` oraz warunki z przedrostkiem `!` lub `\|` |
+| `runtime-host.config-path-missing` | nieopcjonalny `EnvironmentFile` nie istnieje, wartość zachowanego klucza pliku środowiska albo ścieżka bezwzględna w pliku konfiguracji (argument polecenia lub opcja `config_files`: `Caddyfile`, `*.ini`, `*.conf`, `*.php` i inne) nie istnieje; ścieżki tworzone w czasie pracy (`.log`, `.pid`, `.sock`, `.lock`) wymagają istnienia katalogu nadrzędnego |
+| `runtime-host.stale-layout-reference` | jednostka, zachowana wartość pliku środowiska albo plik konfiguracji zawiera ścieżkę starego układu projektu (domyślnie `environments/<etap>/<projekt>/data`) |
+
+Opcje sekcji `areas.runtime-host` pliku `.github/verify.json`: `host_root` (korzeń hosta, domyślnie `/`; ścieżka względna jest liczona od korzenia repozytorium, co pozwala sprawdzać drzewo udające host), `require_systemd` (domyślnie `true`), `unit_dirs` (domyślnie `/etc/systemd/system` i `/run/systemd/system`), `units` (wzorce nazw jednostek, domyślnie `*`), `config_files` (dodatkowe pliki konfiguracji, na przykład `config.php`) i `stale_layout` (lista wyrażeń regularnych ścieżek starego układu). Korpus obszaru to syntetyczne drzewa hosta w `danaco_verify/corpus/runtime-host/`; testy nie czytają `/etc` prawdziwego hosta.
+
 ## Kto korzysta
 Agenci i hooki projektów Danaco (narzędzie MCP, polecenie), wydania na innych hostach (polecenie) i autorzy obszarów kontroli.
 

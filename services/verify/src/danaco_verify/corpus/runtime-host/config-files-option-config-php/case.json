@@ -1,0 +1,18 @@
+{
+  "area": "runtime-host",
+  "expect": [
+    {
+      "rule": "runtime-host.config-path-missing",
+      "path": "host/srv/cloud/config/config.php",
+      "line": 3
+    }
+  ],
+  "config": {
+    "host_root": "host",
+    "require_systemd": false,
+    "config_files": [
+      "/srv/cloud/config/config.php"
+    ]
+  },
+  "scope": "full"
+}

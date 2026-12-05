@@ -1,0 +1,15 @@
+{
+  "area": "runtime-host",
+  "expect": [
+    {
+      "rule": "runtime-host.config-path-missing",
+      "path": "host/etc/app/app.env",
+      "line": 2
+    }
+  ],
+  "config": {
+    "host_root": "host",
+    "require_systemd": false
+  },
+  "scope": "full"
+}

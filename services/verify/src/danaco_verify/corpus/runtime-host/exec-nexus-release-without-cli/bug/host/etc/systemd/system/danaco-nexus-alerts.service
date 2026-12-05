@@ -1,0 +1,8 @@
+[Unit]
+Description=Alerts of Nexus
+
+[Service]
+ExecStart=/srv/nexus/current/deploy/nexus-cli.sh alerts
+
+[Install]
+WantedBy=multi-user.target

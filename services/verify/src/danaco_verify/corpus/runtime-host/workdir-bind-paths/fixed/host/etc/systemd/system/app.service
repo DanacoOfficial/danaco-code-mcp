@@ -1,0 +1,9 @@
+[Unit]
+Description=App
+
+[Service]
+ExecStart=/usr/bin/postgres
+BindPaths=/srv/app/state:/var/lib/app
+
+[Install]
+WantedBy=multi-user.target

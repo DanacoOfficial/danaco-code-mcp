@@ -1,0 +1,9 @@
+[Unit]
+Description=App
+
+[Service]
+WorkingDirectory=/srv/legacy/app
+ExecStart=/usr/bin/postgres
+
+[Install]
+WantedBy=multi-user.target

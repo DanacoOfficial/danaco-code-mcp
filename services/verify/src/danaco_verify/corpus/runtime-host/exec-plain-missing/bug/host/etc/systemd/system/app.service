@@ -1,0 +1,8 @@
+[Unit]
+Description=App
+
+[Service]
+ExecStart=/opt/app/bin/server
+
+[Install]
+WantedBy=multi-user.target

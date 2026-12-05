@@ -1,0 +1,15 @@
+{
+  "area": "runtime-host",
+  "expect": [
+    {
+      "rule": "runtime-host.unit-exec-missing",
+      "path": "host/etc/systemd/system/app.service.d/override.conf",
+      "line": 3
+    }
+  ],
+  "config": {
+    "host_root": "host",
+    "require_systemd": false
+  },
+  "scope": "full"
+}

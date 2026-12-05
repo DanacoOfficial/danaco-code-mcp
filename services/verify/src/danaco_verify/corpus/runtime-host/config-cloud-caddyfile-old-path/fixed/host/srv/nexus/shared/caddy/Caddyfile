@@ -1,0 +1,4 @@
+cloud.example.test {
+    root * /srv/nexus/data/cloud
+    file_server
+}
