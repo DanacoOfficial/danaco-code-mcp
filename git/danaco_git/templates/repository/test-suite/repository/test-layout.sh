@@ -23,7 +23,7 @@ fail() {
   failures=$((failures + 1))
 }
 
-required_files="README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md LICENSE NOTICE CODE_OF_CONDUCT.md .gitignore .editorconfig .gitattributes .github/CODEOWNERS .github/workflows/ci.yml .github/dependabot.yml .github/PULL_REQUEST_TEMPLATE.md .githooks/pre-commit .githooks/pre-push docs/conventions/commits.md"
+required_files="README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md LICENSE NOTICE CODE_OF_CONDUCT.md .gitignore .editorconfig .gitattributes .github/CODEOWNERS .github/workflows/ci.yml .github/dependabot.yml .github/PULL_REQUEST_TEMPLATE.md .githooks/pre-commit .githooks/pre-push docs/conventions/commits.md .github/project-standard.json tools/standard/check-project-standard.py"
 
 for file in $required_files; do
   [ -s "$file" ] || fail "brak pliku albo plik pusty: $file"
@@ -37,6 +37,7 @@ for forbidden in materials artifacts; do
   [ ! -e "$forbidden" ] || fail "katalog niedozwolony w repozytorium: $forbidden"
 done
 bash tools/ci/check-headers.sh >/dev/null || fail "nagłówki plików niezgodne (tools/ci/check-headers.sh)"
+python3 -I tools/standard/check-project-standard.py --full --mode block >/dev/null || fail "repozytorium niezgodne ze standardem projektu (tools/standard/check-project-standard.py)"
 
 if [ "$failures" -ne 0 ]; then
   exit 1

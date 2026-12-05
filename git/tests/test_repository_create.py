@@ -141,6 +141,8 @@ class NoHostPathTests(helpers.unittest.TestCase):
                 continue
             if not (relative.parts[0] == "templates" or relative.name.startswith("repository_")):
                 continue
+            if len(relative.parts) > 1 and relative.parts[-2] == "standard":
+                continue  # Kontrola standardu i jej testy zawierają wzorce ścieżek hosta jako dane zakazu.
             self.assertIsNone(self.FORBIDDEN.search(path.read_text(encoding="utf-8")), str(path.relative_to(PROGRAM_DIRECTORY)))
 
 

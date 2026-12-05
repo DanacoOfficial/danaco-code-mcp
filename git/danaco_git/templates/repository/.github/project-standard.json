@@ -1,0 +1,8 @@
+{
+  "schema": "danaco.project-standard/1",
+  "profile": "@@PROFILE@@",
+  "mode": "@@STANDARD_MODE@@",
+  "host_independent": @@HOST_INDEPENDENT@@,
+  "root_allow": [],
+  "case_exempt": []
+}
