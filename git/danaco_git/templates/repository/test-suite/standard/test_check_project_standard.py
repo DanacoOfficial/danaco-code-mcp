@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 for _name in [name for name in os.environ if name.startswith("GIT_")]:
     del os.environ[_name]
@@ -123,6 +124,51 @@ class HostPathTests(CheckerCase):
     def test_host_names_are_violations_but_not_parts_of_domains(self):
         self.assertEqual(self.host_rules("host = danaco-server\n"), ["host.paths"])
         self.assertEqual(self.host_rules("host = x.danaco-server.pl\n"), [])
+
+
+class HookEnvironmentTests(CheckerCase):
+    def hook_run(self, directory, repository, extra_environment):
+        """Funkcja uruchamia kopię kontroli tak jak hook git: ze zmiennymi wskazującymi repozytorium i w podanym katalogu bieżącym."""
+        environment = {**os.environ, **extra_environment}
+        done = subprocess.run([sys.executable, "-I", os.path.join(repository.root, "tools", "standard", "check-project-standard.py"), "--full"],
+                              cwd=directory, capture_output=True, text=True, check=False, env=environment)
+        return done.returncode, done.stderr
+
+    def installed(self):
+        repository = self.repository()
+        target = os.path.join(repository.root, "tools", "standard")
+        os.makedirs(target)
+        for name in ("check-project-standard.py", "polish-members.txt"):
+            with open(os.path.join(HERE, "..", "..", "tools", "standard", name), encoding="utf-8") as source, open(os.path.join(target, name), "w", encoding="utf-8") as stream:
+                stream.write(source.read())
+        repository.add()
+        return repository
+
+    def test_relative_git_dir_set_by_a_hook_does_not_change_the_root(self):
+        repository = self.installed()
+        code, summary = self.hook_run(os.path.join(repository.root, "tools", "standard"), repository, {"GIT_DIR": ".git"})
+        self.assertEqual(code, 0, summary)
+        self.assertIn("profil aplikacja", summary)
+
+    def test_absolute_git_dir_and_work_tree_of_another_repository_are_ignored(self):
+        repository = self.installed()
+        other = self.repository(mode="report")
+        code, summary = self.hook_run(other.root, repository, {"GIT_DIR": os.path.join(other.root, ".git"), "GIT_WORK_TREE": other.root})
+        self.assertEqual(code, 0, summary)
+        self.assertIn("tryb block", summary)
+
+    def test_root_is_found_from_an_unrelated_current_directory(self):
+        repository = self.installed()
+        with tempfile.TemporaryDirectory() as outside:
+            code, summary = self.hook_run(outside, repository, {})
+        self.assertEqual(code, 0, summary)
+
+    def test_git_environment_drops_the_location_variables_and_keeps_the_index(self):
+        with mock.patch.dict(os.environ, {"GIT_DIR": ".git", "GIT_WORK_TREE": "x", "GIT_INDEX_FILE": "/tmp/index"}):
+            environment = checker.git_environment("/some/root")
+        self.assertNotIn("GIT_DIR", environment)
+        self.assertNotIn("GIT_WORK_TREE", environment)
+        self.assertEqual(environment["GIT_INDEX_FILE"], "/tmp/index")
 
 
 class RootDetectionTests(CheckerCase):

@@ -273,6 +273,47 @@ class LevelTests(RepositoryCase):
         self.assertIn("--offline", calls[0][6])
 
 
+class RootTests(RepositoryCase):
+    def install(self):
+        """Funkcja kopiuje narzędzia weryfikacji do tymczasowego repozytorium i zapisuje konfigurację."""
+        target = os.path.join(self.root, "tools", "verify")
+        os.makedirs(target)
+        for name in ("verify.py", "configurability.py"):
+            with open(os.path.join(VERIFY_DIRECTORY, name), encoding="utf-8") as source, open(os.path.join(target, name), "w", encoding="utf-8") as stream:
+                stream.write(source.read())
+        self.write(".github/verify.json", json.dumps({"mode": "report"}))
+        self.write("a.py", "A = 1\n")
+        self.commit()
+
+    def run_script(self, directory, *arguments, **environment):
+        done = subprocess.run([sys.executable, "-I", os.path.join(self.root, "tools", "verify", "verify.py"), *arguments, "--level", "pre-commit", "--only", "config", "--json"],
+                              cwd=directory, capture_output=True, text=True, check=False, env={**os.environ, **environment})
+        return done.returncode, done.stdout, done.stderr
+
+    def test_hook_environment_and_other_directories_do_not_change_the_root(self):
+        self.install()
+        for directory, environment in ((os.path.join(self.root, "tools", "verify"), {"GIT_DIR": ".git"}), (tempfile.gettempdir(), {}),
+                                       (os.path.join(self.root, "tools"), {"GIT_DIR": os.path.join(self.root, ".git"), "GIT_WORK_TREE": os.path.join(self.root, "tools")})):
+            code, output, errors = self.run_script(directory, **environment)
+            self.assertEqual(code, 0, errors)
+            self.assertEqual([step["stage"] for step in json.loads(output)["steps"]], ["config"], (directory, environment))
+
+    def test_explicit_root_wins_over_the_script_location(self):
+        self.install()
+        other = tempfile.TemporaryDirectory()
+        self.addCleanup(other.cleanup)
+        subprocess.run(["git", "-C", other.name, "init", "-q"], check=True)
+        code, output, errors = self.run_script(self.root, "--root", other.name)
+        self.assertEqual(code, 0, errors)
+        self.assertIn("tryb report", errors)
+
+    def test_template_hooks_pass_the_root(self):
+        hooks = os.path.join(HERE, "..", "..", ".githooks")
+        for name in ("pre-commit", "pre-push"):
+            with open(os.path.join(hooks, name), encoding="utf-8") as stream:
+                self.assertIn('--root "$root"', stream.read(), name)
+
+
 class SandboxTests(RepositoryCase):
     def run_sandbox(self, action):
         """Funkcja uruchamia akcję między startem a końcem piaskownicy przebiegu testów i zwraca krok wyniku."""

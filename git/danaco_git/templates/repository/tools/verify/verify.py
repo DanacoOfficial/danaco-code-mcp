@@ -135,18 +135,30 @@ class TestSandbox:
         return Step("tests", "tests.leaves-no-files", "fail" if leaks else "ok", time.perf_counter() - self.started, leaks[:OUTPUT_TAIL_LINES])
 
 
+GIT_LOCATION_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_PREFIX", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES")
+
+
+def environment_without_git_location() -> dict[str, str]:
+    """Funkcja zwraca środowisko bez zmiennych, którymi hook git wskazuje katalog repozytorium (GIT_DIR i podobne)."""
+    return {name: value for name, value in os.environ.items() if name not in GIT_LOCATION_VARIABLES}
+
+
 def git(root: str, *arguments: str, check: bool = False) -> str:
     """Uruchamia git w korzeniu repozytorium i zwraca wyjście standardowe."""
-    done = subprocess.run(["git", "-C", root, *arguments], capture_output=True, text=True, check=False)
+    done = subprocess.run(["git", "-C", root, *arguments], capture_output=True, text=True, check=False, env=environment_without_git_location())
     if check and done.returncode:
         raise RuntimeError(f"git {' '.join(arguments)}: {done.stderr.strip()}")
     return done.stdout
 
 
 def repository_root() -> str:
-    """Wyznacza korzeń repozytorium po położeniu skryptu, a gdy to się nie uda, po katalogu bieżącym."""
+    """Funkcja wyznacza korzeń repozytorium: katalog zawierający `tools/verify` ze skryptem, a gdy to się nie uda, `git rev-parse` w środowisku bez GIT_DIR."""
+    script_root = os.path.dirname(os.path.dirname(HERE))
+    if os.path.isfile(os.path.join(script_root, CONFIG_FILE)) or os.path.isdir(os.path.join(script_root, ".git")):
+        return script_root
     for directory in (HERE, os.getcwd()):
-        done = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
+        done = subprocess.run(["git", "-C", directory, "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False,
+                              env=environment_without_git_location())
         if done.returncode == 0 and done.stdout.strip():
             return done.stdout.strip()
     return os.getcwd()
@@ -204,7 +216,7 @@ def tool_path(name: str, config: dict) -> str | None:
 
 def run_command(root: str, cwd: str, argv: list[str], timeout: int, environment: dict | None = None, keep: int = OUTPUT_TAIL_LINES) -> tuple[int, list[str]]:
     """Uruchamia polecenie i zwraca kod wyjścia oraz ostatnie wiersze wyjścia (wszystkie, gdy keep jest zerem)."""
-    env = dict(os.environ)
+    env = environment_without_git_location()
     env.update(environment or {})
     try:
         done = subprocess.run(argv, cwd=os.path.join(root, cwd), capture_output=True, text=True, timeout=timeout, env=env, check=False)
@@ -547,6 +559,7 @@ def post_status(root: str, state: str, description: str, target: str) -> tuple[b
 def build_parser() -> argparse.ArgumentParser:
     """Buduje parser argumentów polecenia."""
     parser = argparse.ArgumentParser(description="Pełna weryfikacja lokalna repozytorium Danaco.")
+    parser.add_argument("--root", default="", help="katalog repozytorium (domyślnie korzeń repozytorium, w którym leży skrypt)")
     parser.add_argument("--level", choices=sorted(LEVELS), default="full", help="poziom uruchamiania (domyślnie full)")
     parser.add_argument("--only", default="", help="lista etapów po przecinku (nazwy albo numery 1-7), zawęża poziom")
     parser.add_argument("--base", default="", help="gałąź bazowa do porównania (domyślnie pole base z konfiguracji albo origin/main)")
@@ -561,7 +574,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """Funkcja main jest punktem wejścia polecenia."""
     arguments = build_parser().parse_args(argv)
-    root = repository_root()
+    root = os.path.realpath(arguments.root) if arguments.root else repository_root()
     try:
         config = load_config(root)
     except (ValueError, OSError) as error:
