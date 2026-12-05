@@ -1,0 +1,5 @@
+# Wyjątki od kontroli standardu projektu (warstwa 1): reguła, wzorzec ścieżki, uzasadnienie; kolumny rozdziela tabulator.
+# Reguła to identyfikator (na przykład naming.case), grupa z gwiazdką (naming.*) albo gwiazdka. Wzorzec to glob; `katalog/**` obejmuje drzewo.
+# Wiersz bez uzasadnienia jest błędem konfiguracji. Wyjątek wpisuje się tylko dla pliku, którego nie da się zmienić (wymóg narzędzia, kod zewnętrzny).
+naming.language	services/files/tests/snapshots/fixtures/**	Nazwy plików wzorcowych są częścią zrzutów bajtowych odpowiedzi serwera plików; zmiana nazwy zmienia zrzuty wzorcowe.
+transient.name	services/files/tests/snapshots/fixtures/**	Plik wzorcowy zrzutu bajtowego o nazwie zapisanej w odpowiedziach wzorcowych serwera plików.

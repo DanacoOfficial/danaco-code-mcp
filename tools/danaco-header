@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+"""Punkt wejścia polecenia `danaco-header`: ustawia ścieżki pakietów repozytorium i uruchamia `danaco_files.header.main`.
+
+Użycie: `tools/danaco-header --check ŚCIEŻKA…` albo `tools/danaco-header --apply ŚCIEŻKA…`.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+PACKAGES = (os.path.join("packages", "core", "src"), os.path.join("services", "files", "src"))
+
+
+def setup_path() -> None:
+    """Dodaje katalogi pakietów repozytorium na początek ścieżki importu."""
+    for entry in reversed(PACKAGES):
+        path = os.path.join(ROOT, entry)
+        if path not in sys.path:
+            sys.path.insert(0, path)
+
+
+if __name__ == "__main__":
+    setup_path()
+    from danaco_files.header import main
+
+    sys.exit(main(sys.argv[1:]))

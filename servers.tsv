@@ -1,4 +1,0 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
-# Serwer MCP (stdio): nazwa serwera i entrypoint. Build agreguje programy do jednego serwera Danaco.
-# nazwa	entrypoint
-Danaco	build/danaco_mcp.py
