@@ -94,7 +94,7 @@ class ActivityTests(unittest.TestCase):
                 event = activity.make_event("s1", f"danaco_{name}", "read", "ok", "cel", "Opis", elapsed_ms=200)
                 self.assertEqual(event["tool"], name)
                 row = activity.format_row(dict(event, ts="2026-11-03T05:12:01Z"))
-                self.assertEqual(row[21:34], f"{name[:13]:<13}")  # kolumna po `<HH:MM:SS>Z <STATUS:10> `
+                self.assertEqual(row[21:34], f"{name[:13]:<13}")  # Kolumna po `<HH:MM:SS>Z <STATUS:10> `.
                 self.assertNotIn("danaco_", row[:34])
 
     def test_exited_and_stopped_statuses_are_not_errors(self):
@@ -119,7 +119,7 @@ class ActivityTests(unittest.TestCase):
         rows = activity.format_row(event).split("\n")
         self.assertLessEqual(max(len(r) for r in rows), 200)
         self.assertEqual(rows[1], "  > make: *** [all] Error 2")
-        self.assertEqual(len(rows), 4)  # DETAIL_LINES=3
+        self.assertEqual(len(rows), 4)  # DETAIL_LINES=3.
         ok = activity.make_event("s1", "danaco_shell", "exec", "ok", "ls", "Kod 0", detail=["ignorowane"])
         self.assertNotIn("detail", ok)
 

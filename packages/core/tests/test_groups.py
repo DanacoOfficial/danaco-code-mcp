@@ -49,7 +49,7 @@ class GroupsModuleTests(unittest.TestCase):
     def test_entry_names_outside_tool_naming(self) -> None:
         self.assertTrue(groups.problems("Shell"))
         self.assertTrue(groups.problems("Danaco_shell"))
-        self.assertTrue(naming.problems("DanacoShell"))  # pozycja grupy nie jest nazwą narzędzia programu
+        self.assertTrue(naming.problems("DanacoShell"))  # Pozycja grupy nie jest nazwą narzędzia programu.
 
     def test_shorten(self) -> None:
         self.assertEqual(groups.shorten("Krótki opis.\n\n# Instrukcje\n- a"), "Krótki opis.")
@@ -147,7 +147,7 @@ class AggregateGroupsTests(GroupsHarness):
                           "description": "Read: opis narzędzia.\n\n# Instrukcje\n- szczegół"}]))  # bez wpisu: pierwszy akapit
         self.assertNotIn("# Instrukcje", text)
         self.assertIn("Instrukcje programu Read.", text)
-        self.assertEqual(self.notifications(), [])  # sam wykaz nie udostępnia schematów narzędzi grupy
+        self.assertEqual(self.notifications(), [])  # Sam wykaz nie udostępnia schematów narzędzi grupy.
         self.assertNotIn("Read", self.names())
         enabled = self.call(6, "DanacoFiles", {"tool": "Read"})
         self.assertIn("mcp__Danaco__Read", enabled["result"]["content"][0]["text"])
@@ -174,7 +174,7 @@ class AggregateGroupsTests(GroupsHarness):
         self.assertIn("wynik Programs3d", reply["result"]["content"][0]["text"])
         self.assertEqual(len(self.notifications()), 1)
         self.assertTrue({"ProgramsDescribe", "ProgramsRun", "SearchPrograms"} <= set(self.names()))
-        self.assertNotIn("Programs3d", self.names())  # narzędzie kategorii pozostaje za pozycją Danaco3d
+        self.assertNotIn("Programs3d", self.names())  # Narzędzie kategorii pozostaje za pozycją Danaco3d.
         self.assertIn("wynik Programs3d", self.call(11, "Programs3d")["result"]["content"][0]["text"])
 
     def test_vm_group(self) -> None:

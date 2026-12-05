@@ -214,7 +214,7 @@ class AuditTests(PolicyCase):
         del os.environ["DANACO_CODE_MCP_CORE_AUDIT_FILE"]
         mcp_guard.audit({"event": "probe"})
         self.assertEqual((self.root / "danaco-tools").stat().st_mode & 0o777, 0o700)
-        mcp_guard.audit({"event": "probe", "value": object()})  # nie rzuca
+        mcp_guard.audit({"event": "probe", "value": object()})  # Nie rzuca.
 
     def test_invalid_path_is_logged_with_exact_keys(self):
         with self.assertRaises(mcp_guard.PolicyDenied):

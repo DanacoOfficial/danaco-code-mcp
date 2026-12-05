@@ -58,18 +58,18 @@ FILE_NAME = "session.json"
 LOCK_NAME = "session.json.lock"
 WINDOW_S = 0.5                    # okno łączenia zapisów
 TEXT_LIMIT = 200                  # najdłuższy napis w obiekcie
-SCAN_LIMIT = 20 * 1024 * 1024     # ile bajtów dziennika czyta jeden przebieg (i pierwszy przebieg w całości)
-TAIL_BYTES = 64 * 1024            # ile końca activity.md wystarcza na ostatnie zdarzenia
+SCAN_LIMIT = 20 * 1024 * 1024     # Ile bajtów dziennika czyta jeden przebieg (i pierwszy przebieg w całości).
+TAIL_BYTES = 64 * 1024            # Ile końca activity.md wystarcza na ostatnie zdarzenia.
 RUNNING_KEEP = 200                # najwyżej tyle niezakończonych wywołań w pamięci przebiegu
 STATUS_COUNTERS = ("ok", "unchanged", "error", "denied", "limit", "exited", "stopped")
 COUNTER_KEYS = ("calls", *STATUS_COUNTERS, "masked", "truncated")
 TASK_KEYS = ("total", "open", "pending", "in_progress", "blocked", "ready", "done", "cancelled", "overdue")
 #: Moduły narzędzi czytane bez importu statycznego: sekcja na nazwa modułu (kontrakt importów: rdzeń nie importuje narzędzi).
-READER_MODULES = {"tasks": "danaco_tasks.store", "jobs": "danaco_shell.jobs", "agents": "danaco_agents.agent_registry"}  # programy nadpisują przez ProgramInfo.readers
+READER_MODULES = {"tasks": "danaco_tasks.store", "jobs": "danaco_shell.jobs", "agents": "danaco_agents.agent_registry"}  # Programy nadpisują przez ProgramInfo.readers.
 
 _SERVER = {"name": ""}
 _LOCK = threading.Lock()
-_SLOTS: dict[str, dict[str, Any]] = {}   # katalog sesji na {next, timer, pending, session}
+_SLOTS: dict[str, dict[str, Any]] = {}   # Katalog sesji na {next, timer, pending, session}.
 _SCANS: dict[str, dict[str, Any]] = {}   # katalog sesji na stan przyrostowego odczytu dziennika
 _WRITE_LOCK = threading.Lock()
 
@@ -158,7 +158,7 @@ def _absorb(scan: dict[str, Any], event: dict[str, Any]) -> None:
     open_calls: dict[str, dict[str, Any]] = scan["open"]
     if status == "running":
         keys = [str(k) for k in (event.get("corr"), event.get("ref")) if k] or [f"seq-{event.get('seq')}"]
-        for key in keys:  # zadanie w tle kończy zdarzenie z corr=ref=job-N: wpis musi być osiągalny po obu kluczach
+        for key in keys:  # Zadanie w tle kończy zdarzenie z corr=ref=job-N: wpis musi być osiągalny po obu kluczach.
             open_calls[key] = event
         while len(open_calls) > RUNNING_KEEP:
             open_calls.pop(next(iter(open_calls)))
@@ -233,7 +233,7 @@ def _last_events(directory: str, limit: int) -> list[str]:
         return []
     lines = raw.decode("utf-8", "replace").split("\n")
     if size > TAIL_BYTES:
-        lines = lines[1:]  # pierwszy wiersz może być ucięty
+        lines = lines[1:]  # Pierwszy wiersz może być ucięty.
     rows = [line for line in lines if line.strip() and not line.startswith("  > ") and not line.startswith("Danaco Agent [")]
     return rows[-limit:] if limit > 0 else []
 
@@ -248,7 +248,7 @@ def _count_files(directory: str) -> int:
 
 
 def _overflow_count() -> int:
-    from danaco_core import mcp_core  # import w funkcji: rdzeń importuje ten moduł (cykl)
+    from danaco_core import mcp_core  # Import w funkcji: rdzeń importuje ten moduł (cykl).
     base = config.raw("TMPDIR") or os.path.join(os.path.expanduser("~"), ".cache")
     try:
         return sum(1 for name in os.listdir(os.path.join(base, mcp_core.DEFAULT_OVERFLOW_DIR)) if name.endswith(".txt"))
@@ -343,7 +343,7 @@ def _write(directory: str, session: str, create: bool) -> None:
         if create:
             os.makedirs(directory, mode=0o770, exist_ok=True)
         elif not os.path.isdir(directory):
-            return  # katalog zniknął (sesja posprzątana): nie odtwarzamy go
+            return  # Katalog zniknął (sesja posprzątana): nie odtwarzamy go.
         descriptor = os.open(os.path.join(directory, LOCK_NAME), os.O_RDWR | os.O_CREAT, 0o660)
         try:
             fcntl.flock(descriptor, fcntl.LOCK_EX)

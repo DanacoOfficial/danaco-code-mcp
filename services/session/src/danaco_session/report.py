@@ -277,7 +277,7 @@ def render_report_text(report: dict) -> str:
 
 def mark_markdown(markdown: str) -> str:
     """Raport zapisywany do pliku: pierwszy wiersz (komentarz) i stopka z oznaczeniem PEŁNYM; idempotentnie."""
-    from danaco_core import mcp_core  # import w funkcji: rdzeń i moduły narzędzi wzajemnie się wołają (cykl)
+    from danaco_core import mcp_core  # Import w funkcji: rdzeń i moduły narzędzi wzajemnie się wołają (cykl).
     if mcp_core.MARK_FULL in markdown:
         return markdown
     return f"<!-- {mcp_core.MARK_FULL} -->\n{markdown.rstrip(chr(10))}\n\nZapisał {mcp_core.MARK_FULL}.\n"

@@ -130,7 +130,7 @@ class MonitorTests(base.ShellCase):
         self.assertEqual([line for line in self.body(result) if " | " in line], [f"{job_id} | 18", f"{job_id} | 19", f"{job_id} | 20"])
 
     def test_foreground_command_moved_to_background_is_watched(self):
-        # reguła trzech sekund: polecenie dłuższe niż 3 s przechodzi w tło bez timeout_s; Monitor (wait_s najwyżej 3) czeka pętlą z kursorem
+        # Reguła trzech sekund: polecenie dłuższe niż 3 s przechodzi w tło bez timeout_s; Monitor (wait_s najwyżej 3) czeka pętlą z kursorem.
         moved = self.run_shell("echo przed; perl -e 'select(undef,undef,undef,4)'; echo po")
         self.assertRegex(self.text(moved), r"^BG job-\d+ po 3s\n")
         job_id = moved["structuredContent"]["jobId"]
@@ -196,7 +196,7 @@ class PowerShellTests(base.ShellCase):
         self.assertRegex(self.text(self.job(action="list")), rf"^DONE {job_id} 0 \d+s pwsh")
 
     def test_foreground_timeout_moves_the_command_to_the_background(self):
-        # reguła trzech sekund: PowerShell czeka na pierwszym planie 3 s, potem polecenie działa dalej w tle (Start-Sleep jest zakazany na pierwszym planie)
+        # Reguła trzech sekund: PowerShell czeka na pierwszym planie 3 s, potem polecenie działa dalej w tle (Start-Sleep jest zakazany na pierwszym planie).
         result = self.pwsh('perl -e "select(undef,undef,undef,4)"; Write-Output gotowe')
         self.assertFalse(result["isError"], self.text(result))
         self.assertRegex(self.text(result), r"^BG job-\d+ po 3s\n")

@@ -92,7 +92,7 @@ class EnvironmentAccessTests(unittest.TestCase):
         found = []
         for path in server_files():
             if path.relative_to(ROOT) == Path("packages/core/src/danaco_core/config.py"):
-                continue  # moduł konfiguracji opisuje dawne przedrostki w dokumentacji
+                continue  # Moduł konfiguracji opisuje dawne przedrostki w dokumentacji.
             text = path.read_text(encoding="utf-8")
             for name in LEGACY_MODULE_VARIABLES:
                 text = text.replace(name, "")

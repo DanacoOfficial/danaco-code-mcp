@@ -528,10 +528,10 @@ class TaskStore:
                     except Exception as error:  # noqa: BLE001 — tablica jest pochodną zapisanego stanu: jej błąd nie cofa zmiany
                         warnings.append(f"tablica zadań nie została odświeżona: {error.__class__.__name__}: {error}")
                 if self.notify:
-                    with contextlib.suppress(Exception):  # pulpit sesji jest dodatkiem: jego błąd nie cofa zapisanej zmiany
+                    with contextlib.suppress(Exception):  # Pulpit sesji jest dodatkiem: jego błąd nie cofa zapisanej zmiany.
                         self.notify("tasks")
                 if self.on_saved:
-                    with contextlib.suppress(Exception):  # powiadomienia o zasobach są dodatkiem: ich błąd nie cofa zapisanej zmiany
+                    with contextlib.suppress(Exception):  # Powiadomienia o zasobach są dodatkiem: ich błąd nie cofa zapisanej zmiany.
                         self.on_saved(sorted(touched, key=lambda tid: (len(tid), tid)))
             return result, {"rev": data["rev"], "warnings": warnings}
 

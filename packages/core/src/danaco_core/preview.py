@@ -38,7 +38,7 @@ DIFFS_MAX_BYTES = 200 * 1024 * 1024
 PRUNE_EVERY = 50
 NAME_MAX = 100
 FILE_MODE = 0o660
-DIFF_MODE = 0o600  # diff niesie treść pliku: wyłącznie konto sesji
+DIFF_MODE = 0o600  # Diff niesie treść pliku: wyłącznie konto sesji.
 DIRECTORY_MODE = 0o770
 DEDUPLICATED = ("process", "task", "agent", "vm")
 _LOCK = threading.Lock()
@@ -168,7 +168,7 @@ def _append(event: dict[str, Any]) -> None:
     with _locked(root):
         journal = os.path.join(root, "events.jsonl")
         try:
-            if os.path.getsize(journal) > PREVIEW_MAX_BYTES:  # rozmiar sprawdzany pod blokadą: jedna rotacja naraz
+            if os.path.getsize(journal) > PREVIEW_MAX_BYTES:  # Rozmiar sprawdzany pod blokadą: jedna rotacja naraz.
                 os.replace(journal, journal + ".1")
         except OSError:
             pass

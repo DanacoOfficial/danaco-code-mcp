@@ -33,7 +33,7 @@ SECTION_TITLES = {"tasks": "Zadania", "jobs": "Joby", "agents": "Agenci", "activ
                   "warnings": "Ostrzeżenia"}
 ACTIVITY_LINES_DEFAULT = 10
 ACTIVITY_LINES_MAX = 50
-OWN_ROWS_SLACK = 500          # ile dodatkowych wierszy dziennika czyta odcisk, aby pominąć własne wiersze `status`
+OWN_ROWS_SLACK = 500          # Ile dodatkowych wierszy dziennika czyta odcisk, aby pominąć własne wiersze `status`.
 PROGRESS_MAX = 80
 JOBS_FINISHED_SHOWN = 5       # najwyżej tyle zakończonych zadań w wierszu `Joby`
 JOB_LABELS = {"running": activity.STATUS_LABELS["running"], "done": activity.STATUS_LABELS["ok"], "failed": activity.STATUS_LABELS["exited"],
@@ -389,7 +389,7 @@ def status(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
         digest=f"pulpit: zadania {_as_int(_tasks(summary).get('open'))}, joby {_running_jobs(summary)}, agenci {_working_agents(summary)}",
         target="pulpit" if sections == SECTIONS else ",".join(sections), allow_save=False)
     _add_links(result, ctx.session)
-    if not ctx.unchanged_since:  # odpytywanie pulpitu z etagiem nie wypiera zdarzeń raportu z podglądu
+    if not ctx.unchanged_since:  # Odpytywanie pulpitu z etagiem nie wypiera zdarzeń raportu z podglądu.
         preview.emit("report", TOOL_NAME, state="ok", target=result.target, summary=result.digest)
     return result
 

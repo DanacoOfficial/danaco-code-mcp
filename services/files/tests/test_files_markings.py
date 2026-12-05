@@ -267,7 +267,7 @@ class CodeFileMarkTests(unittest.TestCase):
         for path in self.code_files():
             with self.subTest(path=path.name):
                 lines = path.read_text(encoding="utf-8").split("\n")
-                self.assertEqual(sum(COMPANY in line and line.startswith("# Copyright") for line in lines[:fw.MARK_SCAN_LINES]), 1)  # stopka pliku powtarza notę prawną
+                self.assertEqual(sum(COMPANY in line and line.startswith("# Copyright") for line in lines[:fw.MARK_SCAN_LINES]), 1)  # Stopka pliku powtarza notę prawną.
                 self.assertNotIn(f"# {LEGACY_MARK}", lines[:fw.MARK_SCAN_LINES])
 
 

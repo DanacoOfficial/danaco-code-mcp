@@ -56,7 +56,7 @@ class SpecialFileTests(base.FilesCase):
         path = str(self.work / "s.sock")
         with socket.socket(socket.AF_UNIX) as server:
             previous = os.getcwd()
-            os.chdir(self.work)  # krótka ścieżka względna: gniazdo UNIX przyjmuje najwyżej 108 znaków
+            os.chdir(self.work)  # Krótka ścieżka względna: gniazdo UNIX przyjmuje najwyżej 108 znaków.
             try:
                 server.bind("s.sock")
             finally:

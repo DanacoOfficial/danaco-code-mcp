@@ -227,7 +227,7 @@ class UpdateGapTests(base.StoreCase):
         a = self.add("a", tags=["x"])
         self.store.update([a], {"remove_tags": ["x"], "add_tags": ["y", "z"]})
         self.assertEqual(self.store.tasks()["1"]["tags"], ["y", "z"])
-        self.store.update([a], {"add_tags": ["x"], "remove_tags": ["x"]})  # dodawanie następuje po usuwaniu
+        self.store.update([a], {"add_tags": ["x"], "remove_tags": ["x"]})  # Dodawanie następuje po usuwaniu.
         self.assertEqual(self.store.tasks()["1"]["tags"], ["y", "z", "x"])
         self.store.update([a], {"metadata": {"k": 1, "j": 2}})
         self.store.update([a], {"metadata": {"k": None}})

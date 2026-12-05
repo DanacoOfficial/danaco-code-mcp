@@ -35,8 +35,8 @@ REPOSITORY = Path(__file__).resolve().parents[1]
 PROGRAMS_ROOT = Path("/danaco-nexus/danaco-programs/agents")
 LEGACY_DIRECTORY = PROGRAMS_ROOT / "danaco-mcp"
 INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # dowiązanie do bieżącego wydania
-RELEASES_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-releases"  # wydania wersjonowane; działające sesje zostają przy swoim
-BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # kopie plików sprzed --apply (tar z kontem i grupą plików, ACL i manifest)
+RELEASES_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-releases"  # Wydania wersjonowane; działające sesje zostają przy swoim.
+BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # Kopie plików sprzed --apply (tar z kontem i grupą plików, ACL i manifest).
 RELEASES_KEPT = 5
 #: Wydanie młodsze niż 7 dni nie jest usuwane (sesje trwają dłużej niż dzień, a ich zadania w tle uruchamiają pliki swojego wydania).
 RELEASE_MIN_AGE_S = 7 * 86400
@@ -55,7 +55,7 @@ INSTALLED_PARTS = ("packages/core", "services/shell", "services/files", "service
                    "services/programs", "services/vm", "services/cron", "services/lsp", "services/git", "services/agents", "services/server", "services/verify")
 #: Plik uruchamiający serwer, względem korzenia wydania i repozytorium.
 ENTRYPOINT = "services/server/src/mcp_server.py"
-PREVIOUS_LINK_FILE = "install-link.txt"  # w kopii wdrożenia: cel dowiązania instalacji sprzed --apply (wycofanie przywraca dowiązanie)
+PREVIOUS_LINK_FILE = "install-link.txt"  # W kopii wdrożenia: cel dowiązania instalacji sprzed --apply (wycofanie przywraca dowiązanie).
 REPLACED_SERVERS = ("danaco-programs-mcp", "danaco-files-mcp", "danaco-shell-mcp", "danaco-web-mcp", "danaco-tasks-mcp",
                     "danaco-vm-windows", "danaco-vm-android", "danaco-vm-linux", "danaco-vm-design-studio", "danaco-agents-mcp")
 KEPT_SERVERS: tuple[str, ...] = ()
@@ -158,7 +158,7 @@ def served_names() -> set[str]:
         try:
             message = json.loads(line)
         except ValueError:
-            continue  # wiersz spoza protokołu (komunikat programu) nie przerywa wdrożenia
+            continue  # Wiersz spoza protokołu (komunikat programu) nie przerywa wdrożenia.
         if isinstance(message, dict) and message.get("id") == 2:
             return {NEW_PREFIX + tool["name"] for tool in message["result"]["tools"]}
     raise RuntimeError("Serwer Danaco nie zwrócił tools/list: " + completed.stderr[-500:])
@@ -216,9 +216,9 @@ def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tupl
     data["mcp"] = list(dict.fromkeys(result))
     builtin = data.get("builtin")
     if NATIVE_BASH_OFF and isinstance(builtin, list) and NEW_PREFIX + "Bash" in data["mcp"] and "Bash" in builtin:
-        data["builtin"] = [name for name in builtin if name != "Bash"]  # powłokę daje Bash serwera Danaco
+        data["builtin"] = [name for name in builtin if name != "Bash"]  # Powłokę daje Bash serwera Danaco.
     builtin = data.get("builtin")
-    if isinstance(builtin, list):  # narzędzie wbudowane z odpowiednikiem w profilu: odpowiednik serwera Danaco zastępuje je
+    if isinstance(builtin, list):  # Narzędzie wbudowane z odpowiednikiem w profilu: odpowiednik serwera Danaco zastępuje je.
         data["builtin"] = [name for name in builtin if NEW_PREFIX + DUPLICATE_BUILTINS.get(name, "\0") not in data["mcp"]]
     return original, json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
@@ -438,7 +438,7 @@ def config_patches(missing: list[str], base: dict[Path, tuple[str, str]] | None 
             contents[path] = (before, after)
             continue
         if (path, old) in OPTIONAL_FRAGMENTS:
-            contents[path] = (before, after.replace(old, new))  # brak wystąpień jest dopuszczalny, każde obecne jest poprawiane
+            contents[path] = (before, after.replace(old, new))  # Brak wystąpień jest dopuszczalny, każde obecne jest poprawiane.
             continue
         if after.count(old) != expected:
             added = set(re.findall(r"[A-Za-z_][\w-]*", new)) - set(re.findall(r"[A-Za-z_][\w-]*", old))
@@ -500,7 +500,7 @@ def install() -> Path:
     in_use = releases_in_use()
     for old in releases[RELEASES_KEPT:]:
         if old.resolve() == release.resolve() or old.name in in_use:
-            continue  # wydanie działającej sesji zostaje: jej zadania w tle uruchamiają pliki tego wydania
+            continue  # Wydanie działającej sesji zostaje: jej zadania w tle uruchamiają pliki tego wydania.
         if time.time() - old.stat().st_mtime < RELEASE_MIN_AGE_S:
             continue
         shutil.rmtree(old, ignore_errors=True)
@@ -528,7 +528,7 @@ def seal_release(release: Path) -> None:
         for attribute in ACL_ATTRIBUTES:
             with contextlib.suppress(OSError):
                 os.removexattr(path, attribute)
-        executable = path.is_dir() or path.stat().st_mode & 0o100  # bit właściciela: bity grupy przy ACL to maska, nie prawo
+        executable = path.is_dir() or path.stat().st_mode & 0o100  # Bit właściciela: bity grupy przy ACL to maska, nie prawo.
         os.chmod(path, 0o755 if executable else 0o644)
         if os.geteuid() == 0:
             os.chown(path, 0, 0)

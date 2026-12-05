@@ -41,7 +41,7 @@ class SessionCallTests(base.ShellCase):
 
     def test_second_call_to_a_busy_shell_gets_busy_error_and_other_shell_works(self):
         outcome: list = []
-        # reguła trzech sekund: drugie wywołanie czeka na powłokę najwyżej 3 s; polecenie trwa dłużej, więc dostaje błąd zajętości
+        # Reguła trzech sekund: drugie wywołanie czeka na powłokę najwyżej 3 s; polecenie trwa dłużej, więc dostaje błąd zajętości.
         thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; perl -e 'select(undef,undef,undef,8)'; echo first")))
         thread.start()
         self.wait_for_file("started")
@@ -86,7 +86,7 @@ class SessionCallTests(base.ShellCase):
         self.assertEqual(self.text(self.run_shell("read -r a; read -r b; echo \"$b-$a\"", stdin="x\ny\n")), "y-x")
         (self.root / "in.txt").write_text("plik\n", encoding="utf-8")
         self.assertEqual(self.text(self.run_shell("cat", stdin_file=str(self.root / "in.txt"))), "plik")
-        self.assertEqual(self.text(self.run_shell("cat; echo -n done")), "done")  # wejście nie przecieka do następnego polecenia
+        self.assertEqual(self.text(self.run_shell("cat; echo -n done")), "done")  # Wejście nie przecieka do następnego polecenia.
 
     def test_merge_stderr_in_the_session_keeps_event_order(self):
         merged = self.run_shell("echo a; echo b >&2; echo c", merge_stderr=True)
@@ -178,7 +178,7 @@ class SessionCallTests(base.ShellCase):
         return row
 
     def test_foreground_timeout_returns_bg_line_and_the_job_keeps_running(self):
-        # reguła trzech sekund: czas pierwszego planu jest stały; dłuższe polecenie przechodzi w tło bez przerywania
+        # Reguła trzech sekund: czas pierwszego planu jest stały; dłuższe polecenie przechodzi w tło bez przerywania.
         started = time.time()
         result = self.run_shell("perl -e 'select(undef,undef,undef,4)'; echo skonczone")
         elapsed = time.time() - started
@@ -205,10 +205,10 @@ class SessionCallTests(base.ShellCase):
         self.assertRegex(self.text(result), r"^BG job-1 po 3s\n")
         self.assertIn("Limit całego zadania: 100 s", self.text(result))
         self.assertEqual(self.meta("job-1")["timeout_s"], 100)
-        self.assertRegex(self.text(self.job(action="status", job_id="job-1")), r"^RUN job-1 ")  # limit 100 s jeszcze nie upłynął
+        self.assertRegex(self.text(self.job(action="status", job_id="job-1")), r"^RUN job-1 ")  # Limit 100 s jeszcze nie upłynął.
 
     def test_timeout_field_in_milliseconds_is_rounded_up(self):
-        # pole timeout (ms) zaokrąglane w górę do pełnych sekund jest limitem zadania w tle; po upływie zadanie jest zatrzymywane
+        # Pole timeout (ms) zaokrąglane w górę do pełnych sekund jest limitem zadania w tle; po upływie zadanie jest zatrzymywane.
         result = self.run_shell("perl -e 'select(undef,undef,undef,30)'", timeout=1500)
         self.assertRegex(self.text(result), r"^BG job-1 po 3s\n")
         self.assertIn("Limit całego zadania: 2 s", self.text(result))

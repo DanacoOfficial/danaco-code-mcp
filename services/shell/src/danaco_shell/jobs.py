@@ -37,9 +37,9 @@ SIGNAL_NAMES = {"TERM": signal.SIGTERM, "INT": signal.SIGINT, "HUP": signal.SIGH
 STATE_LABELS = {"running": "RUN", "done": "DONE", "failed": "FAIL", "stopped": "STOP", "lost": "FAIL"}
 TIMEOUT_EXIT = 124
 TERM_GRACE_S = 5
-STARTUP_GRACE_S = 30                # tyle czasu zadanie bez PID runnera jest uznawane za startujące
+STARTUP_GRACE_S = 30                # Tyle czasu zadanie bez PID runnera jest uznawane za startujące.
 PROGRESS_VARIABLE = "DANACO_CODE_MCP_SHELL_JOB_PROGRESS"
-READ_CAP = 4 * 1024 * 1024          # ile bajtów wyjścia czyta jedno wywołanie w całości
+READ_CAP = 4 * 1024 * 1024          # Ile bajtów wyjścia czyta jedno wywołanie w całości.
 READ_HEAD = 1024 * 1024             # przy większym wyjściu: początek...
 CWD_VARIABLE = "__DANACO_CWD_FILE"  # zmienna powłoki (nie środowiska) z plikiem stanu katalogu
 
@@ -311,7 +311,7 @@ def format_cursor(stdout_offset: int, stderr_offset: int) -> str:
 
 @dataclasses.dataclass
 class OutputOptions:
-    mode: str = "auto"              # auto|head_tail|head|tail|stderr|errors|summary|none
+    mode: str = "auto"              # Auto|head_tail|head|tail|stderr|errors|summary|none.
     limit: int = 4000
     head_ratio: float = 0.375
     pattern: re.Pattern[str] | None = None
@@ -412,7 +412,7 @@ def tail_of(path: str, size: int = 4096) -> str:
 # Postęp z wyrażenia regularnego (pole `progress_regex`)
 
 PROGRESS_REGEX_MAX = 200            # najdłuższe wyrażenie `progress_regex` (znaki)
-PROGRESS_WINDOW = 16 * 1024         # ile końcowych bajtów wyjścia przeszukuje procent (tanio, bez czytania całego pliku)
+PROGRESS_WINDOW = 16 * 1024         # Ile końcowych bajtów wyjścia przeszukuje procent (tanio, bez czytania całego pliku).
 NOTIFY_MODES = ("none", "exit", "error")
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)?")
 
@@ -434,7 +434,7 @@ def regex_percent(text: str, pattern: re.Pattern[str]) -> float | None:
         try:
             raw = match.group(1)
         except IndexError:
-            return None  # wzorzec bez grupy 1 nie niesie procentu
+            return None  # Wzorzec bez grupy 1 nie niesie procentu.
         if raw is not None and _NUMBER_RE.fullmatch(raw.strip()):
             last = min(100.0, float(raw.strip().replace(",", ".")))
     return last
@@ -567,7 +567,7 @@ def runner_main(directory: str) -> int:
         stopped = os.path.exists(os.path.join(directory, "stop"))
         result["stopped"] = stopped or (flags["interrupted"] and not result["timedOut"])
         if result["timedOut"] or result["stopped"]:
-            _kill_group(pgid, signal.SIGKILL)  # potomki, które przeżyły TERM
+            _kill_group(pgid, signal.SIGKILL)  # Potomki, które przeżyły TERM.
     except Exception as error:  # noqa: BLE001 — runner nie może zginąć bez wyniku: każdy błąd trafia do result.json
         result.update(exitCode=127, runnerError=f"{error.__class__.__name__}: {error}")
     ended = time.time()
@@ -583,7 +583,7 @@ def _kill_group(pgid: int, number: int) -> None:
         pass
 
 
-# Zadania
+# Zadania.
 
 #: Sprawdzenie anulowania bieżącego wywołania narzędzia (ustawia program Shell); runner zadań działa bez niego.
 CANCEL_CHECK: Callable[[], bool] = lambda: False
@@ -620,7 +620,7 @@ class Job:
     lost: bool = False
     progress_regex: str = ""   # wyrażenie z grupą 1 liczbową (pole `progress_regex` albo DANACO_CODE_MCP_SHELL_PROGRESS_REGEX przy starcie)
     notify: str = ""           # none|error|exit: powiadomienie o końcu zadania w tle (pole `notify` albo DANACO_CODE_MCP_SHELL_JOBS_NOTIFY przy starcie)
-    handed_off: bool = False   # polecenie pierwszego planu przekazane w tło po upływie `timeout_s` (wtedy `timeout_s` nie jest limitem zadania)
+    handed_off: bool = False   # Polecenie pierwszego planu przekazane w tło po upływie `timeout_s` (wtedy `timeout_s` nie jest limitem zadania).
     internal: bool = False     # wywołanie narzędzia przeniesione w tło przez rdzeń (wątek procesu serwera, bez własnego procesu i sygnałów)
 
     @property
@@ -736,8 +736,8 @@ class StartOptions(TypedDict, total=False):
     rerun_of: str
     progress_regex: str
     notify: str
-    prelude: str                # skrypt przed poleceniem (odtworzenie stanu sesji powłoki); nie trafia do `command` zadania
-    argv: list[str] | None      # interpreter zamiast `bash -c` (na przykład pwsh); skrypt jest ostatnim argumentem
+    prelude: str                # Skrypt przed poleceniem (odtworzenie stanu sesji powłoki); nie trafia do `command` zadania.
+    argv: list[str] | None      # Interpreter zamiast `bash -c` (na przykład pwsh); skrypt jest ostatnim argumentem.
 
 
 class JobManager:
@@ -748,8 +748,8 @@ class JobManager:
         self.jobs_max, self.keep_days, self.stall_s = options.get("jobs_max", 8), options.get("keep_days", 2), options.get("stall_s", 300)
         self.python = options.get("python") or sys.executable
         self.on_finish = options.get("on_finish")
-        self.on_change = options.get("on_change")  # powiadomienie o zmianie stanu zadania (pulpit sesji); jego błąd jest pomijany
-        self.on_state = options.get("on_state")    # (zadanie, powód): start, exit, stop, stall — zasób stanu zadania; jego błąd jest pomijany
+        self.on_change = options.get("on_change")  # Powiadomienie o zmianie stanu zadania (pulpit sesji); jego błąd jest pomijany.
+        self.on_state = options.get("on_state")    # (zadanie, powód): start, exit, stop, stall — zasób stanu zadania; jego błąd jest pomijany.
         self.session_dir = os.path.join(jobs_dir, safe_name(session))
         self._events: dict[str, threading.Event] = {}
         self._cancels: dict[str, Callable[[], None]] = {}  # zadania wewnętrzne: anulowanie wywołania narzędzia (Jobs action=stop)
@@ -758,13 +758,13 @@ class JobManager:
     def _changed(self, reason: str) -> None:
         """Zgłasza zmianę stanu zadania (`start`, `exit`, `stop`) wywołaniu zwrotnemu `on_change`, jeśli ustawiono."""
         if self.on_change is not None:
-            with contextlib.suppress(Exception):  # dodatek pulpitu sesji: błąd nie zmienia przebiegu zadania
+            with contextlib.suppress(Exception):  # Dodatek pulpitu sesji: błąd nie zmienia przebiegu zadania.
                 self.on_change(reason)
 
     def _state_changed(self, job: Job, reason: str) -> None:
         """Zgłasza zmianę stanu konkretnego zadania (`job-start`, `job-exit`, `job-stop`, `job-stall`) wywołaniu zwrotnemu `on_state`."""
         if self.on_state is not None:
-            with contextlib.suppress(Exception):  # dodatek zasobów: błąd nie zmienia przebiegu zadania
+            with contextlib.suppress(Exception):  # Dodatek zasobów: błąd nie zmienia przebiegu zadania.
                 self.on_state(job, reason)
 
     def _watch_stall(self, job: Job, event: threading.Event) -> None:
@@ -983,7 +983,7 @@ class JobManager:
         self._changed("job-exit")
         self._state_changed(job, "job-exit")
         if self.on_finish is not None:
-            with contextlib.suppress(Exception):  # błąd wywołania zwrotnego (dowolnego rodzaju) nie może zatrzymać obsługi zadania
+            with contextlib.suppress(Exception):  # Błąd wywołania zwrotnego (dowolnego rodzaju) nie może zatrzymać obsługi zadania.
                 self.on_finish(job)
 
     def consume_cwd(self, job: Job) -> str:
@@ -1113,7 +1113,7 @@ class JobManager:
         with open(os.path.join(job.directory, "stop"), "w", encoding="utf-8") as stream:
             stream.write(signal_name)
         info = None
-        for _ in range(50):  # runner zapisuje `pgid` zaraz po starcie polecenia
+        for _ in range(50):  # Runner zapisuje `pgid` zaraz po starcie polecenia.
             info = read_json(os.path.join(job.directory, "pgid"))
             if info or job.finished:
                 break

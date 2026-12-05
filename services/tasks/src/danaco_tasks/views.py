@@ -128,7 +128,7 @@ def _is_overdue(task: dict, now: float) -> bool:
     due = parse_time(task.get("due", ""))
     if due is None:
         return False
-    if len(task.get("due", "")) == 10:  # sama data: termin upływa z końcem doby
+    if len(task.get("due", "")) == 10:  # Sama data: termin upływa z końcem doby.
         due += 86400
     return task["status"] in ts.OPEN and due < now
 
@@ -343,7 +343,7 @@ def timeline_group(task: dict, now: float) -> str:
         return TIMELINE_GROUPS[4]
     today = int(now // 86400)
     day = int(due // 86400)
-    sunday = today + (6 - (today + 3) % 7)  # doba 0 epoki (1970-01-01) była czwartkiem
+    sunday = today + (6 - (today + 3) % 7)  # Doba 0 epoki (1970-01-01) była czwartkiem.
     if day < today:
         return TIMELINE_GROUPS[0]
     if day == today:

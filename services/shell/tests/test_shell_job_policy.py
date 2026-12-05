@@ -40,7 +40,7 @@ class WaitCeilingTests(base.ShellCase):
                     self.assertRegex(text, rf"^RUN {slow} ")
 
     def test_ceiling_comes_from_the_wait_variable(self):
-        # reguła trzech sekund: sufit wynosi 3 s, a zmienna może go tylko skrócić (wartości powyżej 3 s go nie podnoszą)
+        # Reguła trzech sekund: sufit wynosi 3 s, a zmienna może go tylko skrócić (wartości powyżej 3 s go nie podnoszą).
         for value, expected in (("1", 1), ("2", 2), ("3", 3), ("7", 3), ("120", 3)):
             with self.subTest(value=value), mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_WAIT_MAX_S": value}):
                 self.assertEqual(base.shell.wait_ceiling(), expected)

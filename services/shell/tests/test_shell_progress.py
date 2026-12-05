@@ -223,7 +223,7 @@ class StdioTests(unittest.TestCase):
 
     # 5. odnośniki zadania w tle: bez zasobu `danaco://job/...` serwer podaje pliki zadania
     def test_background_result_has_resource_links_to_job_files(self) -> None:
-        server = self.start(DANACO_CODE_MCP_CORE_RESOURCES="0")  # serwer obsługuje zasoby zadań, więc pliki podaje tylko przy wyłączonych zasobach
+        server = self.start(DANACO_CODE_MCP_CORE_RESOURCES="0")  # Serwer obsługuje zasoby zadań, więc pliki podaje tylko przy wyłączonych zasobach.
         reply, _ = server.call("Bash", command="echo tlo", background=True)
         blocks = reply["result"]["content"]
         self.assertEqual(blocks[0]["type"], "text")

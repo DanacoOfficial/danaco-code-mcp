@@ -158,7 +158,7 @@ class RaceTests(ReviewCase):
 
         with mock.patch.object(shell_session.ShellSession, "detach", slow_detach), \
                 mock.patch.object(shell, "finish_event", lambda job: seen.append(job.background)):
-            # polecenie kończy się w trakcie opóźnionego przekazania w tło (przekazanie po 3 s trwa jeszcze 1,2 s)
+            # Polecenie kończy się w trakcie opóźnionego przekazania w tło (przekazanie po 3 s trwa jeszcze 1,2 s).
             result = self.run_shell("perl -e 'select(undef,undef,undef,3.6)'; echo gotowe")
             self.assertTrue(self.wait_for(lambda: bool(seen)))
         self.assertEqual(seen, [True], self.text(result))
@@ -175,7 +175,7 @@ class JobsFixTests(ReviewCase):
         return status
 
     def test_rerun_of_a_handed_off_job_keeps_the_job_limit_and_has_no_foreground_phase(self):
-        # reguła trzech sekund: timeout_s jest limitem całego zadania w tle, więc rerun przenosi go do nowego zadania w tle (bez pierwszego planu)
+        # Reguła trzech sekund: timeout_s jest limitem całego zadania w tle, więc rerun przenosi go do nowego zadania w tle (bez pierwszego planu).
         first = self.run_shell("perl -e 'select(undef,undef,undef,4)'; echo zakonczone-normalnie", timeout_s=60)
         self.assertTrue(self.text(first).startswith("BG job-1 po 3s"), self.text(first))
         self.assertTrue(self.wait_finished("job-1").startswith("DONE"))

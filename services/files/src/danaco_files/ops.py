@@ -176,7 +176,7 @@ def guess_encoding(head: bytes, fallback=DEFAULT_ENCODINGS) -> str:
         head.decode("utf-8")
         return "utf-8"
     except UnicodeDecodeError as error:
-        if error.start >= len(head) - 3:  # początek pliku uciął znak wielobajtowy
+        if error.start >= len(head) - 3:  # Początek pliku uciął znak wielobajtowy.
             return "utf-8"
     return decode_bytes(head, "", fallback)[1]
 
@@ -717,7 +717,7 @@ def notebook_lines(text: str) -> list[str]:
     data = json.loads(text)
     if not isinstance(data, dict) or not isinstance(data.get("cells", []), list) \
             or not all(isinstance(cell, dict) for cell in data.get("cells", [])):
-        raise ValueError("brak obiektu notatnika z listą komórek")  # wywołujący zamienia ValueError na błąd argumentu
+        raise ValueError("brak obiektu notatnika z listą komórek")  # Wywołujący zamienia ValueError na błąd argumentu.
     rows: list[str] = []
     for index, cell in enumerate(data.get("cells", [])):
         kind = cell.get("cell_type", "?")

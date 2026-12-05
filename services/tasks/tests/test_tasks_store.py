@@ -27,7 +27,7 @@ sys.path[:0] = [str(ROOT / "packages" / "core" / "src"), str(ROOT / "services" /
 from danaco_tasks import store as ts
 from danaco_tasks import views as tv
 
-NOW = 1_793_000_000.0  # 2026-10-26T07:33:20Z
+NOW = 1_793_000_000.0  # 2026-10-26T07:33:20Z.
 NOW_ISO = "2026-10-26T07:33:20Z"
 ASSIGNEE = ts.ASSIGNEE
 

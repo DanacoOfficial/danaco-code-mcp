@@ -112,7 +112,7 @@ class SnapshotTests(unittest.TestCase):
         cursor = self.store.put(items, session="s1")
         page, nxt, total = self.store.page(cursor, 3, "s1")
         self.assertEqual((page, total), ([0, 1, 2], 7))
-        items.append(99)  # zmiana źródła nie wpływa na migawkę
+        items.append(99)  # Zmiana źródła nie wpływa na migawkę.
         page, nxt, _ = self.store.page(nxt, 3, "s1")
         self.assertEqual(page, [3, 4, 5])
         page, nxt, _ = self.store.page(nxt, 3, "s1")

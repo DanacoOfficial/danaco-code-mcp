@@ -27,7 +27,7 @@ sys.path[:0] = [str(ROOT / "packages" / "core" / "src"), str(ROOT / "services" /
 from danaco_tasks import views as tv  # noqa: E402
 import stdio_support as base  # noqa: E402
 
-WEDNESDAY = "2026-11-04"          # środa; niedziela tygodnia to 2026-11-08
+WEDNESDAY = "2026-11-04"          # Środa; niedziela tygodnia to 2026-11-08.
 NOW = float(calendar.timegm((2026, 11, 4, 10, 30, 0, 0, 0, 0)))
 
 
@@ -119,7 +119,7 @@ class TimelineToolTests(TimelineServerCase):
         self.assertIn("== po terminie (1) · 10 min ==", text)
         self.assertIn("== dziś (1) · 20 min ==", text)
         self.assertIn("== później (1) · 5 min ==", text)
-        undated = 2 if self.today().weekday() == 6 else 1  # w niedzielę zadanie "w tygodniu" nie ma terminu
+        undated = 2 if self.today().weekday() == 6 else 1  # W niedzielę zadanie "w tygodniu" nie ma terminu.
         self.assertIn(f"== bez terminu ({undated}) ==", text)
         self.assertEqual(len(re.findall(r"^== ", text, re.M)), groups)
         self.assertLess(text.index("po terminie"), text.index("dziś"))

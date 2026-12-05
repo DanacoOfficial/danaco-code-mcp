@@ -45,7 +45,7 @@ def etag_length() -> int:
 def etag(content: Any, length: int | None = None) -> str:
     """Skrót treści: bytes, str albo struktura JSON (serializowana deterministycznie)."""
     if isinstance(content, str):
-        raw = content.encode("utf-8", "surrogatepass")  # nazwy plików spoza UTF-8 zawierają znaki zastępcze
+        raw = content.encode("utf-8", "surrogatepass")  # Nazwy plików spoza UTF-8 zawierają znaki zastępcze.
     elif isinstance(content, (bytes, bytearray)):
         raw = bytes(content)
     else:

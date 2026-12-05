@@ -45,7 +45,7 @@ def allowed_pools(pools: tuple[str, ...], groups: dict[str, list[str]] | None = 
     if everything:
         return pools
     wanted = {zone.strip().lower() for zone in zones}
-    for name, members in (groups or {}).items():  # nazwa grupy (na przykład design-studio) obejmuje wszystkie jej pule
+    for name, members in (groups or {}).items():  # Nazwa grupy (na przykład design-studio) obejmuje wszystkie jej pule.
         if name.lower() in wanted:
             wanted.update(members)
     return tuple(pool for pool in pools if pool in wanted)

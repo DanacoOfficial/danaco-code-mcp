@@ -124,10 +124,10 @@ INSTRUCTIONS_INTRO = (
 
 
 SYNC_INTERVAL_S = 600  # odstęp odświeżeń katalogu po udanej synchronizacji
-SYNC_RETRY_S = 180  # odstęp ponowienia po nieudanej synchronizacji (brak nexusa nie może blokować kolejnych żądań)
+SYNC_RETRY_S = 180  # Odstęp ponowienia po nieudanej synchronizacji (brak nexusa nie może blokować kolejnych żądań).
 SYNC_COLD_WAIT_S = 20  # najdłuższe czekanie obsługi narzędzia na pierwszą synchronizację przy pustej kopii katalogu
 SYNC_LOCK = threading.Lock()
-SYNC_STATE: dict[str, Any] = {"failed_at": 0.0, "warning": "", "thread": None, "active": False}  # active: po setup (serve)
+SYNC_STATE: dict[str, Any] = {"failed_at": 0.0, "warning": "", "thread": None, "active": False}  # Active: po setup (serve).
 
 
 def sync_due(force: bool = False) -> bool:
@@ -275,7 +275,7 @@ def load_skills() -> dict[str, dict]:
 class Index:
     def __init__(self):
         self.stamp = 0.0
-        self.full_entries: dict[str, dict] = {}  # cały katalog; `entries` to część objęta przydziałem
+        self.full_entries: dict[str, dict] = {}  # Cały katalog; `entries` to część objęta przydziałem.
         self.aliases: dict[str, str] = {}  # nazwa wrappera na pozycja główna katalogu
         self.entries: dict[str, dict] = {}
         self.skills: dict[str, dict] = {}
@@ -285,7 +285,7 @@ class Index:
         self.hidden_skills: set[str] = set()
         self.machine_hidden: set[str] = set()  # skille maszyn spoza przydziału maszyn profilu
         self.signature: tuple | None = None  # kategorie z opisami z ostatniego wczytania (None przed pierwszym)
-        self.on_change = None  # wywołanie po zmianie kategorii (narzędzia kategorii zależą od rejestru)
+        self.on_change = None  # Wywołanie po zmianie kategorii (narzędzia kategorii zależą od rejestru).
 
     def current_stamp(self) -> float:
         newest = 0.0
@@ -649,7 +649,7 @@ def on_nexus(job: RunJob, script: str, limit_s: int) -> subprocess.CompletedProc
 
 def stage_job(job: RunJob) -> tuple[str, dict] | None:
     """Zakłada katalog zadania i przekazuje pliki wejściowe; wynik błędu ProgramsRun albo None, gdy wszystko się udało."""
-    # umask 077: katalogi konta i zadania zakłada to konto we wspólnym korzeniu (sticky), bez wglądu dla innych kont.
+    # Umask 077: katalogi konta i zadania zakłada to konto we wspólnym korzeniu (sticky), bez wglądu dla innych kont.
     quoted = shlex.quote(job.job_dir)
     prepared = on_nexus(job, f"umask 077 && mkdir -p {quoted}/input {quoted}/output", 60)
     if prepared.returncode != 0:
@@ -657,8 +657,8 @@ def stage_job(job: RunJob) -> tuple[str, dict] | None:
     if not job.files:
         return None
     total = len(job.files)
-    many = total > 5  # powyżej pięciu plików każdy plik jest wysyłany osobno i raportowany
-    if not job.remote:  # na nexusie wystarczą dowiązania - bez kopiowania dużych plików
+    many = total > 5  # Powyżej pięciu plików każdy plik jest wysyłany osobno i raportowany.
+    if not job.remote:  # Na nexusie wystarczą dowiązania - bez kopiowania dużych plików.
         for index, path in enumerate(job.files, 1):
             os.symlink(path, os.path.join(job.job_dir, "input", os.path.basename(path.rstrip("/"))))
             if many:
@@ -773,7 +773,7 @@ def tool_run(arg: dict) -> tuple[str, dict]:
     name = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
     results_dir = os.path.abspath(os.path.expanduser(requested_results or os.path.join(os.getcwd(), "nexus-results", name)))
     try:
-        os.makedirs(results_dir, exist_ok=True)  # przed wykonaniem polecenia: niedostępny katalog wyników nie może przerwać zadania po fakcie
+        os.makedirs(results_dir, exist_ok=True)  # Przed wykonaniem polecenia: niedostępny katalog wyników nie może przerwać zadania po fakcie.
     except OSError as error:
         return run_outcome("error", f"Nie można założyć katalogu wyników {results_dir}: {error}")
     job = RunJob(command, files, timeout, name, f"{EXCHANGE}/{account}/{socket.gethostname()}/{name}", results_dir, not LOCAL,
@@ -1039,7 +1039,7 @@ def tool_definitions() -> dict:
 
     Cztery narzędzia wspólne (TOOL_NAMES) i po jednym narzędziu „otwórz kategorię” na każdą kategorię z INDEX.categories.
     """
-    if reload_enabled():  # lista narzędzi zależy od przydziału: zmiana pliku jest uwzględniona już przy ustalaniu programu obsługującego narzędzie
+    if reload_enabled():  # Lista narzędzi zależy od przydziału: zmiana pliku jest uwzględniona już przy ustalaniu programu obsługującego narzędzie.
         SERVER.reload_assignment()
     INDEX.refresh(wait=False)
     refs = {key: tool_ref(key) for key in TOOL_NAMES}
@@ -1094,7 +1094,7 @@ def tool_definitions() -> dict:
                                                   "Domyślnie brak; kategoria z podziałem zwraca wtedy wykaz podkategorii."}}
     for category in categories:
         name = category_tool_name(category)
-        if name in definitions:  # kategoria nie może przesłonić narzędzia wspólnego
+        if name in definitions:  # Kategoria nie może przesłonić narzędzia wspólnego.
             continue
         definitions[name] = (category_handler(category), f"Kategoria {category}",
                              category_text(category, INDEX.categories[category]), schema(query_field), READ_ONLY, None)
@@ -1210,7 +1210,7 @@ def setup() -> None:
     """Podłącza widok katalogu do promptów i rejestruje zasoby `danaco://programs/…` (raz, przed pętlą stdio)."""
     programs_prompts.bind(PROMPTS_SOURCE)
     programs_prompts.register_resources()
-    SYNC_STATE["active"] = True  # synchronizacja katalogu rusza dopiero w procesie obsługującym klienta (po ponownym uruchomieniu serwera)
+    SYNC_STATE["active"] = True  # Synchronizacja katalogu rusza dopiero w procesie obsługującym klienta (po ponownym uruchomieniu serwera).
     ensure_sync()
 
 

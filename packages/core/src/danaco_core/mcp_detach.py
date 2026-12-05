@@ -32,7 +32,7 @@ class Handle(Protocol):
     def finish(self, text: str, failed: bool) -> None: ...
 
 
-Starter = Callable[[str, Any, Callable[[], None]], "Handle | None"]  # (narzędzie, id żądania, anulowanie) zwraca zadanie albo None
+Starter = Callable[[str, Any, Callable[[], None]], "Handle | None"]  # (narzędzie, id żądania, anulowanie) zwraca zadanie albo None.
 
 
 @dataclasses.dataclass

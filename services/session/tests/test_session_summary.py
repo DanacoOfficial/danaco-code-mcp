@@ -130,7 +130,7 @@ class SummaryCase(unittest.TestCase):
 class CountersTests(SummaryCase):
     def test_fresh_session_after_one_call(self):
         self.tick()
-        data = self.summary()  # pierwszy zapis jest natychmiastowy
+        data = self.summary()  # Pierwszy zapis jest natychmiastowy.
         self.assertEqual(data["schema_version"], 1)
         self.assertEqual(data["session"], SESSION)
         self.assertEqual(data["server"], "Danaco")
@@ -163,7 +163,7 @@ class CountersTests(SummaryCase):
         self.assertGreater(offset, 0)
         log = self.directory / "activity.jsonl"
         first_line = log.read_bytes().split(b"\n")[0] + b"\n"
-        log.write_bytes(first_line)  # plik zmalał
+        log.write_bytes(first_line)  # Plik zmalał.
         data = session_summary.build(str(self.directory))
         self.assertEqual(data["counters"]["calls"], 1)
         log.unlink()
@@ -180,7 +180,7 @@ class CountersTests(SummaryCase):
         (self.directory / "activity.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows) + '{"niepełny', encoding="utf-8")
         data = session_summary.build(str(self.directory))
         self.assertEqual(data["running"], [{"tool": "shell", "target": "sleep 9", "since": "2026-11-05T10:00:00Z", "progress_pct": None}])
-        self.assertEqual(data["counters"]["calls"], 1)  # niepełny ostatni wiersz nie jest liczony
+        self.assertEqual(data["counters"]["calls"], 1)  # Niepełny ostatni wiersz nie jest liczony.
 
 
 class SourcesTests(SummaryCase):
@@ -269,7 +269,7 @@ class MultiProcessTests(SummaryCase):
             self.skipTest(server_case.TASKS_REASON)
         self.tick()
         self.spawn_tasks_server("z drugiego procesu")
-        data = self.summary()  # zapis końcowy podprocesu jest ostatnim zapisem
+        data = self.summary()  # Zapis końcowy podprocesu jest ostatnim zapisem.
         self.assertEqual(data["counters"]["calls"], 2)
         self.assertEqual(data["tasks"]["total"], 1)
         self.assertEqual(data["server"], "Danaco")
@@ -278,7 +278,7 @@ class MultiProcessTests(SummaryCase):
         if self.tasks is None:
             self.skipTest(server_case.TASKS_REASON)
         self.spawn_tasks_server("z drugiego procesu")
-        self.tick()  # proces testu nie zna zadania z pamięci: odczyt z pliku stanu
+        self.tick()  # Proces testu nie zna zadania z pamięci: odczyt z pliku stanu.
         data = self.await_summary(lambda d: d["counters"]["calls"] == 2)
         self.assertEqual(data["tasks"]["total"], 1)
 

@@ -84,7 +84,7 @@ def _load_secrets_guard() -> ModuleType | None:
             return None
         saved = list(sys.path)
         try:
-            for directory in reversed(directories):  # wstawiane na początek: pierwszy katalog z listy musi wygrać
+            for directory in reversed(directories):  # Wstawiane na początek: pierwszy katalog z listy musi wygrać.
                 for extra in (os.path.join(os.path.dirname(directory), "hooks"), directory):
                     if os.path.isdir(extra) and extra not in sys.path:
                         sys.path.insert(0, extra)
@@ -301,7 +301,7 @@ def _pair_replacement(match: re.Match[str], marker: str, strict: bool) -> str:
     too_short = len(bare) <= _MIN_RESULT_VALUE if strict else len(bare) < _MIN_VALUE
     code_expression = strict and not quoted and (any(char in bare for char in "()$<>{}[]") or _DOTTED.fullmatch(bare) is not None)
     if too_short or code_expression or _PATH_SUFFIX.search(name):
-        return str(match.group(0))  # zmienna ze ścieżką, krótka wartość (liczba, flaga) albo wyrażenie w kodzie nie jest sekretem
+        return str(match.group(0))  # Zmienna ze ścieżką, krótka wartość (liczba, flaga) albo wyrażenie w kodzie nie jest sekretem.
     return f"{name}{match.group('sep')}{marker}"
 
 

@@ -124,7 +124,7 @@ class GuardTests(unittest.TestCase):
         self.assertIn("!**/private/**", patterns)
         self.assertIn("!**/.gnupg/**", patterns)
         saved = dict(mcp_guard._STATE)
-        try:  # lista awaryjna ukrywa te same człony, które blokuje is_protected
+        try:  # Lista awaryjna ukrywa te same człony, które blokuje is_protected.
             mcp_guard._STATE.update({"loaded": True, "module": None, "source": "", "reason": "test"})
             self.assertTrue({"!**/.ssh/**", "!**/.sekrety/**", "!**/.gnupg/**"} <= set(mcp_guard.exclusion_globs(str(self.root))))
         finally:

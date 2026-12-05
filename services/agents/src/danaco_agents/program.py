@@ -90,7 +90,7 @@ def load_legacy(path: str = LEGACY_FILE) -> Any:
         sys.dont_write_bytecode = bytecode
         added = [entry for entry in sys.path if entry not in before]
         sys.path[:] = [entry for entry in sys.path if entry not in added] + added
-    module.TOOL_NAMES.update(NEW_NAMES)  # zmiana w miejscu: opisy, wyniki i instrukcje legacy biorą nazwy z tej tabeli
+    module.TOOL_NAMES.update(NEW_NAMES)  # Zmiana w miejscu: opisy, wyniki i instrukcje legacy biorą nazwy z tej tabeli.
     # Płaski moduł `mcp_resources` legacy nie może zastąpić w procesie rejestru zasobów rdzenia: rdzeń wyszukuje rejestr po nazwie
     # `mcp_resources` (odnośniki `danaco://` w wynikach wszystkich programów).
     sys.modules["mcp_resources"] = mcp_resources
@@ -251,7 +251,7 @@ def setup() -> None:
     if module is None:
         return
     module.mcp_notify.attach(send_notification, mcp_guard.mask)
-    module.W.mcp_resources = mcp_resources  # `notify_updated` obserwatora trafia do subskrypcji rdzenia
+    module.W.mcp_resources = mcp_resources  # `notify_updated` obserwatora trafia do subskrypcji rdzenia.
     register_resources(module)
 
 

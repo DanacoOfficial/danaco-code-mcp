@@ -928,7 +928,7 @@ class ReviewFixTests(FilesCase):
         unchanged = self.ok("Read", {"file_path": path, "unchanged_since": etag})
         self.assertEqual([block["type"] for block in unchanged["content"]], ["text"])
         saved = self.ok("Read", {"file_path": path, "save_to": "image-note.txt"})
-        self.assertEqual([block["type"] for block in saved["content"] if block["type"] != "resource_link"], ["text"])  # odnośnik do pliku save_to dochodzi po tekście
+        self.assertEqual([block["type"] for block in saved["content"] if block["type"] != "resource_link"], ["text"])  # Odnośnik do pliku save_to dochodzi po tekście.
         self.assertEqual(len(self.ok("Read", {"file_path": path})["content"]), 3)  # tekst, obraz i odnośnik do pliku źródłowego
 
     def test_pdf_image_mode_reports_omitted_pages_with_a_continuation_range(self):
@@ -938,7 +938,7 @@ class ReviewFixTests(FilesCase):
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_PDF_IMAGE_PAGES": "1"}):
             result = self.ok("Read", {"file_path": path, "pdf_mode": "image"})
         self.assertEqual(strip_etag(core.strip_mark(result["content"][0]["text"])), 'strony 1-1\n…[+1 stron, pages="2-2"]')
-        self.assertEqual(len(result["content"]), 3)  # tekst, jedna strona jako obraz i odnośnik do pliku źródłowego
+        self.assertEqual(len(result["content"]), 3)  # Tekst, jedna strona jako obraz i odnośnik do pliku źródłowego.
 
 
 if __name__ == "__main__":

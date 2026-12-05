@@ -55,7 +55,7 @@ class CallContext:
         self.last_sent: float | None = None
         self.closed = False
         self.progress_count = 0
-        self.lock = threading.Lock()  # po zamknięciu wywołania nie wychodzi już żadne powiadomienie
+        self.lock = threading.Lock()  # Po zamknięciu wywołania nie wychodzi już żadne powiadomienie.
         self.enabled, self.after_s, self.interval_s = (False, 0.0, 0.0) if token is None else _settings(area)
 
 
@@ -145,7 +145,7 @@ def _emit(ctx: CallContext | None, value: float, total: float | None, message: s
     text = mcp_guard.mask(message or "")[:MESSAGE_MAX]
     if text:
         params["message"] = text
-    final = total is not None and value == total  # wiadomość końcowa nie podlega odstępowi
+    final = total is not None and value == total  # Wiadomość końcowa nie podlega odstępowi.
     with ctx.lock:
         if ctx.closed or (not final and ctx.last_sent is not None and time.monotonic() - ctx.last_sent < ctx.interval_s):
             return False

@@ -64,7 +64,7 @@ class OverflowLinkTests(LinkCase):
             result = self.result("Read", {"file_path": self.big})
         text = core.strip_mark(result["content"][0]["text"])
         self.assertEqual(result["content"][0]["type"], "text")
-        # `Read` ucina wynik sam (wiersz `…[+N L, offset=…]`), a pełną treść zapisuje w pliku podanym w danych (`overflow_file`)
+        # `Read` ucina wynik sam (wiersz `…[+N L, offset=…]`), a pełną treść zapisuje w pliku podanym w danych (`overflow_file`).
         self.assertRegex(text.split("\n")[-1], r"^…\[\+\d+L, (?:offset=\d+|plik=.+)\]$")
         last = result["content"][-1]
         self.assertEqual(last["type"], "resource_link")
@@ -89,7 +89,7 @@ class OverflowLinkTests(LinkCase):
         self.assertEqual(last["type"], "resource_link")
         self.assertEqual(last["name"], Path(OVERFLOW_PATH.search(text).group(1)).name)
         self.assertEqual(last["uri"], "danaco://overflow/" + last["name"])
-        self.assertEqual(last["description"], "nadwyżka wyniku (3001 wierszy)")  # plik zawiera też wiersz oznaczenia
+        self.assertEqual(last["description"], "nadwyżka wyniku (3001 wierszy)")  # Plik zawiera też wiersz oznaczenia.
 
     def test_without_registered_resources_links_are_file_uris(self):
         with mock.patch.dict(sys.modules, {"mcp_resources": types.SimpleNamespace(is_registered=lambda uri: False)}):
