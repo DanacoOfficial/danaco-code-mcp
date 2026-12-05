@@ -35,7 +35,7 @@ class StatLinkTests(files_tests.FilesCase):
         self.dir = str(self.work / "directory")
         os.mkdir(self.dir)
         self.missing = str(self.work / "missing.txt")
-        self.ssh = self.put(".gnupg/config", "Host x\n")  # katalog .gnupg jest chroniony zawsze (.ssh/config zależy od secrets_guard)
+        self.ssh = self.put(".gnupg/config", "Host x\n")  # Katalog .gnupg jest chroniony zawsze (.ssh/config zależy od secrets_guard).
         self.link = self.work / "link.txt"
         self.link.symlink_to(self.file)
         self.arguments = {"paths": [self.file, self.dir, self.missing, self.ssh]}

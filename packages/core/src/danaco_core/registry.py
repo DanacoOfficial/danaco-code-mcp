@@ -123,7 +123,7 @@ class AggregateServer(mcp_core.Server):
 
     def _merged_instructions(self) -> str:
         if self.grouping():
-            return groups.INSTRUCTIONS  # instrukcje programów trafiają do wyniku otwarcia grupy (poziom 2)
+            return groups.INSTRUCTIONS  # Instrukcje programów trafiają do wyniku otwarcia grupy (poziom 2).
         parts = [self._preamble] if self._preamble else []
         for program in programs():
             own = program.server._instructions  # noqa: SLF001
@@ -260,9 +260,9 @@ class AggregateServer(mcp_core.Server):
                 arguments = {"subcategory": item.subcategory} if item.subcategory else {}
                 message = {**message, "params": {**params, "name": name, "arguments": arguments}}
                 if not item.subcategory and any(sub.parent == item.name for sub in groups.sub_entries()):
-                    self._open(item.name)  # otwarcie kategorii udostępnia pozycje jej podkategorii
+                    self._open(item.name)  # Otwarcie kategorii udostępnia pozycje jej podkategorii.
             if groups.is_category(name):
-                self._open(groups.PROGRAMS_COMMON_KEY)  # kategoria programów udostępnia narzędzia katalogu (opis, uruchomienie)
+                self._open(groups.PROGRAMS_COMMON_KEY)  # Kategoria programów udostępnia narzędzia katalogu (opis, uruchomienie).
             target = self._owner(name)
             if target is None and name:
                 _reload_programs()  # nowa kategoria po zmianie przydziału: przeładowanie przed odpowiedzią „nieznane narzędzie”

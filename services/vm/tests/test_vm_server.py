@@ -58,7 +58,7 @@ class VmServerTests(unittest.TestCase):
 
     @staticmethod
     def text(response: dict) -> str:
-        return response["result"]["content"][0]["text"].partition("\n")[2]  # pierwszy wiersz niesie znak Danaco
+        return response["result"]["content"][0]["text"].partition("\n")[2]  # Pierwszy wiersz niesie znak Danaco.
 
     def tools(self, client: Client) -> list[str]:
         return [tool["name"] for tool in client.request("tools/list")["result"]["tools"] if tool["name"].startswith("Vm")]
@@ -125,7 +125,7 @@ class VmServerTests(unittest.TestCase):
 
     def test_unknown_tool_is_rejected(self):
         answer = self.start().call("VmLinuxScreenshot")
-        self.assertEqual(answer["error"]["code"], -32602)  # maszyna bez grafiki nie ma tego narzędzia
+        self.assertEqual(answer["error"]["code"], -32602)  # Maszyna bez grafiki nie ma tego narzędzia.
 
     def test_screenshot_returns_text_and_image_block(self):
         target = self.root / "screen.png"

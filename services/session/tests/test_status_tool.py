@@ -128,7 +128,7 @@ class LayoutTests(StatusCase):
         only_jobs = self.lines(sections=["jobs"])
         self.assertEqual(len(only_jobs), 1)
         self.assertTrue(only_jobs[0].startswith("Joby: job-"))
-        reversed_order = self.lines(sections=["results", "tasks"])  # kolejność sekcji pulpitu jest stała
+        reversed_order = self.lines(sections=["results", "tasks"])  # Kolejność sekcji pulpitu jest stała.
         self.assertTrue(reversed_order[0].startswith("Zadania: ") and reversed_order[1].startswith("Wyniki: "))
         one = self.lines(sections=["activity"], activity_lines=1)
         self.assertEqual(one[0], "Ostatnie (1):")
@@ -190,7 +190,7 @@ class EtagTests(StatusCase):
     def test_unchanged_since_returns_equals_line_until_the_state_changes(self):
         self.create_task("pierwsze")
         first = self.etag()
-        for _ in range(3):  # własne wywołania pulpitu (wiersze `status` w dzienniku) nie zmieniają etagu
+        for _ in range(3):  # Własne wywołania pulpitu (wiersze `status` w dzienniku) nie zmieniają etagu.
             self.assertEqual(self.text(unchanged_since=first), f"= {first}")
         self.create_task("drugie")
         changed = self.status(unchanged_since=first)
@@ -232,7 +232,7 @@ class DataTests(StatusCase):
         self.assertEqual(data["tasks"], written["tasks"])
         shown = json.loads(core.strip_mark(result["content"][0]["text"]))
         self.assertEqual(shown["tasks"], data["tasks"])
-        self.assertEqual([job["id"] for job in shown["jobs"]], [job["id"] for job in data["jobs"]])  # tekst json pomija pola puste
+        self.assertEqual([job["id"] for job in shown["jobs"]], [job["id"] for job in data["jobs"]])  # Tekst json pomija pola puste.
 
     def test_json_without_activity_section_has_no_last_events(self):
         data = self.status(format="json", sections=["tasks", "results"])["structuredContent"]
@@ -279,7 +279,7 @@ class ArgumentTests(StatusCase):
         self.assert_argument_error(sections=["tasks"] * 7)
         self.assert_argument_error(sections="tasks")
         self.assert_argument_error(sections=[1])
-        self.assertEqual(len(self.lines(sections=["tasks", "tasks"])), 1)  # powtórzona nazwa jest scalana
+        self.assertEqual(len(self.lines(sections=["tasks", "tasks"])), 1)  # Powtórzona nazwa jest scalana.
 
     def test_activity_lines_range(self):
         for value in (51, -1, "dużo", True):

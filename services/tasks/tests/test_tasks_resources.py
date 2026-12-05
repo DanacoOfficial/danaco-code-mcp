@@ -144,7 +144,7 @@ class NotificationTests(TasksResourceCase):
         self.create(server, "Drugie")
         self.subscribe(server, BOARD, ONE, ALL_TASKS, TWO)
         before = {uri: len(server.updates(uri)) for uri in (BOARD, ONE, ALL_TASKS, TWO)}
-        time.sleep(0.6)  # okno 500 ms po zdarzeniach tworzenia (nie dotyczy świeżych subskrypcji, ale odcina zaległe zegary)
+        time.sleep(0.6)  # Okno 500 ms po zdarzeniach tworzenia (nie dotyczy świeżych subskrypcji, ale odcina zaległe zegary).
         started = time.monotonic()
         server.call("TaskUpdate", {"taskId": "1", "status": "in_progress"})
         for uri in (BOARD, ONE, ALL_TASKS):

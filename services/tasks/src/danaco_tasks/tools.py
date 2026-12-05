@@ -44,7 +44,7 @@ def tasks_dir() -> str:
     if explicit:
         return explicit
     session = config.raw("DANACO_SESSION", "").strip()
-    if session and (mcp_environment.writable_session_dir() or not os.path.exists(session)):  # nieistniejący katalog powstanie przy zapisie
+    if session and (mcp_environment.writable_session_dir() or not os.path.exists(session)):  # Nieistniejący katalog powstanie przy zapisie.
         return os.path.join(session, "tasks")
     return os.path.join(mcp_environment.temp_dir(), "danaco-tools", "tasks")
 

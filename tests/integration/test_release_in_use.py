@@ -48,7 +48,7 @@ def release_detected(entrypoint: Path) -> bool:
         try:
             process.stdin.write(INITIALIZE)
             process.stdin.flush()
-            process.stdout.readline()  # odpowiedź na initialize: serwer wystartował
+            process.stdout.readline()  # Odpowiedź na initialize: serwer wystartował.
             deploy.RELEASES_DIRECTORY = release.parent
             return release.name in deploy.releases_in_use()
         finally:

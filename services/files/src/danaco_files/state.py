@@ -138,7 +138,7 @@ def record_read(session: str, path: str, sha256: str, mtime: float, size: int | 
                 finally:
                     fcntl.flock(lock, fcntl.LOCK_UN)
         except OSError:
-            return  # rejestr w pamięci procesu zostaje; brak zapisu na dysk nie przerywa odczytu
+            return  # Rejestr w pamięci procesu zostaje; brak zapisu na dysk nie przerywa odczytu.
 
 
 def get_read(session: str, path: str) -> dict | None:

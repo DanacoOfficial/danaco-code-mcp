@@ -41,7 +41,7 @@ SERVER_FILE = ROOT / "services" / "server" / "src" / "mcp_server.py"
 ONLY_SHELL = {f"DANACO_CODE_MCP_{key}_ENABLED": "0" for key in
               ("FILES", "WEB", "TASKS", "SESSION", "AGENTS", "PROGRAMS", "VM", "CRON", "LSP", "GIT")}
 DURATION = r"(<0\.1|\d+\.\d)s"
-SHELL_ENDED = r"\[powłoka zakończyła pracę; [^\]]+\]"  # uwaga dopisywana, gdy polecenie zakończyło proces powłoki sesji (exit, set -e, sygnał)
+SHELL_ENDED = r"\[powłoka zakończyła pracę; [^\]]+\]"  # Uwaga dopisywana, gdy polecenie zakończyło proces powłoki sesji (exit, set -e, sygnał).
 OWN_VARIABLES = ("DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_")
 KEEP_VARIABLES = ("DANACO_CODE_MCP_CORE_RESULTS_DIR", "DANACO_CODE_MCP_CORE_AUDIT_FILE", "DANACO_CODE_MCP_CORE_CACHE_DIR",
                   "DANACO_CODE_MCP_SHELL_FOLLOW")  # conftest.py: testy bez czekania wywołania na koniec zadania
@@ -182,7 +182,7 @@ class DefinitionTests(ShellCase):
         for name, kind in (("command", "string"), ("background", "boolean"), ("timeout_s", "integer"), ("cwd", "string"),
                            ("stdin", "string"), ("description", "string")):
             self.assertEqual(schema["properties"][name]["type"], kind, name)
-        self.assertNotIn("commands", schema["properties"])  # tablica poleceń byłaby poza zasięgiem guardów (pole command)
+        self.assertNotIn("commands", schema["properties"])  # Tablica poleceń byłaby poza zasięgiem guardów (pole command).
         self.assertIs(schema["additionalProperties"], False)
 
     def test_schema_levels_hide_optional_features(self):
@@ -194,7 +194,7 @@ class DefinitionTests(ShellCase):
                          "description", "verbosity"} <= basic)
         self.assertFalse({"output", "label", "max_mem_mb", "save_to"} & basic)
         self.assertTrue({"output", "output_filter", "filter_context", "dedupe_lines", "quiet_on_success", "label", "save_to"} <= standard)
-        self.assertTrue({"max_mem_mb", "max_cpu_s", "nice"} <= standard)  # limity działają także na pierwszym planie
+        self.assertTrue({"max_mem_mb", "max_cpu_s", "nice"} <= standard)  # Limity działają także na pierwszym planie.
         self.assertFalse({"stdin_file"} & standard)
         self.assertTrue({"max_mem_mb", "max_cpu_s", "nice", "stdin_file", "note", "budget_tokens"} <= full)
         self.assertTrue({"wait_for", "until", "signal"} <= names("standard", "Jobs"))
@@ -256,7 +256,7 @@ class ForegroundTests(ShellCase):
     def test_command_output_is_verbatim_for_the_linter(self):
         heading = "printf '# Nagłówek polecenia\\n=====\\n'"
         verbatim = "# Nagłówek polecenia\n====="
-        self.assertNotEqual(core.lint_text(verbatim, "text"), [])  # bez verbatim linter zgłasza nagłówek i linię ozdobną
+        self.assertNotEqual(core.lint_text(verbatim, "text"), [])  # Bez verbatim linter zgłasza nagłówek i linię ozdobną.
         for fmt in ("text", "compact"):
             for command in (heading, heading + "; exit 2"):
                 result = self.run_shell(command, format=fmt)
@@ -264,7 +264,7 @@ class ForegroundTests(ShellCase):
                     self.assertIn(verbatim, self.text(result))
                     self.assertEqual(core.lint_text(self.text(result), fmt, [verbatim]), [])
         audit = self.root / "audit.jsonl"
-        self.assertNotIn('"lint"', audit.read_text() if audit.exists() else "")  # rdzeń nie zgłosił naruszenia
+        self.assertNotIn('"lint"', audit.read_text() if audit.exists() else "")  # Rdzeń nie zgłosił naruszenia.
 
     def test_job_output_is_verbatim_for_the_linter(self):
         job_id = self.background("printf '# Nagłówek zadania\\n'")
@@ -287,7 +287,7 @@ class ForegroundTests(ShellCase):
                          ("exited", 3))
         self.assertTrue(failed["isError"])
         self.assertIs(failed["structuredContent"]["ok"], False)
-        self.assertEqual(failed["structuredContent"]["jobId"], "job-1")  # dane zostają mimo isError
+        self.assertEqual(failed["structuredContent"]["jobId"], "job-1")  # Dane zostają mimo isError.
         self.assertFalse(self.run_shell("true")["isError"])
         killed = self.run_shell("kill -9 $$")
         self.assertTrue(killed["isError"])
@@ -295,7 +295,7 @@ class ForegroundTests(ShellCase):
         self.assertEqual(killed["structuredContent"]["signal"], "KILL")
         self.assertEqual(killed["structuredContent"]["exitCode"], 137)
         started = time.time()
-        timeout = self.run_shell("perl -e 'select(undef,undef,undef,30)'")  # reguła trzech sekund: pierwszy plan nie zabija polecenia, tylko przechodzi w tło po 3 s
+        timeout = self.run_shell("perl -e 'select(undef,undef,undef,30)'")  # Reguła trzech sekund: pierwszy plan nie zabija polecenia, tylko przechodzi w tło po 3 s.
         self.assertRegex(self.text(timeout), r"^BG job-\d+ po 3s\n")
         self.assertFalse(timeout["isError"])
         self.assertIs(timeout["structuredContent"]["timedOut"], False)
@@ -304,7 +304,7 @@ class ForegroundTests(ShellCase):
         self.assertLess(time.time() - started, 15)
 
     def test_timeout_has_no_default_and_maximum_comes_from_variable(self):
-        # reguła trzech sekund: zmienna TIMEOUT_DEFAULT_S została usunięta (jest ignorowana), a bez timeout_s zadanie w tle nie ma limitu
+        # Reguła trzech sekund: zmienna TIMEOUT_DEFAULT_S została usunięta (jest ignorowana), a bez timeout_s zadanie w tle nie ma limitu.
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_TIMEOUT_DEFAULT_S": "1"}):
             unlimited = self.run_shell("perl -e 'select(undef,undef,undef,30)'")
             self.assertRegex(self.text(unlimited), r"^BG job-\d+ po 3s\n")
@@ -320,7 +320,7 @@ class ForegroundTests(ShellCase):
         self.assertIn("86400", json.dumps(shell.TOOLS["Bash"].definition()))
 
     def test_timeout_keeps_the_process_group_alive_until_the_job_is_stopped(self):
-        # reguła trzech sekund: przejście w tło po 3 s nie zabija procesów; kończy je dopiero Jobs action=stop (polecenie `wait` jest zakazane na pierwszym planie)
+        # Reguła trzech sekund: przejście w tło po 3 s nie zabija procesów; kończy je dopiero Jobs action=stop (polecenie `wait` jest zakazane na pierwszym planie).
         result = self.run_shell("perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; perl -e 'select(undef,undef,undef,300)'")
         self.assertRegex(self.text(result), r"^BG job-\d+ po 3s\n")
         job_id = result["structuredContent"]["jobId"]
@@ -439,7 +439,7 @@ class ForegroundTests(ShellCase):
         self.assertEqual(shell.capped_limit(7, "DANACO_CODE_MCP_SHELL_LIMIT_CPU_S"), 7)
 
     def test_runner_failure_reason_reaches_text_and_data(self):
-        # zmiana celowa: pierwszy plan działa w trwałej powłoce bez runnera, więc interpreter runnera go nie dotyczy (tło: osobny test)
+        # Zmiana celowa: pierwszy plan działa w trwałej powłoce bez runnera, więc interpreter runnera go nie dotyczy (tło: osobny test).
         shell.manager().python = str(self.root / "no-python")
         result = self.run_shell("true")
         self.assertRegex(self.text(result), rf"^OK {DURATION} 0L$")
@@ -456,7 +456,7 @@ class ForegroundTests(ShellCase):
         self.assertRegex(shell.failure_line(job), rf"^EXIT 127 {DURATION} runner: FileNotFoundError: brak$")
 
     def test_usage_is_reported_in_data_not_in_text(self):
-        # zmiana celowa: trwała powłoka pierwszego planu nie mierzy zużycia zasobów; raportuje je runner zadań w tle
+        # Zmiana celowa: trwała powłoka pierwszego planu nie mierzy zużycia zasobów; raportuje je runner zadań w tle.
         self.assertNotIn("usage", self.run_shell("echo x")["structuredContent"])
         job_id = self.background("echo x")
         status = self.job(action="status", job_id=job_id, wait_s=10)
@@ -557,14 +557,14 @@ class DirectoryAndEnvironmentTests(ShellCase):
         self.assertTrue(refused["isError"])
         self.assertRegex(self.text(refused), r"^ERR protected_path: ")
         result = self.run_shell(f"cd {self.root}/protected && pwd")
-        self.assertEqual(self.text(self.run_shell("pwd")), str(self.root))  # katalog chroniony nie został zapamiętany
+        self.assertEqual(self.text(self.run_shell("pwd")), str(self.root))  # Katalog chroniony nie został zapamiętany.
         self.assertEqual(result["structuredContent"]["cwd"], str(self.root))
 
     def test_child_environment_is_system_set_plus_explicit_session_and_tmpdir(self):
         session = "0cb4e711-d224-4e94-a50f-0c4e1efbf6a1"
         with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "tajny", "DANACO_CODE_MCP_SHELL_JOBS_MAX": "5", "CLAUDE_CODE_SESSION_ID": session,
                                           "MY_OTHER": "nie", "DANACO_PASSWORD": "tajne"}):
-            os.environ.pop("DANACO_CODE_CLI_SESSION_ID", None)  # identyfikator sesji uruchamiającej testy nie może przesłonić wartości testu
+            os.environ.pop("DANACO_CODE_CLI_SESSION_ID", None)  # Identyfikator sesji uruchamiającej testy nie może przesłonić wartości testu.
             names = dict(line.split("=", 1) for line in self.text(self.run_shell("env")).splitlines() if "=" in line)
         self.assertEqual(names["DANACO_SESSION"], str(self.root / "session-dir"))
         self.assertEqual(names["TMPDIR"], str(self.root))
@@ -578,12 +578,12 @@ class DirectoryAndEnvironmentTests(ShellCase):
     def test_session_id_variable_comes_from_the_server_environment_and_is_validated(self):
         uuid_a, uuid_b = "0cb4e711-d224-4e94-a50f-0c4e1efbf6a1", "5a1c9e20-7b34-4c8d-9e11-2f4a6b8c0d12"
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": uuid_a, "DANACO_CODE_CLI_SESSION_ID": uuid_b}):
-            self.assertEqual(shell.child_environment()["DANACO_CODE_CLI_SESSION_ID"], uuid_b)  # jawna zmienna ma pierwszeństwo
+            self.assertEqual(shell.child_environment()["DANACO_CODE_CLI_SESSION_ID"], uuid_b)  # Jawna zmienna ma pierwszeństwo.
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": uuid_a.upper()}):
             os.environ.pop("DANACO_CODE_CLI_SESSION_ID", None)
             self.assertEqual(shell.child_environment()["DANACO_CODE_CLI_SESSION_ID"], uuid_a)
         with mock.patch.dict(os.environ, {"CLAUDE_CODE_SESSION_ID": "sess-shell", "DANACO_CODE_CLI_SESSION_ID": "../../x"}):
-            self.assertNotIn("DANACO_CODE_CLI_SESSION_ID", shell.child_environment())  # nie-UUID nie przechodzi do poleceń
+            self.assertNotIn("DANACO_CODE_CLI_SESSION_ID", shell.child_environment())  # Nie-UUID nie przechodzi do poleceń.
 
     def test_env_field_accepts_only_listed_names_and_refuses_credentials(self):
         refused = self.run_shell("true", env={"FREE_NAME": "x"})
@@ -619,7 +619,7 @@ class DirectoryAndEnvironmentTests(ShellCase):
     def test_account_filter_refuses_tool_outside_the_list(self):
         filter_on = {"DANACO_CODE_MCP_SHELL_TOOLS_FILTER_ENABLED": "1", "DANACO_CODE_MCP_SHELL_TOOLS_ALLOWED": "Jobs"}
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_TOOLS_ALLOWED": "Jobs"}):
-            self.assertEqual(self.text(self.run_shell("echo a")), "a")  # bez głowy grupy filtr nie działa
+            self.assertEqual(self.text(self.run_shell("echo a")), "a")  # Bez głowy grupy filtr nie działa.
         with mock.patch.dict(os.environ, filter_on):
             self.assertRegex(self.text(self.run_shell("echo a")), r"^ERR disabled: ")
             self.assertEqual(self.text(self.job(action="list")), "0")
@@ -677,11 +677,11 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(row, rf"^DONE {job_id} 0 ")
         self.assertLess(time.time() - started, 10)
         slow = self.background("perl -e 'select(undef,undef,undef,30)'")
-        started = time.time()  # reguła trzech sekund: wait_s ponad 3 jest ucinane do 3 s (bez zmiennej)
+        started = time.time()  # Reguła trzech sekund: wait_s ponad 3 jest ucinane do 3 s (bez zmiennej).
         self.assertRegex(self.text(self.job(action="status", job_id=slow, wait_s=100)), rf"^RUN {slow} ")
         self.assertGreaterEqual(time.time() - started, 2.9)
         self.assertLess(time.time() - started, 6)
-        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_WAIT_MAX_S": "1"}):  # zmienna może sufit tylko skrócić
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_WAIT_MAX_S": "1"}):  # Zmienna może sufit tylko skrócić.
             started = time.time()
             self.assertRegex(self.text(self.job(action="status", job_id=slow, wait_s=100)), rf"^RUN {slow} ")
             self.assertLess(time.time() - started, 6)
@@ -730,7 +730,7 @@ class BackgroundJobTests(ShellCase):
         first = self.background("perl -e 'select(undef,undef,undef,30)'", label="build główny")
         second = self.background("true")
         self.job(action="status", job_id=second, wait_s=10)
-        self.run_shell("true")  # pierwszy plan nie trafia na listę
+        self.run_shell("true")  # Pierwszy plan nie trafia na listę.
         rows = self.text(self.job(action="list")).split("\n")
         self.assertEqual(len(rows), 2)
         self.assertRegex(rows[0], rf'^RUN {first} - \d+s "build główny"$')
@@ -819,7 +819,7 @@ class BackgroundJobTests(ShellCase):
         denied = self.job(action="rerun", job_id=job_id)
         self.assertRegex(self.text(denied), r"^ERR protected_path: ")
         self.assertNotIn("tajne", json.dumps(denied))
-        self.assertEqual(self.text(self.job(action="list")).count("\n"), 0)  # żadne zadanie nie wystartowało po cichu
+        self.assertEqual(self.text(self.job(action="list")).count("\n"), 0)  # Żadne zadanie nie wystartowało po cichu.
 
     def test_runner_error_is_in_job_data_and_schema(self):
         shell.manager().python = str(self.root / "no-python")

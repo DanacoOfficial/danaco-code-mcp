@@ -107,7 +107,7 @@ class ThreeSecondRuleTests(unittest.TestCase):
         self.assertIn("BG job-", text)
         self.assertIn("po 3s", text)
         job = tools.manager().get(self.job_id(text))
-        self.assertFalse(job.finished)  # przejście w tło nie przerywa polecenia
+        self.assertFalse(job.finished)  # Przejście w tło nie przerywa polecenia.
 
     def test_timeout_s_limits_background_job_of_session_shell(self) -> None:
         failed, text, _ = self.call("Bash", {"command": 'perl -e "select(undef,undef,undef,30)"', "timeout_s": 4,
@@ -136,7 +136,7 @@ class ThreeSecondRuleTests(unittest.TestCase):
         self.assertIn("job-", text)
 
     def test_jobs_wait_is_capped_at_three_seconds(self) -> None:
-        self.assertEqual(tools.wait_ceiling(), 3)  # zmienna 120 nie podnosi sufitu
+        self.assertEqual(tools.wait_ceiling(), 3)  # Zmienna 120 nie podnosi sufitu.
         failed, text, _ = self.call("Bash", {"command": 'perl -e "select(undef,undef,undef,20)"', "background": True})
         job_id = self.job_id(text)
         started = time.monotonic()

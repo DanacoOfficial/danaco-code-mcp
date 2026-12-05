@@ -44,7 +44,7 @@ class CleaningTests(unittest.TestCase):
         bar = "pobieranie 10%\rpobieranie 55%\rpobieranie 100%\nkoniec\n"
         self.assertEqual(sj.collapse_cr(bar), "pobieranie 100%\nkoniec\n")
         self.assertEqual(sj.collapse_cr("abcdef\rxy\n"), "xycdef\n")  # nadpisanie początku jak w terminalu
-        self.assertEqual(sj.collapse_cr("a\r\nb\r\n"), "a\nb\n")  # CRLF to zwykły koniec wiersza
+        self.assertEqual(sj.collapse_cr("a\r\nb\r\n"), "a\nb\n")  # CRLF to zwykły koniec wiersza.
         self.assertEqual(sj.collapse_cr("tekst bez cr"), "tekst bez cr")
 
     def test_collapse_repeats_marks_runs_and_ignores_blank_lines(self):
@@ -76,8 +76,8 @@ class HeadTailTests(unittest.TestCase):
         self.assertTrue(text.endswith(tail))
         self.assertLessEqual(len(head), 300)
         self.assertLessEqual(len(tail), 500)
-        self.assertGreater(len(head), 200)   # głowa to ok. 3/8 limitu
-        self.assertGreater(len(tail), 350)   # ogon to ok. 5/8 limitu
+        self.assertGreater(len(head), 200)   # Głowa to ok. 3/8 limitu.
+        self.assertGreater(len(tail), 350)   # Ogon to ok. 5/8 limitu.
         self.assertEqual(omitted, 1000 - head.count("\n") - 1 - tail.count("\n") - 1)
 
     def test_cuts_on_line_boundaries(self):
@@ -361,7 +361,7 @@ class JobLifecycleTests(JobCase):
         job = self.run_job("cd subdir && pwd", track_cwd=True)
         self.assertEqual(self.stdout(job).strip(), sub)
         self.assertEqual(self.mgr.consume_cwd(job), sub)
-        self.assertEqual(self.mgr.consume_cwd(job), "")  # plik stanu jest jednorazowy
+        self.assertEqual(self.mgr.consume_cwd(job), "")  # Plik stanu jest jednorazowy.
         job = self.run_job("pwd", cwd=sub)
         self.assertEqual(self.stdout(job).strip(), sub)
 
@@ -458,7 +458,7 @@ class JobManagerTests(JobCase):
             self.run_job("perl -e 'select(undef,undef,undef,300)'", wait=0, background=True)
         with self.assertRaises(sj.JobLimit):
             self.run_job("perl -e 'select(undef,undef,undef,300)'", wait=0, background=True)
-        foreground = self.run_job("true")  # pierwszy plan nie liczy się do limitu
+        foreground = self.run_job("true")  # Pierwszy plan nie liczy się do limitu.
         self.assertEqual(foreground.state, "done")
 
     def test_list_returns_background_jobs_in_order(self):
@@ -475,7 +475,7 @@ class JobManagerTests(JobCase):
                 self.mgr.get(bad)
         other = sj.JobManager(os.path.join(self.root, "jobs"), "other-session")
         with self.assertRaises(sj.JobNotFound):
-            other.get("job-1")  # zadania są własne dla sesji
+            other.get("job-1")  # Zadania są własne dla sesji.
 
     def test_lost_runner_is_reported_as_lost(self):
         job = self.run_job("true")
@@ -483,7 +483,7 @@ class JobManagerTests(JobCase):
         fresh = sj.job_from_directory(job.directory)
         end = time.time() + 10
         while sj.process_alive(fresh.runner_pid, fresh.runner_start) and time.time() < end:
-            time.sleep(0.02)  # wynik zapisany przed końcem procesu nadzorującego; „utracone” wymaga martwego procesu
+            time.sleep(0.02)  # Wynik zapisany przed końcem procesu nadzorującego; „utracone” wymaga martwego procesu.
         self.mgr.refresh(fresh)
         self.assertEqual((fresh.state, fresh.finished), ("lost", True))
         self.assertEqual(sj.STATE_LABELS[fresh.state], "FAIL")
@@ -663,7 +663,7 @@ class WaitEventTests(JobCase):
         out = sj.compose_output(job.stdout_path, job.stderr_path, False, sj.OutputOptions(), final=False)
         self.assertEqual(out.text, "fresh")
         _, seconds = self.elapsed(job, (out.stdout_offset, out.stderr_offset), timeout=0.4, until="output")
-        self.assertGreaterEqual(seconds, 0.3)  # po przesunięciu za wierszem czekanie kończy się czasem
+        self.assertGreaterEqual(seconds, 0.3)  # Po przesunięciu za wierszem czekanie kończy się czasem.
 
     def test_wait_without_pattern_ignores_blank_output(self):
         job = self.run_job("echo; perl -e 'select(undef,undef,undef,30)'", wait=0, background=True)

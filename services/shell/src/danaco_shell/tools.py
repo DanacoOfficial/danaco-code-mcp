@@ -63,7 +63,7 @@ STANDARD_LEVEL = "S"  # kody poziomów schematu rdzenia: S widoczne od standard,
 FULL_LEVEL = "F"
 STATE_PL = {"running": "działa", "done": "zakończone", "failed": "zakończone błędem", "stopped": "zatrzymane", "lost": "utracone"}
 
-NOTIFY_PARAM = "JOBS_NOTIFY"  # DANACO_CODE_MCP_SHELL_JOBS_NOTIFY (none|error|exit, domyślnie exit); pole `notify` ma pierwszeństwo
+NOTIFY_PARAM = "JOBS_NOTIFY"  # DANACO_CODE_MCP_SHELL_JOBS_NOTIFY (none|error|exit, domyślnie exit); pole `notify` ma pierwszeństwo.
 PROGRESS_REGEX_PARAM = "PROGRESS_REGEX"  # DANACO_CODE_MCP_SHELL_PROGRESS_REGEX (domyślne wyrażenie z grupą 1 liczbową; puste = wyłączone)
 _MANAGERS: dict = {}
 _MANAGERS_LOCK = threading.Lock()
@@ -115,7 +115,7 @@ def finish_event(job: shell_jobs.Job) -> None:
         digest = f"Zadanie {name} nie zostało wykonane: {activity.clip(job.runner_error or 'brak kodu wyjścia', 120)}"
     activity.record(activity.make_event(job.session, "Jobs", "exec", status, job.job_id, digest,
                                         elapsed_ms=job.duration_ms, ref=job.job_id, corr=job.job_id, exit_code=job.exit_code),
-                    notify=False)  # powiadomienie klienta wysyła `notify_finish` (logger danaco.shell), więc bez duplikatu danaco.activity
+                    notify=False)  # Powiadomienie klienta wysyła `notify_finish` (logger danaco.shell), więc bez duplikatu danaco.activity.
     notify_finish(job)
 
 
@@ -169,7 +169,7 @@ def on_job_finish(job: shell_jobs.Job) -> None:
     finish_event(job)
 
 
-shell_jobs.CANCEL_CHECK = mcp_notify.cancelled  # oczekiwanie Jobs kończy się po anulowaniu wywołania przez klienta
+shell_jobs.CANCEL_CHECK = mcp_notify.cancelled  # Oczekiwanie Jobs kończy się po anulowaniu wywołania przez klienta.
 
 
 def manager() -> shell_jobs.JobManager:
@@ -474,7 +474,7 @@ def failed_foreground_result(job: shell_jobs.Job, result: core.ToolResult, out: 
     return result
 
 
-PROGRESS_COUNT_MAX_BYTES = 64 * 1024 * 1024  # powyżej tego rozmiaru wyjścia licznik wierszy w postępie jest pomijany (liczenie byłoby drogie)
+PROGRESS_COUNT_MAX_BYTES = 64 * 1024 * 1024  # Powyżej tego rozmiaru wyjścia licznik wierszy w postępie jest pomijany (liczenie byłoby drogie).
 
 
 def hhmmss(seconds: float) -> str:
@@ -614,7 +614,7 @@ def finished_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: Sh
     else:
         result.confirm["compact"] = ok_line + note_text
         result.allow_save = False
-        result.verbatim = ""  # wyjście nie trafia do odpowiedzi, więc nie może zastąpić potwierdzenia
+        result.verbatim = ""  # Wyjście nie trafia do odpowiedzi, więc nie może zastąpić potwierdzenia.
     return result
 
 
@@ -727,7 +727,7 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
         notes.append(f"powłoka {request.shell} uruchomiona od nowa (restart=true)")
     recorded = recorded_shell_cwd(mgr, request.shell)
     session_cwd = session_shell_cwd(mgr, request.shell) or mgr.get_cwd(os.getcwd())
-    leave_protected = session_cwd if recorded and mcp_guard.is_protected(recorded) else ""  # katalog chroniony nie zostaje katalogiem sesji
+    leave_protected = session_cwd if recorded and mcp_guard.is_protected(recorded) else ""  # Katalog chroniony nie zostaje katalogiem sesji.
     for _attempt in range(3):
         try:
             shell, reason = pool.get(request.shell, child_environment, session_cwd)
@@ -744,12 +744,12 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
                                  "albo uruchom polecenie z background=true.") from None
         if not shell.detached and shell.alive():
             break
-        shell.release()  # w czasie oczekiwania powłoka przeszła w tło albo zakończyła pracę: pobranie powłoki od nowa
+        shell.release()  # W czasie oczekiwania powłoka przeszła w tło albo zakończyła pracę: pobranie powłoki od nowa.
     else:
         raise core.ToolError("unavailable", f"Powłoka {request.shell} nie jest dostępna.", "Ponów wywołanie.")
     finished = threading.Event()
-    handoff = threading.Lock()  # szereguje koniec polecenia (wątek sygnałów) z przekazaniem go w tło (po upływie czasu pierwszego planu)
-    ended: list[int] = []  # niepusta, gdy proces powłoki zakończył pracę w trakcie polecenia (exit, set -e, sygnał, stop)
+    handoff = threading.Lock()  # Szereguje koniec polecenia (wątek sygnałów) z przekazaniem go w tło (po upływie czasu pierwszego planu).
+    ended: list[int] = []  # Niepusta, gdy proces powłoki zakończył pracę w trakcie polecenia (exit, set -e, sygnał, stop).
     try:
         job = mgr.begin_external(request.command, pid=shell.pid, cwd=request.cwd, env={}, timeout_s=request.timeout_s,
                                  stdin_text=request.stdin_text, stdin_file=request.stdin_file or None, merge_stderr=request.merge_stderr,
@@ -776,7 +776,7 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
     except (OSError, ValueError) as error:
         mgr.finish_external(job, session_failure(1001, job))
         shell.release()
-        pool.discard(request.shell, shell)  # migawka stanu zostaje: następna powłoka odtworzy z niej stan
+        pool.discard(request.shell, shell)  # Migawka stanu zostaje: następna powłoka odtworzy z niej stan.
         raise core.ToolError("unavailable", f"Powłoka sesji nie przyjęła polecenia: {error}.", "Ponów wywołanie.") from None
     emit_process(job, "Bash", "running")
     started, memory = time.monotonic(), {}
@@ -796,7 +796,7 @@ def run_in_session(mgr: shell_jobs.JobManager, request: ShellRequest) -> core.To
                 detached = True
             else:
                 detached = False
-        if detached:  # powłoka zwolniona dla kolejnych wywołań, wywołanie czeka na koniec zadania
+        if detached:  # Powłoka zwolniona dla kolejnych wywołań, wywołanie czeka na koniec zadania.
             return followed_result(mgr, job, request, "Bash", notes)
     mgr.refresh(job)
     if ended:
@@ -851,7 +851,7 @@ def foreground_result(mgr: shell_jobs.JobManager, job: shell_jobs.Job, request: 
 def start_job(mgr: shell_jobs.JobManager, request: ShellRequest, rerun_of: str = "") -> shell_jobs.Job:
     """Zadanie w tle z zatwierdzonego żądania (Bash background, rerun): stan trwałej powłoki odtwarzany przed poleceniem."""
     prelude = session_pool(mgr).prelude(request.shell)
-    if prelude and request.extra_env:  # eksporty z migawki nie mogą nadpisać pola env
+    if prelude and request.extra_env:  # Eksporty z migawki nie mogą nadpisać pola env.
         prelude += "\n" + "".join(f"export {name}={shlex.quote(str(value))}; " for name, value in request.extra_env.items()) + "true"
     return mgr.start(request.command, cwd=request.cwd, env=child_environment(request.extra_env), timeout_s=request.timeout_s,
                      stdin_text=request.stdin_text, stdin_file=request.stdin_file or None, merge_stderr=request.merge_stderr,
@@ -888,7 +888,7 @@ def tool_shell(arg: dict, ctx: core.Context) -> core.ToolResult:
 POWERSHELL_ARGV = ("-NoLogo", "-NoProfile", "-NonInteractive", "-Command")
 
 
-POWERSHELL_FALLBACK = "/danaco-nexus/danaco-programs/bin/pwsh"  # katalog programów Danaco; PATH procesu serwera bywa systemowy
+POWERSHELL_FALLBACK = "/danaco-nexus/danaco-programs/bin/pwsh"  # Katalog programów Danaco; PATH procesu serwera bywa systemowy.
 
 
 def powershell_binary() -> str:
@@ -1051,7 +1051,7 @@ def rerun_arguments(job: shell_jobs.Job) -> dict:
     """Pola nowego wywołania `Bash` odpowiadającego zapisanemu zadaniu (to samo polecenie, katalog, wejście, limity)."""
     arg: dict = {"command": job.command, "background": True, "cwd": job.cwd, "merge_stderr": job.merge_stderr, "label": job.label,
                  "env": dict(job.extra_env), **{key: value for key, value in job.limits.items() if value}}
-    if job.timeout_s:  # limit całego zadania (reguła trzech sekund: czas pierwszego planu nie jest zapisywany w zadaniu)
+    if job.timeout_s:  # Limit całego zadania (reguła trzech sekund: czas pierwszego planu nie jest zapisywany w zadaniu).
         arg["timeout_s"] = job.timeout_s
     if job.stdin_path:
         arg["stdin_file"] = job.stdin_path
@@ -1413,7 +1413,7 @@ class DetachedCall:
         self.mgr, self.job, self.job_id = mgr, job, job.job_id
 
     def finish(self, text: str, failed: bool) -> None:
-        self.mgr.finish_internal(self.job, mcp_guard.mask(core.strip_mark(text)), failed)  # oznaczenie dopisuje już wynik Jobs
+        self.mgr.finish_internal(self.job, mcp_guard.mask(core.strip_mark(text)), failed)  # Oznaczenie dopisuje już wynik Jobs.
 
 
 def start_detached(tool: str, request_id: object, cancel) -> DetachedCall | None:

@@ -62,7 +62,7 @@ class WebServerCase(unittest.TestCase):
             os.environ.pop(name)
         os.environ["DANACO_CODE_MCP_WEB_LOCAL_ALLOWED"] = "1"
         os.environ["DANACO_CODE_MCP_WEB_FETCH_RETRIES"] = "0"
-        os.environ["DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT"] = "1"  # testy danych czytają kopertę; tryb domyślny: DefaultOutputTests
+        os.environ["DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT"] = "1"  # Testy danych czytają kopertę; tryb domyślny: DefaultOutputTests.
         self.out: list = []
         self.server = core.Server("web", web_program.VERSION, web_program.tool_definitions, web_program.instructions,
                                   area="WEB", emit=self.out.append)

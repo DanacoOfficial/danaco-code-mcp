@@ -54,8 +54,8 @@ MUTATING = ("write", "exec", "net", "task")
 STATUS_LABELS = {"ok": "OK", "unchanged": "BEZ ZMIAN", "error": "BŁĄD", "denied": "ODMOWA", "limit": "LIMIT", "running": "W TOKU",
                  "exited": "KOD", "stopped": "ZATRZYMANO"}
 DETAIL_STATUSES = ("error", "denied", "limit", "exited")
-BLOCK_ERROR_STATUSES = DETAIL_STATUSES  # `ACTIVITY_VIEW_BLOCK_ON=errors`
-BLOCK_MUTATING = ("write", "exec", "task", "report")  # `ACTIVITY_VIEW_BLOCK_ON=mutations`
+BLOCK_ERROR_STATUSES = DETAIL_STATUSES  # `ACTIVITY_VIEW_BLOCK_ON=errors`.
+BLOCK_MUTATING = ("write", "exec", "task", "report")  # `ACTIVITY_VIEW_BLOCK_ON=mutations`.
 STATUS_WIDTH = 10
 ROW_LIMIT = 200
 JSON_LIMIT = 1000
@@ -358,7 +358,7 @@ def record(event: dict[str, Any], force: bool = False, notify: bool = True) -> d
             event = dict(event, seq=_next_seq(directory))
             ordered = {k: event[k] for k in ("v", "seq", *[k for k in event if k not in ("v", "seq")]) if k in event}
             _append(os.path.join(directory, "activity.jsonl"), _fit(ordered))
-            from danaco_core import mcp_core  # import w funkcji: rdzeń importuje ten moduł (cykl)
+            from danaco_core import mcp_core  # Import w funkcji: rdzeń importuje ten moduł (cykl).
             _append(os.path.join(directory, "activity.md"), (format_row(ordered) + "\n").encode("utf-8"),
                     header=(mcp_core.MARK_FULL + "\n").encode("utf-8"))
             prune_once()
@@ -386,7 +386,7 @@ def notify_resources(session: str, names: tuple[str, ...]) -> None:
 def refresh_summary(session: str) -> None:
     """Zgłasza zdarzenie pulpitowi sesji (`session_summary.refresh`, plik session.json); żaden błąd nie wraca do wywołującego."""
     try:
-        from danaco_core import session_summary  # import w funkcji: pulpit czyta ten moduł (cykl)
+        from danaco_core import session_summary  # Import w funkcji: pulpit czyta ten moduł (cykl).
         session_summary.refresh("activity", session=session)
     except Exception:  # noqa: BLE001 — pulpit jest dodatkiem: jego błąd nie może zmienić wyniku narzędzia
         pass
@@ -417,7 +417,7 @@ def record_structured(session: str, request_id: str, tool: str, envelope: dict[s
     rdzenia równa 0) rekord nie powstaje. Błędy zapisu są połykane."""
     if activity_level() == "off" or not view_enabled():
         return
-    from danaco_core import mcp_core  # import w funkcji: rdzeń importuje ten moduł (cykl)
+    from danaco_core import mcp_core  # Import w funkcji: rdzeń importuje ten moduł (cykl).
     record = {"v": FORMAT_VERSION, "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "session": session,
               "request_id": request_id, "tool": tool, "status": status, "seq": seq, "danaco": dict(mcp_core.DANACO_META),
               "data": _masked(envelope)}

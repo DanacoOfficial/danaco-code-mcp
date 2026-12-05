@@ -166,7 +166,7 @@ class OutlineTests(TempCase):
         lines = PYTHON_SOURCE.split("\n")
         self.assertEqual(ops.find_symbol("x.py", PYTHON_SOURCE, lines, "Konto.wplata"), (7, 8))
         self.assertEqual(ops.find_symbol("x.py", PYTHON_SOURCE, lines, "pobierz"), (15, 16))
-        self.assertEqual(ops.find_symbol("x.py", PYTHON_SOURCE, lines, "nazwa")[0], 10)  # dekorator wchodzi do zakresu
+        self.assertEqual(ops.find_symbol("x.py", PYTHON_SOURCE, lines, "nazwa")[0], 10)  # Dekorator wchodzi do zakresu.
         with self.assertRaises(LookupError) as caught:
             ops.find_symbol("x.py", PYTHON_SOURCE, lines, "wpl")
         self.assertIn("Konto.wplata", str(caught.exception))
@@ -399,7 +399,7 @@ class GlobTests(TempCase):
         self.assertIn(".hidden/f.py", found)
         self.assertNotIn(".git/config", self.names(self.run_glob("**/*", include_hidden=True)))
         self.assertIn(".git/config", self.names(self.run_glob("**/*", include_hidden=True, presets=[])))
-        self.assertEqual(self.names(self.run_glob(".hidden/*.py")), [".hidden/f.py"])  # kropka we wzorcu zezwala na ukryty katalog
+        self.assertEqual(self.names(self.run_glob(".hidden/*.py")), [".hidden/f.py"])  # Kropka we wzorcu zezwala na ukryty katalog.
 
     def test_deps_preset_and_exclude_patterns(self):
         self.build()

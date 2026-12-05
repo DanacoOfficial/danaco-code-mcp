@@ -46,7 +46,7 @@ class InternalJobTests(unittest.TestCase):
         stopped = self.manager.stop(self.manager.get(job.job_id))
         self.assertEqual(stopped.state, "stopped")
         self.assertEqual(cancelled, [True])
-        self.assertTrue(os.path.exists(f"/proc/{os.getpid()}"))  # proces serwera (runner zadania) nie dostał sygnału
+        self.assertTrue(os.path.exists(f"/proc/{os.getpid()}"))  # Proces serwera (runner zadania) nie dostał sygnału.
         self.manager.finish_internal(job, "spóźniony wynik", False)
         self.assertEqual(self.manager.get(job.job_id).state, "stopped")
 

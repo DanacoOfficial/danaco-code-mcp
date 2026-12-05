@@ -63,7 +63,7 @@ CODE_INVALID = -32602
 CODE_INTERNAL = -32603
 LIST_CHANGED_KEY = "\x00list_changed"
 
-ReadResult = Any  # (bytes | str | pathlib.Path, mime) albo pathlib.Path
+ReadResult = Any  # (bytes | str | pathlib.Path, mime) albo pathlib.Path.
 
 
 class ResourceError(Exception):
@@ -78,14 +78,14 @@ class ResourceError(Exception):
 class Provider:
     """Dostawca zasobów: stały adres albo szablon RFC 6570 poziomu 1 (`{nazwa}`)."""
 
-    uri: str                                            # stały URI albo szablon
+    uri: str                                            # Stały URI albo szablon.
     name: str
     description: str
     mime: str
     list_fn: Callable[[], list[dict[str, Any]]]         # [{uri, name, description, mimeType}]; dla szablonu istniejące egzemplarze
-    read_fn: Callable[[str, dict[str, str]], ReadResult]  # (uri, params) zwraca (bytes | str | Path, mime) albo Path
+    read_fn: Callable[[str, dict[str, str]], ReadResult]  # (uri, params) zwraca (bytes | str | Path, mime) albo Path.
     subscribable: bool = False
-    greedy: bool = False                                # True: zmienna szablonu obejmuje także `/`
+    greedy: bool = False                                # True: zmienna szablonu obejmuje także `/`.
 
     @property
     def is_template(self) -> bool:
@@ -118,7 +118,7 @@ _LAST_SENT: dict[str, float] = {}
 _TIMERS: dict[str, threading.Timer] = {}
 _BASELINE: dict[str, tuple[Any, ...]] = {}
 _STATE: dict[str, Any] = {"send": None, "closed": False, "observer": None, "stop": None}
-_MUTED: dict[str, float] = {}   # adres na moment (monotonic), do którego `updated` jest wyciszone po odczycie zasobu własnej grupy
+_MUTED: dict[str, float] = {}   # Adres na moment (monotonic), do którego `updated` jest wyciszone po odczycie zasobu własnej grupy.
 MUTE_S = OBSERVE_INTERVAL_S + 1.0
 GROUPS = ((SESSION_PREFIX + "activity.md", SESSION_PREFIX + "activity.jsonl"), (SESSION_PREFIX + "session.json", SESSION_PREFIX + "status"))
 
@@ -172,7 +172,7 @@ def _entry(item: dict[str, Any], provider: Provider) -> dict[str, Any]:
             "mimeType": item.get("mimeType") or provider.mime}
 
 
-SMALL_PROVIDER = 50  # dostawca z najwyżej tyloma pozycjami trafia na wykaz przed dostawcami dużymi (serwer zagregowany wielu programów)
+SMALL_PROVIDER = 50  # Dostawca z najwyżej tyloma pozycjami trafia na wykaz przed dostawcami dużymi (serwer zagregowany wielu programów).
 
 
 def list_resources() -> list[dict[str, Any]]:

@@ -48,10 +48,10 @@ class Entry:
     name: str
     title: str
     description: str
-    program: str = ""        # klucz programu: wszystkie narzędzia programu należą do grupy
+    program: str = ""        # Klucz programu: wszystkie narzędzia programu należą do grupy.
     prefix: str = ""         # przedrostek nazw narzędzi (pule maszyn)
     extra: tuple[str, ...] = ()
-    category: str = ""       # narzędzie kategorii programów (`Programs<Kategoria>`), do którego pozycja przekazuje wywołanie
+    category: str = ""       # Narzędzie kategorii programów (`Programs<Kategoria>`), do którego pozycja przekazuje wywołanie.
     subcategory: str = ""    # klucz podkategorii katalogu: pozycja widoczna po otwarciu kategorii `parent`
     parent: str = ""         # pozycja kategorii nadrzędnej (`Danaco<Kategoria>`) dla podkategorii
 

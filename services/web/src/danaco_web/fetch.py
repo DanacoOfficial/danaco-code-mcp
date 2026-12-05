@@ -239,7 +239,7 @@ def fetch_handler(arg: dict, ctx: core.Context) -> core.ToolResult:
     control: list = []
     next_offset = omitted = 0
     size = len(text.encode("utf-8"))
-    if not ctx.save_to:  # przy save_to zapisywana jest cała treść, strona nie jest ucinana
+    if not ctx.save_to:  # Przy save_to zapisywana jest cała treść, strona nie jest ucinana.
         text, next_offset, omitted, size = web_render.paginate(text, offset, max_bytes)
         if next_offset:
             overflow_path = core.store_overflow("web", full_text) if offset == 0 else ""

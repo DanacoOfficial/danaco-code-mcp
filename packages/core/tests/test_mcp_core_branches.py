@@ -69,7 +69,7 @@ class OverflowBranchTests(unittest.TestCase):
         core.store_overflow("fresh", "nowe")
         self.assertFalse(old.exists())
         with mock.patch("pathlib.Path.stat", side_effect=OSError("cudzy plik")):
-            core._prune_overflow(directory)  # nie rzuca
+            core._prune_overflow(directory)  # Nie rzuca.
 
     def test_store_overflow_returns_empty_text_when_no_file_can_be_created(self):
         with mock.patch.object(core.os, "open", side_effect=FileExistsError):

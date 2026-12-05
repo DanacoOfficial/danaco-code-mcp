@@ -411,8 +411,8 @@ def _image_block(data: bytes, mime: str) -> dict:
     return {"type": "image", "data": base64.b64encode(data).decode("ascii"), "mimeType": mime}
 
 
-READ_BUSY_PDF_PAGES = 5          # PDF tekstowy o większej liczbie stron zgłasza postęp tickerem
-READ_BUSY_IMAGE_BYTES = 1 << 20  # obraz większy niż 1 MB zgłasza postęp tickerem
+READ_BUSY_PDF_PAGES = 5          # PDF tekstowy o większej liczbie stron zgłasza postęp tickerem.
+READ_BUSY_IMAGE_BYTES = 1 << 20  # Obraz większy niż 1 MB zgłasza postęp tickerem.
 
 
 def _read_clock(seconds: float) -> str:
@@ -643,7 +643,7 @@ def _read_batch(arg: dict, ctx, requested: list[str], max_chars: int) -> core.To
 
 
 def _read_handler(arg: dict, ctx) -> core.ToolResult:
-    core.choice_argument(arg, "syntax", ("outline", "symbols"), "")  # nieznana wartość to Błąd argumentów
+    core.choice_argument(arg, "syntax", ("outline", "symbols"), "")  # Nieznana wartość to Błąd argumentów.
     requested = [core.text_argument(arg, "file_path")] if arg.get("file_path") else []
     requested += [path for path in _string_list(arg.get("paths"), "paths", MAX_BATCH) if path not in requested]
     if not requested:
@@ -1082,7 +1082,7 @@ def _grep_links(arg: dict, mode: str, options: search.GrepOptions, items: list[s
         return []
     if len(items) > max(1, int(core.setting("CORE", "RESULT_LINKS_MAX", default=20, kind="int"))):
         return []
-    return [core.link_item(path) for path in items if path.startswith("/")]  # rdzeń zamienia ścieżkę bezwzględną na `file://`
+    return [core.link_item(path) for path in items if path.startswith("/")]  # Rdzeń zamienia ścieżkę bezwzględną na `file://`.
 
 
 def _stat_row(entry: dict, columns: list[str], want_hash: bool, known: dict[str, str]) -> str:
@@ -1141,7 +1141,7 @@ def _stat_handler(arg: dict, ctx) -> core.ToolResult:
                 guard.audit({"event": "path", "tool": "Stat", "op": "stat", "decision": "deny"})
                 continue
             _guarded(original, "stat", "Stat")
-            entry = search.stat_entry(guard.canonical(original)[0], columns, want_hash or original in known)  # lstat: dowiązanie jest typu l
+            entry = search.stat_entry(guard.canonical(original)[0], columns, want_hash or original in known)  # Lstat: dowiązanie jest typu l.
             entry["path"] = original
             if "sha256" in entry:
                 hash_done[0] += 1

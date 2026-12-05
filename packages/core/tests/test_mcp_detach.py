@@ -95,7 +95,7 @@ class DetachTests(unittest.TestCase):
         self.assertTrue(self.handles[0].finished.is_set())
         self.assertIn("gotowe", self.handles[0].text)
         self.assertFalse(self.handles[0].failed)
-        self.assertEqual(len(self.responses(1)), 1)  # klient dostaje wyłącznie odpowiedź „w tle”
+        self.assertEqual(len(self.responses(1)), 1)  # Klient dostaje wyłącznie odpowiedź „w tle”.
 
     def test_fast_call_answers_normally(self) -> None:
         self.call(2, "Slow", 0).join(2)

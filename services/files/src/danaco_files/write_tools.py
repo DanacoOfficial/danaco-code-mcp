@@ -203,7 +203,7 @@ def _register(session: str, path: str, data: bytes, st: os.stat_result) -> None:
     """Po własnym zapisie plik liczy się jako odczytany w nowej postaci (kolejne edycje nie wymagają ponownego odczytu)."""
     try:
         files_state().record_read(session, path, _sha(data), st.st_mtime)
-    except (OSError, ValueError, TypeError, KeyError) as error:  # rejestr nie może przerwać udanego zapisu
+    except (OSError, ValueError, TypeError, KeyError) as error:  # Rejestr nie może przerwać udanego zapisu.
         mcp_guard.audit({"event": "register_failed", "reason": error.__class__.__name__})
 
 
@@ -271,7 +271,7 @@ class TextDocument:
     text: str          # tekst roboczy: dla plików z samym CRLF zamienione na LF
     encoding: str
     byte_order_mark: bytes
-    eol: str           # lf | crlf | mixed | none
+    eol: str           # Lf | crlf | mixed | none.
 
     def encode(self, work: str) -> bytes:
         """Bajty pliku dla tekstu roboczego: EOL, kodowanie i BOM jak w pliku wejściowym."""
@@ -1010,7 +1010,7 @@ def _ws_pattern(old: str, mode: str) -> str:
     lines = old.split("\n")
     if mode == "trailing":
         return "[ \\t\\r]*\\n".join(re.escape(line.rstrip(" \t\r")) for line in lines)
-    parts = []  # indent
+    parts = []  # Indent.
     for number, line in enumerate(lines):
         stripped = line.lstrip(" \t")
         lead = "[ \\t]*" if (number > 0 or stripped != line) else ""
@@ -1719,7 +1719,7 @@ class EditReport:
     options: EditOptions
     undo_id: str
     warnings: list[str]
-    backup_source: bytes | None = None  # bajty pliku sprzed zmiany, gdy `backup=true` i kopia powstała (do odnalezienia kopii `.bak`)
+    backup_source: bytes | None = None  # Bajty pliku sprzed zmiany, gdy `backup=true` i kopia powstała (do odnalezienia kopii `.bak`).
 
 
 def edit_backup_path(path: str, source: bytes | None) -> str:
@@ -2350,7 +2350,7 @@ def _notebook_view(ctx: core.Context, arg: dict, notebook: dict, path: str, load
         return export_notebook(notebook, core.choice_argument(arg, "export_format", ("py", "md"), "py"), path)
     result = notebook_read(notebook, arg, ctx, ctx.fmt, path)
     if notebook_text_exceeds_limit(result.text or "", ctx):
-        result.add_link(path, "notatnik")  # wynik zostanie ucięty (nadwyżka), więc odnośnik do samego pliku
+        result.add_link(path, "notatnik")  # Wynik zostanie ucięty (nadwyżka), więc odnośnik do samego pliku.
     missing = len(faulty_id_positions(notebook["cells"], notebook["nbformat_minor"]))
     if missing:
         result.data["ids_missing"] = missing

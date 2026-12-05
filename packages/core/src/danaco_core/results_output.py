@@ -130,7 +130,7 @@ def save_text(text: str, save_to: str, session: str, tool: str = "", preview_lin
     """Zapisuje `text` i zwraca {saved_to, bytes, sha8, lines, preview}; podgląd = pierwsze wiersze (całość przy verbose)."""
     target = resolve_save_target(save_to, session, tool)
     overwrite = mcp_environment.env_get("DANACO_CODE_MCP_CORE_SAVE_TO_OVERWRITE", "0").strip() == "1"
-    from danaco_core import mcp_core  # import w funkcji: rdzeń importuje ten moduł (cykl)
+    from danaco_core import mcp_core  # Import w funkcji: rdzeń importuje ten moduł (cykl).
     stamped = text if text.startswith(mcp_core.MARK_SHORT) else mcp_core.MARK_FULL + "\n" + text  # pierwszy wiersz pliku wyniku
     data = stamped.encode("utf-8")
     fd, written = _create(target, overwrite)

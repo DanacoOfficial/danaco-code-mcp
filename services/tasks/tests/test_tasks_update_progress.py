@@ -75,7 +75,7 @@ class ProgressUpdateTests(UpdateProgressCase):
         server = self.started(1)
         server.call("TaskUpdate", {"taskId": "1", "progress": 0})
         self.assertEqual(self.store()["1"]["progress"], 0)
-        for value in (101, -1, 5.5, True, "x"):  # napis z samymi cyframi jest przyjmowany jak w rdzeniu (walidator wspólny z TaskCreate)
+        for value in (101, -1, 5.5, True, "x"):  # Napis z samymi cyframi jest przyjmowany jak w rdzeniu (walidator wspólny z TaskCreate).
             with self.subTest(value=value):
                 result = server.call("TaskUpdate", {"taskId": "1", "progress": value})
                 self.assertTrue(result.get("isError"), value)

@@ -230,7 +230,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(core.allowed_tools("FILES"), ("danaco_read", "danaco_glob"))
             self.assertIsNone(core.allowed_tools("SHELL"))
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_TOOLS_ALLOWED": "danaco_read"}):
-            self.assertIsNone(core.allowed_tools("FILES"))  # lista bez głowy grupy nie obowiązuje
+            self.assertIsNone(core.allowed_tools("FILES"))  # Lista bez głowy grupy nie obowiązuje.
 
     def test_read_tool_hint(self):
         with mock.patch.dict(os.environ, {}, clear=False):
@@ -271,7 +271,7 @@ class ProtocolTests(ServerCase):
         self.server.handle({"jsonrpc": "2.0", "id": 3, "method": "inne"}, sync=True)
         self.server.handle({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "danaco_nic"}}, sync=True)
         self.server.handle({"jsonrpc": "2.0", "id": 5, "method": "tools/list"}, sync=True)
-        self.assertEqual(len(self.out), 5)  # powiadomienie bez id nie ma odpowiedzi
+        self.assertEqual(len(self.out), 5)  # Powiadomienie bez id nie ma odpowiedzi.
         init, ping, unknown_method, unknown_tool, listing = self.out
         self.assertEqual(init["result"]["protocolVersion"], "2025-03-26")
         self.assertEqual(init["result"]["serverInfo"], {"name": "danaco-test-mcp", "version": "9.9"})
@@ -579,7 +579,7 @@ class ErrorTests(ServerCase):
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_TOOLS_ALLOWED": "danaco_glob", "DANACO_CODE_MCP_FILES_TOOLS_FILTER_ENABLED": "1"}):
             error, _ = self.err("/a")
             self.assertEqual(error["code"], "disabled")
-            self.assertEqual(len([t for t in self.server.tools_list()]), len(sample_tools()))  # lista pozostaje pełna
+            self.assertEqual(len([t for t in self.server.tools_list()]), len(sample_tools()))  # Lista pozostaje pełna.
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_TOOLS_ALLOWED": "danaco_read", "DANACO_CODE_MCP_FILES_TOOLS_FILTER_ENABLED": "1"}):
             self.assertFalse(self.result("danaco_read", {"file_path": "/a"})["isError"])
 
@@ -736,7 +736,7 @@ class InterfaceTests(ServerCase):
             self.assertEqual(len(call({"file_path": "/a"})), 2)
             self.assertEqual(call({"file_path": "/a", "unchanged_since": etag}), [{"type": "text", "text": core.MARK_SHORT + f"\n= {etag}"}])
             saved = call({"file_path": "/a", "save_to": "x/opis.txt"})
-            self.assertEqual(len([block for block in saved if block["type"] != "resource_link"]), 1)  # odnośnik do pliku save_to dochodzi po tekście
+            self.assertEqual(len([block for block in saved if block["type"] != "resource_link"]), 1)  # Odnośnik do pliku save_to dochodzi po tekście.
             self.assertTrue(core.strip_mark(saved[0]["text"]).startswith("OK "))
             with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_DEDUPE": "auto"}):
                 self.assertEqual(len(call({"file_path": "/auto"})), 2)
@@ -822,7 +822,7 @@ class ResultLimitTests(ServerCase):
 
     def test_default_threshold_from_code_cli_limit(self):
         self.assertEqual(self.limit(), 10000)  # bez zmiennej 25000 tokenów, sufit 10000 znaków
-        self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="4000"), 6400)  # 4000 * 2,0 * 0,8
+        self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="4000"), 6400)  # 4000 * 2,0 * 0,8.
         self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="1000"), 1600)
         self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="100000"), 10000)
         self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="10"), 500)  # dolna granica

@@ -98,7 +98,7 @@ class CancelTests(unittest.TestCase):
         time.sleep(0.5)
         self.cancel(61)
         self.assertTrue(self.wait_until(lambda: not [t for t in tools.core.TOOL_THREADS if t.is_alive()], 10))
-        self.assertLess(time.monotonic() - started, 2.9)  # anulowanie przerwało oczekiwanie przed upływem 3 s
+        self.assertLess(time.monotonic() - started, 2.9)  # Anulowanie przerwało oczekiwanie przed upływem 3 s.
         self.assertEqual(self.replies(61), [])
 
     def test_unknown_request_cancel_is_ignored(self) -> None:

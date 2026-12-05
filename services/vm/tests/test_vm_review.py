@@ -106,7 +106,7 @@ class SessionJobTests(VmReviewTestCase):
     """Ustalenie 10: domyślne `job` pochodzi z DANACO_CODE_CLI_SESSION_ID, a bez niej z CLAUDE_CODE_SESSION_ID."""
 
     def args(self, **env: str) -> str:
-        env.setdefault("DANACO_CODE_CLI_SESSION_ID", "")  # identyfikator sesji uruchamiającej testy nie przesłania wartości testu
+        env.setdefault("DANACO_CODE_CLI_SESSION_ID", "")  # Identyfikator sesji uruchamiającej testy nie przesłania wartości testu.
         reply = self.start(**env).call("VmLinuxStatus")
         return reply["result"]["content"][0]["text"]
 

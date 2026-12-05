@@ -25,7 +25,7 @@ RESULT_FORMATS = ("markdown", "text", "raw", "headers", "links", "headings", "me
 TABLE_CELL_MAX = 200     # znaków tekstu komórki w result_format=tables (dalej „…”)
 TABLE_HEADING_MAX = 80   # znaków nagłówka sekcji przy tabeli
 TABLE_COLSPAN_MAX = 100  # największe powtórzenie komórki z colspan
-MAX_DEPTH = 120          # głębokość drzewa HTML; głębsze elementy są spłaszczane
+MAX_DEPTH = 120          # Głębokość drzewa HTML; głębsze elementy są spłaszczane.
 MAX_NODES = 150000       # liczba elementów drzewa HTML
 MAX_MATCH_CHARS = 50000  # część bloku przeszukiwana wyrażeniem find
 
@@ -63,7 +63,7 @@ def decode_body(body: bytes, content_type: str = "", forced: str = "") -> tuple:
 
 
 def classify(content_type: str, body: bytes) -> str:
-    """html | json | xml | text | binary."""
+    """Html | json | xml | text | binary."""
     ctype = (content_type or "").split(";")[0].strip().lower()
     if ctype in ("text/html", "application/xhtml+xml"):
         return "html"

@@ -90,7 +90,7 @@ def report_add(arg: dict, ctx: core.Context) -> core.ToolResult:
     added = log.add(items, time.time())
     log.set_meta(title, summary)
     if core.setting("CORE", "REPORT_AUTOSAVE", default=rt.CORE_SETTING_DEFAULTS["REPORT_AUTOSAVE"], kind="bool"):
-        rt.saved()  # raport sesji zmienił treść (wpisy ręczne): `updated` dla danaco://session/report.md
+        rt.saved()  # Raport sesji zmienił treść (wpisy ręczne): `updated` dla danaco://session/report.md.
     confirm = f"OK {added}"
     return core.ToolResult(data={"added": added, "total": len(log.items())}, confirm={"quiet": confirm, "compact": confirm},
                            digest=f"Dodano {added} {activity.plural(added, 'wpis', 'wpisy', 'wpisów')} raportu", target="add",

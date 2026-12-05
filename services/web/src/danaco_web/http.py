@@ -60,17 +60,17 @@ class WebError(Exception):
 
 @dataclasses.dataclass
 class FetchConfig:
-    max_bytes: int = 2097152                 # DANACO_CODE_MCP_WEB_FETCH_MAX_BYTES: pobieranie z jednego adresu, po dekompresji
-    timeout_s: float = 30.0                  # DANACO_CODE_MCP_WEB_FETCH_TIMEOUT_S
-    cache_ttl_s: int = 900                   # DANACO_CODE_MCP_WEB_FETCH_CACHE_TTL_S, 0 wyłącza pamięć podręczną
-    allow_local: bool = False                # DANACO_CODE_MCP_WEB_LOCAL_ALLOWED
-    hosts_denied: tuple[str, ...] = ()       # DANACO_CODE_MCP_WEB_HOSTS_DENIED: nazwy, domeny, adresy i sieci CIDR
-    revalidate: bool = True                  # DANACO_CODE_MCP_WEB_FETCH_REVALIDATE
-    retries: int = 1                         # DANACO_CODE_MCP_WEB_FETCH_RETRIES
-    compression: bool = True                 # DANACO_CODE_MCP_WEB_FETCH_COMPRESSION
-    user_agent: str = DEFAULT_USER_AGENT     # DANACO_CODE_MCP_WEB_FETCH_USER_AGENT
+    max_bytes: int = 2097152                 # DANACO_CODE_MCP_WEB_FETCH_MAX_BYTES: pobieranie z jednego adresu, po dekompresji.
+    timeout_s: float = 30.0                  # DANACO_CODE_MCP_WEB_FETCH_TIMEOUT_S.
+    cache_ttl_s: int = 900                   # DANACO_CODE_MCP_WEB_FETCH_CACHE_TTL_S, 0 wyłącza pamięć podręczną.
+    allow_local: bool = False                # DANACO_CODE_MCP_WEB_LOCAL_ALLOWED.
+    hosts_denied: tuple[str, ...] = ()       # DANACO_CODE_MCP_WEB_HOSTS_DENIED: nazwy, domeny, adresy i sieci CIDR.
+    revalidate: bool = True                  # DANACO_CODE_MCP_WEB_FETCH_REVALIDATE.
+    retries: int = 1                         # DANACO_CODE_MCP_WEB_FETCH_RETRIES.
+    compression: bool = True                 # DANACO_CODE_MCP_WEB_FETCH_COMPRESSION.
+    user_agent: str = DEFAULT_USER_AGENT     # DANACO_CODE_MCP_WEB_FETCH_USER_AGENT.
     max_redirects: int = 5
-    cache_dir: str = ""                      # pusty wyłącza pamięć podręczną
+    cache_dir: str = ""                      # Pusty wyłącza pamięć podręczną.
     cache_max_bytes: int = 64 * 1024 * 1024
 
 
@@ -84,7 +84,7 @@ class Response:
     body: bytes
     truncated: bool = False                   # pobieranie przerwane limitem max_bytes
     redirects: list[tuple[int, str]] = dataclasses.field(default_factory=list)   # [(status, adres)]
-    cache: str = "miss"                       # miss | hit | revalidated | bypass
+    cache: str = "miss"                       # Miss | hit | revalidated | bypass.
     elapsed_ms: int = 0
     version: str = "1.1"
 
@@ -792,7 +792,7 @@ def fetch(url: str, **options: Unpack[FetchOptions]) -> Response:
     deadline = time.monotonic() + timeout
     retries_value = options.get("retries")
     target = parse_url(url)
-    first_ips = resolve_host(target.host, target.port, cfg, timeout)   # polityka sieci dotyczy też trafień z pamięci podręcznej
+    first_ips = resolve_host(target.host, target.port, cfg, timeout)   # Polityka sieci dotyczy też trafień z pamięci podręcznej.
     store = _active_store(cfg, method, bool(custom), cache_mode)
     key = cache_key(method, target.url, cfg.allow_local)
     conditional: dict[str, str] = {}

@@ -137,7 +137,7 @@ class ForwardSignalsTests(unittest.TestCase):
             self.assertTrue(flags["interrupted"])
             child.wait(10)
             self.assertEqual(child.returncode, -signal.SIGTERM)
-            handlers[signal.SIGTERM](signal.SIGTERM, None)  # grupa już nie istnieje: wyjątek jest tłumiony
+            handlers[signal.SIGTERM](signal.SIGTERM, None)  # Grupa już nie istnieje: wyjątek jest tłumiony.
         finally:
             if child.poll() is None:
                 os.killpg(child.pid, signal.SIGKILL)
@@ -163,7 +163,7 @@ class AwaitChildTests(unittest.TestCase):
         child = subprocess.Popen(["bash", "-c", script], start_new_session=True)
         result: dict = {"timedOut": False}
         with mock.patch.object(sj, "TERM_GRACE_S", 0.3):
-            time.sleep(0.2)  # bash musi zdążyć zainstalować pułapkę
+            time.sleep(0.2)  # Bash musi zdążyć zainstalować pułapkę.
             status, _usage = sj._await_child(child, 0.2, result)
         self.assertTrue(result["timedOut"])
         self.assertEqual(sj._decode_status(status)[1], "KILL")

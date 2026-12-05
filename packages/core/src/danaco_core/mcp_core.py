@@ -348,7 +348,7 @@ def _prune_overflow(directory: pathlib.Path) -> None:
             if now - old.stat().st_mtime > OVERFLOW_KEEP_S:
                 old.unlink(missing_ok=True)
         except OSError:
-            continue  # plik zniknął albo należy do innego konta
+            continue  # Plik zniknął albo należy do innego konta.
 
 
 def _create_overflow_file(directory: pathlib.Path, label: str) -> tuple[int, pathlib.Path] | None:
@@ -361,7 +361,7 @@ def _create_overflow_file(directory: pathlib.Path, label: str) -> tuple[int, pat
     return None
 
 
-_LINKS = threading.local()  # odnośniki bieżącego wywołania (wątek na wywołanie): `core` — dokłada rdzeń, `tool` — narzędzia serwerów krotkowych
+_LINKS = threading.local()  # Odnośniki bieżącego wywołania (wątek na wywołanie): `core` — dokłada rdzeń, `tool` — narzędzia serwerów krotkowych.
 LINK_DESCRIPTION_MAX = 80
 
 
@@ -828,13 +828,13 @@ class ToolResult:
     target: str = ""                 # cel w skrócie do wiersza strumienia
     ref: str = ""
     detail: list[str] = dataclasses.field(default_factory=list)
-    status: str = ""                 # wymusza status zdarzenia (ok, unchanged, error, denied, limit, running, exited, stopped)
+    status: str = ""                 # Wymusza status zdarzenia (ok, unchanged, error, denied, limit, running, exited, stopped).
     hint: str = ""
-    saved: dict[str, Any] | None = None  # wypełnia rdzeń przy save_to
-    allow_save: bool = True          # False: wynik nie nadaje się do save_to (na przykład potwierdzenie)
+    saved: dict[str, Any] | None = None  # Wypełnia rdzeń przy save_to.
+    allow_save: bool = True          # False: wynik nie nadaje się do save_to (na przykład potwierdzenie).
     verbatim: list[str] | str = dataclasses.field(default_factory=list)  # treść dosłowna (dokument, plik, strona) w `text`; pomijana przez lint
     blocks: list[dict[str, Any]] = dataclasses.field(default_factory=list)  # dodatkowe bloki content (na przykład obraz) po bloku tekstowym; tylko bez błędu
-    is_error: bool = False           # True: odpowiedź ma isError:true i ok:false mimo wyniku (na przykład kod wyjścia polecenia ≠ 0)
+    is_error: bool = False           # True: odpowiedź ma isError:true i ok:false mimo wyniku (na przykład kod wyjścia polecenia ≠ 0).
     links: list[dict[str, str]] = dataclasses.field(default_factory=list)  # odnośniki do plików wyniku: bloki `resource_link` po bloku tekstowym
 
     def add_link(self, path_or_uri: str, description: str = "", mime: str = "", name: str = "") -> None:
@@ -893,8 +893,8 @@ class ToolSpec:
     common: list[str] | None = None
     levels: dict[str, str] = dataclasses.field(default_factory=dict)  # poziom pól własnych: B (domyślnie), S albo F
     target: Callable[[dict[str, Any]], str] | None = None
-    etag_line: bool = False  # True: pierwszy wiersz wyniku w trybie domyślnym niesie etag (`@ etag=…`) dla unchanged_since
-    mask_output: bool = False  # True: treść wyniku przechodzi przez wspólny filtr maskujący poświadczenia (`mcp_guard.mask_result`)
+    etag_line: bool = False  # True: pierwszy wiersz wyniku w trybie domyślnym niesie etag (`@ etag=…`) dla unchanged_since.
+    mask_output: bool = False  # True: treść wyniku przechodzi przez wspólny filtr maskujący poświadczenia (`mcp_guard.mask_result`).
 
     @property
     def short(self) -> str:
@@ -1115,7 +1115,7 @@ def _envelope_data(spec: ToolSpec, result: ToolResult, strict: bool) -> dict[str
     data = {k: v for k, v in (result.data or {}).items()
             if not (k in ECHO_FIELDS and k not in spec.result_properties and (strict or not _echo_allowed()))}
     reserved = [k for k in data if k in RESERVED_KEYS]
-    if reserved:  # klucze koperty ma wyłącznie rdzeń; narzędzie używa własnych nazw (na przykład identical)
+    if reserved:  # Klucze koperty ma wyłącznie rdzeń; narzędzie używa własnych nazw (na przykład identical).
         mcp_guard.audit({"event": "reserved_key", "tool": spec.name, "keys": reserved})
         data = {k: v for k, v in data.items() if k not in RESERVED_KEYS}
     return data
@@ -1183,15 +1183,15 @@ class Server:
         self.content_cache = cache.ContentCache()
         self._seen: collections.OrderedDict[tuple[str, str], tuple[str, float]] = collections.OrderedDict()
         self._seen_lock = threading.Lock()
-        self.log_level: str | None = None  # poziom z `logging/setLevel` (ma pierwszeństwo nad DANACO_CODE_MCP_CORE_LOG_NOTIFY_LEVEL)
+        self.log_level: str | None = None  # Poziom z `logging/setLevel` (ma pierwszeństwo nad DANACO_CODE_MCP_CORE_LOG_NOTIFY_LEVEL).
         session_summary.set_server(name)
 
     # -- wyjście
     def respond(self, id_: Any, result: dict[str, Any] | None = None, error: dict[str, Any] | None = None) -> None:
         if id_ is not None and mcp_detach.capture(id_, result, error):
-            return  # wywołanie przeniesione w tło: odpowiedź trafiła do zadania job-N
+            return  # Wywołanie przeniesione w tło: odpowiedź trafiła do zadania job-N.
         if id_ is not None and mcp_notify.response_suppressed(id_):
-            return  # wywołanie anulowane przez klienta (notifications/cancelled): odpowiedź nie jest wysyłana
+            return  # Wywołanie anulowane przez klienta (notifications/cancelled): odpowiedź nie jest wysyłana.
         message: dict[str, Any] = {"jsonrpc": "2.0", "id": id_}
         if error:
             message["error"] = error
@@ -1208,7 +1208,7 @@ class Server:
         line = json.dumps(message, ensure_ascii=False)
         try:
             line.encode("utf-8")
-        except UnicodeEncodeError:  # znaki zastępcze (bajty spoza UTF-8) nie mają postaci UTF-8; zapis \uXXXX jest poprawnym JSON
+        except UnicodeEncodeError:  # Znaki zastępcze (bajty spoza UTF-8) nie mają postaci UTF-8; zapis \uXXXX jest poprawnym JSON.
             line = json.dumps(message)
         with OUTPUT_LOCK:
             sys.stdout.write(line + "\n")
@@ -1237,7 +1237,7 @@ class Server:
 
     # -- wywołanie
     def call_tool(self, id_: Any, name: str, arg: dict[str, Any]) -> None:
-        session_summary.set_server(self.name)  # proces z kilkoma serwerami (testy) podpisuje pulpit nazwą serwera bieżącego wywołania
+        session_summary.set_server(self.name)  # Proces z kilkoma serwerami (testy) podpisuje pulpit nazwą serwera bieżącego wywołania.
         progress = mcp_notify.current()
         delay = detach_after_s()
         opened = mcp_detach.open(id_, name, delay, lambda tool, handle: self._deliver_detached(id_, tool, handle, delay, progress),
@@ -1288,7 +1288,7 @@ class Server:
                                 f"{', '.join(input_schema['properties']) or 'brak'}.")
         begin_links()
         result = handler(arg)
-        if name in self.lint_tools:  # tekst całkowicie sporządzony przez serwer: naruszenia trafiają do dziennika bezpieczeństwa
+        if name in self.lint_tools:  # Tekst całkowicie sporządzony przez serwer: naruszenia trafiają do dziennika bezpieczeństwa.
             problems = lint_text(result[0] if isinstance(result, tuple) else result)
             if problems:
                 mcp_guard.audit({"event": "lint", "tool": name, "violations": problems})
@@ -1313,7 +1313,7 @@ class Server:
         if isinstance(blocks, list) and not failed:
             message["content"].extend(blocks)
         if structured_output():
-            message["structuredContent"] = data  # schematy wyniku narzędzi tego rodzaju są stałe; oznaczenie niesie `_meta.danaco`
+            message["structuredContent"] = data  # Schematy wyniku narzędzi tego rodzaju są stałe; oznaczenie niesie `_meta.danaco`.
         message["isError"] = failed
         append_result_links(message["content"], links if isinstance(links, list) else None, failed)
         logged = {**data, **log_extra} if isinstance(data, dict) and isinstance(log_extra, dict) else data
@@ -1384,7 +1384,7 @@ class Server:
     def _call_spec(self, id_: Any, spec: ToolSpec, arg: dict[str, Any]) -> None:
         started = time.time()
         begin_links()
-        call = _Call(spec, arg if isinstance(arg, dict) else {}, str(id_), session_id(), secrets.token_hex(4))  # błąd argumentów zgłasza _check_arguments
+        call = _Call(spec, arg if isinstance(arg, dict) else {}, str(id_), session_id(), secrets.token_hex(4))  # Błąd argumentów zgłasza _check_arguments.
         timer: threading.Timer | None = None
         try:
             self._check_arguments(spec, arg)
@@ -1520,7 +1520,7 @@ class Server:
         text_mode = setting("CORE", "TEXT_MODE", default="render", choices=("render", "summary"))
         header = _header_line(call, verbosity)
         if result.text is None and isinstance(result.verbatim, str) and result.verbatim:
-            result.text = result.verbatim  # sama treść dosłowna jest wynikiem
+            result.text = result.verbatim  # Sama treść dosłowna jest wynikiem.
         text = sanitize(render_text(result, call.env, mode, verbosity, text_mode, ctx.fields if ctx else None, header))
         problems = _frame_problems(text, mode, result.verbatim) if strict and mode != "json" else []
         text = stamp_text(text, verbosity)
@@ -1587,7 +1587,7 @@ class Server:
         if id_ is None:
             if method == "notifications/cancelled" and isinstance(message.get("params"), dict):
                 mcp_notify.cancel(message["params"].get("requestId"))
-            return  # powiadomienia (notifications/initialized, cancelled) nie mają odpowiedzi
+            return  # Powiadomienia (notifications/initialized, cancelled) nie mają odpowiedzi.
         params = message.get("params") or {}
         if not isinstance(params, dict):
             self.respond(id_, error={"code": -32602, "message": "Pole params musi być obiektem."})
@@ -1708,9 +1708,9 @@ class Server:
 
     def serve(self) -> None:
         mcp_environment.restart_with_allowed_environment()
-        mcp_environment.ensure_session_directory()  # DANACO_SESSION odtworzona z identyfikatora sesji, gdy launcher jej nie przekazał
+        mcp_environment.ensure_session_directory()  # DANACO_SESSION odtworzona z identyfikatora sesji, gdy launcher jej nie przekazał.
         if resources_enabled():
-            self._attach_resources()  # zasoby rdzenia rejestrowane przed `initialize`; odnośniki `danaco://` są emitowane tylko do nich
+            self._attach_resources()  # Zasoby rdzenia rejestrowane przed `initialize`; odnośniki `danaco://` są emitowane tylko do nich.
         for line in sys.stdin:
             line = line.strip()
             if not line:
@@ -1735,11 +1735,11 @@ class Server:
         Wątki demoniczne giną z procesem, więc odpowiedzi trwających wywołań nie są gubione, o ile mieszczą się w czasie."""
         registry = sys.modules.get("mcp_resources") or sys.modules.get("danaco_core.mcp_resources")
         if registry is not None:
-            registry.close()  # po zamknięciu wejścia nie wychodzą już powiadomienia o zasobach
+            registry.close()  # Po zamknięciu wejścia nie wychodzą już powiadomienia o zasobach.
         deadline = time.monotonic() + SHUTDOWN_GRACE_S
         for thread in tuple(TOOL_THREADS):
             thread.join(max(0.0, deadline - time.monotonic()))
-        session_summary.flush()  # zapis końcowy pulpitu sesji przed wyjściem (krótki, mieści się w SHUTDOWN_GRACE_S)
+        session_summary.flush()  # Zapis końcowy pulpitu sesji przed wyjściem (krótki, mieści się w SHUTDOWN_GRACE_S).
         if any(thread.is_alive() for thread in TOOL_THREADS):
             sys.stdout.flush()
             sys.stderr.flush()
