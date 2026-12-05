@@ -1,0 +1,36 @@
+{
+  "rs.unwrap-in-production": {
+    "bug": [
+      ["fn parse(s: &str) -> i32 {", "    s.parse::<i32>().unwrap()  // BUG", "}"],
+      ["fn open(p: &str) -> File {", "    File::open(p).expect(\"open\")  // BUG", "}"],
+      ["fn lookup(m: &HashMap<String, u8>, k: &str) -> u8 {", "    *m.get(k).unwrap()  // BUG", "}"],
+      ["fn guard(m: &Mutex<u8>) -> u8 {", "    *m.lock().unwrap()  // BUG", "}"],
+      ["fn home() -> String {", "    std::env::var(\"HOME\").unwrap()  // BUG", "}"],
+      ["fn next(rx: &Receiver<u8>) -> u8 {", "    rx.recv().unwrap()  // BUG", "}"]
+    ],
+    "good": [
+      ["fn parse(s: &str) -> i32 {", "    s.parse::<i32>().unwrap_or(0)", "}"],
+      ["fn parse(s: &str) -> Result<i32, ParseIntError> {", "    s.parse::<i32>()", "}"],
+      ["fn parse(s: &str) -> Result<i32, ParseIntError> {", "    let v = s.parse::<i32>()?;", "    Ok(v)", "}"],
+      ["fn parse(s: &str) -> i32 {", "    s.parse::<i32>().unwrap_or_default()", "}", "#[cfg(test)]", "mod tests {", "    #[test]", "    fn ok() {", "        assert_eq!(\"1\".parse::<i32>().unwrap(), 1);", "    }", "}"],
+      ["fn note() -> &'static str {", "    // never call .unwrap() here", "    \"x.unwrap()\"", "}"]
+    ]
+  },
+  "rs.unsafe-without-safety": {
+    "bug": [
+      ["fn read(p: *const u8) -> u8 {", "    unsafe { *p }  // BUG", "}"],
+      ["unsafe fn raw(p: *mut u8) {  // BUG", "    *p = 1;", "}"],
+      ["struct S;", "unsafe impl Send for S {}  // BUG"],
+      ["fn cast(v: u32) -> f32 {", "    unsafe { std::mem::transmute(v) }  // BUG", "}"],
+      ["fn slice(p: *const u8, n: usize) -> &'static [u8] {", "    unsafe { std::slice::from_raw_parts(p, n) }  // BUG", "}"],
+      ["fn first(v: &[u8]) -> u8 {", "    unsafe { *v.get_unchecked(0) }  // BUG", "}"]
+    ],
+    "good": [
+      ["fn read(p: *const u8) -> u8 {", "    // SAFETY: the caller guarantees that p is valid and aligned.", "    unsafe { *p }", "}"],
+      ["/// # Safety", "/// The pointer must be valid.", "unsafe fn raw(p: *mut u8) {", "    *p = 1;", "}"],
+      ["struct S;", "// SAFETY: S holds no shared state.", "unsafe impl Send for S {}"],
+      ["#![forbid(unsafe_code)]", "fn safe() -> u8 {", "    1", "}"],
+      ["fn note() -> &'static str {", "    \"unsafe { }\"", "}"]
+    ]
+  }
+}

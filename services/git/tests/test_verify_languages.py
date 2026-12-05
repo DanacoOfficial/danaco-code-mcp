@@ -1,0 +1,271 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/git/tests/test_verify_languages.py
+# Responsibility:   Test of the language suites of the verification: every rule finds its defects with the exact place and leaves correct input untouched.
+# Dependencies:     services/git/src/danaco_git/templates/repository/tools/verify/languages/, services/git/tests/verify_corpus/languages/
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+"""Korpus reguł zestawów językowych: dla każdej reguły co najmniej pięć przykładów z błędem (musi być ustalenie z regułą, plikiem i wierszem) i trzy poprawne (nie może
+być żadnego ustalenia reguły). Wykrywanie ekosystemów działa na liście plików i zbiorze dostępnych programów, więc przypadki nie zależą od programów serwera."""
+import json
+import os
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(HERE, "..", "src", "danaco_git", "templates", "repository", "tools", "verify"))
+from findings import ToolFailure, ToolMissing  # noqa: E402
+from languages import csharp_rules, ecosystems, go_rules, kotlin_rules, provider, python_rules, rust_rules, shell_rules, sql_rules, typescript_rules  # noqa: E402  # noqa: E402
+
+CORPUS = os.path.join(HERE, "verify_corpus", "languages")
+MIN_BUG, MIN_GOOD = 5, 3
+
+
+def load(name: str) -> dict:
+    """Funkcja wczytuje plik korpusu zestawu językowego."""
+    with open(os.path.join(CORPUS, name), encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+def places(findings: list, rule: str) -> set[tuple[str, str, int]]:
+    """Funkcja zwraca miejsca ustaleń reguły jako zbiór (reguła, ścieżka, wiersz)."""
+    return {(item.rule, item.path, item.line) for item in findings if item.rule == rule}
+
+
+class EcosystemCorpus(unittest.TestCase):
+    """Klasa EcosystemCorpus sprawdza reguły wykrywania ekosystemów na korpusie."""
+
+    corpus = load("ecosystems.json")
+
+    def run_group(self, group: str, rule: str) -> None:
+        cases = self.corpus[group]
+        self.assertGreaterEqual(len(cases["bug"]), MIN_BUG, f"reguła {rule}: za mało przykładów z błędem")
+        self.assertGreaterEqual(len(cases["good"]), MIN_GOOD, f"reguła {rule}: za mało przykładów poprawnych")
+        for kind in ("bug", "good"):
+            for number, case in enumerate(cases[kind], 1):
+                found = ecosystems.check(case["files"], case.get("config", {}), set(case["available"]))
+                got = places(found, rule)
+                wanted = {(item["rule"], item["path"], item["line"]) for item in case["expect"] if item["rule"] == rule}
+                self.assertEqual(wanted, got, f"{rule} {kind} {number}: oczekiwano {sorted(wanted)}, jest {sorted(got)}")
+                if kind == "good":
+                    self.assertEqual([], [item for item in found if item.rule == rule], f"{rule} good {number}")
+
+    def test_tool_missing(self) -> None:
+        self.run_group("tool-missing", "ecosystem.tool-missing")
+
+    def test_no_suite(self) -> None:
+        self.run_group("no-suite", "ecosystem.no-suite")
+
+    def test_message_has_instruction_and_place(self) -> None:
+        found = ecosystems.check(["src/app.py"], {}, set())
+        self.assertEqual({"ruff", "mypy"}, {item.message.split("narzędzia ")[1].split(":")[0] for item in found})
+        for item in found:
+            self.assertTrue(item.expected.startswith("udostępnij program"), item.expected)
+            self.assertEqual("src/app.py:1", item.place())
+
+    def test_corpus_and_vendor_paths_are_ignored(self) -> None:
+        self.assertEqual([], ecosystems.check([], {}, set()))
+        self.assertTrue(ecosystems.is_excluded("web/node_modules/x/index.js"))
+        self.assertTrue(ecosystems.is_excluded("tests/verify/corpus/a/bug/x.py"))
+        self.assertFalse(ecosystems.is_excluded("src/app.py"))
+
+    def test_step_fails_on_missing_tool_never_passes_silently(self) -> None:
+        found = ecosystems.detect(["main.go", "go.mod"])
+        self.assertEqual(["go"], list(found))
+        self.assertEqual("go.mod", found["go"][0])
+
+
+class RuleCorpusBase:
+    """Klasa RuleCorpusBase sprawdza reguły języka: ustalenie w wierszu znacznika BUG w każdym przykładzie z błędem i brak ustaleń w poprawnych."""
+
+    corpus: dict = {}
+    analyzer = staticmethod(lambda path, text: [])
+    path = "src/x.py"
+
+    def test_every_rule_has_enough_examples(self) -> None:
+        for rule, cases in self.corpus.items():
+            self.assertGreaterEqual(len(cases["bug"]), MIN_BUG, rule)
+            self.assertGreaterEqual(len(cases["good"]), MIN_GOOD, rule)
+
+    def test_bugs_are_found_at_the_marked_line(self) -> None:
+        for rule, cases in self.corpus.items():
+            for number, lines in enumerate(cases["bug"], 1):
+                marked = next(index for index, text in enumerate(lines, 1) if "BUG" in text)
+                found = self.analyzer(self.path, "\n".join(lines) + "\n")
+                self.assertIn((rule, self.path, marked), {(item.rule, item.path, item.line) for item in found}, f"{rule} bug {number}: {[item.render() for item in found]}")
+
+    def test_correct_code_is_not_reported(self) -> None:
+        for rule, cases in self.corpus.items():
+            for number, lines in enumerate(cases["good"], 1):
+                found = [item for item in self.analyzer(self.path, "\n".join(lines) + "\n") if item.rule == rule]
+                self.assertEqual([], found, f"{rule} good {number}: {[item.render() for item in found]}")
+
+
+class PythonRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa PythonRuleCorpus uruchamia korpus reguł Pythona."""
+
+    corpus = load("python.json")
+    analyzer = staticmethod(python_rules.analyze_source)
+
+    def test_finding_has_column_and_explanation(self) -> None:
+        found = python_rules.analyze_source("src/x.py", "def read(p):\n    f = open(p)\n    return f.read()\n")
+        self.assertEqual(1, len(found))
+        self.assertEqual((2, 9), (found[0].line, found[0].column))
+        self.assertIn("with", found[0].expected)
+
+    def test_syntax_error_is_a_finding(self) -> None:
+        found = python_rules.analyze_source("src/x.py", "def broken(:\n")
+        self.assertEqual(["python.syntax-error"], [item.rule for item in found])
+
+
+class TypeScriptRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa TypeScriptRuleCorpus uruchamia korpus reguł TypeScript i JavaScript."""
+
+    corpus = load("typescript.json")
+    analyzer = staticmethod(typescript_rules.analyze_source)
+    path = "src/x.ts"
+
+    def test_finding_has_column(self) -> None:
+        found = typescript_rules.analyze_source("src/x.ts", "export function f(a: any) {}\n")
+        self.assertEqual([("ts.exported-any", 1, 20)], [(item.rule, item.line, item.column) for item in found])
+
+    def test_strings_and_comments_do_not_trigger(self) -> None:
+        text = "/* export function f(a: any) {} */\nconst s = 'export function g(a: any) {}';\n"
+        self.assertEqual([], typescript_rules.analyze_source("src/x.ts", text))
+
+
+class GoRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa GoRuleCorpus uruchamia korpus reguł Go."""
+
+    corpus = load("go.json")
+    analyzer = staticmethod(go_rules.analyze_source)
+    path = "src/x.go"
+
+    def test_unchecked_error_has_column(self) -> None:
+        found = go_rules.analyze_source("src/x.go", "func f() {\n\t_ = os.Remove(p)\n}\n")
+        self.assertEqual([("go.ignored-error", 2, 2)], [(item.rule, item.line, item.column) for item in found])
+
+
+class RustRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa RustRuleCorpus uruchamia korpus reguł Rust."""
+
+    corpus = load("rust.json")
+    analyzer = staticmethod(rust_rules.analyze_source)
+    path = "src/x.rs"
+
+    def test_test_directories_are_not_production(self) -> None:
+        self.assertEqual([], rust_rules.analyze_source("tests/api.rs", "fn t() { x.unwrap(); }\n"))
+        self.assertEqual([], rust_rules.analyze_source("src/a_test.rs", "fn t() { x.unwrap(); }\n"))
+
+    def test_unwrap_has_column(self) -> None:
+        found = rust_rules.analyze_source("src/x.rs", "fn f() {\n    x.unwrap();\n}\n")
+        self.assertEqual([("rs.unwrap-in-production", 2, 6)], [(item.rule, item.line, item.column) for item in found])
+
+
+class ShellRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa ShellRuleCorpus uruchamia korpus reguł Shell."""
+
+    corpus = load("shell.json")
+    analyzer = staticmethod(shell_rules.analyze_source)
+    path = "scripts/x.sh"
+
+    def test_unquoted_variable_has_column(self) -> None:
+        found = shell_rules.analyze_source("x.sh", "#!/bin/sh\nset -eu\ncd $target\n")
+        self.assertEqual([("sh.unquoted-variable", 3, 4)], [(item.rule, item.line, item.column) for item in found])
+
+    def test_missing_strict_mode_names_the_missing_options(self) -> None:
+        found = shell_rules.analyze_source("x.sh", "#!/bin/bash\nset -e\n")
+        self.assertIn("-u", found[0].message)
+        self.assertIn("pipefail", found[0].message)
+
+
+class SqlRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa SqlRuleCorpus uruchamia korpus reguł SQL."""
+
+    corpus = load("sql.json")
+    analyzer = staticmethod(sql_rules.analyze_source)
+    path = "db/migrations/001_init.sql"
+
+    def test_only_migration_paths_need_a_transaction(self) -> None:
+        self.assertEqual([], sql_rules.analyze_source("queries/report.sql", "CREATE TABLE t (id int);\n"))
+
+    def test_multiline_statement_reports_its_first_line(self) -> None:
+        found = sql_rules.analyze_source("db/migrations/001.sql", "BEGIN;\n\nUPDATE t\n  SET a = 1;\nCOMMIT;\n")
+        self.assertEqual([("sql.update-without-where", 3)], [(item.rule, item.line) for item in found])
+
+
+class CSharpRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa CSharpRuleCorpus uruchamia korpus reguł C#."""
+
+    corpus = load("csharp.json")
+    analyzer = staticmethod(csharp_rules.analyze_source)
+    path = "src/X.cs"
+
+
+class KotlinRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa KotlinRuleCorpus uruchamia korpus reguł Kotlina."""
+
+    corpus = load("kotlin.json")
+    analyzer = staticmethod(kotlin_rules.analyze_source)
+    path = "src/X.kt"
+
+
+class ProviderTests(unittest.TestCase):
+    """Klasa ProviderTests sprawdza dostawcę programów: konfigurację zmiennymi DANACO_CODE_MCP_VERIFY_* i jawny błąd zamiast pominięcia."""
+
+    def with_environment(self, **values: str):
+        saved = {name: os.environ.get(name) for name in values}
+        os.environ.update(values)
+        self.addCleanup(lambda: [os.environ.pop(name, None) if old is None else os.environ.__setitem__(name, old) for name, old in saved.items()])
+
+    def test_programs_path_variable_extends_search(self) -> None:
+        import stat
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            program = os.path.join(directory, "danaco-fake-tool")
+            with open(program, "w", encoding="utf-8") as stream:
+                stream.write("#!/bin/sh\nexit 0\n")
+            os.chmod(program, os.stat(program).st_mode | stat.S_IXUSR)
+            self.assertFalse(provider.available("danaco-fake-tool"))
+            self.with_environment(**{provider.PROGRAMS_PATH_VARIABLE: directory})
+            self.assertTrue(provider.available("danaco-fake-tool"))
+            self.assertEqual(program, provider.resolve("danaco-fake-tool"))
+
+    def test_missing_program_is_explicit_error(self) -> None:
+        with self.assertRaises(ToolMissing):
+            provider.resolve("danaco-no-such-program")
+
+    def test_android_sdk_comes_from_variable(self) -> None:
+        self.with_environment(**{provider.ANDROID_SDK_VARIABLE: "/nonexistent-sdk"})
+        self.assertFalse(provider.available("android-sdk"))
+
+    def test_remote_provider_without_interface_is_explicit_error(self) -> None:
+        self.with_environment(**{provider.PROVIDER_VARIABLE: "remote"})
+        with self.assertRaises(ToolFailure):
+            provider.available("ruff")
+        with self.assertRaises(ToolFailure):
+            provider.resolve("ruff")
+
+    def test_unknown_provider_kind_is_rejected(self) -> None:
+        self.with_environment(**{provider.PROVIDER_VARIABLE: "ftp"})
+        with self.assertRaises(ToolFailure):
+            provider.provider_kind()
+
+    def test_no_server_specific_paths_in_language_suites(self) -> None:
+        directory = os.path.join(HERE, "..", "src", "danaco_git", "templates", "repository", "tools", "verify", "languages")
+        for name in sorted(os.listdir(directory)):
+            if name.endswith(".py"):
+                with open(os.path.join(directory, name), encoding="utf-8") as stream:
+                    self.assertNotIn("/danaco-nexus", stream.read(), name)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

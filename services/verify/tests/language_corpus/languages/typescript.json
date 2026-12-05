@@ -1,0 +1,37 @@
+{
+  "ts.floating-promise": {
+    "bug": [
+      ["async function save(x: number) { return x; }", "function run() {", "  save(1);  // BUG", "}"],
+      ["export async function load() { return 1; }", "export function boot() {", "  load();  // BUG", "}"],
+      ["function run(url: string) {", "  fetch(url);  // BUG", "}"],
+      ["function run(p: Promise<number>) {", "  p.then((v) => console.log(v));  // BUG", "}"],
+      ["const sync = async () => { return 1; };", "function run() {", "  sync();  // BUG", "}"],
+      ["class A {", "  async tick() { return 1; }", "  go() {", "    this.tick();  // BUG", "  }", "}"]
+    ],
+    "good": [
+      ["async function save(x: number) { return x; }", "async function run() {", "  await save(1);", "}"],
+      ["async function save(x: number) { return x; }", "function run() {", "  return save(1);", "}"],
+      ["async function save(x: number) { return x; }", "function run() {", "  void save(1).catch(console.error);", "}"],
+      ["function run(url: string) {", "  return fetch(url);", "}"],
+      ["function run(p: Promise<number>) {", "  p.then((v) => console.log(v), (e) => console.error(e));", "}"],
+      ["async function save(x: number) { return x; }", "function run() {", "  // save(1);", "}"]
+    ]
+  },
+  "ts.exported-any": {
+    "bug": [
+      ["export function parse(input: any): string {  // BUG", "  return String(input);", "}"],
+      ["export function make(): any {  // BUG", "  return 1;", "}"],
+      ["export const config: any = {};  // BUG"],
+      ["export interface Options {", "  value: any;", "}", "export type Handler = (event: any) => void;  // BUG"],
+      ["export async function load(id: string): Promise<any> {  // BUG", "  return id;", "}"],
+      ["export class Store {", "  items: any[] = [];", "}", "export type Bag = Array<any>;  // BUG"]
+    ],
+    "good": [
+      ["export function parse(input: unknown): string {", "  return String(input);", "}"],
+      ["function internal(input: any): string {", "  return String(input);", "}"],
+      ["export const config: Record<string, string> = {};"],
+      ["// export function legacy(input: any) {}", "export function modern(input: string) { return input; }"],
+      ["export function note(): string {", "  return \"any value\";", "}"]
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "go.goroutine-leak": {
+    "bug": [
+      ["func start() {", "\tgo func() {  // BUG", "\t\tfor {", "\t\t\twork()", "\t\t}", "\t}()", "}"],
+      ["func start() {", "\tgo func() {  // BUG", "\t\tfor {", "\t\t\ttime.Sleep(time.Second)", "\t\t\tpoll()", "\t\t}", "\t}()", "}"],
+      ["func start(ch chan int) {", "\tgo func() {  // BUG", "\t\tv := <-ch", "\t\tuse(v)", "\t}()", "}"],
+      ["func start(t *time.Ticker) {", "\tgo func() {  // BUG", "\t\tfor {", "\t\t\tselect {", "\t\t\tcase <-t.C:", "\t\t\t\ttick()", "\t\t\t}", "\t\t}", "\t}()", "}"],
+      ["func start(in chan int) {", "\tgo func() {  // BUG", "\t\tfor msg := range in {", "\t\t\tuse(msg)", "\t\t}", "\t}()", "}"],
+      ["func start(c net.Conn) {", "\tgo func() {  // BUG", "\t\tfor {", "\t\t\tc.Read(buf)", "\t\t}", "\t}()", "}"]
+    ],
+    "good": [
+      ["func start(ctx context.Context) {", "\tgo func() {", "\t\tfor {", "\t\t\tselect {", "\t\t\tcase <-ctx.Done():", "\t\t\t\treturn", "\t\t\t}", "\t\t}", "\t}()", "}"],
+      ["func start(wg *sync.WaitGroup) {", "\tgo func() {", "\t\tdefer wg.Done()", "\t\tfor {", "\t\t\tif !step() {", "\t\t\t\treturn", "\t\t\t}", "\t\t}", "\t}()", "}"],
+      ["func start(in chan int) {", "\tgo func() {", "\t\tfor msg := range in {", "\t\t\tuse(msg)", "\t\t}", "\t}()", "\tclose(in)", "}"],
+      ["func start(out chan int) {", "\tgo func() {", "\t\tout <- compute()", "\t}()", "}"],
+      ["func start() {", "\tgo func() {", "\t\twork()", "\t}()", "}"]
+    ]
+  },
+  "go.ignored-error": {
+    "bug": [
+      ["func f(s string) int {", "\tn, _ := strconv.Atoi(s)  // BUG", "\treturn n", "}"],
+      ["func f(p string) {", "\t_ = os.Remove(p)  // BUG", "}"],
+      ["func f(p string) []byte {", "\tdata, _ := os.ReadFile(p)  // BUG", "\treturn data", "}"],
+      ["func f(v any) {", "\t_, _ = json.Marshal(v)  // BUG", "}"],
+      ["func f(db *sql.DB) {", "\t_, _ = db.Exec(\"x\")  // BUG", "}"],
+      ["func f(p string) {", "\t_ = os.MkdirAll(p, 0o755)  // BUG", "}"]
+    ],
+    "good": [
+      ["func f(s string) (int, error) {", "\tn, err := strconv.Atoi(s)", "\tif err != nil {", "\t\treturn 0, err", "\t}", "\treturn n, nil", "}"],
+      ["func f(fh *os.File) {", "\t_ = fh.Close()", "}"],
+      ["func f(s string) string {", "\t_ = strings.TrimSpace(s)", "\treturn s", "}"],
+      ["func f(p string) {", "\t// _ = os.Remove(p)", "}"],
+      ["func f(m map[string]int) int {", "\tv, _ := m[\"k\"]", "\treturn v", "}"]
+    ]
+  }
+}

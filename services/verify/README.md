@@ -36,3 +36,7 @@ Agenci i hooki projektów Danaco (narzędzie MCP, polecenie), wydania na innych 
 
 ## Sprzątanie
 Silnik tworzy katalog roboczy przebiegu w `DANACO_CODE_MCP_VERIFY_WORKDIR` i usuwa go po przebiegu; testy używają katalogów tymczasowych i nic po sobie nie zostawiają.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

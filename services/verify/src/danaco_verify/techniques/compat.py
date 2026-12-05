@@ -33,6 +33,11 @@ UPLOAD_LIMIT = 64 * 1024 * 1024
 _CHAIN: contextvars.ContextVar[ProviderChain] = contextvars.ContextVar("danaco_verify_chain", default=ProviderChain(LocalProvider()))
 
 
+def current_chain() -> ProviderChain:
+    """Zwraca łańcuch dostawców programów bieżącego obszaru."""
+    return _CHAIN.get()
+
+
 @contextlib.contextmanager
 def use_chain(chain: ProviderChain) -> Iterator[None]:
     """Ustawia dostawcę programów dla modułów wykrywania na czas jednego obszaru."""

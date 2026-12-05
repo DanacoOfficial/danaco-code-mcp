@@ -1,3 +1,14 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           services/verify/plugin-interface.md -->
+<!-- Responsibility:   Documents plugin-interface.md. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
 # Interfejs wtyczek silnika weryfikacji (danaco_verify 1.0.0)
 
 Dokument opisuje, jak dodać obszar kontroli do silnika weryfikacji w repozytorium danaco-code-mcp. Silnik jest jedną biblioteką Pythona (`danaco_verify`), z której korzystają narzędzie MCP `ProjectVerify`, polecenie `danaco-project-verify` i szablon repozytorium. Logiki nie kopiuje się w dwóch miejscach.
@@ -180,3 +191,7 @@ Korpus etapu 2 (51 przypadków) leży w `danaco_verify/corpus/<obszar>/<ekosyste
 - Szablon repozytorium (`tools/verify/*`, `tools/standard/*`) nadal zawiera własną kopię modułów etapu 2; zamiana na cienki uruchamiacz silnika albo dołączoną wersję z numerem wymaga zmiany `repository_scaffold` i czeka na układ #12.
 - Schemat narzędzia zdalnego (`ProgramsRun`) po stronie serwera jest niepotwierdzony; sprawdza go test z zastępnikiem połączenia.
 - Obszary dalszych patchów #14 (dane losowe, kontrakty, zestawy Python i TypeScript, SEO, runtime w przeglądarce, projekt graficzny, platformy) są przepinane po ich dostarczeniu tą samą drogą: moduł do `danaco_verify/techniques/`, importy przez adapter `compat`, obszar w `areas/techniques.py`, testy do `verify/tests/`.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
