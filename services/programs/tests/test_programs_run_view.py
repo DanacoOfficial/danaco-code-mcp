@@ -24,7 +24,7 @@ import programs_support as support
 from programs_support import Client
 
 RUN = "ProgramsRun"
-FAST_PROGRESS = {"DANACO_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DANACO_TOOLS_CORE_PROGRESS_INTERVAL_MS": "100"}
+FAST_PROGRESS = {"DANACO_CODE_MCP_CORE_PROGRESS_AFTER_MS": "0", "DANACO_CODE_MCP_CORE_PROGRESS_INTERVAL_MS": "100"}
 HEADER = r"Zadanie \d{8}-\d{6}-[0-9a-f]{6} na danaco-nexus \(lokalnie\): kod wyjścia 0, czas \d+\.\d s\."
 
 
@@ -35,11 +35,11 @@ class RunServer:
         root = Path(tmp)
         catalog = support.build_catalog(root)
         env = support.base_environment(root, catalog)
-        env.update({"DANACO_TOOLS_CORE_STRUCTURED_OUTPUT": "1", "DANACO_TOOLS_CORE_RESULTS_DIR": f"{tmp}/activity",
-                    "DANACO_TOOLS_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl", "DANACO_TOOLS_CORE_CACHE_DIR": f"{tmp}/cache", **(extra_env or {})})
+        env.update({"DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT": "1", "DANACO_CODE_MCP_CORE_RESULTS_DIR": f"{tmp}/activity",
+                    "DANACO_CODE_MCP_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl", "DANACO_CODE_MCP_CORE_CACHE_DIR": f"{tmp}/cache", **(extra_env or {})})
         if assignment is not None:
             (root / "assignment.json").write_text(json.dumps(assignment), encoding="utf-8")
-            env["DANACO_ASSIGNMENT"] = str(root / "assignment.json")
+            env["DANACO_CODE_MCP_ASSIGNMENT"] = str(root / "assignment.json")
         self.client = Client(env, cwd=tmp)
 
     def call(self, arguments: dict, token: object = None) -> tuple[list[dict], dict]:
@@ -138,7 +138,7 @@ class LinksTests(RunViewCase):
                          [("output-stdout.txt", "pełne stdout"), ("output-stderr.txt", "pełne stderr"), ("z.pdf", "pdf, 1 B")])
 
     def test_links_max_limits_blocks(self):
-        _, result = self.server({"DANACO_TOOLS_CORE_RESULT_LINKS_MAX": "2"}).call(
+        _, result = self.server({"DANACO_CODE_MCP_CORE_RESULT_LINKS_MAX": "2"}).call(
             {"command": "seq 1 5000; seq 1 3000 >&2; printf a > $OUTPUT_DIR/a.txt", "results_dir": self.results("w5")})
         links = [block["name"] for block in result["content"] if block["type"] == "resource_link"]
         self.assertEqual(links, ["output-stdout.txt", "output-stderr.txt"])
@@ -153,7 +153,7 @@ class ImagePreviewTests(RunViewCase):
         shutil.copy(support.PNG, self.image)
 
     def test_preview_image_between_text_and_links(self):
-        server = self.server({"DANACO_TOOLS_PROGRAMS_RUN_PREVIEW_IMAGES": "1"})
+        server = self.server({"DANACO_CODE_MCP_PROGRAMS_RUN_PREVIEW_IMAGES": "1"})
         _, result = server.call({"command": self.COMMAND, "files": [self.image], "results_dir": self.results("w6")})
         self.assertEqual([block["type"] for block in result["content"]], ["text", "image", "resource_link", "resource_link"])
         image = result["content"][1]
@@ -166,7 +166,7 @@ class ImagePreviewTests(RunViewCase):
         self.assertEqual([block["type"] for block in result["content"]], ["text", "resource_link", "resource_link"])
 
     def test_no_preview_on_error(self):
-        server = self.server({"DANACO_TOOLS_PROGRAMS_RUN_PREVIEW_IMAGES": "1"})
+        server = self.server({"DANACO_CODE_MCP_PROGRAMS_RUN_PREVIEW_IMAGES": "1"})
         _, result = server.call({"command": self.COMMAND + "; exit 3", "files": [self.image], "results_dir": self.results("w8")})
         self.assertNotIn("image", [block["type"] for block in result["content"]])
 
@@ -209,7 +209,7 @@ class OperatorPreviewTests(RunViewCase):
         self.assertEqual(self.events(), [])
 
     def test_preview_disabled_by_variable_writes_nothing(self):
-        self.server({"DANACO_TOOLS_CORE_PREVIEW_ENABLED": "0"}).call({"command": "true", "results_dir": self.results("p5")})
+        self.server({"DANACO_CODE_MCP_CORE_PREVIEW_ENABLED": "0"}).call({"command": "true", "results_dir": self.results("p5")})
         self.assertEqual(self.events(), [])
 
 

@@ -38,6 +38,7 @@ from collections.abc import Callable
 from typing import Any, BinaryIO
 
 from danaco_core import mcp_environment
+from danaco_core import config
 
 CHUNK = 1024 * 1024
 HEAD_BYTES = 8192
@@ -72,7 +73,7 @@ def run_program(name: str, args: list[str], timeout: float = 60, stdin: bytes | 
     if not program:
         return -1, b"", f"program {name} niedostępny"
     temp_root = mcp_environment.temp_dir()
-    environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8", "HOME": os.environ.get("HOME", temp_root),
+    environment = {"PATH": config.raw("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8", "HOME": config.raw("HOME", temp_root),
                    "TMPDIR": temp_root}
     try:
         done = subprocess.run([program, *args], input=stdin, capture_output=True, timeout=timeout, env=environment, check=False)

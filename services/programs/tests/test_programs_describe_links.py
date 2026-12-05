@@ -9,7 +9,7 @@
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Bloki `resource_link` wyniku ProgramsDescribe: skill (zasób `danaco://programs/skill/…`), plik programu (`file://`, tylko gdy istnieje
-lokalnie) i wpis rejestru; tekst wyniku bez zmian, brak bloków przy błędzie i przy `DANACO_TOOLS_CORE_RESULT_LINKS=0`. Serwer Danaco
+lokalnie) i wpis rejestru; tekst wyniku bez zmian, brak bloków przy błędzie i przy `DANACO_CODE_MCP_CORE_RESULT_LINKS=0`. Serwer Danaco
 w osobnym procesie na tymczasowym katalogu programów (tryb local)."""
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class DescribeLinksTests(unittest.TestCase):
         if assignment is not None:
             path = self.root / "assignment.json"
             write_json(path, assignment)
-            variables["DANACO_ASSIGNMENT"] = str(path)
+            variables["DANACO_CODE_MCP_ASSIGNMENT"] = str(path)
         client = Client(variables)
         self.clients.append(client)
         return client.call(TOOL, arguments)["result"]
@@ -99,11 +99,11 @@ class DescribeLinksTests(unittest.TestCase):
         self.assertEqual([b["uri"] for b in links], [(self.catalog / "registry" / "data.json").as_uri()])
 
     def test_prompts_disabled_description_without_prompt(self):
-        links = self.links(self.describe({"name": "jq"}, DANACO_TOOLS_PROGRAMS_PROMPTS="0"))
+        links = self.links(self.describe({"name": "jq"}, DANACO_CODE_MCP_PROGRAMS_PROMPTS="0"))
         self.assertEqual(links[0]["description"], "SKILL.md w całości")
 
     def test_resources_disabled_skill_link_falls_back_to_file(self):
-        links = self.links(self.describe({"name": "jq"}, DANACO_TOOLS_CORE_RESOURCES="0"))
+        links = self.links(self.describe({"name": "jq"}, DANACO_CODE_MCP_CORE_RESOURCES="0"))
         self.assertEqual(links[0]["uri"], (self.catalog / "skills" / "jq-skill" / "SKILL.md").as_uri())
 
     def test_outside_assignment_has_no_blocks(self):
@@ -117,13 +117,13 @@ class DescribeLinksTests(unittest.TestCase):
         self.assertEqual(self.links(result), [])
 
     def test_result_links_disabled_gives_zero_blocks(self):
-        result = self.describe({"name": "jq"}, DANACO_TOOLS_CORE_RESULT_LINKS="0")
+        result = self.describe({"name": "jq"}, DANACO_CODE_MCP_CORE_RESULT_LINKS="0")
         self.assertEqual(self.links(result), [])
         self.assertEqual(len(result["content"]), 1)
 
     def test_text_is_identical_with_and_without_links(self):
         on = self.describe({"name": "jq"})["content"][0]["text"]
-        off = self.describe({"name": "jq"}, DANACO_TOOLS_CORE_RESULT_LINKS="0")["content"][0]["text"]
+        off = self.describe({"name": "jq"}, DANACO_CODE_MCP_CORE_RESULT_LINKS="0")["content"][0]["text"]
         self.assertEqual(on, off)
 
     def test_tools_list_schema_of_describe_is_unchanged(self):

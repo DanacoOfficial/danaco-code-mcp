@@ -39,14 +39,14 @@ class SessionResourceCase(base.StdioCase):
 class ReportNotificationTests(SessionResourceCase):
     def test_report_add_notifies_report_resource(self):
         """`Report action=add` (REPORT_AUTOSAVE=1) wysyła `updated` dla `danaco://session/report.md`."""
-        server = self.start(DANACO_TOOLS_CORE_REPORT_AUTOSAVE="1")
+        server = self.start(DANACO_CODE_MCP_CORE_REPORT_AUTOSAVE="1")
         self.subscribe(server, REPORT)
         result = server.call("Report", {"action": "add", "items": [{"kind": "done", "text": "Testy przechodzą"}]})
         self.assertFalse(result["isError"], result)
         self.assertTrue(server.wait_update(REPORT, WINDOW_S))
 
     def test_report_render_autosave_notifies_and_resource_reads_autosaved_file(self):
-        server = self.start(DANACO_TOOLS_CORE_REPORT_AUTOSAVE="1")
+        server = self.start(DANACO_CODE_MCP_CORE_REPORT_AUTOSAVE="1")
         server.call("Report", {"action": "add", "items": [{"kind": "done", "text": "Wpis do raportu"}]})
         self.subscribe(server, REPORT)
         time.sleep(0.6)
@@ -56,7 +56,7 @@ class ReportNotificationTests(SessionResourceCase):
         self.assertIn("Wpis do raportu", self.read(server, REPORT)["result"]["contents"][0]["text"])
 
     def test_report_add_does_not_notify_without_autosave(self):
-        server = self.start(DANACO_TOOLS_CORE_REPORT_AUTOSAVE="0")
+        server = self.start(DANACO_CODE_MCP_CORE_REPORT_AUTOSAVE="0")
         self.subscribe(server, REPORT)
         server.call("Report", {"action": "add", "items": [{"kind": "done", "text": "Bez autozapisu"}]})
         time.sleep(0.4)

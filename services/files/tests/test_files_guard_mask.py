@@ -3,13 +3,13 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/files/tests/test_files_guard_mask.py
-# Responsibility:   Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_CLI_TOOLS_CORE_ENABLED`.
+# Responsibility:   Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_MCP_CORE_ENABLED`.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_CLI_TOOLS_CORE_ENABLED`: wyłącza je wyłącznie
-`DANACO_TOOLS_CORE_MASK_RESULTS=0` (`Read`, `SearchContent`, `Bash`). Głowa CORE nadal wyłącza dziennik aktywności."""
+"""Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_MCP_CORE_ENABLED`: wyłącza je wyłącznie
+`DANACO_CODE_MCP_CORE_MASK_RESULTS=0` (`Read`, `SearchContent`, `Bash`). Głowa CORE nadal wyłącza dziennik aktywności."""
 from __future__ import annotations
 
 import os
@@ -27,8 +27,8 @@ import test_files_mcp as files_base
 VALUE = "abcdefghijklmnopqrstuvwxyz123456"
 LINE = f"TOKEN={VALUE}\n"
 MARKER = "[ZAMASKOWANO"
-HEAD = "DANACO_CODE_CLI_TOOLS_CORE_ENABLED"
-SWITCH = "DANACO_TOOLS_CORE_MASK_RESULTS"
+HEAD = "DANACO_CODE_MCP_CORE_ENABLED"
+SWITCH = "DANACO_CODE_MCP_CORE_MASK_RESULTS"
 
 
 @contextmanager

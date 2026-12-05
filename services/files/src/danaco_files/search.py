@@ -34,6 +34,7 @@ from typing import IO, Any, TypedDict, Unpack
 from danaco_files import ops as files_ops
 from danaco_core import mcp_environment
 from danaco_core import mcp_notify
+from danaco_core import config
 
 EXCLUDE_PRESETS = {
     "vcs": (".git", ".hg", ".svn", ".bzr"),
@@ -566,7 +567,7 @@ def _pipes(process: subprocess.Popen[bytes]) -> tuple[IO[bytes], IO[bytes]]:
 
 
 def _grep_environment() -> dict[str, str]:
-    return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8", "HOME": os.environ.get("HOME", mcp_environment.temp_dir())}
+    return {"PATH": config.raw("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8", "HOME": config.raw("HOME", mcp_environment.temp_dir())}
 
 
 def run_grep(options: GrepOptions, protected: Callable[[str], bool]) -> GrepResult:

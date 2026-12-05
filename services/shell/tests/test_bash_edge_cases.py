@@ -198,7 +198,7 @@ class SessionCallTests(base.ShellCase):
     def test_timeout_s_does_not_change_the_foreground_time_and_limits_the_background_job(self):
         # zastępuje test sufitu pierwszego planu: timeout_s (i zmienna FOREGROUND_MAX_S) nie wpływają na 3 s pierwszego planu,
         # a pole dotyczy całego zadania w tle
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_FOREGROUND_MAX_S": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_FOREGROUND_MAX_S": "1"}):
             started = time.time()
             result = self.run_shell("perl -e 'select(undef,undef,undef,30)'", timeout_s=100)
         self.assertGreaterEqual(time.time() - started, 2.9)

@@ -22,7 +22,7 @@ from typing import Any
 
 from danaco_core import mcp_environment, results_output
 
-MAX_JOBS_VARIABLE = "DANACO_TOOLS_CRON_MAX_JOBS"
+MAX_JOBS_VARIABLE = "DANACO_CODE_MCP_CRON_MAX_JOBS"
 DEFAULT_MAX_JOBS = 50
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S"
 STATES = ("active", "completed", "expired")

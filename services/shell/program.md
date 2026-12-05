@@ -21,7 +21,7 @@
 Moduły: `danaco_shell/tools.py` (narzędzia), `danaco_shell/session.py` (trwała sesja bash), `danaco_shell/jobs.py` (zadania, runner),
 `danaco_shell/monitor.py` (Monitor), `danaco_shell/nurt.py` (Nurt), `danaco_shell/program.py` (`ProgramInfo`, klucz `shell`).
 
-Nurt jest wystawiany tylko wtedy, gdy plik programu istnieje: `DANACO_TOOLS_SHELL_NURT_PATH` albo
+Nurt jest wystawiany tylko wtedy, gdy plik programu istnieje: `DANACO_CODE_MCP_SHELL_NURT_PATH` albo
 `/danaco-nexus/danaco-programs/code/narzedzia/nurt/current/nurt`. Wyjście błędów procesu trafia do
 `$TMPDIR/danaco-tools/nurt/serve-<pid serwera>.log`. Wywołanie dłuższe niż 3 s przechodzi w tło jak inne narzędzia (zadanie job-N).
 

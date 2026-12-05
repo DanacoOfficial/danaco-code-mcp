@@ -1,0 +1,2 @@
+# Dane testowe maskowania wyników: wiersz zawiera nazwy zmiennych, które maskowanie ma przepuścić (nie sekrety), więc reguła generic-api-key zgłasza go błędnie.
+services/files/tests/test_files_output_masking.py:generic-api-key:35

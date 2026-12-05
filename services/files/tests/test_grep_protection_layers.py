@@ -30,7 +30,7 @@ class GrepProtectionLayerTests(base.FilesCase):
         super().setUp()
         self.put("private/inside.txt", f"{MARKER} wewnątrz\n")
         self.put("public.txt", f"{MARKER} jawny\n")
-        patcher = mock.patch.dict(os.environ, {"DANACO_TOOLS_FILES_PATHS_PROTECTED": str(self.work / "private")})
+        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_PATHS_PROTECTED": str(self.work / "private")})
         patcher.start()
         self.addCleanup(patcher.stop)
 

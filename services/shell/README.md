@@ -43,7 +43,7 @@ Każde polecenie zapisuje zdarzenia `process` (`danaco_core.preview`): `running`
 
 ## Zmienne (obszar SHELL)
 
-`DANACO_TOOLS_SHELL_TIMEOUT_MAX_S` (86400, górna granica `timeout_s` zadania w tle), `…_JOBS_WAIT_MAX_S` (może tylko skrócić 3 s),
+`DANACO_CODE_MCP_SHELL_TIMEOUT_MAX_S` (86400, górna granica `timeout_s` zadania w tle), `…_JOBS_WAIT_MAX_S` (może tylko skrócić 3 s),
 `…_JOBS_DIR`, `…_JOBS_MAX` (8), `…_JOBS_KEEP_DAYS` (2), `…_JOBS_STALL_S` (300), `…_JOBS_NOTIFY` (exit), `…_POWERSHELL_PATH`.
 
 ## Testy

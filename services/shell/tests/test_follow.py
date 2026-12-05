@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/shell/tests/test_follow.py
-# Responsibility:   Czekanie wywołania na koniec zadania (DANACO_TOOLS_SHELL_FOLLOW=1, wartość domyślna serwera).
+# Responsibility:   Czekanie wywołania na koniec zadania (DANACO_CODE_MCP_SHELL_FOLLOW=1, wartość domyślna serwera).
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Czekanie wywołania na koniec zadania (DANACO_TOOLS_SHELL_FOLLOW=1, wartość domyślna serwera): polecenie dłuższe niż 3 s
+"""Czekanie wywołania na koniec zadania (DANACO_CODE_MCP_SHELL_FOLLOW=1, wartość domyślna serwera): polecenie dłuższe niż 3 s
 i polecenie z background=true kończą wywołanie dopiero z wynikiem końcowym, a powłoka sesji jest zwolniona po 3 s."""
 from __future__ import annotations
 
@@ -35,9 +35,9 @@ class FollowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.tmp = tempfile.mkdtemp(prefix="follow-")
-        cls.env = mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_JOBS_DIR": os.path.join(cls.tmp, "jobs"),
+        cls.env = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_JOBS_DIR": os.path.join(cls.tmp, "jobs"),
                                                "DANACO_SESSION": cls.tmp, "CLAUDE_CODE_SESSION_ID": "follow-0000",
-                                               "DANACO_TOOLS_SHELL_FOLLOW": "1"})
+                                               "DANACO_CODE_MCP_SHELL_FOLLOW": "1"})
         cls.env.start()
         cls.messages: list[dict] = []
         tools.SERVER._emit = cls.messages.append

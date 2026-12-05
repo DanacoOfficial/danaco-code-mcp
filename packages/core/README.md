@@ -80,7 +80,7 @@ Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Prog
   `/<serwer>/danaco-users/sessions/<konto>`) w układach sesji głównych (do trzech poziomów) oraz podagentów: `subagents/*-<id8>`
   na zerowym do trzeciego poziomie i `*/*/subagents/*/subagents/*-<id8>` (podagent podagenta). Przy wielu trafieniach wygrywa najnowszy
   katalog (`mtime`).
-- Pozostałe: `server_name`, `config_root` (`DANACO_CONFIG_ROOT` albo `/<serwer>/danaco-config`), `temp_dir`, `session_id`,
+- Pozostałe: `server_name`, `config_root` (`DANACO_CODE_MCP_CONFIG_ROOT` albo `/<serwer>/danaco-config`), `temp_dir`, `session_id`,
   `code_cli_session_id`, `core_enabled`.
 
 ### Zasoby (`mcp_resources`)
@@ -155,7 +155,7 @@ Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mc
 | 2 | `tools/call` pozycji `Danaco*` bez argumentów | wynik: narzędzia grupy z opisami do 450 znaków i instrukcje programu, bez udostępniania schematów; wywołanie z polem `tool` udostępnia tylko to narzędzie (`notifications/tools/list_changed`, pełny schemat jednego narzędzia) |
 | 3 | definicja narzędzia albo `ProgramsDescribe` | pełny schemat parametrów; karta programu z informacją o obowiązkowym skillu |
 
-Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DANACO_TOOLS_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo
+Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DANACO_CODE_MCP_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo
 `initialize` bez `clientInfo` (kontrola nazw, program wdrożenia). Narzędzie ukryte pozostaje wywoływalne (serwer nie odrzuca wywołania).
 Narzędzia programów spoza grup są widoczne od startu. Testy: `core/tests/test_groups.py`.
 

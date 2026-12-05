@@ -44,7 +44,7 @@ def test_configuration_is_read_from_toml_and_environment(tmp_path):
     config = tmp_path / "remote.toml"
     config.write_text(f'programs_dir = "{programs}"\nservice_key_file = "{key_file}"\nlisten_port = 9001\nvm_pools = ["linux", "windows"]\n'
                       'introspect = false\ntransfer_ttl_s_nieznane = 1\n'.replace("transfer_ttl_s_nieznane = 1\n", ""), encoding="utf-8")
-    settings = load_settings(str(config), {"DANACO_REMOTE_LISTEN_PORT": "9100", "DANACO_REMOTE_GATEWAY_URL": "https://brama.example"})
+    settings = load_settings(str(config), {"DANACO_CODE_MCP_REMOTE_LISTEN_PORT": "9100", "DANACO_CODE_MCP_REMOTE_GATEWAY_URL": "https://brama.example"})
     assert settings.service_key == SERVICE_KEY and settings.listen_port == 9100 and settings.gateway_url == "https://brama.example"
     assert settings.vm_pools == ("linux", "windows") and settings.catalog_path == programs / "catalog"
     assert problems(settings) == []
@@ -72,20 +72,20 @@ def test_example_configuration_file_is_valid_and_check_mode_reports_the_result(t
     programs = build_programs(tmp_path)
     key_file = tmp_path / "service.key"
     key_file.write_text(SERVICE_KEY, encoding="utf-8")
-    environment = {"DANACO_REMOTE_PROGRAMS_DIR": str(programs), "DANACO_REMOTE_SERVICE_KEY_FILE": str(key_file),
-                   "DANACO_REMOTE_TRANSFERS_DIR": str(tmp_path / "t"), "DANACO_REMOTE_STATE_DIR": str(tmp_path / "s")}
+    environment = {"DANACO_CODE_MCP_REMOTE_PROGRAMS_DIR": str(programs), "DANACO_CODE_MCP_REMOTE_SERVICE_KEY_FILE": str(key_file),
+                   "DANACO_CODE_MCP_REMOTE_TRANSFERS_DIR": str(tmp_path / "t"), "DANACO_CODE_MCP_REMOTE_STATE_DIR": str(tmp_path / "s")}
     assert problems(load_settings(str(example), environment)) == []
     for name, value in environment.items():
         os.environ[name] = value
     try:
         assert main(["--config", str(example), "--check"]) == 0
-        os.environ["DANACO_REMOTE_SERVICE_KEY_FILE"] = str(tmp_path / "brak.key")
+        os.environ["DANACO_CODE_MCP_REMOTE_SERVICE_KEY_FILE"] = str(tmp_path / "brak.key")
         assert main(["--config", str(example), "--check"]) == 2
-        os.environ["DANACO_REMOTE_SERVICE_KEY_FILE"] = str(key_file)
-        os.environ["DANACO_REMOTE_LISTEN_PORT"] = "99999"
+        os.environ["DANACO_CODE_MCP_REMOTE_SERVICE_KEY_FILE"] = str(key_file)
+        os.environ["DANACO_CODE_MCP_REMOTE_LISTEN_PORT"] = "99999"
         assert main(["--config", str(example), "--check"]) == 2
     finally:
-        for name in [*environment, "DANACO_REMOTE_LISTEN_PORT"]:
+        for name in [*environment, "DANACO_CODE_MCP_REMOTE_LISTEN_PORT"]:
             os.environ.pop(name, None)
 
 

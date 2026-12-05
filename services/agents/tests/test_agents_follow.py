@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""AgentStart otwarty do końca tury agenta: wynik końcowy w odpowiedzi, przełącznik DANACO_TOOLS_AGENTS_FOLLOW, anulowanie
+"""AgentStart otwarty do końca tury agenta: wynik końcowy w odpowiedzi, przełącznik DANACO_CODE_MCP_AGENTS_FOLLOW, anulowanie
 zatrzymuje agenta."""
 from __future__ import annotations
 
@@ -34,17 +34,17 @@ class FollowedStartTests(unittest.TestCase):
         self.stop = lambda arg: self.stopped.append(arg) or "zatrzymany"
 
     def test_waits_until_the_turn_ends(self) -> None:
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_AGENTS_FOLLOW": "1"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_AGENTS_FOLLOW": "1"}):
             text = program.followed_start(self.start, self.result, self.stop)({"task": "x" * 30})
         self.assertIn("podagent: #7", text)
         self.assertIn("--- wynik agenta #7 ---", text)
 
     def test_switch_off_returns_the_start_result(self) -> None:
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_AGENTS_FOLLOW": "0"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_AGENTS_FOLLOW": "0"}):
             self.assertEqual(program.followed_start(self.start, self.result, self.stop)({}), "podagent: #7 | stan: pracuje")
 
     def test_cancel_stops_the_agent(self) -> None:
-        with mock.patch.dict(os.environ, {"DANACO_TOOLS_AGENTS_FOLLOW": "1"}), \
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_AGENTS_FOLLOW": "1"}), \
                 mock.patch.object(program.mcp_notify, "cancelled", return_value=True):
             text = program.followed_start(self.start, self.result, self.stop)({})
         self.assertEqual(self.stopped, [{"number": 7}])

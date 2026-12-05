@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Prompty MCP (`prompts/list`, `prompts/get`) i zasoby katalogu oraz skilli programu Programs.
 
-Widok katalogu (`Source`) przekazuje serwer programu przez `bind`. Zmienne: `DANACO_TOOLS_PROGRAMS_PROMPTS` (1), `DANACO_TOOLS_PROGRAMS_PROMPTS_MAX` (100).
+Widok katalogu (`Source`) przekazuje serwer programu przez `bind`. Zmienne: `DANACO_CODE_MCP_PROGRAMS_PROMPTS` (1), `DANACO_CODE_MCP_PROGRAMS_PROMPTS_MAX` (100).
 """
 from __future__ import annotations
 

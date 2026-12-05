@@ -60,15 +60,15 @@ class WebError(Exception):
 
 @dataclasses.dataclass
 class FetchConfig:
-    max_bytes: int = 2097152                 # DANACO_TOOLS_WEB_FETCH_MAX_BYTES: pobieranie z jednego adresu, po dekompresji
-    timeout_s: float = 30.0                  # DANACO_TOOLS_WEB_FETCH_TIMEOUT_S
-    cache_ttl_s: int = 900                   # DANACO_TOOLS_WEB_FETCH_CACHE_TTL_S, 0 wyłącza pamięć podręczną
-    allow_local: bool = False                # DANACO_TOOLS_WEB_LOCAL_ALLOWED
-    hosts_denied: tuple[str, ...] = ()       # DANACO_TOOLS_WEB_HOSTS_DENIED: nazwy, domeny, adresy i sieci CIDR
-    revalidate: bool = True                  # DANACO_TOOLS_WEB_FETCH_REVALIDATE
-    retries: int = 1                         # DANACO_TOOLS_WEB_FETCH_RETRIES
-    compression: bool = True                 # DANACO_TOOLS_WEB_FETCH_COMPRESSION
-    user_agent: str = DEFAULT_USER_AGENT     # DANACO_TOOLS_WEB_FETCH_USER_AGENT
+    max_bytes: int = 2097152                 # DANACO_CODE_MCP_WEB_FETCH_MAX_BYTES: pobieranie z jednego adresu, po dekompresji
+    timeout_s: float = 30.0                  # DANACO_CODE_MCP_WEB_FETCH_TIMEOUT_S
+    cache_ttl_s: int = 900                   # DANACO_CODE_MCP_WEB_FETCH_CACHE_TTL_S, 0 wyłącza pamięć podręczną
+    allow_local: bool = False                # DANACO_CODE_MCP_WEB_LOCAL_ALLOWED
+    hosts_denied: tuple[str, ...] = ()       # DANACO_CODE_MCP_WEB_HOSTS_DENIED: nazwy, domeny, adresy i sieci CIDR
+    revalidate: bool = True                  # DANACO_CODE_MCP_WEB_FETCH_REVALIDATE
+    retries: int = 1                         # DANACO_CODE_MCP_WEB_FETCH_RETRIES
+    compression: bool = True                 # DANACO_CODE_MCP_WEB_FETCH_COMPRESSION
+    user_agent: str = DEFAULT_USER_AGENT     # DANACO_CODE_MCP_WEB_FETCH_USER_AGENT
     max_redirects: int = 5
     cache_dir: str = ""                      # pusty wyłącza pamięć podręczną
     cache_max_bytes: int = 64 * 1024 * 1024
@@ -250,7 +250,7 @@ def _check_host_name(host: str, cfg: FetchConfig) -> None:
     """Nazwa hosta nie może być na liście odrzuconych ani wskazywać metadanych chmury albo hosta lokalnego."""
     denied = cfg.hosts_denied
     if denied and _denied_match(host, [], tuple(d for d in denied if not _is_network(d))):
-        raise WebError("ssrf_blocked", "Host jest na liście odrzuconych (DANACO_TOOLS_WEB_HOSTS_DENIED).", NO_BYPASS_HINT)
+        raise WebError("ssrf_blocked", "Host jest na liście odrzuconych (DANACO_CODE_MCP_WEB_HOSTS_DENIED).", NO_BYPASS_HINT)
     if not cfg.allow_local and (host in METADATA_HOSTS or host == "localhost" or host.endswith(".localhost")):
         raise WebError("ssrf_blocked", "Adres docelowy jest zablokowany przez politykę sieci.", NO_BYPASS_HINT)
 
@@ -259,7 +259,7 @@ def _check_addresses(host: str, ips: list[str], cfg: FetchConfig) -> None:
     """Adresy IP hosta nie mogą należeć do sieci odrzuconych ani być niepubliczne (chyba że `allow_local`)."""
     denied = cfg.hosts_denied
     if denied and _denied_match(host, ips, tuple(d for d in denied if _is_network(d))):
-        raise WebError("ssrf_blocked", "Adres hosta jest na liście odrzuconych (DANACO_TOOLS_WEB_HOSTS_DENIED).", NO_BYPASS_HINT)
+        raise WebError("ssrf_blocked", "Adres hosta jest na liście odrzuconych (DANACO_CODE_MCP_WEB_HOSTS_DENIED).", NO_BYPASS_HINT)
     if cfg.allow_local:
         return
     for ip in ips:

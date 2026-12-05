@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import pathlib
 import re
 import secrets
@@ -27,6 +26,7 @@ import time
 
 from danaco_core import mcp_core as core, mcp_environment, mcp_guard, naming, preview
 from danaco_vm import catalog, legacy_names as legacy, zones
+from danaco_core import config
 
 POOLS = tuple(legacy.POOL_SKILLS)
 GUI_POOLS = ("windows", "android", "design-studio")
@@ -76,7 +76,7 @@ def schema(properties: dict, required: list[str] | None = None) -> dict:
 
 def unique_path(pool: str, label: str, extension: str) -> pathlib.Path:
     """Nowa nazwa pliku w $TMPDIR (wspólnym dla sesji konta): znacznik czasu i losowy sufiks, więc równoległe operacje nie nadpisują się."""
-    directory = pathlib.Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+    directory = pathlib.Path(config.raw("TMPDIR") or tempfile.gettempdir())
     return directory / f"danaco-vm-{pool}-{label}-{int(time.time())}-{secrets.token_hex(4)}.{extension}"
 
 
@@ -143,7 +143,7 @@ def server_path(value, name: str, operation: str) -> str:
 def job_id(arg: dict) -> str:
     """Identyfikator zadania: pole `job`, a bez niego 8 pierwszych znaków identyfikatora sesji Code CLI (konwencja zadań studia)."""
     job = text_arg(arg, "job", high=120)
-    return job or (mcp_environment.code_cli_session_id() or os.environ.get("CLAUDE_CODE_SESSION_ID") or "")[:8]
+    return job or (mcp_environment.code_cli_session_id() or config.raw("CLAUDE_CODE_SESSION_ID") or "")[:8]
 
 
 def job_prefix(arg: dict) -> list[str]:
