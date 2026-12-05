@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/files/tests/byte_snapshot.py
-# Responsibility:   Zrzut wyników narzędzi programu Files do porównania bajt w bajt ze zrzutami źródłowego serwera plików (PW-01).
+# Responsibility:   Zrzut wyników narzędzi programu Files do porównania bajt w bajt ze zrzutami źródłowego serwera plików.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Zrzut wyników narzędzi programu Files do porównania bajt w bajt ze zrzutami źródłowego serwera plików (PW-01).
+"""Zrzut wyników narzędzi programu Files do porównania bajt w bajt ze zrzutami źródłowego serwera plików.
 
 Serwer startuje jak w produkcji (`env -i`, `/usr/bin/python3 -I`, punkt wejścia serwera zagregowanego) w ustalonym środowisku próbnym.
 Dla przypadku zapisywany jest pierwszy blok `text` odpowiedzi (`<narzędzie>-<nr>.txt`) oraz `isError` i typy bloków `content`

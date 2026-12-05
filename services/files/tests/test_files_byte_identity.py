@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/files/tests/test_files_byte_identity.py
-# Responsibility:   Tożsamość bajtowa wyników narzędzi programu Files (PW-01).
+# Responsibility:   Tożsamość bajtowa wyników narzędzi programu Files.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Tożsamość bajtowa wyników narzędzi programu Files (PW-01): pierwszy blok `text`, `isError` i typy bloków `content` każdego
+"""Tożsamość bajtowa wyników narzędzi programu Files: pierwszy blok `text`, `isError` i typy bloków `content` każdego
 przypadku muszą być identyczne ze zrzutami źródłowego serwera plików (katalog snapshots/results, nazwy narzędzi po zbudowaniu)."""
 from __future__ import annotations
 
