@@ -28,6 +28,8 @@ import subprocess
 from findings import ToolFailure, ToolMissing
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_"
+#: Programy uruchamiające przeglądarkę zapisują profile i artefakty w katalogu tymczasowym; dostają go z katalogu roboczego kroku, który jest usuwany po przebiegu.
+BROWSER_PROGRAMS = ("node", "lighthouse")
 
 
 def setting(name: str, default: str = "") -> str:
@@ -56,9 +58,15 @@ def run_program(name: str, arguments: list[str], cwd: str, timeout: int, environ
         env["NODE_PATH"] = setting("NODE_MODULES")
     if setting("BROWSERS_PATH"):
         env["PLAYWRIGHT_BROWSERS_PATH"] = setting("BROWSERS_PATH")
+    if name in BROWSER_PROGRAMS:
+        env["TMPDIR"] = cwd
     env.update(environment or {})
     try:
         done = subprocess.run([program, *arguments], cwd=cwd, capture_output=True, text=True, check=False, env=env, timeout=timeout)
     except subprocess.TimeoutExpired as error:
         raise ToolFailure(f"program {name} przekroczył limit {timeout} s") from error
     return done.returncode, done.stdout, done.stderr
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

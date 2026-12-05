@@ -318,3 +318,7 @@ def run(root: str, config: dict, files: list[str] | None, fix: bool, workdir: st
         return [Step("web", "runtime w przeglądarce", "skipped", time.perf_counter() - started, ["brak stron HTML ani konfiguracji budowy: nic do sprawdzenia"], [])]
     detail = [item.render() for item in found[:25]] + ([f"… oraz {len(found) - 25} kolejnych ustaleń"] if len(found) > 25 else [])
     return [Step("web", "runtime w przeglądarce", "fail" if found else "ok", time.perf_counter() - started, detail, found)]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

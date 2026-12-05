@@ -133,3 +133,7 @@ def analyze_source(path: str, text: str) -> list[Finding]:
         return [Finding("python.syntax-error", path, error.lineno or 1, (error.offset or 0), f"plik nie parsuje się: {error.msg}.", "Popraw składnię.", TECHNIQUE, ECOSYSTEM)]
     found = resource_leaks(path, tree) + swallowed_exceptions(path, tree) + async_without_await(path, tree)
     return sorted(found, key=lambda item: (item.line, item.column, item.rule))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

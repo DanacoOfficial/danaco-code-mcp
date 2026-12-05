@@ -369,3 +369,7 @@ def run(root: str, config: dict, files: list[str], fix: bool, workdir: str) -> l
         found = analyze(root, config, files, fix, scratch)
     detail = [item.render() for item in found[:25]] + ([f"… oraz {len(found) - 25} kolejnych ustaleń"] if len(found) > 25 else [])
     return [Step("web", "SEO", "fail" if any(not item.fix_applied for item in found) else "ok", time.perf_counter() - started, detail, found)]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

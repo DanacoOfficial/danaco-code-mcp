@@ -116,3 +116,7 @@ def run(root: str, config: dict, files: list[str] | None = None) -> list[Step]:
     detected = ", ".join(detect(names)) or "brak"
     detail = [item.render() for item in findings] + [f"wykryte ekosystemy: {detected}"]
     return [Step("ecosystems", "ekosystemy: wykrywanie i zestawy narzędzi", "fail" if findings else "ok", time.perf_counter() - started, detail, findings)]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

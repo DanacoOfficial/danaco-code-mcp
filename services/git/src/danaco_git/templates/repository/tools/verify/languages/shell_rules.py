@@ -104,3 +104,7 @@ def analyze_source(path: str, text: str) -> list[Finding]:
     """Funkcja zwraca ustalenia wszystkich reguł dla tekstu skryptu powłoki."""
     lines = text.split("\n")
     return sorted(missing_strict_mode(path, lines) + unquoted_variables(path, lines), key=lambda item: (item.line, item.column, item.rule))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

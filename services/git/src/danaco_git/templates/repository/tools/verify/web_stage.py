@@ -55,3 +55,7 @@ def run_web(root: str, config: dict, files: list[str], fix: bool, workdir: str) 
             continue
         steps += module.run(root, config, files, fix, workdir)
     return steps
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

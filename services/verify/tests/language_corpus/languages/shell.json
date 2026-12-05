@@ -1,0 +1,36 @@
+{
+  "sh.missing-strict-mode": {
+    "bug": [
+      ["#!/bin/bash  # BUG", "echo hi"],
+      ["#!/usr/bin/env bash  # BUG", "set -e", "echo hi"],
+      ["#!/bin/bash  # BUG", "set -eu", "echo hi"],
+      ["#!/bin/sh  # BUG", "echo hi"],
+      ["#!/bin/sh  # BUG", "set -e", "echo hi"],
+      ["echo hi  # BUG"]
+    ],
+    "good": [
+      ["#!/bin/bash", "set -euo pipefail", "echo hi"],
+      ["#!/bin/sh", "set -eu", "echo hi"],
+      ["#!/usr/bin/env bash", "set -e", "set -u", "set -o pipefail", "echo hi"],
+      ["#!/bin/bash", "set -Eeuo pipefail", "echo hi"]
+    ]
+  },
+  "sh.unquoted-variable": {
+    "bug": [
+      ["#!/bin/sh", "set -eu", "rm -rf $dir/cache  # BUG"],
+      ["#!/bin/sh", "set -eu", "cd $target  # BUG"],
+      ["#!/bin/sh", "set -eu", "cp $src $dst  # BUG"],
+      ["#!/bin/sh", "set -eu", "[ -f $file ] && echo yes  # BUG"],
+      ["#!/bin/sh", "set -eu", "echo ${name}  # BUG"],
+      ["#!/bin/sh", "set -eu", "mkdir -p $HOME/data  # BUG"]
+    ],
+    "good": [
+      ["#!/bin/sh", "set -eu", "rm -rf \"$dir/cache\""],
+      ["#!/bin/sh", "set -eu", "x=$y"],
+      ["#!/bin/bash", "set -euo pipefail", "[[ -f $file ]] && echo yes"],
+      ["#!/bin/sh", "set -eu", "echo 'literal $var'"],
+      ["#!/bin/sh", "set -eu", "# rm -rf $dir", "cat <<EOF", "value $dir", "EOF"],
+      ["#!/bin/sh", "set -eu", "case $mode in", "  a) echo one ;;", "esac", "echo \"$#\" \"$?\""]
+    ]
+  }
+}

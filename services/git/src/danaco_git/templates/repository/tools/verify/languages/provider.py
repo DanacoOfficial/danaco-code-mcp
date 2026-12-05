@@ -62,3 +62,7 @@ def resolve(name: str) -> str:
 def execute(name: str, arguments: list[str], cwd: str, timeout: int, environment: dict[str, str] | None = None) -> tuple[int, str, str]:
     """Funkcja uruchamia program dostawcy i zwraca kod, standardowe wyjście i wyjście błędów (jedyne miejsce uruchamiania programów zestawów językowych)."""
     return run_tool([resolve(name), *arguments], cwd, timeout, environment)
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

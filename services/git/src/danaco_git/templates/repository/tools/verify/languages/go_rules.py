@@ -80,3 +80,7 @@ def analyze_source(path: str, text: str) -> list[Finding]:
     """Funkcja zwraca ustalenia wszystkich reguł dla tekstu pliku Go."""
     lines = clean(text)
     return sorted(goroutine_leaks(path, lines) + ignored_errors(path, lines), key=lambda item: (item.line, item.column, item.rule))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
