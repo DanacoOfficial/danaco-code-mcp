@@ -20,7 +20,7 @@ from danaco_git.repository_scaffold import REQUIRED_CHECKS, TEMPLATES_DIRECTORY
 RULESET_NAME = "Kolejka scalania"
 GITHUB_TIMEOUT_SECONDS = 120
 LABEL_ATTEMPTS = 3
-ADVANCED_FEATURES = ("secret-scanning", "secret-scanning-push-protection", "code-security")
+PAID_FEATURES = ("secret-scanning", "secret-scanning-push-protection", "code-security")
 LABEL_DELAY_SECONDS = 2
 STATUS_PATTERN = re.compile(r"HTTP (\d{3})")
 SCOPES_PATTERN = re.compile(r"^x-oauth-scopes:\s*(.*)$", re.IGNORECASE | re.MULTILINE)
@@ -248,42 +248,35 @@ def effective_security(client: GitHubClient, owner: str, name: str) -> dict[str,
     }
 
 
-def configure_security(client: GitHubClient, owner: str, name: str, advanced: bool) -> dict[str, str]:
-    """Włącza alerty i aktualizacje bezpieczeństwa Dependabot, a przy advanced=true także secret scanning, push protection i code security.
+def disable_paid_security(client: GitHubClient, owner: str, name: str, public: bool) -> dict[str, str]:
+    """Wyłącza Dependabota (alerty i aktualizacje bezpieczeństwa) oraz płatne funkcje (secret scanning, push protection, code security).
 
-    Funkcje secret scanning, push protection i code security są płatne w repozytoriach prywatnych, więc bez advanced=true nie są
-    włączane (wynik `not_requested`). Funkcja niedostępna w planie nie przerywa pracy i ma wynik `unavailable`.
+    W repozytorium publicznym secret scanning i push protection są bezpłatne, więc zostają bez zmian; Dependabot jest wyłączany zawsze.
+    Wynik opisuje stan faktyczny po zmianie: `disabled` albo `enabled` (funkcja wymuszona polityką właściciela albo bezpłatna w repozytorium publicznym).
     """
     base = repository_path(owner, name)
-    client.api("PUT", f"{base}/vulnerability-alerts")
-    client.api("PUT", f"{base}/automated-security-fixes")
-    if advanced:
-        for field in ("secret_scanning", "secret_scanning_push_protection", "code_security"):
-            client.api("PATCH", base, {"security_and_analysis": {field: {"status": "enabled"}}})
-    effective = effective_security(client, owner, name)
-    result: dict[str, str] = {}
-    for feature, state in effective.items():
-        paid = feature in ADVANCED_FEATURES
-        result[feature] = "enabled" if state else ("not_requested" if paid and not advanced else "unavailable")
-    return result
+    client.api("DELETE", f"{base}/automated-security-fixes")
+    client.api("DELETE", f"{base}/vulnerability-alerts")
+    if not public:
+        for field in ("secret_scanning_push_protection", "secret_scanning", "code_security"):
+            client.api("PATCH", base, {"security_and_analysis": {field: {"status": "disabled"}}})
+    return {feature: "enabled" if state else "disabled" for feature, state in effective_security(client, owner, name).items()}
 
 
 def ruleset_body(kind: str) -> dict:
-    """Buduje zestaw reguł „Kolejka scalania” gałęzi domyślnej: kolejka z merge commit, wymagane kontrole, zakaz usunięcia i force-push.
+    """Buduje zestaw reguł „Weryfikacja lokalna” gałęzi domyślnej: wymagany status `danaco/verification`, aktualność gałęzi, zakaz usunięcia i force-push.
 
-    Repozytorium konta osobistego nie ma kolejki scalania ani obejścia dla administratorów organizacji, więc dostaje wyłącznie
-    wymagane kontrole, zakaz usunięcia i zakaz force-push.
+    Status zgłasza pełna weryfikacja lokalna (`tools/verify/verify.py --level full --post-status`), a nie GitHub Actions. Wymóg aktualności gałęzi
+    (`strict_required_status_checks_policy`) zastępuje kolejkę scalania, która wymagałaby osobnego procesu zgłaszającego status na gałęzi kolejki.
+    Repozytorium konta osobistego nie ma obejścia dla administratorów organizacji.
     """
     checks = {"type": "required_status_checks", "parameters": {
-        "do_not_enforce_on_create": False, "strict_required_status_checks_policy": False,
+        "do_not_enforce_on_create": False, "strict_required_status_checks_policy": True,
         "required_status_checks": [{"context": check} for check in REQUIRED_CHECKS]}}
     rules: list[dict] = [checks, {"type": "deletion"}, {"type": "non_fast_forward"}]
     body: dict = {"name": RULESET_NAME, "target": "branch", "enforcement": "active",
                   "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}}, "rules": rules}
     if kind == "Organization":
-        rules.insert(0, {"type": "merge_queue", "parameters": {
-            "check_response_timeout_minutes": 360, "grouping_strategy": "ALLGREEN", "max_entries_to_build": 5,
-            "max_entries_to_merge": 5, "merge_method": "MERGE", "min_entries_to_merge": 1, "min_entries_to_merge_wait_minutes": 0}})
         body["bypass_actors"] = [{"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "pull_request"}]
     return body
 

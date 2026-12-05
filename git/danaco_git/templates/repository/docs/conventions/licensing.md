@@ -37,15 +37,21 @@ License:          see the LICENSE file or https://www.danaco-group.pl
 
 Każdy wiersz jest komentarzem w składni pliku (`#`, `<!-- -->`, `//`, `/* */`, `--`).
 
-Pliki kodu źródłowego w językach programowania (`.py`, `.go`, `.rs`, `.ts`, `.js` i podobne) mają wyłącznie trzy pierwsze
-wiersze nagłówka; rolę pliku opisuje jego komentarz otwierający. Skrypty powłoki, pliki konfiguracji, workflow i dokumenty
-Markdown mają pełny nagłówek z polami.
+Każdy plik źródłowy, skrypt, plik konfiguracji z komentarzami i dokument ma pełny nagłówek z sześcioma polami. Nagłówek stoi na
+początku pliku, po wierszu `#!`, wierszu kodowania, bloku front matter, `<!DOCTYPE>` albo deklaracji XML, jeśli plik je zawiera.
 
-## Stopka README
+## Stopka
 
-`README.md` kończy się trzema wierszami komentarza: prawa autorskie, warunki licencji i kontakt wsparcia.
+Każdy plik z nagłówkiem kończy się stopką z trzech wierszy komentarza w składni pliku: prawa autorskie, warunki licencji i kontakt
+wsparcia (`Support: support@danaco-group.pl`).
 
 ## Pliki bez nagłówka
 
-`LICENSE`, `NOTICE`, pliki binarne, pliki JSON i pliki blokad zależności nie mają nagłówka. Kontrolę wykonuje
-`tools/ci/check-headers.sh` (hak `pre-commit` i workflow `ci.yml`).
+`LICENSE`, `NOTICE`, pliki binarne, pliki JSON, pliki wygenerowane i zminimalizowane oraz pliki zewnętrzne (`vendor`, blokady
+zależności) nie mają nagłówka; wykaz wyłączeń leży w polu `header_exempt` pliku `.github/project-standard.json`. Kontrolę wykonuje reguła
+`headers.required` kontroli `tools/standard/check-project-standard.py` (pre-commit: pliki zmieniane, pre-push i pełna weryfikacja: wszystkie
+pliki). Brakujące nagłówki i stopki uzupełnia `python3 -I tools/standard/add-headers.py` (podgląd) i `--write` (zapis).
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

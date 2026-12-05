@@ -14,3 +14,7 @@
 Usługi serwerowe (API, core, worker). Każda usługa ma katalog `services/<usługa>/` z `src/`, `tests/` i `README.md`.
 
 Usługa nie importuje aplikacji; ma jedną odpowiedzialność i własne zależności.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

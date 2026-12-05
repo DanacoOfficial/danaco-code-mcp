@@ -21,9 +21,10 @@ Dokument obowiązuje każdego, kto zmienia repozytorium `@@PROJECT@@`. Szczegó�
    opcją `--no-verify`.
 4. Pull request z wypełnionym szablonem. Scalanie wyłącznie przez kolejkę scalania (merge commit); bezpośredni push do `main`
    i force-push są zablokowane zestawami reguł.
-5. Wymagane kontrole: „Analiza statyczna”, „Testy”, „Gitleaks”.
-6. Kontrola standardu projektu (`tools/standard/check-project-standard.py`) działa w hakach i w CI; jej reguły i konfigurację opisuje
-   `tools/standard/README.md`. Plików kontroli nie zmienia się lokalnie.
+5. Wymagany jest status commita `danaco/verification`: pełna weryfikacja lokalna `tools/verify/verify.py --level full --post-status`
+   (opis poziomów w `tools/verify/README.md`).
+6. Kontrola standardu projektu (`tools/standard/check-project-standard.py`) działa w hakach i w pełnej weryfikacji; jej reguły i konfigurację
+   opisuje `tools/standard/README.md`. Plików kontroli nie zmienia się lokalnie.
 
 ## Podpis DCO
 
@@ -44,3 +45,7 @@ Zmiana widoczna dla użytkownika dostaje wpis w sekcji `[Unreleased]` pliku `CHA
 ## Zachowanie
 
 Obowiązuje `CODE_OF_CONDUCT.md`. Podatności zgłasza się według `SECURITY.md`.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

@@ -14,3 +14,7 @@
 Jedno źródło prawdy komunikacji: `schemas/` (żądania, odpowiedzi, zdarzenia, kody błędów) i `fixtures/` (przykładowe komunikaty).
 
 Typy dla języków powstają z kontraktu generatorem z `tools/`; kontrola świeżości porównuje wygenerowane pliki z kontraktem.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

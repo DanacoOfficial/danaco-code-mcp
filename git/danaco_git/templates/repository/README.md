@@ -36,16 +36,17 @@ pustych katalogów się nie zakłada.
 |---|---|
 | `docs/` | dokumentacja; zasady pracy w `docs/conventions/` |
 | `tests/` | testy przekrojowe; test układu repozytorium w `tests/repository/` |
-| `tools/ci/` | skrypty kontroli używane przez haki git i workflow |
-| `.github/` | workflow, szablony zgłoszeń i PR, plik CODEOWNERS, dependabot |
+| `tools/ci/` | skrypty kontroli używane przez haki git i pełną weryfikację |
+| `tools/verify/` | pełna weryfikacja lokalna: jedno polecenie z poziomami (`tools/verify/README.md`) |
+| `.github/` | szablony zgłoszeń i PR, plik CODEOWNERS, konfiguracja weryfikacji (`verify.json`, `verify-exceptions.tsv`) |
 | `.githooks/` | haki `pre-commit` i `pre-push` |
 | `.env.example` | wzór zmiennych środowiska bez wartości |
 
 ## Kontrole
 
-- Hak `pre-commit`: nagłówki plików, gitleaks na zmianach w indeksie.
-- Hak `pre-push`: gitleaks na wypychanym zakresie i `tests/run-all.sh`.
-- Workflow `ci.yml` (kontrole wymagane do scalenia): „Analiza statyczna”, „Testy”, „Gitleaks”.
+- Hak `pre-commit`: nagłówki plików, `tools/verify/verify.py --level pre-commit` (analiza statyczna zmienionych plików, konfigurowalność, standard projektu, gitleaks na zmianach w indeksie).
+- Hak `pre-push`: gitleaks na wypychanym zakresie, `tools/verify/verify.py --level pre-push` (testy dotknięte zmianą) i `tests/run-all.sh`.
+- Przed scaleniem: `tools/verify/verify.py --level full --post-status` zgłasza status commita `danaco/verification`; reguły gałęzi wymagają tego statusu. GitHub Actions nie uruchamia kontroli.
 - Haki włącza polecenie `git config core.hooksPath .githooks` (narzędzie `GitRepositoryCreate` robi to w `repository/`).
 
 ## Praca na kodzie
