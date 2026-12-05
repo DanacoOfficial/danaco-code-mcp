@@ -1,0 +1,44 @@
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           SECURITY.md -->
+<!-- Responsibility:   Describes reporting of vulnerabilities in @@TITLE@@. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          @@VERSION@@, @@DATE@@ -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
+# Polityka bezpieczeństwa
+
+## Zgłaszanie podatności
+
+Podatność zgłasza się prywatnie:
+
+1. W repozytorium: **Report a vulnerability** w zakładce Security (prywatne zgłoszenie do opiekunów).
+2. Gdy repozytorium nie oferuje tej opcji: wiadomość na adres support@danaco-group.pl z tematem `[security] @@PROJECT@@`.
+
+Nie zakłada się publicznego zgłoszenia (issue) ani pull requesta z opisem podatności.
+
+Zgłoszenie zawiera wersję lub commit, system, kroki odtworzenia, skutek i, opcjonalnie, proponowaną poprawkę.
+
+## Terminy
+
+| Etap | Termin |
+|---|---|
+| Potwierdzenie przyjęcia | 3 dni robocze |
+| Ocena i klasyfikacja (CVSS 4.0) | 10 dni roboczych |
+| Poprawka podatności krytycznych i wysokich | 30 dni |
+| Ujawnienie (ostrzeżenie i CVE) | po wydaniu poprawki, w uzgodnieniu ze zgłaszającym |
+
+## Wspierane wersje
+
+Poprawki bezpieczeństwa obejmują najnowsze wydanie projektu `@@PROJECT@@`. Do pierwszego wydania obowiązuje
+gałąź `main`.
+
+## Kontrole w repozytorium
+
+- gitleaks w haku `pre-commit`, w haku `pre-push` i w workflow `ci.yml`;
+- Dependabot: alerty i aktualizacje zależności (`.github/dependabot.yml`);
+- secret scanning i push protection, gdy dostępne w planie organizacji;
+- CodeQL, gdy dostępny w planie organizacji (`.github/workflows/codeql.yml`).
