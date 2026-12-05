@@ -23,6 +23,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
 import support  # noqa: F401
 from danaco_verify.techniques.web import seo_check  # noqa: E402
+from danaco_verify.providers import ProviderChain  # noqa: E402
+from danaco_verify.settings import Settings  # noqa: E402
+from danaco_verify.techniques.compat import use_chain  # noqa: E402
 
 DESCRIPTION = "Opis strony {name} zawiera dość słów, aby mieścić się w zalecanym przedziale długości fragmentu wyników."
 MARK = " <!-- BUG -->"
@@ -75,7 +78,8 @@ class Seo(unittest.TestCase):
     def analyze(self, root, files, config=None, fix=False):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
-        return seo_check.analyze(root, {"seo": config or {}}, files, fix, work.name)
+        with use_chain(ProviderChain.from_settings(Settings.from_environment())):
+            return seo_check.analyze(root, {"seo": config or {}}, files, fix, work.name)
 
     def marker(self, root, name):
         with open(os.path.join(root, name), encoding="utf-8") as stream:
@@ -300,7 +304,7 @@ class Seo(unittest.TestCase):
         with open(program, "w", encoding="utf-8") as stream:
             stream.write("#!/usr/bin/env python3\nimport os, sys\npath = [a.split('=', 1)[1] for a in sys.argv if a.startswith('--output-path=')][0]\nif os.environ.get('FAKE_WRITE') == '1':\n    open(path, 'w').write(os.environ['FAKE_REPORT'])\nsys.exit(int(os.environ.get('FAKE_EXIT', '0')))\n")
         os.chmod(program, os.stat(program).st_mode | stat.S_IXUSR)
-        environment = {"DANACO_CODE_MCP_VERIFY_PROGRAMS_BIN": directory.name, "FAKE_REPORT": text if text is not None else json.dumps(report), "FAKE_EXIT": str(exit_code), "FAKE_WRITE": "1" if write else "0"}
+        environment = {"DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR": directory.name, "FAKE_REPORT": text if text is not None else json.dumps(report), "FAKE_EXIT": str(exit_code), "FAKE_WRITE": "1" if write else "0"}
         root, names = self.repository({})
         with mock.patch.dict(os.environ, environment):
             return self.analyze(root, names, {"lighthouse": [{"url": "https://example.com/", "path": "home.html"}]})
@@ -327,7 +331,7 @@ class Seo(unittest.TestCase):
 
     def test_lighthouse_unavailable_is_explicit(self):
         cases = [self.lighthouse(None, write=False), self.lighthouse(None, exit_code=1, write=False), self.lighthouse(None, text="{niepoprawny", write=True), self.lighthouse(None, text="", write=True)]
-        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_VERIFY_PROGRAMS_BIN": "", "PATH": "/nonexistent-danaco-bin"}):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR": "", "PATH": "/nonexistent-danaco-bin"}):
             root, names = self.repository({})
             cases.append(self.analyze(root, names, {"lighthouse": [{"url": "https://example.com/", "path": "home.html"}]}))
         for found in cases:

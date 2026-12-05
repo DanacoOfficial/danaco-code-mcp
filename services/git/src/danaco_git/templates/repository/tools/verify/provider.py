@@ -47,7 +47,10 @@ def _output(program: str, arguments: list[str]) -> str:
     """Funkcja zwraca standardowe wyjście programu z PATH albo pusty napis, gdy programu nie ma albo zakończył się błędem; wynik jest pamiętany do końca procesu."""
     key = (program, tuple(arguments))
     if key not in _DISCOVERED:
-        _DISCOVERED[key] = _run_discovery(program, arguments)
+        value = _run_discovery(program, arguments)
+        if not value:
+            return ""
+        _DISCOVERED[key] = value
     return _DISCOVERED[key]
 
 

@@ -36,7 +36,10 @@ def _output(chain: ProviderChain, program: str, arguments: list[str], cwd: str) 
     """Zwraca standardowe wyjście programu dostawcy lokalnego albo pusty napis, gdy programu lokalnie nie ma albo zakończył się błędem; wynik wykrycia jest pamiętany do końca procesu."""
     key = (program, tuple(arguments))
     if key not in _DISCOVERED:
-        _DISCOVERED[key] = _run_discovery(chain, program, arguments, cwd)
+        value = _run_discovery(chain, program, arguments, cwd)
+        if not value:
+            return ""
+        _DISCOVERED[key] = value
     return _DISCOVERED[key]
 
 
@@ -70,7 +73,7 @@ def axe_path(chain: ProviderChain, cwd: str, settings: Settings | None = None) -
     """Zwraca plik axe.min.js: z ustawień, a gdy ich nie ma pierwszy axe-core w katalogu modułów node lub w modułach zagnieżdżonych; pusty napis, gdy go nie ma."""
     value = (settings or Settings.from_environment()).axe_path
     if value:
-        return value
+        return value if os.path.isfile(value) else ""
     modules = node_modules(chain, cwd, settings)
     if not modules:
         return ""

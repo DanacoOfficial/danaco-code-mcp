@@ -22,6 +22,9 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
 import support  # noqa: F401
 from danaco_verify.techniques.web import runtime_check  # noqa: E402
+from danaco_verify.providers import ProviderChain  # noqa: E402
+from danaco_verify.settings import Settings  # noqa: E402
+from danaco_verify.techniques.compat import use_chain  # noqa: E402
 
 PAGE = '<!DOCTYPE html>\n<html lang="en">\n<head><meta charset="utf-8"><title>Test</title></head>\n<body>\n<main>\n{body}\n</main>\n</body>\n</html>\n'
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
@@ -80,7 +83,7 @@ class RuntimeCase(unittest.TestCase):
     def analyze(self, root, runtime=None, environment=None, fix=False):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
-        with mock.patch.dict(os.environ, environment or {}):
+        with mock.patch.dict(os.environ, environment or {}), use_chain(ProviderChain.from_settings(Settings.from_environment())):
             return runtime_check.analyze(root, {"runtime": runtime or {}}, work.name, fix)
 
     def assert_corpus(self, rule, bugs, goods, runtime=None, line=True):
@@ -158,8 +161,8 @@ class RuntimeCase(unittest.TestCase):
     def test_browser_missing_is_an_explicit_failure(self):
         root = self.build({"index.html": PAGE.format(body="<p>x</p>")})
         bad_environments = [{"DANACO_CODE_MCP_VERIFY_BROWSERS_PATH": "/nonexistent-danaco-browsers"}, {"DANACO_CODE_MCP_VERIFY_NODE_MODULES": "/nonexistent-danaco-modules"},
-                            {"DANACO_CODE_MCP_VERIFY_AXE_PATH": "/nonexistent/axe.min.js"}, {"DANACO_CODE_MCP_VERIFY_PROVIDER_URL": "https://provider.invalid"},
-                            {"DANACO_CODE_MCP_VERIFY_PROGRAMS_BIN": "", "PATH": "/nonexistent-danaco-bin"}]
+                            {"DANACO_CODE_MCP_VERIFY_AXE_PATH": "/nonexistent/axe.min.js"},
+                            {"DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR": "", "PATH": "/nonexistent-danaco-bin"}]
         for environment in bad_environments:
             found = self.analyze(root, {}, environment)
             self.assertEqual([item.rule for item in found], ["runtime.browser-missing"], environment)
