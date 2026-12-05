@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Interfejs zgodny z hookami /danaco-nexus/danaco-config i klientem `danaco-vm`; zmiana nazw w etapie zmiennych.
+"""Interfejs zgodny z hookami repozytorium konfiguracji Danaco i klientem `danaco-vm`.
 
 Zbiera literały współdzielone z zewnętrznymi konsumentami: operacje i flagi polecenia `danaco-vm`, wartości profili klienta oraz nazwy
 katalogów skilli maszyn w katalogu programów.

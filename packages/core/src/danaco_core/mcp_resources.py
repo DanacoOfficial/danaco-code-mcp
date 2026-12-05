@@ -178,7 +178,7 @@ SMALL_PROVIDER = 50  # dostawca z najwyżej tyloma pozycjami trafia na wykaz prz
 def list_resources() -> list[dict[str, Any]]:
     """Suma `list_fn` dostawców (stałe i szablonowe), bez stronicowania, najwyżej 500 pozycji (nadwyżka ucięta z dopiskiem w `description`).
 
-    Najpierw dostawcy mali (zasoby sesji, zadania, stan), potem duzi (np. skille katalogu programów), więc duży dostawca jednego programu
+    Najpierw dostawcy mali (zasoby sesji, zadania, stan), potem duzi (na przykład skille katalogu programów), więc duży dostawca jednego programu
     nie wypiera z limitu zasobów pozostałych programów; kolejność w obu grupach jest kolejnością rejestracji."""
     listed: list[tuple[Provider, list[Any]]] = []
     for provider in providers():
@@ -471,7 +471,7 @@ def _signature(uri: str) -> tuple[Any, ...]:
 
 def session_changed(*names: str) -> None:
     """Hak zmian własnego procesu (`activity.record`, `session_summary`, zapis raportu): zgłasza `updated` dla zasobów sesji
-    powiązanych z plikami `names` (np. `activity.md`, `session.json`) i uznaje ich stan za znany obserwatorowi."""
+    powiązanych z plikami `names` (na przykład `activity.md`, `session.json`) i uznaje ich stan za znany obserwatorowi."""
     if not enabled():
         return
     with _LOCK:

@@ -236,7 +236,7 @@ def build_report(events: list[dict], tasks: list[dict], items: list[dict], meta:
                  notes: list[str] | None = None) -> dict:
     """Sekcje done/problem/decision/next. Puste sekcje są pomijane; każda sekcja ma najwyżej max_lines pozycji.
 
-    notes: dodatkowe wiersze sekcji problem (np. pominięte źródła danych)."""
+    notes: dodatkowe wiersze sekcji problem (na przykład pominięte źródła danych)."""
     task_done, task_problems, task_next = _task_lines(tasks)
     sections = {
         "done": _item_lines(items, "done") + task_done + _work_lines(events),

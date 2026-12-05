@@ -230,7 +230,7 @@ def classify(path: str, head: bytes) -> tuple[str, str]:
 
 def decode_bytes(raw: bytes, encoding: str = "", fallback=DEFAULT_ENCODINGS) -> tuple[str, str, bool]:
     """(tekst, nazwa kodowania, czy był BOM). Jawne `encoding` ma pierwszeństwo (błędne bajty na U+FFFD); w przeciwnym razie
-    BOM, a potem kolejne kodowania z `fallback`. Nazwa nieznana → LookupError."""
+    BOM, a potem kolejne kodowania z `fallback`. Nazwa nieznana na LookupError."""
     codec, name = detect_byte_order_mark(raw[:4])
     if codec and not encoding:
         return raw.decode(codec, "replace"), name, True

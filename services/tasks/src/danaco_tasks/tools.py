@@ -637,7 +637,7 @@ def notify_tasks_changed(ids: list[str]) -> None:
 
 def resource_text(spec: core.ToolSpec, arg: dict) -> str:
     """Tekst wyniku narzędzia dla zasobu (kontekst jak `tools/call` bez pól wspólnych); błędy narzędzia i magazynu wracają jako błędy
-    zasobu (`not_found` → brak zasobu)."""
+    zasobu (`not_found` na brak zasobu)."""
     ctx = core.Context(SERVER, spec, core.session_id(), "resource", "normal", "text", "min", None, 0, "", "", "", "")
     try:
         result = spec.handler(arg, ctx)

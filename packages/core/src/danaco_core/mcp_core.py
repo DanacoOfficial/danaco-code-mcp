@@ -17,7 +17,7 @@ Dwa rodzaje narzędzi w jednym `Server`:
 - LEGACY — krotka `(obsługa, tytuł, opis, schemat, adnotacje, schemat wyniku)`; schemat i odpowiedzi są przekazywane bez zmian,
   więc `tools/list` istniejących serwerów pozostaje identyczny bajt w bajt;
 - `ToolSpec` — narzędzie nowego typu: rdzeń wstrzykuje pola wspólne (verbosity, fields, format, meta, budget_tokens,
-  unchanged_since, cursor, save_to, note) wg macierzy `COMMON_MATRIX` i poziomu schematu `DANACO_CODE_MCP_CORE_SCHEMA_LEVEL`
+  unchanged_since, cursor, save_to, note) według macierzy `COMMON_MATRIX` i poziomu schematu `DANACO_CODE_MCP_CORE_SCHEMA_LEVEL`
   (basic|standard|full), buduje wspólną kopertę wyniku (`outputSchema`, wymagane tylko `ok`), renderuje tekst deterministycznie
   (`render_text`: text|json|markdown|compact, `quiet`, `verbose`, `TEXT_MODE`), liczy `etag`/„bez zmian”, zapisuje `save_to`,
   mierzy czas, składa `meta`, zapisuje zdarzenie w dzienniku aktywności (`activity.record`) i mapuje błędy na zwarte
@@ -176,7 +176,7 @@ def setting(area: str, param: str, call_value: Any = None, default: Any = None, 
             choices: Collection[str] | None = None) -> Any:
     """Wartość efektywna: pole wywołania > DANACO_CODE_MCP_<OBSZAR>_<PARAM> > DANACO_CODE_MCP_CORE_<PARAM> > domyślna z kodu.
 
-    Nieczytelna wartość zmiennej → następny poziom hierarchii i wpis ostrzeżenia w dzienniku bezpieczeństwa (bez wartości)."""
+    Nieczytelna wartość zmiennej na następny poziom hierarchii i wpis ostrzeżenia w dzienniku bezpieczeństwa (bez wartości)."""
     if call_value is not None and call_value != "":
         return call_value
     for name in dict.fromkeys((f"DANACO_CODE_MCP_{area.upper()}_{param.upper()}", f"DANACO_CODE_MCP_CORE_{param.upper()}")):
@@ -732,7 +732,7 @@ def lint_text(text: str, mode: str = "text", verbatim: Iterable[str] | str = ())
     """Naruszenia reguł czystego wyniku w ramie tekstu (pusta lista = czysty). Wiersz nagłówkowy `@ …` (verbose) jest pomijany.
 
     `verbatim` to fragmenty treści pobranej albo odczytanej (dokument, plik, strona): są pomijane, bo narzędzie nie ma wpływu na ich
-    postać (np. nagłówki Markdown w stronie). Sprawdzana jest tylko rama dodana przez narzędzie."""
+    postać (na przykład nagłówki Markdown w stronie). Sprawdzana jest tylko rama dodana przez narzędzie."""
     for fragment in ([verbatim] if isinstance(verbatim, str) else verbatim):
         if fragment:
             text = text.replace(fragment, "content")
@@ -1153,7 +1153,7 @@ def _header_line(call: _Call, verbosity: str) -> str:
 
 def _stamp_result(result: dict[str, Any] | None) -> dict[str, Any] | None:
     """Wynik `tools/call`: pierwszy tekst zaczyna się od oznaczenia KRÓTKIEGO (PEŁNEGO zapisał już rdzeń w trybie verbose),
-    a `_meta.danaco` niesie obiekt oznaczenia; inne odpowiedzi (np. `tools/list`) bez zmian."""
+    a `_meta.danaco` niesie obiekt oznaczenia; inne odpowiedzi (na przykład `tools/list`) bez zmian."""
     if not isinstance(result, dict) or not isinstance(result.get("content"), list):
         return result
     content = list(result["content"])

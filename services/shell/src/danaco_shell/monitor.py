@@ -27,7 +27,7 @@ from danaco_core import mcp_notify
 from danaco_shell import jobs as shell_jobs
 
 UNTIL = ("match", "exit", "timeout")
-#: Najdłuższe oczekiwanie jednego wywołania (reguła 3 sekund, taksonomia nazw, sekcja „Program Danaco Shell”); ta sama wartość co `tools.WAIT_MAX_S`.
+#: Najdłuższe oczekiwanie jednego wywołania (reguła trzech sekund, taksonomia nazw, sekcja „Program Danaco Shell”); ta sama wartość co `tools.WAIT_MAX_S`.
 WAIT_MAX_S = 3
 READ_LIMIT = 256 * 1024
 POLL_S = 0.25

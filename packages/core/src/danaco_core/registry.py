@@ -12,7 +12,7 @@
 
 Każdy program ma własny `mcp_core.Server` z dotychczasowymi opcjami (obszar, bramka, błędy znane, prompty) i deklaruje się przez
 `ProgramInfo`. `AggregateServer` prowadzi jedną pętlę stdio: `initialize` składa zdolności i instrukcje programów, `tools/list` łączy
-narzędzia po kontroli nazw, a `tools/call` i metody własne programu (np. `prompts/*`) przekazuje serwerowi programu-właściciela.
+narzędzia po kontroli nazw, a `tools/call` i metody własne programu (na przykład `prompts/*`) przekazuje serwerowi programu-właściciela.
 """
 from __future__ import annotations
 

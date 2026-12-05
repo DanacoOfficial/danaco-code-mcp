@@ -41,7 +41,7 @@ class SessionCallTests(base.ShellCase):
 
     def test_second_call_to_a_busy_shell_gets_busy_error_and_other_shell_works(self):
         outcome: list = []
-        # reguła 3 sekund: drugie wywołanie czeka na powłokę najwyżej 3 s; polecenie trwa dłużej, więc dostaje błąd zajętości
+        # reguła trzech sekund: drugie wywołanie czeka na powłokę najwyżej 3 s; polecenie trwa dłużej, więc dostaje błąd zajętości
         thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; perl -e 'select(undef,undef,undef,8)'; echo first")))
         thread.start()
         self.wait_for_file("started")
@@ -178,7 +178,7 @@ class SessionCallTests(base.ShellCase):
         return row
 
     def test_foreground_timeout_returns_bg_line_and_the_job_keeps_running(self):
-        # reguła 3 sekund: czas pierwszego planu jest stały; dłuższe polecenie przechodzi w tło bez przerywania
+        # reguła trzech sekund: czas pierwszego planu jest stały; dłuższe polecenie przechodzi w tło bez przerywania
         started = time.time()
         result = self.run_shell("perl -e 'select(undef,undef,undef,4)'; echo skonczone")
         elapsed = time.time() - started

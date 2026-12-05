@@ -13,7 +13,7 @@
 - `etag(content)` = pierwsze `DANACO_CODE_MCP_CORE_ETAG_LEN` (12) znaków sha256 treści; `is_unchanged(unchanged_since, etag)` rozstrzyga
   odpowiedź `unchanged:true` bez treści.
 - `ContentCache`: LRU w pamięci procesu (limit bajtów) + dysk w `DANACO_CODE_MCP_CORE_CACHE_DIR` (limit `DANACO_CODE_MCP_CORE_CACHE_MAX_MB`,
-  czyszczenie najstarszych). Wpis ma walidator (np. ścieżka, inode, mtime_ns, rozmiar — `file_validator`); zmiana walidatora unieważnia
+  czyszczenie najstarszych). Wpis ma walidator (na przykład ścieżka, inode, mtime_ns, rozmiar — `file_validator`); zmiana walidatora unieważnia
   wpis.
 - `SnapshotStore`: migawki wyniku dla `cursor` (TTL `DANACO_CODE_MCP_CORE_CURSOR_TTL_S`, najwyżej `DANACO_CODE_MCP_CORE_CURSOR_MAX` migawek
   na proces). Migawka wypchnięta limitem albo starsza niż TTL znika z pamięci i z dysku; plik na dysku służy tylko do odczytu

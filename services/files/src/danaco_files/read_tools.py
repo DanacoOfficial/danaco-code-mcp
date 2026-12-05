@@ -754,7 +754,7 @@ def _glob_row(entry: dict, columns: list[str], root: str, style: str) -> str:
 
 
 class _Render:
-    """Leniwy render wiersza strony listowej: funkcja wpis→wiersz oraz serializowalny deskryptor odtwarzający render dla kolejnych stron kursora."""
+    """Leniwy render wiersza strony listowej: funkcja wpis na wiersz oraz serializowalny deskryptor odtwarzający render dla kolejnych stron kursora."""
 
     __slots__ = ("fn", "meta")
 

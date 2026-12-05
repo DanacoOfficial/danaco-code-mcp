@@ -82,7 +82,7 @@ class BashSessionTests(unittest.TestCase):
         self.assertIn("odtworzona z migawki", text)
 
     def test_03_timeout_moves_to_background(self) -> None:
-        # reguła 3 sekund: polecenie dłuższe niż 3 s przechodzi w tło bez przerywania (bez pola timeout_s)
+        # reguła trzech sekund: polecenie dłuższe niż 3 s przechodzi w tło bez przerywania (bez pola timeout_s)
         failed, text, data = self.call("Bash", {"command": "perl -e 'select(undef,undef,undef,4)'; echo slow-done"})
         self.assertFalse(failed, text)
         self.assertIn("BG job-", text)

@@ -14,13 +14,13 @@ Układ katalogu wyników: katalog sesji z plikami `activity.jsonl`, `activity.md
 `files/`. Domyślnie `$TMPDIR/danaco-tools/activity`; miejsce widoczne dla Danaco Official wskazuje zmienna, nie ten moduł.
 
 `save_to`:
-- ścieżka względna → pod podkatalogiem `files/` katalogu sesji (po rozwiązaniu nie może z niego wyjść, także przez dowiązanie);
-- ścieżka bezwzględna → tylko w korzeniach z `DANACO_CODE_MCP_CORE_SAVE_TO_ROOTS` (domyślnie wyłącznie katalog wyników);
+- ścieżka względna na pod podkatalogiem `files/` katalogu sesji (po rozwiązaniu nie może z niego wyjść, także przez dowiązanie);
+- ścieżka bezwzględna na tylko w korzeniach z `DANACO_CODE_MCP_CORE_SAVE_TO_ROOTS` (domyślnie wyłącznie katalog wyników);
 - każda ścieżka przechodzi `mcp_guard.check_path("write", …)`;
-- plik 0660 (katalogi 0770), tworzony atomowo (`O_EXCL`); kolizja nazwy → sufiks `-2`, `-3`… (chyba że
+- plik 0660 (katalogi 0770), tworzony atomowo (`O_EXCL`); kolizja nazwy na sufiks `-2`, `-3`… (chyba że
   `DANACO_CODE_MCP_CORE_SAVE_TO_OVERWRITE=1`, wtedy nadpisanie przez plik tymczasowy i `os.replace`).
 Odpowiedź po zapisie: `saved_to`, rozmiar, skrót i podgląd `DANACO_CODE_MCP_CORE_SAVE_PREVIEW_LINES` (10) pierwszych wierszy.
-Po zapisie rdzeń dostaje odnośnik do pliku (`zapis save_to (<rozmiar>)`): ścieżka względna → zasób sesji `files/`, bezwzględna → plik.
+Po zapisie rdzeń dostaje odnośnik do pliku (`zapis save_to (<rozmiar>)`): ścieżka względna na zasób sesji `files/`, bezwzględna na plik.
 """
 from __future__ import annotations
 

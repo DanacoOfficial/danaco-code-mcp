@@ -564,7 +564,7 @@ class TaskStore:
     def _assign_ids(tasks: dict, prepared: list[dict], dedupe: bool,
                     next_id: int) -> tuple[list[tuple[dict, str]], list[dict], dict[str, str], int]:
         """Przydziela numery nowym zadaniom wsadu; przy `dedupe` temat równy otwartemu zadaniu daje duplikat zamiast nowego zadania.
-        Zwraca (nowe zadania z numerami, duplikaty, mapę ref → numer, następny wolny numer)."""
+        Zwraca (nowe zadania z numerami, duplikaty, mapę ref na numer, następny wolny numer)."""
         duplicates: list[dict] = []
         fresh: list[tuple[dict, str]] = []
         seen = {" ".join(t["subject"].casefold().split()): tid for tid, t in tasks.items() if t["status"] in OPEN}

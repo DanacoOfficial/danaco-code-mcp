@@ -94,7 +94,7 @@ class CancelTests(unittest.TestCase):
         tools.SERVER.handle({"jsonrpc": "2.0", "id": 60, "method": "tools/call",
                              "params": {"name": "Bash", "arguments": {"command": "perl -e 'select(undef,undef,undef,20)'", "background": True}}}, sync=True)
         started = time.monotonic()
-        self.start(61, "Jobs", {"action": "status", "wait_s": 3})  # reguła 3 sekund: wait_s najwyżej 3 s
+        self.start(61, "Jobs", {"action": "status", "wait_s": 3})  # reguła trzech sekund: wait_s najwyżej 3 s
         time.sleep(0.5)
         self.cancel(61)
         self.assertTrue(self.wait_until(lambda: not [t for t in tools.core.TOOL_THREADS if t.is_alive()], 10))
