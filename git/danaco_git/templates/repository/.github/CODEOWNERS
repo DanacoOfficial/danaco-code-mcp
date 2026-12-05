@@ -1,0 +1,13 @@
+# Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/CODEOWNERS
+# Responsibility:   Assigns code owners for the review of pull requests.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          @@VERSION@@, @@DATE@@
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Właściciele kodu: GitHub zgłasza ich do przeglądu każdego pull requesta.
+* @@CODE_OWNERS@@

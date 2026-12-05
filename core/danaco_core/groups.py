@@ -91,8 +91,9 @@ ENTRIES: tuple[Entry, ...] = (
         "notatniki Jupyter, a na żądanie podaje metadane plików. Użyj jej do każdej pracy na plikach tekstowych i "
         "kodzie źródłowym.", "files"),
     _tools("DanacoGit", "Repozytorium git",
-        "Pokazuje stan, zmiany i historię repozytorium git, zarządza gałęziami i tworzy rewizje. Rewizja nie powstanie "
-        "na gałęzi chronionej, pliki z poświadczeniami są pomijane, a zmiany nie są wysyłane do repozytorium zdalnego.", "git"),
+        "Pokazuje stan, zmiany i historię repozytorium git, zarządza gałęziami, tworzy rewizje i zakłada nowe projekty wraz z "
+        "repozytorium GitHub. Rewizja nie powstanie na gałęzi chronionej, pliki z poświadczeniami są pomijane, a zmiany nie "
+        "są wysyłane do repozytorium zdalnego.", "git"),
     _tools("DanacoLsp", "Analiza kodu",
         "Pomaga poruszać się po kodzie źródłowym. Wskazuje definicje symboli i odwołania do nich, podaje błędy "
         "kompilacji oraz wyszukuje klasy, funkcje i stałe po nazwie w całym repozytorium. Użyj jej, gdy trzeba "
@@ -340,6 +341,7 @@ LEVEL2: dict[str, str] = {
     "GitShow": "Wyświetla zawartość jednej rewizji, czyli jej metadane, pełny komunikat i diff wprowadzonych zmian, z możliwością zawężenia do wybranych plików. Wykaz wielu rewizji daje GitLog, a zmiany niezatwierdzone pokazuje GitDiff.",
     "GitBranch": "Wykazuje lokalne gałęzie repozytorium git, tworzy nową gałąź i przełącza na istniejącą. Usuwanie gałęzi, wysyłanie zmian do repozytorium zdalnego i wymuszanie zmian nie są dostępne.",
     "GitCommit": "Tworzy rewizję ze wskazanych plików albo ze wszystkich zmian, z komunikatem w formacie Conventional Commits i stopką autorstwa Danaco Agent. Rewizja nie powstanie na gałęzi chronionej ani z plikami zawierającymi poświadczenia, a zmiany nie są wysyłane do repozytorium zdalnego.",
+    "GitRepositoryCreate": "Zakłada nowy projekt: drzewo katalogów pod podaną lokalizacją, repozytorium git z szablonu Danaco i repozytorium GitHub z ustawieniami, zestawem reguł i pierwszym wypchnięciem. Wywołanie z dry_run pokazuje plan, a ustawień istniejącego repozytorium nie zmienia.",
     "Lsp": "Wykonuje na pliku kodu operację serwera języka, taką jak przejście do definicji, wyszukanie odwołań, opis symbolu, wykaz symboli lub diagnostyka błędów. Bez dostępnego serwera języka wynik pochodzi z analizy lokalnej, a symbol według nazwy w całym repozytorium wyszukuje SearchCode.",
     "SearchCode": "Wyszukuje w repozytorium definicje klas, funkcji, metod, stałych i typów według nazwy lub jej fragmentu i zwraca plik, wiersz oraz rodzaj symbolu. Zwykły tekst w plikach wyszukuje SearchContent, a odwołania i definicje w miejscu użycia Lsp.",
     "Fetch": "Pobiera stronę lub dane spod adresu internetowego i zwraca treść jako markdown, tekst, tabele, odnośniki, nagłówki HTTP albo metadane. Adresy prywatne i lokalne są zablokowane, a strony według tematu wyszukuje SearchWeb.",
