@@ -187,8 +187,9 @@ def github_error(error: repository_remote.GitHubError) -> GitError:
 
 def plan(options: CreateOptions, paths: dict[str, str], kind: str) -> list[dict[str, str]]:
     """Zwraca wykaz kroków dla dry_run z opisem skutków."""
-    steps = [{"step": "directories", "effect": f"drzewo katalogów {paths['project']}: README.md, repository/, worktrees/"
-                                               + "".join(f", {name}/" for name in options.account_directories)}]
+    steps = [{"step": "directories", "effect": f"pełne drzewo katalogów projektu {paths['project']} (standard 2.2): README.md, "
+                                                 + ", ".join(f"{name}/" for name in repository_scaffold.PROJECT_DIRECTORIES) + ", logs/deployments.tsv, .deployments.lock"
+                                                 + "".join(f", {name}/" for name in options.account_directories)}]
     if not options.local_only:
         steps.append({"step": "github_repository", "effect": f"repozytorium {options.owner}/{options.name} ({options.visibility}), "
                                                               f"właściciel typu {kind}: ustawienia scalania, tematy, etykiety, bezpieczeństwo"})
@@ -203,21 +204,27 @@ def plan(options: CreateOptions, paths: dict[str, str], kind: str) -> list[dict[
 
 
 def create_layout(options: CreateOptions, paths: dict[str, str], journal: Journal) -> list[str]:
+    """Zakłada pełny układ katalogu projektu i zwraca ścieżki z pierwszego poziomu (podkatalogi i dzienniki wynikają z układu standardu)."""
     created: list[str] = []
     try:
         os.mkdir(paths["project"])
         journal.add(f"katalog {paths['project']}", lambda: shutil.rmtree(paths["project"]))
-        for key, path in paths.items():
-            if key in ("project", "readme"):
-                continue
+        directories = [os.path.join(paths["project"], name) for name in repository_scaffold.PROJECT_DIRECTORIES]
+        directories += [path for key, path in paths.items() if key.startswith("account:") and path not in directories]
+        for path in directories:
             os.mkdir(path)
             created.append(path)
         if options.directory_mode:
             for path in [paths["project"], *created]:
                 os.chmod(path, int(options.directory_mode, 8))
+        for name, content in repository_scaffold.PROJECT_FILES:
+            path = os.path.join(paths["project"], name)
+            with open(path, "w", encoding="utf-8", newline="\n") as stream:
+                stream.write(content)
+            created.append(path)
     except OSError as error:
         raise GitError("internal", f"Utworzenie drzewa katalogów w {paths['project']}: {error}") from None
-    return [paths["project"], *created]
+    return [paths["project"], *[path for path in created if os.path.dirname(path) == paths["project"]]]
 
 
 def remote_url(options: CreateOptions) -> str:
