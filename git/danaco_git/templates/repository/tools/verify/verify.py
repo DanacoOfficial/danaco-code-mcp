@@ -27,6 +27,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import dataclass, field
 
@@ -68,6 +69,70 @@ class Step:
     def failed(self, strict_missing: bool) -> bool:
         """Zwraca prawdę, gdy krok jest niepowodzeniem; brak programu liczy się tylko przy ścisłym trybie."""
         return self.status == "fail" or (self.status == "missing" and strict_missing)
+
+
+def untracked_files(root: str) -> set[str]:
+    """Zwraca pliki nieśledzone i niezignorowane repozytorium (stan przed i po przebiegu testów)."""
+    names = git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all").split("\0")
+    return {name[3:] for name in names if name.startswith("?? ")}
+
+
+def project_entries(root: str) -> set[str]:
+    """Zwraca wpisy katalogu projektu poza katalogiem `repository` (głębokość do trzech poziomów); pusty zbiór, gdy repozytorium nie leży w projekcie."""
+    if os.path.basename(root) != "repository":
+        return set()
+    project = os.path.dirname(root)
+    found: set[str] = set()
+    for directory, names, files in os.walk(project):
+        depth = os.path.relpath(directory, project).count(os.sep)
+        names[:] = [name for name in names if not (directory == project and name == "repository") and name not in (".git", "node_modules")]
+        if depth >= 2:
+            names[:] = []
+        found.update(os.path.relpath(os.path.join(directory, name), project) + "/" for name in names)
+        found.update(os.path.relpath(os.path.join(directory, name), project) for name in files)
+    return found
+
+
+class TestSandbox:
+    """Klasa TestSandbox wykonuje regułę tests.leaves-no-files: przebieg testów dostaje własny katalog tymczasowy (TMPDIR), a po przebiegu nie może zostać
+    w nim, w repozytorium ani w katalogu projektu żaden nowy plik ani katalog."""
+
+    VARIABLES = ("TMPDIR", "TEMP", "TMP")
+
+    def __init__(self, root: str) -> None:
+        self.root = root
+        self.directory = ""
+        self.saved: dict[str, str | None] = {}
+        self.untracked: set[str] = set()
+        self.project: set[str] = set()
+        self.started = 0.0
+
+    def start(self) -> None:
+        """Funkcja start tworzy katalog przebiegu, ustawia zmienne katalogu tymczasowego i zapisuje stan przed testami."""
+        self.started = time.perf_counter()
+        self.directory = tempfile.mkdtemp(prefix="verify-tests-")
+        self.saved = {name: os.environ.get(name) for name in self.VARIABLES}
+        for name in self.VARIABLES:
+            os.environ[name] = self.directory
+        self.untracked = untracked_files(self.root)
+        self.project = project_entries(self.root)
+
+    def finish(self) -> Step:
+        """Funkcja finish porównuje stan po testach ze stanem przed, usuwa katalog przebiegu i przywraca zmienne; zwraca krok wyniku."""
+        leaks = []
+        for directory, names, files in os.walk(self.directory):
+            leaks.extend(os.path.join(directory, name) + "/" for name in names)
+            leaks.extend(os.path.join(directory, name) for name in files)
+        leaks = [f"{os.path.relpath(path, self.directory)}: pozostało w katalogu tymczasowym przebiegu testów (TMPDIR); test sprząta po sobie przez TemporaryDirectory albo addCleanup" for path in sorted(leaks)]
+        leaks += [f"{path}: nowy plik nieśledzony w repozytorium po przebiegu testów; test nie zapisuje w repozytorium, a plik tymczasowy kieruje do TMPDIR" for path in sorted(untracked_files(self.root) - self.untracked)]
+        leaks += [f"{path}: nowy wpis w katalogu projektu po przebiegu testów; wyniki testów nie leżą w katalogu projektu" for path in sorted(project_entries(self.root) - self.project)]
+        shutil.rmtree(self.directory, ignore_errors=True)
+        for name, value in self.saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+        return Step("tests", "tests.leaves-no-files", "fail" if leaks else "ok", time.perf_counter() - self.started, leaks[:OUTPUT_TAIL_LINES])
 
 
 def git(root: str, *arguments: str, check: bool = False) -> str:
@@ -426,9 +491,13 @@ def run_level(root: str, config: dict, level: str, base: str, only: set[str] | N
     components = find_components(root, files, config)
     timeout = int(config.get("step_timeout", DEFAULT_STEP_TIMEOUT))
     steps: list[Step] = []
+    sandbox: TestSandbox | None = None
     for stage in LEVELS[level]:
         if only is not None and stage not in only and str(STAGE_NUMBERS[stage]) not in only:
             continue
+        if stage in ("tests", "quality", "property") and sandbox is None:
+            sandbox = TestSandbox(root)
+            sandbox.start()
         if stage == "static":
             steps += stage_static(root, config, components, changed, timeout)
             steps += repository_steps(root, config, level, base, files if changed is None else [name for name in files if name in changed], timeout)
@@ -447,6 +516,8 @@ def run_level(root: str, config: dict, level: str, base: str, only: set[str] | N
             steps += stage_secrets(root, config, base, staged)
         elif stage == "audit":
             steps += stage_audit(root, config, timeout)
+    if sandbox is not None:
+        steps.append(sandbox.finish())
     return steps
 
 
