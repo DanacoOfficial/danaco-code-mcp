@@ -37,6 +37,7 @@ sys.path.insert(0, HERE)
 import configurability  # noqa: E402
 import rules  # noqa: E402
 import techniques  # noqa: E402
+from languages import ecosystems  # noqa: E402
 import web_stage  # noqa: E402
 from findings import Finding, Step  # noqa: E402
 
@@ -47,11 +48,11 @@ STATUS_CONTEXT = "danaco/verification"
 MODES = ("report", "block")
 LEVELS = {
     "pre-commit": ("static", "rules", "hollow", "config", "standard", "secrets"),
-    "pre-push": ("static", "rules", "deep", "hollow", "tests", "config", "standard", "secrets"),
-    "full": ("static", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "migrations", "dependencies", "names", "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets"),
-    "release": ("static", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets", "audit"),
+    "pre-push": ("static", "ecosystems", "rules", "deep", "hollow", "tests", "config", "standard", "secrets"),
+    "full": ("static", "ecosystems", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "migrations", "dependencies", "names", "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets"),
+    "release": ("static", "ecosystems", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets", "audit"),
 }
-STAGE_NUMBERS = {"static": 1, "rules": 1, "deep": 1, "tests": 2, "race": 2, "quality": 3, "hollow": 3, "mutation": 3, "flaky": 3, "migrations": 4, "dependencies": 4, "names": 1, "headers": 1, "contracts": 4, "properties": 4, "property": 4, "web": 4, "config": 5, "standard": 6, "secrets": 6, "audit": 7}
+STAGE_NUMBERS = {"static": 1, "ecosystems": 1, "rules": 1, "deep": 1, "tests": 2, "race": 2, "quality": 3, "hollow": 3, "mutation": 3, "flaky": 3, "migrations": 4, "dependencies": 4, "names": 1, "headers": 1, "contracts": 4, "properties": 4, "property": 4, "web": 4, "config": 5, "standard": 6, "secrets": 6, "audit": 7}
 SANDBOX_STAGES = ("tests", "race", "quality", "mutation", "flaky", "property", "migrations")
 PYTEST_PARALLEL = ["-n", "auto", "--dist", "loadfile"]
 MANIFESTS = {"pyproject.toml": "python", "requirements.txt": "python", "package.json": "node", "go.mod": "go", "Cargo.toml": "rust"}
@@ -527,6 +528,8 @@ def run_level(root: str, config: dict, level: str, base: str, only: set[str] | N
                 else:
                     steps += techniques.run_stage(root, settings, "tests", None, workdir)
                 steps += shell_tests(root, config, timeout)
+            elif stage == "ecosystems":
+                steps += ecosystems.run(root, config, files if changed is None else [name for name in files if name in changed])
             elif stage == "rules":
                 steps += rules.run_rules(root, config, files, changed if staged else None, None, fix)
             elif stage in ("deep", "race", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts", "properties"):

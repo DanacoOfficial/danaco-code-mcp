@@ -118,3 +118,8 @@ tools/verify/runtime/browser_probe.js	tools/verify/runtime/browser_probe.js	full
 tests/verify/test_runtime.py	test-suite/verify/test_runtime.py	full	0644
 tools/verify/seo/seo_check.py	tools/verify/seo/seo_check.py	full	0644
 tests/verify/test_seo.py	test-suite/verify/test_seo.py	full	0644
+tools/verify/languages/__init__.py	tools/verify/languages/__init__.py	full	0644
+tools/verify/languages/ecosystems.py	tools/verify/languages/ecosystems.py	full	0644
+tools/verify/languages/provider.py	tools/verify/languages/provider.py	full	0644
+tools/verify/languages/python_rules.py	tools/verify/languages/python_rules.py	full	0644
+tools/verify/languages/suites.py	tools/verify/languages/suites.py	full	0644
