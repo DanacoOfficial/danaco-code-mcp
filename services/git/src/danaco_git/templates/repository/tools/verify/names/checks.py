@@ -92,9 +92,8 @@ def propose(dictionary: Dictionary, name: str) -> str:
     """Funkcja zwraca nazwę z członami polskimi zastąpionymi odpowiednikami; pusty napis, gdy któregoś członu nie da się zastąpić."""
     complete = True
 
-    def swap(match: re.Match) -> str:
+    def swap(token: str) -> str:
         nonlocal complete
-        token = match.group(0)
         if not dictionary.polish(token):
             return token
         target = dictionary.replacement(token)
@@ -103,7 +102,11 @@ def propose(dictionary: Dictionary, name: str) -> str:
             return token
         return target.capitalize() if token[:1].isupper() else target
 
+<<<<<<< HEAD
     result = re.sub(r"[A-ZĄĆĘŁŃÓŚŹŻ]?[a-ząćęłńóśźż0-9]+|[A-ZĄĆĘŁŃÓŚŹŻ0-9]+", swap, name)
+=======
+    result = re.sub(r"[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ0-9]+", lambda run: "".join(swap(piece) for piece in CAMEL.split(run.group(0))), name)
+>>>>>>> fix(verify): register stage 3 files in the manifest and correct findings from the first test run
     return result if complete and result != name else ""
 
 

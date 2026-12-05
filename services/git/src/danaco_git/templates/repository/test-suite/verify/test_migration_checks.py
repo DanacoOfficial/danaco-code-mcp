@@ -45,7 +45,7 @@ def merge(*parts):
 
 def sums(files, skip=()):
     """Funkcja zwraca treść wykazu sum dla plików migracji (bez pominiętych)."""
-    rows = [f"{hashlib.sha256((text if text.endswith("\n") else text + "\n").encode()).hexdigest()}\t{path}" for path, text in sorted(files.items()) if path.endswith(".sql") and path not in skip]
+    rows = [f"{hashlib.sha256((text if text.endswith(chr(10)) else text + chr(10)).encode()).hexdigest()}\t{path}" for path, text in sorted(files.items()) if path.endswith(".sql") and path not in skip]
     return "\n".join(rows) + "\n"
 
 
@@ -76,7 +76,7 @@ STATIC_OK = [
 
 # błędy dynamiczne: (nazwa, pliki, reguła, ścieżka, wiersz)
 DYNAMIC_BUGS = [
-    ("up-syntax", pair(1, "a", "CREATE TABLE a (id integer;", "SELECT 1;"), "migrations.up-failed", "migrations/001_a.up.sql", 1),
+    ("up-syntax", pair(1, "a", "CREATE TABEL a (id integer);", "SELECT 1;"), "migrations.up-failed", "migrations/001_a.up.sql", 1),
     ("up-missing-table", merge(BASE, pair(2, "b", "-- widok\nINSERT INTO missing VALUES (1);", "SELECT 1;")), "migrations.up-failed", "migrations/002_b.up.sql", 2),
     ("up-duplicate-table", merge(BASE, pair(2, "b", "CREATE TABLE a (id integer);", "SELECT 1;")), "migrations.up-failed", "migrations/002_b.up.sql", 1),
     ("up-unknown-type", pair(1, "a", "CREATE TABLE a (id nosuchtype);", "SELECT 1;"), "migrations.up-failed", "migrations/001_a.up.sql", 1),
@@ -99,7 +99,7 @@ DYNAMIC_BUGS = [
                                        "DROP TABLE a;")), "migrations.roundtrip-schema-differs", "migrations/001_a.up.sql", 1),
     ("roundtrip-database-setting", merge(pair(1, "a", "DO $$ BEGIN IF current_setting('verify.seen', true) IS NULL THEN EXECUTE 'ALTER DATABASE postgres SET verify.seen = 1'; CREATE TABLE first_run (id integer); END IF; END $$;",
                                               "DROP TABLE IF EXISTS first_run;")), "migrations.roundtrip-schema-differs", "migrations/001_a.up.sql", 1),
-    ("roundtrip-database-comment", merge(pair(1, "a", "DO $$ BEGIN IF shobj_description((SELECT oid FROM pg_database WHERE datname = 'postgres'), 'pg_database') IS NULL THEN COMMENT ON DATABASE postgres IS 'x'; CREATE TABLE first_run (id integer); END IF; END $$;",
+    ("roundtrip-database-comment", merge(pair(1, "a", "DO $$ BEGIN IF shobj_description((SELECT oid FROM pg_database WHERE datname = 'postgres'), 'pg_database') IS DISTINCT FROM 'x' THEN COMMENT ON DATABASE postgres IS 'x'; CREATE TABLE first_run (id integer); END IF; END $$;",
                                                  "DROP TABLE IF EXISTS first_run;")), "migrations.roundtrip-schema-differs", "migrations/001_a.up.sql", 1),
 ]
 DYNAMIC_OK = [
@@ -234,7 +234,3 @@ for _name, _rule, _path, _line in CS_BUGS:
 
 if __name__ == "__main__":
     unittest.main()
-
-# Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
-# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
-# Support: support@danaco-group.pl
