@@ -26,6 +26,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 
 from findings import ToolFailure, ToolMissing
 
@@ -39,13 +40,25 @@ def setting(name: str, default: str = "") -> str:
     return os.environ.get(PREFIX + name, default)
 
 
+_DISCOVERED: dict[tuple[str, tuple[str, ...]], str] = {}
+
+
 def _output(program: str, arguments: list[str]) -> str:
-    """Funkcja zwraca standardowe wyjście programu z PATH albo pusty napis, gdy programu nie ma albo zakończył się błędem."""
+    """Funkcja zwraca standardowe wyjście programu z PATH albo pusty napis, gdy programu nie ma albo zakończył się błędem; wynik jest pamiętany do końca procesu."""
+    key = (program, tuple(arguments))
+    if key not in _DISCOVERED:
+        _DISCOVERED[key] = _run_discovery(program, arguments)
+    return _DISCOVERED[key]
+
+
+def _run_discovery(program: str, arguments: list[str]) -> str:
+    """Funkcja uruchamia program wykrywania."""
     found = shutil.which(program, path=os.pathsep.join(filter(None, [setting("PROGRAMS_BIN"), os.environ.get("PATH", "")])))
     if found is None:
         return ""
     try:
-        done = subprocess.run([found, *arguments], capture_output=True, text=True, check=False, timeout=60)
+        with tempfile.TemporaryDirectory(prefix="provider-") as scratch:
+            done = subprocess.run([found, *arguments], capture_output=True, text=True, check=False, timeout=60, cwd=scratch, env={**os.environ, "TMPDIR": scratch, "NODE_DISABLE_COMPILE_CACHE": "1"})
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return done.stdout if done.returncode == 0 else ""

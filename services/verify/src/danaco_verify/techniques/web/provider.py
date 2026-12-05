@@ -29,12 +29,23 @@ BROWSER_PROGRAMS = ("node", "lighthouse")
 INSTALL_LOCATION = re.compile(r"Install location:\s+(\S+)")
 
 
+_DISCOVERED: dict[tuple[str, tuple[str, ...]], str] = {}
+
+
 def _output(chain: ProviderChain, program: str, arguments: list[str], cwd: str) -> str:
-    """Zwraca standardowe wyjście programu dostawcy lokalnego albo pusty napis, gdy programu lokalnie nie ma albo zakończył się błędem."""
+    """Zwraca standardowe wyjście programu dostawcy lokalnego albo pusty napis, gdy programu lokalnie nie ma albo zakończył się błędem; wynik wykrycia jest pamiętany do końca procesu."""
+    key = (program, tuple(arguments))
+    if key not in _DISCOVERED:
+        _DISCOVERED[key] = _run_discovery(chain, program, arguments, cwd)
+    return _DISCOVERED[key]
+
+
+def _run_discovery(chain: ProviderChain, program: str, arguments: list[str], cwd: str) -> str:
+    """Uruchamia program wykrywania u dostawcy lokalnego."""
     if chain.locate(program) is None:
         return ""
     try:
-        done = chain.local.run(program, arguments, cwd, timeout=60)
+        done = chain.local.run(program, arguments, cwd, env={"TMPDIR": cwd, "NODE_DISABLE_COMPILE_CACHE": "1"}, timeout=60)
     except (ProgramMissing, ProviderError):
         return ""
     return done.stdout if done.code == 0 else ""
