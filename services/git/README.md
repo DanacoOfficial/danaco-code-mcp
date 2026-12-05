@@ -18,6 +18,7 @@ Odczyt stanu i zmian repozytorium oraz zapisy pod ścisłą polityką: `GitStatu
 - Katalog repozytorium (`repo`, domyślnie katalog roboczy serwera) i każda ścieżka z `paths`/`files` przechodzą przez `mcp_guard.check_path`; ścieżka poza repozytorium jest odrzucana, a rewizje i nazwy gałęzi są walidowane (brak opcji, białych znaków i `check-ref-format`).
 - `GitDiff`, `GitShow` i `GitCommit` zapisują diff przez `preview.store_diff` i zgłaszają zdarzenie `git` z `diff_ref`; `GitStatus` zgłasza gałąź i liczbę zmian. Długie wyniki ucina i przelewa do pliku rdzeń (`finalize_text`); wynik `GitLog` jest stronicowany polami `max_count` i `skip` (`next_skip`).
 - Zapisy (`GitCommit`, `GitBranch`) podlegają polityce z modułu `policy` — patrz `program.md`. Push, force, `--no-verify` i usuwanie gałęzi nie są dostępne.
+- `ProjectVerify` weryfikuje projekt silnikiem `danaco_verify` (katalog `services/verify`): ustalenia z plikiem, wierszem, wyjaśnieniem i statusem poprawki; parametry `path`, `mode` (`check`, `fix`), `scope` (`staged`, `full`, `release`), `areas`, `format` (`text`, `json`); ten sam silnik uruchamia polecenie `danaco-project-verify`.
 - `GitRepositoryCreate` zakłada nowy projekt (drzewo katalogów, repozytorium z szablonu, repozytorium GitHub z ustawieniami) według parametrów podanych jawnie przez wywołującego; kod nie zawiera ścieżek hosta. Pierwszy push nowego repozytorium wykonuje to narzędzie; pozostałe operacje zapisu pozostają pod polityką.
 
 ## Moduły

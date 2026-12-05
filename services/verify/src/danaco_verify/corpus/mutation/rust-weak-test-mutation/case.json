@@ -1,0 +1,16 @@
+{
+  "area": "mutation",
+  "expect": [
+    {
+      "rule": "mutation.survived",
+      "path": "src/lib.rs"
+    }
+  ],
+  "config": {
+    "mutation_scope": "all"
+  },
+  "scope": "full",
+  "requires": [
+    "cargo"
+  ]
+}

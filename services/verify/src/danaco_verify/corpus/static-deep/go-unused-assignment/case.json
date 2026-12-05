@@ -1,0 +1,16 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "staticcheck:SA4006",
+      "path": "parse.go"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "go",
+    "staticcheck",
+    "nilaway"
+  ]
+}

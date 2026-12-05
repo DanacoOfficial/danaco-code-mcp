@@ -50,7 +50,7 @@ tools/                     gate.sh (bramka testów), danaco-header, standard/ (k
 | `services/vm/` | Danaco Vm | `VmCatalog`, `Vm<Pula><Operacja>` (Windows, Android, Linux, DesignStudio; 42) |
 | `services/cron/` | Danaco Cron | `CronCreate`, `CronList`, `CronDelete` |
 | `services/lsp/` | Danaco Lsp | `Lsp`, `SearchCode` |
-| `services/git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepositoryCreate` |
+| `services/git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepositoryCreate`, `ProjectVerify` |
 | `services/agents/` | Danaco Agents | narzędzia `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList` (opis: `services/agents/program.md`) |
 
 ## Narzędzia natywne

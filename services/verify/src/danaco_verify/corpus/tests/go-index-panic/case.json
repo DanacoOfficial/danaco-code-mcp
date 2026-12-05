@@ -1,0 +1,14 @@
+{
+  "area": "tests",
+  "expect": [
+    {
+      "rule": "test.failed.exception",
+      "path": "total.go"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "go"
+  ]
+}

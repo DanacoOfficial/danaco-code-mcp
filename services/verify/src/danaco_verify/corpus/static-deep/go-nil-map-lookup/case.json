@@ -1,0 +1,16 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "nilaway:",
+      "path": "lookup.go"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "go",
+    "staticcheck",
+    "nilaway"
+  ]
+}

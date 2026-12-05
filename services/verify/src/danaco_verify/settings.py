@@ -1,0 +1,89 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/verify/src/danaco_verify/settings.py
+# Responsibility:   Typed configuration of the engine from DANACO_CODE_MCP_VERIFY_* environment variables with defaults and validation.
+# Dependencies:     python3 (standard library only)
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+"""Konfiguracja silnika wyłącznie ze zmiennych środowiska DANACO_CODE_MCP_VERIFY_<NAZWA>: typ, wartość domyślna i walidacja w jednym miejscu; kod nie zna ścieżek żadnego hosta."""
+from __future__ import annotations
+
+import os
+import tempfile
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+PREFIX = "DANACO_CODE_MCP_VERIFY_"
+
+
+class SettingsError(ValueError):
+    """Wyjątek SettingsError oznacza niepoprawną wartość zmiennej środowiska; komunikat podaje nazwę zmiennej i oczekiwaną postać."""
+
+
+def _integer(env: Mapping[str, str], name: str, default: int, low: int, high: int) -> int:
+    raw = env.get(PREFIX + name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise SettingsError(f"{PREFIX}{name} musi być liczbą całkowitą z zakresu {low}..{high}; podano {raw!r}.") from None
+    if not low <= value <= high:
+        raise SettingsError(f"{PREFIX}{name} musi być liczbą całkowitą z zakresu {low}..{high}; podano {value}.")
+    return value
+
+
+def _list(env: Mapping[str, str], name: str, separator: str) -> tuple[str, ...]:
+    return tuple(item.strip() for item in env.get(PREFIX + name, "").split(separator) if item.strip())
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Klasa Settings zbiera ustawienia silnika; pola odpowiadają zmiennym DANACO_CODE_MCP_VERIFY_<NAZWA> (wielkimi literami)."""
+
+    programs_dir: tuple[str, ...] = field(default_factory=tuple)
+    remote_url: str = ""
+    remote_token_file: str = ""
+    remote_tool: str = "ProgramsRun"
+    remote_timeout: int = 900
+    step_timeout: int = 900
+    plugins: tuple[str, ...] = field(default_factory=tuple)
+    workdir: str = ""
+    base: str = "origin/main"
+
+    @classmethod
+    def from_environment(cls, env: Mapping[str, str] | None = None) -> Settings:
+        """Czyta ustawienia ze zmiennych środowiska (domyślnie os.environ); niepoprawna wartość to SettingsError."""
+        env = os.environ if env is None else env
+        url = env.get(PREFIX + "REMOTE_URL", "").strip()
+        if url and not url.startswith("https://"):
+            raise SettingsError(f"{PREFIX}REMOTE_URL musi zaczynać się od https://; podano {url!r}.")
+        token = env.get(PREFIX + "REMOTE_TOKEN_FILE", "").strip()
+        if url and not token:
+            raise SettingsError(f"{PREFIX}REMOTE_URL wymaga {PREFIX}REMOTE_TOKEN_FILE (bezwzględna ścieżka pliku z tokenem).")
+        if token and not os.path.isabs(token):
+            raise SettingsError(f"{PREFIX}REMOTE_TOKEN_FILE musi być ścieżką bezwzględną; podano {token!r}.")
+        return cls(programs_dir=_list(env, "PROGRAMS_DIR", os.pathsep), remote_url=url, remote_token_file=token,
+                   remote_tool=env.get(PREFIX + "REMOTE_TOOL", "").strip() or "ProgramsRun", remote_timeout=_integer(env, "REMOTE_TIMEOUT", 900, 5, 86400),
+                   step_timeout=_integer(env, "STEP_TIMEOUT", 900, 5, 86400), plugins=_list(env, "PLUGINS", ","),
+                   workdir=env.get(PREFIX + "WORKDIR", "").strip() or tempfile.gettempdir(), base=env.get(PREFIX + "BASE", "").strip() or "origin/main")
+
+
+DESCRIPTION = [
+    ("PROGRAMS_DIR", "katalogi z programami zewnętrznymi (rozdzielone separatorem ścieżek systemu), przeszukiwane przed PATH", "brak"),
+    ("REMOTE_URL", "adres HTTPS serwera MCP Danaco dostarczającego programy (odpowiednik ProgramsRun)", "brak (tylko źródło lokalne)"),
+    ("REMOTE_TOKEN_FILE", "bezwzględna ścieżka pliku z tokenem serwera; wymagana z REMOTE_URL; wartość tokenu nie trafia do wyników", "brak"),
+    ("REMOTE_TOOL", "nazwa narzędzia serwera uruchamiającego programy", "ProgramsRun"),
+    ("REMOTE_TIMEOUT", "limit czasu jednego wywołania zdalnego w sekundach (5..86400)", "900"),
+    ("STEP_TIMEOUT", "limit czasu jednego programu lokalnego w sekundach (5..86400)", "900"),
+    ("PLUGINS", "moduły Pythona z dodatkowymi obszarami (rozdzielone przecinkami), importowane przy starcie", "brak"),
+    ("WORKDIR", "katalog nadrzędny katalogów roboczych przebiegu", "katalog tymczasowy systemu"),
+    ("BASE", "gałąź bazowa porównań zmian", "origin/main"),
+]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

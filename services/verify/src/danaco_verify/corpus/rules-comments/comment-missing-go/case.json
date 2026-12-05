@@ -1,0 +1,13 @@
+{
+  "area": "rules-comments",
+  "expect": [
+    {
+      "rule": "comments.function-missing",
+      "path": "calc.go"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

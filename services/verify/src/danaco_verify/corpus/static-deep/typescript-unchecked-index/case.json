@@ -1,0 +1,15 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "tsc:",
+      "path": "src/pager.ts"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "tsc",
+    "oxlint"
+  ]
+}

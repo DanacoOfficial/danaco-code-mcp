@@ -31,13 +31,16 @@ TEST_PATTERNS = ("tests/*", "*/tests/*", "test-suite/*", "*/test-suite/*", "*_te
 DEFAULT_CONFIG_MODULES = ("*/config.*", "config.*", "*/settings.*", "settings.*", "*/config/*", "config/*", "*/constants.*", "constants.*")
 ABSOLUTE_ROOTS = ("etc", "var", "usr", "home", "opt", "srv", "mnt", "data", "root", "run", "tmp", "media", "Users")
 ALLOWED_ABSOLUTE = ("/dev/null", "/dev/stdin", "/dev/stdout", "/dev/stderr", "/usr/bin/env", "/bin/sh", "/bin/bash", "/usr/bin/python3")
-ALLOWED_HOSTS = ("www.w3.org", "schemas.xmlsoap.org", "json-schema.org", "www.danaco-group.pl", "github.com", "docs.github.com", "spdx.org", "semver.org", "example.com", "example.org")
+ALLOWED_HOSTS = ("socket.io", "www.w3.org", "schemas.xmlsoap.org", "json-schema.org", "www.danaco-group.pl", "github.com", "docs.github.com", "spdx.org", "semver.org", "example.com", "example.org")
 MAGIC_NAME = re.compile(r"(timeout|ttl|interval|delay|retries|retry|limit|max_|min_|batch|poll|backoff|expire|deadline|workers|threads|pool)", re.IGNORECASE)
 URL = re.compile(r"""["'`](https?|wss?|postgres(?:ql)?|mysql|redis|amqp|mongodb|ftp|sftp)://([^"'`/\s:@]+:[^"'`/\s@]*@)?([^"'`/\s:]+)(:\d+)?""")
 IPV4 = re.compile(r"""["'`](?:[^"'`]*[^\d."'`])?((?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?:/\d+)?["'`]""")
 HOST_LITERAL = re.compile(r"""["'`]localhost(?::\d+)?["'`]""")
 ABSOLUTE_PATH = re.compile(r"""["'`]((?:/(?:%s)(?:/[^"'`\s]*)?)|(?:[A-Za-z]:\\[^"'`\s]*))["'`]""" % "|".join(ABSOLUTE_ROOTS))
 CREDENTIAL = re.compile(r"""\b(dbname|database|db_name|db_user|db_username|username|pguser|pgdatabase|user\s*(?==))\s*[=:]\s*["'`]([A-Za-z][\w.-]{1,})["'`]""", re.IGNORECASE)
+DOMAIN_LITERAL = re.compile(r"""["'`]((?:[A-Za-z0-9-]+\.)+(?:pl|com|net|org|io|dev|eu|app|info|cloud))["'`]""")
+SIZE_NAME = re.compile(r"(size|bytes|capacity|buffer)", re.IGNORECASE)
+SIZE_MINIMUM = 1024
 PORT_ASSIGNMENT = re.compile(r"""\bport\s*(?:=|:|=>)\s*(\d{2,5})\b""", re.IGNORECASE)
 MAGIC_ASSIGNMENT = re.compile(r"""\b([A-Za-z_]\w*)\s*(?::\s*[\w\[\], |]+)?\s*(?:=|:)\s*(\d+(?:\.\d+)?)\b(?!\s*[.\w])""")
 ENV_READ_PATTERNS = (
@@ -168,10 +171,17 @@ def line_findings(path: str, number: int, line: str) -> list[Finding]:
         found.append(Finding("account-name", path, number, f"nazwa konta lub bazy {match.group(2)} zapisana w kodzie", "Nazwa konta i bazy pochodzi ze zmiennej środowiska."))
     for match in PORT_ASSIGNMENT.finditer(line):
         found.append(Finding("port", path, number, f"port {match.group(1)} zapisany w kodzie", "Port pochodzi ze zmiennej środowiska albo z konfiguracji."))
+    if not URL.search(line):
+        for match in DOMAIN_LITERAL.finditer(line):
+            domain = match.group(1)
+            if domain not in ALLOWED_HOSTS and not domain.endswith((".example.com", ".example.org")):
+                found.append(Finding("domain", path, number, f"domena {domain} zapisana w kodzie", "Domena pochodzi ze zmiennej środowiska albo z konfiguracji."))
     for match in MAGIC_ASSIGNMENT.finditer(line):
         name, value = match.group(1), match.group(2)
         if MAGIC_NAME.search(name) and float(value) > 1:
             found.append(Finding("magic-number", path, number, f"liczba {value} w {name}", "Limit albo czas zapisz w konfiguracji składnika i odczytaj z niej."))
+        elif SIZE_NAME.search(name) and float(value) >= SIZE_MINIMUM:
+            found.append(Finding("size-literal", path, number, f"rozmiar {value} w {name} zapisany w kodzie", "Rozmiar zapisz w konfiguracji składnika i odczytaj z niej."))
     return found
 
 
@@ -218,6 +228,17 @@ def documented_variables(text: str) -> set[str]:
     return names
 
 
+def undescribed_variables(text: str) -> list[tuple[str, int]]:
+    """Zwraca zmienne `.env.example` bez komentarza opisu w wierszu bezpośrednio nad nimi (opis ma podawać typ, wartość domyślną i ograniczenia)."""
+    missing = []
+    lines = text.splitlines()
+    for number, line in enumerate(lines, 1):
+        match = re.match(r"^\s*([A-Z][A-Z0-9_]*)\s*=", line)
+        if match and (number == 1 or not lines[number - 2].lstrip().startswith("#")):
+            missing.append((match.group(1), number))
+    return missing
+
+
 def variable_findings(reads: dict[str, list[tuple[str, int]]], env_example: str, external: set[str]) -> list[Finding]:
     """Porównuje zmienne czytane w kodzie z opisanymi w `.env.example` w obie strony."""
     documented = documented_variables(env_example)
@@ -225,6 +246,8 @@ def variable_findings(reads: dict[str, list[tuple[str, int]]], env_example: str,
     for name, places in sorted(reads.items()):
         if name not in documented and name not in external:
             findings.append(Finding("variable-undocumented", places[0][0], places[0][1], f"zmienna {name} jest czytana w kodzie, a `.env.example` jej nie opisuje", "Dopisz wiersz NAZWA= z opisem do `.env.example`."))
+    for name, number in undescribed_variables(env_example):
+        findings.append(Finding("variable-description-missing", ".env.example", number, f"zmienna {name} nie ma komentarza opisu nad wierszem", "Dopisz nad wierszem komentarz: znaczenie, typ, wartość domyślna i ograniczenia wartości."))
     for name in sorted(documented - set(reads) - external):
         findings.append(Finding("variable-unused", ".env.example", 0, f"zmienna {name} jest opisana, a kod jej nie czyta", "Usuń wiersz z `.env.example` albo dopisz zmienną do listy external_variables."))
     return findings
@@ -236,6 +259,7 @@ def scan(files: dict[str, str], env_example: str | None, config: dict, exception
     config_modules = tuple(config.get("config_modules") or DEFAULT_CONFIG_MODULES)
     ignored = tuple(config.get("ignore") or ())
     external = set(config.get("external_variables") or ()) | STANDARD_ENVIRONMENT
+    prefix = config.get("env_prefix") or ""
     findings: list[Finding] = []
     reads: dict[str, list[tuple[str, int]]] = {}
     for path, source in sorted(files.items()):
@@ -250,6 +274,10 @@ def scan(files: dict[str, str], env_example: str | None, config: dict, exception
             continue
         for name, number, has_default in environment_reads(source):
             reads.setdefault(name, []).append((path, number))
+            if name not in external and not in_config:
+                findings.append(Finding("variable-read-outside-config", path, number, f"zmienna {name} jest czytana poza modułem konfiguracji", "Zmienne środowiska czyta jeden moduł konfiguracji składnika (typ, wartość domyślna, walidacja); reszta kodu dostaje wartości z konfiguracji."))
+            if prefix and name not in external and not name.startswith(prefix):
+                findings.append(Finding("variable-name", path, number, f"zmienna {name} nie ma przedrostka {prefix}", f"Nazwa zmiennej ma postać {prefix}<NAZWA> (DANACO_<PROJEKT>_<NAZWA>)."))
             if has_default and not in_config:
                 findings.append(Finding("default-outside-config", path, number, f"wartość domyślna zmiennej {name} poza modułem konfiguracji", "Wartości domyślne ustawia jeden moduł konfiguracji składnika."))
     if env_example is not None:

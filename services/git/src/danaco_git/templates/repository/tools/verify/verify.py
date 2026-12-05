@@ -24,17 +24,20 @@ import concurrent.futures
 import fnmatch
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass, field
 
 sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, HERE)
 import configurability  # noqa: E402
+import rules  # noqa: E402
+import techniques  # noqa: E402
+from findings import Finding, Step  # noqa: E402
 
 VERIFY_VERSION = "1.0.0"
 CONFIG_FILE = ".github/verify.json"
@@ -42,33 +45,21 @@ EXCEPTIONS_FILE = ".github/verify-exceptions.tsv"
 STATUS_CONTEXT = "danaco/verification"
 MODES = ("report", "block")
 LEVELS = {
-    "pre-commit": ("static", "config", "standard", "secrets"),
-    "pre-push": ("static", "tests", "config", "standard", "secrets"),
-    "full": ("static", "tests", "quality", "property", "config", "standard", "secrets"),
-    "release": ("static", "tests", "quality", "property", "config", "standard", "secrets", "audit"),
+    "pre-commit": ("static", "rules", "hollow", "config", "standard", "secrets"),
+    "pre-push": ("static", "rules", "deep", "hollow", "tests", "config", "standard", "secrets"),
+    "full": ("static", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "migrations", "dependencies", "names", "headers", "contracts", "properties", "property", "config", "standard", "secrets"),
+    "release": ("static", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts", "properties", "property", "config", "standard", "secrets", "audit"),
 }
-STAGE_NUMBERS = {"static": 1, "tests": 2, "quality": 3, "property": 4, "config": 5, "standard": 6, "secrets": 6, "audit": 7}
+STAGE_NUMBERS = {"static": 1, "rules": 1, "deep": 1, "tests": 2, "race": 2, "quality": 3, "hollow": 3, "mutation": 3, "flaky": 3, "migrations": 4, "dependencies": 4, "names": 1, "headers": 1, "contracts": 4, "properties": 4, "property": 4, "config": 5, "standard": 6, "secrets": 6, "audit": 7}
+SANDBOX_STAGES = ("tests", "race", "quality", "mutation", "flaky", "property", "migrations")
+PYTEST_PARALLEL = ["-n", "auto", "--dist", "loadfile"]
 MANIFESTS = {"pyproject.toml": "python", "requirements.txt": "python", "package.json": "node", "go.mod": "go", "Cargo.toml": "rust"}
 STACK_EXTENSIONS = {"python": (".py", ".toml"), "node": (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", "package.json", "tsconfig.json"), "go": (".go", "go.mod", "go.sum"), "rust": (".rs", "Cargo.toml", "Cargo.lock")}
+CORPUS_PREFIX = "tests/verify/corpus/"
 SKIPPED_DIRECTORIES = ("node_modules", "vendor", "target", "dist", "build", ".venv")
 OUTPUT_TAIL_LINES = 25
 DEFAULT_STEP_TIMEOUT = 1800
 PRE_PUSH_BUDGET_SECONDS = 60
-
-
-@dataclass
-class Step:
-    """Klasa Step opisuje wynik jednego kroku: nazwę, status (ok, fail, missing, skipped, warn), czas i końcówkę wyjścia."""
-
-    stage: str
-    name: str
-    status: str
-    seconds: float = 0.0
-    detail: list[str] = field(default_factory=list)
-
-    def failed(self, strict_missing: bool) -> bool:
-        """Zwraca prawdę, gdy krok jest niepowodzeniem; brak programu liczy się tylko przy ścisłym trybie."""
-        return self.status == "fail" or (self.status == "missing" and strict_missing)
 
 
 def untracked_files(root: str) -> set[str]:
@@ -179,7 +170,7 @@ def load_config(root: str) -> dict:
 def tracked_files(root: str) -> list[str]:
     """Zwraca pliki śledzone przez git razem z plikami nowymi, które nie są ignorowane."""
     names = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0")
-    return sorted(name for name in names if name and os.path.exists(os.path.join(root, name)))
+    return sorted(name for name in names if name and os.path.exists(os.path.join(root, name)) and not name.startswith(CORPUS_PREFIX))
 
 
 def changed_files(root: str, base: str, staged_only: bool) -> list[str]:
@@ -255,22 +246,12 @@ def component_changes(components: list[dict], changed: list[str] | None) -> dict
 
 
 def static_plan(component: dict, own: list[str] | None) -> list[tuple[str, str, list[str]]]:
-    """Zwraca polecenia etapu 1 dla składnika: nazwa kroku, program i argumenty; own to zmienione pliki składnika (None oznacza cały składnik)."""
-    stack = component["stack"]
+    """Zwraca polecenia etapu 1 dla składnika: martwy kod Pythona (vulture); typy, lintery i wzorce błędów wykonuje technika deep wszystkich ekosystemów."""
     if own is not None and not own:
         return []
-    if stack == "python":
+    if component["stack"] == "python":
         targets = ["."] if own is None else [item for item in own if item.endswith(".py")]
-        if not targets:
-            return []
-        return [("ruff", "ruff", ["ruff", "check", "--no-cache", *targets]), ("mypy", "mypy", ["mypy", "--strict", "--no-incremental", *targets]),
-                ("martwy kod", "vulture", ["vulture", *targets, "--min-confidence", "80"])]
-    if stack == "node":
-        return [("tsc", "tsc", ["tsc", "--noEmit", "--strict"]), ("oxlint", "oxlint", ["oxlint", "--deny-warnings"])]
-    if stack == "go":
-        return [("go vet", "go", ["go", "vet", "./..."]), ("staticcheck", "staticcheck", ["staticcheck", "./..."]), ("nilaway", "nilaway", ["nilaway", "./..."])]
-    if stack == "rust":
-        return [("cargo check", "cargo", ["cargo", "check", "--all-targets", "--locked"]), ("clippy", "cargo", ["cargo", "clippy", "--all-targets", "--locked", "--", "-D", "warnings"])]
+        return [("martwy kod", "vulture", ["vulture", *targets, "--min-confidence", "80"])] if targets else []
     return []
 
 
@@ -444,6 +425,19 @@ def stage_property(root: str, config: dict, components: list[dict], files: list[
     return steps or [Step("property", "testy właściwości i kontraktowe", "skipped", 0.0, ["brak testów oznaczonych jako właściwości ani katalogu kontraktów"])]
 
 
+def environment_prefix(root: str, config: dict) -> str:
+    """Zwraca przedrostek zmiennych środowiska projektu: DANACO_<PROJEKT>_ z nazwy repozytorium zdalnego (albo katalogu), chyba że config.env_prefix ustala inny."""
+    explicit = config.get("env_prefix")
+    if explicit is not None:
+        return str(explicit)
+    remote = git(root, "config", "--get", "remote.origin.url").strip()
+    name = os.path.basename(remote.rstrip("/")).removesuffix(".git") if remote else os.path.basename(root)
+    if name in ("repository", ""):
+        name = os.path.basename(os.path.dirname(root))
+    project = name[len("danaco-"):] if name.startswith("danaco-") else name
+    return "DANACO_" + re.sub(r"[^A-Z0-9]+", "_", project.upper()).strip("_") + "_"
+
+
 def stage_config(root: str, config: dict, files: list[str], scope: list[str] | None) -> list[Step]:
     """Test konfigurowalności obejmuje test konfigurowalności (wartości środowiska zapisane w kodzie, zgodność `.env.example` z odczytami zmiennych)."""
     started = time.perf_counter()
@@ -461,11 +455,14 @@ def stage_config(root: str, config: dict, files: list[str], scope: list[str] | N
     env_text = open(env_path, encoding="utf-8").read() if os.path.exists(env_path) and scope is None else None
     exceptions_path = os.path.join(root, EXCEPTIONS_FILE)
     exceptions_text = open(exceptions_path, encoding="utf-8").read() if os.path.exists(exceptions_path) else ""
-    findings, errors = configurability.scan(contents, env_text, config.get("configurability", {}), exceptions_text)
+    settings = dict(config.get("configurability", {}))
+    settings["env_prefix"] = environment_prefix(root, settings)
+    raw, errors = configurability.scan(contents, env_text, settings, exceptions_text)
+    findings = [Finding(f"config.{item.rule}", item.path, item.line or 1, 1, item.text, item.hint, "config", "") for item in raw]
     detail = errors + [item.render() for item in findings[:OUTPUT_TAIL_LINES]]
     if len(findings) > OUTPUT_TAIL_LINES:
         detail.append(f"… oraz {len(findings) - OUTPUT_TAIL_LINES} kolejnych ustaleń")
-    return [Step("config", "konfigurowalność", "fail" if findings or errors else "ok", time.perf_counter() - started, detail)]
+    return [Step("config", "konfigurowalność", "fail" if findings or errors else "ok", time.perf_counter() - started, detail, findings)]
 
 
 def stage_standard(root: str, staged: bool) -> list[Step]:
@@ -494,7 +491,14 @@ def stage_audit(root: str, config: dict, timeout: int) -> list[Step]:
     return [command_step(root, config, "audit", "audyt zależności", ".", "osv-scanner", ["osv-scanner", "scan", "source", "--offline", "-r", "."], timeout)]
 
 
-def run_level(root: str, config: dict, level: str, base: str, only: set[str] | None) -> list[Step]:
+def technique_files(stage: str, level: str, changed: list[str] | None, root: str, base: str, mutation_scope: str) -> list[str] | None:
+    """Funkcja zwraca zakres plików techniki: zmienione pliki w poziomach pre-commit i pre-push, cały zakres w pozostałych; mutacje w poziomach pełnych obejmują zmienione względem bazy pliki, chyba że zakres to all."""
+    if stage == "mutation":
+        return None if mutation_scope == "all" else changed_files(root, base, False)
+    return changed if level in ("pre-commit", "pre-push") else None
+
+
+def run_level(root: str, config: dict, level: str, base: str, only: set[str] | None, mutation_scope: str = "changed", fix: bool = False) -> list[Step]:
     """Wykonuje etapy wybranego poziomu i zwraca kroki w kolejności etapów."""
     staged = level == "pre-commit"
     pre = level in ("pre-commit", "pre-push")
@@ -502,34 +506,49 @@ def run_level(root: str, config: dict, level: str, base: str, only: set[str] | N
     changed = changed_files(root, base, staged) if pre else None
     components = find_components(root, files, config)
     timeout = int(config.get("step_timeout", DEFAULT_STEP_TIMEOUT))
+    settings = {"pytest_arguments": PYTEST_PARALLEL, **config, "fix": fix}
     steps: list[Step] = []
     sandbox: TestSandbox | None = None
-    for stage in LEVELS[level]:
-        if only is not None and stage not in only and str(STAGE_NUMBERS[stage]) not in only:
-            continue
-        if stage in ("tests", "quality", "property") and sandbox is None:
-            sandbox = TestSandbox(root)
-            sandbox.start()
-        if stage == "static":
-            steps += stage_static(root, config, components, changed, timeout)
-            steps += repository_steps(root, config, level, base, files if changed is None else [name for name in files if name in changed], timeout)
-        elif stage == "tests":
-            steps += stage_tests(root, config, components, level == "pre-push", base, timeout)
-            steps += shell_tests(root, config, timeout)
-        elif stage == "quality":
-            steps += stage_quality(root, config, base, timeout)
-        elif stage == "property":
-            steps += stage_property(root, config, components, files, timeout)
-        elif stage == "config":
-            steps += stage_config(root, config, files, changed)
-        elif stage == "standard":
-            steps += stage_standard(root, staged)
-        elif stage == "secrets":
-            steps += stage_secrets(root, config, base, staged)
-        elif stage == "audit":
-            steps += stage_audit(root, config, timeout)
-    if sandbox is not None:
-        steps.append(sandbox.finish())
+    workdir = tempfile.mkdtemp(prefix="verify-work-")
+    try:
+        for stage in LEVELS[level]:
+            if only is not None and stage not in only and str(STAGE_NUMBERS[stage]) not in only:
+                continue
+            if stage in SANDBOX_STAGES and sandbox is None:
+                sandbox = TestSandbox(root)
+                sandbox.start()
+            if stage == "static":
+                steps += stage_static(root, config, components, changed, timeout)
+                steps += repository_steps(root, config, level, base, files if changed is None else [name for name in files if name in changed], timeout)
+            elif stage == "tests":
+                if level == "pre-push":
+                    steps += stage_tests(root, config, components, True, base, timeout)
+                else:
+                    steps += techniques.run_stage(root, settings, "tests", None, workdir)
+                steps += shell_tests(root, config, timeout)
+            elif stage == "rules":
+                steps += rules.run_rules(root, config, files, changed if staged else None, None, fix)
+            elif stage in ("deep", "race", "hollow", "mutation", "flaky", "migrations", "dependencies", "names", "headers", "contracts", "properties"):
+                scope = technique_files(stage, level, changed, root, base, mutation_scope)
+                if scope is not None and not scope:
+                    continue
+                steps += techniques.run_stage(root, settings, stage, scope, workdir)
+            elif stage == "quality":
+                steps += stage_quality(root, config, base, timeout)
+            elif stage == "property":
+                steps += stage_property(root, config, components, files, timeout)
+            elif stage == "config":
+                steps += stage_config(root, config, files, changed)
+            elif stage == "standard":
+                steps += stage_standard(root, staged)
+            elif stage == "secrets":
+                steps += stage_secrets(root, config, base, staged)
+            elif stage == "audit":
+                steps += stage_audit(root, config, timeout)
+        if sandbox is not None:
+            steps.append(sandbox.finish())
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
     return steps
 
 
@@ -537,7 +556,11 @@ def summarize(steps: list[Step], strict_missing: bool) -> tuple[bool, str]:
     """Zwraca wynik ogólny (prawda, gdy wszystko zaliczone) i jednowierszowe podsumowanie."""
     failed = [step for step in steps if step.failed(strict_missing)]
     counts = {status: sum(1 for step in steps if step.status == status) for status in ("ok", "fail", "missing", "skipped", "warn")}
+    total, by_rule = techniques.summarize_findings(steps)
     text = f"{counts['ok']} zaliczonych, {counts['fail']} niezaliczonych, {counts['missing']} bez programu, {counts['skipped']} pominiętych"
+    fixed = techniques.count_fixed(steps)
+    if total or fixed:
+        text += f", ustaleń {total} ({', '.join(f'{rule}={number}' for rule, number in list(by_rule.items())[:8])}), poprawionych automatycznie {fixed}, do poprawy ręcznej {total}"
     return not failed, text
 
 
@@ -565,6 +588,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--base", default="", help="gałąź bazowa do porównania (domyślnie pole base z konfiguracji albo origin/main)")
     parser.add_argument("--mode", choices=MODES, default="", help="nadpisuje tryb z konfiguracji")
     parser.add_argument("--json", action="store_true", help="wynik w formacie JSON")
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument("--fix", action="store_true", help="poprawia automatycznie ustalenia z poprawką bezpieczną (wersje nagłówków, poprawki ruff) i zgłasza je jako poprawione")
+    mode_group.add_argument("--check", action="store_true", help="tylko sprawdza, nie zmienia żadnego pliku (zachowanie domyślne)")
+    parser.add_argument("--mutation-scope", choices=("changed", "all"), default="changed", help="zakres mutacji w poziomach pełnych: pliki zmienione względem bazy albo całe repozytorium")
     parser.add_argument("--post-status", action="store_true", help="zgłasza wynik jako status commita danaco/verification (tylko full i release, czyste drzewo)")
     parser.add_argument("--target-url", default="", help="adres raportu w statusie commita")
     parser.add_argument("--version", action="version", version=f"verify {VERIFY_VERSION}")
@@ -584,13 +611,15 @@ def main(argv: list[str] | None = None) -> int:
     base = arguments.base or config.get("base", "origin/main")
     only = {item.strip() for item in arguments.only.split(",") if item.strip()} or None
     started = time.perf_counter()
-    steps = run_level(root, config, arguments.level, base, only)
+    steps = run_level(root, config, arguments.level, base, only, arguments.mutation_scope, arguments.fix)
     elapsed = time.perf_counter() - started
     strict_missing = mode == "block" and arguments.level in ("full", "release")
     passed, summary = summarize(steps, strict_missing)
     if arguments.json:
         print(json.dumps({"version": VERIFY_VERSION, "level": arguments.level, "mode": mode, "seconds": round(elapsed, 2), "passed": passed,
-                          "steps": [{"stage": step.stage, "name": step.name, "status": step.status, "seconds": round(step.seconds, 2), "detail": step.detail} for step in steps]},
+                          "findings_total": techniques.summarize_findings(steps)[0], "by_rule": techniques.summarize_findings(steps)[1],
+                          "steps": [{"stage": step.stage, "name": step.name, "status": step.status, "seconds": round(step.seconds, 2), "detail": step.detail,
+                                     "findings": [item.to_dict() for item in step.findings]} for step in steps]},
                          ensure_ascii=False, indent=2))
     else:
         for step in steps:

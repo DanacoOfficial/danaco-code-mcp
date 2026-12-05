@@ -1,0 +1,35 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tools/verify/dependencies/settings.py
+# Responsibility:   Settings of the dependency check read from DANACO_CODE_MCP_VERIFY_DEPENDENCIES_* variables with the run configuration as fallback.
+# Dependencies:     python3 (standard library only)
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+"""Ustawienia kontroli zależności. Zmienna `DANACO_CODE_MCP_VERIFY_DEPENDENCIES_IGNORE` (nazwy pakietów po przecinku) pomija wskazane pakiety w regułach brakujących i nieużywanych
+zależności; `DANACO_CODE_MCP_VERIFY_DEPENDENCIES_MAX_FILE_BYTES` ogranicza rozmiar czytanych plików."""
+from __future__ import annotations
+
+import os
+
+PREFIX = "DANACO_CODE_MCP_VERIFY_DEPENDENCIES_"
+DEFAULT_MAX_FILE_BYTES = 2_000_000
+
+
+def ignored(config: dict) -> set[str]:
+    """Funkcja zwraca nazwy pakietów pomijanych w kontroli (zmienna środowiska, a gdy jej nie ma, pole `ignore` konfiguracji)."""
+    raw = os.environ.get(PREFIX + "IGNORE")
+    items = raw.split(",") if raw is not None else list(config.get("ignore", ()))
+    return {item.strip().lower() for item in items if item.strip()}
+
+
+def max_file_bytes(config: dict) -> int:
+    """Funkcja zwraca największy rozmiar pliku czytanego przez kontrolę."""
+    raw = os.environ.get(PREFIX + "MAX_FILE_BYTES")
+    return int(raw) if raw else int(config.get("max_file_bytes", DEFAULT_MAX_FILE_BYTES))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

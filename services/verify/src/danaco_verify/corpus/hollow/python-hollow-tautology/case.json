@@ -1,0 +1,11 @@
+{
+  "area": "hollow",
+  "expect": [
+    {
+      "rule": "hollow.tautology",
+      "path": "tests/test_totals.py"
+    }
+  ],
+  "config": {},
+  "scope": "full"
+}

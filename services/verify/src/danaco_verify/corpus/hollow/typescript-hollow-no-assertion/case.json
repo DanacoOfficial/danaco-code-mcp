@@ -1,0 +1,11 @@
+{
+  "area": "hollow",
+  "expect": [
+    {
+      "rule": "hollow.no-assertion",
+      "path": "src/price.test.ts"
+    }
+  ],
+  "config": {},
+  "scope": "full"
+}

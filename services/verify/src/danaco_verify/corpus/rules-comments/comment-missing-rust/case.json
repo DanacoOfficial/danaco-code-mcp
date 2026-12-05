@@ -1,0 +1,13 @@
+{
+  "area": "rules-comments",
+  "expect": [
+    {
+      "rule": "comments.function-missing",
+      "path": "src/lib.rs"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

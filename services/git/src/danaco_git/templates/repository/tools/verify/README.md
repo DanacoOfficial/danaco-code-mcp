@@ -34,17 +34,38 @@ maszynowy. Status commita wymaga czystego drzewa roboczego i poziomu `full` albo
 
 | Etap | Treść | Programy |
 |---|---|---|
-| 1 | poprawność statyczna: kompilacja i typy w trybie ścisłym, lintery, martwy kod, cykle importów, nagłówki plików, białe znaki, shellcheck, commity | ruff, mypy, vulture, tsc, oxlint, go vet, staticcheck, nilaway, cargo check, cargo clippy, shellcheck |
-| 2 | wszystkie testy jednostkowe i integracyjne równolegle (w pre-push testy dotknięte zmianą), `tests/run-all.sh` | pytest-xdist, vitest, gotestsum, cargo-nextest, danaco-quality-check |
-| 3 | jakość testów: 100% pokrycia zmienionych linii, wynik mutacji co najmniej 90% dla zmienionego kodu, zero testów-wydmuszek | danaco-quality-check --quality |
+| 1 | poprawność statyczna: martwy kod Pythona, cykle importów, białe znaki, shellcheck, commity oraz analiza głęboka (technika `deep`, niżej) | vulture, ruff, shellcheck |
+| 2 | wszystkie testy jednostkowe i integracyjne z ustaleniem miejsca błędu (technika `tests`), współbieżność (`race`), `tests/run-all.sh` | pytest-xdist, vitest, go test, cargo test |
+| 3 | jakość testów: pokrycie zmienionych linii, testy-wydmuszki (`hollow`), mutacje (`mutation`), testy niestabilne (`flaky`) | danaco-quality-check, mutmut, go-mutesting, cargo-mutants, własny mutator TypeScript |
 | 4 | testy z losowymi danymi (Hypothesis, znacznik `property`), kontraktowe (katalog `contracts/`), Schemathesis wobec OpenAPI | pytest, schemathesis |
 | 5 | konfigurowalność (`configurability.py`) | brak (biblioteka standardowa) |
 | 6 | standard projektu (`tools/standard`) i gitleaks | gitleaks |
 | 7 | audyt zależności z lokalnej bazy (tylko poziom `release`) | osv-scanner |
 
-Poziomy: `pre-commit` obejmuje etapy 1 (zmienione pliki), 5 (zmienione pliki) i 6; `pre-push` dodaje etap 2 w wersji dotkniętej zmianą;
-`full` obejmuje etapy 1–6; `release` dodaje etap 7. Brak wymaganego programu to wynik `brak`: w trybie `block` poziomów `full` i `release`
-jest niepowodzeniem, w pozostałych przypadkach ostrzeżeniem.
+Poziomy: `pre-commit` obejmuje etap 1 (zmienione pliki), `hollow` zmienionych plików testów, 5 i 6; `pre-push` dodaje `deep` zmienionych plików i etap 2 w wersji dotkniętej zmianą;
+`full` obejmuje etapy 1–6 z technikami `deep`, `tests`, `race`, `hollow` i `mutation` (mutacje plików zmienionych względem bazy; `--mutation-scope all` obejmuje całe repozytorium);
+`release` dodaje `flaky` (testy niestabilne) i etap 7. Brak wymaganego programu to wynik `brak` (niesprawdzone): w trybie `block` poziomów `full` i `release` jest
+niepowodzeniem, w pozostałych przypadkach ostrzeżeniem. Technika bez obsługi dla ekosystemu ma status `unsupported` i nigdy nie jest zaliczeniem.
+
+## Techniki głębokiego wykrywania błędów
+
+Ekosystemy (Python, TypeScript i JavaScript, Go, Rust, SQL) są rozpoznawane po plikach repozytorium. Każde ustalenie ma regułę, ścieżkę względem korzenia, wiersz,
+kolumnę, wyjaśnienie, oczekiwaną wartość, a dla błędów dynamicznych polecenie odtworzenia i stos (pola `rule`, `path`, `line`, `column`, `message`, `expected`,
+`fix_applied`, `reproduction`, `stack` w wyniku `--json`).
+
+| Technika | Co wykrywa | Programy |
+|---|---|---|
+| `deep` | typy ścisłe i null (mypy strict, tsc strict z `noUncheckedIndexedAccess`), wzorce błędów (ruff z regułami bugbear, oxlint, go vet, staticcheck, clippy pedantic z `unwrap`, indeksowaniem i `unsafe`), możliwe dereferencje nil (nilaway), migracje PostgreSQL (squawk, sqlfluff) | ruff, mypy, tsc, oxlint, go, staticcheck, nilaway, cargo clippy, squawk, sqlfluff |
+| `tests` | niezaliczone testy z miejscem: ostatnie ujęcie stosu w repozytorium albo wiersz asercji | pytest, vitest, go test, cargo test |
+| `race` | wyścigi danych Go z miejscem odczytu i zapisu | go test -race |
+| `hollow` | testy bez asercji, z asercją tautologiczną, z samą migawką, z pustym ciałem | analiza składni, wyrażenia regularne |
+| `mutation` | przeżyłe mutanty z miejscem zmiany i treścią mutacji | mutmut, własny mutator TypeScript z `vitest related`, go-mutesting, cargo-mutants |
+| `flaky` | testy o zmiennym wyniku w powtórzeniach (Python, `flaky_repeats`, domyślnie 3) | pytest |
+
+Zależności składnika muszą być zainstalowane: moduły i typy, których tsc nie rozwiąże, dają wynik `brak` (niesprawdzone), a nie zaliczenie. Własny mutator TypeScript
+zastępuje Stryker, który wymaga w projekcie vitest 4.1 i nie działa z natywnym kompilatorem TypeScript. Sprawdzenie skuteczności technik wykonuje korpus
+wstrzykniętych błędów (`git/tests/verify_corpus` w repozytorium `danaco-code-mcp`): dla każdego błędu wariant `bug` musi dać ustalenie w wierszu znacznika `BUG`,
+a wariant `fixed` nie może dać żadnego.
 
 ## Etap 5: konfigurowalność
 
@@ -78,5 +99,25 @@ uzasadnienie. Wiersz bez uzasadnienia jest błędem weryfikacji.
 ---
 
 <!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
+
+## Etap 3: migracje, zależności, nazwy, nagłówki, kontrakty i właściwości
+
+Każdy obszar leży w pakiecie `tools/verify/<obszar>/` i ma technikę o tej samej nazwie (`--only migrations` itd.). Ustalenia mają regułę, plik, wiersz, wyjaśnienie po polsku i poprawkę; tryb `--fix` poprawia tylko to, co da się zmienić bez zgadywania.
+
+| Obszar | Reguły | `--fix` | Zmienne środowiska |
+|---|---|---|---|
+| `migrations` | `migrations.up-failed`, `down-failed`, `down-incomplete`, `roundtrip-schema-differs`, `irreversible-unmarked`, `destructive-unmarked`, `checksum-mismatch`, `checksum-unlisted`, `checksum-orphan` | dopisuje brakujące sumy do `.github/migration-checksums.tsv` | `DANACO_CODE_MCP_VERIFY_MIGRATIONS_{USER,TIMEOUT,REQUIRE_DOWN,CHECKSUMS,IGNORE_TABLES,DATABASE}` |
+| `dependencies` | `dependencies.undeclared`, `unused`, `duplicate`, `range-conflict`, `version-skew`, `lockfile-mismatch` | brak | `DANACO_CODE_MCP_VERIFY_DEPENDENCIES_{IGNORE,MAX_FILE_BYTES}` |
+| `names` | `names.polish-member`, `names.polish-identifier` | zmienia nazwę pliku i odwołania | `DANACO_CODE_MCP_VERIFY_NAMES_{MEMBERS,TRANSLATIONS,EXCEPTIONS}` |
+| `headers` | `headers.responsibility-generic`, `headers.version-date`, `headers.comment-language` | usuwa datę z pola Version | `DANACO_CODE_MCP_VERIFY_HEADERS_ALLOW_DATE` |
+| `contracts` | `contracts.route-missing`, `route-undocumented`, `required-unhandled`, `version-mismatch`, `status-undeclared`, `ref-unresolved` | brak | `DANACO_CODE_MCP_VERIFY_CONTRACTS_{CHECK_STATUS,MAX_FILE_BYTES}` |
+| `properties` | `properties.unexpected-exception`, `hang`, `return-type` (Python, Hypothesis) | brak | `DANACO_CODE_MCP_VERIFY_PROPERTIES_{MAX_EXAMPLES,CALL_SECONDS,FILE_TIMEOUT,MAX_FILES}` |
+| konfigurowalność (`configurability.py`) | dodane `domain` i `size-literal` | brak | — |
+
+Migracje wykonują się na tymczasowym PostgreSQL (initdb, pg_ctl na 127.0.0.1 i wolnym porcie, katalog usuwany po przebiegu). Programy zewnętrzne wywołuje jedna funkcja `migrations/programs.py:run_program`, punkt podmiany na dostawcę programów. Brak słownika nazw, biblioteki yaml albo pytest z Hypothesis daje ustalenie `environment.*` (niesprawdzone), nigdy zaliczenie. Cykle importów między modułami wykrywa grupa reguł `graph` (`import-cycle`). Testy właściwości dla TypeScript (fast-check), Rust (proptest) i Go (natywny fuzzing) zgłaszają `environment.properties-<ekosystem>`: harnessu jeszcze nie ma.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

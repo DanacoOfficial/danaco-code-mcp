@@ -5,5 +5,5 @@
   "host_independent": false,
   "root_allow": [],
   "case_exempt": ["deploy/remote/Containerfile", "services/git/src/danaco_git/templates/fonts/*", "services/files/tests/snapshots/results/*"],
-  "header_exempt": ["services/git/src/danaco_git/templates/**", "vendor/**", "third_party/**", "**/node_modules/**", "**/testdata/**", "**/fixtures/**", "**/golden/**", "**/__snapshots__/**", "**/*.min.*", "**/*-lock.yaml", "**/*.lock"]
+  "header_exempt": ["services/git/src/danaco_git/templates/**", "vendor/**", "third_party/**", "**/node_modules/**", "**/testdata/**", "**/corpus/**", "**/fixtures/**", "**/golden/**", "**/__snapshots__/**", "**/*.min.*", "**/*-lock.yaml", "**/*.lock"]
 }

@@ -1,0 +1,15 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "squawk:adding-required-field",
+      "path": "migrations/001.sql"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "squawk",
+    "sqlfluff"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "squawk:require-concurrent-index-creation",
+      "path": "migrations/003.sql"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "squawk",
+    "sqlfluff"
+  ]
+}
