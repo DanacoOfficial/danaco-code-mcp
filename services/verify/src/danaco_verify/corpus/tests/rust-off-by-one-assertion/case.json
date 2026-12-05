@@ -1,0 +1,14 @@
+{
+  "area": "tests",
+  "expect": [
+    {
+      "rule": "test.failed.assertion",
+      "path": "src/lib.rs"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "cargo"
+  ]
+}

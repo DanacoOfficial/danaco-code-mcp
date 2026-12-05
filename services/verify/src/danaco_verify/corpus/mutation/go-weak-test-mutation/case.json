@@ -1,0 +1,17 @@
+{
+  "area": "mutation",
+  "expect": [
+    {
+      "rule": "mutation.survived",
+      "path": "price.go"
+    }
+  ],
+  "config": {
+    "mutation_scope": "all"
+  },
+  "scope": "full",
+  "requires": [
+    "go-mutesting",
+    "go"
+  ]
+}

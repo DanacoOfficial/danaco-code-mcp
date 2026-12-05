@@ -1,0 +1,14 @@
+{
+  "area": "race",
+  "expect": [
+    {
+      "rule": "race.data-race",
+      "path": "counter.go"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "go"
+  ]
+}

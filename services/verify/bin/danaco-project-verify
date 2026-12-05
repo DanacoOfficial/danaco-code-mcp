@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/verify/bin/danaco-project-verify
+# Responsibility:   Launcher of the danaco-project-verify command: runs the engine from the checkout or the installation of the engine.
+# Dependencies:     danaco_verify (engine)
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+"""Uruchamiacz polecenia danaco-project-verify: dodaje katalog silnika (nadrzędny wobec bin/) do ścieżki modułów i wywołuje ten sam silnik co narzędzie MCP ProjectVerify."""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+
+from danaco_verify.cli import main  # noqa: E402
+
+sys.exit(main())
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

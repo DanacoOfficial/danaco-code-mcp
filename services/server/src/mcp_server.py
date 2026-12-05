@@ -33,7 +33,7 @@ RELEASE_FD: int | None = None
 
 
 def setup_path() -> None:
-    for entry in [os.path.join("packages", "core", "src"), *(os.path.join("services", key, "src") for key in PROGRAMS)]:
+    for entry in [os.path.join("packages", "core", "src"), os.path.join("services", "verify", "src"), *(os.path.join("services", key, "src") for key in PROGRAMS)]:
         path = os.path.join(ROOT, entry)
         if path not in sys.path:
             sys.path.insert(0, path)

@@ -1,0 +1,14 @@
+{
+  "area": "tests",
+  "expect": [
+    {
+      "rule": "test.failed.assertion",
+      "path": "price_test.go"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "go"
+  ]
+}

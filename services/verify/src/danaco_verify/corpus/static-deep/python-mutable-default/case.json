@@ -1,0 +1,15 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "ruff:B006",
+      "path": "src/bucket.py"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "mypy",
+    "ruff"
+  ]
+}

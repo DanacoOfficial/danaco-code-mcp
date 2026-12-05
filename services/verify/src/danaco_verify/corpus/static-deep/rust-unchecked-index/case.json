@@ -1,0 +1,14 @@
+{
+  "area": "static-deep",
+  "expect": [
+    {
+      "rule": "clippy:indexing_slicing",
+      "path": "src/lib.rs"
+    }
+  ],
+  "config": {},
+  "scope": "full",
+  "requires": [
+    "cargo"
+  ]
+}

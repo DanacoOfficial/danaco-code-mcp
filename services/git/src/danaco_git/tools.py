@@ -19,10 +19,11 @@ from typing import Any
 from danaco_core import mcp_core as core
 from danaco_core import mcp_guard, preview
 
-from danaco_git import history, policy, repo, repository_tool, status, writes
+from danaco_git import history, policy, repo, repository_tool, status, verify_tool, writes
 
 STATUS, DIFF, LOG, SHOW, BRANCH, COMMIT = "GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit"
 REPOSITORY_CREATE = repository_tool.NAME
+PROJECT_VERIFY = verify_tool.NAME
 READ_COMMON = ["verbosity", "fields", "format", "meta", "save_to"]
 WRITE_COMMON = ["verbosity", "format", "meta"]
 READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
@@ -300,12 +301,13 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
                                        "diff_ref": {"type": "string"}}, "write", common=WRITE_COMMON,
             target=lambda a: str(a.get("repo") or "-"), mask_output=True),
         REPOSITORY_CREATE: repository_tool.spec(),
+        PROJECT_VERIFY: verify_tool.spec(),
     }
 
 
 def instructions() -> str:
     return ("Repozytorium git w Danaco: GitStatus (stan), GitDiff (zmiany), GitLog (historia), GitShow (rewizja), GitBranch (gałęzie) "
-            f"i GitCommit (rewizja pod polityką: bez gałęzi chronionych, bez poświadczeń, bez push i force). GitRepositoryCreate zakłada nowy projekt: drzewo katalogów, repozytorium z szablonu i repozytorium GitHub "
+            f"i GitCommit (rewizja pod polityką: bez gałęzi chronionych, bez poświadczeń, bez push i force). ProjectVerify weryfikuje projekt (błędy z plikiem i wierszem, tryb fix). GitRepositoryCreate zakłada nowy projekt: drzewo katalogów, repozytorium z szablonu i repozytorium GitHub "
             f"z ustawieniami; to jedyna droga zakładania projektu. Stopka autorstwa: {policy.FOOTER}")
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

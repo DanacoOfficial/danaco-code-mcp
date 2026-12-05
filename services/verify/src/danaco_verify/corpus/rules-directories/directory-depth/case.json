@@ -1,0 +1,16 @@
+{
+  "area": "rules-directories",
+  "expect": [
+    {
+      "rule": "structure.depth",
+      "path": "pkg/one/two",
+      "line": 1
+    }
+  ],
+  "config": {
+    "rules": {
+      "max_depth": 2
+    }
+  },
+  "scope": "full"
+}
