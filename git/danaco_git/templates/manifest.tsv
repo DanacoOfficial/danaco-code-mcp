@@ -52,6 +52,7 @@ tools/standard/add-headers.py	tools/standard/add-headers.py	full	0644
 .github/project-standard.json	.github/project-standard.json	full	0644
 .github/standard-exceptions.tsv	.github/standard-exceptions.tsv	full	0644
 tests/standard/test_check_project_standard.py	test-suite/standard/test_check_project_standard.py	full	0644
+tests/standard/test_migrations.py	test-suite/standard/test_migrations.py	full	0644
 tests/standard/test-standard.sh	test-suite/standard/test-standard.sh	full	0755
 tests/standard/test_headers.py	test-suite/standard/test_headers.py	full	0644
 tools/verify/verify.py	tools/verify/verify.py	full	0644
