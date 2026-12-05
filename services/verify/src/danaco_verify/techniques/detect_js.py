@@ -99,7 +99,7 @@ def _oxlint(root: str, targets: list[str]) -> list[Finding]:
     found = []
     for item in data.get("diagnostics", []):
         label = (item.get("labels") or [{}])[0].get("span", {})
-        found.append(Finding(f"oxlint:{item['code']}", relative(root, item.get("filename", "")), label.get("line", 0), label.get("column", 0), item["message"],
+        found.append(Finding(f"oxlint:{item.get('code') or 'diagnostic'}", relative(root, item.get("filename", "")), label.get("line", 0), label.get("column", 0), item.get("message") or "",
                              item.get("help") or "", "static-deep", ECOSYSTEM))
     return found
 

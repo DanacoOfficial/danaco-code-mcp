@@ -121,7 +121,7 @@ def _ruff_run(root: str, targets: list[str]) -> list[Finding]:
     for item in json.loads(output or "[]"):
         fix = item.get("fix") or {}
         found.append(Finding(f"ruff:{item['code']}", relative(root, item["filename"]), item["location"]["row"], item["location"]["column"], item["message"],
-                             fix.get("message", "") + (" (poprawka bezpieczna)" if fix.get("applicability") == "safe" else ""), "static-deep", ECOSYSTEM))
+                             (fix.get("message") or "") + (" (poprawka bezpieczna)" if fix.get("applicability") == "safe" else ""), "static-deep", ECOSYSTEM))
     return found
 
 

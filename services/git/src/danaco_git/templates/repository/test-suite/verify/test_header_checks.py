@@ -85,17 +85,17 @@ class Corpus(unittest.TestCase):
             path = os.path.join(root, "src", "a.py")
             with open(path, "w", encoding="utf-8") as stream:
                 stream.write(header(CONCRETE, "1.2.3, 2026-12-05") + "x = 1\n")
-            first = checks.analyze(root, ["src/a.py"], {"fix": True}, root)
+            first = checks.analyze(root, ["src/a.py"], {"fix": True, "allow_date": False}, root)
             self.assertTrue(any(item.rule == "headers.version-date" and item.fix_applied for item in first))
             self.assertIn("Version:          1.2.3\n", open(path, encoding="utf-8").read())
-            self.assertEqual([item for item in checks.analyze(root, ["src/a.py"], {"fix": True}, root) if item.rule == "headers.version-date"], [])
+            self.assertEqual([item for item in checks.analyze(root, ["src/a.py"], {"fix": True, "allow_date": False}, root) if item.rule == "headers.version-date"], [])
 
     def test_check_mode_changes_nothing(self):
         with tempfile.TemporaryDirectory() as root:
             text = header(CONCRETE, "1.2.3, 2026-12-05")
             with open(os.path.join(root, "a.py"), "w", encoding="utf-8") as stream:
                 stream.write(text)
-            checks.analyze(root, ["a.py"], {}, root)
+            checks.analyze(root, ["a.py"], {"allow_date": False}, root)
             self.assertEqual(open(os.path.join(root, "a.py"), encoding="utf-8").read(), text)
 
 

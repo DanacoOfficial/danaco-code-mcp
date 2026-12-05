@@ -17,10 +17,12 @@ import shutil
 import subprocess
 import tempfile
 import time
+import traceback
 
 from danaco_verify import registry
 from danaco_verify.area import SCOPES, AreaContext
-from danaco_verify.providers import ProviderChain
+from danaco_verify.finding import FAIL, AreaResult, Finding
+from danaco_verify.providers import ProgramMissing, ProviderChain
 from danaco_verify.report import Report
 from danaco_verify.settings import Settings
 
@@ -76,6 +78,20 @@ def load_config(root: str) -> dict:
     return data
 
 
+def run_area(area, context: AreaContext) -> list[AreaResult]:
+    """Funkcja uruchamia obszar; nieoczekiwany wyjątek obszaru nie przerywa przebiegu, tylko daje krok `fail` z ustaleniem `engine.area-crashed` (typ wyjątku, komunikat i miejsce w kodzie programu)."""
+    try:
+        return area.run(context)
+    except ProgramMissing:
+        raise
+    except Exception as error:  # noqa: BLE001
+        trace = traceback.extract_tb(error.__traceback__)
+        place = f"{trace[-1].filename}:{trace[-1].lineno}" if trace else "nieznane"
+        message = f"obszar {area.id} zakończył się wyjątkiem {type(error).__name__}: {error}; miejsce w programie: {place}"
+        finding = Finding("engine.area-crashed", ".", 1, 1, message, "zgłoś błąd programu weryfikacji z tym komunikatem i danymi wejściowymi; pozostałe obszary zostały wykonane", area.id)
+        return [AreaResult(area.id, f"{area.title}: błąd programu", FAIL, 0.0, [finding.render()], [finding])]
+
+
 def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: list[str] | None = None, settings: Settings | None = None,
         providers: ProviderChain | None = None, files: list[str] | None = None) -> Report:
     """Wykonuje weryfikację: mode check nie zmienia plików, mode fix stosuje poprawki obszarów; scope staged, full albo release; areas zawęża obszary.
@@ -99,7 +115,7 @@ def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: lis
     try:
         for area in selected:
             context = AreaContext(root, scope, mode, scoped, config, settings, chain, workdir, everything, scoped if scope == "staged" else None)
-            results.extend(area.run(context))
+            results.extend(run_area(area, context))
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     return Report(root, scope, mode, results, time.perf_counter() - started)
