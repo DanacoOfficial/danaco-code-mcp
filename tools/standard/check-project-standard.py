@@ -29,7 +29,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
-STANDARD_VERSION = "1.2.0"
+STANDARD_VERSION = "1.3.0"
 CONFIG_FILE = ".github/project-standard.json"
 EXCEPTIONS_FILE = ".github/standard-exceptions.tsv"
 MEMBERS_FILE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "polish-members.txt")
@@ -65,8 +65,10 @@ PROFILES: dict[str, tuple] = {
     "wieloskladnikowy": ("apps", "services", "packages", "contracts", "deploy", "docs", "tests"),
     "biblioteka": (("packages", "crates"), "docs", "tests"),
     "konfiguracja": ("docs", "tests"),
-    "archiwum": (),
+    "archive": (),
 }
+#: Dawna polska nazwa profilu `archive`, zapisana w istniejących plikach `.github/project-standard.json`; kontrola ją przyjmuje i zapisuje jako `archive`.
+LEGACY_PROFILE_NAMES = {"archiwum": "archive"}  # nazwy-ok
 REQUIRED_FILES = ("README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "LICENSE", ".gitignore", ".github/CODEOWNERS")
 ROOT_DIRECTORIES = {"apps", "services", "packages", "crates", "contracts", "databases", "tests", "docs", "design", "deploy", "tools",
                     ".github", ".githooks"}
@@ -168,7 +170,7 @@ class ConfigError(Exception):
 
 
 def git_environment(root: str) -> dict[str, str]:
-    """Środowisko git bez blokad indeksu i z zaufanym katalogiem repozytorium (kontrola może działać z konta innego niż właściciel)."""
+    """Środowisko git bez blokad indeksu i z zaufanym katalogiem repozytorium (kontrola może działać z konta innego niż konto pliku katalogu repozytorium)."""
     return {**environment_without_git_location(), "GIT_OPTIONAL_LOCKS": "0", "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "safe.directory", "GIT_CONFIG_VALUE_0": root}
 
 
@@ -191,6 +193,7 @@ def load_config(path: str) -> Config:
             data = json.load(stream)
     except (OSError, json.JSONDecodeError) as error:
         raise ConfigError(f"konfiguracja {path}: {error}") from error
+    data["profile"] = LEGACY_PROFILE_NAMES.get(data.get("profile"), data.get("profile"))
     if data.get("profile") not in PROFILES:
         raise ConfigError(f"konfiguracja {path}: profil musi być jednym z {', '.join(PROFILES)}")
     if data.get("mode", "block") not in MODES:
@@ -265,7 +268,7 @@ def rule_required(ctx: Context) -> list[Violation]:
             found.append(Violation("layout.required", "/".join(alternatives), 0,
                                    f"brak katalogu wymaganego przez profil {ctx.config.profile}: {' albo '.join(alternatives)}",
                                    "Dodaj katalog z plikiem README.md opisującym jego rolę."))
-    files = REQUIRED_FILES if ctx.config.profile != "archiwum" else ("README.md",)
+    files = REQUIRED_FILES if ctx.config.profile != "archive" else ("README.md",)
     for name in files:
         if name not in paths:
             found.append(Violation("layout.required", name, 0, f"brak pliku wymaganego przez standard projektu: {name}",
