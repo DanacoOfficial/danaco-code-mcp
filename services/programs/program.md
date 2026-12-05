@@ -21,7 +21,7 @@ Wyłączenie programu: `DANACO_CODE_MCP_PROGRAMS_ENABLED=0`.
 | 25 | Search Programs | `SearchPrograms` | `danaco_programs_search` | brak zdarzeń (panel wyszukiwania poza zakresem portu) | zbudowane |
 | 26 | Programs Catalog | `ProgramsCatalog` | `danaco_programs_catalog` | — | zbudowane |
 | 27 | Programs Describe | `ProgramsDescribe` | `danaco_programs_describe` | — | zbudowane |
-| 28 | Programs Run | `ProgramsRun` | `danaco_programs_run` | `process`: `running` → `ok`/`error`, `target`, `job`, `exit_code`, `tail` | zbudowane — rozszerzone o podgląd |
+| 28 | Programs Run | `ProgramsRun` | `danaco_programs_run` | `process`: `running` na `ok`/`error`, `target`, `job`, `exit_code`, `tail` | zbudowane — rozszerzone o podgląd |
 | 29 | Programs 3d | `Programs3d` | `danaco_programs_3d` | — | zbudowane |
 | 30 | Programs Ai | `ProgramsAi` | `danaco_programs_ai` | — | zbudowane |
 | 31 | Programs Audio | `ProgramsAudio` | `danaco_programs_audio` | — | zbudowane |
@@ -40,7 +40,7 @@ Wyłączenie programu: `DANACO_CODE_MCP_PROGRAMS_ENABLED=0`.
 | 44 | Programs Web | `ProgramsWeb` | `danaco_programs_web` | — | zbudowane |
 
 Narzędzia kategorii powstają z katalogu przy starcie (jedno na kategorię objętą przydziałem). Człon nazwy pochodzi z tabeli
-`danaco_programs/categories-names.json` (obecnie `danaco` → `Own`), a dla pozostałych kategorii jest zapisem PascalCase klucza. Nowa kategoria
+`danaco_programs/categories-names.json` (obecnie `danaco` na `Own`), a dla pozostałych kategorii jest zapisem PascalCase klucza. Nowa kategoria
 katalogu dostaje narzędzie automatycznie; kolizja z narzędziem wspólnym jest pomijana, a naruszenie reguł nazw zatrzymuje start (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”).
 
 ## Zasoby i prompty

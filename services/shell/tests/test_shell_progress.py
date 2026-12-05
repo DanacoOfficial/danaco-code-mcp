@@ -252,7 +252,7 @@ class StdioTests(unittest.TestCase):
     # 6. przekroczenie czasu pierwszego planu: powiadomienia do odpowiedzi BG (polecenie działa dalej), po odpowiedzi nic
     def test_timeout_notifies_until_the_reply_and_then_nothing(self) -> None:
         server = self.start(**FAST)
-        reply, before = server.call("Bash", token="t1", command="perl -e 'select(undef,undef,undef,30)'")  # reguła 3 sekund: bez pola, stałe 3 s
+        reply, before = server.call("Bash", token="t1", command="perl -e 'select(undef,undef,undef,30)'")  # reguła trzech sekund: bez pola, stałe 3 s
         self.assertFalse(reply["result"]["isError"])
         self.assertIn("BG job-1 po 3s", text_of(reply))
         self.assertGreaterEqual(len(progress_texts(before)), 1)

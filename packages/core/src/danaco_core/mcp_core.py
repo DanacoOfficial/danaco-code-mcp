@@ -17,7 +17,7 @@ Dwa rodzaje narzędzi w jednym `Server`:
 - LEGACY — krotka `(obsługa, tytuł, opis, schemat, adnotacje, schemat wyniku)`; schemat i odpowiedzi są przekazywane bez zmian,
   więc `tools/list` istniejących serwerów pozostaje identyczny bajt w bajt;
 - `ToolSpec` — narzędzie nowego typu: rdzeń wstrzykuje pola wspólne (verbosity, fields, format, meta, budget_tokens,
-  unchanged_since, cursor, save_to, note) wg macierzy `COMMON_MATRIX` i poziomu schematu `DANACO_CODE_MCP_CORE_SCHEMA_LEVEL`
+  unchanged_since, cursor, save_to, note) według macierzy `COMMON_MATRIX` i poziomu schematu `DANACO_CODE_MCP_CORE_SCHEMA_LEVEL`
   (basic|standard|full), buduje wspólną kopertę wyniku (`outputSchema`, wymagane tylko `ok`), renderuje tekst deterministycznie
   (`render_text`: text|json|markdown|compact, `quiet`, `verbose`, `TEXT_MODE`), liczy `etag`/„bez zmian”, zapisuje `save_to`,
   mierzy czas, składa `meta`, zapisuje zdarzenie w dzienniku aktywności (`activity.record`) i mapuje błędy na zwarte
@@ -176,7 +176,7 @@ def setting(area: str, param: str, call_value: Any = None, default: Any = None, 
             choices: Collection[str] | None = None) -> Any:
     """Wartość efektywna: pole wywołania > DANACO_CODE_MCP_<OBSZAR>_<PARAM> > DANACO_CODE_MCP_CORE_<PARAM> > domyślna z kodu.
 
-    Nieczytelna wartość zmiennej → następny poziom hierarchii i wpis ostrzeżenia w dzienniku bezpieczeństwa (bez wartości)."""
+    Nieczytelna wartość zmiennej na następny poziom hierarchii i wpis ostrzeżenia w dzienniku bezpieczeństwa (bez wartości)."""
     if call_value is not None and call_value != "":
         return call_value
     for name in dict.fromkeys((f"DANACO_CODE_MCP_{area.upper()}_{param.upper()}", f"DANACO_CODE_MCP_CORE_{param.upper()}")):
@@ -412,7 +412,7 @@ def result_links_enabled() -> bool:
 
 
 def _resource_registered(uri: str) -> bool:
-    """Czy ten proces obsługuje `uri` w `resources/read`, wg rejestru modułu `mcp_resources` (`is_registered(uri)`; moduł zwraca fałsz przy
+    """Czy ten proces obsługuje `uri` w `resources/read`, według rejestru modułu `mcp_resources` (`is_registered(uri)`; moduł zwraca fałsz przy
     wyłączonych zasobach, a ustawienie zasobów należy do niego). Bez modułu (zasoby niewdrożone) żaden adres `danaco://` nie jest obsługiwany,
     więc odnośniki są adresami `file://`."""
     registry = sys.modules.get("mcp_resources") or sys.modules.get("danaco_core.mcp_resources")
@@ -430,7 +430,7 @@ def _file_uri(path: str) -> str:
 
 
 def _core_link_uri(item: dict[str, str]) -> str:
-    """Adres odnośnika rdzenia wg specyfikacji: `danaco://overflow/<nazwa>`, `danaco://session/files/<ścieżka względna>` albo `file://`."""
+    """Adres odnośnika rdzenia według specyfikacji: `danaco://overflow/<nazwa>`, `danaco://session/files/<ścieżka względna>` albo `file://`."""
     path, kind = item["path"], item.get("kind", "file")
     if kind == "overflow":
         uri = "danaco://overflow/" + urllib.parse.quote(os.path.basename(path))
@@ -442,7 +442,7 @@ def _core_link_uri(item: dict[str, str]) -> str:
 
 
 def _tool_link_uri(item: dict[str, str]) -> str:
-    """Adres odnośnika narzędzia: ścieżka bezwzględna → `file://`; `danaco://` tylko do zasobu zarejestrowanego w tym procesie, inaczej
+    """Adres odnośnika narzędzia: ścieżka bezwzględna na `file://`; `danaco://` tylko do zasobu zarejestrowanego w tym procesie, inaczej
     wpis ostrzeżenia w dzienniku bezpieczeństwa (bez wartości) i pusty adres (odnośnik pominięty)."""
     raw = str(item.get("uri") or item.get("path") or "")
     if raw.startswith("danaco://"):
@@ -732,7 +732,7 @@ def lint_text(text: str, mode: str = "text", verbatim: Iterable[str] | str = ())
     """Naruszenia reguł czystego wyniku w ramie tekstu (pusta lista = czysty). Wiersz nagłówkowy `@ …` (verbose) jest pomijany.
 
     `verbatim` to fragmenty treści pobranej albo odczytanej (dokument, plik, strona): są pomijane, bo narzędzie nie ma wpływu na ich
-    postać (np. nagłówki Markdown w stronie). Sprawdzana jest tylko rama dodana przez narzędzie."""
+    postać (na przykład nagłówki Markdown w stronie). Sprawdzana jest tylko rama dodana przez narzędzie."""
     for fragment in ([verbatim] if isinstance(verbatim, str) else verbatim):
         if fragment:
             text = text.replace(fragment, "content")
@@ -812,7 +812,7 @@ class ToolResult:
     """Wynik narzędzia nowego typu: dane (do `structuredContent`) + treść istotna (do tekstu) + wskazówki dla rdzenia."""
 
     data: dict[str, Any] = dataclasses.field(default_factory=dict)
-    text: str | None = None          # treść istotna; None → potwierdzenie z `confirm`
+    text: str | None = None          # treść istotna; None na potwierdzenie z `confirm`
     confirm: dict[str, str] | None = None  # {"quiet": "OK …", "compact": "OK …"}
     markdown: str | None = None      # postać dla format=markdown
     summary: str | None = None       # postać dla trybu tekstu summary
@@ -831,10 +831,10 @@ class ToolResult:
     status: str = ""                 # wymusza status zdarzenia (ok, unchanged, error, denied, limit, running, exited, stopped)
     hint: str = ""
     saved: dict[str, Any] | None = None  # wypełnia rdzeń przy save_to
-    allow_save: bool = True          # False: wynik nie nadaje się do save_to (np. potwierdzenie)
+    allow_save: bool = True          # False: wynik nie nadaje się do save_to (na przykład potwierdzenie)
     verbatim: list[str] | str = dataclasses.field(default_factory=list)  # treść dosłowna (dokument, plik, strona) w `text`; pomijana przez lint
-    blocks: list[dict[str, Any]] = dataclasses.field(default_factory=list)  # dodatkowe bloki content (np. obraz) po bloku tekstowym; tylko bez błędu
-    is_error: bool = False           # True: odpowiedź ma isError:true i ok:false mimo wyniku (np. kod wyjścia polecenia ≠ 0)
+    blocks: list[dict[str, Any]] = dataclasses.field(default_factory=list)  # dodatkowe bloki content (na przykład obraz) po bloku tekstowym; tylko bez błędu
+    is_error: bool = False           # True: odpowiedź ma isError:true i ok:false mimo wyniku (na przykład kod wyjścia polecenia ≠ 0)
     links: list[dict[str, str]] = dataclasses.field(default_factory=list)  # odnośniki do plików wyniku: bloki `resource_link` po bloku tekstowym
 
     def add_link(self, path_or_uri: str, description: str = "", mime: str = "", name: str = "") -> None:
@@ -879,7 +879,7 @@ class Context:
 
 @dataclasses.dataclass
 class ToolSpec:
-    """Opis narzędzia nowego typu; pola wspólne dokłada rdzeń wg macierzy i poziomu schematu."""
+    """Opis narzędzia nowego typu; pola wspólne dokłada rdzeń według macierzy i poziomu schematu."""
 
     name: str
     handler: Callable[[dict[str, Any], Context], Any]
@@ -983,7 +983,7 @@ def _place(result: dict[str, Any], head: str, rest: str, value: Any) -> None:
 
 
 def select_fields(env: dict[str, Any], fields: list[str], allowed: dict[str, Any]) -> dict[str, Any]:
-    """Wybór pól wyniku (`fields`, także ścieżki `a.b`); nieznana nazwa → ToolError z listą dozwolonych."""
+    """Wybór pól wyniku (`fields`, także ścieżki `a.b`); nieznana nazwa na ToolError z listą dozwolonych."""
     names = [name for name in allowed if name not in ("ok", "meta", "activity", "error", "digest", "saved_to", "unchanged", "etag",
                                                       "next_cursor")]
     result: dict[str, Any] = {"ok": env.get("ok", True)}
@@ -1115,7 +1115,7 @@ def _envelope_data(spec: ToolSpec, result: ToolResult, strict: bool) -> dict[str
     data = {k: v for k, v in (result.data or {}).items()
             if not (k in ECHO_FIELDS and k not in spec.result_properties and (strict or not _echo_allowed()))}
     reserved = [k for k in data if k in RESERVED_KEYS]
-    if reserved:  # klucze koperty ma wyłącznie rdzeń; narzędzie używa własnych nazw (np. identical)
+    if reserved:  # klucze koperty ma wyłącznie rdzeń; narzędzie używa własnych nazw (na przykład identical)
         mcp_guard.audit({"event": "reserved_key", "tool": spec.name, "keys": reserved})
         data = {k: v for k, v in data.items() if k not in RESERVED_KEYS}
     return data
@@ -1153,7 +1153,7 @@ def _header_line(call: _Call, verbosity: str) -> str:
 
 def _stamp_result(result: dict[str, Any] | None) -> dict[str, Any] | None:
     """Wynik `tools/call`: pierwszy tekst zaczyna się od oznaczenia KRÓTKIEGO (PEŁNEGO zapisał już rdzeń w trybie verbose),
-    a `_meta.danaco` niesie obiekt oznaczenia; inne odpowiedzi (np. `tools/list`) bez zmian."""
+    a `_meta.danaco` niesie obiekt oznaczenia; inne odpowiedzi (na przykład `tools/list`) bez zmian."""
     if not isinstance(result, dict) or not isinstance(result.get("content"), list):
         return result
     content = list(result["content"])
@@ -1544,7 +1544,7 @@ class Server:
         env, result = call.env, call.result
         content: list[dict[str, Any]] = [{"type": "text", "text": text}]
         if not call.failed and not env.get("unchanged") and not env.get("saved_to"):
-            content.extend(result.blocks)  # bloki (np. obraz) tylko przy treści wydanej modelowi w tej odpowiedzi
+            content.extend(result.blocks)  # bloki (na przykład obraz) tylko przy treści wydanej modelowi w tej odpowiedzi
         if setting("CORE", "ACTIVITY_VIEW_BLOCK", default=False, kind="bool") and activity.view_enabled() and activity.block_wanted(event):
             content.append({"type": "text", "text": activity.format_row(event), "annotations": {"audience": ["user"]}})
         append_result_links(content, result.links, call.failed, bool(env.get("unchanged")))  # po tekście i blokach obrazu; poza kopertą i dziennikiem

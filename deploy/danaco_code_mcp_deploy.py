@@ -165,7 +165,7 @@ def served_names() -> set[str]:
 
 
 def subcategory_entries() -> dict[str, tuple[str, ...]]:
-    """Pozycje podkategorii katalogu (`programs/danaco_programs/subcategories.json`) -> narzędzie kategorii nadrzędnej."""
+    """Pozycje podkategorii katalogu (`programs/danaco_programs/subcategories.json`) na narzędzie kategorii nadrzędnej."""
     try:
         data = json.loads((REPOSITORY / "services" / "programs" / "src" / "danaco_programs" / "subcategories.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -187,7 +187,7 @@ def group_entries(names: list[str], served: set[str]) -> list[str]:
 
 
 def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tuple[str, str]:
-    """(dotychczasowa treść, nowa treść) pliku tools.json: nazwy serwerów zastąpionych → mcp__Danaco__…, nowe narzędzia i pozycje
+    """(dotychczasowa treść, nowa treść) pliku tools.json: nazwy serwerów zastąpionych na mcp__Danaco__…, nowe narzędzia i pozycje
     startowe grup dopisane; nazwy bez odpowiednika w `tools/list` serwera Danaco trafiają do `missing`."""
     original = path.read_text(encoding="utf-8")
     data = json.loads(original)

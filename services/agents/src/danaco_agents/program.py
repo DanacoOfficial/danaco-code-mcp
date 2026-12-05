@@ -30,7 +30,7 @@ from danaco_core import mcp_guard, mcp_notify, mcp_resources, registry
 LEGACY_FILE = "/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-agents-mcp.py"
 LEGACY_MODULE = "danaco_agents_legacy"
 VERSION = "1.0.0"
-#: Klucz dotychczasowej tabeli `TOOL_NAMES` -> nazwa narzędzia po zbudowaniu.
+#: Klucz dotychczasowej tabeli `TOOL_NAMES` na nazwa narzędzia po zbudowaniu.
 NEW_NAMES = {"start": "AgentStart", "result": "AgentResult", "send": "AgentSend", "stop": "AgentStop", "list": "AgentList"}
 OLD_NAMES = {key: f"danaco_agent_{key}" for key in NEW_NAMES}
 OLD_SERVER_PREFIX = "mcp__danaco-agents-mcp__"
@@ -45,7 +45,7 @@ _LOCK = threading.Lock()
 
 
 def rename(text: str) -> str:
-    """Dawne nazwy narzędzi agentów w tekście -> nowe (pełna nazwa MCP i nazwa krótka)."""
+    """Dawne nazwy narzędzi agentów w tekście na nowe (pełna nazwa MCP i nazwa krótka)."""
     if not isinstance(text, str) or "danaco_agent_" not in text:
         return text
 

@@ -295,7 +295,7 @@ class ForegroundTests(ShellCase):
         self.assertEqual(killed["structuredContent"]["signal"], "KILL")
         self.assertEqual(killed["structuredContent"]["exitCode"], 137)
         started = time.time()
-        timeout = self.run_shell("perl -e 'select(undef,undef,undef,30)'")  # reguła 3 sekund: pierwszy plan nie zabija polecenia, tylko przechodzi w tło po 3 s
+        timeout = self.run_shell("perl -e 'select(undef,undef,undef,30)'")  # reguła trzech sekund: pierwszy plan nie zabija polecenia, tylko przechodzi w tło po 3 s
         self.assertRegex(self.text(timeout), r"^BG job-\d+ po 3s\n")
         self.assertFalse(timeout["isError"])
         self.assertIs(timeout["structuredContent"]["timedOut"], False)
@@ -304,7 +304,7 @@ class ForegroundTests(ShellCase):
         self.assertLess(time.time() - started, 15)
 
     def test_timeout_has_no_default_and_maximum_comes_from_variable(self):
-        # reguła 3 sekund: zmienna TIMEOUT_DEFAULT_S została usunięta (jest ignorowana), a bez timeout_s zadanie w tle nie ma limitu
+        # reguła trzech sekund: zmienna TIMEOUT_DEFAULT_S została usunięta (jest ignorowana), a bez timeout_s zadanie w tle nie ma limitu
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_TIMEOUT_DEFAULT_S": "1"}):
             unlimited = self.run_shell("perl -e 'select(undef,undef,undef,30)'")
             self.assertRegex(self.text(unlimited), r"^BG job-\d+ po 3s\n")
@@ -320,7 +320,7 @@ class ForegroundTests(ShellCase):
         self.assertIn("86400", json.dumps(shell.TOOLS["Bash"].definition()))
 
     def test_timeout_keeps_the_process_group_alive_until_the_job_is_stopped(self):
-        # reguła 3 sekund: przejście w tło po 3 s nie zabija procesów; kończy je dopiero Jobs action=stop (polecenie `wait` jest zakazane na pierwszym planie)
+        # reguła trzech sekund: przejście w tło po 3 s nie zabija procesów; kończy je dopiero Jobs action=stop (polecenie `wait` jest zakazane na pierwszym planie)
         result = self.run_shell("perl -e 'select(undef,undef,undef,300)' & echo $! > child.pid; perl -e 'select(undef,undef,undef,300)'")
         self.assertRegex(self.text(result), r"^BG job-\d+ po 3s\n")
         job_id = result["structuredContent"]["jobId"]
@@ -677,7 +677,7 @@ class BackgroundJobTests(ShellCase):
         self.assertRegex(row, rf"^DONE {job_id} 0 ")
         self.assertLess(time.time() - started, 10)
         slow = self.background("perl -e 'select(undef,undef,undef,30)'")
-        started = time.time()  # reguła 3 sekund: wait_s ponad 3 jest ucinane do 3 s (bez zmiennej)
+        started = time.time()  # reguła trzech sekund: wait_s ponad 3 jest ucinane do 3 s (bez zmiennej)
         self.assertRegex(self.text(self.job(action="status", job_id=slow, wait_s=100)), rf"^RUN {slow} ")
         self.assertGreaterEqual(time.time() - started, 2.9)
         self.assertLess(time.time() - started, 6)

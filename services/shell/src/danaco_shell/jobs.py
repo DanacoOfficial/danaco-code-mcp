@@ -181,7 +181,7 @@ def collapse_cr(text: str) -> str:
 
 
 def collapse_repeats(text: str, minimum: int = 2) -> str:
-    """Kolejne identyczne wiersze (niepuste) → `wiersz (×N)`."""
+    """Kolejne identyczne wiersze (niepuste) na `wiersz (×N)`."""
     lines = text.split("\n")
     out: list[str] = []
     index = 0
@@ -215,7 +215,7 @@ def format_duration_compact(milliseconds: float) -> str:
 # Ucięcie wyjścia: głowa i ogon
 
 def split_head_tail(text: str, limit: int, head_ratio: float = 0.375) -> tuple[str, str, int]:
-    """(głowa, ogon, liczba pominiętych wierszy); tekst w granicach `limit` → (text, '', 0). Cięcie na granicach wierszy."""
+    """(głowa, ogon, liczba pominiętych wierszy); tekst w granicach `limit` na (text, '', 0). Cięcie na granicach wierszy."""
     if len(text) <= limit:
         return text, "", 0
     head_size = int(limit * head_ratio)
@@ -338,7 +338,7 @@ HEAD_RATIO_BY_MODE = {"head": 1.0, "tail": 0.0}
 
 def compose_output(stdout_path: str, stderr_path: str, merged: bool, options: OutputOptions, *, offsets: tuple[int, int] = (0, 0),
                    final: bool = True) -> Output:
-    """Tekst wyjścia wg trybu: odczyt od przesunięć, czyszczenie, wybór wierszy i ucięcie na głowę i ogon.
+    """Tekst wyjścia według trybu: odczyt od przesunięć, czyszczenie, wybór wierszy i ucięcie na głowę i ogon.
     W miejscu cięcia stoi jeden wiersz `…[+<N>L, plik=<ścieżka>]`; pliki wyjścia nie są zmieniane."""
     out = Output(stdout_offset=offsets[0], stderr_offset=offsets[1], stdout_lines=file_lines(stdout_path),
                  stderr_lines=0 if merged else file_lines(stderr_path))
@@ -737,7 +737,7 @@ class StartOptions(TypedDict, total=False):
     progress_regex: str
     notify: str
     prelude: str                # skrypt przed poleceniem (odtworzenie stanu sesji powłoki); nie trafia do `command` zadania
-    argv: list[str] | None      # interpreter zamiast `bash -c` (np. pwsh); skrypt jest ostatnim argumentem
+    argv: list[str] | None      # interpreter zamiast `bash -c` (na przykład pwsh); skrypt jest ostatnim argumentem
 
 
 class JobManager:

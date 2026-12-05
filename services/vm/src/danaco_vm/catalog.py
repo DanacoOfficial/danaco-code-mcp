@@ -159,7 +159,7 @@ def vm_line(pool: str, m: dict) -> str:
 
 
 def group_line(name: str, pools: list[str], machines: dict) -> str:
-    """Jeden wiersz dla pul wspólnej nazwy (np. design-studio): pule z profilami, wspólny skill i opis."""
+    """Jeden wiersz dla pul wspólnej nazwy (na przykład design-studio): pule z profilami, wspólny skill i opis."""
     m = machines[pools[0]]
     listing = "; ".join(f"{p}" + (f" (profile {', '.join(machines[p]['profiles'])})" if machines[p].get("profiles") else "")
                         for p in pools)
@@ -221,7 +221,7 @@ def tool_vms() -> str:
 
 
 def pools_named(data: dict, name: str) -> list[str]:
-    """Pula o podanej nazwie albo pule wspólnej nazwy (grupa, np. design-studio); pusta lista, gdy nazwa nieznana."""
+    """Pula o podanej nazwie albo pule wspólnej nazwy (grupa, na przykład design-studio); pusta lista, gdy nazwa nieznana."""
     machines = data.get("vms") or {}
     if name in machines:
         return [name]

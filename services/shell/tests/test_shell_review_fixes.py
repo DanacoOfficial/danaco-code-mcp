@@ -132,7 +132,7 @@ class RaceTests(ReviewCase):
         self.run_shell("Z=zachowane; cd /tmp")
         first: list = []
         second: list = []
-        # reguła 3 sekund: A przechodzi w tło po 3 s i kończy się chwilę później; B zaczyna czekać na powłokę (najwyżej 3 s) po 1,2 s,
+        # reguła trzech sekund: A przechodzi w tło po 3 s i kończy się chwilę później; B zaczyna czekać na powłokę (najwyżej 3 s) po 1,2 s,
         # więc powłoka zwalnia się w oknie jego oczekiwania i B dostaje nową powłokę odtworzoną z migawki
         a = threading.Thread(target=lambda: first.append(self.run_shell(f"touch {self.root}/started; perl -e 'select(undef,undef,undef,3.6)'; echo A-koniec")))
         a.start()
@@ -175,7 +175,7 @@ class JobsFixTests(ReviewCase):
         return status
 
     def test_rerun_of_a_handed_off_job_keeps_the_job_limit_and_has_no_foreground_phase(self):
-        # reguła 3 sekund: timeout_s jest limitem całego zadania w tle, więc rerun przenosi go do nowego zadania w tle (bez pierwszego planu)
+        # reguła trzech sekund: timeout_s jest limitem całego zadania w tle, więc rerun przenosi go do nowego zadania w tle (bez pierwszego planu)
         first = self.run_shell("perl -e 'select(undef,undef,undef,4)'; echo zakonczone-normalnie", timeout_s=60)
         self.assertTrue(self.text(first).startswith("BG job-1 po 3s"), self.text(first))
         self.assertTrue(self.wait_finished("job-1").startswith("DONE"))

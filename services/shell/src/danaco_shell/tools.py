@@ -420,7 +420,7 @@ def parse_shell_request(arg: dict, ctx: core.Context, mgr: shell_jobs.JobManager
 
 
 def remember_end_cwd(mgr: shell_jobs.JobManager, job: shell_jobs.Job, start_cwd: str) -> str:
-    """Zapamiętuje katalog, w którym polecenie zakończyło pracę (np. po `cd`), o ile nie jest chroniony; zwraca katalog do raportu."""
+    """Zapamiętuje katalog, w którym polecenie zakończyło pracę (na przykład po `cd`), o ile nie jest chroniony; zwraca katalog do raportu."""
     end_cwd = mgr.consume_cwd(job)
     if not end_cwd or end_cwd == start_cwd:
         return start_cwd
@@ -712,7 +712,7 @@ def session_failure(code: int, job: shell_jobs.Job) -> dict:
 
 
 def missing_result(code: int, job: shell_jobs.Job) -> dict:
-    """Rezerwowy `result.json`, gdy powłoka zgłosiła koniec polecenia, ale nie zapisała wyniku (np. przesłonięta funkcja pomocnicza)."""
+    """Rezerwowy `result.json`, gdy powłoka zgłosiła koniec polecenia, ale nie zapisała wyniku (na przykład przesłonięta funkcja pomocnicza)."""
     ended = time.time()
     return {"exitCode": code, "signal": "", "timedOut": False, "stopped": False, "usage": {}, "ended": ended,
             "durationMs": int((ended - job.started) * 1000), "runnerError": "brak result.json zapisanego przez powłokę sesji"}
@@ -977,7 +977,7 @@ def digest_for_job(job: shell_jobs.Job) -> str:
 
 
 def wait_ceiling() -> int:
-    """Najdłuższe czekanie jednego wywołania w sekundach: WAIT_MAX_S (reguła 3 sekund); zmienna
+    """Najdłuższe czekanie jednego wywołania w sekundach: WAIT_MAX_S (reguła trzech sekund); zmienna
     DANACO_CODE_MCP_SHELL_JOBS_WAIT_MAX_S może je wyłącznie skrócić."""
     return max(0, min(WAIT_MAX_S, int(shell_setting("JOBS_WAIT_MAX_S", default=WAIT_MAX_S, kind="int"))))
 
@@ -1051,7 +1051,7 @@ def rerun_arguments(job: shell_jobs.Job) -> dict:
     """Pola nowego wywołania `Bash` odpowiadającego zapisanemu zadaniu (to samo polecenie, katalog, wejście, limity)."""
     arg: dict = {"command": job.command, "background": True, "cwd": job.cwd, "merge_stderr": job.merge_stderr, "label": job.label,
                  "env": dict(job.extra_env), **{key: value for key, value in job.limits.items() if value}}
-    if job.timeout_s:  # limit całego zadania (reguła 3 sekund: czas pierwszego planu nie jest zapisywany w zadaniu)
+    if job.timeout_s:  # limit całego zadania (reguła trzech sekund: czas pierwszego planu nie jest zapisywany w zadaniu)
         arg["timeout_s"] = job.timeout_s
     if job.stdin_path:
         arg["stdin_file"] = job.stdin_path

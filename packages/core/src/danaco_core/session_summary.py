@@ -64,13 +64,13 @@ RUNNING_KEEP = 200                # najwyżej tyle niezakończonych wywołań w 
 STATUS_COUNTERS = ("ok", "unchanged", "error", "denied", "limit", "exited", "stopped")
 COUNTER_KEYS = ("calls", *STATUS_COUNTERS, "masked", "truncated")
 TASK_KEYS = ("total", "open", "pending", "in_progress", "blocked", "ready", "done", "cancelled", "overdue")
-#: Moduły narzędzi czytane bez importu statycznego: sekcja -> nazwa modułu (kontrakt importów: rdzeń nie importuje narzędzi).
+#: Moduły narzędzi czytane bez importu statycznego: sekcja na nazwa modułu (kontrakt importów: rdzeń nie importuje narzędzi).
 READER_MODULES = {"tasks": "danaco_tasks.store", "jobs": "danaco_shell.jobs", "agents": "danaco_agents.agent_registry"}  # programy nadpisują przez ProgramInfo.readers
 
 _SERVER = {"name": ""}
 _LOCK = threading.Lock()
-_SLOTS: dict[str, dict[str, Any]] = {}   # katalog sesji -> {next, timer, pending, session}
-_SCANS: dict[str, dict[str, Any]] = {}   # katalog sesji -> stan przyrostowego odczytu dziennika
+_SLOTS: dict[str, dict[str, Any]] = {}   # katalog sesji na {next, timer, pending, session}
+_SCANS: dict[str, dict[str, Any]] = {}   # katalog sesji na stan przyrostowego odczytu dziennika
 _WRITE_LOCK = threading.Lock()
 
 

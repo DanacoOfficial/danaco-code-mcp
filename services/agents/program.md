@@ -33,8 +33,8 @@
 - Import legacy: `importlib.util.spec_from_file_location`; wpisy `sys.path` dodane przy imporcie (katalog legacy, skrypty hooków
   work-mode) trafiają na koniec listy, aby płaskie moduły legacy (`mcp_core`, `cache`, `activity`…) niczego nie przesłaniały.
 - Nazwy: słownik `TOOL_NAMES` legacy jest zmieniany w miejscu na nazwy po build; definicje (krotki: obsługa, tytuł, opis, schemat wejścia,
-  adnotacje, schemat wyniku) pochodzą z `tool_definitions()` legacy, schematy wejścia są identyczne. W opisach `danaco_read` -> `Read`,
-  `danaco_shell` -> `Bash`.
+  adnotacje, schemat wyniku) pochodzą z `tool_definitions()` legacy, schematy wejścia są identyczne. W opisach `danaco_read` na `Read`,
+  `danaco_shell` na `Bash`.
 - Obsługa: każde wywołanie przenosi odnośniki narzędzia z rdzenia legacy do `danaco_core.mcp_core.add_call_link`, zamienia dawne nazwy
   w tekście wyniku, w danych strukturalnych i w komunikatach błędów, zamienia `ArgumentError` legacy na `ArgumentError` rdzenia
   i przekazuje kontekst postępu rdzenia do `mcp_notify.ticker` legacy (`wait_s` w `AgentResult` i `AgentList`).

@@ -349,7 +349,7 @@ def notify_client(event: dict[str, Any]) -> None:
 def record(event: dict[str, Any], force: bool = False, notify: bool = True) -> dict[str, Any]:
     """Nadaje `seq`, dopisuje do activity.jsonl i activity.md sesji; zwraca zdarzenie (z `seq`). Błędy zapisu są połykane.
 
-    `notify=False` pomija powiadomienie klienta (zdarzenie ma własne źródło, np. zakończenie zadania w tle)."""
+    `notify=False` pomija powiadomienie klienta (zdarzenie ma własne źródło, na przykład zakończenie zadania w tle)."""
     if not (force or should_record(event)):
         return event
     try:

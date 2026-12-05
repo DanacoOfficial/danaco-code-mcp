@@ -56,7 +56,7 @@ class Entry:
     parent: str = ""         # pozycja kategorii nadrzędnej (`Danaco<Kategoria>`) dla podkategorii
 
     def members(self, by_program: dict[str, list[str]]) -> list[str]:
-        """Narzędzia grupy obecne w serwerze; grupa bez własnych narzędzi (np. pula spoza przydziału) jest pusta."""
+        """Narzędzia grupy obecne w serwerze; grupa bez własnych narzędzi (na przykład pula spoza przydziału) jest pusta."""
         present = {name for names_ in by_program.values() for name in names_}
         if self.category:
             return [self.category] if self.category in present else []
@@ -269,7 +269,7 @@ def entry(name: str) -> Entry | None:
     return None
 
 
-#: Pozycja kategorii -> klucz kategorii katalogu (`subcategories.json` programu programs).
+#: Pozycja kategorii na klucz kategorii katalogu (`subcategories.json` programu programs).
 CATEGORY_KEYS = {"Danaco3d": "3d", "DanacoAi": "ai", "DanacoAudio": "audio", "DanacoCode": "code", "DanacoData": "data",
                  "DanacoDevops": "devops", "DanacoDiagnostics": "diagnostics", "DanacoDocuments": "documents",
                  "DanacoGraphics": "graphics", "DanacoImages": "images", "DanacoMobile": "mobile", "DanacoOwn": "danaco",
@@ -312,7 +312,7 @@ def sub_entries() -> tuple[Entry, ...]:
 
 
 def membership(by_program: dict[str, list[str]]) -> dict[str, list[str]]:
-    """Klucz grupy -> narzędzia: pozycje `Danaco*` z członkami oraz klucz `Programs` (narzędzia katalogu)."""
+    """Klucz grupy na narzędzia: pozycje `Danaco*` z członkami oraz klucz `Programs` (narzędzia katalogu)."""
     groups = {item.name: item.members(by_program) for item in ENTRIES}
     groups = {key: names for key, names in groups.items() if names}
     common = [name for names in by_program.values() for name in names if name in PROGRAMS_COMMON]

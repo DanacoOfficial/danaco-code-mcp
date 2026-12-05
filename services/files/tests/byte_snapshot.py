@@ -192,7 +192,7 @@ def describe(reply: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 
 
 def run_cases() -> dict[str, bytes]:
-    """Wykonuje `CASES`; zwraca zrzuty (nazwa pliku względem `results/` → bajty)."""
+    """Wykonuje `CASES`; zwraca zrzuty (nazwa pliku względem `results/` na bajty)."""
     snapshots: dict[str, bytes] = {}
     with tempfile.TemporaryDirectory(prefix="result-snapshot-") as tmp:
         shutil.copytree(FIXTURES, Path(tmp) / "fx")

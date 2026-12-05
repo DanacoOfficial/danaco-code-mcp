@@ -38,7 +38,7 @@ def server_environment(tmp: str) -> dict[str, str]:
 
 
 class Stdio:
-    """Proces serwera MCP po stdio; odpowiedzi wg `id`, powiadomienia na liście `notes` z czasem odbioru."""
+    """Proces serwera MCP po stdio; odpowiedzi według `id`, powiadomienia na liście `notes` z czasem odbioru."""
 
     def __init__(self, tmp: str, extra: dict[str, str] | None = None) -> None:
         env = {**server_environment(tmp), **(extra or {})}

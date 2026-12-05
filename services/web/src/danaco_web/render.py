@@ -410,7 +410,7 @@ def _table_rows(table: Node) -> tuple[list[Node], bool]:
 
 
 class Renderer:
-    """Drzewo HTML na listę bloków (nagłówki, akapity, listy, tabele, kod) z odnośnikami i obrazami wg trybów."""
+    """Drzewo HTML na listę bloków (nagłówki, akapity, listy, tabele, kod) z odnośnikami i obrazami według trybów."""
 
     def __init__(self, base: str, markdown: bool, links: str = "inline", images: str = "alt", shared: Renderer | None = None):
         self.base, self.markdown, self.links_mode, self.images_mode = base, markdown, links, images
@@ -837,7 +837,7 @@ def _paragraph_blocks(text: str) -> list:
 
 
 def render_response(resp: Response, options: RenderOptions) -> Rendered:
-    """Zamienia odpowiedź na tekst wyniku wg `result_format` i opcji (section, find, json_path, links_filter...)."""
+    """Zamienia odpowiedź na tekst wyniku według `result_format` i opcji (section, find, json_path, links_filter...)."""
     fmt = options.result_format
     if fmt not in RESULT_FORMATS:
         raise WebError("invalid_argument", f"Pole result_format przyjmuje wartości: {', '.join(RESULT_FORMATS)}.")

@@ -57,7 +57,7 @@ Każde polecenie zapisuje zdarzenia `process` (`danaco_core.preview`): `running`
 - `test_shell_review_fixes.py` — regresje przeglądu kodu (opcje powłoki użytkownika, migawka stanu, wyścigi przejścia w tło, rerun).
 - `test_monitor_powershell.py` — Monitor (job_id, wszystkie zadania, pattern, cursor, until) i PowerShell (wymaga pwsh).
 - `test_shell_mcp.py`, `test_shell_jobs.py`, `test_shell_jobs_runner.py`, `test_shell_job_policy.py`, `test_shell_job_view.py`,
-  `test_shell_progress.py` — testy przeniesione z serwera `danaco-shell-mcp` (narzędzia danaco_shell → Bash, danaco_shell_job → Jobs).
+  `test_shell_progress.py` — testy przeniesione z serwera `danaco-shell-mcp` (narzędzia danaco_shell na Bash, danaco_shell_job na Jobs).
   Limity zasobów (`max_mem_mb`, `max_cpu_s`, `nice`) obowiązują zadania w tle; trwała powłoka pierwszego planu ich nie stosuje.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

@@ -754,7 +754,7 @@ def _glob_row(entry: dict, columns: list[str], root: str, style: str) -> str:
 
 
 class _Render:
-    """Leniwy render wiersza strony listowej: funkcja wpis→wiersz oraz serializowalny deskryptor odtwarzający render dla kolejnych stron kursora."""
+    """Leniwy render wiersza strony listowej: funkcja wpis na wiersz oraz serializowalny deskryptor odtwarzający render dla kolejnych stron kursora."""
 
     __slots__ = ("fn", "meta")
 
@@ -819,7 +819,7 @@ def _glob_tracked_search(options: search.GlobOptions, root: str) -> search.GlobR
 
 
 def _glob_sizes_row(item: dict, descriptor: dict) -> str:
-    """Wiersz widoku sizes: rozmiar (wyrównany do prawej), liczba plików, dwie spacje i ścieżka wg path_style."""
+    """Wiersz widoku sizes: rozmiar (wyrównany do prawej), liczba plików, dwie spacje i ścieżka według path_style."""
     key = item["key"]
     path = (descriptor["root"] if key == "." else os.path.join(descriptor["root"], key)) if descriptor["style"] == "absolute" else key
     return f"{search.glob_size_text(item['size']):>{descriptor['width']}} {item['files']}  {path}"
@@ -827,7 +827,7 @@ def _glob_sizes_row(item: dict, descriptor: dict) -> str:
 
 def _glob_sizes_result(arg: dict, ctx, entries: list[dict], root: str, data: dict[str, Any], control: list[str],
                        common: dict[str, Any]) -> core.ToolResult:
-    """Widok `sizes`: agregacja rozmiarów i liczby plików pasujących do wzorca wg katalogów, od największych, oraz wiersz `razem`.
+    """Widok `sizes`: agregacja rozmiarów i liczby plików pasujących do wzorca według katalogów, od największych, oraz wiersz `razem`.
 
     Wiersz `razem` kończy ostatnią stronę (migawka kursora niesie sumy w deskryptorze renderu); `count_only` zwraca sam ten wiersz."""
     depth = core.integer_argument(arg, "group_depth", 1, 1, 20)

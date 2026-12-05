@@ -12,7 +12,7 @@
 
 Każdy program ma własny `mcp_core.Server` z dotychczasowymi opcjami (obszar, bramka, błędy znane, prompty) i deklaruje się przez
 `ProgramInfo`. `AggregateServer` prowadzi jedną pętlę stdio: `initialize` składa zdolności i instrukcje programów, `tools/list` łączy
-narzędzia po kontroli nazw, a `tools/call` i metody własne programu (np. `prompts/*`) przekazuje serwerowi programu-właściciela.
+narzędzia po kontroli nazw, a `tools/call` i metody własne programu (na przykład `prompts/*`) przekazuje serwerowi programu-właściciela.
 """
 from __future__ import annotations
 
@@ -36,9 +36,9 @@ class ProgramInfo:
     title: str                                 # nazwa programu (`Danaco Shell`)
     server: Any                                # egzemplarz `mcp_core.Server` (albo podklasy) z narzędziami pod nazwami po zbudowaniu
     setup: Callable[[], None] | None = None    # rejestracja zasobów i stanu programu, wołana raz przed pętlą stdio
-    readers: dict[str, str] = dataclasses.field(default_factory=dict)  # sekcja pulpitu -> moduł z `read_state` (session_summary)
+    readers: dict[str, str] = dataclasses.field(default_factory=dict)  # sekcja pulpitu na moduł z `read_state` (session_summary)
     status_renderer: str = ""                  # moduł z `render_markdown(document)` dla zasobu `danaco://session/status`
-    methods: tuple[str, ...] = ()              # dodatkowe metody JSON-RPC obsługiwane przez serwer programu (np. `prompts/list`)
+    methods: tuple[str, ...] = ()              # dodatkowe metody JSON-RPC obsługiwane przez serwer programu (na przykład `prompts/list`)
     capabilities: dict[str, Any] = dataclasses.field(default_factory=dict)  # zdolności dokładane do odpowiedzi `initialize`
     area: str = ""                             # obszar ustawień; domyślnie klucz wielkimi literami
 
@@ -97,7 +97,7 @@ class AggregateServer(mcp_core.Server):
     def __init__(self, version: str, instructions: str = "") -> None:
         super().__init__(naming.SERVER_NAME, version, self._merged_tools, self._merged_instructions)
         self._preamble = instructions
-        self._owners: dict[str, str] = {}  # nazwa narzędzia -> klucz programu, odświeżane przy tools/list
+        self._owners: dict[str, str] = {}  # nazwa narzędzia na klucz programu, odświeżane przy tools/list
         self._assignment_stat = assignment.signature()
         self._client: str | None = None    # clientInfo.name z initialize; None = bez klienta (lista płaska)
         self._opened: set[str] = set()     # kategorie otwarte w tej sesji (pozycje podkategorii, narzędzia katalogu)
@@ -278,7 +278,7 @@ class AggregateServer(mcp_core.Server):
         super().handle(message, sync)
 
     def _owner(self, name: str) -> ProgramInfo | None:
-        """Program narzędzia z mapy `tools/list`; nazwa spoza mapy (np. nowa kategoria) wymusza pełne przeliczenie."""
+        """Program narzędzia z mapy `tools/list`; nazwa spoza mapy (na przykład nowa kategoria) wymusza pełne przeliczenie."""
         active = {program.key: program for program in programs()}
         key = self._owners.get(name)
         if key in active:
@@ -321,7 +321,7 @@ def _report_once(text: str) -> None:
 
 
 def _reload_programs() -> None:
-    """Przeładowanie stanu programów zależnego od plików (np. przydział programów), gdy serwer programu to obsługuje."""
+    """Przeładowanie stanu programów zależnego od plików (na przykład przydział programów), gdy serwer programu to obsługuje."""
     for program in programs():
         reload = getattr(program.server, "reload_assignment", None)
         if callable(reload):

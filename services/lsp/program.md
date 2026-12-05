@@ -19,7 +19,7 @@ Klucz: `lsp` · pakiet: `danaco_lsp` · tytuł: Danaco Lsp · obszar ustawień: 
 | Lsp | `Lsp` | podgląd wyszukiwania (`search` z `hits`) | zbudowane — operacje: definition, references, hover, document_symbols, workspace_symbols, diagnostics |
 | Search Code | `SearchCode` | podgląd wyszukiwania (`search` z `hits`, `pattern`, `path`) | zbudowane |
 
-Operacje `implementations` z taksonomii nazw (sekcja „Programy nowe: Cron, Lsp”) nie są częścią tego wydania — zakres wg zlecenia etapu budowy programów nowych.
+Operacje `implementations` z taksonomii nazw (sekcja „Programy nowe: Cron, Lsp”) nie są częścią tego wydania — zakres według zlecenia etapu budowy programów nowych.
 
 ## Serwery języków (R12)
 

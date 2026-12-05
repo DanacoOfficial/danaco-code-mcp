@@ -32,7 +32,7 @@ class Handle(Protocol):
     def finish(self, text: str, failed: bool) -> None: ...
 
 
-Starter = Callable[[str, Any, Callable[[], None]], "Handle | None"]  # (narzędzie, id żądania, anulowanie) -> zadanie albo None
+Starter = Callable[[str, Any, Callable[[], None]], "Handle | None"]  # (narzędzie, id żądania, anulowanie) zwraca zadanie albo None
 
 
 @dataclasses.dataclass
@@ -41,7 +41,7 @@ class Slot:
     tool: str
     deliver: Callable[[str, Handle], None]
     cancel: Callable[[], None]
-    state: str = "running"  # running → detached → done albo running → done
+    state: str = "running"  # running następnie detached następnie done albo running następnie done
     handle: Handle | None = None
     timer: threading.Timer | None = None
 

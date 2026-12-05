@@ -123,7 +123,7 @@ def first_sentence(path: str) -> str:
 
 
 def skills() -> list[Skill]:
-    """Skille przydziału w kolejności: kategoria (jak categories.json), nazwa programu; potem skille wspólne bez programu wg nazwy."""
+    """Skille przydziału w kolejności: kategoria (jak categories.json), nazwa programu; potem skille wspólne bez programu według nazwy."""
     source = _source()
     index = source.index
     index.refresh()

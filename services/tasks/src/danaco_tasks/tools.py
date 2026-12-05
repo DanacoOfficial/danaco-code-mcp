@@ -31,7 +31,7 @@ CURSOR_PAGE = 50
 DEFAULTS = ts.SETTING_DEFAULTS
 LIST_PREFERENCES = ("text", "compact", "markdown")
 BOARD_FILE = "tasks.md"
-#: Stan zdarzenia podglądu wg statusu zadania: ukończone = ok (panel je przekreśla), anulowane i usunięte = stopped, reszta = running.
+#: Stan zdarzenia podglądu według statusu zadania: ukończone = ok (panel je przekreśla), anulowane i usunięte = stopped, reszta = running.
 PREVIEW_STATES = {"completed": "ok", "cancelled": "stopped", "deleted": "stopped"}
 INSTRUCTIONS = (
     "Narzędzia prowadzą listę zadań bieżącej sesji (TaskCreate, TaskGet, TaskList, TaskUpdate) z zależnościami, priorytetami, "
@@ -637,7 +637,7 @@ def notify_tasks_changed(ids: list[str]) -> None:
 
 def resource_text(spec: core.ToolSpec, arg: dict) -> str:
     """Tekst wyniku narzędzia dla zasobu (kontekst jak `tools/call` bez pól wspólnych); błędy narzędzia i magazynu wracają jako błędy
-    zasobu (`not_found` → brak zasobu)."""
+    zasobu (`not_found` na brak zasobu)."""
     ctx = core.Context(SERVER, spec, core.session_id(), "resource", "normal", "text", "min", None, 0, "", "", "", "")
     try:
         result = spec.handler(arg, ctx)
@@ -651,7 +651,7 @@ def resource_text(spec: core.ToolSpec, arg: dict) -> str:
 
 
 def list_task_resources() -> list[dict]:
-    """Zadania otwarte i zamknięte w ciągu LIST_DONE_DAYS (jak domyślna lista `TaskList`), rosnąco wg numeru."""
+    """Zadania otwarte i zamknięte w ciągu LIST_DONE_DAYS (jak domyślna lista `TaskList`), rosnąco według numeru."""
     try:
         tasks = make_store(core.session_id()).snapshot()["tasks"]
     except ts.StoreError:

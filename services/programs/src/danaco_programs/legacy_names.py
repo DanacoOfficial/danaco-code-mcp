@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Literały interfejsu zgodne z hookami /danaco-nexus/danaco-config i klientami MCP; zmiana nazw w etapie zmiennych.
+"""Literały interfejsu zgodne z hookami repozytorium konfiguracji Danaco i klientami MCP.
 
 Nazwy argumentu promptu i zmiennej szablonu zasobu skilla są częścią publicznego interfejsu MCP (`prompts/list`, `resources/templates/list`).
 """

@@ -83,7 +83,7 @@ class Provider:
     description: str
     mime: str
     list_fn: Callable[[], list[dict[str, Any]]]         # [{uri, name, description, mimeType}]; dla szablonu istniejące egzemplarze
-    read_fn: Callable[[str, dict[str, str]], ReadResult]  # (uri, params) -> (bytes | str | Path, mime) albo Path
+    read_fn: Callable[[str, dict[str, str]], ReadResult]  # (uri, params) zwraca (bytes | str | Path, mime) albo Path
     subscribable: bool = False
     greedy: bool = False                                # True: zmienna szablonu obejmuje także `/`
 
@@ -118,7 +118,7 @@ _LAST_SENT: dict[str, float] = {}
 _TIMERS: dict[str, threading.Timer] = {}
 _BASELINE: dict[str, tuple[Any, ...]] = {}
 _STATE: dict[str, Any] = {"send": None, "closed": False, "observer": None, "stop": None}
-_MUTED: dict[str, float] = {}   # adres -> moment (monotonic), do którego `updated` jest wyciszone po odczycie zasobu własnej grupy
+_MUTED: dict[str, float] = {}   # adres na moment (monotonic), do którego `updated` jest wyciszone po odczycie zasobu własnej grupy
 MUTE_S = OBSERVE_INTERVAL_S + 1.0
 GROUPS = ((SESSION_PREFIX + "activity.md", SESSION_PREFIX + "activity.jsonl"), (SESSION_PREFIX + "session.json", SESSION_PREFIX + "status"))
 
@@ -178,7 +178,7 @@ SMALL_PROVIDER = 50  # dostawca z najwyżej tyloma pozycjami trafia na wykaz prz
 def list_resources() -> list[dict[str, Any]]:
     """Suma `list_fn` dostawców (stałe i szablonowe), bez stronicowania, najwyżej 500 pozycji (nadwyżka ucięta z dopiskiem w `description`).
 
-    Najpierw dostawcy mali (zasoby sesji, zadania, stan), potem duzi (np. skille katalogu programów), więc duży dostawca jednego programu
+    Najpierw dostawcy mali (zasoby sesji, zadania, stan), potem duzi (na przykład skille katalogu programów), więc duży dostawca jednego programu
     nie wypiera z limitu zasobów pozostałych programów; kolejność w obu grupach jest kolejnością rejestracji."""
     listed: list[tuple[Provider, list[Any]]] = []
     for provider in providers():
@@ -471,7 +471,7 @@ def _signature(uri: str) -> tuple[Any, ...]:
 
 def session_changed(*names: str) -> None:
     """Hak zmian własnego procesu (`activity.record`, `session_summary`, zapis raportu): zgłasza `updated` dla zasobów sesji
-    powiązanych z plikami `names` (np. `activity.md`, `session.json`) i uznaje ich stan za znany obserwatorowi."""
+    powiązanych z plikami `names` (na przykład `activity.md`, `session.json`) i uznaje ich stan za znany obserwatorowi."""
     if not enabled():
         return
     with _LOCK:
@@ -558,7 +558,7 @@ def _quote(name: str) -> str:
 
 
 def _overflow_dirs() -> list[pathlib.Path]:
-    """Katalogi nadwyżki wyników: domyślny rdzenia i katalogi `danaco-*-results` serwerów (np. programów) w `$TMPDIR`; bez tworzenia."""
+    """Katalogi nadwyżki wyników: domyślny rdzenia i katalogi `danaco-*-results` serwerów (na przykład programów) w `$TMPDIR`; bez tworzenia."""
     base = pathlib.Path(config.raw("TMPDIR") or str(pathlib.Path.home() / ".cache"))
     found = [base / mcp_core.DEFAULT_OVERFLOW_DIR]
     try:

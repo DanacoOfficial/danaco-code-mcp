@@ -187,7 +187,7 @@ def iter_files(root: str, glob: str = "", language: str = "") -> list[str]:
 
 
 def index(root: str, glob: str = "", language: str = "") -> tuple[list[dict[str, Any]], dict[str, int], bool]:
-    """Wszystkie symbole pod `root`: (symbole, liczba plików wg źródła analizy, czy ucięto liczbę plików)."""
+    """Wszystkie symbole pod `root`: (symbole, liczba plików według źródła analizy, czy ucięto liczbę plików)."""
     files = iter_files(root, glob, language)
     symbols: list[dict[str, Any]] = []
     sources: dict[str, int] = {}

@@ -52,7 +52,7 @@ class ProgressCase(base.StdioCase):
 
 class ValidationTests(ProgressCase):
     def test_single_task_with_progress_is_created_and_shown_in_list_and_json_get(self):
-        """Test 1: `{subject, progress: 40}` → `OK 1`; karta w json ma `progress: 40`, wiersz listy kończy się paskiem."""
+        """Test 1: `{subject, progress: 40}` na `OK 1`; karta w json ma `progress: 40`, wiersz listy kończy się paskiem."""
         server = self.start_tasks()
         self.assertEqual(text_of(server.call("TaskCreate", {"subject": "a", "progress": 40})), "OK 1")
         card = data_of(server.call("TaskGet", {"taskId": "1", "format": "json"}))
@@ -62,7 +62,7 @@ class ValidationTests(ProgressCase):
         self.assertEqual(data_of(server.call("TaskList", {"format": "json"}))["tasks"][0]["progress"], 40)
 
     def test_out_of_range_and_non_numeric_values_are_argument_errors(self):
-        """Test 2: 101, -1 i `"x"` → błąd argumentu `ERR invalid_argument` (także we wsadzie); napis liczbowy `"40"` jest przyjęty."""
+        """Test 2: 101, -1 i `"x"` na błąd argumentu `ERR invalid_argument` (także we wsadzie); napis liczbowy `"40"` jest przyjęty."""
         server = self.start_tasks()
         for value in (101, -1, "x", True, 40.5):
             with self.subTest(value=value):
@@ -89,7 +89,7 @@ class ValidationTests(ProgressCase):
 
 class BatchAndViewTests(ProgressCase):
     def test_batch_with_full_progress_keeps_status_and_summary_counts_it(self):
-        """Test 3: wsad 2 zadań, jedno z `progress: 100` → nadal `pending`; summary ma wiersz o postępie."""
+        """Test 3: wsad 2 zadań, jedno z `progress: 100` na nadal `pending`; summary ma wiersz o postępie."""
         server = self.start_tasks()
         self.assertEqual(text_of(server.call("TaskCreate", {"tasks": [{"subject": "a", "progress": 100}, {"subject": "b"}]})), "OK 1,2")
         listing = data_of(server.call("TaskList", {"format": "json"}))
@@ -122,7 +122,7 @@ class BatchAndViewTests(ProgressCase):
                          f"1\tpending\tnormal\ta\ttags=t{BAR_40}\n  2\tpending\tnormal\tb")
 
     def test_board_file_has_progress_note_only_when_a_task_has_progress(self):
-        """Test 5: `tasks.md` z postępem ma wpis `Postęp`; `PROGRESS_BAR=0` → brak paska i wpisu, json nadal ma `progress`."""
+        """Test 5: `tasks.md` z postępem ma wpis `Postęp`; `PROGRESS_BAR=0` daje brak paska i wpisu, json nadal ma `progress`."""
         server = self.start_tasks()
         server.call("TaskCreate", {"tasks": [{"subject": "a", "progress": 40}, {"subject": "b"}]})
         board = self.board_text()
@@ -153,7 +153,7 @@ class BatchAndViewTests(ProgressCase):
 
 class LinkAndMirrorTests(ProgressCase):
     def test_result_links_point_to_created_tasks_and_board(self):
-        """Test 6: wynik create → bloki `danaco://task/<numer>` i tasks.md; błąd (cykl, odrzucony wsad) → 0 bloków."""
+        """Test 6: wynik create na bloki `danaco://task/<numer>` i tasks.md; błąd (cykl, odrzucony wsad) na 0 bloków."""
         server = self.start_tasks()
         self.assertEqual(self.links(server.call("TaskCreate", {"subject": "a"})), ["danaco://task/1", BOARD])
         batch = server.call("TaskCreate", {"tasks": [{"subject": "b"}, {"subject": "c"}]})

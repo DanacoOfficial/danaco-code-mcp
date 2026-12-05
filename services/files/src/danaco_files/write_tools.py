@@ -20,7 +20,7 @@ Tylko biblioteka standardowa. Interfejsy zewnętrzne:
 Zasady wspólne:
 - zapis atomowy: plik tymczasowy w katalogu docelowym + `os.replace`; zachowane prawa, konto i grupa pliku, atrybuty rozszerzone, EOL i BOM;
 - „plik zmieniony od odczytu”: skrót pliku z rejestru odczytów (albo `expect_sha256`) musi zgadzać się z bieżącym; brak odczytu w sesji
-  → odmowa (`DANACO_CODE_MCP_FILES_STALE_CHECK=0` wyłącza); tuż przed podmianą sprawdzana jest niezmienność pliku;
+ na odmowa (`DANACO_CODE_MCP_FILES_STALE_CHECK=0` wyłącza); tuż przed podmianą sprawdzana jest niezmienność pliku;
 - kopia zapasowa: pole `backup` (wspólne dla wszystkich trzech narzędzi) albo zmienna `DANACO_CODE_MCP_FILES_BACKUP`; katalog kopii
   `DANACO_CODE_MCP_FILES_BACKUP_DIR` (domyślnie podkatalog katalogu stanu); żądana kopia, która nie powstała, przerywa zapis;
 - edycja transakcyjna: wszystkie zmiany liczone na buforze w pamięci, na dysk trafia wynik albo nic;
@@ -313,7 +313,7 @@ def _reject_binary(body: bytes) -> None:
 
 
 def decode_bytes(raw: bytes) -> tuple[str, str, bytes]:
-    """(tekst, kodowanie, BOM); plik binarny → ToolError(binary)."""
+    """(tekst, kodowanie, BOM); plik binarny na ToolError(binary)."""
     mark_bytes, encoding, body = _split_byte_order_mark(raw)
     if encoding == "utf-8":
         _reject_binary(body)
@@ -978,7 +978,7 @@ class EditProblem(Exception):
 
 @dataclasses.dataclass
 class EditOperation:
-    """Jedna zmiana: `replace` (old→new), `lines` (zakres wierszy) albo `insert` (względem kotwicy lub numeru wiersza)."""
+    """Jedna zmiana: `replace` (old na new), `lines` (zakres wierszy) albo `insert` (względem kotwicy lub numeru wiersza)."""
 
     kind: str = "replace"
     old: str = ""
@@ -1231,7 +1231,7 @@ def _replacement_for(op: EditOperation, match: re.Match[str]) -> str:
 
 
 def plan_replace(text: str, op: EditOperation) -> list[tuple[int, int, str]]:
-    """Zakresy (początek, koniec, tekst zastępczy) dla zmiany old→new; rzuca EditProblem (brak, niejednoznaczność, asercja)."""
+    """Zakresy (początek, koniec, tekst zastępczy) dla zmiany old na new; rzuca EditProblem (brak, niejednoznaczność, asercja)."""
     if op.old == "":
         raise EditProblem("invalid_argument", "old_string nie może być pusty dla istniejącego pliku.",
                           "Użyj insert_after, insert_before albo line_range; nowy plik tworzy Write.")
@@ -1627,7 +1627,7 @@ def edit_options(arg: dict) -> EditOptions:
 
 
 def replace_op(source: dict, base: EditOperation) -> EditOperation:
-    """Zmiana old→new z pól wejścia albo elementu `edits`; `base` niesie wartości domyślne (whitespace, on_missing, whole_word)."""
+    """Zmiana old na new z pól wejścia albo elementu `edits`; `base` niesie wartości domyślne (whitespace, on_missing, whole_word)."""
     old, new = _string(source, "old_string", required=True), _string(source, "new_string", required=True)
     regex = core.boolean_argument(source, "regex", False)
     whitespace = core.choice_argument(source, "whitespace", WHITESPACE_MODES, base.whitespace)
@@ -1961,7 +1961,7 @@ class NotebookFormat:
 
 
 def parse_notebook(raw: bytes) -> tuple[dict, NotebookFormat]:
-    """(notebook, styl zapisu); niepoprawna struktura → NotebookError."""
+    """(notebook, styl zapisu); niepoprawna struktura na NotebookError."""
     try:
         text = raw.decode("utf-8-sig")
         notebook = json.loads(text)
@@ -2187,7 +2187,7 @@ def _cell_outline(header: str, source: str, cell_outputs: list[dict]) -> str:
 
 
 def _cell_outputs_rows(cell_outputs: list[dict], outputs: str, verbatim: list[str]) -> list[str]:
-    """Wiersze wyjść komórki wg trybu `outputs` (summary, text, full); wyjścia tekstowe trafiają też do `verbatim`."""
+    """Wiersze wyjść komórki według trybu `outputs` (summary, text, full); wyjścia tekstowe trafiają też do `verbatim`."""
     if outputs == "summary":
         return [f"  out: {output_summary(o)}" for o in cell_outputs]
     if outputs == "text":

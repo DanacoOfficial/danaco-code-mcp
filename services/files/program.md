@@ -67,7 +67,7 @@ Polecenie `danaco-header` (`tools/danaco-header`, moduł `header`) używa tych s
 
 ## Zmienne środowiska
 
-Bez zmian względem źródła: `DANACO_CODE_MCP_FILES_*` (m.in. `STATE_DIR`, `STALE_CHECK`, `BACKUP`, `BACKUP_DIR`, `MAX_BYTES`, `ROOTS_ALLOWED`,
+Bez zmian względem źródła: `DANACO_CODE_MCP_FILES_*` (między innymi `STATE_DIR`, `STALE_CHECK`, `BACKUP`, `BACKUP_DIR`, `MAX_BYTES`, `ROOTS_ALLOWED`,
 `GREP_BACKEND`, `GREP_TIMEOUT_S`) w formach rozpoznawanych przez `mcp_environment`.
 
 ## Testy

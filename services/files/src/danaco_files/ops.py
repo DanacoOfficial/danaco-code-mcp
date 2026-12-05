@@ -229,8 +229,8 @@ def classify(path: str, head: bytes) -> tuple[str, str]:
 
 
 def decode_bytes(raw: bytes, encoding: str = "", fallback=DEFAULT_ENCODINGS) -> tuple[str, str, bool]:
-    """(tekst, nazwa kodowania, czy był BOM). Jawne `encoding` ma pierwszeństwo (błędne bajty → U+FFFD); w przeciwnym razie
-    BOM, a potem kolejne kodowania z `fallback`. Nazwa nieznana → LookupError."""
+    """(tekst, nazwa kodowania, czy był BOM). Jawne `encoding` ma pierwszeństwo (błędne bajty na U+FFFD); w przeciwnym razie
+    BOM, a potem kolejne kodowania z `fallback`. Nazwa nieznana na LookupError."""
     codec, name = detect_byte_order_mark(raw[:4])
     if codec and not encoding:
         return raw.decode(codec, "replace"), name, True
@@ -278,7 +278,7 @@ def fit_lines(lines: list[str], max_chars: int) -> int:
 
 
 def parse_ranges(ranges, total: int, maximum: int = 50) -> list[tuple[int, int]]:
-    """Lista [od, do] (1-based, włącznie) → scalone, posortowane zakresy w granicach pliku. ValueError z komunikatem."""
+    """Lista [od, do] (1-based, włącznie) na scalone, posortowane zakresy w granicach pliku. ValueError z komunikatem."""
     if not isinstance(ranges, list) or not ranges:
         raise ValueError("Pole ranges musi być niepustą listą par [od, do].")
     if len(ranges) > maximum:
@@ -307,7 +307,7 @@ def merge_ranges(ranges: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def around_ranges(lines: list[str], pattern: str, context: int = 3, maximum_matches: int = 50) -> tuple[list[tuple[int, int]], int]:
-    """(zakresy wokół wierszy pasujących do wyrażenia, liczba trafień). re.error → ValueError."""
+    """(zakresy wokół wierszy pasujących do wyrażenia, liczba trafień). re.error na ValueError."""
     try:
         expression = re.compile(pattern)
     except re.error as error:
@@ -319,7 +319,7 @@ def around_ranges(lines: list[str], pattern: str, context: int = 3, maximum_matc
 
 
 def parse_pages(spec: str, total: int, maximum: int) -> list[int]:
-    """„3”, „1-5”, „2,5-7” → posortowana lista stron w granicach dokumentu; ValueError dla niepoprawnej postaci."""
+    """„3”, „1-5”, „2,5-7” na posortowana lista stron w granicach dokumentu; ValueError dla niepoprawnej postaci."""
     pages: set[int] = set()
     for part in re.split(r"\s*,\s*", spec.strip()):
         match = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", part)
@@ -453,7 +453,7 @@ def ctags_outline(path: str) -> list[tuple[int, int | None, int, str]] | None:
 
 
 def outline_for(path: str, text: str, lines: list[str]) -> tuple[list[tuple[int, int | None, int, str]], str]:
-    """Zarys wg rozszerzenia: (wiersze, użyta metoda: ast|markdown|json|csv|ctags|wzorce)."""
+    """Zarys według rozszerzenia: (wiersze, użyta metoda: ast|markdown|json|csv|ctags|wzorce)."""
     suffix = os.path.splitext(path)[1].lower()
     if suffix in (".py", ".pyi"):
         try:

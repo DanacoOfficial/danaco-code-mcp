@@ -192,7 +192,7 @@ class ShellSession:
     def run(self, job: jobs.Job, *, one_off_cwd: str = "", one_off_env: dict[str, str] | None = None, merge_stderr: bool = False,
             on_done: Callable[[int], None], start_cwd: str = "", limits: dict[str, int] | None = None) -> None:
         """Wysyła polecenie zadania do powłoki; `on_done(kod)` woła wątek sygnałów (kod ≥ 1000 albo < 0 = koniec procesu powłoki).
-        `start_cwd` przenosi powłokę do podanego katalogu przed poleceniem (np. po wyjściu z katalogu chronionego)."""
+        `start_cwd` przenosi powłokę do podanego katalogu przed poleceniem (na przykład po wyjściu z katalogu chronionego)."""
         directory = job.directory
         user = os.path.join(directory, "user.sh")
         jobs.atomic_write(user, job.command + "\n")
@@ -240,7 +240,7 @@ class ShellSession:
 
 
 class SessionPool:
-    """Powłoki jednej sesji Code CLI: nazwa -> `ShellSession`; powłoka odłączona albo martwa jest zastępowana nową z migawki."""
+    """Powłoki jednej sesji Code CLI: nazwa na `ShellSession`; powłoka odłączona albo martwa jest zastępowana nową z migawki."""
 
     def __init__(self, root: str) -> None:
         self.root = root
