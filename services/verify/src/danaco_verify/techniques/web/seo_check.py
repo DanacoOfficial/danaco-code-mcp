@@ -142,7 +142,7 @@ def resolves(root: str, site_root: str, page: str, href: str) -> bool:
     base = os.path.join(root, site_root) if target.startswith("/") else os.path.join(root, os.path.dirname(page))
     static_directory = any(part in ("public", "static") for part in page.split("/")[:-1])
     if target.startswith("/") and static_directory and not os.path.isfile(os.path.join(base, "index.html")):
-        return True  # zasoby statyczne (public, static) aplikacji budowanej z tras: adresów tras nie da się sprawdzić w źródłach
+        return True  # Zasoby statyczne (public, static) aplikacji budowanej z tras: adresów tras nie da się sprawdzić w źródłach.
     full = os.path.normpath(os.path.join(base, target.lstrip("/")))
     return os.path.isfile(full) or os.path.isfile(os.path.join(full, "index.html")) or os.path.isfile(full + ".html")
 

@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Kontrola przenośności: w kodzie `services/git/src` nie ma stałych ścieżek serwera (`/danaco-nexus`, `/etc/danaco`). Wyjątki to wzorce wykrywające takie ścieżki w kontroli standardu
+"""Kontrola przenośności: w kodzie `services/git/src` nie ma stałych ścieżek serwera (korzeń instalacji serwera i katalog konfiguracji serwera). Wyjątki to wzorce wykrywające takie ścieżki w kontroli standardu
 szablonu (`tools/standard/check-project-standard.py`) i dane wejściowe testów szablonu (`test-suite/`): nazwy ścieżek są tam przedmiotem kontroli, a nie lokalizacją, z której program korzysta."""
 import os
 import re

@@ -41,7 +41,7 @@ class SettingsTests(unittest.TestCase):
         with open(settings.__file__, encoding="utf-8") as stream:
             code = stream.read().split("DESCRIPTION")[0]
         for name, _, _ in settings.DESCRIPTION:
-            needle = "AREA_PREFIX" if "<" in name else f'"{name}"'  # wzorzec zmiennych obszarów jest budowany z AREA_PREFIX
+            needle = "AREA_PREFIX" if "<" in name else f'"{name}"'  # Wzorzec zmiennych obszarów jest budowany z AREA_PREFIX.
             self.assertIn(needle, code, name)
 
     def test_the_engine_code_has_no_host_paths(self):

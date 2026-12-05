@@ -36,7 +36,7 @@ def found(path, text, rule):
     return [item.line for item in items + checks.comment_findings(path, text) if item.rule == rule]
 
 
-# (nazwa, ścieżka, treść, reguła, wiersz)
+# Tabela ma kolumny: nazwa, ścieżka, treść, reguła i wiersz.
 BUGS = [
     ("responsibility-implements-x", "src/a.py", header("Implements x."), "headers.responsibility-generic", 6),
     ("responsibility-handles-things", "src/a.ts", header("Handles things.", lead="// "), "headers.responsibility-generic", 6),
