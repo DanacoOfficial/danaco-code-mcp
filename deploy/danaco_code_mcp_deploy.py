@@ -13,7 +13,7 @@
 
 Tryb domyślny `--check` niczego nie zapisuje: wypisuje plan zmian (instalacja, wpis launchera, `servers.tsv`, pliki `tools.json`
 profili z nazwami `mcp__Danaco__…` i pozycjami startowymi grup, dopasowania hooków do nowych nazw) i kończy się kodem 1, gdy cokolwiek wymaga zmiany. `--apply` wykonuje zmiany i wymaga
-konta root w sesji uwierzytelnionej przez Danaco Official (katalogi `/danaco-nexus/danaco-programs` i `/danaco-nexus/danaco-config`
+konta root w sesji uwierzytelnionej przez Danaco Official (katalogi programów i konfiguracji serwera
 należą do roota i chroni je guard konfiguracji). Po `--apply` należy wykonać `danaco-code-cli-admin render`; nowe sesje dostają
 serwer `Danaco`, trwające sesje zostają przy dotychczasowych serwerach do ponownego uruchomienia.
 """
