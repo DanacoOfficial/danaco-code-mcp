@@ -1,0 +1,13 @@
+{
+  "area": "rules-documentation",
+  "expect": [
+    {
+      "rule": "docs.transitional-wording",
+      "path": "README.md"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

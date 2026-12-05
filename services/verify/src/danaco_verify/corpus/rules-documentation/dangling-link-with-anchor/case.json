@@ -1,0 +1,13 @@
+{
+  "area": "rules-documentation",
+  "expect": [
+    {
+      "rule": "docs.dangling-reference",
+      "path": "README.md"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}

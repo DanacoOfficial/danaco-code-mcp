@@ -1,0 +1,9 @@
+{
+  "area": "conflicts",
+  "expect": [
+    {
+      "rule": "conflict.marker",
+      "path": "src/app.js"
+    }
+  ]
+}

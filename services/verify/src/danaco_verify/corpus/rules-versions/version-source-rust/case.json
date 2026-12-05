@@ -1,0 +1,13 @@
+{
+  "area": "rules-versions",
+  "expect": [
+    {
+      "rule": "headers.version-source",
+      "path": "src/app.rs"
+    }
+  ],
+  "config": {
+    "rules": {}
+  },
+  "scope": "full"
+}
