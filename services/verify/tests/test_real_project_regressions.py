@@ -33,6 +33,27 @@ class Crashing:
         raise KeyError("code")
 
 
+#: Wyjątki, które obszar może rzucić; każdy ma dać krok `fail` z ustaleniem `engine.area-crashed`.
+CRASH_BUGS = (KeyError("code"), TypeError("unsupported operand"), ValueError("niepoprawna wartość"), IndexError("poza zakresem"), AttributeError("brak pola"))
+
+
+def result_of(status):
+    """Funkcja zwraca obszar próbny, którego wynik ma podany status i nie zawiera ustalenia o awarii."""
+    from danaco_verify.finding import AreaResult
+
+    class Fine:
+        id, title = "fine", "obszar poprawny"
+
+        def run(self, context):
+            return [] if status == "none" else [AreaResult("fine", "krok", status)]
+
+    return Fine()
+
+
+#: Obszary, które się nie zawieszają: pusty wynik, krok ok i krok fail z własnym ustaleniem.
+CRASH_GOODS = ("none", "ok", "fail")
+
+
 class EngineGuard(unittest.TestCase):
     def test_area_exception_becomes_a_failed_step_with_the_place_in_the_program(self):
         results = engine.run_area(Crashing(), mock.Mock(spec=AreaContext))
@@ -41,6 +62,23 @@ class EngineGuard(unittest.TestCase):
         self.assertEqual(finding.rule, "engine.area-crashed")
         self.assertIn("KeyError", finding.message)
         self.assertIn("test_real_project_regressions.py", finding.message)
+
+    def test_every_exception_type_gives_the_crash_finding(self):
+        for error in CRASH_BUGS:
+            class Raising:
+                id, title = "raising", "obszar zawodny"
+
+                def run(self, context, error=error):
+                    raise error
+
+            results = engine.run_area(Raising(), mock.Mock(spec=AreaContext))
+            self.assertEqual([item.rule for item in results[0].findings], ["engine.area-crashed"], repr(error))
+            self.assertIn(type(error).__name__, results[0].findings[0].message)
+
+    def test_working_areas_give_no_crash_finding(self):
+        for status in CRASH_GOODS:
+            results = engine.run_area(result_of(status), mock.Mock(spec=AreaContext))
+            self.assertEqual([item for result in results for item in result.findings if item.rule == "engine.area-crashed"], [], status)
 
     def test_program_missing_is_not_swallowed(self):
         from danaco_verify.providers import ProgramMissing
