@@ -49,7 +49,6 @@ class CreateOptions:
     catalog: repository_catalog.CatalogTarget | None = None
     remote_protocol: str = "ssh"
     token_file: str = ""
-    advanced_security: bool = False
     standard_mode: str = "block"
     host_independent: bool | None = None
     local_only: bool = False
@@ -228,8 +227,8 @@ def push_first_commit(options: CreateOptions, repository: str, client: repositor
 
 
 def configure_remote(options: CreateOptions, kind: str, client: repository_remote.GitHubClient, journal: Journal,
-                     github: dict[str, Any], skipped: list[dict[str, str]]) -> bool:
-    """Zakłada repozytorium zdalne i ustawia komplet ustawień; zwraca, czy CodeQL jest dostępny."""
+                     github: dict[str, Any], skipped: list[dict[str, str]]) -> None:
+    """Zakłada repozytorium zdalne i ustawia komplet ustawień (Dependabot i płatne funkcje bezpieczeństwa zostają wyłączone)."""
     owner, name = options.owner, options.name
     repository_remote.create_repository(client, owner, kind, repository_remote.creation_body(name, options.description, options.homepage, options.visibility))
     journal.add(f"repozytorium {owner}/{name}", lambda: repository_remote.delete_repository(client, owner, name))
@@ -245,24 +244,20 @@ def configure_remote(options: CreateOptions, kind: str, client: repository_remot
     else:
         skipped.append({"step": "custom_properties", "reason": "właściciel jest kontem osobistym (właściwości istnieją tylko w organizacji)"})
     github["labels"] = repository_remote.synchronize_labels(client, owner, name, repository_remote.load_labels())
-    advanced = options.advanced_security or options.visibility == "public"
-    security = repository_remote.configure_security(client, owner, name, advanced)
+    public = options.visibility == "public"
+    security = repository_remote.disable_paid_security(client, owner, name, public)
     github["security"] = security
-    not_requested = [feature for feature, state in security.items() if state == "not_requested"]
-    unavailable = [feature for feature, state in security.items() if state == "unavailable"]
-    if not_requested:
-        skipped.append({"step": "security_paid", "reason": f"funkcje płatne w repozytoriach prywatnych nie są włączane bez advanced_security=true: {', '.join(not_requested)}"})
-    if unavailable:
-        skipped.append({"step": "security", "reason": f"niedostępne w planie lub polityce właściciela: {', '.join(unavailable)}"})
-    return options.visibility == "public" or security.get("code-security") == "enabled"
+    still_enabled = [feature for feature, state in security.items() if state == "enabled" and not (public and feature in ("secret-scanning", "secret-scanning-push-protection", "code-security"))]
+    if still_enabled:
+        skipped.append({"step": "security", "reason": f"funkcje wymuszone polityką właściciela i niewyłączone: {', '.join(still_enabled)}"})
 
 
-def build_repository(options: CreateOptions, paths: dict[str, str], codeql: bool, env: dict[str, str]) -> tuple[str, list[str]]:
+def build_repository(options: CreateOptions, paths: dict[str, str], env: dict[str, str]) -> tuple[str, list[str]]:
     """Renderuje szablon i banery w repository/, inicjuje git i tworzy pierwszy commit; zwraca skrót commita i wykaz plików."""
     values = repository_scaffold.build_values(options.name, options.profile, options.description, options.tagline, options.title,
                                               options.owner, options.code_owners, paths["project"], options.standard_mode,
                                               options.visibility == "public" if options.host_independent is None else options.host_independent)
-    written = repository_scaffold.render_repository(paths["repository"], values, codeql)
+    written = repository_scaffold.render_repository(paths["repository"], values)
     banners = repository_banner.generate(os.path.join(paths["repository"], ".github", "assets"), values.title, values.tagline,
                                          f"github.com/{options.owner}/{options.name} · danaco-group.pl")
     written.extend(os.path.relpath(item, paths["repository"]) for item in banners)
@@ -301,7 +296,7 @@ def execute(options: CreateOptions) -> dict[str, Any]:
         skipped.append({"step": "account_directories", "reason": "nie podano account_directories"})
     if options.dry_run:
         data["plan"] = plan(options, paths, kind)
-        data["planned_files"] = repository_scaffold.planned_files(options.profile, True)
+        data["planned_files"] = repository_scaffold.planned_files(options.profile)
         return data
     journal = Journal()
     try:
@@ -334,13 +329,10 @@ def run_steps(options: CreateOptions, paths: dict[str, str], kind: str, client: 
               data: dict[str, Any]) -> None:
     env = mcp_environment.command_environment()
     data["created_paths"] = create_layout(options, paths, journal)
-    codeql = False
     github: dict[str, Any] = data["github"]
     if not options.local_only:
-        codeql = configure_remote(options, kind, client, journal, github, data["skipped"])
-    if not codeql:
-        data["skipped"].append({"step": "codeql_workflow", "reason": "CodeQL niedostępny dla repozytorium"})
-    commit, files = build_repository(options, paths, codeql, env)
+        configure_remote(options, kind, client, journal, github, data["skipped"])
+    commit, files = build_repository(options, paths, env)
     data["created_paths"].append(paths["readme"])
     data["repository"] = {"owner": options.owner, "name": options.name, "visibility": options.visibility, "profile": options.profile,
                           "default_branch": repository_scaffold.DEFAULT_BRANCH, "commit": commit, "files": files,

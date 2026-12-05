@@ -57,3 +57,7 @@ Zakres to nazwa składnika albo obszaru repozytorium (`deps`, `ci`, `docs`, `too
 - zmiana niekompatybilna: `!` po zakresie i stopka `BREAKING CHANGE: <opis>`;
 - odwołania do zgłoszeń: `Closes: #12`, `Refs: #7`;
 - podpis DCO dodaje `git commit -s`.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

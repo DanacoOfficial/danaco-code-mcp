@@ -19,3 +19,7 @@
 | `conventions/licensing.md` | licencja i nagłówki plików |
 
 Dokumentację składników (`architecture/`, `adr/`, `runbooks/`) dodaje się, gdy projekt ją ma; pustych katalogów się nie zakłada.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

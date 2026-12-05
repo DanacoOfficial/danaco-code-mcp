@@ -30,3 +30,7 @@
 ## Kontrola
 
 Walidatory `naming_guard.py` i `style_guard.py` serwera Danaco sprawdzają nazwy i komentarze zmienianych plików.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

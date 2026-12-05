@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Wykaz szablonu repozytorium: plik docelowy, plik szablonu w repository/, warunek, tryb ósemkowy.
 # Warunki: all (każdy profil), full (każdy profil poza archiwum), archive (tylko archiwum), dir:<katalog> (profil wymaga katalogu),
-# codeql (repozytorium z dostępnym CodeQL, poza archiwum).
+
 .editorconfig	.editorconfig	all	0644
 .env.example	.env.example	full	0644
 .gitattributes	.gitattributes	all	0644
@@ -22,9 +22,6 @@
 .github/ISSUE_TEMPLATE/feature_request.yml	.github/ISSUE_TEMPLATE/feature_request.yml	full	0644
 .github/PULL_REQUEST_TEMPLATE.md	.github/PULL_REQUEST_TEMPLATE.md	full	0644
 .github/assets/README.md	.github/assets/README.md	full	0644
-.github/dependabot.yml	.github/dependabot.yml	full	0644
-.github/workflows/ci.yml	.github/workflows/ci.yml	full	0644
-.github/workflows/codeql.yml	.github/workflows/codeql.yml	codeql	0644
 .gitignore	.gitignore	all	0644
 CHANGELOG.md	CHANGELOG.md	full	0644
 CODE_OF_CONDUCT.md	CODE_OF_CONDUCT.md	full	0644
@@ -48,12 +45,19 @@ tests/README.md	test-suite/README.md	dir:tests	0644
 tests/repository/test-layout.sh	test-suite/repository/test-layout.sh	full	0755
 tests/run-all.sh	test-suite/run-all.sh	full	0755
 tools/ci/check-commits.sh	tools/ci/check-commits.sh	full	0755
-tools/ci/check-headers.sh	tools/ci/check-headers.sh	full	0755
-tools/ci/install-gitleaks.sh	tools/ci/install-gitleaks.sh	full	0755
 tools/standard/check-project-standard.py	tools/standard/check-project-standard.py	full	0644
 tools/standard/polish-members.txt	tools/standard/polish-members.txt	full	0644
 tools/standard/README.md	tools/standard/README.md	full	0644
+tools/standard/add-headers.py	tools/standard/add-headers.py	full	0644
 .github/project-standard.json	.github/project-standard.json	full	0644
 .github/standard-exceptions.tsv	.github/standard-exceptions.tsv	full	0644
 tests/standard/test_check_project_standard.py	test-suite/standard/test_check_project_standard.py	full	0644
 tests/standard/test-standard.sh	test-suite/standard/test-standard.sh	full	0755
+tests/standard/test_headers.py	test-suite/standard/test_headers.py	full	0644
+tools/verify/verify.py	tools/verify/verify.py	full	0644
+tools/verify/configurability.py	tools/verify/configurability.py	full	0644
+tools/verify/README.md	tools/verify/README.md	full	0644
+.github/verify.json	.github/verify.json	full	0644
+.github/verify-exceptions.tsv	.github/verify-exceptions.tsv	full	0644
+tests/verify/test_verify.py	test-suite/verify/test_verify.py	full	0644
+tests/verify/test-verify.sh	test-suite/verify/test-verify.sh	full	0755

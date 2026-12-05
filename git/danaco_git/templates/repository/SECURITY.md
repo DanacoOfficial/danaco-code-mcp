@@ -38,7 +38,10 @@ gałąź `main`.
 
 ## Kontrole w repozytorium
 
-- gitleaks w haku `pre-commit`, w haku `pre-push` i w workflow `ci.yml`;
-- Dependabot: alerty i aktualizacje zależności (`.github/dependabot.yml`);
-- secret scanning i push protection, gdy dostępne w planie organizacji;
-- CodeQL, gdy dostępny w planie organizacji (`.github/workflows/codeql.yml`).
+- gitleaks w haku `pre-commit`, w haku `pre-push` i w pełnej weryfikacji (`tools/verify/verify.py`);
+- audyt zależności lokalnie (osv-scanner z bazy lokalnej) w poziomie `release` pełnej weryfikacji;
+- płatne funkcje GitHub (secret scanning, push protection, CodeQL) i Dependabot są wyłączone.
+
+<!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
