@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/web/tests/test_web_tables.py
-# Responsibility:   Testy PW-45.
+# Responsibility:   Testy tabel w wyniku Fetch.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
