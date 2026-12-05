@@ -176,6 +176,24 @@ class Headers(TechniqueArea):
     repository_level = True
     scopes = ("staged", "full", "release")
 
+
+@register
+class Contracts(TechniqueArea):
+    """Klasa Contracts porównuje kontrakty OpenAPI i JSON Schema z implementacją: trasy, pola, wymagane parametry i typy odpowiedzi."""
+
+    id, title, technique = "contracts", "kontrakty", "contracts"
+    repository_level = True
+
+
+@register
+class Properties(TechniqueArea):
+    """Klasa Properties sprawdza własności funkcji czystych i parserów z danymi losowymi (Hypothesis), z odtworzeniem najmniejszego przykładu."""
+
+    id, title, technique = "properties", "własności", "properties"
+    repository_level = True
+    programs = ("hypothesis",)
+
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

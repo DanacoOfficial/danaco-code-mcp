@@ -22,3 +22,7 @@ def value(config: dict, name: str) -> int:
     """Funkcja zwraca ustawienie liczbowe: zmienna środowiska, a gdy jej nie ma, pole konfiguracji, a potem wartość domyślna."""
     raw = os.environ.get(PREFIX + name.upper())
     return int(raw) if raw else int(config.get(name, DEFAULTS[name]))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

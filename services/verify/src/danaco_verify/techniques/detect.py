@@ -23,13 +23,15 @@ from danaco_verify.techniques import detect_python
 from danaco_verify.techniques import detect_rust
 from danaco_verify.techniques import detect_sql
 from danaco_verify.techniques import rules
+from danaco_verify.techniques.contracts import checks as contract_checks
 from danaco_verify.techniques.dependencies import checks as dependency_checks
 from danaco_verify.techniques.migrations import checks as migration_checks
 from danaco_verify.techniques.headers import checks as header_checks
 from danaco_verify.techniques.names import checks as name_checks
+from danaco_verify.techniques.properties import checks as property_checks
 from danaco_verify.techniques.compat import TOOLING_PREFIXES, Finding
 
-TECHNIQUES = ("static-deep", "tests", "hollow", "race", "flaky", "mutation", "rules", "migrations", "dependencies", "names", "headers")
+TECHNIQUES = ("static-deep", "tests", "hollow", "race", "flaky", "mutation", "rules", "migrations", "dependencies", "names", "headers", "contracts", "properties")
 ECOSYSTEMS = ("python", "typescript", "go", "rust", "sql")
 EXTENSIONS = {"python": (".py",), "typescript": (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"), "go": (".go",), "rust": (".rs",), "sql": (".sql",)}
 DEFAULT_FLAKY_REPEATS = 3
@@ -86,6 +88,8 @@ HANDLERS: dict[str, dict[str, Callable[..., list[Finding]]]] = {
     "flaky": {"python": _flaky},
     "rules": {"repository": _rules},
     "dependencies": {"repository": lambda r, f, c, w: dependency_checks.analyze(r, tracked(r) if f is None else f, c, w)},
+    "properties": {"repository": lambda r, f, c, w: property_checks.analyze(r, tracked(r) if f is None else f, c, w)},
+    "contracts": {"repository": lambda r, f, c, w: contract_checks.analyze(r, tracked(r), c, w)},
     "headers": {"repository": lambda r, f, c, w: header_checks.analyze(r, tracked(r) if f is None else f, c, w)},
     "names": {"repository": lambda r, f, c, w: name_checks.analyze(r, tracked(r) if f is None else f, c, w)},
     "migrations": {"sql": lambda r, f, c, w: migration_checks.analyze(r, tracked(r), c, w)},
