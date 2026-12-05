@@ -58,17 +58,16 @@ GENERATED_SCAN_LINES = 12
 MINIFIED_LINE_LENGTH = 3000
 CODING_LINE = re.compile(r"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
 
-#: Katalogi wymagane przez profil (standard projektów, rozdział 2.3); alternatywa w krotce oznacza „jeden z”.
+#: Katalogi wymagane przez profil (standard projektów, rozdział 2.3); alternatywa w krotce oznacza „jeden z”. Wartości profili są nazwami ustalonymi przez Danaco Official jako dane (właściwość `profil` repozytorium), więc znacznik nazwy-ok nie oznacza nazwy do zmiany.
+ARCHIVE_PROFILE = "archiwum"  # nazwy-ok
 PROFILES: dict[str, tuple] = {
     "aplikacja": ("apps", "deploy", "docs", "tests"),
     "usluga": ("services", "deploy", "docs", "tests"),
     "wieloskladnikowy": ("apps", "services", "packages", "contracts", "deploy", "docs", "tests"),
     "biblioteka": (("packages", "crates"), "docs", "tests"),
     "konfiguracja": ("docs", "tests"),
-    "archive": (),
+    ARCHIVE_PROFILE: (),
 }
-#: Dawna polska nazwa profilu `archive`, zapisana w istniejących plikach `.github/project-standard.json`; kontrola ją przyjmuje i zapisuje jako `archive`.
-LEGACY_PROFILE_NAMES = {"archiwum": "archive"}  # nazwy-ok
 REQUIRED_FILES = ("README.md", "CONTRIBUTING.md", "SECURITY.md", "CHANGELOG.md", "LICENSE", ".gitignore", ".github/CODEOWNERS")
 ROOT_DIRECTORIES = {"apps", "services", "packages", "crates", "contracts", "databases", "tests", "docs", "design", "deploy", "tools",
                     ".github", ".githooks"}
@@ -193,7 +192,6 @@ def load_config(path: str) -> Config:
             data = json.load(stream)
     except (OSError, json.JSONDecodeError) as error:
         raise ConfigError(f"konfiguracja {path}: {error}") from error
-    data["profile"] = LEGACY_PROFILE_NAMES.get(data.get("profile"), data.get("profile"))
     if data.get("profile") not in PROFILES:
         raise ConfigError(f"konfiguracja {path}: profil musi być jednym z {', '.join(PROFILES)}")
     if data.get("mode", "block") not in MODES:
@@ -268,7 +266,7 @@ def rule_required(ctx: Context) -> list[Violation]:
             found.append(Violation("layout.required", "/".join(alternatives), 0,
                                    f"brak katalogu wymaganego przez profil {ctx.config.profile}: {' albo '.join(alternatives)}",
                                    "Dodaj katalog z plikiem README.md opisującym jego rolę."))
-    files = REQUIRED_FILES if ctx.config.profile != "archive" else ("README.md",)
+    files = REQUIRED_FILES if ctx.config.profile != ARCHIVE_PROFILE else ("README.md",)
     for name in files:
         if name not in paths:
             found.append(Violation("layout.required", name, 0, f"brak pliku wymaganego przez standard projektu: {name}",

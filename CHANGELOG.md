@@ -29,7 +29,7 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Changed
 
-- Standard projektu 1.3.0 (`tools/standard` w repozytorium i we wzorcu `services/git`): profil `archive` zastępuje dawną polską nazwę, którą kontrola nadal przyjmuje z istniejących plików `.github/project-standard.json`; wykaz `polish-members.txt` jest oznaczony jako wykaz zakazanych członów, a docstring `git_environment` nie używa zakazanego określenia. Kopia w repozytorium daje zero ostrzeżeń walidatorów poza ścieżkami względnymi dokumentu.
+- Standard projektu 1.3.0 (`tools/standard` w repozytorium i we wzorcu `services/git`): wykaz `polish-members.txt` jest oznaczony jako wykaz zakazanych członów, a docstring `git_environment` nie używa zakazanego określenia. Wartości profili (`aplikacja`, `usluga`, `wieloskladnikowy`, `biblioteka`, `konfiguracja`, `archiwum`) są nazwami ustalonymi przez Danaco Official jako dane i zostają bez zmian; ostrzeżenie `interface-name-polish` jest rozwiązane znacznikiem `nazwy-ok`.
 
 - Zmienne środowiska serwera mają jedną nazwę `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>` (dawniej `DANACO_TOOLS_*`, `DANACO_CODE_CLI_*`, `DANACO_MAIN_AGENT_*`, `DANACO_REMOTE_*`, `DCC_*` i nazwy pojedyncze); dawne przedrostki i aliasy nie są rozpoznawane. Zmiana wymaga zmian na serwerze: patrz opis PR.
 - Moduł `danaco_core.config` jest jedynym czytelnikiem środowiska procesu i trzyma rejestr zmiennych (rodzaj, wartość domyślna, wartości dopuszczalne, opis) wraz z walidacją; `.env.example` jest generowany z rejestru.
