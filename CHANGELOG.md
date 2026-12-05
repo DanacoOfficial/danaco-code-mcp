@@ -23,6 +23,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   zasady pracy w `docs/conventions/`, szablony zgłoszeń i pull requestów.
 - Kontrola standardu projektu (`tools/standard`, wersja 1.1.1), weryfikacja lokalna (`tools/verify`), haki `pre-commit` i `pre-push` oraz test układu repozytorium.
 - Wtyczka `tests/support/isolated_environment.py`: stan domyślny serwera w testach leży w prywatnym katalogu testu.
+- Ochrona przed zapisami rozmów: wzorce w `.gitignore`, kontrola `tools/ci/check-no-transcripts.sh` w haku `pre-commit` i test `tests/repository/test-no-transcripts.sh`.
+- Hak `pre-push` skanuje gitleaksem nową gałąź od `origin/main` (nie całą historię) i uruchamia pełną kontrolę standardu; testy programów uruchamia `tools/gate.sh` przed zgłoszeniem zmiany do scalenia.
 - Kopia dowiązania instalacji w kopii wdrożenia: `--rollback` przywraca także wydanie, na które wskazywało dowiązanie.
 
 ### Changed

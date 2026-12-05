@@ -37,7 +37,7 @@ from danaco_shell import jobs as shell_jobs  # noqa: E402
 from danaco_shell import tools as SHELL  # noqa: E402
 
 SHELL_SERVER = ROOT / "services" / "server" / "src" / "mcp_server.py"
-PERCENT_COMMAND = "for i in 1 2 3; do echo $((i*33))%; python3 -c 'import time; time.sleep(0.7)'; done"
+PERCENT_COMMAND = "for i in 1 2 3; do echo $((i*33))%; perl -e 'select(undef,undef,undef,0.7)'; done"
 PERCENT_REGEX = r"(\d+)%"
 PERCENT_SUFFIX = re.compile(r" · (\d+(?:\.\d+)?) %$")
 FAST = {"DANACO_TOOLS_CORE_PROGRESS_AFTER_MS": "0", "DANACO_TOOLS_CORE_PROGRESS_INTERVAL_MS": "300"}
@@ -252,7 +252,7 @@ class StdioTests(unittest.TestCase):
     # 6. przekroczenie czasu pierwszego planu: powiadomienia do odpowiedzi BG (polecenie działa dalej), po odpowiedzi nic
     def test_timeout_notifies_until_the_reply_and_then_nothing(self) -> None:
         server = self.start(**FAST)
-        reply, before = server.call("Bash", token="t1", command="python3 -c 'import time; time.sleep(30)'")  # reguła 3 sekund: bez pola, stałe 3 s
+        reply, before = server.call("Bash", token="t1", command="perl -e 'select(undef,undef,undef,30)'")  # reguła 3 sekund: bez pola, stałe 3 s
         self.assertFalse(reply["result"]["isError"])
         self.assertIn("BG job-1 po 3s", text_of(reply))
         self.assertGreaterEqual(len(progress_texts(before)), 1)

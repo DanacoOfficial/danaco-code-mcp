@@ -27,7 +27,7 @@ for entry in ("packages/core/src", "services/shell/src"):
 
 from danaco_shell import monitor, tools  # noqa: E402
 
-SLOW = 'python3 -c "import time; time.sleep(6)"'
+SLOW = 'perl -e "select(undef,undef,undef,6)"'
 
 
 class WaitingCommandPatternTests(unittest.TestCase):
@@ -110,7 +110,7 @@ class ThreeSecondRuleTests(unittest.TestCase):
         self.assertFalse(job.finished)  # przejście w tło nie przerywa polecenia
 
     def test_timeout_s_limits_background_job_of_session_shell(self) -> None:
-        failed, text, _ = self.call("Bash", {"command": 'python3 -c "import time; time.sleep(30)"', "timeout_s": 4,
+        failed, text, _ = self.call("Bash", {"command": 'perl -e "select(undef,undef,undef,30)"', "timeout_s": 4,
                                              "shell": "limit"})
         self.assertFalse(failed, text)
         job = tools.manager().get(self.job_id(text))
@@ -137,7 +137,7 @@ class ThreeSecondRuleTests(unittest.TestCase):
 
     def test_jobs_wait_is_capped_at_three_seconds(self) -> None:
         self.assertEqual(tools.wait_ceiling(), 3)  # zmienna 120 nie podnosi sufitu
-        failed, text, _ = self.call("Bash", {"command": 'python3 -c "import time; time.sleep(20)"', "background": True})
+        failed, text, _ = self.call("Bash", {"command": 'perl -e "select(undef,undef,undef,20)"', "background": True})
         job_id = self.job_id(text)
         started = time.monotonic()
         failed, text, _ = self.call("Jobs", {"action": "status", "job_id": job_id, "wait_s": 3})

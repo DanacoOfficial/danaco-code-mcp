@@ -42,7 +42,7 @@ class SessionCallTests(base.ShellCase):
     def test_second_call_to_a_busy_shell_gets_busy_error_and_other_shell_works(self):
         outcome: list = []
         # reguła 3 sekund: drugie wywołanie czeka na powłokę najwyżej 3 s; polecenie trwa dłużej, więc dostaje błąd zajętości
-        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; python3 -c 'import time; time.sleep(8)'; echo first")))
+        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; perl -e 'select(undef,undef,undef,8)'; echo first")))
         thread.start()
         self.wait_for_file("started")
         refused = self.run_shell("echo second")
@@ -55,7 +55,7 @@ class SessionCallTests(base.ShellCase):
 
     def test_waiting_call_runs_after_the_first_one_finishes(self):
         outcome: list = []
-        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; python3 -c 'import time; time.sleep(1)'; echo first")))
+        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("touch started; perl -e 'select(undef,undef,undef,1)'; echo first")))
         thread.start()
         self.wait_for_file("started")
         self.assertEqual(self.text(self.run_shell("echo second")), "second")
@@ -64,7 +64,7 @@ class SessionCallTests(base.ShellCase):
 
     def test_foreground_command_can_be_stopped_from_another_call(self):
         outcome: list = []
-        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("x=kept; touch started; python3 -c 'import time; time.sleep(300)'")))
+        thread = threading.Thread(target=lambda: outcome.append(self.run_shell("x=kept; touch started; perl -e 'select(undef,undef,undef,300)'")))
         thread.start()
         self.wait_for_file("started")
         stopped = self.job(action="stop", job_id="job-1", grace_s=3)
@@ -180,7 +180,7 @@ class SessionCallTests(base.ShellCase):
     def test_foreground_timeout_returns_bg_line_and_the_job_keeps_running(self):
         # reguła 3 sekund: czas pierwszego planu jest stały; dłuższe polecenie przechodzi w tło bez przerywania
         started = time.time()
-        result = self.run_shell("python3 -c 'import time; time.sleep(4)'; echo skonczone")
+        result = self.run_shell("perl -e 'select(undef,undef,undef,4)'; echo skonczone")
         elapsed = time.time() - started
         self.assertGreaterEqual(elapsed, 2.9)
         self.assertLess(elapsed, 5.5)
@@ -200,7 +200,7 @@ class SessionCallTests(base.ShellCase):
         # a pole dotyczy całego zadania w tle
         with mock.patch.dict(os.environ, {"DANACO_TOOLS_SHELL_FOREGROUND_MAX_S": "1"}):
             started = time.time()
-            result = self.run_shell("python3 -c 'import time; time.sleep(30)'", timeout_s=100)
+            result = self.run_shell("perl -e 'select(undef,undef,undef,30)'", timeout_s=100)
         self.assertGreaterEqual(time.time() - started, 2.9)
         self.assertRegex(self.text(result), r"^BG job-1 po 3s\n")
         self.assertIn("Limit całego zadania: 100 s", self.text(result))
@@ -209,14 +209,14 @@ class SessionCallTests(base.ShellCase):
 
     def test_timeout_field_in_milliseconds_is_rounded_up(self):
         # pole timeout (ms) zaokrąglane w górę do pełnych sekund jest limitem zadania w tle; po upływie zadanie jest zatrzymywane
-        result = self.run_shell("python3 -c 'import time; time.sleep(30)'", timeout=1500)
+        result = self.run_shell("perl -e 'select(undef,undef,undef,30)'", timeout=1500)
         self.assertRegex(self.text(result), r"^BG job-1 po 3s\n")
         self.assertIn("Limit całego zadania: 2 s", self.text(result))
         self.assertEqual(self.meta("job-1")["timeout_s"], 2)
         self.assertNotRegex(self.finished_status("job-1"), r"^RUN ")
 
     def test_code_124_belongs_to_background_jobs_only(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(30)'", timeout_s=1)
+        job_id = self.background("perl -e 'select(undef,undef,undef,30)'", timeout_s=1)
         self.assertRegex(self.finished_status(job_id), rf"^FAIL {job_id} 124 ")
         self.assertIs(self.job(action="status", job_id=job_id)["structuredContent"]["timedOut"], True)
 
@@ -274,22 +274,19 @@ class DecimalCommaLocaleTests(base.ShellCase):
 class BackgroundLimitTests(base.ShellCase):
     def test_background_job_applies_memory_cpu_and_nice_limits(self):
         job_id = self.background("ulimit -v; ulimit -t; nice", max_mem_mb=2048, max_cpu_s=9, nice=6)
-        deadline = time.monotonic() + 60  # obciążony host opóźnia start zadania, więc test czeka na jego koniec
-        out = self.text(self.job(action="output", job_id=job_id, wait_s=15, until="exit"))
-        while not out.startswith("DONE") and time.monotonic() < deadline:
-            out = self.text(self.job(action="output", job_id=job_id, wait_s=15, until="exit"))
+        out = self.finished_job_text(job_id)
         self.assertRegex(out, rf"^DONE {job_id} 0 \d+s\n{2048 * 1024}\n9\n6$")
 
     def test_background_job_keeps_the_session_state_with_limits(self):
         self.run_shell("zmienna=ustawiona")
         job_id = self.background('echo "$zmienna"; ulimit -v', max_mem_mb=4096)
-        out = self.text(self.job(action="output", job_id=job_id, wait_s=15, until="exit"))
+        out = self.finished_job_text(job_id)
         self.assertRegex(out, rf"^DONE {job_id} 0 \d+s\nustawiona\n{4096 * 1024}$")
 
     def test_memory_limit_stops_a_greedy_background_job(self):
         job_id = self.background("python3 -c \"x = bytearray(900 * 1024 * 1024)\"", max_mem_mb=256)
-        status = self.job(action="status", job_id=job_id, wait_s=20, until="exit")
-        self.assertRegex(self.text(status), rf"^FAIL {job_id} [1-9]\d* ")
+        status = self.finished_job_text(job_id, "status")
+        self.assertRegex(status, rf"^FAIL {job_id} [1-9]\d* ")
 
 
 if __name__ == "__main__":

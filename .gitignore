@@ -37,6 +37,14 @@ __pycache__/
 # Drzewa robocze gałęzi leżą poza repozytorium (katalog worktrees/ projektu); katalog .worktrees/ nie jest używany
 .worktrees/
 
+# Zapisy rozmów (transkrypty sesji agentów) nie wchodzą do repozytorium; kontrola: tools/ci/check-no-transcripts.sh
+/danaco-official/
+**/projects/**/*.jsonl
+**/sessions/
+**/file-history/
+**/tool-results/
+**/.claude/
+
 # Dzienniki i raporty
 *.log
 gitleaks-report*

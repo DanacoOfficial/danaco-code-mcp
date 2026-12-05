@@ -33,6 +33,7 @@ from danaco_files import ops
 from danaco_files import read_tools as tools
 from danaco_files import state
 from danaco_core import mcp_core as core
+from danaco_core import mcp_environment
 from danaco_files import program as files_program
 import test_files_read_tools as read_tests
 import test_mcp_core as fixtures
@@ -119,7 +120,8 @@ class LoaderAndContractTests(unittest.TestCase):
     def test_read_hint_names_the_built_tool(self):
         files_program.program()
         with mock.patch.dict(os.environ):
-            os.environ.pop("DANACO_TOOLS_CORE_READ_TOOL", None)
+            for name in mcp_environment.env_names("DANACO_TOOLS_CORE_READ_TOOL"):
+                os.environ.pop(name, None)
             self.assertEqual(core.read_tool_hint(), "mcp__Danaco__Read")
 
     def test_tool_definitions_follow_contract_on_every_schema_level(self):

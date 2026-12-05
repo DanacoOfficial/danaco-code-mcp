@@ -53,8 +53,8 @@ class MonitorTests(base.ShellCase):
         self.assertRegex(body[0], rf'^FAIL {job_id} 4 \d+s · padnie$')
 
     def test_without_job_id_all_running_jobs_are_watched(self):
-        first = self.background("python3 -c 'import time; time.sleep(1)'; echo pierwsze; python3 -c 'import time; time.sleep(30)'")
-        second = self.background("python3 -c 'import time; time.sleep(1)'; echo drugie; python3 -c 'import time; time.sleep(30)'")
+        first = self.background("perl -e 'select(undef,undef,undef,1)'; echo pierwsze; perl -e 'select(undef,undef,undef,30)'")
+        second = self.background("perl -e 'select(undef,undef,undef,1)'; echo drugie; perl -e 'select(undef,undef,undef,30)'")
         lines: list[str] = []
         end = time.time() + 20
         cursor = ""
@@ -91,7 +91,7 @@ class MonitorTests(base.ShellCase):
                 self.assertRegex(self.text(result), rf"^ERR {code}: ")
 
     def test_cursor_returns_only_new_lines_and_reports_the_end_once(self):
-        job_id = self.background("echo a; echo b; python3 -c 'import time; time.sleep(1)'; echo c; python3 -c 'import time; time.sleep(1)'; echo d")
+        job_id = self.background("echo a; echo b; perl -e 'select(undef,undef,undef,1)'; echo c; perl -e 'select(undef,undef,undef,1)'; echo d")
         first = self.monitor(job_id=job_id, pattern="^b$", wait_s=3)
         self.assertEqual(self.body(first), [f"{job_id} | b"])
         cursor = first["structuredContent"]["next_cursor"]
@@ -106,7 +106,7 @@ class MonitorTests(base.ShellCase):
         self.assertEqual(self.text(again).split("\n")[0], "MONITOR 0L 0E w toku: brak")
 
     def test_until_exit_waits_for_the_end_and_until_match_returns_on_first_line(self):
-        job_id = self.background("python3 -c 'import time; time.sleep(1)'; echo początek; python3 -c 'import time; time.sleep(2)'; echo koniec")
+        job_id = self.background("perl -e 'select(undef,undef,undef,1)'; echo początek; perl -e 'select(undef,undef,undef,2)'; echo koniec")
         started = time.monotonic()
         early = self.monitor(job_id=job_id, wait_s=3, until="match")
         self.assertLess(time.monotonic() - started, 3.0)
@@ -117,7 +117,7 @@ class MonitorTests(base.ShellCase):
         self.assertEqual(late["structuredContent"]["running"], [])
 
     def test_until_timeout_waits_the_full_time_and_collects_everything(self):
-        job_id = self.background("echo szybko; python3 -c 'import time; time.sleep(30)'")
+        job_id = self.background("echo szybko; perl -e 'select(undef,undef,undef,30)'")
         started = time.monotonic()
         result = self.monitor(job_id=job_id, wait_s=2, until="timeout")
         self.assertGreaterEqual(time.monotonic() - started, 1.8)
@@ -131,7 +131,7 @@ class MonitorTests(base.ShellCase):
 
     def test_foreground_command_moved_to_background_is_watched(self):
         # reguła 3 sekund: polecenie dłuższe niż 3 s przechodzi w tło bez timeout_s; Monitor (wait_s najwyżej 3) czeka pętlą z kursorem
-        moved = self.run_shell("echo przed; python3 -c 'import time; time.sleep(4)'; echo po")
+        moved = self.run_shell("echo przed; perl -e 'select(undef,undef,undef,4)'; echo po")
         self.assertRegex(self.text(moved), r"^BG job-\d+ po 3s\n")
         job_id = moved["structuredContent"]["jobId"]
         lines: list[str] = []
@@ -197,7 +197,7 @@ class PowerShellTests(base.ShellCase):
 
     def test_foreground_timeout_moves_the_command_to_the_background(self):
         # reguła 3 sekund: PowerShell czeka na pierwszym planie 3 s, potem polecenie działa dalej w tle (Start-Sleep jest zakazany na pierwszym planie)
-        result = self.pwsh('python3 -c "import time; time.sleep(4)"; Write-Output gotowe')
+        result = self.pwsh('perl -e "select(undef,undef,undef,4)"; Write-Output gotowe')
         self.assertFalse(result["isError"], self.text(result))
         self.assertRegex(self.text(result), r"^BG job-\d+ po 3s\n")
         job_id = result["structuredContent"]["jobId"]
