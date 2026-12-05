@@ -22,18 +22,18 @@ from typing import Any
 from danaco_web.http import Response, WebError
 
 RESULT_FORMATS = ("markdown", "text", "raw", "headers", "links", "headings", "meta", "tables")
-TABLE_CELL_MAX = 200     # znaków tekstu komórki w result_format=tables (dalej „…”)
-TABLE_HEADING_MAX = 80   # znaków nagłówka sekcji przy tabeli
-TABLE_COLSPAN_MAX = 100  # największe powtórzenie komórki z colspan
+TABLE_CELL_MAX = 200     # Stała ogranicza liczbę znaków tekstu komórki w result_format=tables (dalej stoi „…”).
+TABLE_HEADING_MAX = 80   # Stała ogranicza liczbę znaków nagłówka sekcji przy tabeli.
+TABLE_COLSPAN_MAX = 100  # Stała ogranicza największe powtórzenie komórki z colspan.
 MAX_DEPTH = 120          # Głębokość drzewa HTML; głębsze elementy są spłaszczane.
-MAX_NODES = 150000       # liczba elementów drzewa HTML
-MAX_MATCH_CHARS = 50000  # część bloku przeszukiwana wyrażeniem find
+MAX_NODES = 150000       # Stała ogranicza liczbę elementów drzewa HTML.
+MAX_MATCH_CHARS = 50000  # Stała ogranicza część bloku przeszukiwaną wyrażeniem find.
 
 _META_CHARSET = re.compile(rb"""<meta[^>]+charset\s*=\s*["']?\s*([A-Za-z0-9_.:-]+)|<\?xml[^>]+encoding\s*=\s*["']([A-Za-z0-9_.:-]+)""", re.IGNORECASE)
 
 
 def decode_body(body: bytes, content_type: str = "", forced: str = "") -> tuple:
-    """(tekst, nazwa kodowania). Kolejność: pole charset, BOM, nagłówek Content-Type, znacznik w treści, UTF-8, cp1250."""
+    """Zwraca parę (tekst, nazwa kodowania). Kolejność wyboru to: pole charset, BOM, nagłówek Content-Type, znacznik w treści, UTF-8, cp1250."""
     candidates: list = []
     if forced:
         candidates.append(forced)
@@ -260,7 +260,7 @@ def parse_html(text: str) -> Document:
 
 
 def _text_of(node: Node, memo: dict) -> tuple:
-    """(długość tekstu, długość tekstu w odnośnikach) poddrzewa; wyniki w `memo` po identyfikatorze."""
+    """Zwraca parę (długość tekstu, długość tekstu w odnośnikach) poddrzewa; wyniki zapisuje w `memo` po identyfikatorze."""
     cached = memo.get(id(node))
     if cached is not None:
         return cached
@@ -364,7 +364,7 @@ def _ancestors(node: Node):
 
 
 def select_main(doc: Document, main_only: bool) -> Node:
-    """Węzeł treści głównej: `main`/`[role=main]`, pojedynczy `article` albo dominujący blok o największej gęstości tekstu."""
+    """Zwraca węzeł treści głównej: `main`/`[role=main]`, pojedynczy `article` albo dominujący blok o największej gęstości tekstu."""
     body = doc.body or doc.root
     remove_boilerplate(body, boilerplate=main_only)
     if not main_only:
@@ -384,7 +384,7 @@ def select_main(doc: Document, main_only: bool) -> Node:
 
 @dataclasses.dataclass
 class Block:
-    level: int      # 1-6 nagłówek, 0 pozostałe
+    level: int      # Pole przyjmuje 1–6 dla nagłówka i 0 dla pozostałych bloków.
     text: str
 
     def render(self, markdown: bool) -> str:
@@ -410,7 +410,7 @@ def _table_rows(table: Node) -> tuple[list[Node], bool]:
 
 
 class Renderer:
-    """Drzewo HTML na listę bloków (nagłówki, akapity, listy, tabele, kod) z odnośnikami i obrazami według trybów."""
+    """Klasa zamienia drzewo HTML na listę bloków (nagłówki, akapity, listy, tabele, kod) z odnośnikami i obrazami według trybów."""
 
     def __init__(self, base: str, markdown: bool, links: str = "inline", images: str = "alt", shared: Renderer | None = None):
         self.base, self.markdown, self.links_mode, self.images_mode = base, markdown, links, images
@@ -638,7 +638,7 @@ class Renderer:
         return texts + [""] * (width - len(texts))
 
     def _add_grid(self, grid: list[list[str]], width: int) -> None:
-        """Blok tabeli: w Markdown z wierszem nagłówka i separatorem, w tekście wiersze rozdzielone kreską pionową."""
+        """Dodaje blok tabeli: w Markdown z wierszem nagłówka i separatorem, w tekście z wierszami rozdzielonymi kreską pionową."""
         if self.markdown:
             lines = ["| " + " | ".join(grid[0]) + " |", "| " + " | ".join(["---"] * width) + " |"]
             lines += ["| " + " | ".join(row) + " |" for row in grid[1:]]
@@ -681,7 +681,7 @@ def _normalize(value: str) -> str:
 
 
 def pick_section(blocks: list, wanted: str) -> list:
-    """Sekcja zaczynająca się nagłówkiem o podanym tekście (dokładny, potem zawierający) do następnego nagłówka tego samego lub wyższego poziomu."""
+    """Zwraca sekcję zaczynającą się nagłówkiem o podanym tekście (dokładny, potem zawierający) do następnego nagłówka tego samego lub wyższego poziomu."""
     key = _normalize(wanted)
     headings = [(i, b) for i, b in enumerate(blocks) if b.level]
     chosen = next((h for h in headings if _normalize(h[1].text) == key), None) or next(
@@ -735,7 +735,7 @@ _PATH_TOKEN = re.compile(r"""\[(?:(-?\d+)|(\*)|"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\
 
 
 def _path_step(values: list[Any], match: re.Match[str]) -> list[Any]:
-    """Wartości wskazane jednym członem ścieżki (`[*]`, `[n]` albo klucz) dla każdej z bieżących wartości."""
+    """Zwraca wartości wskazane jednym członem ścieżki (`[*]`, `[n]` albo klucz) dla każdej z bieżących wartości."""
     index, star, dq, sq, name = match.groups()
     key = name if name is not None else (dq if dq is not None else sq)
     selected: list[Any] = []
@@ -751,7 +751,7 @@ def _path_step(values: list[Any], match: re.Match[str]) -> list[Any]:
 
 
 def json_select(data: Any, path: str) -> Any:
-    """Wycinek JSON: `a.b[0].c`, `items[*].name`, `["klucz z kropką"]`; opcjonalny początek `$`."""
+    """Zwraca wycinek JSON wskazany ścieżką `a.b[0].c`, `items[*].name`, `["klucz z kropką"]`; opcjonalny początek `$`."""
     text = path.strip()
     text = text.removeprefix("$")
     text = text.lstrip(".")
@@ -796,7 +796,7 @@ class RenderOptions:
     outline_first: bool = False
     outline_threshold: int = 0
     charset: str = ""
-    table: int = 0           # numer tabeli przy result_format=tables; 0 = wszystkie
+    table: int = 0           # Pole zawiera numer tabeli przy result_format=tables; 0 oznacza wszystkie.
 
 
 @dataclasses.dataclass
@@ -884,7 +884,7 @@ def _render_json(resp: Response, options: RenderOptions, text: str, data, charse
 
 
 def _html_meta(resp: Response, doc: Document, title: str, charset: str) -> str:
-    """Tekst wyniku `meta` dla HTML: nagłówki odpowiedzi oraz znaczniki tytułu, opisu, kanonicznego adresu i alternatyw."""
+    """Zwraca tekst wyniku `meta` dla HTML: nagłówki odpowiedzi oraz znaczniki tytułu, opisu, kanonicznego adresu i alternatyw."""
     base = resp.url
     meta = _basic_meta(resp, charset)
     extra = {"title": title, "lang": doc.lang, "canonical": doc.canonical and urllib.parse.urljoin(base, doc.canonical),
@@ -899,7 +899,7 @@ def _html_meta(resp: Response, doc: Document, title: str, charset: str) -> str:
 
 
 def _html_links(doc: Document, base: str, options: RenderOptions) -> list[str]:
-    """Wiersze `etykieta<TAB>adres` odnośników strony bez powtórzeń, z filtrem `links_filter` i `same_host`."""
+    """Zwraca wiersze `etykieta<TAB>adres` odnośników strony bez powtórzeń, z filtrem `links_filter` i `same_host`."""
     _, links = html_blocks(doc, base, False, False, "none", "drop")
     host = urllib.parse.urlsplit(base).hostname
     regex = compile_pattern(options.links_filter) if options.links_filter else None
@@ -935,7 +935,7 @@ def _plain_text(node: Node) -> str:
 
 
 def _cell_markdown(cell: Node) -> str:
-    """Tekst komórki tabeli: zwinięte białe znaki, najwyżej TABLE_CELL_MAX znaków (dalej „…”), `|` jako `\\|`."""
+    """Zwraca tekst komórki tabeli: zwinięte białe znaki, najwyżej TABLE_CELL_MAX znaków (dalej „…”), `|` jako `\\|`."""
     text = _plain_text(cell)
     if len(text) > TABLE_CELL_MAX:
         text = text[:TABLE_CELL_MAX] + "…"
@@ -952,7 +952,7 @@ def _colspan(cell: Node) -> int:
 def table_markdown(table: Node) -> str:
     """Tabela HTML jako tabela markdown (nagłówek z `thead` albo z pierwszego wiersza złożonego z `th`, inaczej `kol. 1 | kol. 2 | …`);
     komórka z `colspan` jest powtarzana, tabele zagnieżdżone są spłaszczone do tekstu komórki. Pusty napis, gdy tabela nie ma wierszy."""
-    rows: list[tuple[bool, bool, list[str]]] = []  # (wiersz w thead, wszystkie komórki th, teksty komórek)
+    rows: list[tuple[bool, bool, list[str]]] = []  # Krotka zawiera (wiersz w thead, wszystkie komórki th, teksty komórek).
     for row in _table_rows(table)[0]:
         cells = [c for c in row.children if isinstance(c, Node) and c.tag in ("td", "th")]
         texts = [text for cell in cells for text in [_cell_markdown(cell)] * _colspan(cell)]
@@ -970,7 +970,7 @@ def table_markdown(table: Node) -> str:
 
 
 def _tables_with_headings(root: Node) -> list[tuple[Node, str]]:
-    """Tabele poddrzewa w kolejności dokumentu (bez zagnieżdżonych) z tekstem ostatniego nagłówka h1–h6 przed każdą (≤ TABLE_HEADING_MAX)."""
+    """Zwraca tabele poddrzewa w kolejności dokumentu (bez zagnieżdżonych) z tekstem ostatniego nagłówka h1–h6 przed każdą (≤ TABLE_HEADING_MAX)."""
     found: list[tuple[Node, str]] = []
     heading = ""
 
@@ -1015,7 +1015,7 @@ def _render_tables(doc: Document, options: RenderOptions, title: str, charset: s
 
 
 def _html_content(doc: Document, base: str, options: RenderOptions, title: str, charset: str) -> Rendered:
-    """Treść HTML jako markdown albo tekst z wyborem sekcji (`section`), fragmentów (`find`) i zarysem dużej strony."""
+    """Zwraca treść HTML jako markdown albo tekst z wyborem sekcji (`section`), fragmentów (`find`) i zarysem dużej strony."""
     markdown = options.result_format == "markdown"
     blocks, _ = html_blocks(doc, base, options.main_only, markdown, options.links, options.images)
     matches = 0
@@ -1090,9 +1090,9 @@ def _outline(blocks: list, title: str, size: int) -> str:
 
 
 def paginate(text: str, offset: int, max_bytes: int) -> tuple:
-    """Fragment tekstu w granicach bajtów UTF-8: (fragment, następny offset albo 0, pominięte wiersze, rozmiar całości w bajtach).
+    """Zwraca fragment tekstu w granicach bajtów UTF-8: (fragment, następny offset albo 0, pominięte wiersze, rozmiar całości w bajtach).
 
-    Odcięcie następuje na granicy znaku, a gdy to możliwe na końcu wiersza; offset i max_bytes liczone są w bajtach."""
+    Odcięcie następuje na granicy znaku, a gdy to możliwe na końcu wiersza; offset i max_bytes liczy się w bajtach."""
     data = text.encode("utf-8")
     total = len(data)
     if offset < 0 or (offset >= total > 0 and offset > 0):

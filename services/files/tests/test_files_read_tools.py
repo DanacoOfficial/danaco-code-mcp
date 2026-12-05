@@ -297,7 +297,7 @@ class StateTests(TempCase):
     def test_registry_survives_new_process_memory_and_normalises_paths(self):
         path = self.write("d/a.txt", "x")
         state.record_read("s2", path, "cd" * 32, 1.0)
-        state._MEMORY.clear()  # nowy proces: pamięć pusta, odczyt z pliku
+        state._MEMORY.clear()  # Nowy proces ma pustą pamięć i czyta z pliku.
         self.assertEqual(state.get_read("s2", os.path.join(self.root, "d", "..", "d", "a.txt"))["sha256"], "cd" * 32)
 
     def test_symlink_and_target_share_one_entry(self):
@@ -521,7 +521,7 @@ class GrepTests(TempCase):
         self.write("ctx.txt", "a\nb\nCEL\nc\nd\ne\nf\ng\nCEL\nh\n")
         found = search.run_grep(search.GrepOptions(pattern="CEL", paths=[str(self.root / "ctx.txt")], before=1, after=1), lambda p: False)
         lines = search.grep_lines(found, "content", "text", context=True)
-        self.assertTrue(lines[0].startswith(f"{self.root}/ctx.txt-2-"))  # kontekst przed pierwszym trafieniem
+        self.assertTrue(lines[0].startswith(f"{self.root}/ctx.txt-2-"))  # To jest kontekst przed pierwszym trafieniem.
         self.assertIn("--", lines)
         self.assertEqual(sum(1 for line in lines if line.startswith(f"{self.root}/ctx.txt:")), 2)
 

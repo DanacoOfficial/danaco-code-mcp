@@ -149,7 +149,7 @@ def read_text(path: str) -> str | None:
 
 
 def file_symbols(path: str, text: str | None = None) -> tuple[list[dict[str, Any]], str]:
-    """(symbole pliku, źródło analizy: ast, ctags, regex albo none)."""
+    """Zwraca parę (symbole pliku, źródło analizy: ast, ctags, regex albo none)."""
     language = servers.language_for(path)
     content = read_text(path) if text is None else text
     if content is None:
@@ -165,7 +165,7 @@ def file_symbols(path: str, text: str | None = None) -> tuple[list[dict[str, Any
 
 
 def iter_files(root: str, glob: str = "", language: str = "") -> list[str]:
-    """Pliki źródłowe pod `root` (bez katalogów pomijanych i chronionych), najwyżej `MAX_FILES`."""
+    """Zwraca pliki źródłowe pod `root` (bez katalogów pomijanych i chronionych), najwyżej `MAX_FILES`."""
     if os.path.isfile(root):
         return [root]
     result: list[str] = []
@@ -239,7 +239,7 @@ def search(root: str, query: str, *, kind: str = "", mode: str = "substring", gl
 
 
 def word_at(text: str, line: int, column: int) -> str:
-    """Identyfikator w wierszu (numeracja od 1) na pozycji kolumny albo bezpośrednio przed nią."""
+    """Zwraca identyfikator w wierszu (numeracja od 1) na pozycji kolumny albo bezpośrednio przed nią."""
     lines = text.splitlines()
     if not 1 <= line <= len(lines):
         return ""

@@ -50,15 +50,15 @@ REGISTRY_DIR, SKILLS_DIR = "registry", "skills"
 VMS_FILE, CATEGORIES_FILE, ALIASES_FILE = "vms.json", "categories.json", "aliases.json"
 CATEGORY_NAMES_FILE = pathlib.Path(__file__).resolve().with_name("categories-names.json")
 EXCHANGE = config.raw("DANACO_CODE_MCP_EXCHANGE_DIR", "/danaco-nexus/danaco-cache/system/programs-jobs")
-GROUP_LIMIT = 500  # znaków opisu kategorii w ProgramsCatalog bez category
-CATEGORY_TEXT_LIMIT = 160  # etap 1: znaków opisu narzędzia kategorii (pierwsze zdanie opisu kategorii)
-LIST_LIMIT = 500  # wykaz programów: znaków opisu programu w wykazie kategorii i w SearchPrograms (decyzja Danaco Official)
-DESCRIBE_LIMIT = 0  # poziom 3: opis pełny programu w ProgramsDescribe bez skracania (0 = bez limitu; decyzja Danaco Official)
-CATEGORY_QUERY_LIMIT = 30  # pozycji wyniku narzędzia kategorii z polem `query`
-RESULT_LIMIT = 10000  # znaków wyniku narzędzia (MAX_MCP_OUTPUT_TOKENS=4000); reszta w pliku
-SKILL_MARGIN = 700  # znaków zapasu na nagłówek skilla, wskazanie pliku i wykaz materiałów dodatkowych
-MAX_RESULT_FILES = 20  # plików wyszczególnionych w odpowiedzi ProgramsRun
-PREVIEW_TARGET_CHARS = 500  # znaków polecenia w zdarzeniu podglądu
+GROUP_LIMIT = 500  # Stała ogranicza liczbę znaków opisu kategorii w ProgramsCatalog bez category.
+CATEGORY_TEXT_LIMIT = 160  # Stała ogranicza liczbę znaków opisu narzędzia kategorii (pierwsze zdanie opisu kategorii) na poziomie 1.
+LIST_LIMIT = 500  # Stała ogranicza liczbę znaków opisu programu w wykazie kategorii i w SearchPrograms (decyzja Danaco Official).
+DESCRIBE_LIMIT = 0  # Stała steruje opisem pełnym programu w ProgramsDescribe na poziomie 3: 0 oznacza brak limitu (decyzja Danaco Official).
+CATEGORY_QUERY_LIMIT = 30  # Stała ogranicza liczbę pozycji wyniku narzędzia kategorii z polem `query`.
+RESULT_LIMIT = 10000  # Stała ogranicza liczbę znaków wyniku narzędzia (MAX_MCP_OUTPUT_TOKENS=4000); reszta trafia do pliku.
+SKILL_MARGIN = 700  # Stała rezerwuje znaki na nagłówek skilla, wskazanie pliku i wykaz materiałów dodatkowych.
+MAX_RESULT_FILES = 20  # Stała ogranicza liczbę plików wyszczególnionych w odpowiedzi ProgramsRun.
+PREVIEW_TARGET_CHARS = 500  # Stała ogranicza liczbę znaków polecenia w zdarzeniu podglądu.
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=30"]
 VERSION = "4.1.0"
 ASSIGNMENT = assignment.from_environment()
@@ -69,7 +69,7 @@ READ_HINT = "`Read`"
 
 
 def command_env(**extra: str) -> dict[str, str]:
-    """Środowisko podprocesów: lista dozwolona, bez zmiennych niosących poświadczenia."""
+    """Zwraca środowisko podprocesów: lista dozwolona, bez zmiennych niosących poświadczenia."""
     return mcp_environment.command_environment(**extra)
 
 
@@ -78,7 +78,7 @@ def catalog_path(name: str) -> pathlib.Path:
 
 
 def clip(text: str, limit: int) -> str:
-    """Tekst w jednym wierszu, najwyżej `limit` znaków (ucięcie na granicy słowa, z wielokropkiem)."""
+    """Zwraca tekst w jednym wierszu, najwyżej `limit` znaków (ucięcie na granicy słowa, z wielokropkiem)."""
     flat = " ".join(str(text or "").split())
     if len(flat) <= limit:
         return flat
@@ -123,9 +123,9 @@ INSTRUCTIONS_INTRO = (
 )
 
 
-SYNC_INTERVAL_S = 600  # odstęp odświeżeń katalogu po udanej synchronizacji
+SYNC_INTERVAL_S = 600  # Stała określa odstęp odświeżeń katalogu po udanej synchronizacji.
 SYNC_RETRY_S = 180  # Odstęp ponowienia po nieudanej synchronizacji (brak nexusa nie może blokować kolejnych żądań).
-SYNC_COLD_WAIT_S = 20  # najdłuższe czekanie obsługi narzędzia na pierwszą synchronizację przy pustej kopii katalogu
+SYNC_COLD_WAIT_S = 20  # Stała określa najdłuższe czekanie obsługi narzędzia na pierwszą synchronizację przy pustej kopii katalogu.
 SYNC_LOCK = threading.Lock()
 SYNC_STATE: dict[str, Any] = {"failed_at": 0.0, "warning": "", "thread": None, "active": False}  # Active: po setup (serve).
 
@@ -211,7 +211,7 @@ def optional_skill(entry: dict) -> bool:
 
 
 def load_registry() -> tuple[dict[str, dict], dict[str, dict], dict[str, dict]]:
-    """Wpisy rejestru: (cały katalog, część objęta przydziałem, kategorie z liczbą programów przydziału)."""
+    """Zwraca wpisy rejestru: (cały katalog, część objęta przydziałem, kategorie z liczbą programów przydziału)."""
     full_entries: dict[str, dict] = {}
     entries: dict[str, dict] = {}
     categories: dict[str, dict] = {}
@@ -276,15 +276,15 @@ class Index:
     def __init__(self):
         self.stamp = 0.0
         self.full_entries: dict[str, dict] = {}  # Cały katalog; `entries` to część objęta przydziałem.
-        self.aliases: dict[str, str] = {}  # nazwa wrappera na pozycja główna katalogu
+        self.aliases: dict[str, str] = {}  # Słownik przypisuje nazwie wrappera pozycję główną katalogu.
         self.entries: dict[str, dict] = {}
         self.skills: dict[str, dict] = {}
         self.categories: dict[str, dict] = {}
         self.warning = ""
         self.linked_skills: set[str] = set()
         self.hidden_skills: set[str] = set()
-        self.machine_hidden: set[str] = set()  # skille maszyn spoza przydziału maszyn profilu
-        self.signature: tuple | None = None  # kategorie z opisami z ostatniego wczytania (None przed pierwszym)
+        self.machine_hidden: set[str] = set()  # Zbiór zawiera skille maszyn spoza przydziału maszyn profilu.
+        self.signature: tuple | None = None  # Pole zawiera kategorie z opisami z ostatniego wczytania (None przed pierwszym).
         self.on_change = None  # Wywołanie po zmianie kategorii (narzędzia kategorii zależą od rejestru).
 
     def current_stamp(self) -> float:
@@ -336,13 +336,13 @@ class Index:
         return None
 
     def resolve_name(self, name: str) -> str:
-        """Nazwa pozycji katalogu: dokładna albo wrapper (alias)."""
+        """Zwraca nazwę pozycji katalogu: dokładną albo wrapper (alias)."""
         if name in self.entries:
             return name
         return self.aliases[name] if self.aliases.get(name) in self.entries else name
 
     def command_points(self, name: str, entry: dict, words: list[str]) -> int:
-        """Punkty dopasowania słów zapytania do programu: nazwa, `when_to_use`, przeznaczenie, kategoria i opis skilla."""
+        """Zwraca punkty dopasowania słów zapytania do programu: nazwa, `when_to_use`, przeznaczenie, kategoria i opis skilla."""
         n = fold(name)
         fields = {
             "when": fold(" ".join(entry.get("when_to_use") or [])),
@@ -399,7 +399,7 @@ TOOL_NAMES = {"search": "SearchPrograms", "catalog": "ProgramsCatalog", "describ
 
 
 def tool_ref(key: str) -> str:
-    """Nazwa narzędzia do opisów i komunikatów, z jednej tabeli TOOL_NAMES."""
+    """Zwraca nazwę narzędzia do opisów i komunikatów, z jednej tabeli TOOL_NAMES."""
     return f"`{TOOL_NAMES[key]}`"
 
 
@@ -422,7 +422,7 @@ def choice_argument(arg: dict, name: str, default: str, allowed: tuple[str, ...]
 
 
 def prompt_command(name: str) -> str:
-    """Polecenie ukośnikowe klienta dla promptu skilla: /mcp__Danaco__<nazwa>."""
+    """Zwraca polecenie ukośnikowe klienta dla promptu skilla: /mcp__Danaco__<nazwa>."""
     return f"/{naming.PREFIX}{name}"
 
 
@@ -505,7 +505,7 @@ def describe_card(name: str, entry: dict) -> str:
 
 
 def skill_sections(skill: dict, shown: list[str]) -> list[str]:
-    """Treść skilla w granicach wyniku (po uwzględnieniu już pokazanych części) i wykaz materiałów dodatkowych."""
+    """Zwraca treść skilla w granicach wyniku (po uwzględnieniu już pokazanych części) i wykaz materiałów dodatkowych."""
     text = pathlib.Path(skill["file"]).read_text(errors="replace")
     room = max(RESULT_LIMIT - sum(len(p) for p in shown) - SKILL_MARGIN, 1000)
     if len(text) > room:
@@ -611,7 +611,7 @@ def run_outcome(kind: str, message: str, **fields) -> tuple[str, dict]:
 
 @dataclasses.dataclass
 class RunJob:
-    """Zadanie ProgramsRun: polecenie, pliki wejściowe, katalogi na nexusie i lokalnie oraz środowisko podprocesów."""
+    """Klasa opisuje zadanie ProgramsRun: polecenie, pliki wejściowe, katalogi na nexusie i lokalnie oraz środowisko podprocesów."""
 
     command: str
     files: list[str]
@@ -625,7 +625,7 @@ class RunJob:
 
 
 def input_files(arg: dict) -> list[str]:
-    """Ścieżki bezwzględne plików wejściowych z pola `files` (najwyżej 100 niepustych napisów)."""
+    """Zwraca ścieżki bezwzględne plików wejściowych z pola `files` (najwyżej 100 niepustych napisów)."""
     raw_files = arg.get("files") or []
     if not isinstance(raw_files, list) or not all(isinstance(p, str) and p.strip() for p in raw_files) or len(raw_files) > 100:
         raise ArgumentError("Pole files musi być listą najwyżej 100 niepustych ścieżek.")
@@ -705,14 +705,14 @@ def fetch_results(job: RunJob) -> str:
 
 
 def _run_kind(code: int, fetch_error: str) -> str:
-    """Rodzaj wyniku ProgramsRun: `timeout` (kod 124), `success` (kod 0 i pobrane wyniki) albo `error`."""
+    """Zwraca rodzaj wyniku ProgramsRun: `timeout` (kod 124), `success` (kod 0 i pobrane wyniki) albo `error`."""
     if code == 124:
         return "timeout"
     return "success" if code == 0 and not fetch_error else "error"
 
 
 def run_report(job: RunJob, code: int, stdout: str, stderr: str, fetch_error: str) -> tuple[str, dict]:
-    """Odpowiedź ProgramsRun: tekst (stdout, stderr, wykaz plików) i obiekt `structuredContent`."""
+    """Buduje odpowiedź ProgramsRun: tekst (stdout, stderr, wykaz plików) i obiekt `structuredContent`."""
     stdout_path = save_output(job.results_dir, "output-stdout.txt", stdout)
     stderr_path = save_output(job.results_dir, "output-stderr.txt", stderr)
     fetched_files = sorted(p for p in pathlib.Path(job.results_dir).rglob("*") if p.is_file())
@@ -808,7 +808,7 @@ def protected_paths(files: list[str], results_dir: str) -> str:
 
 
 def finish_job(job: RunJob, keep_job: bool) -> tuple[str, dict]:
-    """Wykonanie zadania, pobranie wyników, sprzątanie katalogu zadania i końcowe zdarzenie podglądu (`ok` albo `error`)."""
+    """Wykonuje zadanie, pobiera wyniki, sprząta katalog zadania i zgłasza końcowe zdarzenie podglądu (`ok` albo `error`)."""
     begin = time.monotonic()
     with mcp_notify.ticker(lambda: "2/3 wykonuję na danaco-nexus · " + time.strftime("%H:%M:%S", time.gmtime(time.monotonic() - begin)),
                            total=3):
@@ -817,7 +817,7 @@ def finish_job(job: RunJob, keep_job: bool) -> tuple[str, dict]:
     fetched = [p for p in pathlib.Path(job.results_dir).rglob("*") if p.is_file()]
     mcp_notify.progress(3, 3, f"3/3 pobieram wyniki ({len(fetched)} plików, {sum(p.stat().st_size for p in fetched) / 1e6:.1f} MB)")
     if not keep_job and not fetch_error:
-        on_nexus(job, f"/usr/bin/rm -rf -- {shlex.quote(job.job_dir)}", 300)  # /usr/bin/rm: sprzątanie z pominięciem kosza
+        on_nexus(job, f"/usr/bin/rm -rf -- {shlex.quote(job.job_dir)}", 300)  # Polecenie /usr/bin/rm sprząta katalog z pominięciem kosza.
     report = run_report(job, code, stdout, stderr, fetch_error)
     succeeded = report[1]["type"] == "success"
     emit_run_preview(job, "ok" if succeeded else "error", f"kod wyjścia {code}" + (f"; {fetch_error}" if fetch_error else ""),
@@ -829,8 +829,8 @@ SUBCATEGORIES_FILE = pathlib.Path(__file__).resolve().with_name("subcategories.j
 
 
 def load_subcategories() -> dict[str, list[dict]]:
-    """Podkategorie katalogu: klucz kategorii na lista {key, tool, description, programs}; brak pliku = kategorie bez podziału."""
-    path = config.raw("DANACO_CODE_MCP_PROGRAMS_SUBCATEGORIES_FILE") or str(SUBCATEGORIES_FILE)  # inny plik: testy
+    """Zwraca podkategorie katalogu: klucz kategorii przypisany do listy {key, tool, description, programs}; brak pliku oznacza kategorie bez podziału."""
+    path = config.raw("DANACO_CODE_MCP_PROGRAMS_SUBCATEGORIES_FILE") or str(SUBCATEGORIES_FILE)  # Inny plik służy testom.
     try:
         data = json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -882,12 +882,12 @@ def tool_list(arg: dict) -> str:
 
 
 def schema(properties: dict, required: list[str] | None = None) -> dict:
-    """Schemat wejścia narzędzia: jeden płaski obiekt bez pól spoza `properties`."""
+    """Buduje schemat wejścia narzędzia: jeden płaski obiekt bez pól spoza `properties`."""
     return core.schema(properties, required, required_first=False)
 
 
 def catalog_link(uri: str, fallback: pathlib.Path | str, description: str, name: str) -> None:
-    """Odnośnik wyniku ProgramsCatalog: adres `danaco://` zasobu obsługiwanego w tym procesie, inaczej plik (`file://`)."""
+    """Dodaje odnośnik wyniku ProgramsCatalog: adres `danaco://` zasobu obsługiwanego w tym procesie, inaczej plik (`file://`)."""
     target = uri if mcp_resources.is_registered(uri) else str(fallback)
     if target.startswith(("danaco://", "/")):
         core.add_call_link(target, description, "text/markdown" if target.startswith("danaco://") or target.endswith(".md") else "application/json",
@@ -895,7 +895,7 @@ def catalog_link(uri: str, fallback: pathlib.Path | str, description: str, name:
 
 
 def catalog_skill_links(category: str) -> None:
-    """Odnośniki do skilli programów kategorii (jeden na skill, w kolejności nazw programów); bez podłączonego źródła promptów brak."""
+    """Dodaje odnośniki do skilli programów kategorii (jeden na skill, w kolejności nazw programów); bez podłączonego źródła promptów nie dodaje żadnego."""
     key = category_key(category)
     try:
         by_directory = {skill.directory: skill for skill in programs_prompts.skills()}
@@ -913,7 +913,7 @@ def catalog_skill_links(category: str) -> None:
 
 
 def tool_catalog(arg: dict) -> str:
-    """Bez `category` wykaz kategorii, z `category` programy tej kategorii; po tekście odnośniki do zasobu katalogu i skilli."""
+    """Bez `category` zwraca wykaz kategorii, z `category` programy tej kategorii; po tekście dodaje odnośniki do zasobu katalogu i skilli."""
     category = text_argument(arg, "category", high=60)
     text = tool_list({"category": category}) if category else tool_categories({})
     catalog_link(programs_prompts.CATALOG_URI, catalog_path(CATEGORIES_FILE), "kategorie i programy przydziału (etap 1+2)", "katalog")
@@ -932,14 +932,14 @@ def category_aliases() -> dict[str, str]:
 
 
 def category_tool_name(category: str) -> str:
-    """Nazwa narzędzia „otwórz kategorię” po zbudowaniu: Programs + człon z tabeli aliasów albo PascalCase klucza kategorii."""
+    """Zwraca nazwę narzędzia „otwórz kategorię” po zbudowaniu: Programs + człon z tabeli aliasów albo PascalCase klucza kategorii."""
     key = category_key(category)
     member = category_aliases().get(key) or " ".join(part for part in re.split(r"[^a-z0-9]+", key) if part)
     return naming.build_name(f"Programs {member}")
 
 
 def category_handler(category: str):
-    """Fabryka obsługi narzędzia kategorii: bez `query` wykaz programów kategorii, z `query` wyszukiwanie w jej obrębie."""
+    """Tworzy obsługę narzędzia kategorii: bez `query` zwraca wykaz programów kategorii, z `query` wyszukuje w jej obrębie."""
     def handler(arg: dict) -> str:
         query = text_argument(arg, "query", low=2, high=200)
         if query:
@@ -1035,9 +1035,9 @@ RUN_OUTPUT_SCHEMA = {
 
 
 def tool_definitions() -> dict:
-    """Narzędzia programu: nazwa na (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None).
+    """Zwraca narzędzia programu: nazwa przypisana do krotki (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None).
 
-    Cztery narzędzia wspólne (TOOL_NAMES) i po jednym narzędziu „otwórz kategorię” na każdą kategorię z INDEX.categories.
+    Wynik zawiera cztery narzędzia wspólne (TOOL_NAMES) i po jednym narzędziu „otwórz kategorię” na każdą kategorię z INDEX.categories.
     """
     if reload_enabled():  # Lista narzędzi zależy od przydziału: zmiana pliku jest uwzględniona już przy ustalaniu programu obsługującego narzędzie.
         SERVER.reload_assignment()
@@ -1114,7 +1114,7 @@ def instructions() -> str:
 
 
 def catalog_overview() -> str:
-    """Wykaz kategorii (z liczbą programów i opisem) oraz wskazanie maszyn wirtualnych; treść zasobu katalogu."""
+    """Zwraca wykaz kategorii (z liczbą programów i opisem) oraz wskazanie maszyn wirtualnych; to treść zasobu katalogu."""
     lines = [f"Kategorie ({len(INDEX.categories)}, razem {len(INDEX.entries)} programów):"]
     lines += [category_line(n, c) for n, c in sorted(INDEX.categories.items())]
     lines += ["", f"Maszyny wirtualne: narzędzie {tool_ref('vm_catalog')} albo zasób danaco://programs/vms."]
@@ -1131,7 +1131,7 @@ def category_order() -> list[str]:
 
 
 def category_listing(name: str) -> str:
-    """Programy kategorii w postaci wyniku ProgramsCatalog z `category`, bez zapisu nadwyżki do pliku."""
+    """Zwraca programy kategorii w postaci wyniku ProgramsCatalog z `category`, bez zapisu nadwyżki do pliku."""
     key = category_key(name)
     entries = sorted((n, e) for n, e in INDEX.entries.items() if category_key(e["_category"]) == key)
     lines = [f"Kategoria {name} ({len(entries)}); opis i skill programu: narzędzie {tool_ref('describe')} "
@@ -1142,7 +1142,7 @@ def category_listing(name: str) -> str:
 
 
 def catalog_resource_text() -> str:
-    """Zasób `danaco://programs/catalog`: instrukcja programu i wykaz programów kategorii dla każdej kategorii przydziału."""
+    """Zwraca zasób `danaco://programs/catalog`: instrukcję programu i wykaz programów kategorii dla każdej kategorii przydziału."""
     text = [instructions(), "", catalog_overview()]
     for name, category in sorted(INDEX.categories.items()):
         if category["count"]:
@@ -1168,7 +1168,7 @@ class ProgramsServer(core.Server):
     def reload_assignment(self) -> bool:
         """Wczytuje przydział ponownie po zmianie pliku DANACO_CODE_MCP_ASSIGNMENT i zgłasza zmianę list; zwraca, czy przeładowano."""
         global ASSIGNMENT, ASSIGNMENT_STAT
-        if not reload_enabled() or not assignment.changed_since(ASSIGNMENT_STAT):  # także przy wywołaniu z agregatu
+        if not reload_enabled() or not assignment.changed_since(ASSIGNMENT_STAT):  # Warunek działa także przy wywołaniu z agregatu.
             return False
         with INDEX_LOCK:
             ASSIGNMENT_STAT = assignment.signature()
@@ -1179,7 +1179,7 @@ class ProgramsServer(core.Server):
         return True
 
     def announce_lists(self) -> None:
-        """Powiadomienia o zmianie list narzędzi, promptów i zasobów (przydział albo kategorie katalogu)."""
+        """Wysyła powiadomienia o zmianie list narzędzi, promptów i zasobów (przydział albo kategorie katalogu)."""
         if client_attached():
             self._send({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
             if programs_prompts.enabled():

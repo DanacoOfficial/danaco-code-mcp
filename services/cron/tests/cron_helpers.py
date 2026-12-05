@@ -28,7 +28,7 @@ from danaco_cron import program  # noqa: E402
 
 
 class SessionCase(unittest.TestCase):
-    """Test z osobnym katalogiem sesji (`DANACO_SESSION`) i serwerem programu zbierającym odpowiedzi."""
+    """Klasa przygotowuje test z osobnym katalogiem sesji (`DANACO_SESSION`) i serwerem programu zbierającym odpowiedzi."""
 
     def setUp(self) -> None:
         self._temp = tempfile.TemporaryDirectory()

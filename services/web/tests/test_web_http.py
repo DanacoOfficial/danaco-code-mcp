@@ -328,7 +328,7 @@ class CacheTests(fixtures.ServerCase):
 
 
 class DripServer:
-    """Serwer TCP wysyłający odpowiedź po jednym bajcie w odstępach: osobno nagłówki i treść (powolne źródło)."""
+    """Klasa uruchamia serwer TCP, który wysyła odpowiedź po jednym bajcie w odstępach: osobno nagłówki i treść (powolne źródło)."""
 
     def __init__(self, header_delay: float = 0.0, body_delay: float = 0.3, body_length: int = 1000) -> None:
         self.header_delay, self.body_delay, self.body_length = header_delay, body_delay, body_length

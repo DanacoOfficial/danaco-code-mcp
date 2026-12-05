@@ -40,7 +40,7 @@ def write(root: str, name: str, text: str) -> str:
 
 
 class ProjectCase(unittest.TestCase):
-    """Projekt w `$TMPDIR` ze znacznikiem `pyproject.toml`, osobną sesją podglądu i wyłączonymi serwerami języków."""
+    """Klasa tworzy projekt w `$TMPDIR` ze znacznikiem `pyproject.toml`, osobną sesją podglądu i wyłączonymi serwerami języków."""
 
     servers_mode = "off"
 

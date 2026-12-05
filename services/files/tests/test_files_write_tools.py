@@ -41,7 +41,7 @@ HEADER = "".join(line + "\n" for line in fw.header_lines(".py", fw.current_year(
 
 
 class FakeState:
-    """Mock rejestru odczytów: te same dwie funkcje co moduł state (record_read, get_read)."""
+    """Klasa udaje rejestr odczytów: ma te same dwie funkcje co moduł state (record_read, get_read)."""
 
     def __init__(self) -> None:
         self.entries: dict[tuple[str, str], dict] = {}

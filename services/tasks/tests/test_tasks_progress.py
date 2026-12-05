@@ -153,7 +153,7 @@ class BatchAndViewTests(ProgressCase):
 
 class LinkAndMirrorTests(ProgressCase):
     def test_result_links_point_to_created_tasks_and_board(self):
-        """Test 6: wynik create na bloki `danaco://task/<numer>` i tasks.md; błąd (cykl, odrzucony wsad) na 0 bloków."""
+        """Test sprawdza, że wynik create daje bloki `danaco://task/<numer>` i tasks.md, a błąd (cykl, odrzucony wsad) daje 0 bloków."""
         server = self.start_tasks()
         self.assertEqual(self.links(server.call("TaskCreate", {"subject": "a"})), ["danaco://task/1", BOARD])
         batch = server.call("TaskCreate", {"tasks": [{"subject": "b"}, {"subject": "c"}]})

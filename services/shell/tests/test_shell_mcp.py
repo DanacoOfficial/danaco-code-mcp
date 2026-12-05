@@ -37,18 +37,18 @@ from danaco_shell import jobs as shell_jobs  # noqa: E402
 from danaco_shell import tools as shell  # noqa: E402
 
 SERVER_FILE = ROOT / "services" / "server" / "src" / "mcp_server.py"
-#: Serwer zagregowany z wyłącznie programem Shell (pozostałe programy monorepo wyłączone zmiennymi grup).
+#: Test używa serwera zagregowanego z wyłącznie programem Shell (zmienne grup wyłączają pozostałe programy monorepo).
 ONLY_SHELL = {f"DANACO_CODE_MCP_{key}_ENABLED": "0" for key in
               ("FILES", "WEB", "TASKS", "SESSION", "AGENTS", "PROGRAMS", "VM", "CRON", "LSP", "GIT")}
 DURATION = r"(<0\.1|\d+\.\d)s"
 SHELL_ENDED = r"\[powłoka zakończyła pracę; [^\]]+\]"  # Uwaga dopisywana, gdy polecenie zakończyło proces powłoki sesji (exit, set -e, sygnał).
 OWN_VARIABLES = ("DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_")
 KEEP_VARIABLES = ("DANACO_CODE_MCP_CORE_RESULTS_DIR", "DANACO_CODE_MCP_CORE_AUDIT_FILE", "DANACO_CODE_MCP_CORE_CACHE_DIR",
-                  "DANACO_CODE_MCP_SHELL_FOLLOW")  # conftest.py: testy bez czekania wywołania na koniec zadania
+                  "DANACO_CODE_MCP_SHELL_FOLLOW")  # Według conftest.py testy nie czekają wywołania na koniec zadania.
 
 
 class ShellCase(unittest.TestCase):
-    """Serwer próbny z emiterem do listy, osobny katalog zadań, wyniki i dziennik w katalogu tymczasowym."""
+    """Przygotowuje serwer próbny z emiterem do listy, osobnym katalogiem zadań oraz wynikami i dziennikiem w katalogu tymczasowym."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -141,7 +141,7 @@ def expected_tool_names() -> list[str]:
 
 
 def list_tools_from_process(environment: dict) -> list[dict]:
-    """`tools/list` z procesu serwera Danaco po stdio."""
+    """Zwraca `tools/list` z procesu serwera Danaco po stdio."""
     messages = [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
                 {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
     done = subprocess.run([sys.executable, str(SERVER_FILE)], input="\n".join(json.dumps(m) for m in messages) + "\n",
@@ -152,7 +152,7 @@ def list_tools_from_process(environment: dict) -> list[dict]:
 
 class DefinitionTests(ShellCase):
     def check_tool(self, tool: dict) -> None:
-        """Reguły opisu i schematu narzędzia: opis do 2000 znaków z sekcją instrukcji i zakazem, tytuł, adnotacje, pola opisane."""
+        """Sprawdza reguły opisu i schematu narzędzia: opis do 2000 znaków z sekcją instrukcji i zakazem, tytuł, adnotacje, pola opisane."""
         name = tool["name"]
         description = tool["description"]
         self.assertEqual(core.description_problems(description), [], name)
@@ -311,7 +311,7 @@ class ForegroundTests(ShellCase):
             self.assertNotIn("Limit całego zadania", self.text(unlimited))
             job_id = unlimited["structuredContent"]["jobId"]
             self.assertEqual(shell_jobs.read_json(str(self.root / "jobs" / "sess-shell" / job_id / "meta.json"))["timeout_s"], 0)
-            self.assertRegex(self.text(self.job(action="status", job_id=job_id)), rf"^RUN {job_id} ")  # nie zatrzymane limitem ze zmiennej
+            self.assertRegex(self.text(self.job(action="status", job_id=job_id)), rf"^RUN {job_id} ")  # Zmienna z limitem nie zatrzymuje zadania.
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_TIMEOUT_MAX_S": "5"}):
             refused = self.run_shell("true", timeout_s=10)
             self.assertTrue(refused["isError"])
@@ -355,7 +355,7 @@ class ForegroundTests(ShellCase):
         self.assertEqual(len(Path(result["structuredContent"]["stdoutPath"]).read_text().splitlines()), 5000)
         head, tail = lines[: lines.index(markers[0])], lines[lines.index(markers[0]) + 1:]
         self.assertLessEqual(len("\n".join(head + tail)), 600)
-        self.assertLess(len("\n".join(head)), len("\n".join(tail)))  # głowa 3/8 limitu, ogon 5/8
+        self.assertLess(len("\n".join(head)), len("\n".join(tail)))  # Głowa zajmuje 3/8 limitu, a ogon 5/8.
 
     def test_default_output_limit_comes_from_variable(self):
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_OUTPUT_MAX_CHARS": "300"}):
@@ -393,7 +393,7 @@ class ForegroundTests(ShellCase):
         self.assertRegex(self.text(self.run_shell("echo a; echo b", verbosity="quiet")), rf"^OK {DURATION} 2L$")
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_QUIET_ON_SUCCESS": "1"}):
             self.assertRegex(self.text(self.run_shell("echo a")), rf"^OK {DURATION} 1L$")
-        self.assertRegex(self.text(self.run_shell("true")), rf"^OK {DURATION} 0L$")  # sukces bez wyjścia
+        self.assertRegex(self.text(self.run_shell("true")), rf"^OK {DURATION} 0L$")  # Polecenie kończy się sukcesem bez wyjścia.
         failed = self.text(self.run_shell("echo wyjście; exit 4", verbosity="quiet"))
         self.assertRegex(failed, rf"^EXIT 4 {DURATION}\n{SHELL_ENDED}\nwyjście$")
         self.assertRegex(self.text(self.run_shell("echo wyjście; exit 4", quiet_on_success=True)), r"^EXIT 4 ")
@@ -548,7 +548,7 @@ class DirectoryAndEnvironmentTests(ShellCase):
         (self.root / "other").mkdir()
         self.assertEqual(self.text(self.run_shell("pwd", cwd=str(self.root / "other"))), str(self.root / "other"))
         self.assertEqual(self.text(self.run_shell("pwd")), str(self.root))
-        self.assertEqual(self.text(self.run_shell("pwd", cwd="other")), str(self.root / "other"))  # względny od zapamiętanego
+        self.assertEqual(self.text(self.run_shell("pwd", cwd="other")), str(self.root / "other"))  # Katalog względny liczy się od zapamiętanego.
         missing = self.run_shell("pwd", cwd=str(self.root / "nope"))
         self.assertRegex(self.text(missing), r"^ERR not_found: ")
 
@@ -695,7 +695,7 @@ class BackgroundJobTests(ShellCase):
         second = self.job(action="output", job_id=job_id, cursor=cursor, wait_s=10, wait_for="three")
         self.assertEqual(self.text(second), "three")
         third = self.job(action="output", job_id=job_id, cursor=second["structuredContent"]["next_cursor"])
-        self.assertRegex(self.text(third), rf"^RUN {job_id} - \d+s$")  # brak nowego wyjścia: sam wiersz stanu
+        self.assertRegex(self.text(third), rf"^RUN {job_id} - \d+s$")  # Przy braku nowego wyjścia wynik zawiera sam wiersz stanu.
         everything = self.job(action="output", job_id=job_id)
         self.assertEqual(self.text(everything), "one\ntwo\nthree")
 

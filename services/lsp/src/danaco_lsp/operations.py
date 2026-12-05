@@ -29,7 +29,7 @@ SEVERITIES = {1: "error", 2: "warning", 3: "information", 4: "hint"}
 
 
 class OperationError(Exception):
-    """Błąd operacji z kodem z zamkniętej listy rdzenia."""
+    """Wyjątek opisuje błąd operacji z kodem z zamkniętej listy rdzenia."""
 
     def __init__(self, code: str, message: str, hint: str = "") -> None:
         super().__init__(message)
@@ -37,12 +37,12 @@ class OperationError(Exception):
 
 
 def to_lsp_column(text: str, column: int) -> int:
-    """Kolumna numerowana od 1 (znaki) na przesunięcie LSP (jednostki UTF-16) od 0."""
+    """Zamienia kolumnę numerowaną od 1 (znaki) na przesunięcie LSP (jednostki UTF-16) od 0."""
     return len(text[:max(column - 1, 0)].encode("utf-16-le")) // 2
 
 
 def from_lsp_column(text: str, units: int) -> int:
-    """Przesunięcie LSP (UTF-16) od 0 na kolumna numerowana od 1 (znaki)."""
+    """Zamienia przesunięcie LSP (UTF-16) od 0 na kolumnę numerowaną od 1 (znaki)."""
     count = 0
     for index, char in enumerate(text):
         if count >= units:
@@ -104,7 +104,7 @@ def hover_text(result: Any) -> str:
 
 
 def normalize_symbols(result: Any, path: str) -> list[dict[str, Any]]:
-    """DocumentSymbol[] (hierarchia) albo SymbolInformation[]/WorkspaceSymbol[] na płaska lista symboli."""
+    """Zamienia DocumentSymbol[] (hierarchia) albo SymbolInformation[]/WorkspaceSymbol[] na płaską listę symboli."""
     found: list[dict[str, Any]] = []
 
     def walk(items: list[Any], container: str) -> None:
@@ -142,7 +142,7 @@ def normalize_diagnostics(items: list[dict[str, Any]], path: str) -> list[dict[s
 
 
 class Operation:
-    """Jedno wywołanie narzędzia Lsp: rozwiązanie pliku i języka, wybór źródła wyniku (serwer albo analiza lokalna), wynik znormalizowany."""
+    """Klasa realizuje jedno wywołanie narzędzia Lsp: rozwiązanie pliku i języka, wybór źródła wyniku (serwer albo analiza lokalna), wynik znormalizowany."""
 
     def __init__(self, name: str, file: str = "", line: int = 1, column: int = 1, query: str = "", language: str = "", root: str = "",
                  include_declaration: bool = True, limit: int = 100, timeout_s: float = 20.0, lsp_pool: pool.Pool | None = None) -> None:
@@ -182,7 +182,7 @@ class Operation:
             return self._check(servers.project_root(self.file))
         return self._check(os.getcwd())
 
-    # -- wykonanie
+    # Poniżej leży wykonanie operacji.
     def run(self) -> dict[str, Any]:
         if self.name not in OPERATIONS:
             raise OperationError("invalid_argument", f"Nieznana operacja: {self.name}.", "Dostępne: " + ", ".join(OPERATIONS) + ".")
@@ -246,7 +246,7 @@ class Operation:
     def _limited(self, key: str, items: list[dict[str, Any]]) -> dict[str, Any]:
         return {key: items[:self.limit], "count": min(len(items), self.limit), "total": len(items)}
 
-    # -- rezerwa bez serwera języka
+    # Poniżej leży rezerwa bez serwera języka.
     def _fallback(self) -> tuple[str, dict[str, Any]]:
         if self.name == "workspace_symbols":
             found = symbols.search(self.root, self.query, language=self.language if self.language in servers.LANGUAGES else "", limit=self.limit)

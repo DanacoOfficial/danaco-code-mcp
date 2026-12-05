@@ -56,7 +56,7 @@ def write_skill(catalog: Path, name: str, body: str) -> Path:
 
 
 def build_catalog(root: Path, tools=None, categories=None, skills=None, vms=None) -> Path:
-    """Katalog programów próbny: rejestr, kategorie, skille i (opcjonalnie) vms.json."""
+    """Buduje próbny katalog programów: rejestr, kategorie, skille i (opcjonalnie) vms.json."""
     catalog = root / "catalog"
     write_json(catalog / "registry" / "all.json", {"tools": TOOLS if tools is None else tools})
     write_json(catalog / "categories.json", CATEGORIES if categories is None else categories)
@@ -69,17 +69,17 @@ def build_catalog(root: Path, tools=None, categories=None, skills=None, vms=None
 
 
 def base_environment(root: Path, catalog: Path) -> dict[str, str]:
-    """Środowisko serwera: tryb local, katalog próbny, sesja i dzienniki w katalogu tymczasowym; bez zmiennych `DANACO_CODE_MCP_*` testującego."""
+    """Zwraca środowisko serwera: tryb local, katalog próbny, sesja i dzienniki w katalogu tymczasowym; bez zmiennych `DANACO_CODE_MCP_*` testującego."""
     env = {name: value for name, value in os.environ.items()
            if not name.startswith(("DANACO_CODE_MCP_", "DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_", "MAX_MCP_OUTPUT"))}
     env.update(DANACO_CODE_MCP_CATALOG=str(catalog), DANACO_CODE_MCP_PROGRAMS_MODE="local", DANACO_CODE_MCP_EXCHANGE_DIR=str(root / "exchange"), HOME=str(root),
                TMPDIR=str(root), DANACO_SESSION=str(root), PYTHONDONTWRITEBYTECODE="1",
-               DANACO_CODE_MCP_PROGRAMS_SUBCATEGORIES_FILE=str(root / "subcategories.json"))  # brak pliku: kategorie bez podziału
+               DANACO_CODE_MCP_PROGRAMS_SUBCATEGORIES_FILE=str(root / "subcategories.json"))  # Brak pliku oznacza kategorie bez podziału.
     return env
 
 
 class Client:
-    """Serwer w osobnym procesie: odpowiedzi według `id`, powiadomienia (bez `id`) na liście `notes`."""
+    """Klasa uruchamia serwer w osobnym procesie: odpowiedzi zbiera według `id`, a powiadomienia (bez `id`) na liście `notes`."""
 
     def __init__(self, env: dict[str, str], cwd: str | None = None) -> None:
         self.process = subprocess.Popen([sys.executable, str(ENTRY)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -117,7 +117,7 @@ class Client:
 
 
 def tools_list(env: dict[str, str]) -> list[dict]:
-    """Odpowiedź `tools/list` serwera uruchomionego w środowisku `env`."""
+    """Zwraca odpowiedź `tools/list` serwera uruchomionego w środowisku `env`."""
     client = Client(env)
     try:
         return client.request("tools/list")["result"]["tools"]
@@ -126,7 +126,7 @@ def tools_list(env: dict[str, str]) -> list[dict]:
 
 
 def preview_events(root: Path, kind: str = "") -> list[dict]:
-    """Zdarzenia podglądu z dziennika events.jsonl katalogu podglądu sesji `root` (opcjonalnie tylko jednego rodzaju)."""
+    """Zwraca zdarzenia podglądu z dziennika events.jsonl katalogu podglądu sesji `root` (opcjonalnie tylko jednego rodzaju)."""
     journal = root / "preview" / "events.jsonl"
     if not journal.exists():
         return []

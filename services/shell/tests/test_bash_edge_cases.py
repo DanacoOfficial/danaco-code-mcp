@@ -50,8 +50,8 @@ class SessionCallTests(base.ShellCase):
         self.assertRegex(self.text(refused), r"^ERR limit: .*job-1")
         self.assertEqual(self.text(self.run_shell("echo other", shell="druga")), "other")
         thread.join()
-        self.assertRegex(self.text(outcome[0]), r"^BG job-1 po 3s\n")  # pierwsze polecenie przeszło w tło po 3 s
-        self.assertIn("after", self.text(self.run_shell("echo after")))  # nowa powłoka odtworzona z migawki (z dopiskiem)
+        self.assertRegex(self.text(outcome[0]), r"^BG job-1 po 3s\n")  # Pierwsze polecenie przechodzi w tło po 3 s.
+        self.assertIn("after", self.text(self.run_shell("echo after")))  # Nowa powłoka odtwarza stan z migawki (z dopiskiem).
 
     def test_waiting_call_runs_after_the_first_one_finishes(self):
         outcome: list = []
@@ -196,8 +196,8 @@ class SessionCallTests(base.ShellCase):
         self.assertTrue(self.text(self.run_shell("echo po")).startswith("po"))
 
     def test_timeout_s_does_not_change_the_foreground_time_and_limits_the_background_job(self):
-        # zastępuje test sufitu pierwszego planu: timeout_s (i zmienna FOREGROUND_MAX_S) nie wpływają na 3 s pierwszego planu,
-        # a pole dotyczy całego zadania w tle
+        # Test zastępuje test sufitu pierwszego planu: timeout_s (i zmienna FOREGROUND_MAX_S) nie wpływają na 3 s pierwszego planu,
+        # a pole dotyczy całego zadania w tle.
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_FOREGROUND_MAX_S": "1"}):
             started = time.time()
             result = self.run_shell("perl -e 'select(undef,undef,undef,30)'", timeout_s=100)

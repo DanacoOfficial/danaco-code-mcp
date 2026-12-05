@@ -78,7 +78,7 @@ class SummaryCase(unittest.TestCase):
         self.env.stop()
         self.tmp.cleanup()
 
-    # -- narzędzia pomocnicze
+    # Poniżej leżą narzędzia pomocnicze.
     def invoke(self, server: core.Server, name: str, arguments: dict) -> dict:
         self.out.clear()
         server.handle({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": name, "arguments": arguments}}, sync=True)
@@ -90,13 +90,13 @@ class SummaryCase(unittest.TestCase):
         return self.invoke(self.session, "Report", {"action": "config"})
 
     def record(self, tool: str, status: str, target: str, digest: str, **options) -> None:
-        """Zdarzenie zapisane wprost do dziennika sesji (zamiast wywołania narzędzia innego programu)."""
+        """Zapisuje zdarzenie wprost do dziennika sesji (zamiast wywołania narzędzia innego programu)."""
         event = activity.make_event(SESSION, tool, "read", status, target, digest, **options)
         activity.record(event, force=True, notify=True)
 
     @staticmethod
     def start_job(label: str = "") -> None:
-        """Trwające zadanie w tle w źródle zastępczym sekcji `jobs` (od chwili bieżącej)."""
+        """Dodaje trwające zadanie w tle do źródła zastępczego sekcji `jobs` (od chwili bieżącej)."""
         number = len(stub_jobs.ITEMS) + 1
         stub_jobs.ITEMS.append({"id": f"job-{number}", "state": "running", "since": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                                 "label": label, "exit_code": None})
@@ -336,7 +336,7 @@ class ThrottleTests(SummaryCase):
         self.tick()
         self.assertEqual(self.summary()["counters"]["calls"], 1)
         self.tick()
-        self.assertEqual(self.summary()["counters"]["calls"], 1)  # w oknie: zapis dopiero po jego upływie
+        self.assertEqual(self.summary()["counters"]["calls"], 1)  # W oknie zapis następuje dopiero po jego upływie.
         self.await_summary(lambda d: d["counters"]["calls"] == 2)
 
     def test_flush_writes_pending_state_immediately(self):

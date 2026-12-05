@@ -24,7 +24,7 @@ CONFIG: dict[str, object] = {}
 
 
 def option(name: str) -> str:
-    """Ustawienie trybu pracy: z pliku JSON podanego jako pierwszy argument albo ze zmiennej FAKE_<NAZWA>."""
+    """Zwraca ustawienie trybu pracy: z pliku JSON podanego jako pierwszy argument albo ze zmiennej FAKE_<NAZWA>."""
     return str(CONFIG.get(name) or os.environ.get("FAKE_" + name.upper(), ""))
 
 

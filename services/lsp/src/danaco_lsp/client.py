@@ -29,7 +29,7 @@ INITIALIZE_TIMEOUT_S = 40.0
 REQUEST_TIMEOUT_S = 20.0
 CLOSE_GRACE_S = 2.0
 WRITE_QUEUE_LIMIT = 512
-#: Ustawienia bez wykonywania kodu projektu (skrypty budowania i makra proceduralne) według nazwy serwera.
+#: Słownik zawiera ustawienia bez wykonywania kodu projektu (skrypty budowania i makra proceduralne) według nazwy serwera.
 SAFE_SETTINGS: dict[str, dict[str, Any]] = {
     "rust-analyzer": {"cargo": {"buildScripts": {"enable": False}}, "procMacro": {"enable": False}, "checkOnSave": False}}
 CAPABILITIES: dict[str, Any] = {
@@ -47,7 +47,7 @@ CAPABILITIES: dict[str, Any] = {
 
 
 class LspError(Exception):
-    """Błąd klienta LSP: przekroczenie czasu, awaria procesu albo odpowiedź błędu serwera."""
+    """Wyjątek opisuje błąd klienta LSP: przekroczenie czasu, awaria procesu albo odpowiedź błędu serwera."""
 
     def __init__(self, message: str, code: str = "internal") -> None:
         super().__init__(message)
@@ -125,7 +125,7 @@ def configuration_value(section: str, name: str) -> Any:
 
 
 class LspClient:
-    """Jeden proces serwera języka z pętlą odczytu w wątku tła."""
+    """Klasa prowadzi jeden proces serwera języka z pętlą odczytu w wątku tła."""
 
     def __init__(self, command: tuple[str, ...], root: str, name: str = "") -> None:
         self.command, self.root, self.name = command, root, name or os.path.basename(command[0])
@@ -142,7 +142,7 @@ class LspClient:
         self._versions: dict[str, tuple[int, str]] = {}
         self._stderr: list[str] = []
 
-    # -- cykl życia
+    # Poniżej leży cykl życia klienta.
     @property
     def alive(self) -> bool:
         return self.process is not None and self.process.poll() is None
@@ -199,7 +199,7 @@ class LspClient:
         with self._state:
             self._state.notify_all()
 
-    # -- transport
+    # Poniżej leży transport.
     def _take_id(self) -> int:
         with self._state:
             self._next_id += 1
@@ -279,7 +279,7 @@ class LspClient:
         except LspError:
             return
 
-    # -- żądania
+    # Poniżej leżą żądania.
     def notify(self, method: str, params: dict[str, Any]) -> None:
         self._send({"jsonrpc": "2.0", "method": method, "params": params})
 
@@ -308,7 +308,7 @@ class LspClient:
             raise LspError(str(reply["error"].get("message", "błąd serwera języka")), "invalid_argument")
         return reply.get("result")
 
-    # -- dokumenty i diagnostyka
+    # Poniżej leżą dokumenty i diagnostyka.
     def sync_document(self, path: str, language_id: str) -> str:
         """Otwiera dokument albo wysyła pełną zmianę, gdy treść na dysku się zmieniła; zwraca URI."""
         uri = path_to_uri(path)

@@ -143,7 +143,7 @@ def start_server() -> tuple:
 
 
 class ServerCase(unittest.TestCase):
-    """Lokalny serwer HTTP na klasę testową, konfiguracja z dozwolonymi adresami lokalnymi i osobnym katalogiem pamięci podręcznej."""
+    """Klasa uruchamia lokalny serwer HTTP na klasę testową, konfiguracja z dozwolonymi adresami lokalnymi i osobnym katalogiem pamięci podręcznej."""
 
     @classmethod
     def setUpClass(cls):

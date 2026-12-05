@@ -61,7 +61,7 @@ class ViewTests(unittest.TestCase):
     def notifications(self, server: StdioServer, method: str) -> list[dict]:
         return [m for m in server.snapshot() if m.get("method") == method]
 
-    # 1. wait_any zwraca najwcześniej zakończone zadanie, z postępem oczekiwania
+    # Pierwszy przypadek: wait_any zwraca najwcześniej zakończone zadanie, z postępem oczekiwania.
     def test_wait_any_returns_the_first_finished_job_with_progress(self) -> None:
         server = self.start(**FAST)
         self.background(server, "perl -e 'select(undef,undef,undef,2)'")
@@ -77,7 +77,7 @@ class ViewTests(unittest.TestCase):
                         progress_texts(before))
         server.call(JOB, action="stop", job_id="job-1")
 
-    # 2. brak zadań, brak zakończenia w oknie
+    # Drugi przypadek dotyczy braku zadań i braku zakończenia w oknie.
     def test_wait_any_without_jobs_and_without_finish(self) -> None:
         server = self.start()
         empty, _ = server.call(JOB, action="wait_any", wait_s=1)
@@ -109,7 +109,7 @@ class ViewTests(unittest.TestCase):
         reply, _ = server.call(JOB, action="wait_any", wait_s=1)
         self.assertEqual(text_of(reply).splitlines()[-1], "OK 0")
 
-    # 3. sufiks procentu tylko przy jawnym progress_regex
+    # Trzeci przypadek: sufiks procentu występuje tylko przy jawnym progress_regex.
     def test_percent_suffix_only_with_an_explicit_regex(self) -> None:
         server = self.start(DANACO_CODE_MCP_SHELL_PROGRESS_REGEX=PERCENT_REGEX)
         self.background(server, PERCENT_COMMAND)
@@ -142,7 +142,7 @@ class ViewTests(unittest.TestCase):
         self.assertIn("progress_regex", text_of(reply))
         server.finish("job-1")
 
-    # 4. plik postępu nie zmienia tekstu, ale jest w session.json
+    # Czwarty przypadek: plik postępu nie zmienia tekstu, ale trafia do session.json.
     def test_progress_file_does_not_change_the_text_but_reaches_session_json(self) -> None:
         server = self.start()
         self.background(server, 'echo "etap 2/5" > "$DANACO_CODE_MCP_SHELL_JOB_PROGRESS"; perl -e "select(undef,undef,undef,1.5)"')
@@ -162,7 +162,7 @@ class ViewTests(unittest.TestCase):
             time.sleep(0.1)
         self.assertEqual(last, "etap 2/5")
 
-    # 5. zasoby
+    # Piąty przypadek: testy sprawdzają zasoby.
     def read_resource(self, server: StdioServer, uri: str) -> dict:
         return server.request("resources/read", {"uri": uri})
 
@@ -192,7 +192,7 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(self.read_resource(server, "danaco://job/job-99/stdout")["error"]["code"], -32002)
         self.assertEqual(self.read_resource(server, "danaco://job/job-99/status")["error"]["code"], -32002)
 
-    # 6. subskrypcja stanu zadania
+    # Szósty przypadek: testy sprawdzają subskrypcję stanu zadania.
     def test_subscription_notifies_start_and_exit(self) -> None:
         server = self.start()
         uri = "danaco://job/job-1/status"
@@ -222,7 +222,7 @@ class ViewTests(unittest.TestCase):
         time.sleep(0.6)
         self.assertEqual(self.notifications(server, "notifications/resources/updated"), [])
 
-    # 7. odnośniki
+    # Siódmy przypadek: testy sprawdzają odnośniki.
     def test_results_carry_job_links(self) -> None:
         server = self.start()
         self.background(server, "echo tlo")
@@ -263,7 +263,7 @@ class ViewTests(unittest.TestCase):
         reply, _ = server.call(JOB, action="status", job_id="job-1")
         self.assertTrue(all(uri.startswith("file://") for uri in link_uris(reply)))
 
-    # 8. postęp czekania w status
+    # Ósmy przypadek: testy sprawdzają postęp czekania w status.
     def test_status_wait_reports_progress(self) -> None:
         server = self.start(**FAST)
         self.background(server, "perl -e 'select(undef,undef,undef,2)'")

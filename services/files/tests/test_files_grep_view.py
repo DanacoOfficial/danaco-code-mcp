@@ -47,7 +47,7 @@ class GrepViewCase(base.FilesCase):
         return self.ok("SearchContent", {"pattern": PATTERN, "path": str(self.tree), "sort": "path", **arguments})
 
     def plain_text(self, **arguments: object) -> str:
-        """Tekst wyniku z wyłączonymi odnośnikami (stan sprzed PW-32)."""
+        """Zwraca tekst wyniku z wyłączonymi odnośnikami."""
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_RESULT_LINKS": "0"}):
             return self.grep(**arguments)["content"][0]["text"]
 
@@ -82,7 +82,7 @@ class GrepLinksTests(GrepViewCase):
             result = self.grep(glob="a.txt")
             self.assertEqual(len(tool_links(result)), 1)
             self.assertEqual(result["content"][0]["text"], self.plain_text(glob="a.txt"))
-            self.assertEqual(tool_links(self.grep()), [])  # więcej plików niż limit: brak odnośników
+            self.assertEqual(tool_links(self.grep()), [])  # Przy większej liczbie plików niż limit wynik nie ma odnośników.
 
     def test_more_files_than_links_max_gives_no_links_and_unchanged_text(self):
         for index in range(30):
@@ -100,7 +100,7 @@ class GrepLinksTests(GrepViewCase):
                          CURSOR.sub("cursor=X", self.plain_text(output_mode="content", head_limit=1)))
         self.assertTrue(result["structuredContent"]["truncated"])
         self.assertTrue(result["structuredContent"]["next_cursor"])
-        self.assertEqual(tool_links(result), [])  # brak nadwyżki przy cursor, jak przed zmianą
+        self.assertEqual(tool_links(result), [])  # Przy cursor nie ma nadwyżki, tak jak przed zmianą.
         cursor = result["structuredContent"]["next_cursor"]
         self.assertFalse(self.ok("SearchContent", {"cursor": cursor, "head_limit": 1})["isError"])
 

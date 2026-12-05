@@ -18,7 +18,7 @@ from danaco_core import mcp_environment
 
 SERVERS_VARIABLE = "DANACO_CODE_MCP_LSP_SERVERS"
 
-#: język na (rozszerzenia, kandydaci poleceń serwera w kolejności preferencji)
+#: Słownik przypisuje językowi parę (rozszerzenia, kandydaci poleceń serwera w kolejności preferencji).
 LANGUAGES: dict[str, tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]] = {
     "python": ((".py", ".pyi"), (("pyright-langserver", "--stdio"), ("pylsp",), ("jedi-language-server",))),
     "typescript": ((".ts", ".tsx", ".mts", ".cts"), (("typescript-language-server", "--stdio"),)),
@@ -47,7 +47,7 @@ def servers_enabled() -> bool:
 
 
 def find_server(language: str) -> tuple[str, ...] | None:
-    """Pierwszy dostępny na hoście serwer języka (polecenie z argumentami) albo None."""
+    """Zwraca pierwszy dostępny na hoście serwer języka (polecenie z argumentami) albo None."""
     if not servers_enabled() or language not in LANGUAGES:
         return None
     for command in LANGUAGES[language][1]:
@@ -58,12 +58,12 @@ def find_server(language: str) -> tuple[str, ...] | None:
 
 
 def availability() -> dict[str, str]:
-    """Język na nazwa dostępnego serwera (pusty napis, gdy brak)."""
+    """Zwraca słownik, który przypisuje językowi nazwę dostępnego serwera (pusty napis, gdy brak)."""
     return {name: (os.path.basename(command[0]) if (command := find_server(name)) else "") for name in LANGUAGES}
 
 
 def project_root(path: str) -> str:
-    """Korzeń projektu: najbliższy katalog nadrzędny ze znacznikiem projektu, a bez niego katalog pliku."""
+    """Zwraca korzeń projektu: najbliższy katalog nadrzędny ze znacznikiem projektu, a bez niego katalog pliku."""
     directory = path if os.path.isdir(path) else os.path.dirname(path)
     current = directory
     while True:

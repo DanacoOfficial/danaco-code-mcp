@@ -30,12 +30,12 @@ from danaco_core import mcp_guard, mcp_notify, mcp_resources, registry
 LEGACY_FILE = "/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-agents-mcp.py"
 LEGACY_MODULE = "danaco_agents_legacy"
 VERSION = "1.0.0"
-#: Klucz dotychczasowej tabeli `TOOL_NAMES` na nazwa narzędzia po zbudowaniu.
+#: Słownik przypisuje kluczowi dotychczasowej tabeli `TOOL_NAMES` nazwę narzędzia po zbudowaniu.
 NEW_NAMES = {"start": "AgentStart", "result": "AgentResult", "send": "AgentSend", "stop": "AgentStop", "list": "AgentList"}
 OLD_NAMES = {key: f"danaco_agent_{key}" for key in NEW_NAMES}
 OLD_SERVER_PREFIX = "mcp__danaco-agents-mcp__"
 NEW_SERVER_PREFIX = "mcp__Danaco__"
-#: Narzędzia spoza programu wskazywane w dawnych opisach.
+#: Słownik wymienia narzędzia spoza programu wskazywane w dawnych opisach.
 DESCRIPTION_NAMES = {"danaco_read": "Read", "danaco_shell": "Bash"}
 _NAME_PATTERN = re.compile(r"(?:" + re.escape(OLD_SERVER_PREFIX) + r")?danaco_agent_(start|result|send|stop|list)\b")
 _DESCRIPTION_PATTERN = re.compile(r"\b(" + "|".join(DESCRIPTION_NAMES) + r")\b")
@@ -45,7 +45,7 @@ _LOCK = threading.Lock()
 
 
 def rename(text: str) -> str:
-    """Dawne nazwy narzędzi agentów w tekście na nowe (pełna nazwa MCP i nazwa krótka)."""
+    """Zamienia dawne nazwy narzędzi agentów w tekście na nowe (pełna nazwa MCP i nazwa krótka)."""
     if not isinstance(text, str) or "danaco_agent_" not in text:
         return text
 
@@ -98,7 +98,7 @@ def load_legacy(path: str = LEGACY_FILE) -> Any:
 
 
 def legacy() -> Any:
-    """Moduł legacy albo None (ostrzeżenie na stderr raz, przy pierwszej próbie)."""
+    """Zwraca moduł legacy albo None (ostrzeżenie na stderr pojawia się raz, przy pierwszej próbie)."""
     with _LOCK:
         if _STATE["legacy"] is None and not _STATE["error"]:
             try:
@@ -111,7 +111,7 @@ def legacy() -> Any:
 
 
 def wrap(module: Any, handler: Callable[[dict], Any]) -> Callable[[dict], Any]:
-    """Obsługa legacy w rdzeniu `danaco_core`: odnośniki, postęp, błędy argumentów i nowe nazwy w tekście wyniku."""
+    """Opakowuje obsługę legacy w rdzeniu `danaco_core`: odnośniki, postęp, błędy argumentów i nowe nazwy w tekście wyniku."""
     legacy_core, legacy_notify = module.core, module.mcp_notify
 
     def call(arg: dict) -> Any:
@@ -136,7 +136,7 @@ def wrap(module: Any, handler: Callable[[dict], Any]) -> Callable[[dict], Any]:
     return call
 
 
-FOLLOW_STEP_S = 30  # krok czekania na koniec tury agenta (AgentResult wait_s) przy wywołaniu AgentStart otwartym do końca pracy
+FOLLOW_STEP_S = 30  # Stała określa krok czekania na koniec tury agenta (AgentResult wait_s) przy wywołaniu AgentStart otwartym do końca pracy.
 RUNNING_STATES = ("starting", "working")
 
 
@@ -196,7 +196,7 @@ def instructions() -> str:
 
 
 def allowed_tools(module: Any) -> tuple[str, ...] | None:
-    """Lista DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED z nazwami dawnymi albo nowymi (None = wszystkie), jak `main_agent_tools`."""
+    """Zwraca listę DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED z nazwami dawnymi albo nowymi (None oznacza wszystkie), tak jak `main_agent_tools`."""
     variables = module.A.ZK
     if not variables.wlaczona(variables.MAIN_AGENT_TOOLS):
         return None
@@ -205,7 +205,7 @@ def allowed_tools(module: Any) -> tuple[str, ...] | None:
 
 
 def gate(name: str) -> str | None:
-    """Odmowa wywołania narzędzia wyłączonego dla agenta głównego; nazwa dozwolona w postaci nowej albo dawnej."""
+    """Zwraca odmowę wywołania narzędzia wyłączonego dla agenta głównego; nazwa dozwolona w postaci nowej albo dawnej."""
     module = legacy()
     if module is None:
         return None
@@ -227,12 +227,12 @@ SERVER = core.Server("Danaco", VERSION, tool_definitions, instructions, gate=gat
 
 
 def send_notification(message: dict) -> None:
-    """Powiadomienie legacy (dziennik `notifications/message`) z nowymi nazwami, zapisem rdzenia pod `OUTPUT_LOCK`."""
+    """Wysyła powiadomienie legacy (dziennik `notifications/message`) z nowymi nazwami, zapisem rdzenia pod `OUTPUT_LOCK`."""
     SERVER._send(_rename_value(message))  # noqa: SLF001 — jedyna ścieżka zapisu komunikatu rdzenia
 
 
 def register_resources(module: Any) -> None:
-    """Zasoby agentów jak `agent_watch.register_resources` legacy, w rejestrze `danaco_core.mcp_resources`."""
+    """Rejestruje zasoby agentów tak jak `agent_watch.register_resources` legacy, w rejestrze `danaco_core.mcp_resources`."""
     watch = module.W
     mcp_resources.register(mcp_resources.Provider(
         watch.STATUS_URI, "agent-status", "Stan agenta w tle tej sesji (markdown, bez treści zadania).", "text/markdown",

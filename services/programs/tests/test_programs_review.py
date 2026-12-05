@@ -167,7 +167,7 @@ class ReloadAndCatalogChangeTests(ReviewTestCase):
 
 
 class RunInputTests(ReviewTestCase):
-    """Ustalenia 7 i 8: nazwy plików wejściowych i błędy po starcie zadania."""
+    """Testy sprawdzają nazwy plików wejściowych i błędy po starcie zadania."""
 
     def test_repeated_input_names_are_rejected(self):
         with self.assertRaises(server.ArgumentError) as caught:

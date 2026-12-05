@@ -143,7 +143,7 @@ class ExportTests(ReportActivityCase):
             result = self.report(action="export")
         path = self.session_file("reports") / "report.md"
         self.assertEqual(core.strip_mark(result["content"][0]["text"]), f"OK export {path} ({path.stat().st_size} B)")
-        self.assertEqual(path.stat().st_mode & 0o777 & ~0o660, 0)  # tryb 0660 pomniejszony co najwyżej przez umask procesu
+        self.assertEqual(path.stat().st_mode & 0o777 & ~0o660, 0)  # Tryb 0660 może zostać pomniejszony co najwyżej przez umask procesu.
         links = [block for block in result["content"] if block["type"] == "resource_link"]
         self.assertEqual([link["uri"] for link in links], [REPORT_URI])
         exported = path.read_text(encoding="utf-8")

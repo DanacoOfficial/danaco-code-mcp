@@ -45,7 +45,7 @@ def write(root: str, name: str, text: str) -> str:
 
 
 class RepoCase(unittest.TestCase):
-    """Repozytorium na gałęzi roboczej z jedną rewizją oraz osobny katalog sesji dla podglądu."""
+    """Klasa tworzy repozytorium na gałęzi roboczej z jedną rewizją oraz osobny katalog sesji dla podglądu."""
 
     branch = "work"
 

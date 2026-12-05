@@ -37,12 +37,12 @@ BODY = "wiersz pierwszy\nwiersz drugi"
 
 
 def marked(text: str, is_error: bool) -> dict:
-    """Oczekiwana odpowiedź `tools/call` z oznaczeniem KRÓTKIM w pierwszym wierszu i `_meta.danaco`."""
+    """Zwraca oczekiwaną odpowiedź `tools/call` z oznaczeniem KRÓTKIM w pierwszym wierszu i `_meta.danaco`."""
     return {"content": [{"type": "text", "text": core.MARK_SHORT + "\n" + text}], "isError": is_error, "_meta": {"danaco": core.DANACO_META}}
 
 
 def sample_tools(calls: list | None = None) -> dict:
-    """Zestaw narzędzi próbnych: legacy + trzy ToolSpec (read, write, shell) do ćwiczenia rdzenia."""
+    """Zwraca zestaw narzędzi próbnych: legacy + trzy ToolSpec (read, write, shell) do ćwiczenia rdzenia."""
 
     def legacy_echo(arg):
         return f"echo {arg.get('text', '')}"
@@ -107,7 +107,7 @@ def sample_tools(calls: list | None = None) -> dict:
 
 
 class ServerCase(unittest.TestCase):
-    """Wspólne przygotowanie: osobne katalogi tymczasowe i serwer próbny wysyłający odpowiedzi do listy."""
+    """Przygotowuje wspólne środowisko testu: osobne katalogi tymczasowe i serwer próbny wysyłający odpowiedzi do listy."""
 
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
@@ -341,7 +341,7 @@ class SubprocessProtocolTests(unittest.TestCase):
         for response in responses:
             self.assertTrue(core.strip_mark(response["result"]["content"][0]["text"]).endswith(str(response["id"])))
             self.assertEqual(len(core.strip_mark(response["result"]["content"][0]["text"])), 5001)
-        self.assertLess(elapsed, 1.6)  # cztery wywołania po 0,4 s idą równolegle
+        self.assertLess(elapsed, 1.6)  # Cztery wywołania po 0,4 s wykonują się równolegle.
 
     def test_notifications_bad_json_and_batch(self):
         responses, _ = self.run_server(['{"jsonrpc":"2.0","method":"notifications/initialized"}', "nie-json",
@@ -626,7 +626,7 @@ class ActivityIntegrationTests(ServerCase):
         self.assertEqual(len(self.result("danaco_read", {"file_path": "/a"})["content"]), 1)
 
     def user_blocks(self, name: str, arguments: dict, **values: str) -> int:
-        """Liczba bloków dla użytkownika (annotations.audience = user) w wyniku przy ACTIVITY_VIEW_BLOCK=1 i podanych zmiennych."""
+        """Zwraca liczbę bloków dla użytkownika (annotations.audience = user) w wyniku przy ACTIVITY_VIEW_BLOCK=1 i podanych zmiennych."""
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_ACTIVITY_VIEW_BLOCK": "1", **values}):
             content = self.result(name, arguments)["content"]
         return sum(1 for block in content if block.get("annotations") == {"audience": ["user"]})
@@ -686,7 +686,7 @@ class EnvironmentFilterTests(unittest.TestCase):
         for name in ("DANACO_CODE_MCP_CORE_BUDGET_TOKENS", "DANACO_CODE_MCP_FILES_SECRETS_PATHS", "DANACO_CODE_MCP_X_AUTHORS"):
             self.assertFalse(mcp_environment.is_credential_name(name), name)
         self.assertTrue(mcp_environment.is_credential_name("DANACO_CODE_MCP_X_TOKEN"))
-        self.assertTrue(mcp_environment.is_credential_name("OUTSIDE_TOKENS"))  # poza rodziną nadal podciąg
+        self.assertTrue(mcp_environment.is_credential_name("OUTSIDE_TOKENS"))  # Poza rodziną nadal działa dopasowanie podciągu.
 
     def test_command_environment_still_drops_control_variables(self):
         env = mcp_environment.command_environment({name: "1" for name in self.CONTROL} | {"PATH": "/usr/bin", "LC_ALL": "C"})
@@ -694,7 +694,7 @@ class EnvironmentFilterTests(unittest.TestCase):
 
 
 class InterfaceTests(ServerCase):
-    """Blocks, is_error, klucze zarezerwowane, nazwy pól w błędach walidacji, ograniczona pamięć dedupe, tryb błędów."""
+    """Testy obejmują Blocks, is_error, klucze zarezerwowane, nazwy pól w błędach walidacji, ograniczoną pamięć dedupe i tryb błędów."""
 
     def spec_server(self, handler, **kwargs) -> core.Server:
         spec = core.ToolSpec("danaco_read", handler, "Odczyt", "Czyta.\n\n# Instrukcje\n- Test.\n\nNIE należy.",
@@ -821,11 +821,11 @@ class ResultLimitTests(ServerCase):
             return core.result_limit()
 
     def test_default_threshold_from_code_cli_limit(self):
-        self.assertEqual(self.limit(), 10000)  # bez zmiennej 25000 tokenów, sufit 10000 znaków
+        self.assertEqual(self.limit(), 10000)  # Bez zmiennej limit wynosi 25000 tokenów, a sufit 10000 znaków.
         self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="4000"), 6400)  # 4000 * 2,0 * 0,8.
         self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="1000"), 1600)
         self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="100000"), 10000)
-        self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="10"), 500)  # dolna granica
+        self.assertEqual(self.limit(MAX_MCP_OUTPUT_TOKENS="10"), 500)  # To jest dolna granica.
 
     def test_conversion_margin_and_ceiling_are_configurable_and_ceiling_wins(self):
         env = {"MAX_MCP_OUTPUT_TOKENS": "4000", "DANACO_CODE_MCP_CORE_CHARS_PER_TOKEN": "1.5", "DANACO_CODE_MCP_CORE_RESULT_MARGIN_PCT": "10"}
@@ -896,7 +896,7 @@ class TextOnlyOutputTests(ServerCase):
         self.assertEqual((data["lines"], data["etag"], data["digest"]), (2, cache.etag(BODY), "Odczytano 2 wiersze"))
         self.assertEqual(data["meta"]["tool"], "danaco_read")
         self.assertNotIn("activity", data)
-        self.assertEqual(record["seq"], 1)  # powiązanie z wierszem dziennika aktywności
+        self.assertEqual(record["seq"], 1)  # Rekord wiąże się z wierszem dziennika aktywności.
 
     def test_errors_and_legacy_results_are_recorded_too(self):
         self.result("danaco_read", {"file_path": "missing"})

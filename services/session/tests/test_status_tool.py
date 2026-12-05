@@ -201,10 +201,10 @@ class EtagTests(StatusCase):
     def test_other_tools_activity_changes_the_etag_only_through_visible_state(self):
         first = self.etag()
         self.tick()
-        self.assertNotEqual(self.etag(), first)  # nowy wiersz dziennika (sekcja activity)
+        self.assertNotEqual(self.etag(), first)  # Dziennik ma nowy wiersz (sekcja activity).
         second = self.etag(sections=["tasks"])
         self.tick()
-        self.assertEqual(self.etag(sections=["tasks"]), second)  # sekcja tasks bez zmian
+        self.assertEqual(self.etag(sections=["tasks"]), second)  # Sekcja tasks pozostaje bez zmian.
 
     def test_none_forces_the_full_result(self):
         etag = self.etag()
@@ -354,7 +354,7 @@ class ActivityEventTests(StatusCase):
 
 
 class RenderTests(unittest.TestCase):
-    """Czyste funkcje renderujące (publiczny interfejs dla zasobu `danaco://session/status`)."""
+    """Testy sprawdzają czyste funkcje renderujące (publiczny interfejs dla zasobu `danaco://session/status`)."""
 
     SUMMARY = {
         "schema_version": 1, "generated_at": "2026-11-05T10:00:00Z", "session": "s", "account": "a", "server": "danaco-tasks-mcp",

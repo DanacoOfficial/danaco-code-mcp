@@ -56,10 +56,10 @@ def strip_etag(text: str) -> str:
 
 
 class ContractChecker(contract.ContractMixin, unittest.TestCase):
-    """Reguły kontraktu narzędzia (test_tool_contract) zastosowane do definicji z tego serwera."""
+    """Klasa stosuje reguły kontraktu narzędzia (test_tool_contract) do definicji z tego serwera."""
 
     def runTest(self) -> None:
-        """Wymagane przez unittest.TestCase przy tworzeniu instancji bez nazwy metody."""
+        """Metoda jest wymagana przez unittest.TestCase przy tworzeniu instancji bez nazwy metody."""
 
 
 class FilesCase(fixtures.ServerCase):
@@ -173,7 +173,7 @@ class ProcessImageTests(unittest.TestCase):
             done = subprocess.run([sys.executable, str(ENTRYPOINT)], input=json.dumps(request) + "\n", text=True,
                                   capture_output=True, env=environment, timeout=60, check=True)
         content = json.loads(done.stdout.splitlines()[0])["result"]["content"]
-        self.assertEqual([block["type"] for block in content], ["text", "image", "resource_link"])  # odnośnik file:// do pliku źródłowego obrazu
+        self.assertEqual([block["type"] for block in content], ["text", "image", "resource_link"])  # Odnośnik file:// wskazuje plik źródłowy obrazu.
         self.assertEqual(base64.b64decode(content[1]["data"]), png_bytes(5, 3))
 
 
@@ -665,7 +665,7 @@ class ImageToolTests(FilesCase):
     def test_describe_mode_returns_text_only(self):
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_IMAGE_MODE": "describe"}):
             result = self.ok("Read", {"file_path": self.put("a.png", png_bytes(6, 4))})
-        self.assertEqual([block["type"] for block in result["content"]], ["text", "resource_link"])  # bez bloku obrazu; odnośnik do pliku źródłowego
+        self.assertEqual([block["type"] for block in result["content"]], ["text", "resource_link"])  # Wynik nie ma bloku obrazu, a odnośnik wskazuje plik źródłowy.
         self.assertRegex(strip_etag(core.strip_mark(result["content"][0]["text"])), r"^obraz 6x4 image/png \d+B$")
 
     def test_oversized_image_without_converter_is_reported_not_dumped(self):
@@ -791,7 +791,7 @@ class VerbatimContentTests(FilesCase):
 
 
 class CleanOutputTests(FilesCase):
-    """Czysty wynik (D-12): brak nalotu w trybach text i compact oraz verbosity normal i quiet, dwa kanały danych."""
+    """Testy sprawdzają czysty wynik: brak nalotu w trybach text i compact oraz verbosity normal i quiet, dwa kanały danych."""
 
     def test_outputs_are_lint_clean_in_all_modes(self):
         path = self.put("a.txt", "one\ntwo\n")
@@ -834,7 +834,7 @@ class CleanOutputTests(FilesCase):
 
 
 class ReadRegistryTests(FilesCase):
-    """Zakresy odczytu częściowego w rejestrze (podstawa odrzucania edycji poza odczytanymi wierszami)."""
+    """Testy sprawdzają zakresy odczytu częściowego w rejestrze (podstawa odrzucania edycji poza odczytanymi wierszami)."""
 
     def ranges(self, path: str):
         entry = state.get_read(SESSION, path) or {}
@@ -872,7 +872,7 @@ class ReadRegistryTests(FilesCase):
 
 
 class ReviewFixTests(FilesCase):
-    """Regresje po przeglądzie jakości: obsługa błędów, walidacja pól, migawki i bloki obrazów."""
+    """Testy chronią przed regresjami po przeglądzie jakości: obsługa błędów, walidacja pól, migawki i bloki obrazów."""
 
     def test_unreadable_file_in_known_does_not_abort_the_batch(self):
         locked, readable = self.put("locked.txt", "secret-free\n"), self.put("ok.txt", "fine\n")
@@ -929,7 +929,7 @@ class ReviewFixTests(FilesCase):
         self.assertEqual([block["type"] for block in unchanged["content"]], ["text"])
         saved = self.ok("Read", {"file_path": path, "save_to": "image-note.txt"})
         self.assertEqual([block["type"] for block in saved["content"] if block["type"] != "resource_link"], ["text"])  # Odnośnik do pliku save_to dochodzi po tekście.
-        self.assertEqual(len(self.ok("Read", {"file_path": path})["content"]), 3)  # tekst, obraz i odnośnik do pliku źródłowego
+        self.assertEqual(len(self.ok("Read", {"file_path": path})["content"]), 3)  # Wynik zawiera tekst, obraz i odnośnik do pliku źródłowego.
 
     def test_pdf_image_mode_reports_omitted_pages_with_a_continuation_range(self):
         if not (ops.find_program("pdftoppm") and ops.find_program("pdfinfo")):

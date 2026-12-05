@@ -33,9 +33,9 @@ LOCAL = ((config.raw("DANACO_CODE_MCP_PROGRAMS_MODE") or "").lower() or ("local"
 NEXUS_CATALOG = "/danaco-nexus/danaco-programs/catalog"
 VMS_FILE = "vms.json"
 SKILLS_DIR = "skills"
-GROUP_LIMIT = 500  # znaków opisu maszyny w wykazie
-RESULT_LIMIT = 10000  # znaków wyniku narzędzia; reszta w pliku
-SKILL_MARGIN = 700  # znaków zapasu na nagłówek skilla i wskazanie pliku
+GROUP_LIMIT = 500  # Stała ogranicza liczbę znaków opisu maszyny w wykazie.
+RESULT_LIMIT = 10000  # Stała ogranicza liczbę znaków wyniku narzędzia; reszta trafia do pliku.
+SKILL_MARGIN = 700  # Stała rezerwuje znaki na nagłówek skilla i wskazanie pliku.
 OVERFLOW_DIRECTORY = "danaco-programs-results"
 VMS_URI = "danaco://programs/vms"
 SKILL_PREFIX = "danaco://programs/skill/"
@@ -47,7 +47,7 @@ POOLS = tuple(legacy_names.POOL_SKILLS)
 
 
 def catalog_dir() -> pathlib.Path:
-    """Katalog programów: DANACO_CODE_MCP_CATALOG, a bez niego katalog nexusa (local) albo kopia w pamięci podręcznej konta (remote)."""
+    """Zwraca katalog programów: DANACO_CODE_MCP_CATALOG, a bez niego katalog nexusa (local) albo kopia w pamięci podręcznej konta (remote)."""
     override = config.raw("DANACO_CODE_MCP_CATALOG")
     if LOCAL:
         return pathlib.Path(override or NEXUS_CATALOG)
@@ -56,7 +56,7 @@ def catalog_dir() -> pathlib.Path:
 
 
 def clip(text: str, limit: int) -> str:
-    """Tekst w jednym wierszu, najwyżej `limit` znaków (ucięcie na granicy słowa, z wielokropkiem)."""
+    """Zwraca tekst w jednym wierszu, najwyżej `limit` znaków (ucięcie na granicy słowa, z wielokropkiem)."""
     flat = " ".join(str(text or "").split())
     if len(flat) <= limit:
         return flat
@@ -87,8 +87,8 @@ def vm_command(data: dict) -> str:
     return declared
 
 
-SYNC_INTERVAL_S = 600  # odstęp odświeżeń własnej kopii po udanej synchronizacji
-SYNC_RETRY_S = 180  # odstęp ponowienia po porażce
+SYNC_INTERVAL_S = 600  # Stała określa odstęp odświeżeń własnej kopii po udanej synchronizacji.
+SYNC_RETRY_S = 180  # Stała określa odstęp ponowienia po porażce.
 SYNC = {"failed_at": float("-inf"), "thread": None}
 
 
@@ -159,7 +159,7 @@ def vm_line(pool: str, m: dict) -> str:
 
 
 def group_line(name: str, pools: list[str], machines: dict) -> str:
-    """Jeden wiersz dla pul wspólnej nazwy (na przykład design-studio): pule z profilami, wspólny skill i opis."""
+    """Zwraca jeden wiersz dla pul wspólnej nazwy (na przykład design-studio): pule z profilami, wspólny skill i opis."""
     m = machines[pools[0]]
     listing = "; ".join(f"{p}" + (f" (profile {', '.join(machines[p]['profiles'])})" if machines[p].get("profiles") else "")
                         for p in pools)
@@ -189,7 +189,7 @@ def vms_listing(data: dict) -> str:
 
 
 def vm_details(data: dict, pool: str) -> str:
-    """Szczegółowy wykaz jednej maszyny: dostęp, zasoby, limity ról, programy we wzorcu i braki."""
+    """Zwraca szczegółowy wykaz jednej maszyny: dostęp, zasoby, limity ról, programy we wzorcu i braki."""
     m = data["vms"][pool]
     command = data.get("command", "danaco-vm")
     limits = m.get("limits") or {}
@@ -229,7 +229,7 @@ def pools_named(data: dict, name: str) -> list[str]:
 
 
 def group_details(data: dict, name: str, pools: list[str]) -> str:
-    """Wspólna nazwa pul: wiersz każdej puli (rodzaj, profile, gniazda), potem pełny wykaz pierwszej z nich."""
+    """Zwraca wspólną nazwę pul: wiersz każdej puli (rodzaj, profile, gniazda), potem pełny wykaz pierwszej z nich."""
     machines = data["vms"]
     lines = [f"Wspólna nazwa `{name}` obejmuje pule:"]
     lines += [f"- {p}: {machines[p].get('kind') or machines[p].get('system', '')}"
@@ -239,12 +239,12 @@ def group_details(data: dict, name: str, pools: list[str]) -> str:
 
 
 def skill_path(directory: str) -> pathlib.Path:
-    """Plik SKILL.md skilla w katalogu programów."""
+    """Zwraca plik SKILL.md skilla w katalogu programów."""
     return catalog_dir() / SKILLS_DIR / directory / "SKILL.md"
 
 
 def vm_skill_section(path: pathlib.Path, shown: list[str]) -> str:
-    """Skill maszyny w granicach wyniku (po uwzględnieniu już pokazanych części)."""
+    """Zwraca skill maszyny w granicach wyniku (po uwzględnieniu już pokazanych części)."""
     text = path.read_text(errors="replace")
     room = max(RESULT_LIMIT - sum(len(p) for p in shown) - SKILL_MARGIN, 1000)
     if len(text) > room:
@@ -271,7 +271,7 @@ def tool_vm(arg: dict) -> str:
 
 
 def skill_resource_name(directory: str) -> str:
-    """Nazwa zasobu skilla w programie Programs: katalog skilla z zamianą znaków spoza [a-zA-Z0-9_-] na „-”, najwyżej 64 znaki."""
+    """Zwraca nazwę zasobu skilla w programie Programs: katalog skilla z zamianą znaków spoza [a-zA-Z0-9_-] na „-”, najwyżej 64 znaki."""
     return re.sub(r"[^a-zA-Z0-9_-]", "-", directory)[:64] or "skill"
 
 
@@ -302,7 +302,7 @@ def add_links(data: dict, pools: list[str]) -> None:
 
 
 def tool_catalog(arg: dict) -> str:
-    """Bez `pool` wykaz maszyn, z `pool` szczegóły puli i jej skill."""
+    """Bez `pool` zwraca wykaz maszyn, z `pool` szczegóły puli i jej skill."""
     pool = core.text_argument(arg, "pool", False, 1, 60)
     if not pool:
         if "include_skill" in arg:
@@ -338,7 +338,7 @@ Przykłady: bez argumentów; pool „windows”; pool „design-studio”, inclu
 
 
 def catalog_definition() -> tuple:
-    """Definicja narzędzia VmCatalog: (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None)."""
+    """Zwraca definicję narzędzia VmCatalog: (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None)."""
     data = load_vms()
     pools = [*(data.get("vms") or {}), *(data.get("groups") or {})]
     pool_field = {"type": "string", "description": "Pula maszyn albo wspólna nazwa pul do opisu szczegółowego. Domyślnie brak "

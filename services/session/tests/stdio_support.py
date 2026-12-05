@@ -38,7 +38,7 @@ def server_environment(tmp: str) -> dict[str, str]:
 
 
 class Stdio:
-    """Proces serwera MCP po stdio; odpowiedzi według `id`, powiadomienia na liście `notes` z czasem odbioru."""
+    """Klasa uruchamia proces serwera MCP po stdio; odpowiedzi zbiera według `id`, a powiadomienia na liście `notes` z czasem odbioru."""
 
     def __init__(self, tmp: str, extra: dict[str, str] | None = None) -> None:
         env = {**server_environment(tmp), **(extra or {})}
@@ -100,7 +100,7 @@ class Stdio:
 
 
 class StdioCase(unittest.TestCase):
-    """Przypadek testowy z katalogiem tymczasowym `self.tmp` i serwerami zamykanymi po teście."""
+    """Klasa tworzy przypadek testowy z katalogiem tymczasowym `self.tmp` i zamyka serwery po teście."""
 
     def setUp(self) -> None:
         self.dir = tempfile.TemporaryDirectory(prefix="stdio-test-")

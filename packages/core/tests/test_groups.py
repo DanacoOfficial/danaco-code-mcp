@@ -68,7 +68,7 @@ class GroupsModuleTests(unittest.TestCase):
         by_program = {"vm": ["VmCatalog", "VmLinuxStart", "VmLinuxExec"], "programs": ["Programs3d", "ProgramsRun", "ProgramsDescribe"]}
         members = groups.membership(by_program)
         self.assertEqual(members["DanacoVmLinux"], ["VmLinuxStart", "VmLinuxExec", "VmCatalog"])
-        self.assertNotIn("DanacoVmWindows", members)  # pula poza przydziałem: brak pozycji, także bez samego VmCatalog
+        self.assertNotIn("DanacoVmWindows", members)  # Pula poza przydziałem nie ma pozycji, także bez samego VmCatalog.
         self.assertEqual(sorted(members["Programs"]), ["ProgramsDescribe", "ProgramsRun"])
         self.assertEqual(members["Danaco3d"], ["Programs3d"])
         self.assertNotIn("DanacoAudio", members)
@@ -87,10 +87,10 @@ class GroupsHarness(unittest.TestCase):
         registry.register(registry.ProgramInfo("programs", "Danaco Programs", _server(
             ["ProgramsDescribe", "SearchPrograms", "ProgramsRun", "Programs3d"], {"Programs3d": LONG}, emit=emit)))
         registry.register(registry.ProgramInfo("vm", "Danaco Vm", _server(["VmCatalog", "VmLinuxStart"], emit=emit)))
-        registry.register(registry.ProgramInfo("misc", "Misc", _server(["Fetch"], emit=emit)))  # program spoza grup: widoczny zawsze
+        registry.register(registry.ProgramInfo("misc", "Misc", _server(["Fetch"], emit=emit)))  # Program spoza grup jest widoczny zawsze.
         self.server = registry.AggregateServer("9", "Wstęp.")
         self.server._emit = emit
-        self.no_subcategories = mock.patch.object(groups, "subcategories_file", return_value="")  # bez pliku katalogu produkcyjnego
+        self.no_subcategories = mock.patch.object(groups, "subcategories_file", return_value="")  # Test działa bez pliku katalogu produkcyjnego.
         self.no_subcategories.start()
         groups._SUBCATEGORIES.clear()
 
@@ -141,10 +141,10 @@ class AggregateGroupsTests(GroupsHarness):
         self.initialize()
         reply = self.call(5, "DanacoFiles")
         text = reply["result"]["content"][0]["text"]
-        self.assertIn(f"- Read: {groups.LEVEL2['Read']}", text)  # opis poziomu drugiego z groups.LEVEL2
+        self.assertIn(f"- Read: {groups.LEVEL2['Read']}", text)  # Opis poziomu drugiego pochodzi z groups.LEVEL2.
         with mock.patch.dict(groups.LEVEL2, clear=True):
             self.assertIn("- Read: Read: opis narzędzia.", groups.listing("DanacoFiles", [{"name": "Read",
-                          "description": "Read: opis narzędzia.\n\n# Instrukcje\n- szczegół"}]))  # bez wpisu: pierwszy akapit
+                          "description": "Read: opis narzędzia.\n\n# Instrukcje\n- szczegół"}]))  # Bez wpisu test oczekuje pierwszego akapitu.
         self.assertNotIn("# Instrukcje", text)
         self.assertIn("Instrukcje programu Read.", text)
         self.assertEqual(self.notifications(), [])  # Sam wykaz nie udostępnia schematów narzędzi grupy.
@@ -154,7 +154,7 @@ class AggregateGroupsTests(GroupsHarness):
         self.assertEqual(len(self.notifications()), 1)
         self.assertLess(self.messages.index(self.notifications()[0]), self.messages.index(enabled))
         self.assertIn("Read", self.names())
-        self.assertNotIn("Write", self.names())  # tylko wybrane narzędzie, nie cała grupa
+        self.assertNotIn("Write", self.names())  # Odsłonięte jest tylko wybrane narzędzie, a nie cała grupa.
         self.call(7, "DanacoFiles", {"tool": "Read"})
         self.assertEqual(len(self.notifications()), 1)
         self.assertTrue(self.call(8, "DanacoFiles", {"tool": "Bash"})["result"]["isError"])

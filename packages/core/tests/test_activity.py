@@ -163,7 +163,7 @@ class ActivityTests(unittest.TestCase):
             self.assertEqual([activity.should_record(e) for e in (read, write, denied)], [False, True, True])
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_ACTIVITY_LEVEL": "off"}):
             self.assertEqual([activity.should_record(e) for e in (read, write, denied)], [False, False, False])
-        self.assertTrue(activity.should_record(read))  # domyślnie wszystkie zdarzenia
+        self.assertTrue(activity.should_record(read))  # Domyślnie rejestrowane są wszystkie zdarzenia.
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_ENABLED": "0"}):
             self.assertFalse(activity.should_record(write))
 

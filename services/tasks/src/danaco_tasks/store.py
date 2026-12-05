@@ -49,10 +49,10 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?Z?)?$")
 METADATA_MAX_CHARS = 8192
 ASSIGNEE_MAX = 80
 DONE_SUMMARY_MAX = 300
-#: Nazwa pola wykonawcy w interfejsie wbudowanego TaskUpdate. Słownik Danaco zakazuje tego terminu; wyjątek wynika z wymogu
+#: Stała zawiera nazwę pola wykonawcy w interfejsie wbudowanego TaskUpdate. Słownik Danaco zakazuje tego terminu; wyjątek wynika z wymogu
 #: zgodności nazw pól z narzędziami wbudowanymi. Nazwa występuje w kodzie tylko tutaj.
 ASSIGNEE = "owner"
-#: Wartości domyślne ustawień obszaru zadań: jedno źródło dla serwera i akcji config raportu.
+#: Słownik zawiera wartości domyślne ustawień obszaru zadań i jest jednym źródłem dla serwera i akcji config raportu.
 SETTING_DEFAULTS = {"MAX": 500, "HISTORY_KEEP": 50, "LIST_DONE_DAYS": 7, "LIST_FORMAT": "compact", "AUTO_UNBLOCK": True,
                     "BOARD_SYNC": True, "DEDUPE": False, "NATIVE_SYNC": True}
 CREATE_KEYS = ("ref", "subject", "description", "activeForm", "status", "priority", "tags", "blockedBy", "blocks", ASSIGNEE,
@@ -64,7 +64,7 @@ SINGLE_ONLY = ("subject", "description")
 
 
 class StoreError(Exception):
-    """Błąd magazynu: kod zgodny z `mcp_core.ERROR_CODES`, komunikat (pełne zdanie) i podpowiedź."""
+    """Wyjątek opisuje błąd magazynu: kod zgodny z `mcp_core.ERROR_CODES`, komunikat (pełne zdanie) i podpowiedź."""
 
     def __init__(self, code: str, message: str, hint: str = ""):
         super().__init__(message)
@@ -72,7 +72,7 @@ class StoreError(Exception):
 
 
 def _io_code(error: OSError) -> str:
-    """Kod z listy rdzenia dla błędu odczytu albo zapisu pliku stanu: brak uprawnień albo brak pliku."""
+    """Zwraca kod z listy rdzenia dla błędu odczytu albo zapisu pliku stanu: brak uprawnień albo brak pliku."""
     return "permission" if isinstance(error, PermissionError) else "not_found"
 
 
@@ -162,7 +162,7 @@ def clean_estimate(value: Any) -> int:
 
 
 def clean_progress(value: Any) -> int:
-    """Postęp zadania w procentach: liczba całkowita 0–100 (napis z samymi cyframi akceptowany jak w rdzeniu)."""
+    """Zwraca postęp zadania w procentach jako liczbę całkowitą 0–100 (napis z samymi cyframi jest akceptowany jak w rdzeniu)."""
     if isinstance(value, str) and value.strip().isdigit():
         value = int(value.strip())
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
@@ -201,7 +201,7 @@ def _clean_ref(value: Any, key: str) -> str:
     return text
 
 
-#: Walidatory pól niezależne od trybu (tworzenie albo zmiana): klucz na funkcja (wartość, nazwa pola).
+#: Słownik zawiera walidatory pól niezależne od trybu (tworzenie albo zmiana) i przypisuje kluczowi funkcję (wartość, nazwa pola).
 FIELD_CLEANERS: dict[str, Callable[[Any, str], Any]] = {
     "subject": lambda value, key: clean_text(value, key, SUBJECT_MAX, required=True),
     "description": lambda value, key: clean_text(value, key, DESCRIPTION_MAX),
@@ -233,7 +233,7 @@ def _normalize_field(key: str, value: Any, creating: bool) -> Any:
 
 
 def find_cycle(deps: dict[str, list[str]]) -> list[str] | None:
-    """Cykl w grafie `zadanie → jego blokady` jako lista [a, b, …, a] albo None (DFS iteracyjny, kolory)."""
+    """Zwraca cykl w grafie `zadanie → jego blokady` jako listę [a, b, …, a] albo None (DFS iteracyjny, kolory)."""
     state: dict[str, int] = {}
     for root in deps:
         if state.get(root):
@@ -283,9 +283,9 @@ def is_ready(task: dict, tasks: dict) -> bool:
 
 
 def public(task: dict, tasks: dict, blocks: dict | None = None, history: int | None = 0, keep_revision: bool = False) -> dict:
-    """Widok zadania dla narzędzi z wyliczonym `blocks`.
+    """Zwraca widok zadania dla narzędzi z wyliczonym `blocks`.
 
-    history: 0 bez historii, N ostatnich wpisów, None cała historia. Rewizja magazynu `grev` jest pomijana, chyba że keep_revision."""
+    Argument history oznacza: 0 bez historii, N ostatnich wpisów, None całą historię. Rewizja magazynu `grev` jest pomijana, chyba że ustawiono keep_revision."""
     blocks = blocks if blocks is not None else blocks_map(tasks)
     view = {k: v for k, v in task.items() if k != "history" and (keep_revision or k != "grev")}
     view["blocks"] = blocks.get(task["id"], [])
@@ -427,7 +427,7 @@ ChangeHook = Callable[[dict], list[str]]
 
 
 class StoreOptions(TypedDict, total=False):
-    """Opcje `TaskStore` (argumenty nazwane)."""
+    """Klasa opisuje opcje `TaskStore` (argumenty nazwane)."""
 
     max_tasks: int
     history_keep: int
@@ -439,10 +439,10 @@ class StoreOptions(TypedDict, total=False):
 
 
 class TaskStore:
-    """Magazyn zadań jednej sesji.
+    """Klasa przechowuje zadania jednej sesji.
 
-    native: katalog mirror Code CLI albo None; on_change: po zapisie, pod blokadą, z pełnym stanem; zwraca ostrzeżenia (tablica
-    tasks.md); notify: po zapisie z powodem `tasks` (pulpit sesji); on_saved: po zapisie z numerami zmienionych i usuniętych zadań
+    Argument native to katalog mirror Code CLI albo None; on_change wywołuje się po zapisie, pod blokadą, z pełnym stanem i zwraca ostrzeżenia (tablica
+    tasks.md); notify wywołuje się po zapisie z powodem `tasks` (pulpit sesji); on_saved wywołuje się po zapisie z numerami zmienionych i usuniętych zadań
     (powiadomienia o zasobach). Błąd haków notify i on_saved nie zmienia wyniku zmiany."""
 
     def __init__(self, path: str, **options: Unpack[StoreOptions]) -> None:
@@ -455,7 +455,7 @@ class TaskStore:
         self.notify = options.get("notify")
         self.on_saved = options.get("on_saved")
 
-    # -- odczyt i zapis pliku
+    # Poniżej leżą odczyt i zapis pliku.
     def _fresh(self) -> dict:
         return {"version": SCHEMA_VERSION, "rev": 0, "next_id": 1, "tasks": {}, "native": {}}
 
@@ -513,7 +513,7 @@ class TaskStore:
             if data.pop("_changed", False):
                 data["rev"] += 1
                 changed = {tid for tid, task in data["tasks"].items() if task.get("grev") == "pending"}
-                touched = changed | (known - set(data["tasks"]))  # zmienione i usunięte w tej zmianie
+                touched = changed | (known - set(data["tasks"]))  # Zbiór obejmuje zadania zmienione i usunięte w tej zmianie.
                 for tid in changed:
                     data["tasks"][tid]["grev"] = data["rev"]
                 if self.mirror:
@@ -535,7 +535,7 @@ class TaskStore:
                         self.on_saved(sorted(touched, key=lambda tid: (len(tid), tid)))
             return result, {"rev": data["rev"], "warnings": warnings}
 
-    # -- odczyt
+    # Poniżej leży odczyt.
     def snapshot(self) -> dict:
         """Świeży stan bez blokady (zapis jest atomowy); brak pliku = pusty stan."""
         return self._load()
@@ -543,7 +543,7 @@ class TaskStore:
     def tasks(self) -> dict:
         return self._load()["tasks"]
 
-    # -- tworzenie
+    # Poniżej leży tworzenie zadań.
     def create(self, specs: list[dict], dedupe: bool = False) -> dict:
         """Tworzy zadania (wsad: wszystko albo nic; `ref` w `blockedBy`/`blocks`/`parent_id` wskazuje zadanie z tego wsadu).
 
@@ -585,7 +585,7 @@ class TaskStore:
         return fresh, duplicates, mapping, next_id
 
     def _link_new(self, tasks: dict, fresh: list[tuple[dict, str]], mapping: dict[str, str], now: float) -> None:
-        """Zależności nowych zadań: `blockedBy`, `parent_id` i `blocks` (odwrócone w `blockedBy` zadań docelowych)."""
+        """Ustawia zależności nowych zadań: `blockedBy`, `parent_id` i `blocks` (odwrócone w `blockedBy` zadań docelowych)."""
         for spec, tid in fresh:
             record = tasks[tid]
             record["blockedBy"] = self._resolve(spec.get("blockedBy", []), mapping, tasks, "blockedBy")
@@ -659,7 +659,7 @@ class TaskStore:
         if cycle:
             raise StoreError("invalid_argument", "Pole parent_id tworzy pętlę zadań nadrzędnych: " + " → ".join(cycle) + ".")
 
-    # -- odczyt zadań
+    # Poniżej leży odczyt zadań.
     def get(self, ids: list[str], history: int | None = 0) -> list[dict]:
         tasks = self.tasks()
         blocks = blocks_map(tasks)
@@ -668,7 +668,7 @@ class TaskStore:
             raise StoreError("not_found", f"Nie ma zadań: {', '.join(missing)}.", "Wylistuj zadania narzędziem TaskList.")
         return [public(tasks[i], tasks, blocks, history) for i in ids]
 
-    # -- zmiana
+    # Poniżej leży zmiana zadań.
     def update(self, ids: list[str], changes: dict, expect_rev: int | None = None) -> dict:
         """Zmienia jedno albo wiele zadań. `status: deleted` usuwa zadanie.
 
@@ -831,7 +831,7 @@ class TaskStore:
             diff["blockedBy"] = [f"+{b}" for b in blocked if b not in before] + [f"-{b}" for b in before if b not in blocked]
 
     def _blocks(self, tasks: dict, task: dict, changes: dict, diff: dict, now: float) -> None:
-        """`addBlocks` i `removeBlocks`: zmiana listy blokad zadań docelowych (odwrotność `blockedBy`)."""
+        """Obsługuje `addBlocks` i `removeBlocks`: zmienia listę blokad zadań docelowych (odwrotność `blockedBy`)."""
         tid = task["id"]
         for other_id in changes.get("addBlocks", []) + changes.get("removeBlocks", []):
             other = tasks.get(other_id)
@@ -869,9 +869,9 @@ def _due_epoch(text: str) -> float | None:
 
 
 def read_state(path: str, now: float | None = None) -> dict[str, int]:
-    """Liczniki zadań z pliku stanu sesji (bez blokady i bez zmian pliku): total, open, pending, in_progress, blocked, ready, done,
-    cancelled, overdue. `ready` = pending bez otwartych blokad, `overdue` = otwarte z `due` wcześniejszym niż `now`.
-    Brak pliku albo plik nieczytelny daje zera. Czyta ją pulpit sesji (`ProgramInfo.readers`)."""
+    """Zwraca liczniki zadań z pliku stanu sesji (bez blokady i bez zmian pliku): total, open, pending, in_progress, blocked, ready, done,
+    cancelled, overdue. `ready` oznacza pending bez otwartych blokad, a `overdue` oznacza otwarte z `due` wcześniejszym niż `now`.
+    Brak pliku albo plik nieczytelny daje zera. Funkcję woła pulpit sesji (`ProgramInfo.readers`)."""
     counts = dict.fromkeys(("total", "open", "pending", "in_progress", "blocked", "ready", "done", "cancelled", "overdue"), 0)
     try:
         with open(path, encoding="utf-8") as stream:

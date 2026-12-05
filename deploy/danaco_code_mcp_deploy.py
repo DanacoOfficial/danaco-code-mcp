@@ -34,7 +34,7 @@ from pathlib import Path
 REPOSITORY = Path(__file__).resolve().parents[1]
 PROGRAMS_ROOT = Path("/danaco-nexus/danaco-programs/agents")
 LEGACY_DIRECTORY = PROGRAMS_ROOT / "danaco-mcp"
-INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # dowiązanie do bieżącego wydania
+INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # Dowiązanie wskazuje bieżące wydanie.
 RELEASES_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-releases"  # Wydania wersjonowane; działające sesje zostają przy swoim.
 BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # Kopie plików sprzed --apply (tar z kontem i grupą plików, ACL i manifest).
 RELEASES_KEPT = 5
@@ -43,7 +43,7 @@ RELEASE_MIN_AGE_S = 7 * 86400
 #: Interpreter serwera (`PYTHON` launchera `danaco-code-cli-launcher`): kompiluje pliki `.pyc` przy instalacji, więc serwer nie zapisuje
 #: ich w katalogu wydania przy starcie.
 SERVER_PYTHON = "/usr/bin/python3"
-#: Rozszerzone ACL usuwane z wydania (zasada „programy tylko do odczytu”, kontrola `danaco-write-check`).
+#: Wykaz zawiera rozszerzone ACL, które wdrożenie usuwa z wydania (zasada „programy tylko do odczytu”, kontrola `danaco-write-check`).
 ACL_ATTRIBUTES = ("system.posix_acl_access", "system.posix_acl_default")
 WRAPPER_NAME = "danaco-code-mcp.py"
 CONFIG_ROOT = Path("/danaco-nexus/danaco-config")
@@ -53,7 +53,7 @@ HOOK_ROOTS = (CONFIG_ROOT / "danaco-server-config", CONFIG_ROOT / "danaco-code-c
 #: Ścieżki repozytorium kopiowane do wydania (układ wydania jest układem repozytorium; usługa zdalna `services/remote` nie jest instalowana).
 INSTALLED_PARTS = ("packages/core", "services/shell", "services/files", "services/web", "services/tasks", "services/session",
                    "services/programs", "services/vm", "services/cron", "services/lsp", "services/git", "services/agents", "services/server", "services/verify")
-#: Plik uruchamiający serwer, względem korzenia wydania i repozytorium.
+#: Stała wskazuje plik uruchamiający serwer, względem korzenia wydania i repozytorium.
 ENTRYPOINT = "services/server/src/mcp_server.py"
 PREVIOUS_LINK_FILE = "install-link.txt"  # W kopii wdrożenia: cel dowiązania instalacji sprzed --apply (wycofanie przywraca dowiązanie).
 REPLACED_SERVERS = ("danaco-programs-mcp", "danaco-files-mcp", "danaco-shell-mcp", "danaco-web-mcp", "danaco-tasks-mcp",
@@ -110,9 +110,9 @@ FIXED_NAMES = {
 CATEGORY_NAMES = {"danaco": "Own"}
 POOL_NAMES = {"danaco-vm-windows": "Windows", "danaco-vm-android": "Android", "danaco-vm-linux": "Linux",
               "danaco-vm-design-studio": "DesignStudio"}
-#: Narzędzia nowe, dopisywane do profili, które mają dotychczasowy odpowiednik (klucz). Lsp, SearchCode oraz GitStatus, GitDiff,
+#: Wykaz zawiera narzędzia nowe, które wdrożenie dopisuje do profili, które mają dotychczasowy odpowiednik (klucz). Lsp, SearchCode oraz GitStatus, GitDiff,
 #: GitLog, GitShow i GitBranch nie są dopisywane: ich pracę przejmuje Nurt (grupy poleceń code i git).
-#: Narzędzia zapisujące albo wykonujące polecenia: dopisywane tylko profilom z równoważnym uprawnieniem (Bash albo Write/Edit).
+#: Narzędzia zapisujące albo wykonujące polecenia wdrożenie dopisuje tylko profilom z równoważnym uprawnieniem (Bash albo Write/Edit).
 PRIVILEGED_NEW_TOOLS = {"PowerShell": ("Bash",), "CronCreate": ("Bash",), "CronDelete": ("Bash",), "CronList": ("Bash",),
                         "GitCommit": ("Write", "Edit"), "GitRepositoryCreate": ("Write", "Edit")}
 NEW_TOOLS = {"Bash": ("Monitor", "PowerShell"), "Fetch": ("SearchWeb",), "TaskCreate": ("CronCreate", "CronList", "CronDelete"),
@@ -143,7 +143,7 @@ def new_name(legacy: str) -> str | None:
 
 
 def server_environment() -> dict[str, str]:
-    """Środowisko procesu serwera użytego do kontroli nazw: środowisko skryptu wdrożenia z wyłączonymi grupami (jedyny odczyt środowiska w skrypcie)."""
+    """Zwraca środowisko procesu serwera użytego do kontroli nazw: środowisko skryptu wdrożenia z wyłączonymi grupami (jedyny odczyt środowiska w skrypcie)."""
     return {**os.environ, GROUPS_VARIABLE: "0"}
 
 
@@ -165,7 +165,7 @@ def served_names() -> set[str]:
 
 
 def subcategory_entries() -> dict[str, tuple[str, ...]]:
-    """Pozycje podkategorii katalogu (`programs/danaco_programs/subcategories.json`) na narzędzie kategorii nadrzędnej."""
+    """Zwraca pozycje podkategorii katalogu (`programs/danaco_programs/subcategories.json`) przypisane do narzędzia kategorii nadrzędnej."""
     try:
         data = json.loads((REPOSITORY / "services" / "programs" / "src" / "danaco_programs" / "subcategories.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -291,7 +291,7 @@ def plan(served: set[str], missing: list[str]) -> list[tuple[str, Path, str, str
         if before != after:
             changes.append(("tools.json", path, before, after))
     patched = {path: (before, after) for path, before, after in config_patches(missing, {LAUNCHER: launcher})}
-    before, after = patched.pop(LAUNCHER, launcher)  # wpis MCP_PROGRAMS i poprawki launchera w jednym zapisie
+    before, after = patched.pop(LAUNCHER, launcher)  # Wpis MCP_PROGRAMS i poprawki launchera trafiają do jednego zapisu.
     if before != after:
         changes.append(("launcher", LAUNCHER, before, after))
     for path, (before, after) in patched.items():
@@ -433,7 +433,7 @@ def config_patches(missing: list[str], base: dict[Path, tuple[str, str]] | None 
         path, old, new = patch[:3]
         expected = patch[3] if len(patch) > 3 else 1
         before, after = contents.get(path) or ((text := path.read_text(encoding="utf-8")), text)
-        superseded = any(later[0] == path and later[1] in new and later[2] in after for later in CONFIG_PATCHES[index + 1:])  # kolejna poprawka w łańcuchu już zastosowana
+        superseded = any(later[0] == path and later[1] in new and later[2] in after for later in CONFIG_PATCHES[index + 1:])  # Kolejna poprawka w łańcuchu jest już zastosowana.
         if new in after or superseded:
             contents[path] = (before, after)
             continue
@@ -443,7 +443,7 @@ def config_patches(missing: list[str], base: dict[Path, tuple[str, str]] | None 
         if after.count(old) != expected:
             added = set(re.findall(r"[A-Za-z_][\w-]*", new)) - set(re.findall(r"[A-Za-z_][\w-]*", old))
             if (NEW_PREFIX in after or '"Danaco"' in after) and all(word in after for word in added):
-                contents[path] = (before, after)  # plik przebudowany w repozytorium konfiguracji, nazwy Danaco już obecne
+                contents[path] = (before, after)  # Plik jest przebudowany w repozytorium konfiguracji, a nazwy Danaco już w nim występują.
                 continue
             missing.append(f"{path}: fragment do poprawki → {old[:80]!r} (wystąpień: {after.count(old)})")
             contents[path] = (before, after)
@@ -489,7 +489,7 @@ def install() -> Path:
     check_server_starts(staging)
     staging.rename(release)
     if INSTALL_DIRECTORY.is_dir() and not INSTALL_DIRECTORY.is_symlink():
-        INSTALL_DIRECTORY.rename(RELEASES_DIRECTORY / (release_name() + "-legacy"))  # dawna instalacja bez wersji
+        INSTALL_DIRECTORY.rename(RELEASES_DIRECTORY / (release_name() + "-legacy"))  # Dawna instalacja nie ma numeru wersji.
     link = INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + ".link-new")
     with contextlib.suppress(FileNotFoundError):
         link.unlink()
@@ -535,7 +535,7 @@ def seal_release(release: Path) -> None:
 
 
 def releases_in_use() -> set[str]:
-    """Nazwy wydań używanych przez działające procesy serwera Danaco (katalog roboczy, otwarte pliki, zmienna PWD procesu)."""
+    """Zwraca nazwy wydań używanych przez działające procesy serwera Danaco (katalog roboczy, otwarte pliki, zmienna PWD procesu)."""
     found: set[str] = set()
     prefix = str(RELEASES_DIRECTORY) + "/"
     for proc in Path("/proc").iterdir():
@@ -585,7 +585,7 @@ def rollback(name: str) -> int:
         print(f"Brak kopii {source}.", file=sys.stderr)
         return 2
     with tarfile.open(source / "files.tar") as archive:
-        archive.extractall("/", filter="fully_trusted")  # kopia własna wdrożenia, zapisana przez roota
+        archive.extractall("/", filter="fully_trusted")  # Kopię własną wdrożenia zapisał root.
     subprocess.run(["setfacl", "--restore", str(source / "acl.txt")], check=False)
     for row in (source / "manifest.txt").read_text(encoding="utf-8").splitlines():
         state, _, path = row.partition("\t")

@@ -41,7 +41,7 @@ def fake_guard(secret: Callable[[str], bool] = lambda _argument: False) -> types
 
 @contextlib.contextmanager
 def guard_state(module: types.ModuleType | None, reason: str = "") -> Iterator[None]:
-    """Stan ładowania guardu podmieniony na moduł próbny (albo na brak modułu) i przywrócony po teście."""
+    """Podmienia stan ładowania guardu na moduł próbny (albo na brak modułu) i przywraca go po teście."""
     saved = dict(mcp_guard._STATE)
     mcp_guard._STATE.update({"loaded": True, "module": module, "source": getattr(module, "__file__", ""), "reason": reason})
     try:

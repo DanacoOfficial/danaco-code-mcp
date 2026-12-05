@@ -35,7 +35,7 @@ OVERFLOW_PATH = re.compile(r"plik=(\S+?)\]")
 
 
 def served(*prefixes: str):
-    """Moduł rejestru zasobów obsługujący adresy z podanymi przedrostkami (zamiast `mcp_resources` z PW-04)."""
+    """Zwraca moduł rejestru zasobów obsługujący adresy z podanymi przedrostkami (zamiast `mcp_resources`)."""
     return mock.patch.dict(sys.modules, {"mcp_resources": types.SimpleNamespace(is_registered=lambda uri: uri.startswith(prefixes))})
 
 
@@ -48,7 +48,7 @@ def without_paths(text: str) -> str:
 
 
 class LinkCase(files_tests.FilesCase):
-    """Serwer plików na rdzeniu z małym sufitem wyniku; pliki próbne w katalogu roboczym."""
+    """Klasa uruchamia serwer plików na rdzeniu z małym sufitem wyniku; pliki próbne w katalogu roboczym."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -77,7 +77,7 @@ class OverflowLinkTests(LinkCase):
         self.assertNotIn("links", str(result["structuredContent"]))
 
     def test_core_cut_line_with_file_gets_matching_link(self):
-        """Ucięcie w rdzeniu (`finalize_text`): wiersz `…[+N L, plik=…]` w tekście i odnośnik do tego samego pliku."""
+        """Test sprawdza ucięcie w rdzeniu (`finalize_text`): wiersz `…[+N L, plik=…]` w tekście i odnośnik do tego samego pliku."""
         server = core.Server("danaco-test-mcp", "9.9", lambda: fixtures.sample_tools(), "Instrukcje próbne.", area="FILES",
                                          emit=self.out.append)
         self.server = server
@@ -173,12 +173,12 @@ class BlockOrderTests(files_tests.FilesCase):
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_READ_IMAGE_MODE": "block"}), served("danaco://session/"):
             result = self.ok("Read", {"file_path": path, "save_to": ""})
             plain = self.ok("Read", {"file_path": path})
-        self.assertEqual([b["type"] for b in plain["content"]], ["text", "image", "resource_link"])  # odnośnik do pliku źródłowego obrazu
+        self.assertEqual([b["type"] for b in plain["content"]], ["text", "image", "resource_link"])  # Odnośnik wskazuje plik źródłowy obrazu.
         self.assertEqual([b["type"] for b in result["content"]][:2], ["text", "image"])
 
 
 def tool_set(links: list[dict] | None = None, count: int = 0):
-    """Narzędzia próbne: `ToolSpec` z odnośnikami własnymi oraz narzędzia krotkowe (tekst, tekst z danymi)."""
+    """Zwraca narzędzia próbne: `ToolSpec` z odnośnikami własnymi oraz narzędzia krotkowe (tekst, tekst z danymi)."""
 
     def spec_handler(arg, ctx):
         result = core.ToolResult(data={"n": 1}, text="treść", blocks=[{"type": "image", "data": "AA==", "mimeType": "image/png"}],

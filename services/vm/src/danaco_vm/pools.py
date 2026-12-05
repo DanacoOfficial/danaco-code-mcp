@@ -30,9 +30,9 @@ from danaco_core import config
 
 POOLS = tuple(legacy.POOL_SKILLS)
 GUI_POOLS = ("windows", "android", "design-studio")
-RESULT_LIMIT = 10000  # znaków wyniku narzędzia; reszta w pliku
-IMAGE_LIMIT = 3_000_000  # bajtów zrzutu dołączanego jako obraz
-SUMMARY_CHARS = 160  # znaków opisu zdarzenia podglądu
+RESULT_LIMIT = 10000  # Stała ogranicza liczbę znaków wyniku narzędzia; reszta trafia do pliku.
+IMAGE_LIMIT = 3_000_000  # Stała ogranicza liczbę bajtów zrzutu dołączanego jako obraz.
+SUMMARY_CHARS = 160  # Stała ogranicza liczbę znaków opisu zdarzenia podglądu.
 PREVIEW_OPERATIONS = ("status", "start", "stop", "screenshot", "sheet", "preview")
 URL_PATTERN = re.compile(r"https?://[^\s\"'<>]+")
 SCREENSHOT_PATTERN = re.compile(r"^zrzut: (.+)$", re.MULTILINE)
@@ -54,7 +54,7 @@ VERSION = "1.1.0"
 
 
 def tool_name(pool: str, operation: str) -> str:
-    """Nazwa narzędzia po zbudowaniu: `Vm` + pula + operacja (na przykład `VmDesignStudioStart`)."""
+    """Zwraca nazwę narzędzia po zbudowaniu: `Vm` + pula + operacja (na przykład `VmDesignStudioStart`)."""
     return naming.build_name(f"Vm {pool} {operation}")
 
 
@@ -70,7 +70,7 @@ ArgumentError = core.ArgumentError
 
 
 def schema(properties: dict, required: list[str] | None = None) -> dict:
-    """Schemat wejścia narzędzia: jeden płaski obiekt bez pól spoza `properties`."""
+    """Buduje schemat wejścia narzędzia: jeden płaski obiekt bez pól spoza `properties`."""
     return core.schema(properties, required, required_first=False)
 
 
@@ -131,7 +131,7 @@ def path_arg(value, name: str) -> str:
 
 
 def server_path(value, name: str, operation: str) -> str:
-    """Ścieżka po stronie serwera (`path_arg`) po kontroli polityki ścieżek: `read` dla źródła wysyłki, `write` dla celu zapisu."""
+    """Zwraca ścieżkę po stronie serwera (`path_arg`) po kontroli polityki ścieżek: `read` dla źródła wysyłki, `write` dla celu zapisu."""
     path = path_arg(value, name)
     try:
         mcp_guard.check_path(operation, path, tool="Vm")
@@ -152,7 +152,7 @@ def job_prefix(arg: dict) -> list[str]:
 
 
 def profile_args(arg: dict) -> list[str]:
-    """`--profil P` sandboxa studia (tylko design-studio)."""
+    """Zwraca argumenty `--profil P` sandboxa studia (tylko design-studio)."""
     profile = text_arg(arg, "profile", high=40)
     if not profile:
         return []
@@ -183,7 +183,7 @@ def outcome(pool: str, code: int, out: str, label: str) -> tuple[str, bool]:
     return (f"kod wyjścia: {code}\n{body}" if code else (body or "kod wyjścia: 0")), code != 0
 
 
-# ---------------------------------------------------------------- narzędzia
+# Poniżej leżą narzędzia.
 
 def tool_info(pool: str, arg: dict):
     include = bool_arg(arg, "include_skill", True)
@@ -308,7 +308,7 @@ def tool_logcat(pool: str, arg: dict):
 
 
 def tool_render(pool: str, arg: dict):
-    """Render finalny (zlecenie), lista, anulowanie albo odbiór wyniku; dokładnie jeden tryb."""
+    """Obsługuje render finalny (zlecenie), listę, anulowanie albo odbiór wyniku; dokładnie jeden tryb."""
     path, cancel, fetch = text_arg(arg, "path", high=4096), text_arg(arg, "cancel_id", high=120), text_arg(arg, "fetch_id", high=120)
     listing = bool_arg(arg, "list", False)
     if [bool(path), bool(cancel), bool(fetch), listing].count(True) != 1:
@@ -344,7 +344,7 @@ def tool_render(pool: str, arg: dict):
 
 
 def tool_sheet(pool: str, arg: dict):
-    """Bieżący arkusz podglądu (do katalogu albo pliku PNG) albo sam JSON stanu (`--stan`)."""
+    """Zwraca bieżący arkusz podglądu (do katalogu albo pliku PNG) albo sam JSON stanu (`--stan`)."""
     state, target = bool_arg(arg, "state", False), text_arg(arg, "target", high=4096)
     if state == bool(target):
         raise ArgumentError("Podaj dokładnie jedno z pól: target (zapis arkusza, --do) albo state=true (sam JSON, --stan).")
@@ -453,20 +453,20 @@ HANDLERS = {"info": tool_info, "status": tool_status, "start": tool_start, "stop
             "logcat": tool_logcat, "sheet": tool_sheet, "render": tool_render, "preview": tool_preview, "profile": tool_profile}
 
 
-# ---------------------------------------------------------------- podgląd operatora
+# Poniżej leży podgląd operatora.
 
 def summary_text(text: str) -> str:
     return catalog.clip(text, SUMMARY_CHARS)
 
 
 def emit_preview(pool: str, operation: str, arg: dict, state: str, summary: str, **extra) -> None:
-    """Zdarzenie panelu maszyn podglądu: narzędzie Vm<Pula><Operacja>, cel `pula/zadanie`."""
+    """Zgłasza zdarzenie panelu maszyn podglądu: narzędzie Vm<Pula><Operacja>, cel `pula/zadanie`."""
     job = job_id(arg)
     preview.emit("vm", tool_name(pool, operation), state=state, target=f"{pool}/{job}" if job else pool, summary=summary, **extra)
 
 
 def finish_preview(pool: str, operation: str, arg: dict, result, failed: bool) -> None:
-    """Zdarzenie po wykonaniu operacji: stan (error, stopped po Stop, inaczej ok), opis, ścieżka zrzutu, adres podglądu i plik arkusza."""
+    """Zgłasza zdarzenie po wykonaniu operacji: stan (error, stopped po Stop, inaczej ok), opis, ścieżka zrzutu, adres podglądu i plik arkusza."""
     text = result if isinstance(result, str) else result[0]["text"]
     extra: dict = {}
     if operation == "screenshot":
@@ -491,14 +491,14 @@ def tool_result(pool: str, operation: str):
         result, failed = handler(pool, arg)
         if operation in PREVIEW_OPERATIONS:
             finish_preview(pool, operation, arg, result, failed)
-        if isinstance(result, list):  # zrzut ekranu: tekst, potem obraz
+        if isinstance(result, list):  # Zrzut ekranu składa się z tekstu i obrazu.
             return result[0]["text"], {"failed": failed, "content_blocks": result[1:]}
         return result, {"failed": failed}
     run_tool.__name__ = f"tool_{pool.replace('-', '_')}_{operation}"
     return run_tool
 
 
-# ---------------------------------------------------------------- definicje
+# Poniżej leżą definicje.
 
 READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
 WRITE = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}
@@ -517,7 +517,7 @@ def with_job(props: dict) -> dict:
 
 
 def base_definitions(pool: str) -> dict:
-    """Operacja na (tytuł, opis podstawowy, schemat wejścia, adnotacje) dla jednej puli."""
+    """Zwraca słownik, który przypisuje operacji krotkę (tytuł, opis podstawowy, schemat wejścia, adnotacje) dla jednej puli."""
     studio = pool == "design-studio"
     n = {operation: tool_name(pool, operation) for operation in OPERATIONS[pool]}
     profile = {"profile": PROFILE_STUDIO} if studio else {}
@@ -625,7 +625,7 @@ def base_definitions(pool: str) -> dict:
     return {operation: tools[operation] for operation in order if operation in tools}
 
 
-# Wskazówki do opisów: operacja na (pierwszy wiersz opisu, zdanie „NIE …” z nazwami narzędzi puli w nawiasach klamrowych).
+# Wskazówki do opisów przypisują operacji parę (pierwszy wiersz opisu, zdanie „NIE …” z nazwami narzędzi puli w nawiasach klamrowych).
 GUIDES = {
     "info": ("Zwraca opis maszyny wirtualnej tej puli i jej skill; odczyt skilla jest obowiązkowy przed {start} i {exec}.",
              "NIE należy używać do operacji na maszynie; służą do tego pozostałe narzędzia tej puli."),
@@ -669,7 +669,7 @@ FIELD_TEXT = {"fps": "Liczba klatek na sekundę. Domyślnie brak (wartość proj
 
 
 def describe_tool(pool: str, operation: str, base: str) -> str:
-    """Opis w układzie kontraktu: pierwszy wiersz, `# Instrukcje` (opis podstawowy i zasady wspólne), zdanie `NIE …`."""
+    """Zwraca opis w układzie kontraktu: pierwszy wiersz, `# Instrukcje` (opis podstawowy i zasady wspólne), zdanie `NIE …`."""
     refs = {key: f"`{value}`" for key, value in names_of(pool).items()}
     summary, not_for = GUIDES[operation]
     points = [base.strip(), GUIDE_COMMON]
@@ -679,7 +679,7 @@ def describe_tool(pool: str, operation: str, base: str) -> str:
 
 
 def pool_definitions(pool: str) -> dict:
-    """Narzędzia jednej puli: nazwa po zbudowaniu na (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None)."""
+    """Zwraca narzędzia jednej puli: nazwa po zbudowaniu przypisana do krotki (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku albo None)."""
     result = {}
     for operation, (title, base, input_schema, annotations) in base_definitions(pool).items():
         for field, definition in input_schema["properties"].items():
@@ -691,7 +691,7 @@ def pool_definitions(pool: str) -> dict:
 
 
 def tool_definitions() -> dict:
-    """Narzędzia programu Vm: VmCatalog, potem narzędzia pul z przydziału maszyn (zones) w kolejności POOLS."""
+    """Zwraca narzędzia programu Vm: VmCatalog, potem narzędzia pul z przydziału maszyn (zones) w kolejności POOLS."""
     result = {catalog.CATALOG_TOOL: catalog.catalog_definition()}
     for pool in zones.allowed_pools(POOLS):
         result.update(pool_definitions(pool))
