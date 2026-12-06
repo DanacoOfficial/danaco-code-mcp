@@ -50,7 +50,8 @@ wsparcia (`Support: support@danaco-group.pl`).
 `LICENSE`, `NOTICE`, pliki binarne, pliki JSON, pliki wygenerowane i zminimalizowane oraz pliki zewnętrzne (`vendor`, blokady
 zależności) nie mają nagłówka; wykaz wyłączeń leży w polu `header_exempt` pliku `.github/project-standard.json`. Kontrolę wykonuje reguła
 `headers.required` kontroli `tools/standard/check-project-standard.py` (pre-commit: pliki zmieniane, pre-push i pełna weryfikacja: wszystkie
-pliki). Brakujące nagłówki i stopki uzupełnia `python3 -I tools/standard/add-headers.py` (podgląd) i `--write` (zapis).
+pliki). Brakujące nagłówki i stopki uzupełnia `python3 -I tools/standard/add-headers.py` (podgląd) i `--write` (zapis). Narzędzia
+zapisu serwera MCP (`Write`, `Edit`, `NotebookEdit`) nagłówka nie wstawiają: zapisują dokładnie podaną treść.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
