@@ -45,6 +45,18 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 - Katalogi `build/` i `scripts/` (pliki przeniesione do `services/server/src/` i `tools/`).
 
+### Fixed
+
+- Usługa zdalna nie zapełnia dysku wynikami ponad `max_results_bytes`: `ProgramsRun` mierzy pliki katalogu `out` w maszynie przed pobraniem i przy
+  przekroczeniu limitu ich nie pobiera, a pobieranie (`ProgramsRun`, `Vm<Pula>Get`) jest przerywane w trakcie, gdy katalog docelowy przekroczy limit
+  (`run_vm` z warunkiem `abort` i kodem `ABORTED`); pobrane części są usuwane.
+- Usługa zdalna odrzuca kodem 400 niepoprawny rozmiar fragmentu treści `Transfer-Encoding: chunked` (na przykład `-1`, który blokował wątek) i treść
+  przerwaną w trakcie fragmentu.
+
+### Added
+
+- Pola konfiguracji usługi zdalnej `socket_timeout_s` (domyślnie 120 s bezczynności gniazda) i `max_workers` (domyślnie 32 równoczesne żądania).
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -25,6 +25,7 @@ import re
 import secrets
 import shlex
 import time
+from collections.abc import Callable
 from typing import Any
 
 from danaco_remote.config import Settings
@@ -38,6 +39,10 @@ CORE_OPERATIONS = ("info", "status", "start", "stop", "exec", "upload", "get")
 JOB_UNSAFE = re.compile(r"[^a-z0-9-]")
 LISTED_RESULTS = 20
 STOP_TIMEOUT_S = 180
+MEASURE_TIMEOUT_S = 120  # Stała ogranicza czas pomiaru rozmiaru wyników w maszynie w sekundach.
+# Skrypt sumuje rozmiary zwykłych plików katalogu `out` (bez katalogów i dowiązań, tak jak liczy je limit po pobraniu).
+MEASURE_SCRIPT = "find out -type f -printf '%s\\n' | awk '{s+=$1} END {print s+0, \"out\"}'"
+MEASURED_SIZE = re.compile(r"^(\d+)\s+out\s*$", re.MULTILINE)
 TRANSFER_NOTE = ("W usłudze zdalnej pole {field} wskazuje katalog otwartego transferu plików ({kind}), a nie katalog dysku serwera; "
                  "klient Danaco Code otwiera transfer i przesyła do niego pliki.")
 
@@ -191,7 +196,11 @@ class MachineTools:
         operation = [pools.legacy.OP_DOWNLOAD, *[pools.path_arg(path, "paths") for path in paths], pools.legacy.FLAG_TARGET, target]
         if pool == "design-studio":
             operation += pools.profile_args(arg)
-        text, failed = pools.outcome(pool, *pools.run_vm(pool, arg, operation, 1800), "get")
+        code, output = pools.run_vm(pool, arg, operation, 1800, abort=self._limit_watch(lambda: self.store.directory_bytes(transfer.results_path)))
+        if code == pools.ABORTED:
+            self.store.clear_results(transfer)
+            return Outcome(output.strip().rsplit("\n", 1)[-1] + " Pobrane części wyników zostały usunięte.", True)
+        text, failed = pools.outcome(pool, code, output, "get")
         count, size = self.store.results_summary(transfer)
         if size > self.settings.max_results_bytes:
             self.store.clear_results(transfer)
@@ -199,9 +208,27 @@ class MachineTools:
         self.ledger.add(identity.user, machine_out_bytes=size)
         return Outcome(text, failed)
 
-    def vm_step(self, job: str, operation: list[str], timeout: int) -> tuple[int, str]:
-        """Wykonuje jedną operację polecenia `danaco-vm` dla zadania i zwraca kod wyjścia oraz połączone wyjście."""
-        return self.modules.pools.run_vm(RUN_POOL, {"job": job}, operation, timeout)
+    def vm_step(self, job: str, operation: list[str], timeout: int, abort: Callable[[], str] | None = None) -> tuple[int, str]:
+        """Wykonuje jedną operację polecenia `danaco-vm` dla zadania i zwraca kod wyjścia oraz połączone wyjście; `abort` przerywa operację."""
+        if abort is None:
+            return self.modules.pools.run_vm(RUN_POOL, {"job": job}, operation, timeout)
+        return self.modules.pools.run_vm(RUN_POOL, {"job": job}, operation, timeout, abort=abort)
+
+    def _limit_watch(self, measure: Callable[[], int]) -> Callable[[], str]:
+        """Zwraca warunek przerwania pobierania: komunikat, gdy zmierzony rozmiar przekracza limit wyników, a w przeciwnym razie pusty napis."""
+        limit = self.settings.max_results_bytes
+
+        def check() -> str:
+            size = measure()
+            return f"Pobieranie przerwane: wyniki ({size} B) przekroczyły limit {limit} B." if size > limit else ""
+        return check
+
+    def _machine_bytes(self, job: str) -> int | None:
+        """Mierzy w maszynie łączny rozmiar plików katalogu wyników `out`; None oznacza, że pomiar się nie udał."""
+        legacy = self.modules.pools.legacy
+        code, output = self.vm_step(job, [legacy.OP_SHELL_EXEC, MEASURE_SCRIPT, legacy.FLAG_TIME, str(MEASURE_TIMEOUT_S)], MEASURE_TIMEOUT_S + 60)
+        found = MEASURED_SIZE.search(output) if code == 0 else None
+        return int(found.group(1)) if found else None
 
     def _input_files(self, arg: dict[str, Any]) -> list[str]:
         raw = arg.get("files") or []
@@ -297,9 +324,14 @@ class MachineTools:
                           f"timeout -k 10 {limit} bash -c {shlex.quote(command)}")
                 code, output = self.vm_step(job, [legacy.OP_SHELL_EXEC, script, legacy.FLAG_TIME, str(limit + 30)], limit + 120)
                 if keep_results:
-                    get_code, get_output = self.vm_step(job, [legacy.OP_DOWNLOAD, "out", legacy.FLAG_TARGET, transfer.fetch_path], 1800)
-                    if get_code != 0:
-                        problem = "Pobranie wyników z maszyny nie powiodło się: " + get_output.strip()[-400:]
+                    measured = self._machine_bytes(job)
+                    if measured is not None and measured > settings.max_results_bytes:
+                        problem = f"Wyniki w maszynie ({measured} B) przekraczają limit {settings.max_results_bytes} B i nie zostały pobrane."
+                    else:
+                        get_code, get_output = self.vm_step(job, [legacy.OP_DOWNLOAD, "out", legacy.FLAG_TARGET, transfer.fetch_path], 1800,
+                                                            abort=self._limit_watch(lambda: self.store.directory_bytes(transfer.fetch_path)))
+                        if get_code != 0:
+                            problem = "Pobranie wyników z maszyny nie powiodło się: " + get_output.strip()[-400:]
         finally:
             stopped = False
             if started or code == 124:
@@ -308,6 +340,8 @@ class MachineTools:
         finished = time.monotonic()
         if keep_results and not problem:
             self.store.adopt_fetched(transfer)
+        elif keep_results:
+            self.store.discard_fetched(transfer)
         billable = finished - ready_at if started else 0.0
         return self._report(identity, transfer, job, command, output, code, problem, (finished - began, billable), keep_results, stopped,
                             started=started, server=server)
