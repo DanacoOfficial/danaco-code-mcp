@@ -29,6 +29,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Changed
 
+- Kontrola zmian bez GitHub Actions: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
+  `tools/verify/verify.py --level full --post-status`, zestaw reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md`
+  opisują scalanie po statusie `danaco/verification` z wymogiem aktualności gałęzi zamiast kolejki scalania GitHub.
 - Standard projektu 1.3.0 (`tools/standard` w repozytorium i we wzorcu `services/git`): wykaz `polish-members.txt` jest oznaczony jako wykaz zakazanych członów, a docstring `git_environment` nie używa zakazanego określenia. Wartości profili (`aplikacja`, `usluga`, `wieloskladnikowy`, `biblioteka`, `konfiguracja`, `archiwum`) są nazwami ustalonymi przez Danaco Official jako dane i zostają bez zmian; ostrzeżenie `interface-name-polish` jest rozwiązane znacznikiem `nazwy-ok`.
 
 - Zmienne środowiska serwera mają jedną nazwę `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>` (dawniej `DANACO_TOOLS_*`, `DANACO_CODE_CLI_*`, `DANACO_MAIN_AGENT_*`, `DANACO_REMOTE_*`, `DCC_*` i nazwy pojedyncze); dawne przedrostki i aliasy nie są rozpoznawane. Zmiana wymaga zmian na serwerze: patrz opis PR.

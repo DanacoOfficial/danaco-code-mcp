@@ -16,6 +16,20 @@ commit ma podpis DCO (Developer Certificate of Origin 1.1). Repozytorium nie ma 
 sprawdza `tools/ci/check-commits.sh` w weryfikacji lokalnej `tools/verify/verify.py` (poziomy `pre-push`, `full` i `release`), a wynik
 poziomu `full` trafia do wymaganego statusu commita `danaco/verification` (opcja `--post-status`).
 
+## Miejsca kontroli
+
+| Miejsce | Polecenie | Zakres kontroli | Skutek niepowodzenia |
+|---|---|---|---|
+| hak `pre-commit` | `tools/verify/verify.py --root <repozytorium> --level pre-commit` | pliki w indeksie (zakres `staged`); etapy poziomu wymienia `tools/verify/README.md` | commit nie powstaje |
+| hak `pre-push` | `.githooks/pre-push` | odmowa wypchnięcia do `main`, gitleaks na commitach od `origin/main`, pełna kontrola standardu (`tools/standard/check-project-standard.py --full`) | gałąź nie trafia na GitHub |
+| przed zgłoszeniem do scalenia | `tools/gate.sh` | testy wszystkich programów i rdzenia, testy integracyjne, nazwy narzędzi, start serwera (`tools/list`); kod wyjścia 0 tylko przy wszystkich etapach zielonych | zmiana nie jest gotowa do scalenia |
+| przed scaleniem | `tools/verify/verify.py --level full --post-status` | poziom `full`, w tym commity zakresu od `origin/main` (`tools/ci/check-commits.sh`); wynik jako status `danaco/verification` commita HEAD | status `failure`, GitHub nie scala |
+| GitHub | zestaw reguł repozytorium „Kolejka scalania” | wymagany status `danaco/verification` (`success`) na ostatnim commicie gałęzi, gałąź aktualna względem `main`, zakaz usunięcia i force-push | przycisk scalania zablokowany |
+
+Hak `pre-push` nie uruchamia testów: każdy program ma stan globalny procesu i własny katalog testów, więc wybór testów dotkniętych zmianą nie
+działa w tym repozytorium; testy uruchamia `tools/gate.sh`. Status `danaco/verification` zgłasza osoba albo agent, który uruchomił pełną
+weryfikację na czystym drzewie zgodnym z gałęzią zdalną; po każdym nowym commicie gałęzi status trzeba zgłosić ponownie.
+
 ## Format
 
 ```text
