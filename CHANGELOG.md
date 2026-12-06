@@ -45,6 +45,18 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 - Katalogi `build/` i `scripts/` (pliki przeniesione do `services/server/src/` i `tools/`).
 
+### Fixed
+
+- `tools/gate.sh` ocenia każdy etap po kodzie wyjścia programu (pytest, kontrola nazw), a nie po tekście ostatniego wiersza raportu; test
+  `tests/integration/test_gate_exit_codes.py` sprawdza etap z kodem 3 i raportem „1 passed”.
+- Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet silnika
+  `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-cli/repository/packages/engine` (zmienna `DANACO_CODE_MCP_CODE_CLI_ENGINE`).
+- Nazwa spółki w `LICENSE`, `NOTICE`, `README.md` i we wzorcu repozytorium ma jedną postać: „Danaco Holding Group Sp. z o.o.”.
+
+### Security
+
+- Obraz bazowy usługi zdalnej (`deploy/remote/Containerfile`) jest przypięty skrótem SHA-256 indeksu obrazu.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

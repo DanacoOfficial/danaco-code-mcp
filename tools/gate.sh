@@ -11,7 +11,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Bramka monorepo danaco-code-mcp: testy rdzenia i każdego programu w osobnym procesie pytest (programy mają stan globalny procesu:
 # rejestr zasobów, serwery), kontrola nazw narzędzi (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”) i start serwera Danaco z odpowiedzią tools/list.
-# Użycie: tools/gate.sh [katalog ...]; kod wyjścia 0 = bramka zielona.
+# Użycie: tools/gate.sh [katalog ...]; kod wyjścia 0 = bramka zielona. Wynik każdego etapu pochodzi z kodu wyjścia programu, a nie z tekstu raportu.
 set -u
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root" || exit 2
@@ -36,17 +36,23 @@ if python3 -c "import xdist" 2>/dev/null; then parallel=(-n 6 --dist loadfile); 
 for target in "${targets[@]}"; do
   suite="$target/tests"
   if [ -d "$target" ] && compgen -G "$target/test_*.py" > /dev/null; then suite="$target"; fi
+  # Wynik celu to kod wyjścia pytest (0 = zielony; 5 = brak testów też jest błędem), a nie tekst ostatniego wiersza raportu.
   report="$(python3 -m pytest -q -p no:cacheprovider -p isolated_environment --basetemp="$scratch/pytest" "${parallel[@]}" "$suite" 2>&1)"
+  status=$?
   summary="$(printf '%s\n' "$report" | tail -n 1)"
+  if [ "$status" -ne 0 ]; then
+    failed=1
+    summary="NIEPOWODZENIE (kod pytest $status): $summary"
+  fi
   printf '%-22s %s\n' "$target" "$summary"
   printf '%s\n' "$report" | grep -E '^(FAILED|ERROR) ' | sed 's/^/  /'
-  case "$summary" in *failed*|*error*|*"no tests ran"*) failed=1 ;; esac
 done
-if ! python3 services/server/src/check_tool_names.py > /dev/null; then
-  echo "naming    NIEPOWODZENIE (python3 services/server/src/check_tool_names.py)"
-  failed=1
+if naming="$(python3 services/server/src/check_tool_names.py 2>&1)"; then
+  echo "naming    $(printf '%s\n' "$naming" | tail -1)"
 else
-  echo "naming    $(python3 services/server/src/check_tool_names.py 2>&1 | tail -1)"
+  echo "naming    NIEPOWODZENIE (python3 services/server/src/check_tool_names.py)"
+  printf '%s\n' "$naming" | tail -5 | sed 's/^/  /'
+  failed=1
 fi
 listing="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
   | timeout 60 python3 services/server/src/mcp_server.py 2>&1)"
