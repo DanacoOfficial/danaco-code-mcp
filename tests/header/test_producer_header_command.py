@@ -2,9 +2,9 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           services/files/tests/test_files_header.py
+# Module:           tests/header/test_producer_header_command.py
 # Responsibility:   Testy polecenia `danaco-header`.
-# Dependencies:     none
+# Dependencies:     tools/header/producer_header.py
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -22,13 +22,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from danaco_core import mcp_core as core
-from danaco_files import header
-from danaco_files import write_tools as fw
-
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 LAUNCHER = ROOT / "tools" / "danaco-header"
-PYTHON_HEADER = "\n".join(fw.header_lines(".py", fw.current_year())) + "\n"
+# Moduł polecenia leży poza pakietami serwera, więc jego katalog trafia na ścieżkę importu przed importem.
+if str(ROOT / "tools" / "header") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools" / "header"))
+
+import producer_header as header
+
+PYTHON_HEADER = "\n".join(header.header_lines(".py", header.current_year())) + "\n"
 PAIR = "# Copyright 2026 Danaco Holding Group Sp. z o.o.\n# SPDX-License-Identifier: Apache-2.0\n"
 
 
@@ -61,7 +63,7 @@ class HeaderCommandCase(unittest.TestCase):
 class CheckTests(HeaderCommandCase):
     def test_check_lists_files_without_header_with_legacy_mark_or_with_the_pair(self) -> None:
         self.put("a.py", "x = 1\n")
-        self.put("b.py", f"# {core.MARK_FULL}\nx = 1\n")
+        self.put("b.py", f"# {header.LEGACY_MARK}\nx = 1\n")
         self.put("c.py", PAIR + "x = 1\n")
         self.put("d.py", PYTHON_HEADER + "x = 1\n")
         code, out, _ = self.run_main("--check", str(self.root))
@@ -106,16 +108,16 @@ class CheckTests(HeaderCommandCase):
 class ApplyTests(HeaderCommandCase):
     def test_apply_inserts_the_header_and_migrates_and_a_second_run_changes_nothing(self) -> None:
         a = self.put("a.py", "#!/usr/bin/env python3\nx = 1\n")
-        b = self.put("b.py", f"# {core.MARK_FULL}\nx = 1\n")
+        b = self.put("b.py", f"# {header.LEGACY_MARK}\nx = 1\n")
         c = self.put("c.py", PAIR + "x = 1\n")
-        d = self.put("doc.md", f"<!-- {core.MARK_FULL} -->\n# Tytuł\n")
+        d = self.put("doc.md", f"<!-- {header.LEGACY_MARK} -->\n# Tytuł\n")
         code, out, _ = self.run_main("--apply", str(self.root))
         self.assertEqual(code, 0)
         self.assertIn("Zmienione: 1; zmigrowane: 3; bez zmian: 0; pominięte: 0", out)
         self.assertEqual(a.read_text(encoding="utf-8"), "#!/usr/bin/env python3\n" + PYTHON_HEADER + "x = 1\n")
         self.assertEqual(b.read_text(encoding="utf-8"), PYTHON_HEADER + "x = 1\n")
         self.assertEqual(c.read_text(encoding="utf-8"), PYTHON_HEADER + "x = 1\n")
-        self.assertEqual(d.read_text(encoding="utf-8"), "\n".join(fw.header_lines(".md", fw.current_year())) + "\n# Tytuł\n")
+        self.assertEqual(d.read_text(encoding="utf-8"), "\n".join(header.header_lines(".md", header.current_year())) + "\n# Tytuł\n")
         before = {p: p.read_bytes() for p in (a, b, c, d)}
         code, out, _ = self.run_main("--apply", str(self.root))
         self.assertEqual(code, 0)
@@ -136,7 +138,7 @@ class ApplyTests(HeaderCommandCase):
         self.assertEqual(polish.read_bytes().decode("cp1250").split("\n")[3:], ["# zażółć", "x = 1", ""])
         self.assertEqual(stat.S_IMODE(script.stat().st_mode), 0o755)
         self.assertEqual(script.read_text(encoding="utf-8").split("\n")[0], "#!/bin/sh")
-        self.assertEqual(list(self.root.glob(".dcc-tmp-*")), [])
+        self.assertEqual(list(self.root.glob(".danaco-header-*")), [])
 
     def test_apply_leaves_foreign_license_untouched_and_reports_it(self) -> None:
         content = "# Copyright (c) 2019 Acme Corp\n# SPDX-License-Identifier: MIT\nx = 1\n"
@@ -147,7 +149,7 @@ class ApplyTests(HeaderCommandCase):
         self.assertIn("cudzy nagłówek licencyjny: 1", out)
 
     def test_apply_year_is_the_year_of_the_first_insertion(self) -> None:
-        old = PYTHON_HEADER.replace(str(fw.current_year()), "2024")
+        old = PYTHON_HEADER.replace(str(header.current_year()), "2024")
         path = self.put("a.py", old + "x = 1\n")
         self.run_main("--apply", str(path))
         self.assertEqual(path.read_text(encoding="utf-8"), old + "x = 1\n")
@@ -232,16 +234,16 @@ class SkipTests(HeaderCommandCase):
 
 
 class RuleTests(HeaderCommandCase):
-    """Sprawdza reguły wspólne z narzędziami zapisu: shebang, pragmy, XML, znaczniki polskie, pliki podane wprost."""
+    """Sprawdza reguły wstawiania: shebang, pragmy, XML, znaczniki polskie, pliki podane wprost."""
 
     def test_shebang_and_pragma_stay_first_and_the_header_follows(self) -> None:
         node = self.put("a.mjs", "#!/usr/bin/env node\nlet a;\n")
         bun = self.put("b.ts", "#!/usr/bin/env bun\n// @bun\nlet a;\n")
         pragma = self.put("c.js", "// @bun\nlet a;\n")
         self.run_main("--apply", str(self.root))
-        self.assertEqual(node.read_text(encoding="utf-8").split("\n")[:4], ["#!/usr/bin/env node", *fw.header_lines(".mjs", fw.current_year())])
+        self.assertEqual(node.read_text(encoding="utf-8").split("\n")[:4], ["#!/usr/bin/env node", *header.header_lines(".mjs", header.current_year())])
         self.assertEqual(bun.read_text(encoding="utf-8").split("\n")[:2], ["#!/usr/bin/env bun", "// @bun"])
-        self.assertEqual(pragma.read_text(encoding="utf-8").split("\n")[1:4], fw.header_lines(".js", fw.current_year()))
+        self.assertEqual(pragma.read_text(encoding="utf-8").split("\n")[1:4], header.header_lines(".js", header.current_year()))
         self.assertEqual(self.run_main("--check", str(self.root))[0], 0)
 
     def test_bytecode_pragma_is_reported_as_a_compiled_file(self) -> None:
@@ -253,7 +255,7 @@ class RuleTests(HeaderCommandCase):
         path = self.put("a.conf", "<?xml version=\"1.0\"?>\n<config/>\n")
         self.run_main("--apply", str(self.root))
         lines = path.read_text(encoding="utf-8").split("\n")
-        self.assertEqual(lines[1:4], fw.header_lines(".xml", fw.current_year()))
+        self.assertEqual(lines[1:4], header.header_lines(".xml", header.current_year()))
         self.assertEqual(lines[4], "<config/>")
 
     def test_polish_generated_markers_skip_the_file(self) -> None:
@@ -284,7 +286,7 @@ class RuleTests(HeaderCommandCase):
 
 
 class LauncherTests(unittest.TestCase):
-    def test_launcher_runs_the_command_with_the_repository_packages(self) -> None:
+    def test_launcher_runs_the_standalone_command(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "a.py"
             path.write_text("x = 1\n", encoding="utf-8")

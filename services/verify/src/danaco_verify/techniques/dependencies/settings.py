@@ -12,7 +12,7 @@
 zależności; `DANACO_CODE_MCP_VERIFY_DEPENDENCIES_MAX_FILE_BYTES` ogranicza rozmiar czytanych plików."""
 from __future__ import annotations
 
-import os
+from danaco_verify.settings import read
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_DEPENDENCIES_"
 DEFAULT_MAX_FILE_BYTES = 2_000_000
@@ -22,14 +22,14 @@ HOST_PROVIDED = frozenset({"bpy", "bmesh", "mathutils", "bpy-extras", "bpy-types
 
 def ignored(config: dict) -> set[str]:
     """Funkcja zwraca nazwy pakietów pomijanych w kontroli (zmienna środowiska, a gdy jej nie ma, pole `ignore` konfiguracji)."""
-    raw = os.environ.get(PREFIX + "IGNORE")
+    raw = read(PREFIX + "IGNORE")
     items = raw.split(",") if raw is not None else list(config.get("ignore", ()))
     return {item.strip().lower() for item in items if item.strip()} | HOST_PROVIDED
 
 
 def max_file_bytes(config: dict) -> int:
     """Funkcja zwraca największy rozmiar pliku czytanego przez kontrolę."""
-    raw = os.environ.get(PREFIX + "MAX_FILE_BYTES")
+    raw = read(PREFIX + "MAX_FILE_BYTES")
     return int(raw) if raw else int(config.get("max_file_bytes", DEFAULT_MAX_FILE_BYTES))
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
