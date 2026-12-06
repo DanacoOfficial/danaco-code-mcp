@@ -37,8 +37,6 @@ PROFILES: dict[str, tuple[str, ...]] = {
     "konfiguracja": ("docs", "tests"),
     "archiwum": (),
 }
-#: Nazwy zadań workflow `ci.yml`; są wymaganymi kontrolami zestawu reguł gałęzi domyślnej.
-REQUIRED_CHECKS = ("danaco/verification",)
 PROFILE_TOPICS = {
     "aplikacja": "application", "usluga": "service", "wieloskladnikowy": "multi-component",
     "biblioteka": "library", "konfiguracja": "configuration", "archiwum": "archive",
@@ -77,11 +75,12 @@ class Values:
     host_independent: bool = False
 
     def as_mapping(self) -> dict[str, str]:
+        """Zwraca słownik miejsc @@KLUCZ@@ szablonu i ich wartości dla tego projektu."""
         return {
             "PROJECT": self.project, "TITLE": self.title, "DESCRIPTION": self.description, "TAGLINE": self.tagline,
             "PROFILE": self.profile, "ORGANIZATION": self.owner, "DEFAULT_BRANCH": DEFAULT_BRANCH, "VERSION": INITIAL_VERSION,
             "DATE": self.date, "YEAR": self.year, "REQUIRED_DIRECTORIES": " ".join(PROFILES[self.profile]),
-            "REQUIRED_CHECKS": ", ".join(REQUIRED_CHECKS), "CODE_OWNERS": " ".join(self.code_owners),
+            "CODE_OWNERS": " ".join(self.code_owners),
             "PROJECT_DIRECTORY": self.project_directory, "STANDARD_MODE": self.standard_mode,
             "HOST_INDEPENDENT": "true" if self.host_independent else "false",
         }
@@ -95,6 +94,7 @@ def title_from_name(name: str) -> str:
 def build_values(name: str, profile: str, description: str, tagline: str, title: str, owner: str,
                  code_owners: tuple[str, ...], project_directory: str, standard_mode: str = "block",
                  host_independent: bool = False) -> Values:
+    """Buduje wartości szablonu z parametrów wywołania: tytuł z nazwy, gdy go nie podano, hasło z opisu oraz datę i rok bieżący w UTC."""
     now = time.gmtime()
     return Values(project=name, title=title or title_from_name(name), description=description, tagline=tagline or description,
                   profile=profile, owner=owner, code_owners=code_owners, project_directory=project_directory,
@@ -133,6 +133,7 @@ def applies(entry: Entry, profile: str) -> bool:
 def substitute(text: str, mapping: dict[str, str], source: str) -> str:
     """Podstawia @@KLUCZ@@; nieznany klucz jest błędem szablonu."""
     def replace(match: re.Match) -> str:
+        """Zwraca wartość klucza dopasowanego miejsca; klucz spoza słownika daje ScaffoldError."""
         key = match.group(1)
         if key not in mapping:
             raise ScaffoldError(f"szablon {source}: nieznane miejsce @@{key}@@")

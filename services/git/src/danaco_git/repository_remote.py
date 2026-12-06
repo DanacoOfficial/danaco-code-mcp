@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Zakładanie i konfiguracja repozytorium GitHub przez `gh`: ustawienia, tematy, właściwości, etykiety, bezpieczeństwo, zestaw reguł."""
+"""Zakładanie i konfiguracja repozytorium GitHub przez `gh`: ustawienia, tematy, właściwości, etykiety, bezpieczeństwo, GitHub Actions, zestaw reguł."""
 from __future__ import annotations
 
 import json
@@ -22,9 +22,15 @@ from typing import Any, Sequence
 
 from danaco_core import mcp_environment
 
-from danaco_git.repository_scaffold import REQUIRED_CHECKS, TEMPLATES_DIRECTORY
+from danaco_git.repository_scaffold import TEMPLATES_DIRECTORY
 
 RULESET_NAME = "Kolejka scalania"
+USER_RULESET_NAME = "Ochrona gałęzi domyślnej"
+#: Reguła kolejki scalania scala merge commitem do 5 pull requestów naraz i nie czeka na kolejne pozycje.
+MERGE_QUEUE_PARAMETERS = {
+    "check_response_timeout_minutes": 360, "grouping_strategy": "ALLGREEN", "max_entries_to_build": 5, "max_entries_to_merge": 5,
+    "merge_method": "MERGE", "min_entries_to_merge": 1, "min_entries_to_merge_wait_minutes": 0,
+}
 GITHUB_TIMEOUT_SECONDS = 120
 LABEL_ATTEMPTS = 3
 PAID_FEATURES = ("secret-scanning", "secret-scanning-push-protection", "code-security")
@@ -38,6 +44,7 @@ class GitHubError(Exception):
     """GitHubError oznacza błąd wywołania GitHub i niesie kod HTTP (0 dla błędu lokalnego) oraz komunikat bez wartości tokenu."""
 
     def __init__(self, status: int, message: str) -> None:
+        """Zapisuje kod HTTP i komunikat błędu; komunikat jest też tekstem wyjątku."""
         super().__init__(message)
         self.status, self.message = status, message
 
@@ -56,6 +63,8 @@ class ApiResult:
 
 @dataclass(frozen=True)
 class Label:
+    """Label opisuje etykietę zestawu ujednoliconego: nazwę, kolor bez znaku # i opis."""
+
     name: str
     color: str
     description: str
@@ -90,6 +99,7 @@ class GitHubClient:
     """Klient GitHub oparty na `gh api`: źródłem tokenu jest konto gh, a przy braku zakresu plik podany przez zlecającego."""
 
     def __init__(self, token_file: str = "") -> None:
+        """Zapisuje ścieżkę pliku z GH_TOKEN (pusta, gdy zlecający jej nie podał); token jest czytany dopiero w `prepare`."""
         self.token_file = token_file
         self._extra: dict[str, str] = {}
 
@@ -131,6 +141,7 @@ class GitHubClient:
                              + ("" if self.token_file else " (nie podano token_file)"))
 
     def api(self, method: str, path: str, body: Any = None) -> ApiResult:
+        """Wywołuje GitHub REST API przez `gh api` i zwraca kod HTTP z odpowiedzią; błąd bez kodu HTTP w komunikacie daje kod 0."""
         arguments = ["gh", "api", "-X", method, path, "-H", "Accept: application/vnd.github+json",
                      "-H", "X-GitHub-Api-Version: 2022-11-28"]
         payload = None
@@ -144,6 +155,7 @@ class GitHubClient:
         return ApiResult(int(match.group(1)) if match else 0, _parse(done.stdout) or {"message": done.stderr.strip()})
 
     def required(self, method: str, path: str, body: Any = None) -> Any:
+        """Wywołuje GitHub REST API i zwraca odpowiedź; kod spoza zakresu 200–299 daje GitHubError z kodem i komunikatem GitHub."""
         result = self.api(method, path, body)
         if not result.ok:
             data = result.data if isinstance(result.data, dict) else {}
@@ -152,6 +164,7 @@ class GitHubClient:
 
 
 def _parse(text: str) -> Any:
+    """Zwraca dane JSON z tekstu odpowiedzi albo None dla pustego tekstu i tekstu, który nie jest JSON."""
     try:
         return json.loads(text) if text.strip() else None
     except json.JSONDecodeError:
@@ -168,6 +181,7 @@ def repository_path(owner: str, name: str) -> str:
 
 
 def repository_exists(client: GitHubClient, owner: str, name: str) -> bool:
+    """Zwraca True, gdy repozytorium istnieje, i False dla kodu 404; inny kod błędu daje GitHubError."""
     result = client.api("GET", repository_path(owner, name))
     if result.status == 404:
         return False
@@ -191,6 +205,7 @@ def creation_body(name: str, description: str, homepage: str, visibility: str) -
 
 
 def create_repository(client: GitHubClient, owner: str, kind: str, body: dict) -> None:
+    """Zakłada repozytorium w organizacji albo na koncie osobistym zalogowanego użytkownika; błąd GitHub daje GitHubError."""
     path = f"orgs/{owner}/repos" if kind == "Organization" else "user/repos"
     client.required("POST", path, body)
 
@@ -270,20 +285,40 @@ def disable_paid_security(client: GitHubClient, owner: str, name: str, public: b
     return {feature: "enabled" if state else "disabled" for feature, state in effective_security(client, owner, name).items()}
 
 
-def ruleset_body(kind: str) -> dict:
-    """Buduje zestaw reguł „Weryfikacja lokalna” gałęzi domyślnej: wymagany status `danaco/verification`, aktualność gałęzi, zakaz usunięcia i force-push.
+def disable_actions(client: GitHubClient, owner: str, name: str) -> str:
+    """Wyłącza GitHub Actions w repozytorium i zwraca stan faktyczny `disabled`; Actions włączone po zmianie dają błąd.
 
-    Status zgłasza pełna weryfikacja lokalna (`tools/verify/verify.py --level full --post-status`), a nie GitHub Actions. Wymóg aktualności gałęzi
-    (`strict_required_status_checks_policy`) zastępuje kolejkę scalania, która wymagałaby osobnego procesu zgłaszającego status na gałęzi kolejki.
-    Repozytorium konta osobistego nie ma obejścia dla administratorów organizacji.
+    Po stronie GitHub nie wykonuje się żaden test ani analiza, także workflow uruchamiane przez GitHub bez pliku w repozytorium.
     """
-    checks = {"type": "required_status_checks", "parameters": {
-        "do_not_enforce_on_create": False, "strict_required_status_checks_policy": True,
-        "required_status_checks": [{"context": check} for check in REQUIRED_CHECKS]}}
-    rules: list[dict] = [checks, {"type": "deletion"}, {"type": "non_fast_forward"}]
-    body: dict = {"name": RULESET_NAME, "target": "branch", "enforcement": "active",
+    client.required("PUT", f"{repository_path(owner, name)}/actions/permissions", {"enabled": False})
+    if actions_enabled(client, owner, name):
+        raise GitHubError(0, f"GitHub Actions w {owner}/{name} pozostaje włączone po wyłączeniu (polityka organizacji)")
+    return "disabled"
+
+
+def actions_enabled(client: GitHubClient, owner: str, name: str) -> bool:
+    """Odczytuje z GitHub, czy GitHub Actions jest włączone w repozytorium."""
+    data = client.required("GET", f"{repository_path(owner, name)}/actions/permissions")
+    return not isinstance(data, dict) or bool(data.get("enabled", True))
+
+
+def ruleset_name(kind: str) -> str:
+    """Zwraca nazwę zestawu reguł gałęzi domyślnej: „Kolejka scalania” w organizacji, „Ochrona gałęzi domyślnej” na koncie osobistym."""
+    return RULESET_NAME if kind == "Organization" else USER_RULESET_NAME
+
+
+def ruleset_body(kind: str) -> dict:
+    """Buduje zestaw reguł gałęzi domyślnej bez wymaganych statusów commitów: kolejka scalania (organizacja), zakaz usunięcia i force-push.
+
+    Testy i kontrole działają wyłącznie lokalnie (`tools/verify/verify.py --level full` przed dodaniem pull requestu do kolejki), więc zestaw
+    nie wymaga statusów, a kolejka scala pull request bez oczekiwania na kontrole GitHub. Kolejka scalania istnieje tylko w repozytoriach
+    organizacji: repozytorium konta osobistego dostaje zakaz usunięcia i force-push, bez obejścia dla administratorów organizacji.
+    """
+    rules: list[dict] = [{"type": "deletion"}, {"type": "non_fast_forward"}]
+    body: dict = {"name": ruleset_name(kind), "target": "branch", "enforcement": "active",
                   "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}}, "rules": rules}
     if kind == "Organization":
+        rules.insert(0, {"type": "merge_queue", "parameters": dict(MERGE_QUEUE_PARAMETERS)})
         body["bypass_actors"] = [{"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "pull_request"}]
     return body
 
@@ -292,13 +327,26 @@ def create_ruleset(client: GitHubClient, owner: str, name: str, kind: str) -> No
     client.required("POST", f"{repository_path(owner, name)}/rulesets", ruleset_body(kind))
 
 
-def verify_repository(client: GitHubClient, owner: str, name: str, expected: dict[str, object]) -> list[str]:
-    """Porównuje ustawienia zapisane na GitHub z oczekiwanymi i zwraca listę rozbieżności (pusta, gdy zgodne)."""
-    data = client.required("GET", repository_path(owner, name))
+def verify_repository(client: GitHubClient, owner: str, name: str, kind: str, expected: dict[str, object]) -> list[str]:
+    """Porównuje ustawienia zapisane na GitHub z oczekiwanymi i zwraca listę rozbieżności (pusta, gdy zgodne).
+
+    Sprawdza pola repozytorium, rodzaje reguł zestawu reguł repozytorium (w tym brak reguły wymaganych statusów) i wyłączenie GitHub Actions.
+    """
+    base = repository_path(owner, name)
+    data = client.required("GET", base)
     problems = [f"{key}: jest {data.get(key)!r}, oczekiwano {value!r}" for key, value in expected.items() if data.get(key) != value]
-    rulesets = client.required("GET", f"{repository_path(owner, name)}/rulesets")
-    if RULESET_NAME not in {item["name"] for item in rulesets}:
-        problems.append(f"brak zestawu reguł {RULESET_NAME}")
+    wanted = ruleset_body(kind)
+    rulesets = client.required("GET", f"{base}/rulesets") or []
+    found = next((item for item in rulesets if item.get("name") == wanted["name"] and item.get("source_type", "Repository") == "Repository"), None)
+    if found is None:
+        problems.append(f"brak zestawu reguł {wanted['name']}")
+    else:
+        rules = client.required("GET", f"{base}/rulesets/{found['id']}").get("rules") or []
+        types, expected_types = sorted(str(rule.get("type")) for rule in rules), sorted(rule["type"] for rule in wanted["rules"])
+        if types != expected_types:
+            problems.append(f"zestaw reguł {wanted['name']}: reguły {', '.join(types)}, oczekiwano {', '.join(expected_types)}")
+    if actions_enabled(client, owner, name):
+        problems.append("GitHub Actions: włączone, oczekiwano wyłączonych")
     return problems
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

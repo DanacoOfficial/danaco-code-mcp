@@ -23,8 +23,11 @@ Model to trunk-based development: jedna gałąź długożyjąca `main` i krótko
 
 ## Ochrona main
 
-- zmiana wchodzi przez pull request i kolejkę scalania (merge commit);
-- wymagany status commita `danaco/verification` (pełna weryfikacja lokalna) i aktualność gałęzi względem `main`;
+- zmiana wchodzi przez pull request i kolejkę scalania GitHub (merge commit); zestaw reguł „Kolejka scalania” nie ma wymaganych
+  statusów commitów;
+- testy i kontrole działają wyłącznie lokalnie: pull request trafia do kolejki scalania, gdy gałąź jest aktualna względem `main`,
+  a `tools/verify/verify.py --level full` kończy się kodem 0; po stronie GitHub nie wykonuje się żaden test ani analiza (brak workflow,
+  GitHub Actions wyłączone w ustawieniach repozytorium);
 - zakaz force-push i usunięcia `main`;
 - historia `main` zawiera merge commity, więc wymóg liniowej historii nie jest włączony (jest sprzeczny z merge commit).
 

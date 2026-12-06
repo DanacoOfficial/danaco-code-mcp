@@ -222,20 +222,73 @@ class CatalogTests(helpers.unittest.TestCase):
             repository_catalog.entry_line(target, "beta", "Opis.", "AcmeOrg/beta")
 
 
+class FakeGitHub(repository_remote.GitHubClient):
+    """Klient GitHub bez sieci: odpowiedzi wywołań `required` pochodzą ze słownika ścieżek, a wywołania trafiają do listy `calls`."""
+
+    def __init__(self, responses: dict[str, object]) -> None:
+        super().__init__("")
+        self.responses, self.calls = responses, []
+
+    def required(self, method: str, path: str, body: object = None) -> object:
+        self.calls.append((method, path, body))
+        return None if method == "PUT" else self.responses[path]
+
+
 class RemoteTests(helpers.unittest.TestCase):
-    def test_organization_ruleset_requires_the_local_verification_status_and_protections(self) -> None:
+    BASE = "repos/AcmeOrg/acme"
+
+    def test_organization_ruleset_uses_the_merge_queue_without_required_statuses(self) -> None:
         body = repository_remote.ruleset_body("Organization")
-        types = [rule["type"] for rule in body["rules"]]
-        self.assertEqual(types, ["required_status_checks", "deletion", "non_fast_forward"])
-        parameters = next(rule for rule in body["rules"] if rule["type"] == "required_status_checks")["parameters"]
-        self.assertEqual([item["context"] for item in parameters["required_status_checks"]], ["danaco/verification"])
-        self.assertTrue(parameters["strict_required_status_checks_policy"])
+        self.assertEqual(body["name"], repository_remote.RULESET_NAME)
+        self.assertEqual([rule["type"] for rule in body["rules"]], ["merge_queue", "deletion", "non_fast_forward"])
+        parameters = body["rules"][0]["parameters"]
+        self.assertEqual((parameters["merge_method"], parameters["grouping_strategy"]), ("MERGE", "ALLGREEN"))
+        self.assertEqual((parameters["min_entries_to_merge"], parameters["min_entries_to_merge_wait_minutes"]), (1, 0))
+        self.assertNotIn("required_status_checks", json.dumps(body))
         self.assertIn("bypass_actors", body)
 
-    def test_user_ruleset_has_no_bypass(self) -> None:
+    def test_user_ruleset_has_no_merge_queue_no_required_statuses_and_no_bypass(self) -> None:
         body = repository_remote.ruleset_body("User")
-        self.assertEqual([rule["type"] for rule in body["rules"]], ["required_status_checks", "deletion", "non_fast_forward"])
+        self.assertEqual(body["name"], repository_remote.USER_RULESET_NAME)
+        self.assertEqual([rule["type"] for rule in body["rules"]], ["deletion", "non_fast_forward"])
         self.assertNotIn("bypass_actors", body)
+
+    def test_actions_are_disabled_and_the_state_is_read_back(self) -> None:
+        client = FakeGitHub({f"{self.BASE}/actions/permissions": {"enabled": False, "allowed_actions": "all"}})
+        self.assertEqual(repository_remote.disable_actions(client, "AcmeOrg", "acme"), "disabled")
+        self.assertEqual(client.calls[0], ("PUT", f"{self.BASE}/actions/permissions", {"enabled": False}))
+        self.assertEqual(client.calls[1][:2], ("GET", f"{self.BASE}/actions/permissions"))
+
+    def test_actions_left_enabled_by_the_organization_policy_are_an_error(self) -> None:
+        client = FakeGitHub({f"{self.BASE}/actions/permissions": {"enabled": True}})
+        with self.assertRaises(repository_remote.GitHubError):
+            repository_remote.disable_actions(client, "AcmeOrg", "acme")
+
+    def remote_state(self, kind: str, rules: list[dict], actions: bool, source: str = "Repository") -> FakeGitHub:
+        name = repository_remote.ruleset_name(kind)
+        return FakeGitHub({
+            self.BASE: {"private": True},
+            f"{self.BASE}/rulesets": [{"id": 7, "name": name, "source_type": source}],
+            f"{self.BASE}/rulesets/7": {"rules": rules},
+            f"{self.BASE}/actions/permissions": {"enabled": actions},
+        })
+
+    def test_verification_accepts_the_standard_settings(self) -> None:
+        for kind in ("Organization", "User"):
+            client = self.remote_state(kind, repository_remote.ruleset_body(kind)["rules"], actions=False)
+            self.assertEqual(repository_remote.verify_repository(client, "AcmeOrg", "acme", kind, {"private": True}), [], kind)
+
+    def test_verification_reports_required_statuses_and_enabled_actions(self) -> None:
+        rules = [{"type": "required_status_checks"}, {"type": "deletion"}, {"type": "non_fast_forward"}]
+        problems = repository_remote.verify_repository(self.remote_state("Organization", rules, actions=True), "AcmeOrg", "acme", "Organization", {})
+        self.assertEqual(len(problems), 2, problems)
+        self.assertIn("required_status_checks", problems[0])
+        self.assertIn("GitHub Actions", problems[1])
+
+    def test_verification_ignores_a_ruleset_of_the_same_name_set_by_the_organization(self) -> None:
+        client = self.remote_state("Organization", repository_remote.ruleset_body("Organization")["rules"], actions=False, source="Organization")
+        self.assertEqual(repository_remote.verify_repository(client, "AcmeOrg", "acme", "Organization", {}),
+                         [f"brak zestawu reguł {repository_remote.RULESET_NAME}"])
 
     def test_repository_settings_use_merge_commits(self) -> None:
         body = repository_remote.creation_body("acme", "opis", "", "private")

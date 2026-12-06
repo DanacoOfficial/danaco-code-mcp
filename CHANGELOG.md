@@ -75,6 +75,12 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   `tools/verify/verify.py`, zestawy reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md` opisują scalanie przez
   kolejkę scalania GitHub bez wymaganych statusów commitów. Po stronie GitHub nie wykonuje się żaden test ani analiza (GitHub Actions wyłączone
   w ustawieniach repozytorium, brak workflow).
+- `GitRepositoryCreate` zakłada repozytorium bez kontroli po stronie GitHub: zestaw reguł „Kolejka scalania” (organizacja) ma kolejkę scalania
+  merge commit bez wymaganych statusów commitów oraz zakaz usunięcia i force-push `main`; repozytorium konta osobistego, w którym kolejka scalania
+  nie istnieje, dostaje zestaw „Ochrona gałęzi domyślnej” z zakazem usunięcia i force-push. GitHub Actions jest wyłączany przy zakładaniu,
+  a weryfikacja ustawień sprawdza rodzaje reguł zestawu i wyłączenie Actions. Szablon (`CONTRIBUTING.md`, `README.md`,
+  `docs/conventions/branches-and-releases.md`, `docs/conventions/commits.md`, `tools/verify/README.md`) opisuje kontrolę wyłącznie lokalną:
+  pull request trafia do kolejki, gdy `tools/verify/verify.py --level full` kończy się kodem 0; status `danaco/verification` jest informacyjny.
 
 ### Removed
 

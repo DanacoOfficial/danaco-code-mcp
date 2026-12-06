@@ -20,7 +20,7 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 ### Added
 
 - Szablon repozytorium Danaco (profil `@@PROFILE@@`): dokumenty społeczności, zasady pracy w `docs/conventions/`,
-  workflow kontroli, haki git i test układu repozytorium.
+  pełna weryfikacja lokalna, haki git i test układu repozytorium.
 
 <!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -19,10 +19,11 @@ Dokument obowiązuje każdego, kto zmienia repozytorium `@@PROJECT@@`. Szczegó�
 2. Commity według Conventional Commits 1.0.0 z podpisem DCO (`git commit -s`); zasady w `docs/conventions/commits.md`.
 3. Hak `pre-commit` i `pre-push` (włączone przez `git config core.hooksPath .githooks`) muszą przechodzić; nie omija się ich
    opcją `--no-verify`.
-4. Pull request z wypełnionym szablonem. Scalanie wyłącznie przez kolejkę scalania (merge commit); bezpośredni push do `main`
+4. Pull request z wypełnionym szablonem. Scalanie wyłącznie przez kolejkę scalania GitHub (merge commit); bezpośredni push do `main`
    i force-push są zablokowane zestawami reguł.
-5. Wymagany jest status commita `danaco/verification`: pełna weryfikacja lokalna `tools/verify/verify.py --level full --post-status`
-   (opis poziomów w `tools/verify/README.md`).
+5. Testy i kontrole działają wyłącznie lokalnie: przed dodaniem pull requestu do kolejki scalania gałąź jest aktualna względem `main`,
+   a pełna weryfikacja lokalna `tools/verify/verify.py --level full` kończy się kodem 0 (opis poziomów w `tools/verify/README.md`).
+   Po stronie GitHub nie wykonuje się żaden test ani analiza (brak workflow, GitHub Actions wyłączone, brak wymaganych statusów).
 6. Kontrola standardu projektu (`tools/standard/check-project-standard.py`) działa w hakach i w pełnej weryfikacji; jej reguły i konfigurację
    opisuje `tools/standard/README.md`. Plików kontroli nie zmienia się lokalnie.
 

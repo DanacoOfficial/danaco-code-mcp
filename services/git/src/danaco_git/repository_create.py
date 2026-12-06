@@ -16,7 +16,7 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass, field
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from danaco_core import mcp_environment, mcp_guard
 
@@ -86,41 +86,44 @@ class Journal:
         return undone, failed
 
 
+def _all_match(pattern: re.Pattern[str], values: Iterable[str]) -> bool:
+    """Zwraca True, gdy każda wartość pasuje do wzorca od początku napisu (pusta lista też daje True)."""
+    return all(pattern.match(value) for value in values)
+
+
+#: Reguły parametrów wywołania: każda para zawiera warunek naruszenia i komunikat błędu parametru.
+PARAMETER_RULES: tuple[tuple[Callable[[CreateOptions], bool], str], ...] = (
+    (lambda options: not repository_scaffold.NAME_PATTERN.match(options.name) or len(options.name) > repository_scaffold.NAME_MAX_LENGTH,
+     f"name: małe litery, cyfry i myślniki, do {repository_scaffold.NAME_MAX_LENGTH} znaków"),
+    (lambda options: not repository_scaffold.OWNER_PATTERN.match(options.owner), "owner: niepoprawna nazwa właściciela GitHub"),
+    (lambda options: options.profile not in repository_scaffold.PROFILES, f"profile: dozwolone {', '.join(repository_scaffold.PROFILES)}"),
+    (lambda options: not repository_scaffold.DESCRIPTION_MIN_LENGTH <= len(options.description) <= repository_scaffold.DESCRIPTION_MAX_LENGTH,
+     f"description: od {repository_scaffold.DESCRIPTION_MIN_LENGTH} do {repository_scaffold.DESCRIPTION_MAX_LENGTH} znaków"),
+    (lambda options: options.visibility not in VISIBILITIES, "visibility: dozwolone private albo public"),
+    (lambda options: not options.parent_directory.startswith("/") or ".." in options.parent_directory.split("/"),
+     "parent_directory: wymagana ścieżka bezwzględna bez członu .."),
+    (lambda options: not _all_match(repository_scaffold.TOPIC_PATTERN, options.topics), "topics: małe litery, cyfry i myślniki, do 50 znaków"),
+    (lambda options: not options.code_owners or not _all_match(repository_scaffold.CODE_OWNER_PATTERN, options.code_owners),
+     "code_owners: lista identyfikatorów w postaci @użytkownik albo @organizacja/zespół"),
+    (lambda options: not _all_match(repository_scaffold.NAME_PATTERN, options.account_directories),
+     "account_directories: nazwy katalogów (małe litery, cyfry, myślniki)"),
+    (lambda options: bool(options.directory_mode) and not re.match(DIRECTORY_MODE_PATTERN, options.directory_mode),
+     "directory_mode: zapis ósemkowy, na przykład 775 albo 2775"),
+    (lambda options: options.standard_mode not in ("report", "block"), "standard_mode: dozwolone report albo block"),
+    (lambda options: options.remote_protocol not in REMOTE_PROTOCOLS, "remote_protocol: dozwolone ssh albo https"),
+    (lambda options: bool(options.token_file) and not options.token_file.startswith("/"), "token_file: wymagana ścieżka bezwzględna"),
+)
+
+
 def validate(options: CreateOptions) -> None:
-    """Sprawdza parametry; naruszenie to GitError z kodem invalid_argument."""
-    scaffold = repository_scaffold
-    problems: list[str] = []
-    if not scaffold.NAME_PATTERN.match(options.name) or len(options.name) > scaffold.NAME_MAX_LENGTH:
-        problems.append(f"name: małe litery, cyfry i myślniki, do {scaffold.NAME_MAX_LENGTH} znaków")
-    if not scaffold.OWNER_PATTERN.match(options.owner):
-        problems.append("owner: niepoprawna nazwa właściciela GitHub")
-    if options.profile not in scaffold.PROFILES:
-        problems.append(f"profile: dozwolone {', '.join(scaffold.PROFILES)}")
-    if not scaffold.DESCRIPTION_MIN_LENGTH <= len(options.description) <= scaffold.DESCRIPTION_MAX_LENGTH:
-        problems.append(f"description: od {scaffold.DESCRIPTION_MIN_LENGTH} do {scaffold.DESCRIPTION_MAX_LENGTH} znaków")
-    if options.visibility not in VISIBILITIES:
-        problems.append("visibility: dozwolone private albo public")
-    if not options.parent_directory.startswith("/") or ".." in options.parent_directory.split("/"):
-        problems.append("parent_directory: wymagana ścieżka bezwzględna bez członu ..")
-    if [topic for topic in options.topics if not scaffold.TOPIC_PATTERN.match(topic)]:
-        problems.append("topics: małe litery, cyfry i myślniki, do 50 znaków")
-    if not options.code_owners or [item for item in options.code_owners if not scaffold.CODE_OWNER_PATTERN.match(item)]:
-        problems.append("code_owners: lista identyfikatorów w postaci @użytkownik albo @organizacja/zespół")
-    if options.account_directories and [item for item in options.account_directories if not scaffold.NAME_PATTERN.match(item)]:
-        problems.append("account_directories: nazwy katalogów (małe litery, cyfry, myślniki)")
-    if options.directory_mode and not re.match(DIRECTORY_MODE_PATTERN, options.directory_mode):
-        problems.append("directory_mode: zapis ósemkowy, na przykład 775 albo 2775")
-    if options.standard_mode not in ("report", "block"):
-        problems.append("standard_mode: dozwolone report albo block")
-    if options.remote_protocol not in REMOTE_PROTOCOLS:
-        problems.append("remote_protocol: dozwolone ssh albo https")
-    if options.token_file and not options.token_file.startswith("/"):
-        problems.append("token_file: wymagana ścieżka bezwzględna")
+    """Sprawdza parametry regułami `PARAMETER_RULES` i zgłasza GitError z kodem invalid_argument, gdy którakolwiek reguła jest naruszona."""
+    problems = [message for violated, message in PARAMETER_RULES if violated(options)]
     if problems:
         raise GitError("invalid_argument", "; ".join(problems), "Popraw wskazane parametry; podgląd daje dry_run=true.")
 
 
 def project_paths(options: CreateOptions) -> dict[str, str]:
+    """Zwraca ścieżki projektu: katalog, README.md, repository/, worktrees/ oraz katalogi z account_directories pod kluczami `account:<nazwa>`."""
     base = os.path.join(options.parent_directory, options.name)
     paths = {"project": base, "readme": os.path.join(base, "README.md"), "repository": os.path.join(base, "repository"),
              "worktrees": os.path.join(base, "worktrees")}
@@ -130,6 +133,7 @@ def project_paths(options: CreateOptions) -> dict[str, str]:
 
 
 def _git(arguments: list[str], cwd: str, env: dict[str, str], error_code: str = "internal") -> str:
+    """Uruchamia git w katalogu `cwd` i zwraca wyjście bez białych znaków na końcach; błąd uruchomienia albo kod różny od 0 daje GitError z kodem `error_code`."""
     try:
         done = subprocess.run(["git", *arguments], cwd=cwd, capture_output=True, text=True, timeout=GIT_TIMEOUT_SECONDS, check=False, env=env)
     except (OSError, subprocess.TimeoutExpired) as error:
@@ -140,7 +144,9 @@ def _git(arguments: list[str], cwd: str, env: dict[str, str], error_code: str = 
 
 
 def identity_available(env: dict[str, str]) -> bool:
+    """Zwraca True, gdy konfiguracja git konta uruchamiającego serwer ma niepuste user.name i user.email."""
     def value(key: str) -> str:
+        """Zwraca wartość klucza konfiguracji git albo pusty napis, gdy klucz nie istnieje."""
         done = subprocess.run(["git", "config", "--get", key], capture_output=True, text=True, check=False, env=env)
         return done.stdout.strip()
     return bool(value("user.name") and value("user.email"))
@@ -192,11 +198,11 @@ def plan(options: CreateOptions, paths: dict[str, str], kind: str) -> list[dict[
                                                  + "".join(f", {name}/" for name in options.account_directories)}]
     if not options.local_only:
         steps.append({"step": "github_repository", "effect": f"repozytorium {options.owner}/{options.name} ({options.visibility}), "
-                                                              f"właściciel typu {kind}: ustawienia scalania, tematy, etykiety, bezpieczeństwo"})
+                                                              f"właściciel typu {kind}: ustawienia scalania, tematy, etykiety, bezpieczeństwo, wyłączone GitHub Actions"})
     steps.append({"step": "template", "effect": f"szablon repozytorium (profil {options.profile}) z nagłówkami, stopkami i banerami w {paths['repository']}"})
     steps.append({"step": "first_commit", "effect": "pierwszy commit z podpisem DCO i stopką autorstwa; core.hooksPath=.githooks"})
     if not options.local_only:
-        steps.append({"step": "push_and_ruleset", "effect": f"push gałęzi {repository_scaffold.DEFAULT_BRANCH} i zestaw reguł {repository_remote.RULESET_NAME}"})
+        steps.append({"step": "push_and_ruleset", "effect": f"push gałęzi {repository_scaffold.DEFAULT_BRANCH} i zestaw reguł {repository_remote.ruleset_name(kind)} bez wymaganych statusów"})
         if options.catalog:
             steps.append({"step": "catalog_entry", "effect": f"gałąź i PR w {options.catalog.repository}, plik {options.catalog.file}"})
     steps.append({"step": "verification", "effect": "test układu repozytorium i porównanie ustawień GitHub"})
@@ -228,12 +234,14 @@ def create_layout(options: CreateOptions, paths: dict[str, str], journal: Journa
 
 
 def remote_url(options: CreateOptions) -> str:
+    """Zwraca adres repozytorium GitHub dla protokołu z remote_protocol: https albo ssh."""
     if options.remote_protocol == "https":
         return f"https://github.com/{options.owner}/{options.name}.git"
     return f"git@github.com:{options.owner}/{options.name}.git"
 
 
 def push_first_commit(options: CreateOptions, repository: str, client: repository_remote.GitHubClient) -> None:
+    """Wypycha gałąź domyślną z pierwszym commitem (przy https z poświadczeniami gh); błąd git daje GitError z kodem unavailable."""
     arguments = ["push", "--quiet", "--set-upstream", "origin", repository_scaffold.DEFAULT_BRANCH]
     if options.remote_protocol == "https":
         arguments = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", *arguments]
@@ -242,7 +250,7 @@ def push_first_commit(options: CreateOptions, repository: str, client: repositor
 
 def configure_remote(options: CreateOptions, kind: str, client: repository_remote.GitHubClient, journal: Journal,
                      github: dict[str, Any], skipped: list[dict[str, str]]) -> None:
-    """Zakłada repozytorium zdalne i ustawia komplet ustawień (Dependabot i płatne funkcje bezpieczeństwa zostają wyłączone)."""
+    """Zakłada repozytorium zdalne i ustawia komplet ustawień (Dependabot, płatne funkcje bezpieczeństwa i GitHub Actions zostają wyłączone)."""
     owner, name = options.owner, options.name
     repository_remote.create_repository(client, owner, kind, repository_remote.creation_body(name, options.description, options.homepage, options.visibility))
     journal.add(f"repozytorium {owner}/{name}", lambda: repository_remote.delete_repository(client, owner, name))
@@ -264,6 +272,7 @@ def configure_remote(options: CreateOptions, kind: str, client: repository_remot
     still_enabled = [feature for feature, state in security.items() if state == "enabled" and not (public and feature in ("secret-scanning", "secret-scanning-push-protection", "code-security"))]
     if still_enabled:
         skipped.append({"step": "security", "reason": f"funkcje wymuszone polityką właściciela i niewyłączone: {', '.join(still_enabled)}"})
+    github["actions"] = repository_remote.disable_actions(client, owner, name)
 
 
 def build_repository(options: CreateOptions, paths: dict[str, str], env: dict[str, str]) -> tuple[str, list[str]]:
@@ -284,6 +293,7 @@ def build_repository(options: CreateOptions, paths: dict[str, str], env: dict[st
 
 
 def layout_test(repository: str, env: dict[str, str]) -> str:
+    """Uruchamia test układu repozytorium i zwraca jego wynik; profil bez testu daje opis pominięcia, a niezaliczony test daje GitError."""
     script = os.path.join("tests", "repository", "test-layout.sh")
     if not os.path.isfile(os.path.join(repository, script)):
         return "pominięty (profil archiwum nie ma testów)"
@@ -341,6 +351,7 @@ def convert(error: Exception) -> GitError:
 
 def run_steps(options: CreateOptions, paths: dict[str, str], kind: str, client: repository_remote.GitHubClient, journal: Journal,
               data: dict[str, Any]) -> None:
+    """Wykonuje kroki zakładania projektu w kolejności planu i zapisuje wyniki w `data`; każdy błąd kroku przerywa przebieg wyjątkiem."""
     env = mcp_environment.command_environment()
     data["created_paths"] = create_layout(options, paths, journal)
     github: dict[str, Any] = data["github"]
@@ -355,7 +366,7 @@ def run_steps(options: CreateOptions, paths: dict[str, str], kind: str, client: 
         _git(["remote", "add", "origin", remote_url(options)], paths["repository"], env)
         push_first_commit(options, paths["repository"], client)
         repository_remote.create_ruleset(client, options.owner, options.name, kind)
-        github["ruleset"] = repository_remote.RULESET_NAME
+        github["ruleset"] = repository_remote.ruleset_name(kind)
     _git(["config", "core.hooksPath", ".githooks"], paths["repository"], env)
     if options.catalog and not options.local_only:
         result = repository_catalog.create_entry(client, options.catalog, options.name, options.description,
@@ -369,7 +380,7 @@ def run_steps(options: CreateOptions, paths: dict[str, str], kind: str, client: 
         expected = {"description": options.description, "private": options.visibility == "private", "delete_branch_on_merge": True,
                     "allow_merge_commit": True, "allow_squash_merge": False, "allow_rebase_merge": False,
                     "default_branch": repository_scaffold.DEFAULT_BRANCH}
-        problems = repository_remote.verify_repository(client, options.owner, options.name, expected)
+        problems = repository_remote.verify_repository(client, options.owner, options.name, kind, expected)
         data["verification"]["github_settings"] = "zgodne" if not problems else problems
         if problems:
             raise GitError("internal", "Ustawienia GitHub niezgodne: " + "; ".join(problems))
