@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import shutil
 
+from danaco_verify.settings import read
 from danaco_verify.techniques.compat import ToolFailure, ToolMissing, run_tool
 
 PROVIDER_VARIABLE = "DANACO_CODE_MCP_VERIFY_PROVIDER"
@@ -28,7 +29,7 @@ ANDROID_SDK_VARIABLE = "DANACO_CODE_MCP_VERIFY_ANDROID_SDK"
 
 def provider_kind() -> str:
     """Funkcja zwraca rodzaj dostawcy programów z zmiennej środowiska: `local` (domyślny) albo `remote`."""
-    kind = os.environ.get(PROVIDER_VARIABLE, "local")
+    kind = read(PROVIDER_VARIABLE, "local")
     if kind not in ("local", "remote"):
         raise ToolFailure(f"zmienna {PROVIDER_VARIABLE} ma wartość {kind!r}, dozwolone: local, remote")
     return kind
@@ -43,8 +44,8 @@ def available(name: str) -> bool:
     if provider_kind() == "remote":
         raise _remote_unavailable()
     if name == "android-sdk":
-        return os.path.isdir(os.environ.get(ANDROID_SDK_VARIABLE, ""))
-    search = os.pathsep.join(filter(None, [os.environ.get(PROGRAMS_PATH_VARIABLE, ""), os.environ.get("PATH", "")]))
+        return os.path.isdir(read(ANDROID_SDK_VARIABLE, ""))
+    search = os.pathsep.join(filter(None, [read(PROGRAMS_PATH_VARIABLE, ""), read("PATH", "")]))
     return shutil.which(name, path=search) is not None
 
 
@@ -52,7 +53,7 @@ def resolve(name: str) -> str:
     """Funkcja zwraca ścieżkę programu od dostawcy; brak programu to ToolMissing (jawny błąd, nigdy pominięcie)."""
     if provider_kind() == "remote":
         raise _remote_unavailable()
-    search = os.pathsep.join(filter(None, [os.environ.get(PROGRAMS_PATH_VARIABLE, ""), os.environ.get("PATH", "")]))
+    search = os.pathsep.join(filter(None, [read(PROGRAMS_PATH_VARIABLE, ""), read("PATH", "")]))
     found = shutil.which(name, path=search)
     if found is None:
         raise ToolMissing(name, ("PATH",))

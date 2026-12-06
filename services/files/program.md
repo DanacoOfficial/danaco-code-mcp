@@ -50,20 +50,14 @@
 | `search` | silnik wyszukiwania plików i treści | `files_search.py` |
 | `state` | rejestr odczytów sesji (kontrola „plik zmieniony od odczytu”) | `files_state.py` |
 | `events` | zdarzenia podglądu operatora | nowy |
-| `header` | polecenie `danaco-header` (`--check`, `--apply`): nagłówek producenta w plikach repozytorium | nowy |
 
 ## Nagłówek producenta
 
-`write_tools` (sekcja „Nagłówek producenta w plikach zapisywanych na polecenie”) zastępuje dawne oznaczenie plików zapisywanych na polecenie
-(wiersz `core.MARK_FULL`, pole `_danaco` w JSON, metadane notebooka, pliki `*.danaco.txt`) trzywierszowym nagłówkiem producenta:
-
-- stała `HEADER_TEMPLATE` (trzy wiersze ASCII, `{year}` = rok UTC pierwszego wstawienia), `comment_syntax`, `header_lines`;
-- `header_state` i `apply_header` rozpoznają stany `missing`, `legacy` (stare oznaczenie), `pair` (para Danaco Nurt), `present`, `foreign`
-  (cudzy `Copyright` albo SPDX) i `unsupported`; `stamp_header` i `stamp_bytes` są wywoływane z `Write`, `Edit` (także przy tworzeniu pliku);
-- usunięte: `mark_line`, `stamp_json`, `sidecar_needed`, `stamp_sidecar`, zapis `metadata["danaco"]` w `NotebookEdit`;
-- oznaczenie w wynikach narzędzi (`MARK_FULL`, `MARK_SHORT` w `core`) bez zmian.
-
-Polecenie `danaco-header` (`tools/danaco-header`, moduł `header`) używa tych samych funkcji; opis i kody wyjścia: `README.md` programu.
+Narzędzia zapisu nie wstawiają nagłówka producenta ani dawnych oznaczeń (wiersz `core.MARK_FULL`, pole `_danaco` w JSON, metadane notebooka,
+pliki `*.danaco.txt`): `Write`, `Edit` i `NotebookEdit` zapisują dokładnie podaną treść. Reguły nagłówka (`HEADER_TEMPLATE`, `comment_syntax`,
+`header_state`, `apply_header`, migracja oznaczenia i pary Danaco Nurt) leżą w samodzielnym module `tools/header/producer_header.py`,
+uruchamianym poleceniem `tools/danaco-header`; brak nagłówka zgłasza kontrola standardu projektu. Oznaczenie w wynikach narzędzi
+(`MARK_FULL`, `MARK_SHORT` w `core`) bez zmian.
 
 ## Zmienne środowiska
 
