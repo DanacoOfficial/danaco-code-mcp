@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Zakładanie i konfiguracja repozytorium GitHub przez `gh`: ustawienia, tematy, właściwości, etykiety, bezpieczeństwo, GitHub Actions, zestaw reguł."""
+"""Zakładanie i konfiguracja repozytorium GitHub przez `gh`: ustawienia, tematy, właściwości, etykiety, GitHub Actions, zestaw reguł."""
 from __future__ import annotations
 
 import json
@@ -31,9 +31,10 @@ MERGE_QUEUE_PARAMETERS = {
     "check_response_timeout_minutes": 360, "grouping_strategy": "ALLGREEN", "max_entries_to_build": 5, "max_entries_to_merge": 5,
     "merge_method": "MERGE", "min_entries_to_merge": 1, "min_entries_to_merge_wait_minutes": 0,
 }
+#: Krotka wymienia ochrony gałęzi domyślnej wymagane w każdym repozytorium: zakaz usunięcia i zakaz force-push.
+BRANCH_PROTECTIONS = ("deletion", "non_fast_forward")
 GITHUB_TIMEOUT_SECONDS = 120
 LABEL_ATTEMPTS = 3
-PAID_FEATURES = ("secret-scanning", "secret-scanning-push-protection", "code-security")
 LABEL_DELAY_SECONDS = 2
 STATUS_PATTERN = re.compile(r"HTTP (\d{3})")
 SCOPES_PATTERN = re.compile(r"^x-oauth-scopes:\s*(.*)$", re.IGNORECASE | re.MULTILINE)
@@ -252,43 +253,10 @@ def synchronize_labels(client: GitHubClient, owner: str, name: str, labels: list
     return len(wanted)
 
 
-def effective_security(client: GitHubClient, owner: str, name: str) -> dict[str, bool]:
-    """Odczytuje faktyczny stan funkcji bezpieczeństwa z GitHub; samo przyjęcie żądania nie oznacza włączenia."""
-    base = repository_path(owner, name)
-    section = client.required("GET", base).get("security_and_analysis") or {}
-
-    def on(field: str) -> bool:
-        return (section.get(field) or {}).get("status") == "enabled"
-
-    fixes = client.api("GET", f"{base}/automated-security-fixes")
-    return {
-        "dependabot-alerts": client.api("GET", f"{base}/vulnerability-alerts").status == 204,
-        "dependabot-security-updates": bool(fixes.ok and isinstance(fixes.data, dict) and fixes.data.get("enabled")),
-        "secret-scanning": on("secret_scanning"),
-        "secret-scanning-push-protection": on("secret_scanning_push_protection"),
-        "code-security": on("code_security"),
-    }
-
-
-def disable_paid_security(client: GitHubClient, owner: str, name: str, public: bool) -> dict[str, str]:
-    """Wyłącza Dependabota (alerty i aktualizacje bezpieczeństwa) oraz płatne funkcje (secret scanning, push protection, code security).
-
-    W repozytorium publicznym secret scanning i push protection są bezpłatne, więc zostają bez zmian; Dependabot jest wyłączany zawsze.
-    Wynik opisuje stan faktyczny po zmianie: `disabled` albo `enabled` (funkcja wymuszona polityką właściciela albo bezpłatna w repozytorium publicznym).
-    """
-    base = repository_path(owner, name)
-    client.api("DELETE", f"{base}/automated-security-fixes")
-    client.api("DELETE", f"{base}/vulnerability-alerts")
-    if not public:
-        for field in ("secret_scanning_push_protection", "secret_scanning", "code_security"):
-            client.api("PATCH", base, {"security_and_analysis": {field: {"status": "disabled"}}})
-    return {feature: "enabled" if state else "disabled" for feature, state in effective_security(client, owner, name).items()}
-
-
 def disable_actions(client: GitHubClient, owner: str, name: str) -> str:
     """Wyłącza GitHub Actions w repozytorium i zwraca stan faktyczny `disabled`; Actions włączone po zmianie dają błąd.
 
-    Po stronie GitHub nie wykonuje się żaden test ani analiza, także workflow uruchamiane przez GitHub bez pliku w repozytorium.
+    Po stronie GitHub nie wykonuje się żaden test ani analiza kodu, także workflow uruchamiane przez GitHub bez pliku w repozytorium.
     """
     client.required("PUT", f"{repository_path(owner, name)}/actions/permissions", {"enabled": False})
     if actions_enabled(client, owner, name):
@@ -307,44 +275,66 @@ def ruleset_name(kind: str) -> str:
     return RULESET_NAME if kind == "Organization" else USER_RULESET_NAME
 
 
-def ruleset_body(kind: str) -> dict:
-    """Buduje zestaw reguł gałęzi domyślnej bez wymaganych statusów commitów: kolejka scalania (organizacja), zakaz usunięcia i force-push.
+def inherited_rules(client: GitHubClient, owner: str, name: str, branch: str) -> frozenset[str]:
+    """Zwraca rodzaje reguł gałęzi, które repozytorium dziedziczy z zestawów organizacji i przedsiębiorstwa (pusty zbiór, gdy brak odczytu)."""
+    result = client.api("GET", f"{repository_path(owner, name)}/rules/branches/{urllib.parse.quote(branch)}")
+    if not result.ok or not isinstance(result.data, list):
+        return frozenset()
+    return frozenset(str(item.get("type")) for item in result.data
+                     if isinstance(item, dict) and item.get("ruleset_source_type", "Repository") != "Repository")
 
-    Testy i kontrole działają wyłącznie lokalnie (`tools/verify/verify.py --level full` przed dodaniem pull requestu do kolejki), więc zestaw
-    nie wymaga statusów, a kolejka scala pull request bez oczekiwania na kontrole GitHub. Kolejka scalania istnieje tylko w repozytoriach
-    organizacji: repozytorium konta osobistego dostaje zakaz usunięcia i force-push, bez obejścia dla administratorów organizacji.
+
+def ruleset_body(kind: str, inherited: frozenset[str] = frozenset()) -> dict:
+    """Buduje zestaw reguł gałęzi domyślnej bez wymaganych statusów commitów.
+
+    W organizacji zestaw „Kolejka scalania” zawiera kolejkę scalania (merge commit) z obejściem dla administratorów organizacji przez pull
+    request. Zakaz usunięcia i force-push dochodzi do zestawu tylko wtedy, gdy nie daje go zestaw nadrzędny (`inherited`); w DanacoOfficial
+    daje go zestaw przedsiębiorstwa „Ochrona main (przedsiębiorstwo)”, a pull request i podpisy commitów zestaw organizacji „Ochrona main
+    i wydań”. Repozytorium konta osobistego (bez kolejki scalania i zestawów nadrzędnych) dostaje zestaw „Ochrona gałęzi domyślnej” z zakazem
+    usunięcia i force-push. Testy i kontrole działają wyłącznie lokalnie, więc zestaw nie wymaga statusów.
     """
-    rules: list[dict] = [{"type": "deletion"}, {"type": "non_fast_forward"}]
+    rules: list[dict] = []
     body: dict = {"name": ruleset_name(kind), "target": "branch", "enforcement": "active",
                   "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}}, "rules": rules}
     if kind == "Organization":
-        rules.insert(0, {"type": "merge_queue", "parameters": dict(MERGE_QUEUE_PARAMETERS)})
+        rules.append({"type": "merge_queue", "parameters": dict(MERGE_QUEUE_PARAMETERS)})
         body["bypass_actors"] = [{"actor_id": 1, "actor_type": "OrganizationAdmin", "bypass_mode": "pull_request"}]
+    rules.extend({"type": protection} for protection in BRANCH_PROTECTIONS if kind != "Organization" or protection not in inherited)
     return body
 
 
-def create_ruleset(client: GitHubClient, owner: str, name: str, kind: str) -> None:
-    client.required("POST", f"{repository_path(owner, name)}/rulesets", ruleset_body(kind))
+def create_ruleset(client: GitHubClient, owner: str, name: str, kind: str, branch: str) -> list[str]:
+    """Zakłada zestaw reguł gałęzi domyślnej z uwzględnieniem reguł dziedziczonych i zwraca rodzaje reguł zestawu."""
+    body = ruleset_body(kind, inherited_rules(client, owner, name, branch) if kind == "Organization" else frozenset())
+    client.required("POST", f"{repository_path(owner, name)}/rulesets", body)
+    return [rule["type"] for rule in body["rules"]]
+
+
+def ruleset_problems(client: GitHubClient, base: str, wanted: dict) -> list[str]:
+    """Porównuje rodzaje reguł zestawu repozytorium nazwanego jak `wanted` z oczekiwanymi i zwraca rozbieżności (pusta lista, gdy zgodne)."""
+    rulesets = client.required("GET", f"{base}/rulesets") or []
+    found = next((item for item in rulesets if item.get("name") == wanted["name"] and item.get("source_type", "Repository") == "Repository"), None)
+    if found is None:
+        return [f"brak zestawu reguł {wanted['name']}"]
+    rules = client.required("GET", f"{base}/rulesets/{found['id']}").get("rules") or []
+    types, expected_types = sorted(str(rule.get("type")) for rule in rules), sorted(rule["type"] for rule in wanted["rules"])
+    if types != expected_types:
+        return [f"zestaw reguł {wanted['name']}: reguły {', '.join(types)}, oczekiwano {', '.join(expected_types)}"]
+    return []
 
 
 def verify_repository(client: GitHubClient, owner: str, name: str, kind: str, expected: dict[str, object]) -> list[str]:
     """Porównuje ustawienia zapisane na GitHub z oczekiwanymi i zwraca listę rozbieżności (pusta, gdy zgodne).
 
-    Sprawdza pola repozytorium, rodzaje reguł zestawu reguł repozytorium (w tym brak reguły wymaganych statusów) i wyłączenie GitHub Actions.
+    Sprawdza pola repozytorium, rodzaje reguł zestawu reguł repozytorium (w tym brak reguły wymaganych statusów; zakaz usunięcia i force-push
+    jest w zestawie, gdy nie daje go zestaw nadrzędny) i wyłączenie GitHub Actions.
     """
     base = repository_path(owner, name)
     data = client.required("GET", base)
     problems = [f"{key}: jest {data.get(key)!r}, oczekiwano {value!r}" for key, value in expected.items() if data.get(key) != value]
-    wanted = ruleset_body(kind)
-    rulesets = client.required("GET", f"{base}/rulesets") or []
-    found = next((item for item in rulesets if item.get("name") == wanted["name"] and item.get("source_type", "Repository") == "Repository"), None)
-    if found is None:
-        problems.append(f"brak zestawu reguł {wanted['name']}")
-    else:
-        rules = client.required("GET", f"{base}/rulesets/{found['id']}").get("rules") or []
-        types, expected_types = sorted(str(rule.get("type")) for rule in rules), sorted(rule["type"] for rule in wanted["rules"])
-        if types != expected_types:
-            problems.append(f"zestaw reguł {wanted['name']}: reguły {', '.join(types)}, oczekiwano {', '.join(expected_types)}")
+    branch = str(expected.get("default_branch") or data.get("default_branch") or "main")
+    inherited = inherited_rules(client, owner, name, branch) if kind == "Organization" else frozenset()
+    problems.extend(ruleset_problems(client, base, ruleset_body(kind, inherited)))
     if actions_enabled(client, owner, name):
         problems.append("GitHub Actions: włączone, oczekiwano wyłączonych")
     return problems

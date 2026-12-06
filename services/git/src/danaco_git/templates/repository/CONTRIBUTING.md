@@ -23,7 +23,7 @@ Dokument obowiązuje każdego, kto zmienia repozytorium `@@PROJECT@@`. Szczegó�
    i force-push są zablokowane zestawami reguł.
 5. Testy i kontrole działają wyłącznie lokalnie: przed dodaniem pull requestu do kolejki scalania gałąź jest aktualna względem `main`,
    a pełna weryfikacja lokalna `tools/verify/verify.py --level full` kończy się kodem 0 (opis poziomów w `tools/verify/README.md`).
-   Po stronie GitHub nie wykonuje się żaden test ani analiza (brak workflow, GitHub Actions wyłączone, brak wymaganych statusów).
+   Po stronie GitHub nie wykonuje się żaden test ani analiza kodu (brak workflow, GitHub Actions wyłączone, brak wymaganych statusów).
 6. Kontrola standardu projektu (`tools/standard/check-project-standard.py`) działa w hakach i w pełnej weryfikacji; jej reguły i konfigurację
    opisuje `tools/standard/README.md`. Plików kontroli nie zmienia się lokalnie.
 

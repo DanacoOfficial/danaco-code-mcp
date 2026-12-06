@@ -23,7 +23,7 @@ Odczyt stanu i zmian repozytorium oraz zapisy pod ścisłą polityką: `GitStatu
 
 ## Moduły
 
-`repo` (wywołania git, ścieżki, rewizje), `status`, `history` (log, show, diff), `writes` (gałęzie, rewizja), `policy`, `tools` (ToolSpec), `program` (deklaracja), `repository_tool` (narzędzie GitRepositoryCreate), `repository_create` (przebieg), `repository_scaffold` (szablon), `repository_banner` (grafiki), `repository_remote` (GitHub), `repository_catalog` (wpis w katalogu projektów). Dane szablonu: `danaco_git/templates` (wykaz `manifest.tsv`, `repository/`, `project/`, `assets/`, `fonts/`).
+`repo` (wywołania git, ścieżki, rewizje), `status`, `history` (log, show, diff), `writes` (gałęzie, rewizja), `policy`, `tools` (ToolSpec), `program` (deklaracja), `repository_tool` (narzędzie GitRepositoryCreate), `repository_create` (przebieg), `repository_scaffold` (szablon), `repository_banner` (grafiki), `repository_remote` (GitHub), `repository_security` (bezpieczeństwo repozytorium GitHub), `repository_catalog` (wpis w katalogu projektów). Dane szablonu: `danaco_git/templates` (wykaz `manifest.tsv`, `repository/`, `project/`, `assets/`, `fonts/`).
 
 Manifest: `program.md`. Testy: `git/tests`.
 

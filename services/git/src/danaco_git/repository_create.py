@@ -20,7 +20,7 @@ from typing import Any, Callable, Iterable
 
 from danaco_core import mcp_environment, mcp_guard
 
-from danaco_git import policy, repository_banner, repository_catalog, repository_remote, repository_scaffold
+from danaco_git import policy, repository_banner, repository_catalog, repository_remote, repository_scaffold, repository_security
 from danaco_git.repo import GitError
 
 TOOL = "GitRepositoryCreate"
@@ -198,7 +198,8 @@ def plan(options: CreateOptions, paths: dict[str, str], kind: str) -> list[dict[
                                                  + "".join(f", {name}/" for name in options.account_directories)}]
     if not options.local_only:
         steps.append({"step": "github_repository", "effect": f"repozytorium {options.owner}/{options.name} ({options.visibility}), "
-                                                              f"właściciel typu {kind}: ustawienia scalania, tematy, etykiety, bezpieczeństwo, wyłączone GitHub Actions"})
+                                                              f"właściciel typu {kind}: ustawienia scalania, tematy, etykiety, konfiguracja bezpieczeństwa organizacji "
+                                                              f"(Dependabot, skanowanie sekretów w repozytorium publicznym, bez CodeQL), wyłączone GitHub Actions"})
     steps.append({"step": "template", "effect": f"szablon repozytorium (profil {options.profile}) z nagłówkami, stopkami i banerami w {paths['repository']}"})
     steps.append({"step": "first_commit", "effect": "pierwszy commit z podpisem DCO i stopką autorstwa; core.hooksPath=.githooks"})
     if not options.local_only:
@@ -250,7 +251,7 @@ def push_first_commit(options: CreateOptions, repository: str, client: repositor
 
 def configure_remote(options: CreateOptions, kind: str, client: repository_remote.GitHubClient, journal: Journal,
                      github: dict[str, Any], skipped: list[dict[str, str]]) -> None:
-    """Zakłada repozytorium zdalne i ustawia komplet ustawień (Dependabot, płatne funkcje bezpieczeństwa i GitHub Actions zostają wyłączone)."""
+    """Zakłada repozytorium zdalne i ustawia komplet ustawień: konfiguracja bezpieczeństwa organizacji i wyłączone GitHub Actions."""
     owner, name = options.owner, options.name
     repository_remote.create_repository(client, owner, kind, repository_remote.creation_body(name, options.description, options.homepage, options.visibility))
     journal.add(f"repozytorium {owner}/{name}", lambda: repository_remote.delete_repository(client, owner, name))
@@ -266,12 +267,15 @@ def configure_remote(options: CreateOptions, kind: str, client: repository_remot
     else:
         skipped.append({"step": "custom_properties", "reason": "właściciel jest kontem osobistym (właściwości istnieją tylko w organizacji)"})
     github["labels"] = repository_remote.synchronize_labels(client, owner, name, repository_remote.load_labels())
-    public = options.visibility == "public"
-    security = repository_remote.disable_paid_security(client, owner, name, public)
+    security, configuration = repository_security.apply_security(client, owner, name, kind, options.visibility)
     github["security"] = security
-    still_enabled = [feature for feature, state in security.items() if state == "enabled" and not (public and feature in ("secret-scanning", "secret-scanning-push-protection", "code-security"))]
-    if still_enabled:
-        skipped.append({"step": "security", "reason": f"funkcje wymuszone polityką właściciela i niewyłączone: {', '.join(still_enabled)}"})
+    github["security_configuration"] = configuration or None
+    if kind == "Organization" and not configuration:
+        skipped.append({"step": "security_configuration", "reason": f"organizacja nie ma konfiguracji bezpieczeństwa domyślnej dla repozytoriów "
+                                                                f"{options.visibility}; funkcje włączone przez API repozytorium"})
+    differences = repository_security.security_differences(security, options.visibility)
+    if differences:
+        skipped.append({"step": "security", "reason": "stan funkcji bezpieczeństwa różny od standardu: " + "; ".join(differences)})
     github["actions"] = repository_remote.disable_actions(client, owner, name)
 
 
@@ -365,8 +369,9 @@ def run_steps(options: CreateOptions, paths: dict[str, str], kind: str, client: 
     if not options.local_only:
         _git(["remote", "add", "origin", remote_url(options)], paths["repository"], env)
         push_first_commit(options, paths["repository"], client)
-        repository_remote.create_ruleset(client, options.owner, options.name, kind)
+        rules = repository_remote.create_ruleset(client, options.owner, options.name, kind, repository_scaffold.DEFAULT_BRANCH)
         github["ruleset"] = repository_remote.ruleset_name(kind)
+        github["ruleset_rules"] = rules
     _git(["config", "core.hooksPath", ".githooks"], paths["repository"], env)
     if options.catalog and not options.local_only:
         result = repository_catalog.create_entry(client, options.catalog, options.name, options.description,

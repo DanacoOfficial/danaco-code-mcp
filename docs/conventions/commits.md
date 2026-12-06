@@ -13,7 +13,7 @@
 
 Komunikaty commitów mają format [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), a każdy
 commit ma podpis DCO (Developer Certificate of Origin 1.1). Wszystkie testy i kontrole działają lokalnie na serwerze Danaco. Po stronie
-GitHub nie wykonuje się żaden test ani analiza: repozytorium nie ma workflow, GitHub Actions są wyłączone w ustawieniach repozytorium, a zestawy
+GitHub nie wykonuje się żaden test ani analiza kodu: repozytorium nie ma workflow, GitHub Actions są wyłączone w ustawieniach repozytorium, a zestawy
 reguł nie wymagają statusów commitów. Commity zakresu od `origin/main` sprawdza `tools/ci/check-commits.sh` w weryfikacji lokalnej
 `tools/verify/verify.py` (poziomy `pre-push`, `full` i `release`).
 
