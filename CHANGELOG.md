@@ -71,9 +71,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet silnika
   `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-cli/repository/packages/engine` (zmienna `DANACO_CODE_MCP_CODE_CLI_ENGINE`).
 - Nazwa spółki w `LICENSE`, `NOTICE`, `README.md` i we wzorcu repozytorium ma jedną postać: „Danaco Holding Group Sp. z o.o.”.
-- Kontrola zmian bez GitHub Actions: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
-  `tools/verify/verify.py --level full --post-status`, zestaw reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md`
-  opisują scalanie po statusie `danaco/verification` z wymogiem aktualności gałęzi zamiast kolejki scalania GitHub.
+- Kontrola zmian wyłącznie lokalna: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
+  `tools/verify/verify.py`, zestawy reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md` opisują scalanie przez
+  kolejkę scalania GitHub bez wymaganych statusów commitów. Po stronie GitHub nie wykonuje się żaden test ani analiza (GitHub Actions wyłączone
+  w ustawieniach repozytorium, brak workflow).
 
 ### Removed
 
