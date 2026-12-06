@@ -6,7 +6,7 @@
 # Responsibility:   MCP tool ProjectVerify: runs the verification engine from agent sessions.
 # Dependencies:     danaco_verify (engine), danaco_core
 # Author:           Danaco Official
-# Version:          1.0.0
+# Version:          1.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Narzędzie ProjectVerify: weryfikacja projektu silnikiem danaco_verify (ten sam silnik co polecenie danaco-project-verify): ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki."""
 from __future__ import annotations
@@ -24,6 +24,7 @@ if os.path.isdir(_ENGINE) and _ENGINE not in sys.path:
     sys.path.insert(0, _ENGINE)
 
 from danaco_verify import engine, registry, settings  # noqa: E402
+from danaco_verify.area import SCOPES  # noqa: E402
 
 NAME = "ProjectVerify"
 ANNOTATIONS = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True}
@@ -33,7 +34,7 @@ DESCRIPTION = """Weryfikuje projekt Danaco silnikiem weryfikacji: znajduje błę
 # Instrukcje
 - path wskazuje katalog w repozytorium git (także podkatalog); bez path działa katalog roboczy serwera.
 - mode=check (domyślnie) tylko sprawdza i nie zmienia plików; mode=fix zapisuje poprawki obszarów, które je mają, i oznacza ustalenia fix_applied=true.
-- scope: staged (pliki z indeksu, szybki), full (wszystkie pliki; przed scaleniem), release (pełny z obszarami wydania).
+- scope: staged (pliki z indeksu, szybki), changed (pliki zmienione względem gałęzi bazowej, commity i testy dotknięte zmianą; przed wypchnięciem), full (wszystkie pliki; przed scaleniem), release (pełny z obszarami wydania).
 - areas zawęża obszary (identyfikatory); bez areas działają wszystkie obszary zakresu. Wykaz obszarów zwraca wywołanie z areas=["list"].
 - format: text (domyślnie) albo json. Wynik zawiera status każdego obszaru i ustalenia z polami rule, path, line, column, message, expected i fix_applied oraz liczby według reguł.
 - Programy zewnętrzne (lintery, analizatory, PostgreSQL, przeglądarka) silnik bierze z PATH i katalogów ze zmiennej DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR albo z serwera zdalnego (DANACO_CODE_MCP_VERIFY_REMOTE_URL i DANACO_CODE_MCP_VERIFY_REMOTE_TOKEN_FILE). Brak programu w obu źródłach to jawny błąd z instrukcją (status missing), nigdy zaliczenie.
@@ -46,7 +47,7 @@ AREAS_LIST = "list"
 PROPERTIES = {
     "path": {"type": "string", "description": "Katalog w repozytorium git (także podkatalog). Domyślnie katalog roboczy serwera."},
     "mode": {"type": "string", "enum": list(engine.MODES), "description": "check: tylko sprawdza; fix: stosuje poprawki bezpieczne. Domyślnie check."},
-    "scope": {"type": "string", "enum": ["staged", "full", "release"], "description": "Zakres: staged (indeks), full (wszystkie pliki), release (pełny z obszarami wydania). Domyślnie full."},
+    "scope": {"type": "string", "enum": list(SCOPES), "description": "Zakres: staged (indeks), changed (zmiany względem gałęzi bazowej), full (wszystkie pliki), release (pełny z obszarami wydania). Domyślnie full."},
     "areas": {"type": "array", "items": {"type": "string"}, "description": "Identyfikatory obszarów; [\"list\"] zwraca wykaz obszarów. Domyślnie wszystkie obszary zakresu."},
     "format": {"type": "string", "enum": ["text", "json"], "description": "Postać tekstu wyniku: text albo json. Domyślnie text."},
 }
@@ -58,7 +59,7 @@ def handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     """Wykonuje weryfikację; błędy wywołania i konfiguracji to ArgumentError albo ToolError z podpowiedzią."""
     path = core.text_argument(arg, "path", high=4096) or os.getcwd()
     mode = core.choice_argument(arg, "mode", engine.MODES, "check")
-    scope = core.choice_argument(arg, "scope", ("staged", "full", "release"), "full")
+    scope = core.choice_argument(arg, "scope", SCOPES, "full")
     fmt = core.choice_argument(arg, "format", ("text", "json"), "text")
     names = [str(item) for item in (arg.get("areas") or [])]
     try:

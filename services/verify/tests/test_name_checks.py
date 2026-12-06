@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           test-suite/verify/test_name_checks.py
+# Module:           services/verify/tests/test_name_checks.py
 # Responsibility:   Corpus of the name rules: at least five injected Polish members found at the exact place, three correct names, and the rename with references.
 # Dependencies:     services/verify/src/danaco_verify/techniques/names/checks.py
 # Author:           Danaco Official

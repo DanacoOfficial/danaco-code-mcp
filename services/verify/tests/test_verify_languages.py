@@ -12,14 +12,33 @@
 być żadnego ustalenia reguły). Wykrywanie ekosystemów działa na liście plików i zbiorze dostępnych programów, więc przypadki nie zależą od programów serwera."""
 import json
 import os
+import stat
+import subprocess
 import sys
+import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
-from danaco_verify.techniques.compat import ToolFailure, ToolMissing  # noqa: E402
-import support  # noqa: F401
-from danaco_verify.techniques.languages import csharp_rules, ecosystems, go_rules, kotlin_rules, provider, python_rules, rust_rules, shell_rules, sql_rules, typescript_rules  # noqa: E402
+import support
+from danaco_verify.providers import (
+    LocalProvider,
+    ProviderChain,
+    RunResult,
+)
+from danaco_verify.techniques.compat import ToolMissing, use_chain
+from danaco_verify.techniques.languages import (
+    csharp_rules,
+    ecosystems,
+    go_rules,
+    kotlin_rules,
+    provider,
+    python_rules,
+    rust_rules,
+    shell_rules,
+    sql_rules,
+    typescript_rules,
+)
 
 CORPUS = os.path.join(HERE, "language_corpus", "languages")
 MIN_BUG, MIN_GOOD = 5, 3
@@ -41,8 +60,10 @@ class EcosystemCorpus(unittest.TestCase):
 
     corpus = load("ecosystems.json")
 
-    def run_group(self, group: str, rule: str) -> None:
+    def run_group(self, group: str, rule: str) -> int:
+        """Metoda sprawdza przypadki grupy korpusu i zwraca liczbę sprawdzonych przypadków."""
         cases = self.corpus[group]
+        checked = 0
         self.assertGreaterEqual(len(cases["bug"]), MIN_BUG, f"reguła {rule}: za mało przykładów z błędem")
         self.assertGreaterEqual(len(cases["good"]), MIN_GOOD, f"reguła {rule}: za mało przykładów poprawnych")
         for kind in ("bug", "good"):
@@ -53,12 +74,14 @@ class EcosystemCorpus(unittest.TestCase):
                 self.assertEqual(wanted, got, f"{rule} {kind} {number}: oczekiwano {sorted(wanted)}, jest {sorted(got)}")
                 if kind == "good":
                     self.assertEqual([], [item for item in found if item.rule == rule], f"{rule} good {number}")
+                checked += 1
+        return checked
 
     def test_tool_missing(self) -> None:
-        self.run_group("tool-missing", "ecosystem.tool-missing")
+        self.assertGreaterEqual(self.run_group("tool-missing", "ecosystem.tool-missing"), MIN_BUG + MIN_GOOD)
 
     def test_no_suite(self) -> None:
-        self.run_group("no-suite", "ecosystem.no-suite")
+        self.assertGreaterEqual(self.run_group("no-suite", "ecosystem.no-suite"), MIN_BUG + MIN_GOOD)
 
     def test_message_has_instruction_and_place(self) -> None:
         found = ecosystems.check(["src/app.py"], {}, set())
@@ -214,26 +237,38 @@ class KotlinRuleCorpus(RuleCorpusBase, unittest.TestCase):
     path = "src/X.kt"
 
 
+class FakeRemote:
+    """Klasa FakeRemote udaje dostawcę zdalnego: zapisuje wywołania i zwraca stały wynik."""
+
+    name = "remote"
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, list[str], dict]] = []
+
+    def run(self, program: str, arguments: list[str], cwd: str, *, files: dict | None = None, timeout: int | None = None, **_: object) -> RunResult:
+        self.calls.append((program, list(arguments), dict(files or {})))
+        return RunResult(0, "zdalnie\n", "", {}, "remote")
+
+
 class ProviderTests(unittest.TestCase):
-    """Klasa ProviderTests sprawdza dostawcę programów: konfigurację zmiennymi DANACO_CODE_MCP_VERIFY_* i jawny błąd zamiast pominięcia."""
+    """Klasa ProviderTests sprawdza dostęp zestawów językowych do programów: ten sam łańcuch dostawców co w pozostałych obszarach i jawny błąd zamiast pominięcia."""
 
     def with_environment(self, **values: str):
         saved = {name: os.environ.get(name) for name in values}
         os.environ.update(values)
         self.addCleanup(lambda: [os.environ.pop(name, None) if old is None else os.environ.__setitem__(name, old) for name, old in saved.items()])
 
-    def test_programs_path_variable_extends_search(self) -> None:
-        import stat
-        import tempfile
+    def test_programs_directory_of_the_chain_extends_search(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             program = os.path.join(directory, "danaco-fake-tool")
             with open(program, "w", encoding="utf-8") as stream:
-                stream.write("#!/bin/sh\nexit 0\n")
+                stream.write("#!/bin/sh\necho lokalnie\n")
             os.chmod(program, os.stat(program).st_mode | stat.S_IXUSR)
             self.assertFalse(provider.available("danaco-fake-tool"))
-            self.with_environment(**{provider.PROGRAMS_PATH_VARIABLE: directory})
-            self.assertTrue(provider.available("danaco-fake-tool"))
-            self.assertEqual(program, provider.resolve("danaco-fake-tool"))
+            with use_chain(ProviderChain(LocalProvider([directory]))):
+                self.assertTrue(provider.available("danaco-fake-tool"))
+                self.assertEqual(program, provider.resolve("danaco-fake-tool"))
+                self.assertEqual((0, "lokalnie\n", ""), provider.execute("danaco-fake-tool", [], directory, 30))
 
     def test_missing_program_is_explicit_error(self) -> None:
         with self.assertRaises(ToolMissing):
@@ -243,17 +278,21 @@ class ProviderTests(unittest.TestCase):
         self.with_environment(**{provider.ANDROID_SDK_VARIABLE: "/nonexistent-sdk"})
         self.assertFalse(provider.available("android-sdk"))
 
-    def test_remote_provider_without_interface_is_explicit_error(self) -> None:
-        self.with_environment(**{provider.PROVIDER_VARIABLE: "remote"})
-        with self.assertRaises(ToolFailure):
-            provider.available("ruff")
-        with self.assertRaises(ToolFailure):
-            provider.resolve("ruff")
+    def test_program_missing_locally_runs_on_the_remote_provider_with_tracked_files(self) -> None:
+        remote = FakeRemote()
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(["git", "-C", directory, "init", "-q"], check=True)
+            with open(os.path.join(directory, "a.py"), "w", encoding="utf-8") as stream:
+                stream.write("x = 1\n")
+            with use_chain(ProviderChain(LocalProvider(), remote)):
+                self.assertTrue(provider.available("danaco-no-such-program"))
+                self.assertEqual((0, "zdalnie\n", ""), provider.execute("danaco-no-such-program", ["--check", "a.py"], directory, 30))
+        self.assertEqual([("danaco-no-such-program", ["--check", "a.py"], {"a.py": b"x = 1\n"})], remote.calls)
 
-    def test_unknown_provider_kind_is_rejected(self) -> None:
-        self.with_environment(**{provider.PROVIDER_VARIABLE: "ftp"})
-        with self.assertRaises(ToolFailure):
-            provider.provider_kind()
+    def test_android_sdk_is_never_taken_from_the_remote_provider(self) -> None:
+        self.with_environment(**{provider.ANDROID_SDK_VARIABLE: "/nonexistent-sdk"})
+        with use_chain(ProviderChain(LocalProvider(), FakeRemote())):
+            self.assertFalse(provider.available("android-sdk"))
 
     def test_no_server_specific_paths_in_language_suites(self) -> None:
         directory = os.path.join(HERE, "..", "src", "danaco_verify", "techniques", "languages")

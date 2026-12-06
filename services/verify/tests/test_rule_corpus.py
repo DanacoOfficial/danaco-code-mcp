@@ -79,6 +79,15 @@ def literal_length(node: ast.AST, assigned: dict[str, int]) -> int:
     return 0
 
 
+def corpus_rule(node: ast.AST) -> str | None:
+    """Funkcja zwraca regułę z wywołania `self.corpus(reguła, ...)` albo `self.assert_corpus(reguła, ...)` z co najmniej dwoma argumentami, inaczej None."""
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in ("corpus", "assert_corpus")):
+        return None
+    if len(node.args) < 2 or not isinstance(node.args[0], ast.Constant) or not isinstance(node.args[0].value, str):
+        return None
+    return node.args[0].value
+
+
 def call_corpus(counts: dict[str, list[int]]) -> None:
     """Funkcja liczy wywołania `self.corpus(reguła, błędne, poprawne)` i `self.assert_corpus(...)` w testach runtime i SEO."""
     for name in ("test_seo.py", "test_runtime.py"):
@@ -87,12 +96,10 @@ def call_corpus(counts: dict[str, list[int]]) -> None:
         for function in ast.walk(tree):
             if not isinstance(function, ast.FunctionDef):
                 continue
-            assigned = {target.id: len(statement.value.elts) for statement in ast.walk(function) if isinstance(statement, ast.Assign) and isinstance(statement.value, (ast.List, ast.Tuple))
-                        for target in statement.targets if isinstance(target, ast.Name)}
             for call in ast.walk(function):
-                if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr in ("corpus", "assert_corpus") and len(call.args) >= 2 \
-                        and isinstance(call.args[0], ast.Constant) and isinstance(call.args[0].value, str):
-                    add(counts, call.args[0].value, MIN_BUG, MIN_GOOD)  # Pomocnik corpus albo assert_corpus sam wymaga co najmniej pięciu błędnych i trzech poprawnych przypadków.
+                rule = corpus_rule(call)
+                if rule is not None:
+                    add(counts, rule, MIN_BUG, MIN_GOOD)  # Metoda testu corpus albo assert_corpus sama wymaga co najmniej pięciu błędnych i trzech poprawnych przypadków.
 
 
 def table_corpus(counts: dict[str, list[int]]) -> None:
@@ -125,6 +132,15 @@ def table_corpus(counts: dict[str, list[int]]) -> None:
     import test_external_examples as external  # noqa: PLC0415
     add(counts, "secrets.detected", len(external.SECRETS_BUGS), len(external.SECRETS_OKS))
     add(counts, "audit.vulnerable-dependency", len(external.AUDIT_BUGS), len(external.AUDIT_OKS))
+    import test_repository_areas as areas  # noqa: PLC0415
+    for rule, bugs, oks in (("whitespace.diff-check", areas.WHITESPACE_BUGS, areas.WHITESPACE_OKS), ("commits.convention", areas.COMMITS_BUGS, areas.COMMITS_OKS),
+                            ("dead-code.unused", areas.DEAD_CODE_BUGS, areas.DEAD_CODE_OKS), ("tests.shell-failed", areas.SHELL_BUGS, areas.SHELL_OKS),
+                            ("tests.changed-failed", areas.CHANGED_TESTS_BUGS, areas.CHANGED_TESTS_OKS), ("tests.property-failed", areas.PROPERTY_BUGS, areas.PROPERTY_OKS)):
+        add(counts, rule, len(bugs), len(oks))
+    for rule, _code, _output in areas.QUALITY_BUGS:
+        add(counts, rule, 1, 0)
+    for rule in {row[0] for row in areas.QUALITY_BUGS}:
+        add(counts, rule, 0, len(areas.QUALITY_OKS))
 
 
 def example_counts() -> dict[str, list[int]]:

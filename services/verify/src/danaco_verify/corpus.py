@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import tempfile
 
-from danaco_verify import engine
+from danaco_verify import engine, sandbox
 from danaco_verify.providers import ProgramMissing
 from danaco_verify.settings import Settings, override
 
@@ -66,7 +66,9 @@ def run_variant(case: str, variant: str, spec: dict, area: str) -> list:
                 report = engine.run(root, scope=spec.get("scope", "full"), areas=[area], settings=settings)
         except ProgramMissing as error:
             raise CaseSkipped(f"niesprawdzone: {error}") from None
-        findings = [item for result in report.results for item in result.findings]
+        # Reguła tests.leaves-no-files należy do przebiegu, nie do obszaru przypadku; repozytorium przypadku nie ma .gitignore, a programy testów zostawiają w nim
+        # pliki takie jak Cargo.lock, więc korpus porównuje wyłącznie ustalenia obszaru, a regułę sprawdza test_sandbox.py.
+        findings = [item for result in report.results for item in result.findings if item.rule != sandbox.RULE]
         missing = [result for result in report.results if result.status == "missing"]
         if missing:
             raise CaseSkipped("niesprawdzone: " + (missing[0].detail[0] if missing[0].detail else "brak programu"))

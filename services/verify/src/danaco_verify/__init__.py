@@ -6,12 +6,12 @@
 # Responsibility:   Public API of the verification engine: version, results, areas, providers and the run function.
 # Dependencies:     danaco_verify submodules
 # Author:           Danaco Official
-# Version:          1.0.0
+# Version:          1.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Silnik weryfikacji projektu Danaco: jedna biblioteka dla narzędzia MCP ProjectVerify, polecenia danaco-project-verify i szablonu repozytorium."""
 from __future__ import annotations
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 from danaco_verify.area import Area, AreaContext  # noqa: E402
 from danaco_verify.engine import run  # noqa: E402

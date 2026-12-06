@@ -25,7 +25,7 @@ class RegistryError(ValueError):
 
 
 def register(cls: type[Area]) -> type[Area]:
-    """Dekorator rejestrujący klasę obszaru; identyfikator musi być niepusty i unikalny, zakresy z listy staged, full, release."""
+    """Dekorator rejestrujący klasę obszaru; identyfikator musi być niepusty i unikalny, zakresy z listy SCOPES (staged, changed, full, release)."""
     area = cls()
     if not area.id or not area.title:
         raise RegistryError(f"obszar {cls.__name__} musi mieć niepuste pola id i title")
@@ -63,7 +63,7 @@ def select(names: Iterable[str] | None, scope: str) -> list[Area]:
     unknown = [name for name in wanted if name not in _AREAS]
     if unknown:
         raise RegistryError(f"nieznane obszary {unknown}; dostępne {sorted(_AREAS)}")
-    return [area for area in _AREAS.values() if (area.id in wanted if wanted else scope in area.scopes)]
+    return [area for area in _AREAS.values() if (area.id in wanted if wanted else area.runs_in(scope))]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

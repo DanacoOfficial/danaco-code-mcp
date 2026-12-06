@@ -51,7 +51,7 @@ class Configurability(Area):
         """Zwraca ustalenia testu konfigurowalności na plikach zakresu; `.env.example` jest porównywany tylko w zakresach pełnych."""
         contents = {name: ctx.read(name) for name in ctx.files if os.path.isfile(ctx.path(name))}
         env_path = ctx.path(".env.example")
-        env_text = ctx.read(".env.example") if os.path.exists(env_path) and ctx.scope != "staged" else None
+        env_text = ctx.read(".env.example") if os.path.exists(env_path) and not ctx.limited else None
         exceptions = ctx.read(EXCEPTIONS_FILE) if os.path.exists(ctx.path(EXCEPTIONS_FILE)) else ""
         settings = dict(ctx.config.get("configurability", {}), **ctx.area_config(self.id))
         settings["env_prefix"] = environment_prefix(ctx.root, settings, ctx.git("config", "--get", "remote.origin.url"))
