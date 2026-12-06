@@ -15,7 +15,7 @@ import json
 from dataclasses import dataclass
 
 from danaco_verify import VERSION
-from danaco_verify.finding import MISSING, OK, AreaResult
+from danaco_verify.finding import FAIL, MISSING, OK, AreaResult
 
 
 @dataclass
@@ -32,6 +32,10 @@ class Report:
     def passed(self) -> bool:
         """Zwraca prawdę, gdy żaden krok nie jest niepowodzeniem (ustalenia niepoprawione albo brak programu)."""
         return not any(result.failed() for result in self.results)
+
+    def succeeded(self, strict_missing: bool) -> bool:
+        """Zwraca prawdę, gdy żaden krok nie ma statusu fail, a przy `strict_missing` także żaden nie ma statusu missing (brak programu liczy się jako błąd tylko w trybie ścisłym)."""
+        return not any(result.status == FAIL or (result.status == MISSING and strict_missing) for result in self.results)
 
     def counts(self) -> tuple[int, int, dict[str, int]]:
         """Zwraca liczbę ustaleń do poprawy ręcznej, liczbę poprawionych automatycznie i liczby ustaleń do poprawy ręcznej według reguł."""

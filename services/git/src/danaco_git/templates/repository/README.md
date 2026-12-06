@@ -37,7 +37,7 @@ pustych katalogów się nie zakłada.
 | `docs/` | dokumentacja; zasady pracy w `docs/conventions/` |
 | `tests/` | testy przekrojowe; test układu repozytorium w `tests/repository/` |
 | `tools/ci/` | skrypty kontroli używane przez haki git i pełną weryfikację |
-| `tools/verify/` | pełna weryfikacja lokalna: jedno polecenie z poziomami (`tools/verify/README.md`) |
+| `tools/verify/` | pełna weryfikacja lokalna: skrypt `verify.py` z poziomami przekazuje wywołanie pakietowi `danaco_verify` serwera MCP Danaco (`tools/verify/README.md`) |
 | `.github/` | szablony zgłoszeń i PR, plik CODEOWNERS, konfiguracja weryfikacji (`verify.json`, `verify-exceptions.tsv`) |
 | `.githooks/` | haki `pre-commit` i `pre-push` |
 | `.env.example` | wzór zmiennych środowiska bez wartości |

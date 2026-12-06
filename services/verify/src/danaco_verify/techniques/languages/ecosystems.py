@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
@@ -18,6 +17,7 @@ import os
 import subprocess
 import time
 
+from danaco_verify.settings import PREFIX
 from danaco_verify.techniques.compat import TOOLING_PREFIXES, Finding, Step, ToolFailure
 from danaco_verify.techniques.languages import provider, suites
 
@@ -79,7 +79,7 @@ def missing_tool_findings(found: dict[str, list[str]], available: set[str] | Non
         for tool in ECOSYSTEMS[name]["tools"]:
             if tool_available(tool, available):
                 continue
-            hint = INSTALL_HINTS.get(tool, f"udostępnij program {tool} przez dostawcę programów albo dodaj jego katalog do zmiennej {provider.PROGRAMS_PATH_VARIABLE}")
+            hint = INSTALL_HINTS.get(tool, f"udostępnij program {tool} przez dostawcę programów albo dodaj jego katalog do zmiennej {PREFIX}PROGRAMS_DIR")
             findings.append(Finding("ecosystem.tool-missing", evidence[0], 1, 0, f"wykryto język {name}, a brakuje narzędzia {tool}: zestaw weryfikacji jest niesprawdzony.", hint, "ecosystems", name))
     return findings
 

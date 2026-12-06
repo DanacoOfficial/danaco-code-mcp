@@ -316,7 +316,7 @@ class PersistenceTests(StoreCase):
 
     def test_concurrent_processes_do_not_corrupt_state(self):
         path = str(self.dir / "state" / "p.json")
-        context = multiprocessing.get_context("fork")
+        context = multiprocessing.get_context("spawn")  # Proces pytest ma wątki, więc fork grozi zakleszczeniem procesu potomnego.
         processes = [context.Process(target=create_in_process, args=(path, 10)) for _ in range(4)]
         [p.start() for p in processes]
         [p.join(60) for p in processes]

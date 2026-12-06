@@ -8,7 +8,8 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Silnik: ustala pliki zakresu (staged: indeks, full i release: wszystkie śledzone), wczytuje konfigurację repozytorium, uruchamia wybrane obszary i składa raport."""
+"""Silnik: ustala pliki zakresu (staged: indeks, changed: pliki zmienione względem gałęzi bazowej, full i release: wszystkie śledzone), wczytuje konfigurację
+repozytorium, uruchamia wybrane obszary i składa raport. Obszary uruchamiające testy działają w katalogu przebiegu z regułą tests.leaves-no-files."""
 from __future__ import annotations
 
 import json
@@ -19,7 +20,7 @@ import tempfile
 import time
 import traceback
 
-from danaco_verify import registry
+from danaco_verify import registry, sandbox
 from danaco_verify.area import SCOPES, AreaContext
 from danaco_verify.finding import FAIL, AreaResult, Finding
 from danaco_verify.providers import ProgramMissing, ProviderChain
@@ -35,6 +36,7 @@ class VerifyError(ValueError):
 
 
 def _git(root: str, *arguments: str) -> str:
+    """Uruchamia git w repozytorium `root` ze środowiskiem programów potomnych i zwraca standardowe wyjście."""
     environment = child_environment()
     done = subprocess.run(["git", "-C", root, *arguments], capture_output=True, text=True, check=False, env=environment, errors="replace")
     return done.stdout
@@ -57,10 +59,43 @@ def tracked_files(root: str) -> list[str]:
     return sorted({name for name in names if name and os.path.isfile(os.path.join(root, name))})
 
 
+def _staged_names(root: str, *against: str) -> set[str]:
+    """Zwraca nazwy plików dodanych, zmienionych, skopiowanych lub przemianowanych w indeksie względem HEAD albo względem podanej rewizji."""
+    names = _git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", *against).split("\0")
+    return {name for name in names if name}
+
+
 def staged_files(root: str) -> list[str]:
-    """Zwraca pliki dodane, zmienione lub skopiowane w indeksie (istniejące na dysku)."""
-    names = _git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split("\0")
-    return [name for name in names if name and os.path.isfile(os.path.join(root, name))]
+    """Zwraca pliki dodane, zmienione lub skopiowane w indeksie (istniejące na dysku).
+
+    Podczas scalania (istnieje MERGE_HEAD) zwraca tylko pliki, których treść w indeksie różni się od obu rodziców: rozstrzygnięcia
+    konfliktów i pliki zmienione po obu stronach. Zmiany przeniesione bez zmian z jednej strony przeszły kontrolę na swojej gałęzi,
+    więc zatwierdzenie scalenia ich nie sprawdza ponownie.
+    """
+    names = _staged_names(root)
+    merge_head = _git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD").strip()
+    if merge_head:
+        names &= _staged_names(root, merge_head)
+    return sorted(name for name in names if os.path.isfile(os.path.join(root, name)))
+
+
+def changed_files(root: str, base: str) -> list[str]:
+    """Zwraca pliki zmienione względem punktu rozgałęzienia z gałęzią bazową (dodane, zmienione, skopiowane i przemianowane) oraz nowe nieignorowane; nieznana gałąź bazowa to VerifyError."""
+    merge_base = _git(root, "merge-base", base, "HEAD").strip()
+    if not merge_base:
+        raise VerifyError(f"gałąź bazowa {base!r} nie istnieje w repozytorium albo nie ma wspólnej historii z HEAD; ustaw ją opcją --base albo zmienną DANACO_CODE_MCP_VERIFY_BASE")
+    names = _git(root, "diff", "--name-only", "--diff-filter=ACMR", "-z", merge_base).split("\0")
+    names += _git(root, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
+    return sorted({name for name in names if name and os.path.isfile(os.path.join(root, name))})
+
+
+def scope_files(root: str, scope: str, base: str, everything: list[str]) -> list[str]:
+    """Zwraca pliki zakresu: indeks (staged), zmienione względem bazy (changed) albo wszystkie śledzone (full i release)."""
+    if scope == "staged":
+        return staged_files(root)
+    if scope == "changed":
+        return changed_files(root, base)
+    return everything
 
 
 def load_config(root: str) -> dict:
@@ -94,7 +129,7 @@ def run_area(area, context: AreaContext) -> list[AreaResult]:
 
 def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: list[str] | None = None, settings: Settings | None = None,
         providers: ProviderChain | None = None, files: list[str] | None = None) -> Report:
-    """Wykonuje weryfikację: mode check nie zmienia plików, mode fix stosuje poprawki obszarów; scope staged, full albo release; areas zawęża obszary.
+    """Wykonuje weryfikację: mode check nie zmienia plików, mode fix stosuje poprawki obszarów; scope staged, changed, full albo release; areas zawęża obszary.
 
     Parametr files (względne ścieżki) zastępuje wyznaczanie plików zakresu, gdy wywołujący sam ustalił zakres."""
     if mode not in MODES:
@@ -108,14 +143,15 @@ def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: lis
     config = load_config(root)
     chain = providers or ProviderChain.from_settings(settings)
     everything = tracked_files(root)
-    scoped = files if files is not None else (staged_files(root) if scope == "staged" else everything)
+    scoped = files if files is not None else scope_files(root, scope, settings.base, everything)
     workdir = tempfile.mkdtemp(prefix="verify-work-", dir=settings.workdir or None)
     started = time.perf_counter()
-    results = []
+    results: list[AreaResult] = []
     try:
-        for area in selected:
-            context = AreaContext(root, scope, mode, scoped, config, settings, chain, workdir, everything, scoped if scope == "staged" else None)
-            results.extend(run_area(area, context))
+        with sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir,)):
+            for area in selected:
+                context = AreaContext(root, scope, mode, scoped, config, settings, chain, workdir, everything, scoped if scope in ("staged", "changed") else None)
+                results.extend(run_area(area, context))
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     return Report(root, scope, mode, results, time.perf_counter() - started)

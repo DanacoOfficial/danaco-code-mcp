@@ -33,7 +33,8 @@ for entry in (ROOT / "packages" / "core" / "src", ROOT / "services" / "programs"
 SERVICE_KEY = "klucz-uslugi-testowy-0123456789abcdef"
 KEY_HEADER = "X-Danaco-Service-Key"
 USER_HEADER = "X-Danaco-User"
-CODE_CLI_REPOSITORY = Path(os.environ.get("DANACO_CODE_MCP_CODE_CLI_REPOSITORY", "/danaco-nexus/danaco-projects/danaco-code-cli/repository"))
+# Pakiet silnika Code CLI (moduły src/programs i src/view) używany przez test klienta; zmienna środowiska wskazuje inną kopię.
+CODE_CLI_ENGINE = Path(os.environ.get("DANACO_CODE_MCP_CODE_CLI_ENGINE", "/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-cli/repository/packages/engine"))
 CATEGORIES = {"data": "Programy do danych.", "video": "Programy do wideo."}
 SKILLS = {"zliczaj-skill": "Treść skilla programu zliczaj.\n", "dlugi-skill": "Wiersz skilla.\n" * 40}
 TOOLS = [

@@ -17,12 +17,12 @@ import subprocess
 
 import pytest
 
-from remote_support import CODE_CLI_REPOSITORY, TESTS, GatewayProxy, ServiceProcess
+from remote_support import CODE_CLI_ENGINE, TESTS, GatewayProxy, ServiceProcess
 
 SCRIPT = TESTS / "code_cli_client_flow.ts"
 BUN = shutil.which("bun")
-pytestmark = pytest.mark.skipif(BUN is None or not (CODE_CLI_REPOSITORY / "src" / "programs" / "danaco-run.ts").is_file(),
-                                reason="brak środowiska Bun albo repozytorium Code CLI (zmienna DANACO_CODE_MCP_CODE_CLI_REPOSITORY)")
+pytestmark = pytest.mark.skipif(BUN is None or not (CODE_CLI_ENGINE / "src" / "programs" / "danaco-run.ts").is_file(),
+                                reason="brak środowiska Bun albo pakietu silnika Code CLI (zmienna DANACO_CODE_MCP_CODE_CLI_ENGINE)")
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +37,7 @@ def stack(tmp_path_factory):
 
 def run_client(gateway: GatewayProxy, files_path: str, token: str, cwd, command: str, inputs: str) -> dict:
     base = f"http://127.0.0.1:{gateway.port}"
-    done = subprocess.run([BUN, "run", str(SCRIPT), str(CODE_CLI_REPOSITORY), f"{base}/v1/code/mcp", f"{base}{files_path}", token, str(cwd), command, inputs],
+    done = subprocess.run([BUN, "run", str(SCRIPT), str(CODE_CLI_ENGINE), f"{base}/v1/code/mcp", f"{base}{files_path}", token, str(cwd), command, inputs],
                           capture_output=True, text=True, timeout=180, cwd=str(cwd), check=False)
     assert done.returncode == 0, done.stderr[-2000:]
     return json.loads(done.stdout.strip().splitlines()[-1])
@@ -64,7 +64,7 @@ def test_client_uploads_runs_downloads_and_closes_the_transfer(stack, files_path
     methods = [method for method, path in gateway.seen if "/files/transfers" in path]
     assert methods[0] == "POST" and methods[-1] == "DELETE" and "PUT" in methods and "GET" in methods
     operations = [line.split()[2] for line in service.vm_calls() if line.split()[0].startswith("zdalne-")]
-    assert operations[-5:] == ["start", "przeslij", "shell", "pobierz", "stop"]
+    assert operations[-6:] == ["start", "przeslij", "shell", "shell", "pobierz", "stop"]  # Drugie wywołanie shell mierzy wyniki przed pobraniem.
 
 
 def test_client_without_a_valid_token_gets_a_refusal_and_nothing_runs(stack):

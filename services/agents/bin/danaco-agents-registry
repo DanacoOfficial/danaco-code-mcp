@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/agents/bin/danaco-agents-registry
+# Responsibility:   Launcher of the danaco-agents-registry command: preview data of background agents for the desktop application (preview, publish).
+# Dependencies:     danaco_agents
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+"""Uruchamiacz polecenia danaco-agents-registry: `preview` wypisuje dane podglądu agentów wszystkich sesji, a `publish [sekundy] [--once]`
+zapisuje je cyklicznie do `preview.json` rejestru (usługa systemowa podglądu). Wywołuje `danaco_agents.registry.main`."""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+for entry in ("packages/core/src", "services/agents/src"):
+    path = os.path.join(ROOT, entry)
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+from danaco_agents.registry import main  # noqa: E402
+
+sys.exit(main(sys.argv[1:]))
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
