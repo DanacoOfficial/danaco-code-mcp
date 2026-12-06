@@ -15,7 +15,7 @@
 </picture>
 </p>
 
-> **About.** danaco-code-mcp: Danaco MCP tool package for Danaco Code CLI — shared core and a single Danaco MCP server. Part of [Danaco Official](https://github.com/DanacoOfficial), owned by Danaco Holding Group sp. z o.o. The documentation below is written in Polish.
+> **About.** danaco-code-mcp: Danaco MCP tool package for Danaco Code CLI — shared core and a single Danaco MCP server. Part of [Danaco Official](https://github.com/DanacoOfficial), owned by Danaco Holding Group Sp. z o.o. The documentation below is written in Polish.
 
 # danaco-code-mcp — pakiet narzędzi MCP Danaco dla Danaco Code CLI
 

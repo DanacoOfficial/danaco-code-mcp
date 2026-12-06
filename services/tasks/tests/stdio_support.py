@@ -50,7 +50,8 @@ class Stdio:
         self.notes: list[tuple[float, dict]] = []
         self.lock = threading.Lock()
         self.next_id = 0
-        threading.Thread(target=self._read, daemon=True).start()
+        self.reader = threading.Thread(target=self._read, daemon=True)
+        self.reader.start()
         self.init = self.request("initialize", {"protocolVersion": "2025-06-18"})
 
     def _read(self) -> None:
@@ -92,11 +93,15 @@ class Stdio:
         return False
 
     def close(self) -> None:
+        """Metoda kończy proces serwera i zamyka oba potoki; wątek czytający kończy się przed zamknięciem potoku wyjścia."""
         self.process.stdin.close()
         try:
             self.process.wait(timeout=15)
         except subprocess.TimeoutExpired:
             self.process.kill()
+            self.process.wait()
+        self.reader.join(timeout=5)
+        self.process.stdout.close()
 
 
 class StdioCase(unittest.TestCase):

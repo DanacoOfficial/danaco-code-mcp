@@ -134,13 +134,14 @@ def path_arg(value, name: str) -> str:
 
 
 def server_path(value, name: str, operation: str) -> str:
-    """Zwraca ścieżkę po stronie serwera (`path_arg`) po kontroli polityki ścieżek: `read` dla źródła wysyłki, `write` dla celu zapisu."""
+    """Zwraca ścieżkę po stronie serwera (`path_arg`) po kontroli polityki ścieżek: `read` dla źródła wysyłki, `write` dla celu zapisu.
+
+    Wynikiem jest ścieżka rozwiązana przez kontrolę (bez `..` i dowiązań symbolicznych), więc klient maszyny dostaje tę samą ścieżkę, którą sprawdziła polityka."""
     path = path_arg(value, name)
     try:
-        mcp_guard.check_path(operation, path, tool="Vm")
+        return mcp_guard.check_path(operation, path, tool="Vm")
     except mcp_guard.PolicyDenied:
         raise ArgumentError(f"Pole {name}: ścieżka chroniona, dostęp odrzucony przez politykę. Nie należy szukać obejścia.") from None
-    return path
 
 
 def job_id(arg: dict) -> str:

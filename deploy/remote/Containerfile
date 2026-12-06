@@ -12,7 +12,8 @@
 #     -v danaco-code-mcp-data:/var/lib/danaco-code-mcp \
 #     -v /run/danaco-vm-broker:/run/danaco-vm-broker \
 #     danaco-code-mcp-remote
-FROM docker.io/library/python:3.13-slim
+# Obraz bazowy jest przypięty skrótem indeksu (wszystkie architektury); aktualizacja to zmiana skrótu w osobnym commicie.
+FROM docker.io/library/python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

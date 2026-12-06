@@ -56,6 +56,31 @@ class ProtectedPathTests(unittest.TestCase):
         pools.tool_upload("linux", {"source_dir": allowed})
         self.assertEqual(self.called.call_count, 2)
 
+    def operation(self) -> list:
+        """Funkcja zwraca listę operacji, którą ostatnie wywołanie przekazało klientowi maszyny."""
+        return self.called.call_args.args[2]
+
+    def test_symbolic_link_is_passed_as_the_checked_real_path(self) -> None:
+        real = os.path.join(self.tmp.name, "real")
+        os.mkdir(real)
+        link = os.path.join(self.tmp.name, "link")
+        os.symlink(real, link)
+        pools.tool_get("linux", {"paths": ["a.txt"], "target_dir": link})
+        self.assertEqual(self.operation()[-1], os.path.realpath(real))
+        pools.tool_upload("linux", {"source_dir": link})
+        self.assertEqual(self.operation()[1], os.path.realpath(real))
+
+    def test_dot_dot_is_resolved_before_use(self) -> None:
+        allowed = os.path.join(self.tmp.name, "out")
+        os.mkdir(allowed)
+        pools.tool_get("linux", {"paths": ["a.txt"], "target_dir": os.path.join(self.secret, "..", "out")})
+        self.assertEqual(self.operation()[-1], os.path.realpath(allowed))
+
+    def test_link_into_protected_directory_is_refused(self) -> None:
+        link = os.path.join(self.tmp.name, "to-secret")
+        os.symlink(self.secret, link)
+        self.assert_refused(pools.tool_get, "linux", {"paths": ["a.txt"], "target_dir": link}, "target_dir")
+
 
 if __name__ == "__main__":
     unittest.main()
