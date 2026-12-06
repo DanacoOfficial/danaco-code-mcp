@@ -75,6 +75,12 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   `tools/verify/verify.py`, zestawy reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md` opisują scalanie przez
   kolejkę scalania GitHub bez wymaganych statusów commitów. Po stronie GitHub nie wykonuje się żaden test ani analiza (GitHub Actions wyłączone
   w ustawieniach repozytorium, brak workflow).
+- `GitRepositoryCreate` zakłada repozytorium bez kontroli po stronie GitHub: zestaw reguł „Kolejka scalania” (organizacja) ma kolejkę scalania
+  merge commit bez wymaganych statusów commitów oraz zakaz usunięcia i force-push `main`; repozytorium konta osobistego, w którym kolejka scalania
+  nie istnieje, dostaje zestaw „Ochrona gałęzi domyślnej” z zakazem usunięcia i force-push. GitHub Actions jest wyłączany przy zakładaniu,
+  a weryfikacja ustawień sprawdza rodzaje reguł zestawu i wyłączenie Actions. Szablon (`CONTRIBUTING.md`, `README.md`,
+  `docs/conventions/branches-and-releases.md`, `docs/conventions/commits.md`, `tools/verify/README.md`) opisuje kontrolę wyłącznie lokalną:
+  pull request trafia do kolejki, gdy `tools/verify/verify.py --level full` kończy się kodem 0; status `danaco/verification` jest informacyjny.
 
 ### Removed
 
@@ -117,6 +123,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   przedrostek `DANACO_CODE_MCP_VERIFY_` za należący do biblioteki, tak jak `DANACO_CODE_MCP_REMOTE_`.
 - Testy programu Shell (`ShellCase.tearDown`) ponawiają usuwanie katalogu tymczasowego przez najwyżej 5 s: wątek kończącego się zadania w tle
   dopisywał plik wyniku w trakcie usuwania i bramka losowo kończyła się błędem `Directory not empty`.
+- `ShellCase.tearDown` czeka najwyżej 5 s na wątki `_await_runner` zadań w tle uruchomionych w teście: wpis dziennika aktywności zapisany
+  po oznaczeniu zadania jako zakończonego trafiał do dziennika następnego testu (te same numery `job-1`, `job-2`) i bramka losowo nie zaliczała
+  `test_finish_of_background_job_is_written_to_the_activity_journal`.
 
 ### Security
 

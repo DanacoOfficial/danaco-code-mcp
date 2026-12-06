@@ -11,7 +11,8 @@
 
 # Pełna weryfikacja lokalna
 
-Weryfikacja zastępuje kontrole w GitHub Actions. Skrypt `tools/verify/verify.py` nie zawiera własnych kontroli: przekazuje wywołanie pakietowi
+Weryfikacja działa wyłącznie lokalnie; po stronie GitHub nie wykonuje się żaden test ani analiza (GitHub Actions wyłączone).
+Skrypt `tools/verify/verify.py` nie zawiera własnych kontroli: przekazuje wywołanie pakietowi
 `danaco_verify` (polecenie `danaco-project-verify`), czyli temu samemu silnikowi, którego używa narzędzie MCP `ProjectVerify`. Skrypt jest identyczny w każdym
 repozytorium Danaco. Obszary kontroli, reguły i korpus wstrzykniętych błędów leżą wyłącznie w pakiecie (repozytorium `danaco-code-mcp`, katalog
 `services/verify`); zmiana kontroli trafia do wszystkich repozytoriów z kolejnym wydaniem serwera MCP Danaco.
@@ -31,9 +32,9 @@ w którym leży skrypt, niezależnie od bieżącego katalogu i zmiennych `GIT_*`
 ```text
 python3 -I tools/verify/verify.py --level pre-commit   # hak pre-commit: zmiany w indeksie
 python3 -I tools/verify/verify.py --level pre-push     # hak pre-push: pliki zmienione względem gałęzi bazowej, commity, testy dotknięte zmianą
-python3 -I tools/verify/verify.py --level full         # przed scaleniem: wszystkie obszary zakresu full
+python3 -I tools/verify/verify.py --level full         # przed dodaniem do kolejki scalania: wszystkie obszary zakresu full
 python3 -I tools/verify/verify.py --level release      # pełna weryfikacja z audytem zależności i testami niestabilnymi
-python3 -I tools/verify/verify.py --level full --post-status   # status commita danaco/verification dla HEAD
+python3 -I tools/verify/verify.py --level full --post-status   # informacyjny status commita danaco/verification dla HEAD
 python3 -I tools/verify/verify.py --level full --only 5        # tylko wybrane obszary, etapy albo numery etapów
 python3 -I tools/verify/verify.py --list-areas                 # obszary, etapy i zmienne konfiguracji bez uruchamiania
 ```
@@ -50,7 +51,7 @@ python3 -I tools/verify/verify.py --list-areas                 # obszary, etapy 
 | `--base` | gałąź bazowa porównań | `DANACO_CODE_MCP_VERIFY_BASE`, pole `base`, `origin/main` |
 | `--mutation-scope` | `changed` (pliki zmienione względem bazy) albo `all` (całe repozytorium) w zakresie `full` | `changed` |
 | `--json`, `--format json` | wynik maszynowy z polami `passed`, `level`, `result_mode`, `findings_total`, `by_rule`, `results` | tekst |
-| `--post-status`, `--target-url` | status commita `danaco/verification` i adres raportu | brak |
+| `--post-status`, `--target-url` | informacyjny status commita `danaco/verification` i adres raportu | brak |
 
 Kody wyjścia: 0 zaliczone albo tryb `report`, 1 niepowodzenie w trybie `block`, 2 błąd wywołania, konfiguracji, zgłoszenia statusu albo brak pakietu.
 Brak wymaganego programu daje krok `missing` (niesprawdzone): w trybie `block` zakresów `full` i `release` jest niepowodzeniem, w pozostałych przypadkach
@@ -121,7 +122,8 @@ Pozostałe nazwy etapów są nazwami obszarów.
 
 `--post-status` zgłasza status `danaco/verification` (stan `success` albo `failure`, opis do 140 znaków) dla commita HEAD programem `gh api`
 w repozytorium GitHub z adresu zdalnego `origin`. Status wymaga poziomu `full` albo `release` bez `--only` i `--areas` oraz drzewa roboczego bez
-niezatwierdzonych zmian; każda przeszkoda daje kod 2. Reguły gałęzi `main` wymagają tego statusu.
+niezatwierdzonych zmian; każda przeszkoda daje kod 2. Status ma charakter informacyjny: zestaw reguł gałęzi `main` nie wymaga statusów
+commitów, a o dodaniu pull requestu do kolejki scalania decyduje kod 0 weryfikacji lokalnej.
 
 ## Konfiguracja
 

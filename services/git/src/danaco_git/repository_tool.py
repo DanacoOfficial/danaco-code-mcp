@@ -30,13 +30,13 @@ DESCRIPTION = """Zakłada nowy projekt: drzewo katalogów pod podaną lokalizacj
 - Użyj przy każdym nowym projekcie (nowy produkt, nowe repozytorium). Najpierw wywołaj z dry_run=true: narzędzie sprawdzi parametry, katalog, istnienie repozytorium i logowanie GitHub, nie zmieni nic i zwróci plan oraz listę plików szablonu.
 - Lokalnie powstają: katalog <parent_directory>/<name> z README.md i pełnym układem katalogu projektu według standardu 2.2: repository/, worktrees/, releases/, environments/{previews,staging,production}, build/, data/{staging,production,previews}, logs/ (deployments.tsv, staging, production), requests/{inbox,outbox,state}, danaco-official/ i .deployments.lock (oraz katalogi z account_directories); w repository/ szablon wybrany profilem (README z banerem jasnym i ciemnym, LICENSE, NOTICE, CHANGELOG, SECURITY, CONTRIBUTING, CODE_OF_CONDUCT, CODEOWNERS, szablony zgłoszeń i PR, pełna weryfikacja lokalna `tools/verify`, kontrola standardu `tools/standard`, .editorconfig, .gitattributes, .gitignore, docs/conventions, haki .githooks, katalogi profilu); każdy plik ma nagłówek producenta, a README stopkę; jeden commit z podpisem DCO i stopką autorstwa; core.hooksPath=.githooks.
 - Profile (profile): aplikacja, usluga, wieloskladnikowy, biblioteka, konfiguracja, archiwum; profil wyznacza katalogi wymagane w repozytorium i wartość właściwości profil.
-- Na GitHubie powstaje repozytorium owner/name (private albo public): opis, strona, tematy, tylko merge commit, kolejka scalania i usuwanie gałęzi po scaleniu (organizacja), podpis DCO przy edycji w sieci, ujednolicony zestaw 12 etykiet, właściwości organizacji (profil, visibility-policy oraz custom_properties, gdy istnieją w schemacie), wyłączone Dependabot oraz płatne funkcje bezpieczeństwa (secret scanning, push protection, code security; w repozytorium publicznym bezpłatne funkcje zostają), zestaw reguł „Kolejka scalania” (wymagany status `danaco/verification` i aktualność gałęzi, zakaz usunięcia i force-push) oraz push gałęzi main z pierwszym commitem. Funkcje wymuszone polityką właściciela trafiają do skipped i nie przerywają pracy; narzędzie nie zmienia rozliczeń ani licencji.
-- Repozytorium nie ma workflow GitHub Actions ani konfiguracji Dependabot: weryfikację wykonuje lokalnie `tools/verify/verify.py`, a wynik trafia do statusu commita `danaco/verification`.
+- Na GitHubie powstaje repozytorium owner/name (private albo public): opis, strona, tematy, tylko merge commit, kolejka scalania i usuwanie gałęzi po scaleniu (organizacja), podpis DCO przy edycji w sieci, ujednolicony zestaw 12 etykiet, właściwości organizacji (profil, visibility-policy oraz custom_properties, gdy istnieją w schemacie), wyłączone Dependabot oraz płatne funkcje bezpieczeństwa (secret scanning, push protection, code security; w repozytorium publicznym bezpłatne funkcje zostają), wyłączone GitHub Actions (stan sprawdzany po zmianie), zestaw reguł gałęzi main bez wymaganych statusów commitów: „Kolejka scalania” (organizacja: kolejka scalania merge commit, zakaz usunięcia i force-push) albo „Ochrona gałęzi domyślnej” (konto osobiste, gdzie kolejka scalania nie istnieje: zakaz usunięcia i force-push), oraz push gałęzi main z pierwszym commitem. Funkcje wymuszone polityką właściciela trafiają do skipped i nie przerywają pracy; narzędzie nie zmienia rozliczeń ani licencji.
+- Po stronie GitHub nie wykonuje się żaden test ani analiza: repozytorium nie ma workflow ani konfiguracji Dependabot, a GitHub Actions jest wyłączony. Testy i kontrole działają wyłącznie lokalnie: pull request trafia do kolejki scalania, gdy `tools/verify/verify.py --level full` kończy się kodem 0.
 - Kroki serwerowe są opcjonalne i działają wyłącznie przy podanych parametrach: account_directories (dodatkowe katalogi w drzewie projektu), directory_mode (tryb katalogów, na przykład 2775) i catalog (gałąź i PR z wierszem projektu w dokumencie katalogu projektów: repository, file, section_pattern, entry_template z polami {name}, {description}, {repository}; PR nie jest scalany).
 - Token GitHub: konto gh serwera; gdy brak zalogowania albo zakresu repo, token_file wskazuje plik środowiska z GH_TOKEN (ścieżka bezwzględna). Wartość tokenu nie trafia do wyniku.
 - local_only=true pomija GitHub i wpis w katalogu. remote_protocol: ssh (domyślnie) albo https. Po błędzie narzędzie cofa to, co utworzyło (katalog, repozytorium, PR); keep_on_failure=true zostawia stan do oględzin.
-- Każdy projekt dostaje warstwę 1 kontroli standardu projektu: `tools/standard/check-project-standard.py` (hak pre-commit w podzbiorze, pre-push i CI w całości), `.github/project-standard.json` (profil, standard_mode, host_independent) i `.github/standard-exceptions.tsv`; repozytorium przechodzi własną kontrolę przy założeniu.
-- Wynik zawiera: project_directory, created_paths, repository (owner, name, visibility, default_branch, commit, url, files), github (topics, properties, labels, security, ruleset), catalog, skipped, verification i plan (dry_run). Błędy: invalid_argument (parametry), exists (katalog albo repozytorium istnieje), not_found (brak katalogu nadrzędnego albo właściciela), permission (brak zapisu albo uprawnień GitHub), unavailable (brak git, rsvg-convert, logowania gh, błąd GitHub, błąd wpisu w katalogu), protected_path (ścieżka chroniona), internal (krok lokalny albo weryfikacja).
+- Każdy projekt dostaje warstwę 1 kontroli standardu projektu: `tools/standard/check-project-standard.py` (hak pre-commit w podzbiorze, pre-push i pełna weryfikacja lokalna w całości), `.github/project-standard.json` (profil, standard_mode, host_independent) i `.github/standard-exceptions.tsv`; repozytorium przechodzi własną kontrolę przy założeniu.
+- Wynik zawiera: project_directory, created_paths, repository (owner, name, visibility, default_branch, commit, url, files), github (topics, properties, labels, security, actions, ruleset), catalog, skipped, verification i plan (dry_run). Błędy: invalid_argument (parametry), exists (katalog albo repozytorium istnieje), not_found (brak katalogu nadrzędnego albo właściciela), permission (brak zapisu albo uprawnień GitHub), unavailable (brak git, rsvg-convert, logowania gh, błąd GitHub, błąd wpisu w katalogu), protected_path (ścieżka chroniona), internal (krok lokalny albo weryfikacja).
 
 NIE należy używać dla istniejącego repozytorium ani do samego klonowania; służą do tego polecenia git w Nurt. NIE należy zakładać projektu ręcznie (katalog, repozytorium, ustawienia). NIE należy zmieniać ustawień istniejącego repozytorium tym narzędziem.
 
@@ -78,6 +78,7 @@ RESULT_PROPERTIES = {
 
 
 def _strings(arg: dict[str, Any], name: str) -> list[str]:
+    """Zwraca listę napisów pola `name` bez białych znaków na końcach (pusta, gdy pola brak); inna wartość daje ArgumentError."""
     value = arg.get(name)
     if value is None:
         return []
@@ -87,6 +88,7 @@ def _strings(arg: dict[str, Any], name: str) -> list[str]:
 
 
 def _catalog(arg: dict[str, Any]) -> repository_catalog.CatalogTarget | None:
+    """Zwraca cel wpisu w katalogu projektów z pola catalog albo None, gdy pola brak; brak wymaganego klucza daje ArgumentError."""
     value = arg.get("catalog")
     if value is None:
         return None
@@ -102,6 +104,7 @@ def _catalog(arg: dict[str, Any]) -> repository_catalog.CatalogTarget | None:
 
 
 def _properties(arg: dict[str, Any]) -> dict[str, str]:
+    """Zwraca właściwości z pola custom_properties (pusty słownik, gdy pola brak); wartość inna niż obiekt napisów daje ArgumentError."""
     value = arg.get("custom_properties")
     if value is None:
         return {}
@@ -148,7 +151,7 @@ def render(data: dict[str, Any]) -> str:
         lines.append(f"repozytorium: {repository.get('url') or 'lokalne'} (commit {repository.get('commit', '-')}, plików {len(repository.get('files', []))})")
         github = data["github"]
         if github:
-            lines.append(f"github: tematy {', '.join(github.get('topics', []))}; etykiet {github.get('labels', 0)}; zestaw reguł {github.get('ruleset', '-')}")
+            lines.append(f"github: tematy {', '.join(github.get('topics', []))}; etykiet {github.get('labels', 0)}; zestaw reguł {github.get('ruleset', '-')}; GitHub Actions {github.get('actions', '-')}")
             lines.append("bezpieczeństwo: " + ", ".join(f"{key}={value}" for key, value in github.get("security", {}).items()))
         if data["catalog"]:
             lines.append(f"PR katalogu: {data['catalog']['pull_request']}")
@@ -158,6 +161,7 @@ def render(data: dict[str, Any]) -> str:
 
 
 def handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+    """Obsługuje wywołanie narzędzia: zakłada projekt albo zwraca plan i zamienia błędy przebiegu na ToolError z kodem rdzenia."""
     options = build_options(arg)
     try:
         data = repository_create.execute(options)
@@ -174,6 +178,7 @@ def handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
 
 
 def spec() -> core.ToolSpec:
+    """Zwraca opis narzędzia GitRepositoryCreate dla rejestru serwera: nazwę, obsługę, schemat parametrów i wyniku."""
     return core.ToolSpec(NAME, handler, "Zakładanie projektu i repozytorium", DESCRIPTION, PROPERTIES,
                          ["name", "parent_directory", "owner", "description", "profile"], dict(ANNOTATIONS), RESULT_PROPERTIES, "write",
                          common=WRITE_COMMON, target=lambda a: str(a.get("name") or "-"), mask_output=True)

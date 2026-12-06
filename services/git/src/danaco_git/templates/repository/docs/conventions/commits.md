@@ -12,7 +12,8 @@
 # Commity
 
 Komunikaty commitów mają format [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), a każdy
-commit ma podpis DCO (Developer Certificate of Origin 1.1). Pull request sprawdza `tools/ci/check-commits.sh`.
+commit ma podpis DCO (Developer Certificate of Origin 1.1). Commity gałęzi sprawdza lokalnie `tools/ci/check-commits.sh` (obszar `commits`
+weryfikacji `tools/verify/verify.py` na poziomach `pre-push` i `full`); po stronie GitHub nie działa żadna kontrola.
 
 ## Format
 
@@ -36,7 +37,7 @@ Signed-off-by: Imię Nazwisko <adres e-mail>
 | `docs` | wyłącznie dokumentacja |
 | `test` | wyłącznie testy |
 | `build` | konfiguracja budowy, zależności, pakowanie |
-| `ci` | workflow i skrypty kontroli |
+| `ci` | skrypty i konfiguracja kontroli lokalnych |
 | `style` | wyłącznie formatowanie |
 | `chore` | utrzymanie niepasujące do innego typu |
 | `revert` | cofnięcie wcześniejszego commita; treść wskazuje cofany commit |
