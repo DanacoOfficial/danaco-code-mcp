@@ -100,6 +100,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Fixed
 
+- Budowa wydania (`deploy/releases.py build`) przechodzi: `deploy/release.conf` pomija katalogi `corpus` (przypadki testowe weryfikacji z celowo
+  błędnym kodem, na których `compileall` kończył się błędem). Test `tests/integration/test_release_recipe_compiles.py` kompiluje każdy plik
+  Pythona, który przepis umieszcza w wydaniu.
 - Filtr środowiska serwera MCP przepuszcza zmienne platformy potrzebne programowi Agents (`DANACO_SUBAGENT`, `DANACO_SUBAGENT_DEPTH`,
   `DANACO_MODEL_ACCOUNT`, `DANACO_WORK_STATE`, `CLAUDE_PLUGIN_DATA`, `DANACO_ACCOUNTS_CONFIG`); dotąd filtr usuwał też wszystkie zmienne konta
   agentów `DANACO_CODE_CLI_*`, więc uruchamianie agentów było wyłączone niezależnie od pliku konta.
