@@ -60,6 +60,8 @@ class Settings:
     vm_wait_s: int = 600
 
     max_request_bytes: int = 4 * 1024 * 1024
+    socket_timeout_s: int = 120
+    max_workers: int = 32
     result_limit_chars: int = 100_000
     max_file_bytes: int = 512 * 1024 * 1024
     max_transfer_bytes: int = 2 * 1024 * 1024 * 1024
@@ -156,7 +158,7 @@ def problems(settings: Settings) -> list[str]:
             found.append(f"Pole {name} musi być nazwą nagłówka bez odstępów.")
     positive = ("max_request_bytes", "result_limit_chars", "max_file_bytes", "max_transfer_bytes", "max_transfer_entries",
                 "max_results_bytes", "max_open_transfers_per_user", "max_concurrent_runs_per_user", "daily_run_seconds_per_user",
-                "run_timeout_default_s", "run_timeout_max_s", "introspect_cache_s", "vm_wait_s")
+                "run_timeout_default_s", "run_timeout_max_s", "introspect_cache_s", "vm_wait_s", "socket_timeout_s", "max_workers")
     found += [f"Pole {name} musi być liczbą dodatnią." for name in positive if getattr(settings, name) <= 0]
     if settings.run_timeout_default_s > settings.run_timeout_max_s:
         found.append("Pole run_timeout_default_s nie może przekraczać pola run_timeout_max_s.")

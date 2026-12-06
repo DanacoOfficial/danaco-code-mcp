@@ -42,6 +42,10 @@ max_transfer_entries = 10000
 max_results_bytes = 2147483648
 max_open_transfers_per_user = 8
 
+# Połączenia HTTP.
+socket_timeout_s = 120
+max_workers = 32
+
 # Limity uruchomień i rozliczenie.
 max_concurrent_runs_per_user = 2
 daily_run_seconds_per_user = 14400

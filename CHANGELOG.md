@@ -54,6 +54,15 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Fixed
 
+- Usługa zdalna nie zapełnia dysku wynikami ponad `max_results_bytes`: `ProgramsRun` mierzy pliki katalogu `out` w maszynie przed pobraniem i przy
+  przekroczeniu limitu ich nie pobiera, a pobieranie (`ProgramsRun`, `Vm<Pula>Get`) jest przerywane w trakcie, gdy katalog docelowy przekroczy limit
+  (`run_vm` z warunkiem `abort` i kodem `ABORTED`); pobrane części są usuwane.
+- Usługa zdalna odrzuca kodem 400 niepoprawny rozmiar fragmentu treści `Transfer-Encoding: chunked` (na przykład `-1`, który blokował wątek) i treść
+  przerwaną w trakcie fragmentu.
+
+### Added
+
+- Pola konfiguracji usługi zdalnej `socket_timeout_s` (domyślnie 120 s bezczynności gniazda) i `max_workers` (domyślnie 32 równoczesne żądania).
 - Narzędzia `VmGet`, `VmUpload`, `VmRender`, `VmSheet` i `VmScreenshot` przekazują klientowi maszyny ścieżkę rozwiązaną przez kontrolę polityki
   (`mcp_guard.check_path`), a nie ścieżkę wejściową; dowiązanie symboliczne i `..` nie prowadzą już do innego katalogu niż sprawdzony.
 - `tools/gate.sh` ocenia każdy etap po kodzie wyjścia programu (pytest, kontrola nazw), a nie po tekście ostatniego wiersza raportu; test
