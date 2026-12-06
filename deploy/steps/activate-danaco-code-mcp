@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           deploy/steps/activate-danaco-code-mcp
+# Responsibility:   Activates a release of the element danaco-code-mcp in staging or production.
+# Dependencies:     deploy/releases.py
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+# Krok aktywacji elementu danaco-code-mcp:
+#   activate-danaco-code-mcp staging <wydanie>   kontrola stanu i wskazanie wydania w poczekalni
+#   activate-danaco-code-mcp production          przeniesienie wydania z poczekalni na produkcję (zgoda /wydanie)
+#   activate-danaco-code-mcp rollback            powrót produkcji do poprzedniego wydania
+# Kod wyjścia jest kodem wyjścia deploy/releases.py; nieznane środowisko daje kod 2.
+set -euo pipefail
+releases="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../releases.py"
+case "${1:-}" in
+  staging) [ $# -eq 2 ] || { echo "Użycie: $0 staging <wydanie>" >&2; exit 2; }; exec python3 "$releases" stage "$2" ;;
+  production) exec python3 "$releases" promote ;;
+  rollback) exec python3 "$releases" rollback ;;
+  *) echo "Użycie: $0 staging <wydanie> | production | rollback" >&2; exit 2 ;;
+esac
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

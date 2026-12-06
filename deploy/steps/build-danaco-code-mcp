@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           deploy/steps/build-danaco-code-mcp
+# Responsibility:   Builds a release of the element danaco-code-mcp from a commit in origin/main.
+# Dependencies:     deploy/releases.py
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+# Krok budowy elementu danaco-code-mcp: wydanie w releases/ z commita origin/main (opcja --commit REF wskazuje inny commit z origin/main).
+# Kod wyjścia jest kodem wyjścia deploy/releases.py: 0 sukces, 1 odrzucenie albo błąd, 2 błędne wywołanie.
+set -euo pipefail
+exec python3 "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../releases.py" build "$@"
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

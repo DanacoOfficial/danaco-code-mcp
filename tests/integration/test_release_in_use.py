@@ -28,13 +28,14 @@ INITIALIZE = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "par
 def load(name: str, path: Path):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # Klasy dataclass modułu wymagają wpisu modułu w sys.modules.
     spec.loader.exec_module(module)
     return module
 
 
 def release_detected(entrypoint: Path) -> bool:
     """Uruchamia `entrypoint` jako serwer z katalogu wydania przez dowiązanie i sprawdza `releases_in_use` po odpowiedzi na initialize."""
-    deploy = load("deploy_under_test", ROOT / "deploy" / "danaco_code_mcp_deploy.py")
+    deploy = load("deploy_under_test", ROOT / "deploy" / "releases.py")
     with tempfile.TemporaryDirectory() as base:
         release = Path(base) / "danaco-code-mcp-releases" / "20990101-000000-test"
         (release / "services" / "server" / "src").mkdir(parents=True)
@@ -49,8 +50,7 @@ def release_detected(entrypoint: Path) -> bool:
             process.stdin.write(INITIALIZE)
             process.stdin.flush()
             process.stdout.readline()  # Odpowiedź na initialize: serwer wystartował.
-            deploy.RELEASES_DIRECTORY = release.parent
-            return release.name in deploy.releases_in_use()
+            return release.name in deploy.releases_in_use(release.parent)
         finally:
             process.stdin.close()
             process.wait(timeout=20)
