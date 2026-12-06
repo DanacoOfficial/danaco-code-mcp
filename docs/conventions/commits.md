@@ -12,9 +12,10 @@
 # Commity
 
 Komunikaty commitów mają format [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), a każdy
-commit ma podpis DCO (Developer Certificate of Origin 1.1). Repozytorium nie ma workflow GitHub Actions: commity zakresu od `origin/main`
-sprawdza `tools/ci/check-commits.sh` w weryfikacji lokalnej `tools/verify/verify.py` (poziomy `pre-push`, `full` i `release`), a wynik
-poziomu `full` trafia do wymaganego statusu commita `danaco/verification` (opcja `--post-status`).
+commit ma podpis DCO (Developer Certificate of Origin 1.1). Wszystkie testy i kontrole działają lokalnie na serwerze Danaco. Po stronie
+GitHub nie wykonuje się żaden test ani analiza: repozytorium nie ma workflow, GitHub Actions są wyłączone w ustawieniach repozytorium, a zestawy
+reguł nie wymagają statusów commitów. Commity zakresu od `origin/main` sprawdza `tools/ci/check-commits.sh` w weryfikacji lokalnej
+`tools/verify/verify.py` (poziomy `pre-push`, `full` i `release`).
 
 ## Miejsca kontroli
 
@@ -22,13 +23,14 @@ poziomu `full` trafia do wymaganego statusu commita `danaco/verification` (opcja
 |---|---|---|---|
 | hak `pre-commit` | `tools/verify/verify.py --root <repozytorium> --level pre-commit` | pliki w indeksie (zakres `staged`); etapy poziomu wymienia `tools/verify/README.md` | commit nie powstaje |
 | hak `pre-push` | `.githooks/pre-push` | odmowa wypchnięcia do `main`, gitleaks na commitach od `origin/main`, pełna kontrola standardu (`tools/standard/check-project-standard.py --full`) | gałąź nie trafia na GitHub |
-| przed zgłoszeniem do scalenia | `tools/gate.sh` | testy wszystkich programów i rdzenia, testy integracyjne, nazwy narzędzi, start serwera (`tools/list`); kod wyjścia 0 tylko przy wszystkich etapach zielonych | zmiana nie jest gotowa do scalenia |
-| przed scaleniem | `tools/verify/verify.py --level full --post-status` | poziom `full`, w tym commity zakresu od `origin/main` (`tools/ci/check-commits.sh`); wynik jako status `danaco/verification` commita HEAD | status `failure`, GitHub nie scala |
-| GitHub | zestaw reguł repozytorium „Kolejka scalania” | wymagany status `danaco/verification` (`success`) na ostatnim commicie gałęzi, gałąź aktualna względem `main`, zakaz usunięcia i force-push | przycisk scalania zablokowany |
+| przed dodaniem do kolejki scalania | `tools/gate.sh` na gałęzi aktualnej względem `main` | testy wszystkich programów i rdzenia, testy integracyjne, nazwy narzędzi, start serwera (`tools/list`); kod wyjścia 0 tylko przy wszystkich etapach zielonych | pull request nie trafia do kolejki scalania |
+| na żądanie | `tools/verify/verify.py --level full` | poziom `full`, w tym commity zakresu od `origin/main` (`tools/ci/check-commits.sh`), jakość testów, testy mutacyjne, zależności | raport ustaleń do poprawy |
+| GitHub | zestawy reguł: „Kolejka scalania” (repozytorium), „Ochrona main i wydań” (organizacja), „Ochrona main (przedsiębiorstwo)” | scalanie wyłącznie przez pull request i kolejkę scalania (merge commit), zakaz usunięcia i force-push `main`; bez wymaganych statusów i bez uruchamiania kontroli | scalenie poza kolejką i bezpośredni push do `main` są odrzucane |
 
 Hak `pre-push` nie uruchamia testów: każdy program ma stan globalny procesu i własny katalog testów, więc wybór testów dotkniętych zmianą nie
-działa w tym repozytorium; testy uruchamia `tools/gate.sh`. Status `danaco/verification` zgłasza osoba albo agent, który uruchomił pełną
-weryfikację na czystym drzewie zgodnym z gałęzią zdalną; po każdym nowym commicie gałęzi status trzeba zgłosić ponownie.
+działa w tym repozytorium; testy uruchamia `tools/gate.sh`. GitHub nie zna wyniku bramki: osoba albo agent dodaje pull request do kolejki
+scalania dopiero po kodzie 0 bramki na gałęzi zaktualizowanej względem `main`. Opcja `--post-status` weryfikacji lokalnej zapisuje wynik jako
+status commita `danaco/verification` tylko do wglądu; żaden zestaw reguł tego statusu nie wymaga.
 
 ## Format
 
