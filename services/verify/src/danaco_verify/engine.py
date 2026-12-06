@@ -59,10 +59,24 @@ def tracked_files(root: str) -> list[str]:
     return sorted({name for name in names if name and os.path.isfile(os.path.join(root, name))})
 
 
+def _staged_names(root: str, *against: str) -> set[str]:
+    """Zwraca nazwy plików dodanych, zmienionych, skopiowanych lub przemianowanych w indeksie względem HEAD albo względem podanej rewizji."""
+    names = _git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", *against).split("\0")
+    return {name for name in names if name}
+
+
 def staged_files(root: str) -> list[str]:
-    """Zwraca pliki dodane, zmienione lub skopiowane w indeksie (istniejące na dysku)."""
-    names = _git(root, "diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split("\0")
-    return [name for name in names if name and os.path.isfile(os.path.join(root, name))]
+    """Zwraca pliki dodane, zmienione lub skopiowane w indeksie (istniejące na dysku).
+
+    Podczas scalania (istnieje MERGE_HEAD) zwraca tylko pliki, których treść w indeksie różni się od obu rodziców: rozstrzygnięcia
+    konfliktów i pliki zmienione po obu stronach. Zmiany przeniesione bez zmian z jednej strony przeszły kontrolę na swojej gałęzi,
+    więc zatwierdzenie scalenia ich nie sprawdza ponownie.
+    """
+    names = _staged_names(root)
+    merge_head = _git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD").strip()
+    if merge_head:
+        names &= _staged_names(root, merge_head)
+    return sorted(name for name in names if os.path.isfile(os.path.join(root, name)))
 
 
 def changed_files(root: str, base: str) -> list[str]:

@@ -72,6 +72,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 ### Fixed
 
 - Uruchamiacz `services/verify/bin/danaco-project-verify` dodaje do ścieżki modułów katalog `src` pakietu (wcześniej kończył się błędem `ModuleNotFoundError`).
+- Zakres `staged` podczas scalania (istnieje `MERGE_HEAD`) obejmuje tylko pliki, których treść w indeksie różni się od obu rodziców (rozstrzygnięcia
+  konfliktów, pliki zmienione po obu stronach). Wcześniej hak `pre-commit` przy zatwierdzaniu scalenia `main` do gałęzi sprawdzał wszystkie zmiany
+  wniesione z `main` i zatrzymywał scalenie na ustaleniach w kodzie spoza gałęzi.
 - Zestawy językowe weryfikacji uruchamiają programy przez łańcuch dostawców przebiegu (lokalny, a gdy programu lokalnie nie ma, zdalny serwer MCP),
   a nie przez własnego dostawcę, którego tryb zdalny kończył się błędem.
 - Test `tests/integration/test_environment_access.py` przechodzi na `main`: korpus przypadków weryfikacji (`corpus/`) nie jest parsowany jako kod serwera,
