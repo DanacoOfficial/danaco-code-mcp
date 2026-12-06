@@ -11,7 +11,7 @@
 """Ustawienia kontroli kontraktów: `DANACO_CODE_MCP_VERIFY_CONTRACTS_CHECK_STATUS` (`0` wyłącza regułę kodów odpowiedzi) i `DANACO_CODE_MCP_VERIFY_CONTRACTS_MAX_FILE_BYTES`."""
 from __future__ import annotations
 
-import os
+from danaco_verify.settings import read
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_CONTRACTS_"
 DEFAULT_MAX_FILE_BYTES = 2_000_000
@@ -19,13 +19,13 @@ DEFAULT_MAX_FILE_BYTES = 2_000_000
 
 def check_status(config: dict) -> bool:
     """Funkcja zwraca prawdę, gdy reguła kodów odpowiedzi jest włączona (domyślnie tak)."""
-    raw = os.environ.get(PREFIX + "CHECK_STATUS")
+    raw = read(PREFIX + "CHECK_STATUS")
     return raw.strip().lower() not in ("0", "false", "no", "nie") if raw is not None else bool(config.get("check_status", True))
 
 
 def max_file_bytes(config: dict) -> int:
     """Funkcja zwraca największy rozmiar pliku czytanego przez kontrolę."""
-    raw = os.environ.get(PREFIX + "MAX_FILE_BYTES")
+    raw = read(PREFIX + "MAX_FILE_BYTES")
     return int(raw) if raw else int(config.get("max_file_bytes", DEFAULT_MAX_FILE_BYTES))
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

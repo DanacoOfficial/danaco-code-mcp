@@ -12,7 +12,7 @@
 (`FILE_TIMEOUT`) i największa liczba plików w przebiegu (`MAX_FILES`); zmienne mają przedrostek `DANACO_CODE_MCP_VERIFY_PROPERTIES_`."""
 from __future__ import annotations
 
-import os
+from danaco_verify.settings import read
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_PROPERTIES_"
 DEFAULTS = {"max_examples": 50, "call_seconds": 1, "file_timeout": 120, "max_files": 40}
@@ -20,7 +20,7 @@ DEFAULTS = {"max_examples": 50, "call_seconds": 1, "file_timeout": 120, "max_fil
 
 def value(config: dict, name: str) -> int:
     """Funkcja zwraca ustawienie liczbowe: zmienna środowiska, a gdy jej nie ma, pole konfiguracji, a potem wartość domyślna."""
-    raw = os.environ.get(PREFIX + name.upper())
+    raw = read(PREFIX + name.upper())
     return int(raw) if raw else int(config.get(name, DEFAULTS[name]))
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

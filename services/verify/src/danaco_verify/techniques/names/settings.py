@@ -12,7 +12,7 @@
 `DANACO_CODE_MCP_VERIFY_NAMES_EXCEPTIONS`; gdy zmiennej nie ma, pole `members`, `translations` albo `exceptions` konfiguracji kontroli."""
 from __future__ import annotations
 
-import os
+from danaco_verify.settings import read
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_NAMES_"
 FIELDS = ("members", "translations", "exceptions")
@@ -20,7 +20,7 @@ FIELDS = ("members", "translations", "exceptions")
 
 def dictionary_paths(config: dict) -> tuple[str, str, str] | None:
     """Funkcja zwraca ścieżki słownika (człony, tłumaczenia, wyjątki); None, gdy nie ustawiono ścieżki wykazu członów."""
-    values = tuple(os.environ.get(PREFIX + field.upper()) or str(config.get(field, "")) for field in FIELDS)
+    values = tuple(read(PREFIX + field.upper()) or str(config.get(field, "")) for field in FIELDS)
     return values if values[0] else None
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
