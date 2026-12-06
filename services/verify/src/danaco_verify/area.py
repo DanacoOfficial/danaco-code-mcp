@@ -19,8 +19,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from danaco_verify.finding import FAIL, MISSING, OK, AreaResult, Finding
-from danaco_verify.providers import ProgramMissing, ProviderChain, ProviderError, RunResult
-from danaco_verify.settings import Settings, area_environment
+from danaco_verify.providers import (
+    ProgramMissing,
+    ProviderChain,
+    ProviderError,
+    RunResult,
+)
+from danaco_verify.settings import Settings, area_environment, child_environment
 
 SCOPES = ("staged", "full", "release")
 
@@ -71,7 +76,7 @@ class AreaContext:
 
     def git(self, *arguments: str) -> str:
         """Zwraca wyjście polecenia git w korzeniu repozytorium (bez zmiennych GIT_*, które ustawiają hooki)."""
-        environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_") or key == "GIT_INDEX_FILE"}
+        environment = child_environment()
         done = subprocess.run(["git", "-C", self.root, *arguments], capture_output=True, text=True, check=False, env=environment, errors="replace")
         return done.stdout
 

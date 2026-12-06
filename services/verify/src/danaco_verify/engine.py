@@ -24,7 +24,7 @@ from danaco_verify.area import SCOPES, AreaContext
 from danaco_verify.finding import FAIL, AreaResult, Finding
 from danaco_verify.providers import ProgramMissing, ProviderChain
 from danaco_verify.report import Report
-from danaco_verify.settings import Settings
+from danaco_verify.settings import Settings, child_environment
 
 CONFIG_FILE = ".github/verify.json"
 MODES = ("check", "fix")
@@ -35,7 +35,7 @@ class VerifyError(ValueError):
 
 
 def _git(root: str, *arguments: str) -> str:
-    environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_") or key == "GIT_INDEX_FILE"}
+    environment = child_environment()
     done = subprocess.run(["git", "-C", root, *arguments], capture_output=True, text=True, check=False, env=environment, errors="replace")
     return done.stdout
 

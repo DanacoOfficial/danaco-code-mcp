@@ -12,8 +12,9 @@
 
 Test przechodzi przez drzewo składniowe każdego pliku kodu serwera (pakiety, programy, polecenie `danaco-header`, skrypt wdrożenia) i zgłasza użycie
 `os.environ`, `os.environb`, `os.getenv`, `os.putenv`, `os.unsetenv` oraz importu tych nazw poza modułem konfiguracji. Skrypt wdrożenia ma jeden wyjątek:
-funkcję `server_environment`. Test sprawdza też, że każda nazwa `DANACO_CODE_MCP_*` w kodzie jest w rejestrze, że rejestr jest opisany w `.env.example`
-i że w kodzie nie ma dawnych przedrostków."""
+funkcję `server_environment`. Samodzielna biblioteka weryfikacji ma własny moduł odczytu `danaco_verify/settings.py` i własny wykaz zmiennych
+`DANACO_CODE_MCP_VERIFY_*`. Test sprawdza też, że każda nazwa `DANACO_CODE_MCP_*` w kodzie jest w rejestrze (nazwy weryfikacji w wykazie biblioteki),
+że rejestr jest opisany w `.env.example` i że w kodzie nie ma dawnych przedrostków. Korpus przypadków weryfikacji (`corpus/`) to dane, nie kod serwera."""
 from __future__ import annotations
 
 import ast
@@ -24,11 +25,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "packages" / "core" / "src"))
+sys.path.insert(0, str(ROOT / "services" / "verify" / "src"))
 
-from danaco_core import config  # noqa: E402
+from danaco_core import config
+from danaco_verify import settings as verify_settings
 
 FORBIDDEN_ATTRIBUTES = {"environ", "environb", "getenv", "getenvb", "putenv", "unsetenv"}
-ALLOWED_FUNCTIONS = {Path("deploy/danaco_code_mcp_deploy.py"): {"server_environment"}}
+#: Funkcja `option` techniki migracji czyta środowisko sama, bo reguła standardu `migrations.applied-changed` uznaje każdy plik w katalogu `migrations/`
+#: za zastosowaną migrację bazy danych i blokuje zmianę jego treści; plik jest kodem techniki weryfikacji, a wyjątek znika po poprawce tej reguły.
+ALLOWED_FUNCTIONS = {Path("deploy/danaco_code_mcp_deploy.py"): {"server_environment"},
+                     Path("services/verify/src/danaco_verify/techniques/migrations/programs.py"): {"option"}}
+READER_MODULES = (Path("packages/core/src/danaco_core/config.py"), Path("services/verify/src/danaco_verify/settings.py"))
+VERIFY_PREFIX = "DANACO_CODE_MCP_VERIFY_"
 LEGACY = re.compile(r"\b(DANACO_TOOLS_|DANACO_CODE_CLI_TOOLS_|DANACO_CODE_CLI_MAIN_AGENT_|DANACO_MAIN_AGENT_|DCC_[A-Z])")
 #: Zmienne filtra agentów w tle czyta moduł legacy poza repozytorium (`background_agents`, katalog programów serwera); ich nazwy zostają bez zmian.
 LEGACY_MODULE_VARIABLES = ("DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_FILTER_ENABLED", "DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED")
@@ -38,7 +46,7 @@ NAME = re.compile(r"\bDANACO_CODE_MCP_[A-Z0-9]+(?:_[A-Z0-9]+)*(?![A-Za-z0-9_<{])
 def server_files() -> list[Path]:
     """Zwraca pliki kodu serwera: źródła pakietów i programów, polecenie `danaco-header` i skrypt wdrożenia (bez testów i szablonów)."""
     found = [path for pattern in ("packages/*/src/**/*.py", "services/*/src/**/*.py") for path in ROOT.glob(pattern)
-             if "templates" not in path.parts and "__pycache__" not in path.parts]
+             if not {"templates", "corpus", "__pycache__"} & set(path.parts)]
     found += [ROOT / "tools" / "danaco-header", ROOT / "deploy" / "danaco_code_mcp_deploy.py"]
     return sorted(found)
 
@@ -67,14 +75,18 @@ class EnvironmentAccessTests(unittest.TestCase):
         offenders = []
         for path in server_files():
             relative = path.relative_to(ROOT)
-            if relative == Path("packages/core/src/danaco_core/config.py"):
+            if relative in READER_MODULES:
                 continue
             allowed = ALLOWED_FUNCTIONS.get(relative, set())
             offenders += [f"{relative}:{line}" for line, function in environment_uses(path) if function not in allowed]
         self.assertEqual(offenders, [], "dostęp do środowiska poza modułem konfiguracji")
 
     def test_the_configuration_module_is_the_one_reader(self) -> None:
-        self.assertTrue(environment_uses(ROOT / "packages" / "core" / "src" / "danaco_core" / "config.py"))
+        for relative in READER_MODULES:
+            self.assertTrue(environment_uses(ROOT / relative), str(relative))
+
+    def test_the_corpus_is_not_scanned_as_server_code(self) -> None:
+        self.assertFalse([path for path in server_files() if "corpus" in path.parts])
 
     def test_the_deployment_script_reads_the_environment_in_one_function(self) -> None:
         uses = environment_uses(ROOT / "deploy" / "danaco_code_mcp_deploy.py")
@@ -84,7 +96,8 @@ class EnvironmentAccessTests(unittest.TestCase):
         unknown = set()
         for path in server_files():
             for name in NAME.findall(path.read_text(encoding="utf-8")):
-                if name == config.PREFIX.rstrip("_") or not config.known_name(name):
+                known = verify_settings.known_name(name) if name.startswith(VERIFY_PREFIX) else config.known_name(name)
+                if name == config.PREFIX.rstrip("_") or not known:
                     unknown.add(f"{path.relative_to(ROOT)}: {name}")
         self.assertEqual(sorted(unknown), [])
 
