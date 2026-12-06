@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Prawa wydania: `seal_release` zdejmuje ACL i setgid oraz ustawia 0755 katalogom i plikom wykonywalnym, a 0644 pozostałym plikom."""
+"""Prawa wydania: `releases.seal` zdejmuje ACL i setgid oraz ustawia 0555 katalogom i plikom wykonywalnym, a 0444 pozostałym plikom (wydanie tylko do odczytu)."""
 from __future__ import annotations
 
 import importlib.util
@@ -16,6 +16,7 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -24,8 +25,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 def load_deploy():
-    spec = importlib.util.spec_from_file_location("deploy_seal_under_test", ROOT / "deploy" / "danaco_code_mcp_deploy.py")
+    spec = importlib.util.spec_from_file_location("deploy_seal_under_test", ROOT / "deploy" / "releases.py")
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # Klasy dataclass modułu wymagają wpisu modułu w sys.modules.
     spec.loader.exec_module(module)
     return module
 
@@ -55,20 +57,20 @@ class SealReleaseTests(unittest.TestCase):
             capture_output=True, check=False).returncode == 0
 
     def tearDown(self) -> None:
-        shutil.rmtree(self.base, ignore_errors=True)
+        self.deploy.remove_release(self.base)
 
     def test_modes_without_group_write_and_setgid(self) -> None:
-        self.deploy.seal_release(self.release)
+        self.deploy.seal(self.release)
         modes = {path.relative_to(self.release).as_posix(): stat.S_IMODE(path.stat().st_mode)
                  for path in [self.release, *self.release.rglob("*")]}
-        self.assertEqual(modes, {".": 0o755, "core": 0o755, "core/package": 0o755, "core/package/module.py": 0o644,
-                                 "build": 0o755, "build/server.py": 0o755})
+        self.assertEqual(modes, {".": 0o555, "core": 0o555, "core/package": 0o555, "core/package/module.py": 0o444,
+                                 "build": 0o555, "build/server.py": 0o555})
 
     def test_acl_removed(self) -> None:
         if not self.acl:
             self.skipTest("system plików bez ACL albo brak setfacl")
         self.assertTrue(has_acl(self.release / "core" / "package" / "module.py"))
-        self.deploy.seal_release(self.release)
+        self.deploy.seal(self.release)
         self.assertEqual([path for path in [self.release, *self.release.rglob("*")] if has_acl(path)], [])
 
 

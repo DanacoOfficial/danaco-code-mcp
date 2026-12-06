@@ -44,6 +44,17 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 ### Removed
 
 - Katalogi `build/` i `scripts/` (pliki przeniesione do `services/server/src/` i `tools/`).
+- Kopiowanie kodu serwera z drzewa roboczego repozytorium przy `danaco_code_mcp_deploy.py --apply` oraz katalog wydań
+  `danaco-code-mcp-releases` w katalogu programów.
+
+### Added
+
+- Wydania serwerowe według standardu projektu: `deploy/release.conf`, `deploy/releases.py` (`build` z commita `origin/main` przez `git archive`,
+  `compileall` z kontrolą kodu wyjścia, `manifest.json` z sumami SHA-256 i prawa tylko do odczytu; `stage` i `promote` z kontrolą stanu serwera
+  po stdio; `rollback`, `status`, `prune`), kroki `deploy/steps/build-danaco-code-mcp` i `deploy/steps/activate-danaco-code-mcp`, blokada
+  `.deployments.lock` i dziennik `logs/deployments.tsv`. Dowiązanie instalacji wskazuje `environments/production/danaco-code-mcp`.
+- Testy `tests/integration/test_deploy_releases.py`: budowa z `origin/main`, odmowa dla commita niewypchniętego, kontrola stanu, staging,
+  produkcja, wycofanie, wykrycie zmienionego pliku wydania, blokada i przechowywanie wydań.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

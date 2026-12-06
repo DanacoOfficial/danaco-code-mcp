@@ -9,13 +9,16 @@
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Wdrożenie serwera MCP `Danaco` w miejsce serwerów `danaco-*-mcp` (także `danaco-agents-mcp`: narzędzia Agent*).
+"""Konfiguracja serwera MCP `Danaco` w miejsce serwerów `danaco-*-mcp` (także `danaco-agents-mcp`: narzędzia Agent*), zawsze z wydania produkcyjnego.
 
-Tryb domyślny `--check` niczego nie zapisuje: wypisuje plan zmian (instalacja, wpis launchera, `servers.tsv`, pliki `tools.json`
-profili z nazwami `mcp__Danaco__…` i pozycjami startowymi grup, dopasowania hooków do nowych nazw) i kończy się kodem 1, gdy cokolwiek wymaga zmiany. `--apply` wykonuje zmiany i wymaga
-konta root w sesji uwierzytelnionej przez Danaco Official (katalogi programów i konfiguracji serwera
-należą do roota i chroni je guard konfiguracji). Po `--apply` należy wykonać `danaco-code-cli-admin render`; nowe sesje dostają
-serwer `Danaco`, trwające sesje zostają przy dotychczasowych serwerach do ponownego uruchomienia.
+Kod serwera nie jest kopiowany z drzewa roboczego: wydanie buduje i przenosi przez staging na produkcję `deploy/releases.py`
+(`build`, `stage`, `promote`), a dowiązanie instalacji `INSTALL_DIRECTORY` wskazuje
+`environments/production/danaco-code-mcp` katalogu projektu. Ten skrypt dopasowuje do serwera z produkcji konfiguracje: wrapper,
+`servers.tsv`, wpis launchera, pliki `tools.json` profili z nazwami `mcp__Danaco__…` i pozycjami startowymi grup oraz dopasowania hooków.
+
+Tryb domyślny `--check` niczego nie zapisuje: wypisuje plan zmian i kończy się kodem 1, gdy cokolwiek wymaga zmiany. `--apply` wykonuje zmiany
+i wymaga konta root w sesji uwierzytelnionej przez Danaco Official oraz istniejącego wydania produkcyjnego. Po `--apply` należy wykonać
+`danaco-code-cli-admin render`; nowe sesje dostają serwer `Danaco`, trwające sesje zostają przy dotychczasowych serwerach do ponownego uruchomienia.
 """
 from __future__ import annotations
 
@@ -28,31 +31,23 @@ import re
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import releases  # Moduł wydań leży w tym samym katalogu co skrypt.
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 PROGRAMS_ROOT = Path("/danaco-nexus/danaco-programs/agents")
 LEGACY_DIRECTORY = PROGRAMS_ROOT / "danaco-mcp"
-INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # Dowiązanie wskazuje bieżące wydanie.
-RELEASES_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-releases"  # Wydania wersjonowane; działające sesje zostają przy swoim.
+INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # Dowiązanie wskazuje wydanie produkcyjne projektu.
 BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # Kopie plików sprzed --apply (tar z kontem i grupą plików, ACL i manifest).
-RELEASES_KEPT = 5
-#: Wydanie młodsze niż 7 dni nie jest usuwane (sesje trwają dłużej niż dzień, a ich zadania w tle uruchamiają pliki swojego wydania).
-RELEASE_MIN_AGE_S = 7 * 86400
-#: Interpreter serwera (`PYTHON` launchera `danaco-code-cli-launcher`): kompiluje pliki `.pyc` przy instalacji, więc serwer nie zapisuje
-#: ich w katalogu wydania przy starcie.
-SERVER_PYTHON = "/usr/bin/python3"
-#: Wykaz zawiera rozszerzone ACL, które wdrożenie usuwa z wydania (zasada „programy tylko do odczytu”, kontrola `danaco-write-check`).
-ACL_ATTRIBUTES = ("system.posix_acl_access", "system.posix_acl_default")
+ELEMENT = "danaco-code-mcp"
+PRODUCTION_LINK = releases.Project(releases.PROJECT).link("production", ELEMENT)
 WRAPPER_NAME = "danaco-code-mcp.py"
 CONFIG_ROOT = Path("/danaco-nexus/danaco-config")
 LAUNCHER = CONFIG_ROOT / "danaco-code-cli-config" / "code-cli" / "danaco-code-cli-launcher"
 TOOLS_FILES_ROOTS = (CONFIG_ROOT / "danaco-users-config", CONFIG_ROOT / "danaco-code-cli-config" / "templates")
 HOOK_ROOTS = (CONFIG_ROOT / "danaco-server-config", CONFIG_ROOT / "danaco-code-cli-config")
-#: Ścieżki repozytorium kopiowane do wydania (układ wydania jest układem repozytorium; usługa zdalna `services/remote` nie jest instalowana).
-INSTALLED_PARTS = ("packages/core", "services/shell", "services/files", "services/web", "services/tasks", "services/session",
-                   "services/programs", "services/vm", "services/cron", "services/lsp", "services/git", "services/agents", "services/server", "services/verify")
 #: Stała wskazuje plik uruchamiający serwer, względem korzenia wydania i repozytorium.
 ENTRYPOINT = "services/server/src/mcp_server.py"
 PREVIOUS_LINK_FILE = "install-link.txt"  # W kopii wdrożenia: cel dowiązania instalacji sprzed --apply (wycofanie przywraca dowiązanie).
@@ -148,11 +143,12 @@ def server_environment() -> dict[str, str]:
 
 
 def served_names() -> set[str]:
-    """Nazwy `tools/list` serwera Danaco z tego repozytorium (bez programów wyłączonych); `DANACO_CODE_MCP_CORE_GROUPS=0` daje pełną
-    listę narzędzi razem z pozycjami grup."""
+    """Nazwy `tools/list` serwera Danaco z wydania produkcyjnego (przed pierwszym wydaniem: z tego repozytorium, wyłącznie do planu `--check`);
+    `DANACO_CODE_MCP_CORE_GROUPS=0` daje pełną listę narzędzi razem z pozycjami grup."""
+    source = PRODUCTION_LINK if PRODUCTION_LINK.is_dir() else REPOSITORY
     request = "\n".join(json.dumps(item) for item in ({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
                                                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})) + "\n"
-    completed = subprocess.run([sys.executable, str(REPOSITORY / ENTRYPOINT)], input=request, capture_output=True,
+    completed = subprocess.run([sys.executable, "-B", str(source / ENTRYPOINT)], input=request, capture_output=True,
                                text=True, timeout=120, check=False, env=server_environment())
     for line in completed.stdout.splitlines():
         try:
@@ -453,109 +449,14 @@ def config_patches(missing: list[str], base: dict[Path, tuple[str, str]] | None 
 
 
 def release_name() -> str:
+    """Zwraca znacznik czasu kopii konfiguracji (`RRRRMMDD-GGMMSS`)."""
     import datetime
-    revision = subprocess.run(["git", "-C", str(REPOSITORY), "rev-parse", "--short", "HEAD"], capture_output=True, text=True,
-                              check=False).stdout.strip() or "local"
-    return datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + revision
+    return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 
 
-def installed_differs() -> bool:
-    """Czy zainstalowane wydanie różni się od repozytorium (pliki programów bez testów i pamięci podręcznej)."""
-    import filecmp
-
-    def differs(left: Path, right: Path) -> bool:
-        if not right.is_dir():
-            return True
-        compare = filecmp.dircmp(left, right, ignore=["tests", "__pycache__"])
-        if compare.left_only or compare.right_only or compare.diff_files or compare.funny_files:
-            return True
-        return any(differs(left / name, right / name) for name in compare.common_dirs)
-
-    return any(differs(REPOSITORY / part, INSTALL_DIRECTORY / part) for part in INSTALLED_PARTS)
-
-
-def install() -> Path:
-    """Nowe wydanie w katalogu wersjonowanym i atomowa podmiana dowiązania `danaco-code-mcp`; procesy działających sesji mają ścieżki
-    rozwiązane (realpath) i zostają przy swoim wydaniu; najstarsze wydania ponad `RELEASES_KEPT` są usuwane."""
-    RELEASES_DIRECTORY.mkdir(mode=0o755, exist_ok=True)
-    release = RELEASES_DIRECTORY / release_name()
-    staging = release.with_name(release.name + ".new")
-    shutil.rmtree(staging, ignore_errors=True)
-    for part in INSTALLED_PARTS:
-        shutil.copytree(REPOSITORY / part, staging / part, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc"))
-    subprocess.run([SERVER_PYTHON, "-m", "compileall", "-q", "-j", "0", "-s", str(staging), "-p", str(release), str(staging)],
-                   capture_output=True, check=False)
-    seal_release(staging)
-    check_server_starts(staging)
-    staging.rename(release)
-    if INSTALL_DIRECTORY.is_dir() and not INSTALL_DIRECTORY.is_symlink():
-        INSTALL_DIRECTORY.rename(RELEASES_DIRECTORY / (release_name() + "-legacy"))  # Dawna instalacja nie ma numeru wersji.
-    link = INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + ".link-new")
-    with contextlib.suppress(FileNotFoundError):
-        link.unlink()
-    link.symlink_to(release)
-    os.replace(link, INSTALL_DIRECTORY)
-    releases = sorted((item for item in RELEASES_DIRECTORY.iterdir() if item.is_dir() and not item.name.endswith(".new")),
-                      key=lambda item: item.stat().st_mtime, reverse=True)
-    in_use = releases_in_use()
-    for old in releases[RELEASES_KEPT:]:
-        if old.resolve() == release.resolve() or old.name in in_use:
-            continue  # Wydanie działającej sesji zostaje: jej zadania w tle uruchamiają pliki tego wydania.
-        if time.time() - old.stat().st_mtime < RELEASE_MIN_AGE_S:
-            continue
-        shutil.rmtree(old, ignore_errors=True)
-    return release
-
-
-def check_server_starts(staging: Path) -> None:
-    """Uruchamia punkt wejścia serwera z kopii wydania przed podmianą dowiązania: brak modułu albo błąd importu przerywa wdrożenie
-    i usuwa kopię, więc nowe sesje i agenci nigdy nie dostają serwera, który nie startuje. Wejście standardowe jest zamknięte,
-    więc poprawny serwer kończy pracę zaraz po starcie bez śladu błędu."""
-    result = subprocess.run([SERVER_PYTHON, "-B", str(staging / ENTRYPOINT)], stdin=subprocess.DEVNULL, capture_output=True,
-                            timeout=60, cwd="/", check=False)
-    if b"Traceback" in result.stderr or b"Error" in result.stderr:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise SystemExit("Serwer z kopii wydania nie startuje, wdrożenie przerwane:\n" + result.stderr.decode("utf-8", "replace")[-1500:])
-
-
-def seal_release(release: Path) -> None:
-    """Prawa wydania według zasady „programy tylko do odczytu”: bez rozszerzonych ACL i setgid, katalogi i pliki wykonywalne 0755,
-    pozostałe pliki 0644; pod kontem root właścicielem jest root:root. Kopia `copytree` przenosi z repozytorium prawa 2775 i 664
-    oraz ACL grupy projektów, które dają kontom zapis w zainstalowanym serwerze."""
-    for path in [release, *release.rglob("*")]:
-        if path.is_symlink():
-            continue
-        for attribute in ACL_ATTRIBUTES:
-            with contextlib.suppress(OSError):
-                os.removexattr(path, attribute)
-        executable = path.is_dir() or path.stat().st_mode & 0o100  # Bit właściciela: bity grupy przy ACL to maska, nie prawo.
-        os.chmod(path, 0o755 if executable else 0o644)
-        if os.geteuid() == 0:
-            os.chown(path, 0, 0)
-
-
-def releases_in_use() -> set[str]:
-    """Zwraca nazwy wydań używanych przez działające procesy serwera Danaco (katalog roboczy, otwarte pliki, zmienna PWD procesu)."""
-    found: set[str] = set()
-    prefix = str(RELEASES_DIRECTORY) + "/"
-    for proc in Path("/proc").iterdir():
-        if not proc.name.isdigit():
-            continue
-        paths: list[str] = []
-        for link in (proc / "cwd", proc / "exe"):
-            with contextlib.suppress(OSError):
-                paths.append(os.readlink(link))
-        with contextlib.suppress(OSError):
-            paths += [os.readlink(item) for item in (proc / "fd").iterdir()]
-        with contextlib.suppress(OSError):
-            paths += (proc / "environ").read_bytes().decode("utf-8", "replace").split("\0")
-        with contextlib.suppress(OSError):
-            paths += (proc / "cmdline").read_bytes().decode("utf-8", "replace").split("\0")
-        for path in paths:
-            index = path.find(prefix)
-            if index >= 0:
-                found.add(path[index + len(prefix):].split("/")[0])
-    return found
+def install_link_ok() -> bool:
+    """Czy dowiązanie instalacji wskazuje wydanie produkcyjne projektu (`environments/production/danaco-code-mcp`)."""
+    return INSTALL_DIRECTORY.is_symlink() and os.readlink(INSTALL_DIRECTORY) == str(PRODUCTION_LINK)
 
 
 def backup(paths: list[Path]) -> Path:
@@ -600,15 +501,11 @@ def rollback(name: str) -> int:
 
 
 def restore_install_link(target: Path) -> None:
-    """Atomowo przywraca dowiązanie instalacji do wydania sprzed `--apply`; brak wydania w katalogu wydań pozostawia dowiązanie bez zmian."""
+    """Atomowo przywraca dowiązanie instalacji do celu sprzed `--apply`; brak celu pozostawia dowiązanie bez zmian."""
     if not target.is_dir():
         print(f"Wydanie {target} nie istnieje; dowiązanie instalacji bez zmian.", file=sys.stderr)
         return
-    link = INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + ".link-new")
-    with contextlib.suppress(FileNotFoundError):
-        link.unlink()
-    link.symlink_to(target)
-    os.replace(link, INSTALL_DIRECTORY)
+    releases.point(INSTALL_DIRECTORY, str(target))
 
 
 def write_preserving(path: Path, text: str) -> None:
@@ -637,9 +534,10 @@ def main(argv: list[str]) -> int:
     served = served_names()
     missing: list[str] = []
     changes = plan(served, missing)
-    stale = installed_differs()
-    print(f"Serwer Danaco: {len(served)} narzędzi; zmian plików: {len(changes)}; instalacja: {INSTALL_DIRECTORY} "
-          f"({'różni się od repozytorium' if stale else 'zgodna z repozytorium'})")
+    stale = not install_link_ok()
+    production = releases.Project(releases.PROJECT).current("production", ELEMENT) or "brak wydania produkcyjnego"
+    print(f"Serwer Danaco: {len(served)} narzędzi; zmian plików: {len(changes)}; produkcja: {production}; instalacja: {INSTALL_DIRECTORY} "
+          f"({'nie wskazuje produkcji' if stale else 'wskazuje produkcję'})")
     if missing:
         print(f"Nazwy bez odpowiednika w serwerze Danaco (wdrożenie zablokowane): {len(set(m.split(' → ')[1] for m in missing))}")
         for row in sorted({m.split(': ', 1)[1] for m in missing}):
@@ -660,11 +558,17 @@ def main(argv: list[str]) -> int:
     if os.geteuid() != 0:
         print("--apply wymaga konta root (sudo) w sesji uwierzytelnionej przez Danaco Official.", file=sys.stderr)
         return 2
+    if not PRODUCTION_LINK.is_dir():
+        print(f"--apply odrzucone: brak wydania produkcyjnego {PRODUCTION_LINK}; najpierw deploy/releases.py build, stage i promote.", file=sys.stderr)
+        return 2
     saved = backup([path for _kind, path, _before, _after in changes]) if changes or stale else None
-    release = install() if stale or changes else None
+    if stale:
+        if INSTALL_DIRECTORY.exists() and not INSTALL_DIRECTORY.is_symlink():
+            INSTALL_DIRECTORY.rename(INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + "-legacy-" + release_name()))  # Dawna instalacja nie pochodzi z wydania, więc zostaje obok pod nową nazwą.
+        releases.point(INSTALL_DIRECTORY, str(PRODUCTION_LINK))
     for _kind, path, _before, after in changes:
         write_preserving(path, after)
-    print(f"Zastosowano. Wydanie: {release or 'bez zmian'}; kopia plików: {saved or 'brak zmian'} "
+    print(f"Zastosowano. Produkcja: {production}; kopia plików: {saved or 'brak zmian'} "
           f"(wycofanie: --rollback {saved.name if saved else '-'}). Następny krok: danaco-code-cli-admin render, potem nowa sesja.")
     return 0
 
