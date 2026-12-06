@@ -26,6 +26,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Ochrona przed zapisami rozmów: wzorce w `.gitignore`, kontrola `tools/ci/check-no-transcripts.sh` w haku `pre-commit` i test `tests/repository/test-no-transcripts.sh`.
 - Hak `pre-push` skanuje gitleaksem nową gałąź od `origin/main` (nie całą historię) i uruchamia pełną kontrolę standardu; testy programów uruchamia `tools/gate.sh` przed zgłoszeniem zmiany do scalenia.
 - Kopia dowiązania instalacji w kopii wdrożenia: `--rollback` przywraca także wydanie, na które wskazywało dowiązanie.
+- Program Agents: cała logika agentów w tle w pakiecie `services/agents/src/danaco_agents` (uruchomienie, wiadomości, zatrzymanie, zdarzenia
+  dla agenta głównego, proces w tle, rejestr, obserwator, widoki), polecenia `services/agents/bin/danaco-agents` i `danaco-agents-registry`
+  oraz moduł zgodności hooka `deploy/compat/agents/background_agents.py`. Testy cyklu życia agenta, procesu w tle, widoków i ustawień.
 - Pakiet `danaco_verify` 1.1.0 przejmuje kontrole dawnego skryptu wzorca: obszary `whitespace`, `commits`, `dead-code`, `shell-tests`, `quality`,
   `changed-tests` i `property-tests` (`areas/repository.py`), reguła `tests.leaves-no-files` z katalogiem tymczasowym przebiegu testów (`sandbox.py`),
   zakres `changed` (pliki zmienione względem gałęzi bazowej), status commita `danaco/verification` (`status.py`).
@@ -36,6 +39,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Changed
 
+- Program Agents nie ładuje już serwera `danaco-agents-mcp.py` z katalogu programów serwera; zmienne konta agentów mają nazwy
+  `DANACO_CODE_MCP_AGENTS_<PARAMETR>` (91 zmiennych w rejestrze i w `.env.example`, tabela nazw dawnych i nowych w `services/agents/README.md`),
+  bez okresu przejściowego. Filtr narzędzi agenta głównego korzysta z przełączników obszaru `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED`
+  i `DANACO_CODE_MCP_AGENTS_TOOLS_ALLOWED`. Sekcja `agents` pulpitu sesji czyta `danaco_agents.registry`.
 - Narzędzia `Write`, `Edit` i `NotebookEdit` zapisują dokładnie podaną treść: nie wstawiają nagłówka producenta, nie zastępują dawnego
   oznaczenia agenta ani pary `Copyright` + `SPDX-License-Identifier: Apache-2.0` z projektu Danaco Nurt. Nagłówek obsługuje program kontroli
   repozytorium: brak zgłasza kontrola standardu projektu (`headers.required`), a wstawia na żądanie `tools/standard/add-headers.py --write`
@@ -71,6 +78,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Fixed
 
+- Filtr środowiska serwera MCP przepuszcza zmienne platformy potrzebne programowi Agents (`DANACO_SUBAGENT`, `DANACO_SUBAGENT_DEPTH`,
+  `DANACO_MODEL_ACCOUNT`, `DANACO_WORK_STATE`, `CLAUDE_PLUGIN_DATA`, `DANACO_ACCOUNTS_CONFIG`); dotąd filtr usuwał też wszystkie zmienne konta
+  agentów `DANACO_CODE_CLI_*`, więc uruchamianie agentów było wyłączone niezależnie od pliku konta.
+- Powiadomienia i wybudzenia agenta głównego odsyłają do narzędzi `AgentResult` i `AgentSend` zamiast dawnych nazw `danaco_agent_*`.
 - Uruchamiacz `services/verify/bin/danaco-project-verify` dodaje do ścieżki modułów katalog `src` pakietu (wcześniej kończył się błędem `ModuleNotFoundError`).
 - Zakres `staged` podczas scalania (istnieje `MERGE_HEAD`) obejmuje tylko pliki, których treść w indeksie różni się od obu rodziców (rozstrzygnięcia
   konfliktów, pliki zmienione po obu stronach). Wcześniej hak `pre-commit` przy zatwierdzaniu scalenia `main` do gałęzi sprawdzał wszystkie zmiany

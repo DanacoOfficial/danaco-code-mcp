@@ -37,9 +37,7 @@ ALLOWED_FUNCTIONS = {Path("deploy/danaco_code_mcp_deploy.py"): {"server_environm
                      Path("services/verify/src/danaco_verify/techniques/migrations/programs.py"): {"option"}}
 READER_MODULES = (Path("packages/core/src/danaco_core/config.py"), Path("services/verify/src/danaco_verify/settings.py"))
 VERIFY_PREFIX = "DANACO_CODE_MCP_VERIFY_"
-LEGACY = re.compile(r"\b(DANACO_TOOLS_|DANACO_CODE_CLI_TOOLS_|DANACO_CODE_CLI_MAIN_AGENT_|DANACO_MAIN_AGENT_|DCC_[A-Z])")
-#: Zmienne filtra agentów w tle czyta moduł legacy poza repozytorium (`background_agents`, katalog programów serwera); ich nazwy zostają bez zmian.
-LEGACY_MODULE_VARIABLES = ("DANACO_CODE_CLI_MAIN_AGENT_BACKGROUND_TOOLS_FILTER_ENABLED", "DANACO_MAIN_AGENT_BACKGROUND_TOOLS_ALLOWED")
+LEGACY = re.compile(r"\b(DANACO_TOOLS_|DANACO_CODE_CLI_TOOLS_|DANACO_CODE_CLI_MAIN_AGENT_|DANACO_MAIN_AGENT_|DANACO_CODE_CLI_BACKGROUND_AGENTS_|DCC_[A-Z])")
 NAME = re.compile(r"\bDANACO_CODE_MCP_[A-Z0-9]+(?:_[A-Z0-9]+)*(?![A-Za-z0-9_<{])")
 
 
@@ -51,23 +49,28 @@ def server_files() -> list[Path]:
     return sorted(found)
 
 
+def reaches_environment(node: ast.AST) -> bool:
+    """Sprawdza, czy węzeł sięga do środowiska procesu: atrybut `os.environ` i pokrewne albo import tych nazw z `os`."""
+    if isinstance(node, ast.Attribute):
+        return node.attr in FORBIDDEN_ATTRIBUTES and isinstance(node.value, ast.Name) and node.value.id == "os"
+    if isinstance(node, ast.ImportFrom):
+        return node.module == "os" and any(alias.name in FORBIDDEN_ATTRIBUTES for alias in node.names)
+    return False
+
+
+def enclosing_function(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
+    """Zwraca nazwę funkcji, w której stoi węzeł, albo pusty napis dla kodu poziomu modułu."""
+    owner = node
+    while owner in parents and not isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        owner = parents[owner]
+    return owner.name if isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)) else ""
+
+
 def environment_uses(path: Path) -> list[tuple[int, str]]:
-    """Wiersze, w których plik sięga do środowiska procesu, razem z nazwą funkcji, w której stoi użycie."""
+    """Zwraca wiersze, w których plik sięga do środowiska procesu, razem z nazwą funkcji, w której stoi użycie."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     parents: dict[ast.AST, ast.AST] = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
-    uses = []
-    for node in ast.walk(tree):
-        hit = False
-        if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_ATTRIBUTES and isinstance(node.value, ast.Name) and node.value.id == "os":
-            hit = True
-        if isinstance(node, ast.ImportFrom) and node.module == "os" and any(alias.name in FORBIDDEN_ATTRIBUTES for alias in node.names):
-            hit = True
-        if hit:
-            owner = node
-            while owner in parents and not isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                owner = parents[owner]
-            uses.append((node.lineno, owner.name if isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)) else ""))
-    return uses
+    return [(node.lineno, enclosing_function(node, parents)) for node in ast.walk(tree) if reaches_environment(node)]
 
 
 class EnvironmentAccessTests(unittest.TestCase):
@@ -107,8 +110,6 @@ class EnvironmentAccessTests(unittest.TestCase):
             if path.relative_to(ROOT) == Path("packages/core/src/danaco_core/config.py"):
                 continue  # Moduł konfiguracji opisuje dawne przedrostki w dokumentacji.
             text = path.read_text(encoding="utf-8")
-            for name in LEGACY_MODULE_VARIABLES:
-                text = text.replace(name, "")
             if LEGACY.search(text):
                 found.append(str(path.relative_to(ROOT)))
         self.assertEqual(found, [])

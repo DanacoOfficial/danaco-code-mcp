@@ -24,6 +24,8 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from .agent_variables import ENTRIES as AGENT_VARIABLES
+
 PREFIX = "DANACO_CODE_MCP_"
 TRUE_VALUES = ("1", "true", "yes", "on", "tak")
 FALSE_VALUES = ("0", "false", "no", "off", "nie")
@@ -76,12 +78,21 @@ EXTERNAL: dict[str, str] = {
     "PYTHONPATH": "ścieżki modułów Pythona",
     "PYTHONIOENCODING": "kodowanie wejścia i wyjścia Pythona",
     "PYTHONUTF8": "tryb UTF-8 Pythona",
+    "DANACO_SUBAGENT": "znacznik procesu agenta w tle (`1`), ustawia go proces w tle agenta",
+    "DANACO_SUBAGENT_DEPTH": "głębokość sesji agenta w tle (0 agent główny), ustawia ją proces w tle agenta",
+    "DANACO_SUBAGENT_NUMBER": "numer agenta w tle w sesji zlecającej, ustawia go proces w tle agenta",
+    "DANACO_PARENT_SESSION": "identyfikator sesji zlecającej agenta w tle, ustawia go launcher Code CLI",
+    "DANACO_MODEL_ACCOUNT": "konto modelu sesji ustawiane jawnie przez launcher Code CLI",
+    "DANACO_WORK_STATE": "katalog stanu trybów pracy hooka sesji",
+    "CLAUDE_PLUGIN_DATA": "katalog danych wtyczek klienta (stan trybów pracy hooka)",
+    "DANACO_ACCOUNTS_CONFIG": "plik etykiet kont modelu bramy API",
+    "DANACO_CODE_CLI_BACKGROUND_AGENT_REQUESTS_ENABLED": "zasada próśb agenta w tle w procesie agenta (przekazuje ją program Agents)",
+    "DANACO_BACKGROUND_AGENT_REQUESTS_MAX": "limit próśb agenta w tle w procesie agenta (przekazuje go program Agents)",
 }
 
 #: Rejestr zmiennych serwera (generowany z wywołań w kodzie; wartości domyślne obowiązują, gdy zmienna nie jest ustawiona).
 VARIABLES: tuple[Variable, ...] = (
     Variable('ACCOUNT', 'str', default=None, description='ustawienie serwera: account'),
-    Variable('AGENTS_FOLLOW', 'bool', default=False, description='obszar agents: follow'),
     Variable('ASSIGNMENT', 'str', default=None, description='ustawienie serwera: assignment'),
     Variable('CATALOG', 'str', default=None, description='ustawienie serwera: catalog'),
     Variable('CONFIG_ROOT', 'str', default=None, description='ustawienie serwera: config root'),
@@ -227,7 +238,8 @@ VARIABLES: tuple[Variable, ...] = (
     Variable('WEB_PROGRESS_MIN_BYTES', 'int', default=None, description='obszar web: progress min bytes'),
     Variable('WEB_SEARCH_ENABLED', 'bool', default=None, description='obszar web: search enabled'),
     Variable('WEB_SEARCH_URL', 'str', default=None, description='obszar web: search url'),
-)
+) + tuple(Variable("AGENTS_" + suffix, kind, default=default, description=description)
+        for suffix, kind, default, description in AGENT_VARIABLES)
 
 _BY_NAME: dict[str, Variable] = {variable.name: variable for variable in VARIABLES}
 
