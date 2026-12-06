@@ -89,6 +89,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Fixed
 
+- Testy programu Shell (`ShellCase.tearDown`) ponawiają usuwanie katalogu tymczasowego przez najwyżej 5 s: wątek kończącego się zadania w tle
+  dopisywał plik wyniku w trakcie usuwania i bramka losowo kończyła się błędem `Directory not empty`.
 - Filtr środowiska serwera MCP przepuszcza zmienne platformy potrzebne programowi Agents (`DANACO_SUBAGENT`, `DANACO_SUBAGENT_DEPTH`,
   `DANACO_MODEL_ACCOUNT`, `DANACO_WORK_STATE`, `CLAUDE_PLUGIN_DATA`, `DANACO_ACCOUNTS_CONFIG`); dotąd filtr usuwał też wszystkie zmienne konta
   agentów `DANACO_CODE_CLI_*`, więc uruchamianie agentów było wyłączone niezależnie od pliku konta.
