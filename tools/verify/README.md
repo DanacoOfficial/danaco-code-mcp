@@ -11,7 +11,7 @@
 
 # Pełna weryfikacja lokalna
 
-Weryfikacja działa wyłącznie lokalnie; po stronie GitHub nie wykonuje się żaden test ani analiza (GitHub Actions wyłączone).
+Weryfikacja działa wyłącznie lokalnie; po stronie GitHub nie wykonuje się żaden test ani analiza kodu (GitHub Actions wyłączone).
 Skrypt `tools/verify/verify.py` nie zawiera własnych kontroli: przekazuje wywołanie pakietowi
 `danaco_verify` (polecenie `danaco-project-verify`), czyli temu samemu silnikowi, którego używa narzędzie MCP `ProjectVerify`. Skrypt jest identyczny w każdym
 repozytorium Danaco. Obszary kontroli, reguły i korpus wstrzykniętych błędów leżą wyłącznie w pakiecie (repozytorium `danaco-code-mcp`, katalog

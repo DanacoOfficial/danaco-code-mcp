@@ -81,6 +81,14 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   a weryfikacja ustawień sprawdza rodzaje reguł zestawu i wyłączenie Actions. Szablon (`CONTRIBUTING.md`, `README.md`,
   `docs/conventions/branches-and-releases.md`, `docs/conventions/commits.md`, `tools/verify/README.md`) opisuje kontrolę wyłącznie lokalną:
   pull request trafia do kolejki, gdy `tools/verify/verify.py --level full` kończy się kodem 0; status `danaco/verification` jest informacyjny.
+- `GitRepositoryCreate` ustawia bezpieczeństwo jak bieżące ustawienia organizacji DanacoOfficial, zamiast wyłączać Dependabot i funkcje płatne:
+  repozytorium organizacji dostaje konfigurację bezpieczeństwa domyślną dla swojej widoczności („Danaco — repozytoria publiczne” albo
+  „Danaco — repozytoria prywatne”), a konto osobiste i organizacja bez takiej konfiguracji dostają te same funkcje przez API repozytorium.
+  Standard (`SECURITY_POLICY` w nowym module `repository_security`): alerty i aktualizacje zabezpieczeń Dependabot włączone, w repozytorium publicznym także skanowanie sekretów
+  z push protection i prywatne zgłaszanie podatności, CodeQL wyłączony. Różnice stanu faktycznego od standardu trafiają do `skipped`.
+  Zestaw „Kolejka scalania” w organizacji zawiera zakaz usunięcia i force-push tylko wtedy, gdy nie daje go zestaw organizacji ani przedsiębiorstwa
+  (w DanacoOfficial daje go zestaw przedsiębiorstwa „Ochrona main (przedsiębiorstwo)”); weryfikacja ustawień uwzględnia reguły dziedziczone.
+  `SECURITY.md` repozytorium i wzorca opisuje te ustawienia.
 
 ### Removed
 

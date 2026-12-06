@@ -26,7 +26,7 @@ Model to trunk-based development: jedna gałąź długożyjąca `main` i krótko
 - zmiana wchodzi przez pull request i kolejkę scalania GitHub (zestaw reguł repozytorium „Kolejka scalania”, merge commit);
 - testy i kontrole działają wyłącznie lokalnie na serwerze Danaco (haki `pre-commit` i `pre-push`, `tools/gate.sh`, `tools/verify/verify.py`);
   pull request trafia do kolejki scalania dopiero po kodzie 0 `tools/gate.sh` na gałęzi aktualnej względem `main`;
-- po stronie GitHub nie wykonuje się żaden test ani analiza: zestawy reguł nie wymagają statusów commitów, GitHub Actions są wyłączone
+- po stronie GitHub nie wykonuje się żaden test ani analiza kodu: zestawy reguł nie wymagają statusów commitów, GitHub Actions są wyłączone
   w ustawieniach repozytorium, a repozytorium nie ma workflow;
 - zakaz force-push i usunięcia `main`;
 - historia `main` zawiera merge commity, więc wymóg liniowej historii nie jest włączony (jest sprzeczny z merge commit).

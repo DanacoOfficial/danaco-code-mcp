@@ -23,7 +23,7 @@ from unittest import mock
 
 import git_helpers as helpers
 from danaco_core import mcp_core as core
-from danaco_git import repository_catalog, repository_create, repository_remote, repository_scaffold, repository_tool
+from danaco_git import repository_catalog, repository_create, repository_remote, repository_scaffold, repository_security, repository_tool
 from danaco_git.repo import GitError
 
 PROGRAM_DIRECTORY = Path(__file__).resolve().parents[1] / "danaco_git"
@@ -231,7 +231,50 @@ class FakeGitHub(repository_remote.GitHubClient):
 
     def required(self, method: str, path: str, body: object = None) -> object:
         self.calls.append((method, path, body))
-        return None if method == "PUT" else self.responses[path]
+        return None if method in ("PUT", "POST") else self.responses[path]
+
+    def api(self, method: str, path: str, body: object = None) -> repository_remote.ApiResult:
+        self.calls.append((method, path, body))
+        if path in self.responses:
+            return repository_remote.ApiResult(200, self.responses[path])
+        return repository_remote.ApiResult(404, {"message": "Not Found"})
+
+
+class SecurityGitHub(repository_remote.GitHubClient):
+    """Klient GitHub bez sieci dla funkcji bezpieczeństwa: stan funkcji podaje słownik `enabled`, a wywołania trafiają do listy `calls`."""
+
+    BASE = "repos/AcmeOrg/acme"
+    FIELDS = (("secret-scanning", "secret_scanning"), ("secret-scanning-push-protection", "secret_scanning_push_protection"),
+              ("code-security", "code_security"))
+
+    def __init__(self, enabled: dict[str, bool], defaults: list | None = None, attached: int | None = None) -> None:
+        super().__init__("")
+        self.enabled, self.defaults, self.attached = enabled, defaults, attached
+        self.calls: list[tuple[str, str, object]] = []
+
+    def required(self, method: str, path: str, body: object = None) -> object:
+        self.calls.append((method, path, body))
+        if method == "GET" and path == self.BASE:
+            section = {field: {"status": "enabled" if self.enabled.get(feature) else "disabled"} for feature, field in self.FIELDS}
+            return {"id": 42, "security_and_analysis": section}
+        return {}
+
+    def api(self, method: str, path: str, body: object = None) -> repository_remote.ApiResult:
+        self.calls.append((method, path, body))
+        result = repository_remote.ApiResult
+        if method != "GET":
+            return result(204, None)
+        if path.endswith("/code-security/configurations/defaults"):
+            return result(200, self.defaults) if self.defaults is not None else result(404, None)
+        if path == f"{self.BASE}/code-security-configuration":
+            return result(200, {"configuration": {"id": self.attached}}) if self.attached else result(404, None)
+        if path == f"{self.BASE}/vulnerability-alerts":
+            return result(204 if self.enabled.get("dependabot-alerts") else 404, None)
+        features = {f"{self.BASE}/automated-security-fixes": "dependabot-security-updates",
+                    f"{self.BASE}/private-vulnerability-reporting": "private-vulnerability-reporting"}
+        if path in features:
+            return result(200, {"enabled": bool(self.enabled.get(features[path]))})
+        return result(404, None)
 
 
 class RemoteTests(helpers.unittest.TestCase):
@@ -246,6 +289,21 @@ class RemoteTests(helpers.unittest.TestCase):
         self.assertEqual((parameters["min_entries_to_merge"], parameters["min_entries_to_merge_wait_minutes"]), (1, 0))
         self.assertNotIn("required_status_checks", json.dumps(body))
         self.assertIn("bypass_actors", body)
+
+    def test_organization_ruleset_leaves_inherited_protections_to_the_parent_rulesets(self) -> None:
+        body = repository_remote.ruleset_body("Organization", frozenset({"deletion", "non_fast_forward", "pull_request"}))
+        self.assertEqual([rule["type"] for rule in body["rules"]], ["merge_queue"])
+        body = repository_remote.ruleset_body("Organization", frozenset({"deletion"}))
+        self.assertEqual([rule["type"] for rule in body["rules"]], ["merge_queue", "non_fast_forward"])
+
+    def test_ruleset_is_created_with_the_rules_inherited_from_the_enterprise(self) -> None:
+        inherited = [{"type": "deletion", "ruleset_source_type": "Enterprise"}, {"type": "non_fast_forward", "ruleset_source_type": "Enterprise"},
+                     {"type": "required_signatures", "ruleset_source_type": "Organization"}, {"type": "merge_queue", "ruleset_source_type": "Repository"}]
+        client = FakeGitHub({f"{self.BASE}/rules/branches/main": inherited})
+        self.assertEqual(repository_remote.create_ruleset(client, "AcmeOrg", "acme", "Organization", "main"), ["merge_queue"])
+        posted = [call for call in client.calls if call[0] == "POST"]
+        self.assertEqual(posted[0][1], f"{self.BASE}/rulesets")
+        self.assertEqual([rule["type"] for rule in posted[0][2]["rules"]], ["merge_queue"])
 
     def test_user_ruleset_has_no_merge_queue_no_required_statuses_and_no_bypass(self) -> None:
         body = repository_remote.ruleset_body("User")
@@ -285,6 +343,13 @@ class RemoteTests(helpers.unittest.TestCase):
         self.assertIn("required_status_checks", problems[0])
         self.assertIn("GitHub Actions", problems[1])
 
+    def test_verification_accepts_the_merge_queue_alone_under_enterprise_protections(self) -> None:
+        client = self.remote_state("Organization", [{"type": "merge_queue"}], actions=False)
+        self.assertNotEqual(repository_remote.verify_repository(client, "AcmeOrg", "acme", "Organization", {}), [])
+        client.responses[f"{self.BASE}/rules/branches/main"] = [{"type": "deletion", "ruleset_source_type": "Enterprise"},
+                                                               {"type": "non_fast_forward", "ruleset_source_type": "Enterprise"}]
+        self.assertEqual(repository_remote.verify_repository(client, "AcmeOrg", "acme", "Organization", {}), [])
+
     def test_verification_ignores_a_ruleset_of_the_same_name_set_by_the_organization(self) -> None:
         client = self.remote_state("Organization", repository_remote.ruleset_body("Organization")["rules"], actions=False, source="Organization")
         self.assertEqual(repository_remote.verify_repository(client, "AcmeOrg", "acme", "Organization", {}),
@@ -304,31 +369,48 @@ class RemoteTests(helpers.unittest.TestCase):
             os.remove(stream.name)
         self.assertIsNone(repository_remote.read_token_file("/nonexistent/github.env"))
 
-    def security_client(self, calls: list[tuple[str, str]], enabled: bool) -> repository_remote.GitHubClient:
-        client = repository_remote.GitHubClient("")
-        client.api = lambda method, path, body=None: (calls.append((method, path)), repository_remote.ApiResult(404 if method == "GET" else 204, None))[1]  # type: ignore[method-assign]
-        state = {"status": "enabled" if enabled else "disabled"}
-        client.required = lambda method, path, body=None: {"security_and_analysis": {"secret_scanning": state, "secret_scanning_push_protection": state, "code_security": state}}  # type: ignore[method-assign]
-        return client
+    DEFAULTS = [{"default_for_new_repos": "public", "configuration": {"id": 9, "name": "Publiczne"}},
+                {"default_for_new_repos": "private_and_internal", "configuration": {"id": 10, "name": "Prywatne"}}]
 
-    def test_private_repository_gets_dependabot_and_paid_features_disabled(self) -> None:
-        calls: list[tuple[str, str]] = []
-        result = repository_remote.disable_paid_security(self.security_client(calls, False), "AcmeOrg", "acme", public=False)
-        self.assertEqual([call[0] for call in calls if call[0] in ("PUT", "POST")], [])
-        self.assertEqual(sorted(path.rsplit("/", 1)[-1] for method, path in calls if method == "DELETE"), ["automated-security-fixes", "vulnerability-alerts"])
-        self.assertEqual(len([call for call in calls if call[0] == "PATCH"]), 3)
-        self.assertEqual(set(result.values()), {"disabled"})
+    def test_organization_repository_gets_the_default_configuration_of_its_visibility(self) -> None:
+        client = SecurityGitHub(dict(repository_security.SECURITY_POLICY["private"]), self.DEFAULTS)
+        states, name = repository_security.apply_security(client, "AcmeOrg", "acme", "Organization", "private")
+        self.assertEqual(name, "Prywatne")
+        self.assertIn(("POST", "orgs/AcmeOrg/code-security/configurations/10/attach", {"scope": "selected", "selected_repository_ids": [42]}),
+                      client.calls)
+        self.assertEqual(repository_security.security_differences(states, "private"), [])
+        self.assertEqual((states["dependabot-alerts"], states["dependabot-security-updates"], states["code-security"]), ("enabled", "enabled", "disabled"))
 
-    def test_public_repository_keeps_the_free_features_and_still_loses_dependabot(self) -> None:
-        calls: list[tuple[str, str]] = []
-        result = repository_remote.disable_paid_security(self.security_client(calls, True), "AcmeOrg", "acme", public=True)
-        self.assertFalse([call for call in calls if call[0] == "PATCH"])
-        self.assertEqual(len([call for call in calls if call[0] == "DELETE"]), 2)
-        self.assertEqual(result["secret-scanning"], "enabled")
+    def test_attached_configuration_is_not_attached_again(self) -> None:
+        client = SecurityGitHub(dict(repository_security.SECURITY_POLICY["public"]), self.DEFAULTS, attached=9)
+        states, name = repository_security.apply_security(client, "AcmeOrg", "acme", "Organization", "public")
+        self.assertEqual(name, "Publiczne")
+        self.assertFalse([call for call in client.calls if call[0] == "POST"])
+        self.assertEqual(repository_security.security_differences(states, "public"), [])
 
-    def test_enforced_features_are_reported_as_still_enabled(self) -> None:
-        result = repository_remote.disable_paid_security(self.security_client([], True), "AcmeOrg", "acme", public=False)
-        self.assertEqual(result["code-security"], "enabled")
+    def test_personal_repository_gets_the_features_through_the_repository_api(self) -> None:
+        client = SecurityGitHub(dict(repository_security.SECURITY_POLICY["public"]))
+        states, name = repository_security.apply_security(client, "someone", "acme", "User", "public")
+        self.assertEqual(name, "")
+        self.assertFalse([call for call in client.calls if call[1].endswith("/configurations/defaults")])
+        puts = sorted(call[1].rsplit("/", 1)[-1] for call in client.calls if call[0] == "PUT")
+        self.assertEqual(puts, ["automated-security-fixes", "private-vulnerability-reporting", "vulnerability-alerts"])
+        self.assertEqual(len([call for call in client.calls if call[0] == "PATCH"]), 2)
+
+    def test_private_repository_without_configuration_gets_no_paid_features(self) -> None:
+        client = SecurityGitHub(dict(repository_security.SECURITY_POLICY["private"]), defaults=[])
+        states, name = repository_security.apply_security(client, "AcmeOrg", "acme", "Organization", "private")
+        self.assertEqual(name, "")
+        self.assertFalse([call for call in client.calls if call[0] == "PATCH"])
+        self.assertEqual(repository_security.security_differences(states, "private"), [])
+
+    def test_differences_from_the_standard_are_reported_after_the_attempts(self) -> None:
+        client = SecurityGitHub({"code-security": True}, self.DEFAULTS)
+        with mock.patch.object(repository_security.time, "sleep") as sleep:
+            states, _name = repository_security.apply_security(client, "AcmeOrg", "acme", "Organization", "private")
+        self.assertEqual(sleep.call_count, repository_security.SECURITY_ATTEMPTS - 1)
+        differences = repository_security.security_differences(states, "private")
+        self.assertEqual(sorted(item.split(":")[0] for item in differences), ["code-security", "dependabot-alerts", "dependabot-security-updates"])
 
     def test_missing_token_without_file_is_reported(self) -> None:
         client = repository_remote.GitHubClient("")
