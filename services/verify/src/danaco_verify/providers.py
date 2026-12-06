@@ -21,7 +21,7 @@ import urllib.request
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from danaco_verify.settings import PREFIX, Settings
+from danaco_verify.settings import PREFIX, Settings, child_environment, read
 
 
 class ProgramMissing(Exception):
@@ -58,7 +58,7 @@ class LocalProvider:
 
     def locate(self, program: str, extra: Sequence[str] = ()) -> str | None:
         """Zwraca ścieżkę programu z katalogów dodatkowych, katalogów ustawień albo PATH; None, gdy go nie ma."""
-        path = os.pathsep.join([*extra, *self.directories, os.environ.get("PATH", "")])
+        path = os.pathsep.join([*extra, *self.directories, read("PATH", "")])
         return shutil.which(program, path=path)
 
     def available(self, program: str, extra: Sequence[str] = ()) -> bool:
@@ -70,7 +70,7 @@ class LocalProvider:
         executable = self.locate(program, extra)
         if executable is None:
             raise ProgramMissing(program, [f"PATH i katalogi lokalne ({', '.join(self.directories) or 'brak katalogów w ' + PREFIX + 'PROGRAMS_DIR'})"])
-        environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_") or key == "GIT_INDEX_FILE"}
+        environment = child_environment()
         environment.update(env or {})
         try:
             done = subprocess.run([executable, *arguments], cwd=cwd, capture_output=True, text=True, input=stdin, env=environment, timeout=timeout or self.timeout, check=False, errors="replace")

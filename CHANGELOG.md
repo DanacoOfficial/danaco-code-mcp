@@ -32,6 +32,13 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Kontrola zmian bez GitHub Actions: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
   `tools/verify/verify.py --level full --post-status`, zestaw reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md`
   opisują scalanie po statusie `danaco/verification` z wymogiem aktualności gałęzi zamiast kolejki scalania GitHub.
+- Narzędzia `Write`, `Edit` i `NotebookEdit` zapisują dokładnie podaną treść: nie wstawiają nagłówka producenta, nie zastępują dawnego
+  oznaczenia agenta ani pary `Copyright` + `SPDX-License-Identifier: Apache-2.0` z projektu Danaco Nurt. Nagłówek obsługuje program kontroli
+  repozytorium: brak zgłasza kontrola standardu projektu (`headers.required`), a wstawia na żądanie `tools/standard/add-headers.py --write`
+  albo `tools/danaco-header --apply`.
+- Polecenie `tools/danaco-header` korzysta z samodzielnego modułu `tools/header/producer_header.py` (biblioteka standardowa) zamiast kodu
+  programu Files; testy polecenia leżą w `tests/header/` i wchodzą do `tools/gate.sh`.
+
 - Standard projektu 1.3.0 (`tools/standard` w repozytorium i we wzorcu `services/git`): wykaz `polish-members.txt` jest oznaczony jako wykaz zakazanych członów, a docstring `git_environment` nie używa zakazanego określenia. Wartości profili (`aplikacja`, `usluga`, `wieloskladnikowy`, `biblioteka`, `konfiguracja`, `archiwum`) są nazwami ustalonymi przez Danaco Official jako dane i zostają bez zmian; ostrzeżenie `interface-name-polish` jest rozwiązane znacznikiem `nazwy-ok`.
 
 - Zmienne środowiska serwera mają jedną nazwę `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>` (dawniej `DANACO_TOOLS_*`, `DANACO_CODE_CLI_*`, `DANACO_MAIN_AGENT_*`, `DANACO_REMOTE_*`, `DCC_*` i nazwy pojedyncze); dawne przedrostki i aliasy nie są rozpoznawane. Zmiana wymaga zmian na serwerze: patrz opis PR.
@@ -59,6 +66,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 ### Security
 
 - Obraz bazowy usługi zdalnej (`deploy/remote/Containerfile`) jest przypięty skrótem SHA-256 indeksu obrazu.
+- Test `tests/integration/test_environment_access.py` przechodzi na `main`: korpus przypadków weryfikacji (`corpus/`) nie jest parsowany jako kod serwera,
+  a 23 zmienne `DANACO_CODE_MCP_VERIFY_*` są opisane w wykazie biblioteki weryfikacji (`danaco_verify.settings.DESCRIPTION`, także w `--list-areas`).
+- Biblioteka weryfikacji czyta środowisko wyłącznie w `danaco_verify/settings.py` (`read`, `child_environment`, `override`); rejestr serwera uznaje
+  przedrostek `DANACO_CODE_MCP_VERIFY_` za należący do biblioteki, tak jak `DANACO_CODE_MCP_REMOTE_`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

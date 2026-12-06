@@ -12,6 +12,7 @@
 import os
 import re
 import unittest
+import unittest.mock
 
 import support  # noqa: F401
 from danaco_verify import settings
@@ -38,11 +39,52 @@ class SettingsTests(unittest.TestCase):
             self.assertIn(text, str(raised.exception))
 
     def test_every_documented_variable_is_read_by_the_code(self):
+        package = os.path.dirname(settings.__file__)
         with open(settings.__file__, encoding="utf-8") as stream:
             code = stream.read().split("DESCRIPTION")[0]
+        for directory, _, names in os.walk(package):
+            if "corpus" in os.path.relpath(directory, package).split(os.sep):
+                continue
+            for name in names:
+                path = os.path.join(directory, name)
+                if name.endswith(".py") and path != settings.__file__:
+                    with open(path, encoding="utf-8") as stream:
+                        code += stream.read()
+
+        def mentioned(name: str) -> bool:
+            """Nazwa jest czytana, gdy kod zawiera pełną nazwę, sam przyrostek albo stałą grupy z dalszą częścią nazwy (także małymi literami)."""
+            if "<" in name:  # Rodzina nazw: obszary budują nazwę z AREA_PREFIX, pozostałe rodziny ze stałej przedrostka grupy.
+                return "AREA_PREFIX" in code if name.startswith("AREA_") else f'"{PREFIX}{name.split("<", 1)[0]}"' in code
+            if f'"{PREFIX}{name}"' in code or f'"{name}"' in code:
+                return True
+            group, _, rest = name.partition("_")
+            return f'"{PREFIX}{group}_"' in code and (f'"{rest}"' in code or f'"{rest.lower()}"' in code)
+
         for name, _, _ in settings.DESCRIPTION:
-            needle = "AREA_PREFIX" if "<" in name else f'"{name}"'  # Wzorzec zmiennych obszarów jest budowany z AREA_PREFIX.
-            self.assertIn(needle, code, name)
+            self.assertTrue(mentioned(name), name)
+
+    def test_known_name_covers_the_list_and_the_families(self):
+        self.assertTrue(settings.known_name(PREFIX + "PROGRAMS_DIR"))
+        self.assertTrue(settings.known_name(PREFIX + "HEADERS_ALLOW_DATE"))
+        self.assertTrue(settings.known_name(PREFIX + "AREA_RULES_LENGTH_MAX_COMPLEXITY"))
+        self.assertTrue(settings.known_name(PREFIX + "PROPERTIES_MAX_EXAMPLES"))
+        self.assertFalse(settings.known_name(PREFIX + "PROPERTIES_"))
+        self.assertFalse(settings.known_name(PREFIX + "NIE_MA"))
+        self.assertFalse(settings.known_name("DANACO_CODE_MCP_CORE_ETAG_LEN"))
+
+    def test_override_restores_the_previous_environment(self):
+        with unittest.mock.patch.dict(os.environ, {"DANACO_VERIFY_TEST_SET": "a"}, clear=False):
+            os.environ.pop("DANACO_VERIFY_TEST_UNSET", None)
+            with settings.override({"DANACO_VERIFY_TEST_SET": "b", "DANACO_VERIFY_TEST_UNSET": "c"}):
+                self.assertEqual((settings.read("DANACO_VERIFY_TEST_SET"), settings.read("DANACO_VERIFY_TEST_UNSET")), ("b", "c"))
+            self.assertEqual(settings.read("DANACO_VERIFY_TEST_SET"), "a")
+            self.assertIsNone(settings.read("DANACO_VERIFY_TEST_UNSET"))
+
+    def test_child_environment_drops_git_variables_except_the_index(self):
+        with unittest.mock.patch.dict(os.environ, {"GIT_DIR": "/x", "GIT_INDEX_FILE": "/i"}, clear=False):
+            child = settings.child_environment()
+        self.assertNotIn("GIT_DIR", child)
+        self.assertEqual(child["GIT_INDEX_FILE"], "/i")
 
     def test_the_engine_code_has_no_host_paths(self):
         package = os.path.dirname(settings.__file__)
