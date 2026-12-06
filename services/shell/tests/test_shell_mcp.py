@@ -46,6 +46,9 @@ OWN_VARIABLES = ("DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DA
 KEEP_VARIABLES = ("DANACO_CODE_MCP_CORE_RESULTS_DIR", "DANACO_CODE_MCP_CORE_AUDIT_FILE", "DANACO_CODE_MCP_CORE_CACHE_DIR",
                   "DANACO_CODE_MCP_SHELL_FOLLOW")  # Według conftest.py testy nie czekają wywołania na koniec zadania.
 CLEANUP_SECONDS = 5.0
+RUNNER_JOIN_SECONDS = 5.0
+#: Python nadaje wątkowi bez nazwy nazwę `Thread-N (<funkcja>)`, więc wątek oczekujący na koniec zadania w tle ma ten przyrostek.
+RUNNER_THREAD_SUFFIX = "(_await_runner)"
 
 
 def remove_temporary_directory(directory: tempfile.TemporaryDirectory, seconds: float = CLEANUP_SECONDS) -> None:
@@ -65,10 +68,23 @@ def remove_temporary_directory(directory: tempfile.TemporaryDirectory, seconds: 
             time.sleep(0.1)
 
 
+def join_runner_threads(before: set[threading.Thread], seconds: float = RUNNER_JOIN_SECONDS) -> None:
+    """Czeka najwyżej `seconds` sekund na koniec wątków zadań w tle uruchomionych w trakcie testu.
+
+    Wątek `_await_runner` zapisuje wpis w dzienniku aktywności już po oznaczeniu zadania jako zakończonego. Bez oczekiwania wpis trafia
+    do dziennika następnego testu, którego zadania mają te same numery (`job-1`, `job-2`), i podmienia jego wpisy.
+    """
+    deadline = time.monotonic() + seconds
+    for thread in threading.enumerate():
+        if thread not in before and thread.name.endswith(RUNNER_THREAD_SUFFIX):
+            thread.join(max(0.0, deadline - time.monotonic()))
+
+
 class ShellCase(unittest.TestCase):
     """Przygotowuje serwer próbny z emiterem do listy, osobnym katalogiem zadań oraz wynikami i dziennikiem w katalogu tymczasowym."""
 
     def setUp(self) -> None:
+        self.threads_before = set(threading.enumerate())
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(os.path.realpath(self.tmp.name))
         (self.root / "protected").mkdir()
@@ -97,6 +113,7 @@ class ShellCase(unittest.TestCase):
                     mgr.stop(job, "KILL", 0.2)
         for pool in list(shell._POOLS.values()):
             pool.close_all()
+        join_runner_threads(self.threads_before)
         shell._POOLS.clear()
         shell._MANAGERS.clear()
         os.chdir(self.previous_cwd)

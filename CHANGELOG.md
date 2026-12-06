@@ -123,6 +123,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   przedrostek `DANACO_CODE_MCP_VERIFY_` za należący do biblioteki, tak jak `DANACO_CODE_MCP_REMOTE_`.
 - Testy programu Shell (`ShellCase.tearDown`) ponawiają usuwanie katalogu tymczasowego przez najwyżej 5 s: wątek kończącego się zadania w tle
   dopisywał plik wyniku w trakcie usuwania i bramka losowo kończyła się błędem `Directory not empty`.
+- `ShellCase.tearDown` czeka najwyżej 5 s na wątki `_await_runner` zadań w tle uruchomionych w teście: wpis dziennika aktywności zapisany
+  po oznaczeniu zadania jako zakończonego trafiał do dziennika następnego testu (te same numery `job-1`, `job-2`) i bramka losowo nie zaliczała
+  `test_finish_of_background_job_is_written_to_the_activity_journal`.
 
 ### Security
 
