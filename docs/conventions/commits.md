@@ -12,7 +12,9 @@
 # Commity
 
 Komunikaty commitów mają format [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), a każdy
-commit ma podpis DCO (Developer Certificate of Origin 1.1). Pull request sprawdza `tools/ci/check-commits.sh`.
+commit ma podpis DCO (Developer Certificate of Origin 1.1). Repozytorium nie ma workflow GitHub Actions: commity zakresu od `origin/main`
+sprawdza `tools/ci/check-commits.sh` w weryfikacji lokalnej `tools/verify/verify.py` (poziomy `pre-push`, `full` i `release`), a wynik
+poziomu `full` trafia do wymaganego statusu commita `danaco/verification` (opcja `--post-status`).
 
 ## Format
 
