@@ -54,6 +54,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Fixed
 
+- Narzędzia `VmGet`, `VmUpload`, `VmRender`, `VmSheet` i `VmScreenshot` przekazują klientowi maszyny ścieżkę rozwiązaną przez kontrolę polityki
+  (`mcp_guard.check_path`), a nie ścieżkę wejściową; dowiązanie symboliczne i `..` nie prowadzą już do innego katalogu niż sprawdzony.
 - `tools/gate.sh` ocenia każdy etap po kodzie wyjścia programu (pytest, kontrola nazw), a nie po tekście ostatniego wiersza raportu; test
   `tests/integration/test_gate_exit_codes.py` sprawdza etap z kodem 3 i raportem „1 passed”.
 - Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet silnika
