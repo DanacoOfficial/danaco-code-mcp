@@ -11,14 +11,14 @@
 """Ustawienia kontroli nagłówków: zmienna `DANACO_CODE_MCP_VERIFY_HEADERS_ALLOW_DATE` (`1` dopuszcza datę w polu Version, `0` zgłasza ją jako ustalenie; domyślnie `1`, bo standard projektu zapisuje w nagłówku `wersja, data`)."""
 from __future__ import annotations
 
-import os
+from danaco_verify.settings import read
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_HEADERS_"
 
 
 def allow_date(config: dict) -> bool:
     """Funkcja zwraca prawdę, gdy data w polu Version jest dozwolona (zmienna środowiska, a gdy jej nie ma, pole `allow_date` konfiguracji)."""
-    raw = os.environ.get(PREFIX + "ALLOW_DATE")
+    raw = read(PREFIX + "ALLOW_DATE")
     return raw.strip().lower() in ("1", "true", "yes", "tak") if raw is not None else bool(config.get("allow_date", True))
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
