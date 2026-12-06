@@ -73,7 +73,7 @@ def writable_session_dir() -> str:
     """Zwraca katalog `$DANACO_SESSION`, gdy istnieje i konto ma w nim prawo zapisu, a w przeciwnym razie pusty napis.
 
     Bez katalogu sesji zapisy idą do katalogu tymczasowego albo katalogu wyników sesji, a nie przepadają."""
-    base = config.raw("DANACO_SESSION", "").strip()
+    base = (config.raw("DANACO_SESSION") or "").strip()
     return base if base and os.path.isdir(base) and os.access(base, os.W_OK | os.X_OK) else ""
 
 
@@ -111,11 +111,11 @@ SUBAGENT_LAYOUTS = ("subagents/*-{id8}", "*/subagents/*-{id8}", "*/*/subagents/*
 
 def session_bases() -> list[str]:
     """Zwraca katalogi `sessions`: obok `CLAUDE_CONFIG_DIR`, w `HOME` oraz `/<serwer>/danaco-users/sessions/<konto>`."""
-    config_directory = config.raw("CLAUDE_CONFIG_DIR", "").strip()
-    home = config.raw("HOME", "").strip()
+    config_directory = (config.raw("CLAUDE_CONFIG_DIR") or "").strip()
+    home = (config.raw("HOME") or "").strip()
     bases = [os.path.join(os.path.dirname(config_directory.rstrip("/")), "sessions")] if config_directory else []
     bases += [os.path.join(home, "sessions")] if home else []
-    account = config.raw("USER", "").strip()
+    account = (config.raw("USER") or "").strip()
     if account:
         bases.append(f"/{server_name()}/danaco-users/sessions/{account}")
     return list(dict.fromkeys(bases))
@@ -130,18 +130,18 @@ def find_session_dirs(id8: str) -> list[str]:
 
 def resolve_session_dir() -> str:
     """Zwraca katalog sesji z $DANACO_SESSION albo odtworzony po id8 (CLAUDE_CODE_SESSION_ID)."""
-    current = config.raw("DANACO_SESSION", "").strip()
+    current = (config.raw("DANACO_SESSION") or "").strip()
     if current and os.path.isdir(current):
         return current
-    id8 = config.raw("CLAUDE_CODE_SESSION_ID", "").strip()[:8]
+    id8 = (config.raw("CLAUDE_CODE_SESSION_ID") or "").strip()[:8]
     found = find_session_dirs(id8) if id8 else []
     return max(found, key=lambda path: os.stat(path).st_mtime) if found else ""
 
 
 def ensure_session_env() -> str:
     """Ustawia DANACO_SESSION w środowisku procesu, gdy nieustawiona a odtwarzalna; zwraca wartość albo pusty napis."""
-    if config.raw("DANACO_SESSION", "").strip():
-        return config.raw("DANACO_SESSION")
+    if (config.raw("DANACO_SESSION") or "").strip():
+        return config.raw("DANACO_SESSION") or ""
     resolved = resolve_session_dir()
     if resolved:
         config.put("DANACO_SESSION", resolved)
@@ -155,7 +155,7 @@ SESSION_ID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 def code_cli_session_id() -> str:
     """UUID sesji Code CLI: `DANACO_CODE_CLI_SESSION_ID`, a bez niej `CLAUDE_CODE_SESSION_ID`; pusty napis, gdy żadna nie jest UUID."""
     for name in (SESSION_ID_VARIABLE, "CLAUDE_CODE_SESSION_ID"):
-        value = config.raw(name, "").strip().lower()
+        value = (config.raw(name) or "").strip().lower()
         if SESSION_ID_PATTERN.fullmatch(value):
             return value
     return ""
@@ -163,7 +163,7 @@ def code_cli_session_id() -> str:
 
 def ensure_session_directory() -> str:
     """Odtwarza DANACO_SESSION po id8 (także dla podagentów), gdy launcher jej nie przekazał; zwraca ścieżkę albo pusty napis."""
-    current = config.raw("DANACO_SESSION", "").strip()
+    current = (config.raw("DANACO_SESSION") or "").strip()
     if current:
         return current
     sid = code_cli_session_id()

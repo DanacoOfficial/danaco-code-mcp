@@ -20,6 +20,7 @@ import os
 import time
 import uuid
 from dataclasses import dataclass, field
+from typing import cast
 
 from danaco_agents import messages, policy, processes, registry, settings, storage, workspace
 
@@ -81,8 +82,8 @@ def resolve_limits(effort: str, max_turns: object, budget_usd: object, role_entr
     if effort and effort not in settings.EFFORT_LEVELS:
         raise storage.AgentError(f"effort {effort!r} niedozwolony; dostępne: {', '.join(settings.EFFORT_LEVELS)}.")
     try:
-        turns = int(max_turns or role_entry.get("max_turns") or 0)  # type: ignore[call-overload]
-        budget = round(float(budget_usd or role_entry.get("budget_usd") or 0), 2)  # type: ignore[arg-type]
+        turns = int(cast("int | str", max_turns or role_entry.get("max_turns") or 0))
+        budget = round(float(cast("float | str", budget_usd or role_entry.get("budget_usd") or 0)), 2)
     except (TypeError, ValueError):
         raise storage.AgentError("max_turns musi być liczbą całkowitą, a budget_usd liczbą (USD).") from None
     turns, budget = policy.turns(turns), policy.budget(budget)
@@ -151,12 +152,18 @@ def role_scope(order: Order, number: int) -> list[str]:
     result = []
     for pattern in order.role_entry.get("write_scope") or []:
         path = str(pattern).format(work_dir=work, nr=f"{number:03d}", role=order.role_name)
-        try:
-            os.makedirs(path, mode=0o700, exist_ok=True)
-        except OSError:
-            continue
-        result.append(os.path.realpath(path))
+        if make_scope_dir(path):
+            result.append(os.path.realpath(path))
     return result
+
+
+def make_scope_dir(path: str) -> bool:
+    """Zakłada katalog zakresu zapisu roli (prawa 0700) i zwraca prawdę; katalogu, którego nie da się założyć, nie ma w zakresie agenta."""
+    try:
+        os.makedirs(path, mode=0o700, exist_ok=True)
+    except OSError:
+        return False
+    return True
 
 
 def effective_scope(order: Order, tree: dict | None, defaults: list[str]) -> list[str]:
@@ -200,10 +207,10 @@ def start_process(directory: str, data: dict) -> None:
     except OSError as error:
         registry.release(storage.registry_key(data))
         raise storage.AgentError(f"Uruchomienie procesu w tle nie powiodło się ({error.__class__.__name__}: {error}).") from None
-    current = storage.read_json(os.path.join(directory, "agent.json")) or data
-    current["pid_runnera"] = current.get("pid_runnera") or pid  # type: ignore[union-attr]
+    current = storage.read_dict(os.path.join(directory, "agent.json")) or data
+    current["pid_runnera"] = current.get("pid_runnera") or pid
     storage.write_json(os.path.join(directory, "agent.json"), current)
-    registry.sync(storage.registry_key(current), current)  # type: ignore[arg-type]
+    registry.sync(storage.registry_key(current), current)
 
 
 def create_agent(order: Order, agents_config: dict) -> int:

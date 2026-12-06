@@ -146,16 +146,22 @@ def event_description(event: dict, length: int = 300) -> str | None:
     return None
 
 
+def line_description(raw: str, length: int) -> str | None:
+    """Zwraca opis kroku z jednego wiersza `przebieg.jsonl` albo None dla wiersza, który nie jest poprawnym JSON (zapis przerwany w połowie)."""
+    try:
+        event = json.loads(raw)
+    except ValueError:
+        return None
+    return event_description(event, length) if isinstance(event, dict) else None
+
+
 def run_lines(session: str, number: int, length: int) -> list[str]:
     """Zwraca opisy kroków z pliku `przebieg.jsonl` agenta (pliku brak: pusta lista)."""
     lines = []
     try:
         with open(os.path.join(storage.agent_dir(session, number), "przebieg.jsonl"), encoding="utf-8") as stream:
             for raw in stream:
-                try:
-                    text = event_description(json.loads(raw), length)
-                except ValueError:
-                    continue
+                text = line_description(raw, length)
                 if text:
                     lines.append(text)
     except OSError:

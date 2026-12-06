@@ -49,8 +49,8 @@ Katalogi `<sesja>/` starsze niż 14 dni usuwa się przez `rm` (kosz); dziennik i
 
 def roles_config() -> dict:
     """Zwraca `roles.json`; zły albo brakujący plik oznacza brak ról (wywołania bez `role` działają jak dotąd)."""
-    data = storage.read_json(storage.ROLES_FILE, {}) or {}
-    if not isinstance(data, dict) or not isinstance(data.get("roles"), dict):
+    data: dict = storage.read_dict(storage.ROLES_FILE) or {}
+    if not isinstance(data.get("roles"), dict):
         data = {"roles": {}}
     data.setdefault("team", {})
     data.setdefault("runner_flags", dict(RUNNER_FLAGS))
@@ -173,10 +173,12 @@ def create_worktree(workdir: str, session: str, number: int, name: str, prefix: 
 def team_budget(session: str) -> float:
     """Zwraca budżet łączny zespołu sesji: z `zespol.json` (polecenie `/zespol`), z pliku konta albo z `limits.json` (domyślnie 30 USD)."""
     main = main_session_dir(session)
-    data = storage.read_json(os.path.join(main, "zespol.json"), {}) if main else {}
-    limits = storage.read_json(os.path.join(os.path.dirname(storage.ROLES_FILE), "limits.json"), {}) or {}
+    data = (storage.read_dict(os.path.join(main, "zespol.json")) if main else None) or {}
+    limits = storage.read_dict(os.path.join(os.path.dirname(storage.ROLES_FILE), "limits.json")) or {}
+    team = limits.get("team")
+    team = team if isinstance(team, dict) else {}
     try:
-        return float((data or {}).get("budget_usd") or policy.team_budget_limit() or (limits.get("team") or {}).get("usd") or 30)  # type: ignore[union-attr]
+        return float(data.get("budget_usd") or policy.team_budget_limit() or team.get("usd") or 30)
     except (TypeError, ValueError):
         return 30.0
 

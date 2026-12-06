@@ -188,7 +188,8 @@ def watch_loop(stop_event: threading.Event, session: str) -> None:
     while not stop_event.wait(INTERVAL_S):
         try:
             active = poll_once(session)
-        except Exception:  # noqa: BLE001, S112 - obserwator jest dodatkiem: błąd jednego cyklu nie kończy wątku
+        except Exception as error:  # noqa: BLE001 - obserwator jest dodatkiem: błąd jednego cyklu nie kończy wątku
+            mcp_notify.log("warning", LOGGER, f"Cykl obserwatora agentów w tle nie powiódł się ({error.__class__.__name__}: {error}).")
             continue
         now = clock()
         if active:

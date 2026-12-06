@@ -33,6 +33,9 @@ def runner_environment() -> dict[str, str]:
 
 def launch_runner(directory: str) -> int:
     """Uruchamia proces w tle agenta w nowej sesji systemowej (przeżywa koniec wywołania narzędzia) i zwraca jego pid."""
+    # Proces w tle ma przeżyć wywołanie narzędzia, więc serwer nie czeka na niego i nie zamyka jego uchwytu; wejście to /dev/null,
+    # a wyjście trafia do pliku zamykanego po starcie, więc serwer nie trzyma żadnego deskryptora procesu. Zakończony proces zbiera
+    # moduł subprocess przy kolejnym uruchomieniu procesu potomnego.
     with open(os.path.join(directory, "runner.log"), "a", encoding="utf-8") as log:
         process = subprocess.Popen([sys.executable, "-I", RUNNER_SCRIPT, "runner", directory], stdin=subprocess.DEVNULL, stdout=log,
                                    stderr=log, start_new_session=True, close_fds=True, env=runner_environment())

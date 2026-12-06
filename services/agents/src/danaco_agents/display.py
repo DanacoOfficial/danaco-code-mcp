@@ -22,10 +22,11 @@ import re
 import time
 
 #: Słowa, które mogą towarzyszyć ścieżce w odsyłaczu („Przeczytaj i wykonaj zadanie z pliku /x/y.md”); inne słowa oznaczają zwykłą treść.
-REFERENCE_WORDS = frozenset(
-    "zadanie zadania zadaniu zadaniem treść treści plik pliku pliki plikiem w we z ze zob zobacz patrz opis opisu instrukcja "
-    "instrukcji instrukcję czytaj przeczytaj wykonaj i oraz jest jak na pod ścieżką ścieżce ścieżka dokładnie całe cały od do "
-    "według wg zgodnie tutaj tu task see file read the in at to".split())
+REFERENCE_WORDS = frozenset((
+    "zadanie", "zadania", "zadaniu", "zadaniem", "treść", "treści", "plik", "pliku", "pliki", "plikiem", "w", "we", "z", "ze",
+    "zob", "zobacz", "patrz", "opis", "opisu", "instrukcja", "instrukcji", "instrukcję", "czytaj", "przeczytaj", "wykonaj", "i",
+    "oraz", "jest", "jak", "na", "pod", "ścieżką", "ścieżce", "ścieżka", "dokładnie", "całe", "cały", "od", "do", "według", "wg",
+    "zgodnie", "tutaj", "tu", "task", "see", "file", "read", "the", "in", "at", "to"))
 LIST_TASK_LIMIT = 100
 LIST_GOAL_LIMIT = 80
 PREVIEW_TEXT_LIMIT = 200

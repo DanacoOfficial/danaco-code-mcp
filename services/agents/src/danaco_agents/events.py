@@ -22,6 +22,7 @@ import os
 import re
 import time
 from collections.abc import Callable
+from typing import IO
 
 from danaco_agents import display, messages, policy, settings, storage
 from danaco_core import config
@@ -82,7 +83,7 @@ class WatchMemory:
 
 def agent_events(session: str, number: int, data: dict, directory: str) -> list[dict]:
     """Zwraca zdarzenia jednego agenta czekające na dostarczenie: prośby i koniec tury."""
-    events = [{"rodzaj": "prosba", "nr": number, "dane": data, "sciezka": path, "tekst": (storage.read_json(path) or {}).get("tekst", "")}  # type: ignore[union-attr]
+    events = [{"rodzaj": "prosba", "nr": number, "dane": data, "sciezka": path, "tekst": (storage.read_dict(path) or {}).get("tekst", "")}
               for path in pending_requests(directory)]
     if ends_turn(data, session, number, directory):
         events.append({"rodzaj": "koniec", "nr": number, "dane": data, "sciezka": os.path.join(directory, "powiadomiono")})
@@ -120,12 +121,18 @@ def receive_events(session: str) -> list[dict]:
             if claim_marker(event["sciezka"]):
                 received.append(event)
             continue
-        try:
-            os.rename(event["sciezka"], event["sciezka"][: -len(".json")] + ".dostarczone")
-        except OSError:
-            continue
-        received.append(event)
+        if claim_request(event["sciezka"]):
+            received.append(event)
     return received
+
+
+def claim_request(path: str) -> bool:
+    """Zajmuje prośbę zmianą nazwy pliku na `.dostarczone`; zwraca fałsz, gdy prośbę zajął wcześniej inny odbiorca."""
+    try:
+        os.rename(path, path[: -len(".json")] + ".dostarczone")
+    except OSError:
+        return False
+    return True
 
 
 def first_sentence(text: object, limit: int) -> str:
@@ -237,12 +244,12 @@ def event_time(event: dict) -> float | None:
         return None
 
 
-def acquire_watch_lock(stream: object, alive: Callable[[], bool], period_s: float) -> bool:
+def acquire_watch_lock(stream: IO[str], alive: Callable[[], bool], period_s: float) -> bool:
     """Zajmuje blokadę jedynego czuwania sesji; czeka krótko na zwolnienie blokady przez czuwanie zmarłego klienta."""
     deadline = time.time() + 4 * period_s + 0.5
     while True:
         try:
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)  # type: ignore[call-overload]
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
             return True
         except BlockingIOError:
             if time.time() > deadline or not alive():

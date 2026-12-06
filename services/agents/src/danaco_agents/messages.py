@@ -14,6 +14,7 @@ Wiadomość trafia do skrzynki agenta (`skrzynka/NNNN.json`); żywy proces w tle
 wiadomość wznawia (`--resume` sesji Danaco Code CLI). Nagłówek wiadomości z kluczem kanału pozwala hookowi agenta poświadczyć nadawcę."""
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import os
 import secrets
@@ -90,10 +91,9 @@ def has_pending_message(session: str, number: int) -> bool:
 def remove_markers(directory: str) -> None:
     """Usuwa znaczniki `zatrzymaj` i `powiadomiono` przed wznowieniem agenta."""
     for marker in ("zatrzymaj", "powiadomiono"):
-        try:
+        # Znacznika może nie być: agent zakończył turę bez zatrzymania albo zdarzenie końca tury nie zostało jeszcze dostarczone.
+        with contextlib.suppress(OSError):
             os.remove(os.path.join(directory, marker))
-        except OSError:
-            continue
 
 
 def resume(data: dict, directory: str) -> None:

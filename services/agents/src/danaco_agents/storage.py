@@ -122,6 +122,12 @@ def read_json(path: str, default: object = None) -> object:
         return default
 
 
+def read_dict(path: str) -> dict | None:
+    """Zwraca obiekt JSON pliku jako słownik albo None, gdy pliku nie da się odczytać albo nie zawiera obiektu."""
+    data = read_json(path)
+    return data if isinstance(data, dict) else None
+
+
 def write_json(path: str, data: object) -> None:
     """Zapisuje JSON przez plik tymczasowy i podmianę (prawa 0600)."""
     temporary = f"{path}.{os.getpid()}.nowy"

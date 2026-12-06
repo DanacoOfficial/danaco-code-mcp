@@ -16,9 +16,11 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import types
 import unittest
 from pathlib import Path
+from typing import cast
 from unittest import mock
 
 from agents_support import SESSION, TASK, AgentsTestCase
@@ -65,9 +67,10 @@ class RunnerTests(AgentsTestCase):
 
     def test_mailbox_is_sent_with_the_channel_header(self) -> None:
         """Zadanie startowe trafia na wejście procesu z nagłówkiem kanału i opisem kanału, a plik skrzynki staje się odebrany."""
-        self.run.process = FakeProcess()  # type: ignore[assignment]
+        process = FakeProcess()
+        self.run.process = cast("subprocess.Popen[str]", process)
         self.assertEqual(self.run.send_mailbox(), 1)
-        payload = json.loads(self.run.process.stdin.getvalue())  # type: ignore[union-attr]
+        payload = json.loads(process.stdin.getvalue())
         text = payload["message"]["content"][0]["text"]
         self.assertTrue(text.startswith(f"[Danaco Agent | sesja {SESSION} | wiadomość 1 | klucz {self.run.data['channel_key']}]"))
         self.assertIn("Kanał wiadomości sesji zlecającej", text)
@@ -104,7 +107,7 @@ class RunnerTests(AgentsTestCase):
         gateway = types.SimpleNamespace(profile_command=lambda *arguments, **keywords: ["claude"], launcher_environment=dict,
                                         launcher_refusal=lambda *arguments: None, error_kind=lambda completed: "limit")
         with mock.patch.object(runner.AgentRun, "run_process", return_value=(1, "")), self.assertRaises(RuntimeError) as caught:
-            runner.run_turn(self.run, gateway)  # type: ignore[arg-type]
+            runner.run_turn(self.run, cast(types.ModuleType, gateway))
         self.assertIn("limit", str(caught.exception))
 
 

@@ -17,7 +17,6 @@ import json
 import os
 import re
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from agents_support import ROOT, SESSION, TASK, AgentsTestCase
@@ -95,7 +94,9 @@ class ProgramTests(AgentsTestCase):
         """Narzędzia uruchamiają agenta, zwracają jego wynik, przekazują wiadomość, zatrzymują go i wymieniają w wykazie."""
         started = self.call("AgentStart", {"task": TASK, "type": "ogolny"})
         self.assertIn("Praca idzie w tle", started)
-        text, data = self.call("AgentResult", {"number": 1})
+        result = self.call("AgentResult", {"number": 1})
+        assert isinstance(result, tuple)
+        text, data = result
         self.assertEqual((data["number"], data["state"], data["type"]), (1, "starting", "ogolny"))
         self.assertIn("Praca trwa", text)
         self.assertIn("Wiadomość trafi do działającego agenta", self.call("AgentSend", {"number": 1, "text": "Dalej."}))

@@ -14,6 +14,7 @@ Jedyna droga do modelu to launcher Danaco Code CLI (profil agenta, brama API, ro
 hooka trybów pracy buduje wiersz polecenia i środowisko launchera. Proces w tle jest jedynym pisarzem `agent.json` w czasie pracy agenta."""
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import glob
 import json
@@ -85,11 +86,8 @@ class AgentRun:
                 run_log.flush()
                 self.last_event = time.time()
                 self.events += 1
-                try:
-                    event = json.loads(line)
-                except ValueError:
-                    continue
-                if isinstance(event, dict):
+                event = parse_event(line)
+                if event is not None:
                     self.handle_event(event)
 
     def deliver_message(self, path: str, name: str) -> bool:
@@ -116,10 +114,9 @@ class AgentRun:
                 delivered += 1
                 self.turn_result, self.last_event = None, time.time()
         if delivered:
-            try:
+            # Brak znacznika powiadomienia oznacza, że tura nie była jeszcze zgłoszona; nie ma czego usuwać.
+            with contextlib.suppress(OSError):
                 os.remove(os.path.join(self.directory, "powiadomiono"))
-            except OSError:
-                pass
             self.save(stan="pracuje", koniec=None)
         return delivered
 
@@ -128,11 +125,10 @@ class AgentRun:
         idle = time.time() - self.last_event > idle_s
         if self.had_result and self.turn_result is not None and idle and not self.mailbox_pending():
             self.stdin_closed = True
-            try:
-                assert self.process is not None and self.process.stdin is not None
+            assert self.process is not None and self.process.stdin is not None
+            # Zamknięcie wejścia procesu, który już się zakończył, zgłasza błąd potoku; proces i tak nie czeka na dane.
+            with contextlib.suppress(OSError):
                 self.process.stdin.close()
-            except OSError:
-                pass
 
     def supervise(self, deadline: float, idle_s: float) -> None:
         """Nadzoruje proces do jego końca: znacznik zatrzymania, limit czasu pracy, wiadomości ze skrzynki i zamknięcie po bezczynności."""
@@ -236,25 +232,34 @@ def background_environment(data: dict) -> dict[str, str]:
     return {key: str(value) for key, value in environment.items()}
 
 
+def parse_event(line: str) -> dict | None:
+    """Zwraca zdarzenie stream-json z wiersza wyjścia procesu albo None dla wiersza, który nie jest obiektem JSON (komunikaty launchera)."""
+    try:
+        event = json.loads(line)
+    except ValueError:
+        return None
+    return event if isinstance(event, dict) else None
+
+
 def parent_agent(session: str) -> tuple[str, int] | None:
     """Zwraca parę (sesja zlecająca, numer) agenta w tle konta, którego sesją Danaco Code CLI jest `session`; None dla agenta głównego."""
     if not session:
         return None
     for path in glob.glob(os.path.join(storage.base_dir(), "*", "[0-9][0-9][0-9]", "agent.json")):
-        data = storage.read_json(path) or {}
-        if session in (data.get("sesja_cli"), data.get("id")) and data.get("sesja") and data.get("nr"):  # type: ignore[union-attr]
-            return str(data["sesja"]), int(data["nr"])  # type: ignore[index]
+        data = storage.read_dict(path) or {}
+        if session in (data.get("sesja_cli"), data.get("id")) and data.get("sesja") and data.get("nr"):
+            return str(data["sesja"]), int(data["nr"])
     return None
 
 
 def notify_parent(directory: str) -> None:
     """Wysyła zdarzenie końca tury do skrzynki agenta nadrzędnego (gdy agent ma rodzica); błąd nie zmienia stanu agenta."""
     try:
-        data = storage.read_json(os.path.join(directory, "agent.json")) or {}
-        parent = parent_agent(str(data.get("sesja") or ""))  # type: ignore[union-attr]
+        data = storage.read_dict(os.path.join(directory, "agent.json")) or {}
+        parent = parent_agent(str(data.get("sesja") or ""))
         if parent:
-            text = events.wakeup_line({"dane": data, "nr": data["nr"], "rodzaj": "koniec"})  # type: ignore[index]
-            messages.send(parent[0], parent[1], text, sender=f"agent w tle #{data['nr']}")  # type: ignore[index]
+            text = events.wakeup_line({"dane": data, "nr": data["nr"], "rodzaj": "koniec"})
+            messages.send(parent[0], parent[1], text, sender=f"agent w tle #{data['nr']}")
     except Exception as error:  # noqa: BLE001 - powiadomienie rodzica nie zmienia wyniku agenta
         print(f"powiadomienie agenta nadrzędnego nie powiodło się: {error!r}", file=sys.stderr)
 

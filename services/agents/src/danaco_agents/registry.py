@@ -31,7 +31,7 @@ import socket
 import sys
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 
 SCHEMA_VERSION = 1
@@ -119,14 +119,20 @@ def read_entries() -> list[dict]:
     except OSError:
         return []
     for name in names:
-        try:
-            with open(os.path.join(registry_dir(), name), encoding="utf-8") as stream:
-                data = json.load(stream)
-        except (OSError, ValueError):
-            continue
-        if isinstance(data, dict) and data.get("key"):
+        data = read_entry(os.path.join(registry_dir(), name))
+        if data is not None and data.get("key"):
             entries.append(data)
     return entries
+
+
+def read_entry(path: str) -> dict | None:
+    """Zwraca wpis rejestru z pliku albo None, gdy plik zniknął (prune innego konta) albo jest w trakcie podmiany."""
+    try:
+        with open(path, encoding="utf-8") as stream:
+            data = json.load(stream)
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def read_state(session: str) -> list[dict]:
@@ -137,7 +143,8 @@ def read_state(session: str) -> list[dict]:
     for entry in read_entries():
         if entry.get("session") != session:
             continue
-        usage = entry.get("usage") if isinstance(entry.get("usage"), dict) else {}
+        usage = entry.get("usage")
+        usage = usage if isinstance(usage, dict) else {}
         rows.append({"number": entry.get("number"), "state": entry.get("state"), "type": entry.get("type"), "model": entry.get("model"),
                      "started_at": entry.get("started_at"), "cost_usd": usage.get("cost_usd", 0), "turns": usage.get("turns", 0),
                      "last_step": str(entry.get("last_step") or "")[:120]})
@@ -165,7 +172,8 @@ def write_json_atomic(path: str, data: dict, mode: int = 0o644) -> None:
 
 def usage_of(agent: dict) -> dict:
     """Zwraca zużycie agenta z `agent.json`: koszt łączny w USD, liczbę tur i tokeny."""
-    raw = agent.get("uzycie") if isinstance(agent.get("uzycie"), dict) else {}
+    raw = agent.get("uzycie")
+    raw = raw if isinstance(raw, dict) else {}
     try:
         cost = float(agent.get("koszt_laczny_usd") or agent.get("koszt_usd") or 0)
     except (TypeError, ValueError):
@@ -243,11 +251,10 @@ def prune() -> None:
     for entry in read_entries():
         if entry.get("state") in RUNNING_STATES:
             continue
-        try:
+        # Wpis cudzego konta jest tylko do odczytu, a wpis usunięty równolegle już nie istnieje; oba zostają bez zmian.
+        with suppress(OSError):
             if os.stat(entry_path(entry["key"])).st_mtime < limit:
                 os.remove(entry_path(entry["key"]))
-        except OSError:
-            continue
 
 
 def is_agent_session(cli_session: str) -> bool:

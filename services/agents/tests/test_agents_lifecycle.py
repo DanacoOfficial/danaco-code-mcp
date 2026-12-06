@@ -12,6 +12,7 @@
 głównego. Proces w tle zastępuje krótkotrwały proces Pythona; Danaco Code CLI nie jest uruchamiany."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import time
@@ -169,7 +170,7 @@ class EventTests(AgentsTestCase):
         first = self.agent_file(1, "skrzynka", "0001.json")
         first.rename(first.with_suffix(".odebrane"))
 
-    def agent_environment(self, **extra: str) -> mock._patch:
+    def agent_environment(self, **extra: str) -> contextlib.AbstractContextManager[object]:
         """Zwraca podmianę środowiska procesu agenta numer 1 sesji testowej."""
         return mock.patch.dict(os.environ, {"DANACO_SUBAGENT": "1", "DANACO_PARENT_SESSION": SESSION, "DANACO_SUBAGENT_NUMBER": "1", **extra})
 
