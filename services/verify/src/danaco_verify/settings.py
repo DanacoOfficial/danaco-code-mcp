@@ -8,17 +8,53 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Konfiguracja silnika wyłącznie ze zmiennych środowiska DANACO_CODE_MCP_VERIFY_<NAZWA>: typ, wartość domyślna i walidacja w jednym miejscu; kod nie zna ścieżek żadnego hosta."""
+"""Konfiguracja silnika wyłącznie ze zmiennych środowiska DANACO_CODE_MCP_VERIFY_<NAZWA>: typ, wartość domyślna i walidacja w jednym miejscu; kod nie zna ścieżek żadnego hosta.
+
+Moduł jest jedynym miejscem pakietu, które czyta i zmienia środowisko procesu (`read`, `process_environment`, `child_environment`, `override`).
+Wykaz zmiennych na końcu modułu obejmuje każdą zmienną pakietu, a `known_name` rozpoznaje nazwy z wykazu i z rodzin nazw (wiersze z `<`).
+"""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 
 PREFIX = "DANACO_CODE_MCP_VERIFY_"
 AREA_PREFIX = PREFIX + "AREA_"
+
+
+def read(name: str, default: str | None = None) -> str | None:
+    """Funkcja zwraca tekst zmiennej środowiska `name` albo `default`, gdy zmienna nie jest ustawiona."""
+    value = os.environ.get(name)
+    return default if value is None else value
+
+
+def process_environment() -> dict[str, str]:
+    """Funkcja zwraca kopię środowiska procesu."""
+    return dict(os.environ)
+
+
+def child_environment() -> dict[str, str]:
+    """Funkcja zwraca środowisko programów potomnych: kopię środowiska procesu bez zmiennych `GIT_*` (z wyjątkiem `GIT_INDEX_FILE`)."""
+    return {name: value for name, value in os.environ.items() if not name.startswith("GIT_") or name == "GIT_INDEX_FILE"}
+
+
+@contextlib.contextmanager
+def override(values: Mapping[str, str]) -> Iterator[None]:
+    """Menedżer kontekstu ustawia zmienne `values` na czas bloku i przywraca poprzedni stan (także usuwa zmienne, których wcześniej nie było)."""
+    saved = {name: os.environ.get(name) for name in values}
+    os.environ.update(values)
+    try:
+        yield
+    finally:
+        for name, value in saved.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 class SettingsError(ValueError):
@@ -46,7 +82,7 @@ def area_environment(area: str, env: Mapping[str, str] | None = None) -> dict:
     """Funkcja zwraca nadpisania progów obszaru ze zmiennych `DANACO_CODE_MCP_VERIFY_AREA_<ID>_<KLUCZ>` (ID wielkimi literami, myślniki jako podkreślenia, klucz małymi literami).
 
     Wartość jest JSON-em (liczba, lista, napis w cudzysłowie) albo zwykłym napisem; zmienna ma pierwszeństwo przed sekcją areas.<id> pliku .github/verify.json."""
-    env = os.environ if env is None else env
+    env = process_environment() if env is None else env
     prefix = AREA_PREFIX + area.upper().replace("-", "_") + "_"
     found: dict = {}
     for name, value in env.items():
@@ -77,8 +113,8 @@ class Settings:
 
     @classmethod
     def from_environment(cls, env: Mapping[str, str] | None = None) -> Settings:
-        """Czyta ustawienia ze zmiennych środowiska (domyślnie os.environ); niepoprawna wartość to SettingsError."""
-        env = os.environ if env is None else env
+        """Czyta ustawienia ze zmiennych środowiska (domyślnie środowisko procesu); niepoprawna wartość to SettingsError."""
+        env = process_environment() if env is None else env
         url = env.get(PREFIX + "REMOTE_URL", "").strip()
         if url and not url.startswith("https://"):
             raise SettingsError(f"{PREFIX}REMOTE_URL musi zaczynać się od https://; podano {url!r}.")
@@ -108,7 +144,33 @@ DESCRIPTION = [
     ("NODE_MODULES", "katalog globalnych modułów node z Playwrightem (NODE_PATH sondy przeglądarki)", "wynik `npm root -g`"),
     ("BROWSERS_PATH", "katalog silników przeglądarek Playwrighta", "katalog wskazany przez `playwright install --dry-run`"),
     ("AXE_PATH", "plik axe.min.js wstrzykiwany do stron", "axe-core z katalogu modułów node"),
+    ("PROVIDER", "źródło programów obszaru języków: local albo remote", "local"),
+    ("PROVIDER_URL", "adres HTTPS dostawcy zdalnego obszaru języków", "brak"),
+    ("PROGRAMS_PATH", "katalogi programów obszaru języków (rozdzielone separatorem ścieżek systemu), przeszukiwane przed PATH", "brak"),
+    ("ANDROID_SDK", "katalog Android SDK dla kontroli projektów Androida", "brak (kontrola pominięta)"),
+    ("CONTRACTS_CHECK_STATUS", "reguła kodów odpowiedzi w obszarze kontraktów (0, false, no albo nie ją wyłącza)", "pole check_status konfiguracji, domyślnie włączona"),
+    ("CONTRACTS_MAX_FILE_BYTES", "największy rozmiar pliku czytanego przez kontrolę kontraktów w bajtach", "pole max_file_bytes konfiguracji, domyślnie 2000000"),
+    ("DEPENDENCIES_IGNORE", "nazwy pakietów pomijanych w kontroli zależności (rozdzielone przecinkami)", "pole ignore konfiguracji"),
+    ("DEPENDENCIES_MAX_FILE_BYTES", "największy rozmiar pliku czytanego przez kontrolę zależności w bajtach", "pole max_file_bytes konfiguracji, domyślnie 2000000"),
+    ("HEADERS_ALLOW_DATE", "dopuszczenie daty w polu Version nagłówka pliku (1, true, yes albo tak ją dopuszcza)", "pole allow_date konfiguracji, domyślnie dopuszczona"),
+    ("NAMES_MEMBERS", "ścieżka wykazu członów nazw słownika nazw", "pole members konfiguracji"),
+    ("NAMES_TRANSLATIONS", "ścieżka wykazu tłumaczeń słownika nazw", "pole translations konfiguracji"),
+    ("NAMES_EXCEPTIONS", "ścieżka wykazu wyjątków słownika nazw", "pole exceptions konfiguracji"),
+    ("PROPERTIES_<NAZWA>", "liczbowe ustawienie obszaru testów właściwości (MAX_EXAMPLES, CALL_SECONDS, FILE_TIMEOUT, MAX_FILES)", "pole konfiguracji albo wartość domyślna obszaru"),
+    ("MIGRATIONS_<NAZWA>", "ustawienie obszaru migracji; listy rozdzielone przecinkami", "pole konfiguracji albo wartość domyślna obszaru"),
 ]
+
+
+def known_name(name: str) -> bool:
+    """Funkcja odpowiada, czy `name` jest zmienną pakietu: wiersz wykazu `DESCRIPTION` albo nazwa z rodziny opisanej wierszem z `<`."""
+    if not name.startswith(PREFIX):
+        return False
+    tail = name[len(PREFIX):]
+    for suffix, _meaning, _default in DESCRIPTION:
+        family = suffix.split("<", 1)[0]
+        if tail == suffix or ("<" in suffix and tail.startswith(family) and len(tail) > len(family)):
+            return True
+    return False
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

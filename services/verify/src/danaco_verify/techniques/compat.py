@@ -21,8 +21,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 from danaco_verify.finding import Finding
-from danaco_verify.providers import LocalProvider, ProgramMissing, ProviderChain, ProviderError
-from danaco_verify.settings import PREFIX
+from danaco_verify.providers import (
+    LocalProvider,
+    ProgramMissing,
+    ProviderChain,
+    ProviderError,
+)
+from danaco_verify.settings import PREFIX, child_environment
 
 ToolMissing = ProgramMissing
 ToolFailure = ProviderError
@@ -126,7 +131,7 @@ def run_tool(argv: list[str], cwd: str, timeout: int, environment: dict[str, str
             raise ProgramMissing(program[len(REMOTE_MARK):], ["dostawca zdalny nieskonfigurowany"])
         done = chain.remote.run(program[len(REMOTE_MARK):], arguments, cwd, files=_upload(cwd), timeout=timeout)
         return done.code, done.stdout, done.stderr
-    environment_final = {name: value for name, value in os.environ.items() if not name.startswith("GIT_") or name == "GIT_INDEX_FILE"}
+    environment_final = child_environment()
     environment_final.setdefault("NODE_DISABLE_COMPILE_CACHE", "1")  # Node nie zostawia katalogu node-compile-cache w TMPDIR przebiegu.
     environment_final.update(environment or {})
     try:

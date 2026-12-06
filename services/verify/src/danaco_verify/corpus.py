@@ -21,7 +21,7 @@ import tempfile
 
 from danaco_verify import engine
 from danaco_verify.providers import ProgramMissing
-from danaco_verify.settings import Settings
+from danaco_verify.settings import Settings, override
 
 MARKER = "BUG"
 CORPUS_ROOT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "corpus")
@@ -61,18 +61,11 @@ def run_variant(case: str, variant: str, spec: dict, area: str) -> list:
         settings = Settings(**{**base.__dict__, "workdir": os.path.join(scratch, "work")})
         temporary = os.path.join(scratch, "tmp")
         os.makedirs(temporary)
-        saved = {name: os.environ.get(name) for name in ("TMPDIR", "TEMP", "TMP")}
-        os.environ.update({name: temporary for name in saved})
         try:
-            report = engine.run(root, scope=spec.get("scope", "full"), areas=[area], settings=settings)
+            with override({name: temporary for name in ("TMPDIR", "TEMP", "TMP")}):
+                report = engine.run(root, scope=spec.get("scope", "full"), areas=[area], settings=settings)
         except ProgramMissing as error:
             raise CaseSkipped(f"niesprawdzone: {error}") from None
-        finally:
-            for name, value in saved.items():
-                if value is None:
-                    os.environ.pop(name, None)
-                else:
-                    os.environ[name] = value
         findings = [item for result in report.results for item in result.findings]
         missing = [result for result in report.results if result.status == "missing"]
         if missing:
