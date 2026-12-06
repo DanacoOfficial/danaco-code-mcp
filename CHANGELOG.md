@@ -39,6 +39,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Changed
 
+- Kontrola zmian bez GitHub Actions: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
+  `tools/verify/verify.py --level full --post-status`, zestaw reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md`
+  opisują scalanie po statusie `danaco/verification` z wymogiem aktualności gałęzi zamiast kolejki scalania GitHub.
 - Program Agents nie ładuje już serwera `danaco-agents-mcp.py` z katalogu programów serwera; zmienne konta agentów mają nazwy
   `DANACO_CODE_MCP_AGENTS_<PARAMETR>` (91 zmiennych w rejestrze i w `.env.example`, tabela nazw dawnych i nowych w `services/agents/README.md`),
   bez okresu przejściowego. Filtr narzędzi agenta głównego korzysta z przełączników obszaru `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED`
