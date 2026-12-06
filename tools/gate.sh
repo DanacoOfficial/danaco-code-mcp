@@ -20,14 +20,14 @@ export PYTHONDONTWRITEBYTECODE=1
 export PYTHONPATH="$root/tests/support${PYTHONPATH:+:$PYTHONPATH}"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
-# Cel to katalog z podkatalogiem tests (packages/core, services/<program>) albo katalog testów przekrojowych (tests/integration).
+# Cel to katalog z podkatalogiem tests (packages/core, services/<program>) albo katalog testów przekrojowych (tests/header, tests/integration).
 targets=("$@")
 if [ ${#targets[@]} -eq 0 ]; then
   targets=(packages/core)
   for dir in services/*; do
     if compgen -G "$dir/tests/test_*.py" > /dev/null; then targets+=("$dir"); fi
   done
-  targets+=(tests/integration)
+  targets+=(tests/header tests/integration)
 fi
 failed=0
 # Testy programów równolegle (pytest-xdist): każdy plik testów w jednym procesie roboczym, bo testy w pliku dzielą stan.
