@@ -65,6 +65,12 @@ wyłącznie w maszynach wirtualnych. Kontrola konfiguracji (`--check`) odrzuca u
 | `run_timeout_max_s` | 7200 | najdłuższy czas jednego polecenia |
 | `result_limit_chars` | 100000 | największa długość tekstu wyniku narzędzia |
 | `max_request_bytes`, `max_file_bytes`, `max_transfer_bytes`, `max_transfer_entries`, `max_results_bytes`, `max_open_transfers_per_user` | `docs/architecture/remote-file-transfer.md` | limity przekazywania plików |
+| `socket_timeout_s` | 120 | czas bezczynności gniazda połączenia HTTP w sekundach; po nim usługa zamyka połączenie |
+| `max_workers` | 32 | największa liczba równocześnie obsługiwanych żądań HTTP; kolejne połączenia czekają w kolejce gniazda nasłuchu |
+
+Limit `max_results_bytes` działa w trzech miejscach. Przed pobraniem wyników `ProgramsRun` usługa mierzy w maszynie łączny rozmiar plików katalogu `out` (`find` i `awk`) i przy
+przekroczeniu limitu nie pobiera wyników. W trakcie pobierania (`ProgramsRun` i `Vm<Pula>Get`) usługa co 0,5 s mierzy katalog docelowy i po przekroczeniu
+limitu przerywa polecenie `danaco-vm` oraz usuwa pobrane części. Po pobraniu sprawdza łączny rozmiar katalogu wyników transferu.
 
 Do dziennego limitu liczy się czas od uruchomienia maszyny przez `ProgramsRun` do zatrzymania sesji oraz czas wykonania polecenia `Vm<Pula>Exec`; oczekiwanie
 w kolejce na gniazdo i nieudany start nie są liczone. Czas polecenia jest ograniczany do najmniejszej z wartości: czas z wywołania, `run_timeout_max_s` i pozostały dzienny limit użytkownika. Wyczerpany dzienny
