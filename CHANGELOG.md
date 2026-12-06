@@ -15,6 +15,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Wpisy w sekcjach `Added`, `Changed`,
 `Deprecated`, `Removed`, `Fixed`, `Security`; wydanie otrzymuje sekcję `## [wersja] - RRRR-MM-DD`.
 
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 ## [Unreleased]
 
 ### Added
@@ -36,12 +39,16 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   dawnego skryptu wzorca, na przykład `pre-commit`: static, rules, hollow, config, standard, secrets), tryb wyniku `report` i `block` (pole `mode`
   pliku `.github/verify.json`), `--only` z nazwami i numerami etapów dawnego skryptu, `--base`, `--mutation-scope`, `--fix`, `--check`, `--json`,
   `--post-status`, `--target-url`, `--version`; narzędzie MCP `ProjectVerify` przyjmuje zakres `changed`.
+- Wydania serwerowe według standardu projektu: `deploy/release.conf`, `deploy/releases.py` (`build` z commita `origin/main` przez `git archive`,
+  `compileall` z kontrolą kodu wyjścia, `manifest.json` z sumami SHA-256 i prawa tylko do odczytu; `stage` i `promote` z kontrolą stanu serwera
+  po stdio; `rollback`, `status`, `prune`), kroki `deploy/steps/build-danaco-code-mcp` i `deploy/steps/activate-danaco-code-mcp`, blokada
+  `.deployments.lock` i dziennik `logs/deployments.tsv`. Dowiązanie instalacji wskazuje `environments/production/danaco-code-mcp`.
+- Testy `tests/integration/test_deploy_releases.py`: budowa z `origin/main`, odmowa dla commita niewypchniętego, kontrola stanu, staging,
+  produkcja, wycofanie, wykrycie zmienionego pliku wydania, blokada i przechowywanie wydań.
+- Pola konfiguracji usługi zdalnej `socket_timeout_s` (domyślnie 120 s bezczynności gniazda) i `max_workers` (domyślnie 32 równoczesne żądania).
 
 ### Changed
 
-- Kontrola zmian bez GitHub Actions: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
-  `tools/verify/verify.py --level full --post-status`, zestaw reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md`
-  opisują scalanie po statusie `danaco/verification` z wymogiem aktualności gałęzi zamiast kolejki scalania GitHub.
 - Program Agents nie ładuje już serwera `danaco-agents-mcp.py` z katalogu programów serwera; zmienne konta agentów mają nazwy
   `DANACO_CODE_MCP_AGENTS_<PARAMETR>` (91 zmiennych w rejestrze i w `.env.example`, tabela nazw dawnych i nowych w `services/agents/README.md`),
   bez okresu przejściowego. Filtr narzędzi agenta głównego korzysta z przełączników obszaru `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED`
@@ -52,33 +59,27 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   albo `tools/danaco-header --apply`.
 - Polecenie `tools/danaco-header` korzysta z samodzielnego modułu `tools/header/producer_header.py` (biblioteka standardowa) zamiast kodu
   programu Files; testy polecenia leżą w `tests/header/` i wchodzą do `tools/gate.sh`.
-
 - Standard projektu 1.3.0 (`tools/standard` w repozytorium i we wzorcu `services/git`): wykaz `polish-members.txt` jest oznaczony jako wykaz zakazanych członów, a docstring `git_environment` nie używa zakazanego określenia. Wartości profili (`aplikacja`, `usluga`, `wieloskladnikowy`, `biblioteka`, `konfiguracja`, `archiwum`) są nazwami ustalonymi przez Danaco Official jako dane i zostają bez zmian; ostrzeżenie `interface-name-polish` jest rozwiązane znacznikiem `nazwy-ok`.
-
 - Zmienne środowiska serwera mają jedną nazwę `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>` (dawniej `DANACO_TOOLS_*`, `DANACO_CODE_CLI_*`, `DANACO_MAIN_AGENT_*`, `DANACO_REMOTE_*`, `DCC_*` i nazwy pojedyncze); dawne przedrostki i aliasy nie są rozpoznawane. Zmiana wymaga zmian na serwerze: patrz opis PR.
 - Moduł `danaco_core.config` jest jedynym czytelnikiem środowiska procesu i trzyma rejestr zmiennych (rodzaj, wartość domyślna, wartości dopuszczalne, opis) wraz z walidacją; `.env.example` jest generowany z rejestru.
-
 - Układ repozytorium: programy w `services/<program>/` (kod w `src/danaco_<program>/`, testy w `tests/`), rdzeń w `packages/core/`,
   punkt wejścia serwera w `services/server/src/mcp_server.py`, dokumentacja w `docs/architecture/` i `docs/runbooks/`,
   pliki usługi zdalnej w `deploy/remote/`, bramka w `tools/gate.sh`. Wydanie instalowane na hoście ma układ repozytorium;
   wrapper `danaco-code-mcp.py` wskazuje nowy punkt wejścia.
 - Manifest każdego programu ma nazwę `program.md` (dawniej `PROGRAM.md`); ścieżki starego położenia katalogu projektu zastąpione ścieżkami z `repository/`.
 - Testy: `test_log_refs_rendered` i test odczytu wskazówki narzędzia nie zależą od konfiguracji środowiska uruchamiającego; test gniazda UNIX używa krótkiej ścieżki.
+- Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet silnika
+  `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-cli/repository/packages/engine` (zmienna `DANACO_CODE_MCP_CODE_CLI_ENGINE`).
+- Nazwa spółki w `LICENSE`, `NOTICE`, `README.md` i we wzorcu repozytorium ma jedną postać: „Danaco Holding Group Sp. z o.o.”.
+- Kontrola zmian bez GitHub Actions: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
+  `tools/verify/verify.py --level full --post-status`, zestaw reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md`
+  opisują scalanie po statusie `danaco/verification` z wymogiem aktualności gałęzi zamiast kolejki scalania GitHub.
 
 ### Removed
 
 - Katalogi `build/` i `scripts/` (pliki przeniesione do `services/server/src/` i `tools/`).
 - Kopiowanie kodu serwera z drzewa roboczego repozytorium przy `danaco_code_mcp_deploy.py --apply` oraz katalog wydań
   `danaco-code-mcp-releases` w katalogu programów.
-
-### Added
-
-- Wydania serwerowe według standardu projektu: `deploy/release.conf`, `deploy/releases.py` (`build` z commita `origin/main` przez `git archive`,
-  `compileall` z kontrolą kodu wyjścia, `manifest.json` z sumami SHA-256 i prawa tylko do odczytu; `stage` i `promote` z kontrolą stanu serwera
-  po stdio; `rollback`, `status`, `prune`), kroki `deploy/steps/build-danaco-code-mcp` i `deploy/steps/activate-danaco-code-mcp`, blokada
-  `.deployments.lock` i dziennik `logs/deployments.tsv`. Dowiązanie instalacji wskazuje `environments/production/danaco-code-mcp`.
-- Testy `tests/integration/test_deploy_releases.py`: budowa z `origin/main`, odmowa dla commita niewypchniętego, kontrola stanu, staging,
-  produkcja, wycofanie, wykrycie zmienionego pliku wydania, blokada i przechowywanie wydań.
 - Kopie silnika weryfikacji: 58 plików `tools/verify` wzorca repozytorium i jego testy `test-suite/verify`, `tools/verify/configurability.py` tego
   repozytorium oraz zdublowany test języków `services/git/tests/test_verify_languages.py` z korpusem `verify_corpus` (korpus pakietu jest nadzbiorem).
   `tools/verify/verify.py` w repozytorium i we wzorcu przekazuje wywołanie pakietowi `danaco_verify` (katalog `services/verify/src` repozytorium albo
@@ -92,8 +93,6 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Fixed
 
-- Testy programu Shell (`ShellCase.tearDown`) ponawiają usuwanie katalogu tymczasowego przez najwyżej 5 s: wątek kończącego się zadania w tle
-  dopisywał plik wyniku w trakcie usuwania i bramka losowo kończyła się błędem `Directory not empty`.
 - Filtr środowiska serwera MCP przepuszcza zmienne platformy potrzebne programowi Agents (`DANACO_SUBAGENT`, `DANACO_SUBAGENT_DEPTH`,
   `DANACO_MODEL_ACCOUNT`, `DANACO_WORK_STATE`, `CLAUDE_PLUGIN_DATA`, `DANACO_ACCOUNTS_CONFIG`); dotąd filtr usuwał też wszystkie zmienne konta
   agentów `DANACO_CODE_CLI_*`, więc uruchamianie agentów było wyłączone niezależnie od pliku konta.
@@ -109,25 +108,20 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   (`run_vm` z warunkiem `abort` i kodem `ABORTED`); pobrane części są usuwane.
 - Usługa zdalna odrzuca kodem 400 niepoprawny rozmiar fragmentu treści `Transfer-Encoding: chunked` (na przykład `-1`, który blokował wątek) i treść
   przerwaną w trakcie fragmentu.
-
-### Added
-
-- Pola konfiguracji usługi zdalnej `socket_timeout_s` (domyślnie 120 s bezczynności gniazda) i `max_workers` (domyślnie 32 równoczesne żądania).
-- Narzędzia `VmGet`, `VmUpload`, `VmRender`, `VmSheet` i `VmScreenshot` przekazują klientowi maszyny ścieżkę rozwiązaną przez kontrolę polityki
-  (`mcp_guard.check_path`), a nie ścieżkę wejściową; dowiązanie symboliczne i `..` nie prowadzą już do innego katalogu niż sprawdzony.
 - `tools/gate.sh` ocenia każdy etap po kodzie wyjścia programu (pytest, kontrola nazw), a nie po tekście ostatniego wiersza raportu; test
   `tests/integration/test_gate_exit_codes.py` sprawdza etap z kodem 3 i raportem „1 passed”.
-- Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet silnika
-  `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-cli/repository/packages/engine` (zmienna `DANACO_CODE_MCP_CODE_CLI_ENGINE`).
-- Nazwa spółki w `LICENSE`, `NOTICE`, `README.md` i we wzorcu repozytorium ma jedną postać: „Danaco Holding Group Sp. z o.o.”.
-
-### Security
-
-- Obraz bazowy usługi zdalnej (`deploy/remote/Containerfile`) jest przypięty skrótem SHA-256 indeksu obrazu.
 - Test `tests/integration/test_environment_access.py` przechodzi na `main`: korpus przypadków weryfikacji (`corpus/`) nie jest parsowany jako kod serwera,
   a 23 zmienne `DANACO_CODE_MCP_VERIFY_*` są opisane w wykazie biblioteki weryfikacji (`danaco_verify.settings.DESCRIPTION`, także w `--list-areas`).
 - Biblioteka weryfikacji czyta środowisko wyłącznie w `danaco_verify/settings.py` (`read`, `child_environment`, `override`); rejestr serwera uznaje
   przedrostek `DANACO_CODE_MCP_VERIFY_` za należący do biblioteki, tak jak `DANACO_CODE_MCP_REMOTE_`.
+- Testy programu Shell (`ShellCase.tearDown`) ponawiają usuwanie katalogu tymczasowego przez najwyżej 5 s: wątek kończącego się zadania w tle
+  dopisywał plik wyniku w trakcie usuwania i bramka losowo kończyła się błędem `Directory not empty`.
+
+### Security
+
+- Narzędzia `VmGet`, `VmUpload`, `VmRender`, `VmSheet` i `VmScreenshot` przekazują klientowi maszyny ścieżkę rozwiązaną przez kontrolę polityki
+  (`mcp_guard.check_path`), a nie ścieżkę wejściową; dowiązanie symboliczne i `..` nie prowadzą już do innego katalogu niż sprawdzony.
+- Obraz bazowy usługi zdalnej (`deploy/remote/Containerfile`) jest przypięty skrótem SHA-256 indeksu obrazu.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
