@@ -34,6 +34,8 @@ SERVER_NAMES = COMMAND_NAMES | frozenset({
     "MAX_MCP_OUTPUT_TOKENS",
     "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "DANACO_SESSION", "DANACO_CODE_CLI_SESSION_ID",
     "PYTHONDONTWRITEBYTECODE", "PYTHONPATH", "PYTHONIOENCODING", "PYTHONUTF8",
+    # Program Agents czyta te zmienne platformy: znacznik i głębokość agenta w tle, konto modelu sesji, stan trybów pracy i etykiety kont.
+    "DANACO_SUBAGENT", "DANACO_SUBAGENT_DEPTH", "DANACO_MODEL_ACCOUNT", "DANACO_WORK_STATE", "CLAUDE_PLUGIN_DATA", "DANACO_ACCOUNTS_CONFIG",
 })
 PASSTHROUGH_NAMES = frozenset({"MAX_MCP_OUTPUT_TOKENS"})  # Limit wyniku Code CLI; liczba, nie poświadczenie.
 SERVER_PREFIXES = ("LC_", config.PREFIX)
@@ -55,6 +57,7 @@ def env_get(name: str, default: str | None = None) -> str | None:
 
 
 def env_int(name: str, default: int) -> int:
+    """Zwraca liczbę całkowitą zmiennej `name`; brak albo wartość nieliczbowa daje `default`."""
     try:
         return int(str(env_get(name, "")).strip() or default)
     except ValueError:
@@ -62,19 +65,23 @@ def env_int(name: str, default: int) -> int:
 
 
 def temp_dir() -> str:
+    """Zwraca katalog tymczasowy procesu (`TMPDIR`, a bez niego katalog tymczasowy systemu)."""
     return config.raw("TMPDIR") or tempfile.gettempdir()
 
 
 def writable_session_dir() -> str:
-    """Katalog `$DANACO_SESSION`, gdy istnieje i konto ma w nim prawo zapisu; pusty napis w przeciwnym razie (zapisy wtedy idą do
-    katalogu tymczasowego albo katalogu wyników sesji, a nie przepadają)."""
+    """Zwraca katalog `$DANACO_SESSION`, gdy istnieje i konto ma w nim prawo zapisu, a w przeciwnym razie pusty napis.
+
+    Bez katalogu sesji zapisy idą do katalogu tymczasowego albo katalogu wyników sesji, a nie przepadają."""
     base = config.raw("DANACO_SESSION", "").strip()
     return base if base and os.path.isdir(base) and os.access(base, os.W_OK | os.X_OK) else ""
 
 
 def owns_session_dir(session: str) -> bool:
-    """Czy `$DANACO_SESSION` może przyjąć kopie plików sesji `session`: katalog zapisywalny, którego nazwa nie kończy się
-    identyfikatorem innej sesji (`…-<8 znaków szesnastkowych>`); katalog cudzej sesji nie dostaje kopii plików tej sesji."""
+    """Zwraca, czy `$DANACO_SESSION` może przyjąć kopie plików sesji `session`.
+
+    Katalog musi być zapisywalny, a jego nazwa nie może kończyć się identyfikatorem innej sesji (`…-<8 znaków szesnastkowych>`);
+    katalog cudzej sesji nie dostaje kopii plików tej sesji."""
     base = writable_session_dir()
     if not base:
         return False
@@ -84,6 +91,7 @@ def owns_session_dir(session: str) -> bool:
 
 
 def server_name() -> str:
+    """Zwraca nazwę serwera z nazwy hosta (część przed pierwszą kropką)."""
     return socket.gethostname().split(".")[0]
 
 
@@ -190,6 +198,7 @@ def is_credential_name(name: str) -> bool:
 
 
 def _allowed(name: str, names: frozenset[str], prefixes: tuple[str, ...]) -> bool:
+    """Zwraca, czy zmienna `name` przechodzi filtr: nazwa z listy albo z przedrostkiem dozwolonym, bez nazw niosących poświadczenia."""
     if is_credential_name(name):
         return False
     return name in names or name.startswith(prefixes)
