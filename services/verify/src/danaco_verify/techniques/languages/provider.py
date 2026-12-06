@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
@@ -9,59 +8,44 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Jedyne miejsce wywołań programów przez zestawy językowe: dostępność programu i jego uruchomienie przechodzą przez dostawcę programów. Dostawca lokalny szuka
-programów na PATH i w katalogach ze zmiennej `DANACO_CODE_MCP_VERIFY_PROGRAMS_PATH`; dostawca zdalny (serwer MCP Danaco po HTTPS) wybiera zmienna
-`DANACO_CODE_MCP_VERIFY_PROVIDER` o wartości `remote` i adresie w `DANACO_CODE_MCP_VERIFY_PROVIDER_URL`. Interfejs wtyczek dostawcy jest publikowany osobno, więc do
-jego opublikowania dostawca zdalny zgłasza jawny błąd, a nie cichy brak programu. Moduł nie zawiera ścieżek konkretnego serwera."""
+"""Jedyne miejsce wywołań programów przez zestawy językowe: dostępność programu i jego uruchomienie przechodzą przez łańcuch dostawców bieżącego przebiegu,
+ten sam co w pozostałych obszarach. Dostawca lokalny szuka programów w katalogach ze zmiennej `DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR` i na PATH; gdy programu
+lokalnie nie ma, a skonfigurowano serwer zdalny (`DANACO_CODE_MCP_VERIFY_REMOTE_URL` i `DANACO_CODE_MCP_VERIFY_REMOTE_TOKEN_FILE`), program działa zdalnie na kopii
+plików śledzonych repozytorium. Katalog Android SDK wskazuje zmienna `DANACO_CODE_MCP_VERIFY_ANDROID_SDK`. Moduł nie zawiera ścieżek konkretnego serwera."""
 from __future__ import annotations
 
 import os
-import shutil
 
 from danaco_verify.settings import read
-from danaco_verify.techniques.compat import ToolFailure, ToolMissing, run_tool
+from danaco_verify.techniques.compat import (
+    ToolFailure,
+    ToolMissing,
+    current_chain,
+    need,
+    run_tool,
+)
 
-PROVIDER_VARIABLE = "DANACO_CODE_MCP_VERIFY_PROVIDER"
-PROVIDER_URL_VARIABLE = "DANACO_CODE_MCP_VERIFY_PROVIDER_URL"
-PROGRAMS_PATH_VARIABLE = "DANACO_CODE_MCP_VERIFY_PROGRAMS_PATH"
 ANDROID_SDK_VARIABLE = "DANACO_CODE_MCP_VERIFY_ANDROID_SDK"
+ANDROID_SDK = "android-sdk"
 
-
-def provider_kind() -> str:
-    """Funkcja zwraca rodzaj dostawcy programów z zmiennej środowiska: `local` (domyślny) albo `remote`."""
-    kind = read(PROVIDER_VARIABLE, "local")
-    if kind not in ("local", "remote"):
-        raise ToolFailure(f"zmienna {PROVIDER_VARIABLE} ma wartość {kind!r}, dozwolone: local, remote")
-    return kind
-
-
-def _remote_unavailable() -> ToolFailure:
-    return ToolFailure(f"dostawca zdalny ({PROVIDER_VARIABLE}=remote) wymaga adresu w {PROVIDER_URL_VARIABLE} i interfejsu wtyczek dostawcy, który nie jest jeszcze podłączony")
+__all__ = ["ANDROID_SDK", "ANDROID_SDK_VARIABLE", "ToolFailure", "ToolMissing", "available", "execute", "resolve"]
 
 
 def available(name: str) -> bool:
-    """Funkcja zwraca prawdę, gdy dostawca ma program o podanej nazwie (nazwa `android-sdk` oznacza katalog SDK)."""
-    if provider_kind() == "remote":
-        raise _remote_unavailable()
-    if name == "android-sdk":
-        return os.path.isdir(read(ANDROID_SDK_VARIABLE, ""))
-    search = os.pathsep.join(filter(None, [read(PROGRAMS_PATH_VARIABLE, ""), read("PATH", "")]))
-    return shutil.which(name, path=search) is not None
+    """Funkcja zwraca prawdę, gdy program jest dostępny lokalnie albo u dostawcy zdalnego; nazwa `android-sdk` oznacza lokalny katalog SDK."""
+    if name == ANDROID_SDK:
+        return os.path.isdir(read(ANDROID_SDK_VARIABLE, "") or "")
+    chain = current_chain()
+    return chain.locate(name) is not None or chain.remote is not None
 
 
 def resolve(name: str) -> str:
-    """Funkcja zwraca ścieżkę programu od dostawcy; brak programu to ToolMissing (jawny błąd, nigdy pominięcie)."""
-    if provider_kind() == "remote":
-        raise _remote_unavailable()
-    search = os.pathsep.join(filter(None, [read(PROGRAMS_PATH_VARIABLE, ""), read("PATH", "")]))
-    found = shutil.which(name, path=search)
-    if found is None:
-        raise ToolMissing(name, ("PATH",))
-    return found
+    """Funkcja zwraca ścieżkę programu lokalnego albo znacznik programu zdalnego; brak programu w każdym źródle to ToolMissing (jawny błąd z instrukcją)."""
+    return need(name)
 
 
 def execute(name: str, arguments: list[str], cwd: str, timeout: int, environment: dict[str, str] | None = None) -> tuple[int, str, str]:
-    """Funkcja uruchamia program dostawcy i zwraca kod, standardowe wyjście i wyjście błędów (jedyne miejsce uruchamiania programów zestawów językowych)."""
+    """Funkcja uruchamia program dostawcy (lokalnie albo zdalnie) i zwraca kod, standardowe wyjście i wyjście błędów."""
     return run_tool([resolve(name), *arguments], cwd, timeout, environment)
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

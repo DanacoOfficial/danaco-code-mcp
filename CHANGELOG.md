@@ -29,6 +29,13 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Program Agents: cała logika agentów w tle w pakiecie `services/agents/src/danaco_agents` (uruchomienie, wiadomości, zatrzymanie, zdarzenia
   dla agenta głównego, proces w tle, rejestr, obserwator, widoki), polecenia `services/agents/bin/danaco-agents` i `danaco-agents-registry`
   oraz moduł zgodności hooka `deploy/compat/agents/background_agents.py`. Testy cyklu życia agenta, procesu w tle, widoków i ustawień.
+- Pakiet `danaco_verify` 1.1.0 przejmuje kontrole dawnego skryptu wzorca: obszary `whitespace`, `commits`, `dead-code`, `shell-tests`, `quality`,
+  `changed-tests` i `property-tests` (`areas/repository.py`), reguła `tests.leaves-no-files` z katalogiem tymczasowym przebiegu testów (`sandbox.py`),
+  zakres `changed` (pliki zmienione względem gałęzi bazowej), status commita `danaco/verification` (`status.py`).
+- Polecenie `danaco-project-verify`: poziomy haków `--level` (`pre-commit`, `pre-push`, `full`, `release`; poziom bez `--only` uruchamia etapy poziomu
+  dawnego skryptu wzorca, na przykład `pre-commit`: static, rules, hollow, config, standard, secrets), tryb wyniku `report` i `block` (pole `mode`
+  pliku `.github/verify.json`), `--only` z nazwami i numerami etapów dawnego skryptu, `--base`, `--mutation-scope`, `--fix`, `--check`, `--json`,
+  `--post-status`, `--target-url`, `--version`; narzędzie MCP `ProjectVerify` przyjmuje zakres `changed`.
 
 ### Changed
 
@@ -58,6 +65,16 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 ### Removed
 
 - Katalogi `build/` i `scripts/` (pliki przeniesione do `services/server/src/` i `tools/`).
+- Kopie silnika weryfikacji: 58 plików `tools/verify` wzorca repozytorium i jego testy `test-suite/verify`, `tools/verify/configurability.py` tego
+  repozytorium oraz zdublowany test języków `services/git/tests/test_verify_languages.py` z korpusem `verify_corpus` (korpus pakietu jest nadzbiorem).
+  `tools/verify/verify.py` w repozytorium i we wzorcu przekazuje wywołanie pakietowi `danaco_verify` (katalog `services/verify/src` repozytorium albo
+  polecenie `danaco-project-verify` na PATH).
+- Zmienne `DANACO_CODE_MCP_VERIFY_PROVIDER`, `DANACO_CODE_MCP_VERIFY_PROVIDER_URL` i `DANACO_CODE_MCP_VERIFY_PROGRAMS_PATH`: zestawy językowe używają
+  `DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR` i `DANACO_CODE_MCP_VERIFY_REMOTE_URL` jak pozostałe obszary.
+- Wiersz `#!/usr/bin/env python3` w 8 modułach zestawów językowych pakietu `danaco_verify` (`csharp_rules`, `go_rules`, `kotlin_rules`, `provider`,
+  `rust_rules`, `shell_rules`, `sql_rules`, `typescript_rules`), które nie są skryptami (brak bloku `__main__`, brak prawa wykonania); po usunięciu kopii
+  wzorca kontrola standardu zgłaszała je jako skrypty bez odwołań. Usunięcie katalogu `tools/verify/migrations` wzorca (moduły obszaru weryfikacji,
+  nie migracje bazy danych) ma wyjątek reguły `migrations.applied-changed` w `.github/standard-exceptions.tsv`.
 
 ### Fixed
 
@@ -65,6 +82,32 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   `DANACO_MODEL_ACCOUNT`, `DANACO_WORK_STATE`, `CLAUDE_PLUGIN_DATA`, `DANACO_ACCOUNTS_CONFIG`); dotąd filtr usuwał też wszystkie zmienne konta
   agentów `DANACO_CODE_CLI_*`, więc uruchamianie agentów było wyłączone niezależnie od pliku konta.
 - Powiadomienia i wybudzenia agenta głównego odsyłają do narzędzi `AgentResult` i `AgentSend` zamiast dawnych nazw `danaco_agent_*`.
+- Uruchamiacz `services/verify/bin/danaco-project-verify` dodaje do ścieżki modułów katalog `src` pakietu (wcześniej kończył się błędem `ModuleNotFoundError`).
+- Zakres `staged` podczas scalania (istnieje `MERGE_HEAD`) obejmuje tylko pliki, których treść w indeksie różni się od obu rodziców (rozstrzygnięcia
+  konfliktów, pliki zmienione po obu stronach). Wcześniej hak `pre-commit` przy zatwierdzaniu scalenia `main` do gałęzi sprawdzał wszystkie zmiany
+  wniesione z `main` i zatrzymywał scalenie na ustaleniach w kodzie spoza gałęzi.
+- Zestawy językowe weryfikacji uruchamiają programy przez łańcuch dostawców przebiegu (lokalny, a gdy programu lokalnie nie ma, zdalny serwer MCP),
+  a nie przez własnego dostawcę, którego tryb zdalny kończył się błędem.
+- Usługa zdalna nie zapełnia dysku wynikami ponad `max_results_bytes`: `ProgramsRun` mierzy pliki katalogu `out` w maszynie przed pobraniem i przy
+  przekroczeniu limitu ich nie pobiera, a pobieranie (`ProgramsRun`, `Vm<Pula>Get`) jest przerywane w trakcie, gdy katalog docelowy przekroczy limit
+  (`run_vm` z warunkiem `abort` i kodem `ABORTED`); pobrane części są usuwane.
+- Usługa zdalna odrzuca kodem 400 niepoprawny rozmiar fragmentu treści `Transfer-Encoding: chunked` (na przykład `-1`, który blokował wątek) i treść
+  przerwaną w trakcie fragmentu.
+
+### Added
+
+- Pola konfiguracji usługi zdalnej `socket_timeout_s` (domyślnie 120 s bezczynności gniazda) i `max_workers` (domyślnie 32 równoczesne żądania).
+- Narzędzia `VmGet`, `VmUpload`, `VmRender`, `VmSheet` i `VmScreenshot` przekazują klientowi maszyny ścieżkę rozwiązaną przez kontrolę polityki
+  (`mcp_guard.check_path`), a nie ścieżkę wejściową; dowiązanie symboliczne i `..` nie prowadzą już do innego katalogu niż sprawdzony.
+- `tools/gate.sh` ocenia każdy etap po kodzie wyjścia programu (pytest, kontrola nazw), a nie po tekście ostatniego wiersza raportu; test
+  `tests/integration/test_gate_exit_codes.py` sprawdza etap z kodem 3 i raportem „1 passed”.
+- Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet silnika
+  `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-cli/repository/packages/engine` (zmienna `DANACO_CODE_MCP_CODE_CLI_ENGINE`).
+- Nazwa spółki w `LICENSE`, `NOTICE`, `README.md` i we wzorcu repozytorium ma jedną postać: „Danaco Holding Group Sp. z o.o.”.
+
+### Security
+
+- Obraz bazowy usługi zdalnej (`deploy/remote/Containerfile`) jest przypięty skrótem SHA-256 indeksu obrazu.
 - Test `tests/integration/test_environment_access.py` przechodzi na `main`: korpus przypadków weryfikacji (`corpus/`) nie jest parsowany jako kod serwera,
   a 23 zmienne `DANACO_CODE_MCP_VERIFY_*` są opisane w wykazie biblioteki weryfikacji (`danaco_verify.settings.DESCRIPTION`, także w `--list-areas`).
 - Biblioteka weryfikacji czyta środowisko wyłącznie w `danaco_verify/settings.py` (`read`, `child_environment`, `override`); rejestr serwera uznaje

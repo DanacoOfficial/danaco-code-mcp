@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           test-suite/verify/test_contract_checks.py
+# Module:           services/verify/tests/test_contract_checks.py
 # Responsibility:   Corpus of the contract rules: at least five injected mismatches between OpenAPI and the implementation and three correct pairs, per rule.
 # Dependencies:     services/verify/src/danaco_verify/techniques/contracts/checks.py
 # Author:           Danaco Official

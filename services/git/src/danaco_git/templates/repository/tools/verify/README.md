@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           tools/verify/README.md -->
-<!-- Responsibility:   Describes the local full verification: levels, stages, configuration, exceptions and the commit status. -->
+<!-- Responsibility:   Describes the local full verification: package lookup, levels, areas, configuration, exceptions and the commit status. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          @@VERSION@@, @@DATE@@ -->
@@ -11,113 +11,142 @@
 
 # Pełna weryfikacja lokalna
 
-Weryfikacja zastępuje kontrole w GitHub Actions: jedno polecenie uruchamia etapy 1–7 lokalnie, a wynik poziomu `full` jest zgłaszany
-jako status commita `danaco/verification` (API statusów GitHub). Programy pochodzą z katalogu programów serwera i są wywoływane po
-nazwie z `PATH` (zmienna `DANACO_PROGRAMS_BIN` dodaje katalog na początek wyszukiwania). Pliki `verify.py` i `configurability.py` są
-identyczne w każdym repozytorium Danaco i nie są zmieniane lokalnie; zmiana idzie do wzorca w szablonie repozytorium.
+Weryfikacja zastępuje kontrole w GitHub Actions. Skrypt `tools/verify/verify.py` nie zawiera własnych kontroli: przekazuje wywołanie pakietowi
+`danaco_verify` (polecenie `danaco-project-verify`), czyli temu samemu silnikowi, którego używa narzędzie MCP `ProjectVerify`. Skrypt jest identyczny w każdym
+repozytorium Danaco. Obszary kontroli, reguły i korpus wstrzykniętych błędów leżą wyłącznie w pakiecie (repozytorium `danaco-code-mcp`, katalog
+`services/verify`); zmiana kontroli trafia do wszystkich repozytoriów z kolejnym wydaniem serwera MCP Danaco.
+
+## Wyszukiwanie pakietu
+
+| Kolejność | Miejsce | Sposób uruchomienia |
+|---|---|---|
+| 1 | katalog `services/verify/src` repozytorium, w którym leży skrypt (repozytorium rozwijające pakiet) | w procesie skryptu |
+| 2 | polecenie `danaco-project-verify` na `PATH`: dowiązanie do uruchamiacza `services/verify/bin/danaco-project-verify` wydania produkcyjnego serwera MCP Danaco | osobny proces z tymi samymi argumentami |
+
+Bez pakietu skrypt kończy się kodem 2 i komunikatem `verify: brak pakietu danaco_verify`. Bez opcji `--root` i `--path` korzeniem jest repozytorium,
+w którym leży skrypt, niezależnie od bieżącego katalogu i zmiennych `GIT_*` ustawianych przez haki.
 
 ## Wywołanie
 
 ```text
-python3 -I tools/verify/verify.py --level pre-commit   # kilka sekund: zmienione pliki, standard, gitleaks na indeksie
-python3 -I tools/verify/verify.py --level pre-push     # do 60 s: testy dotknięte zmianą
-python3 -I tools/verify/verify.py --level full         # przed scaleniem: etapy 1–6
-python3 -I tools/verify/verify.py --level release      # pełna weryfikacja z audytem zależności (etap 7)
-python3 -I tools/verify/verify.py --level full --post-status   # zgłasza status danaco/verification dla bieżącego commita
-python3 -I tools/verify/verify.py --level full --only 5        # tylko wybrane etapy (nazwy albo numery)
+python3 -I tools/verify/verify.py --level pre-commit   # hak pre-commit: zmiany w indeksie
+python3 -I tools/verify/verify.py --level pre-push     # hak pre-push: pliki zmienione względem gałęzi bazowej, commity, testy dotknięte zmianą
+python3 -I tools/verify/verify.py --level full         # przed scaleniem: wszystkie obszary zakresu full
+python3 -I tools/verify/verify.py --level release      # pełna weryfikacja z audytem zależności i testami niestabilnymi
+python3 -I tools/verify/verify.py --level full --post-status   # status commita danaco/verification dla HEAD
+python3 -I tools/verify/verify.py --level full --only 5        # tylko wybrane obszary, etapy albo numery etapów
+python3 -I tools/verify/verify.py --list-areas                 # obszary, etapy i zmienne konfiguracji bez uruchamiania
 ```
 
-Kody wyjścia: 0 zaliczone albo tryb `report`, 1 niepowodzenie w trybie `block`, 2 błąd wywołania albo konfiguracji. Opcja `--json` daje wynik
-maszynowy. Status commita wymaga czystego drzewa roboczego i poziomu `full` albo `release` bez opcji `--only`.
-
-## Etapy
-
-| Etap | Treść | Programy |
+| Opcja | Znaczenie | Wartość domyślna |
 |---|---|---|
-| 1 | poprawność statyczna: martwy kod Pythona, cykle importów, białe znaki, shellcheck, commity oraz analiza głęboka (technika `deep`, niżej) | vulture, ruff, shellcheck |
-| 2 | wszystkie testy jednostkowe i integracyjne z ustaleniem miejsca błędu (technika `tests`), współbieżność (`race`), `tests/run-all.sh` | pytest-xdist, vitest, go test, cargo test |
-| 3 | jakość testów: pokrycie zmienionych linii, testy-wydmuszki (`hollow`), mutacje (`mutation`), testy niestabilne (`flaky`) | danaco-quality-check, mutmut, go-mutesting, cargo-mutants, własny mutator TypeScript |
-| 4 | testy z losowymi danymi (Hypothesis, znacznik `property`), kontraktowe (katalog `contracts/`), Schemathesis wobec OpenAPI | pytest, schemathesis |
-| 5 | konfigurowalność (`configurability.py`) | brak (biblioteka standardowa) |
-| 6 | standard projektu (`tools/standard`) i gitleaks | gitleaks |
-| 7 | audyt zależności z lokalnej bazy (tylko poziom `release`) | osv-scanner |
+| `--root`, `--path` | katalog w repozytorium | korzeń repozytorium skryptu |
+| `--level` | `pre-commit` (zakres `staged`), `pre-push` (`changed`), `full`, `release` | brak (zakres `full`) |
+| `--scope` | zakres wprost: `staged`, `changed`, `full`, `release`; wyklucza `--level` | `full` |
+| `--only` | obszary, etapy albo numery 1–7 po przecinku; zastępuje etapy poziomu i zawęża je do obszarów zakresu | etapy poziomu (tabela poniżej) |
+| `--areas` | obszary po przecinku uruchamiane niezależnie od zakresu | brak |
+| `--mode` | `report` albo `block` (tryb wyniku), `check` albo `fix` (tryb pracy) | pole `mode` pliku `.github/verify.json`, inaczej `block`; `check` |
+| `--fix`, `--check` | poprawki automatyczne obszarów albo tylko sprawdzenie | `--check` |
+| `--base` | gałąź bazowa porównań | `DANACO_CODE_MCP_VERIFY_BASE`, pole `base`, `origin/main` |
+| `--mutation-scope` | `changed` (pliki zmienione względem bazy) albo `all` (całe repozytorium) w zakresie `full` | `changed` |
+| `--json`, `--format json` | wynik maszynowy z polami `passed`, `level`, `result_mode`, `findings_total`, `by_rule`, `results` | tekst |
+| `--post-status`, `--target-url` | status commita `danaco/verification` i adres raportu | brak |
 
-Poziomy: `pre-commit` obejmuje etap 1 (zmienione pliki), `hollow` zmienionych plików testów, 5 i 6; `pre-push` dodaje `deep` zmienionych plików i etap 2 w wersji dotkniętej zmianą;
-`full` obejmuje etapy 1–6 z technikami `deep`, `tests`, `race`, `hollow` i `mutation` (mutacje plików zmienionych względem bazy; `--mutation-scope all` obejmuje całe repozytorium);
-`release` dodaje `flaky` (testy niestabilne) i etap 7. Brak wymaganego programu to wynik `brak` (niesprawdzone): w trybie `block` poziomów `full` i `release` jest
-niepowodzeniem, w pozostałych przypadkach ostrzeżeniem. Technika bez obsługi dla ekosystemu ma status `unsupported` i nigdy nie jest zaliczeniem.
+Kody wyjścia: 0 zaliczone albo tryb `report`, 1 niepowodzenie w trybie `block`, 2 błąd wywołania, konfiguracji, zgłoszenia statusu albo brak pakietu.
+Brak wymaganego programu daje krok `missing` (niesprawdzone): w trybie `block` zakresów `full` i `release` jest niepowodzeniem, w pozostałych przypadkach
+ostrzeżeniem. Poziom `pre-push` dłuższy niż 60 s daje ostrzeżenie na wyjściu błędów.
 
-## Techniki głębokiego wykrywania błędów
+## Poziomy i obszary
 
-Ekosystemy (Python, TypeScript i JavaScript, Go, Rust, SQL) są rozpoznawane po plikach repozytorium. Każde ustalenie ma regułę, ścieżkę względem korzenia, wiersz,
-kolumnę, wyjaśnienie, oczekiwaną wartość, a dla błędów dynamicznych polecenie odtworzenia i stos (pola `rule`, `path`, `line`, `column`, `message`, `expected`,
-`fix_applied`, `reproduction`, `stack` w wyniku `--json`).
+Poziom bez `--only` i `--areas` uruchamia etapy z kolumny „Etapy” (te same co w dawnym skrypcie wzorca), zawężone do obszarów działających w zakresie
+poziomu; `--scope` bez poziomu uruchamia wszystkie obszary zakresu.
 
-| Technika | Co wykrywa | Programy |
-|---|---|---|
-| `deep` | typy ścisłe i null (mypy strict, tsc strict z `noUncheckedIndexedAccess`), wzorce błędów (ruff z regułami bugbear, oxlint, go vet, staticcheck, clippy pedantic z `unwrap`, indeksowaniem i `unsafe`), możliwe dereferencje nil (nilaway), migracje PostgreSQL (squawk, sqlfluff) | ruff, mypy, tsc, oxlint, go, staticcheck, nilaway, cargo clippy, squawk, sqlfluff |
-| `tests` | niezaliczone testy z miejscem: ostatnie ujęcie stosu w repozytorium albo wiersz asercji | pytest, vitest, go test, cargo test |
-| `race` | wyścigi danych Go z miejscem odczytu i zapisu | go test -race |
-| `hollow` | testy bez asercji, z asercją tautologiczną, z samą migawką, z pustym ciałem | analiza składni, wyrażenia regularne |
-| `mutation` | przeżyłe mutanty z miejscem zmiany i treścią mutacji | mutmut, własny mutator TypeScript z `vitest related`, go-mutesting, cargo-mutants |
-| `flaky` | testy o zmiennym wyniku w powtórzeniach (Python, `flaky_repeats`, domyślnie 3) | pytest |
+| Poziom | Zakres | Pliki | Etapy |
+|---|---|---|---|
+| `pre-commit` | `staged` | zmiany w indeksie | static, rules, hollow, config, standard, secrets |
+| `pre-push` | `changed` | pliki zmienione od punktu rozgałęzienia z gałęzią bazową i pliki nowe | static, ecosystems, rules, deep, hollow, tests, config, standard, secrets |
+| `full` | `full` | wszystkie pliki śledzone | etapy `pre-push` oraz race, quality, mutation, migrations, dependencies, names, headers, contracts, properties, property, web |
+| `release` | `release` | wszystkie pliki śledzone | etapy `full` oraz flaky i audit |
 
-Zależności składnika muszą być zainstalowane: moduły i typy, których tsc nie rozwiąże, dają wynik `brak` (niesprawdzone), a nie zaliczenie. Własny mutator TypeScript
-zastępuje Stryker, który wymaga w projekcie vitest 4.1 i nie działa z natywnym kompilatorem TypeScript. Sprawdzenie skuteczności technik wykonuje korpus
-wstrzykniętych błędów (`git/tests/verify_corpus` w repozytorium `danaco-code-mcp`): dla każdego błędu wariant `bug` musi dać ustalenie w wierszu znacznika `BUG`,
-a wariant `fixed` nie może dać żadnego.
+| Obszar | Zakresy | Kontrola | Programy |
+|---|---|---|---|
+| `conflicts` | staged, full, release | znaczniki konfliktów scalania | brak |
+| `config` | staged, full, release | konfigurowalność: wartości środowiskowe zapisane w kodzie, zgodność `.env.example` z odczytami zmiennych | brak |
+| `standard` | staged, full, release | standard projektu (`tools/standard/check-project-standard.py`) | python3 |
+| `secrets` | staged, full, release | sekrety w indeksie albo w commitach od gałęzi bazowej (wartości ukryte) | gitleaks |
+| `whitespace` | staged, full, release | białe znaki i końce wierszy (`git diff --check`) | git |
+| `commits` | changed, full, release | Conventional Commits 1.0.0 i podpis DCO (`tools/ci/check-commits.sh`) | bash, git |
+| `dead-code` | staged, full, release | martwy kod Pythona w składnikach Pythona, pewność co najmniej 80 procent | vulture |
+| `shell-tests` | changed, full, release | testy powłoki repozytorium (`tests/run-all.sh`) | bash |
+| `changed-tests` | changed | testy dotknięte zmianą względem gałęzi bazowej | danaco-quality-check |
+| `quality` | full, release | pokrycie zmienionych wierszy i wynik mutacji (pole `quality`) | danaco-quality-check |
+| `property-tests` | full, release | testy z markerem `property` (Hypothesis), testy katalogów kontraktów, Schemathesis wobec OpenAPI | pytest, schemathesis |
+| `rules-length`, `rules-versions`, `rules-comments` | staged, full, release | długość i złożoność kodu, wersje nagłówków, komentarze formalne | brak |
+| `rules-duplicates`, `rules-directories`, `rules-graph`, `rules-documentation` | full, release | powielony kod, układ katalogów, graf importów z cyklami, aktualność dokumentacji | brak |
+| `static-deep` | staged, full, release | typy ścisłe i wzorce błędów | ruff, mypy, tsc, oxlint, go, staticcheck, cargo, squawk, sqlfluff |
+| `tests` | full, release | niezaliczone testy z miejscem błędu w kodzie | pytest, vitest, go, cargo |
+| `race` | full, release | wyścigi danych Go | go |
+| `hollow` | staged, full, release | testy bez asercji, z tautologią, z samą migawką | brak |
+| `mutation` | full, release | przeżyłe mutanty (zakres `full`: pliki zmienione względem bazy; `release` i `--mutation-scope all`: całe repozytorium) | mutmut, go-mutesting, cargo-mutants, vitest |
+| `migrations` | full, release | migracje PostgreSQL w obie strony na tymczasowym klastrze | initdb, pg_ctl, psql |
+| `flaky` | release | testy o zmiennym wyniku w powtórzeniach | pytest |
+| `dependencies` | full, release | zależności niezadeklarowane, nieużywane i niespójne | brak |
+| `names`, `headers` | staged, full, release | nazwy z członami polskimi, nagłówki plików | brak |
+| `contracts` | full, release | zgodność OpenAPI z implementacją | brak |
+| `properties` | full, release | właściwości funkcji Pythona (wyjątki, zawieszenia, typ wyniku) | pytest, hypothesis |
+| `ecosystems` | staged, full, release | wykryte języki, brakujące narzędzia, reguły języków | według języka |
+| `runtime-host` | full, release | ścieżki jednostek systemd i plików konfiguracji hosta | brak |
+| `runtime`, `seo` | full, release | aplikacja w bezgłowym Chromium (konsola, żądania, WCAG), SEO i Lighthouse | node, Playwright, axe-core, lighthouse |
 
-## Etap 5: konfigurowalność
+Obszary uruchamiające testy i programy projektu (`tests`, `race`, `mutation`, `flaky`, `migrations`, `properties`, `quality`, `property-tests`,
+`changed-tests`, `shell-tests`) działają z własnym katalogiem tymczasowym przebiegu (`TMPDIR`, `TEMP`, `TMP`). Reguła `tests.leaves-no-files` zgłasza każdy
+plik i katalog, który po przebiegu został w tym katalogu, każdy nowy plik nieśledzony w repozytorium i każdy nowy wpis w katalogu projektu.
 
-Wartości zależne od środowiska leżą w zmiennych i konfiguracji, a nie w kodzie. Test wykrywa w kodzie (poza testami i modułem konfiguracji):
+## Etapy i numery etapów (`--only`)
 
-- `absolute-path`, `url`, `ip-address`, `host`, `port`: ścieżki bezwzględne, adresy URL, adresy IP, nazwa `localhost` i porty zapisane literałem;
-- `account-name`: nazwy kont i baz zapisane literałem (`dbname`, `username`, `database`);
-- `magic-number`: limity i czasy jako liczby (`timeout`, `ttl`, `interval`, `retries`, `limit`, `max_*`, `min_*`, `batch`, `workers`);
-- `default-outside-config`: wartość domyślna zmiennej środowiska ustawiona poza modułem konfiguracji składnika;
-- `variable-undocumented` i `variable-unused`: zmienna czytana w kodzie bez wiersza w `.env.example` i wiersz `.env.example` bez odczytu w kodzie.
+| Etap | Obszary |
+|---|---|
+| `static` | `conflicts`, `whitespace`, `commits`, `dead-code` |
+| `deep` | `static-deep` |
+| `rules` | wszystkie obszary `rules-*` |
+| `tests` | `tests`, `changed-tests`, `shell-tests` |
+| `property` | `property-tests` |
+| `web` | `runtime`, `seo` |
 
-Moduły konfiguracji składnika wskazuje pole `configurability.config_modules` (wzorce fnmatch; domyślnie `config.*`, `settings.*`, `config/*`,
-`constants.*`). Zmienne spoza kodu (na przykład ustawiane przez platformę) wymienia `configurability.external_variables`.
+Numery: 1 `static`, `ecosystems`, `rules`, `deep`, `names`, `headers`; 2 `tests`, `race`; 3 `quality`, `hollow`, `mutation`, `flaky`;
+4 `migrations`, `dependencies`, `contracts`, `properties`, `property`, `web`; 5 `config`; 6 `standard`, `secrets`; 7 `audit`.
+Pozostałe nazwy etapów są nazwami obszarów.
 
-## Wyjątki
+## Status commita
 
-Wyjątki leżą w `.github/verify-exceptions.tsv`: reguła (albo `*`), wzorzec ścieżki, fragment treści ustalenia (może być pusty) i
-uzasadnienie. Wiersz bez uzasadnienia jest błędem weryfikacji.
+`--post-status` zgłasza status `danaco/verification` (stan `success` albo `failure`, opis do 140 znaków) dla commita HEAD programem `gh api`
+w repozytorium GitHub z adresu zdalnego `origin`. Status wymaga poziomu `full` albo `release` bez `--only` i `--areas` oraz drzewa roboczego bez
+niezatwierdzonych zmian; każda przeszkoda daje kod 2. Reguły gałęzi `main` wymagają tego statusu.
 
 ## Konfiguracja
 
-| Pole `.github/verify.json` | Znaczenie |
-|---|---|
-| `mode` | `report` (wynik bez blokady) albo `block` |
-| `base` | gałąź bazowa porównania zmian (domyślnie `origin/main`) |
-| `quality.coverage`, `quality.mutation` | progi etapu 3 w procentach (100 i 90) |
-| `components` | lista składników `{"path", "stack"}`; bez niej składniki wykrywają pliki `pyproject.toml`, `requirements.txt`, `package.json`, `go.mod`, `Cargo.toml` |
-| `contract` | katalogi kontraktów, plik OpenAPI i nazwa zmiennej środowiska z adresem działającej aplikacji dla Schemathesis |
-| `step_timeout` | limit czasu jednego kroku w sekundach (1800) |
+| Pole `.github/verify.json` | Znaczenie | Wartość domyślna |
+|---|---|---|
+| `mode` | `report` (wynik bez blokady) albo `block` | `block` |
+| `base` | gałąź bazowa porównań zmian | `origin/main` |
+| `step_timeout` | limit czasu jednego programu w sekundach | 900 |
+| `quality.coverage`, `quality.mutation` | progi obszaru `quality` w procentach | 100 i 90 |
+| `components` | lista składników `{"path", "stack"}`; bez niej składniki wynikają z plików `pyproject.toml`, `requirements.txt`, `package.json`, `go.mod`, `Cargo.toml` | wykrywanie |
+| `contract` | `directories` (katalogi kontraktów), `openapi` (plik schematu), `base_url_variable` (zmienna z adresem działającej aplikacji dla Schemathesis) | `["contracts"]`, brak, brak |
+| `configurability` | `config_modules`, `external_variables`, `ignore`, `env_prefix` obszaru `config` | wartości obszaru |
+| `areas.<obszar>` | progi i ścieżki obszaru, na przykład `areas.dead-code.min_confidence`, `areas.property-tests.property_marker` | wartości obszaru |
+
+Zmienne środowiska `DANACO_CODE_MCP_VERIFY_<NAZWA>` mają pierwszeństwo przed plikiem: `PROGRAMS_DIR` (katalogi programów przed `PATH`), `REMOTE_URL`,
+`REMOTE_TOKEN_FILE`, `REMOTE_TOOL` i `REMOTE_TIMEOUT` (dostawca zdalny programów), `STEP_TIMEOUT`, `BASE`, `WORKDIR`, `PLUGINS` oraz
+`AREA_<OBSZAR>_<KLUCZ>` (nadpisanie pola `areas.<obszar>.<klucz>`). Pełny wykaz z opisem i wartościami domyślnymi wypisuje `--list-areas`.
+
+## Wyjątki
+
+Wyjątki leżą w `.github/verify-exceptions.tsv`: reguła (albo `*`), wzorzec ścieżki, fragment treści ustalenia (może być pusty) i uzasadnienie.
+Wiersz bez uzasadnienia jest błędem weryfikacji (`config.exceptions`).
 
 ---
 
 <!-- Copyright (c) @@YEAR@@ Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
-<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
-<!-- Support: support@danaco-group.pl -->
-
-## Etap 3: migracje, zależności, nazwy, nagłówki, kontrakty i właściwości
-
-Każdy obszar leży w pakiecie `tools/verify/<obszar>/` i ma technikę o tej samej nazwie (na przykład `--only migrations`). Ustalenia mają regułę, plik, wiersz, wyjaśnienie po polsku i poprawkę; tryb `--fix` poprawia tylko to, co da się zmienić bez zgadywania.
-
-| Obszar | Reguły | `--fix` | Zmienne środowiska |
-|---|---|---|---|
-| `migrations` | `migrations.up-failed`, `down-failed`, `down-incomplete`, `roundtrip-schema-differs`, `irreversible-unmarked`, `destructive-unmarked`, `checksum-mismatch`, `checksum-unlisted`, `checksum-orphan` | dopisuje brakujące sumy do `.github/migration-checksums.tsv` | `DANACO_CODE_MCP_VERIFY_MIGRATIONS_{USER,TIMEOUT,REQUIRE_DOWN,CHECKSUMS,IGNORE_TABLES,DATABASE}` |
-| `dependencies` | `dependencies.undeclared`, `unused`, `duplicate`, `range-conflict`, `version-skew`, `lockfile-mismatch` | brak | `DANACO_CODE_MCP_VERIFY_DEPENDENCIES_{IGNORE,MAX_FILE_BYTES}` |
-| `names` | `names.polish-member`, `names.polish-identifier` | zmienia nazwę pliku i odwołania | `DANACO_CODE_MCP_VERIFY_NAMES_{MEMBERS,TRANSLATIONS,EXCEPTIONS}` |
-| `headers` | `headers.responsibility-generic`, `headers.version-date`, `headers.comment-language` | usuwa datę z pola Version | `DANACO_CODE_MCP_VERIFY_HEADERS_ALLOW_DATE` |
-| `contracts` | `contracts.route-missing`, `route-undocumented`, `required-unhandled`, `version-mismatch`, `status-undeclared`, `ref-unresolved` | brak | `DANACO_CODE_MCP_VERIFY_CONTRACTS_{CHECK_STATUS,MAX_FILE_BYTES}` |
-| `properties` | `properties.unexpected-exception`, `hang`, `return-type` (Python, Hypothesis) | brak | `DANACO_CODE_MCP_VERIFY_PROPERTIES_{MAX_EXAMPLES,CALL_SECONDS,FILE_TIMEOUT,MAX_FILES}` |
-| konfigurowalność (`configurability.py`) | dodane `domain` i `size-literal` | brak | — |
-
-Migracje wykonują się na tymczasowym PostgreSQL (initdb, pg_ctl na 127.0.0.1 i wolnym porcie, katalog usuwany po przebiegu). Programy zewnętrzne wywołuje jedna funkcja `migrations/programs.py:run_program`, punkt podmiany na dostawcę programów. Brak słownika nazw, biblioteki yaml albo pytest z Hypothesis daje ustalenie `environment.*` (niesprawdzone), nigdy zaliczenie. Cykle importów między modułami wykrywa grupa reguł `graph` (`import-cycle`). Testy właściwości dla TypeScript (fast-check), Rust (proptest) i Go (natywny fuzzing) zgłaszają `environment.properties-<ekosystem>`: harnessu jeszcze nie ma.
-
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
