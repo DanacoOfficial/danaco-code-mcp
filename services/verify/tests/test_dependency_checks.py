@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           test-suite/verify/test_dependency_checks.py
+# Module:           services/verify/tests/test_dependency_checks.py
 # Responsibility:   Corpus of the dependency rules: at least five injected defects found at the exact line and three correct repositories not reported, per rule.
 # Dependencies:     services/verify/src/danaco_verify/techniques/dependencies/checks.py, services/verify/src/danaco_verify/techniques/dependencies/versions.py
 # Author:           Danaco Official

@@ -27,6 +27,7 @@ from danaco_git import repository_catalog, repository_create, repository_remote,
 from danaco_git.repo import GitError
 
 PROGRAM_DIRECTORY = Path(__file__).resolve().parents[1] / "danaco_git"
+VERIFY_COMMAND = str(Path(__file__).resolve().parents[2] / "verify" / "bin" / "danaco-project-verify")
 DESCRIPTION = "Projekt próbny do sprawdzenia narzędzia zakładania projektów."
 CATALOG = """## 3. Role
 
@@ -106,7 +107,7 @@ class ScaffoldTests(helpers.unittest.TestCase):
     def test_full_profiles_carry_the_local_verification(self) -> None:
         for profile in ("aplikacja", "wieloskladnikowy"):
             _, written = self.render(profile)
-            for relative in ("tools/verify/verify.py", "tools/verify/configurability.py", ".github/verify.json", ".github/verify-exceptions.tsv", "tools/standard/add-headers.py"):
+            for relative in ("tools/verify/verify.py", "tools/verify/README.md", ".github/verify.json", ".github/verify-exceptions.tsv", "tools/standard/add-headers.py"):
                 self.assertIn(relative, written, f"{profile}: {relative}")
 
     def test_rendered_repository_passes_its_own_standard_and_verification_tests(self) -> None:
@@ -115,9 +116,14 @@ class ScaffoldTests(helpers.unittest.TestCase):
         subprocess.run(["git", "add", "-A"], cwd=directory, check=True)
         standard = subprocess.run([sys.executable, "-I", "tools/standard/check-project-standard.py", "--full", "--mode", "block"], cwd=directory, capture_output=True, text=True)
         self.assertEqual(standard.returncode, 0, standard.stdout + standard.stderr)
-        configurability = subprocess.run([sys.executable, "-I", "tools/verify/verify.py", "--level", "full", "--only", "config", "--json"], cwd=directory, capture_output=True, text=True)
-        steps = json.loads(configurability.stdout)["steps"]
-        self.assertEqual([(step["stage"], step["status"], step["detail"]) for step in steps], [("config", "ok", [])])
+        command_directory = tempfile.mkdtemp(prefix="verify-command-")
+        self.addCleanup(shutil.rmtree, command_directory, True)
+        os.symlink(VERIFY_COMMAND, os.path.join(command_directory, "danaco-project-verify"))
+        with_command = {**os.environ, "PATH": command_directory + os.pathsep + os.environ.get("PATH", "")}
+        configurability = subprocess.run([sys.executable, "-I", "tools/verify/verify.py", "--level", "full", "--only", "config", "--json"], cwd=directory,
+                                         capture_output=True, text=True, env=with_command)
+        results = json.loads(configurability.stdout)["results"]
+        self.assertEqual([(result["area"], result["status"], result["detail"]) for result in results], [("config", "ok", [])])
         for script in ("tests/standard/test-standard.sh", "tests/verify/test-verify.sh"):
             done = subprocess.run(["bash", script], cwd=directory, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
             self.assertEqual(done.returncode, 0, script + done.stdout + done.stderr)

@@ -29,7 +29,7 @@ class ProjectVerifyToolTests(RepoCase):
         definition = tools.tool_definitions()["ProjectVerify"]
         self.assertEqual(sorted(definition.properties), ["areas", "format", "mode", "path", "scope"])
         self.assertEqual(definition.properties["mode"]["enum"], ["check", "fix"])
-        self.assertEqual(definition.properties["scope"]["enum"], ["staged", "full", "release"])
+        self.assertEqual(definition.properties["scope"]["enum"], ["staged", "changed", "full", "release"])
 
     def test_areas_list_and_conflict_finding_with_the_exact_place(self) -> None:
         listing = self.verify(path=self.root, areas=["list"])

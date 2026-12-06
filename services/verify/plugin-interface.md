@@ -37,7 +37,7 @@ Pola klasy:
 |---|---|---|
 | `id` | identyfikator (małe litery, myślniki), unikalny; niepusty | brak (wymagane) |
 | `title` | tytuł w raportach, po polsku | brak (wymagane) |
-| `scopes` | zakresy, w których obszar działa: `staged`, `full`, `release` | `("full", "release")` |
+| `scopes` | zakresy, w których obszar działa: `staged`, `changed`, `full`, `release`; obszar zakresu `staged` działa także w `changed` (`Area.runs_in`) | `("full", "release")` |
 | `ecosystems` | ekosystemy obsługiwane (opis, nie ogranicza) | `()` |
 | `programs` | programy zewnętrzne używane przez obszar (opis w wykazie obszarów) | `()` |
 | `fixable` | czy obszar potrafi zapisać poprawki w trybie `fix` | `False` |
@@ -57,7 +57,7 @@ Metody:
 |---|---|
 | `root` | korzeń repozytorium (ścieżka bezwzględna) |
 | `scope`, `mode` | zakres i tryb (`check` albo `fix`); `ctx.fix` to `mode == "fix"` |
-| `files` | pliki zakresu (względne): indeks w `staged`, wszystkie śledzone i nowe nieignorowane w `full` i `release` |
+| `files` | pliki zakresu (względne): indeks w `staged`, pliki zmienione względem gałęzi bazowej i nowe w `changed`, wszystkie śledzone i nowe nieignorowane w `full` i `release`; `ctx.limited` jest prawdą w `staged` i `changed` |
 | `all_files` | wszystkie pliki repozytorium niezależnie od zakresu (do reguł globalnych: graf importów, powielenia) |
 | `config`, `area_config(id)` | zawartość `.github/verify.json`; konfiguracja obszaru to sekcja `areas.<id>` |
 | `settings` | `Settings` ze zmiennych `DANACO_CODE_MCP_VERIFY_*` |
@@ -144,9 +144,9 @@ Wariant `bug` musi dać ustalenie reguły w pliku i w wierszu ze znacznikiem `BU
 
 ## 6. Narzędzie MCP i polecenie
 
-`mcp__Danaco__ProjectVerify` (grupa narzędzi git; rodzina nazw `Project` dopisana do słownika rodzin w `core/danaco_core/naming.py`): `path`, `mode` (`check`, `fix`), `scope` (`staged`, `full`, `release`), `areas` (lista; `["list"]` zwraca wykaz), `format` (`text`, `json`). Wynik: `passed`, `findings_total`, `fixed_total`, `by_rule`, `results[]` z ustaleniami (`rule`, `path`, `line`, `column`, `message`, `expected`, `fix_applied`).
+`mcp__Danaco__ProjectVerify` (grupa narzędzi git; rodzina nazw `Project` dopisana do słownika rodzin w `core/danaco_core/naming.py`): `path`, `mode` (`check`, `fix`), `scope` (`staged`, `changed`, `full`, `release`), `areas` (lista; `["list"]` zwraca wykaz), `format` (`text`, `json`). Wynik: `passed`, `findings_total`, `fixed_total`, `by_rule`, `results[]` z ustaleniami (`rule`, `path`, `line`, `column`, `message`, `expected`, `fix_applied`).
 
-`danaco-project-verify [--path P] [--mode check|fix] [--scope staged|full|release] [--areas a,b] [--format text|json] [--list-areas]`; kody wyjścia: 0 zaliczone, 1 niezaliczone albo brak programu, 2 błąd wywołania lub konfiguracji. Uruchomienie bez instalacji: `python3 -m danaco_verify` z katalogu `verify/`.
+`danaco-project-verify [--root|--path P] [--level pre-commit|pre-push|full|release | --scope staged|changed|full|release] [--only a,b] [--areas a,b] [--mode check|fix|report|block] [--fix|--check] [--base B] [--mutation-scope changed|all] [--format text|json] [--json] [--post-status] [--target-url U] [--list-areas] [--version]`; kody wyjścia: 0 zaliczone albo tryb `report`, 1 niezaliczone, 2 błąd wywołania, konfiguracji albo zgłoszenia statusu. Brak programu jest niepowodzeniem tylko w trybie `block` zakresów `full` i `release`. Uruchomienie bez instalacji: `python3 -m danaco_verify` z katalogu `services/verify/src` albo uruchamiacz `services/verify/bin/danaco-project-verify`.
 
 ## 7. Przepinanie modułów etapów 2–5
 

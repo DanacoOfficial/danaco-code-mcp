@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           test-suite/verify/test_property_checks.py
+# Module:           services/verify/tests/test_property_checks.py
 # Responsibility:   Corpus of the property rules: five functions with an injected exception, hang or wrong return type per rule and correct functions that must not be reported.
 # Dependencies:     services/verify/src/danaco_verify/techniques/properties/checks.py, pytest and hypothesis from the program provider
 # Author:           Danaco Official

@@ -28,6 +28,8 @@ def make(group: rules.Group) -> type[Area]:
     """Tworzy i rejestruje obszar dla grupy reguł."""
 
     class RuleGroup(Area):
+        """Klasa RuleGroup jest obszarem jednej grupy reguł; zakresy staged i changed obejmują tylko grupy szybkie."""
+
         id = f"rules-{group.key}"
         title = f"reguły: {group.title}"
         scopes = ("staged", "full", "release") if group.fast else ("full", "release")
@@ -37,7 +39,7 @@ def make(group: rules.Group) -> type[Area]:
             """Zwraca ustalenia grupy reguł dla plików zakresu (staged) albo całego repozytorium."""
             configuration = {**ctx.config, **ctx.area_config(self.id)}
             universe = rules.candidate_files(ctx.root, ctx.all_files, configuration)
-            scoped = rules.candidate_files(ctx.root, ctx.files, configuration) if ctx.scope == "staged" else universe
+            scoped = rules.candidate_files(ctx.root, ctx.files, configuration) if ctx.limited else universe
             found = group.run(ctx.root, scoped, configuration)
             if ctx.fix and group.fixer is not None and found:
                 done = group.fixer(ctx.root, found, configuration)

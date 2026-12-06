@@ -27,7 +27,9 @@ from danaco_verify.providers import (
 )
 from danaco_verify.settings import Settings, area_environment, child_environment
 
-SCOPES = ("staged", "full", "release")
+SCOPES = ("staged", "changed", "full", "release")
+#: Zakresy staged (indeks, hak pre-commit) i changed (pliki zmienione względem gałęzi bazowej, hak pre-push) obejmują tylko listę plików.
+LIMITED_SCOPES = ("staged", "changed")
 
 
 @dataclass
@@ -44,6 +46,11 @@ class AreaContext:
     workdir: str
     all_files: list[str] = field(default_factory=list)
     changed_files: list[str] | None = None
+
+    @property
+    def limited(self) -> bool:
+        """Zwraca prawdę w zakresach staged i changed: obszar sprawdza tylko pliki `files`, a nie całe repozytorium."""
+        return self.scope in LIMITED_SCOPES
 
     @property
     def fix(self) -> bool:
@@ -91,6 +98,10 @@ class Area:
     programs: tuple[str, ...] = ()
     fixable: bool = False
     corpus: str = ""  # Katalog korpusu leży względem pakietu danaco_verify, a domyślnie jest to corpus/<id>.
+
+    def runs_in(self, scope: str) -> bool:
+        """Zwraca prawdę, gdy obszar działa w zakresie: zakres changed obejmuje także każdy obszar zakresu staged (szybkie kontrole na liście plików)."""
+        return scope in self.scopes or (scope == "changed" and "staged" in self.scopes)
 
     def analyze(self, ctx: AreaContext) -> list[Finding]:
         """Zwraca ustalenia obszaru dla kontekstu; ustalenia środowiskowe (rule zaczyna się od environment.) oznaczają obszar niesprawdzony."""

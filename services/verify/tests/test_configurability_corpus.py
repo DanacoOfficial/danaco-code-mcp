@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           test-suite/verify/test_configurability_corpus.py
+# Module:           services/verify/tests/test_configurability_corpus.py
 # Responsibility:   Corpus of the configurability rules: at least five injected defects at the exact line and three correct sources not reported, per rule.
 # Dependencies:     services/verify/src/danaco_verify/techniques/configurability.py
 # Author:           Danaco Official
