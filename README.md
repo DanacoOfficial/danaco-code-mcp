@@ -32,8 +32,8 @@ services/server/           punkt wejścia serwera Danaco (mcp_server.py) i kontr
 services/remote/           usługa zdalna programów Danaco (punkt wejścia remote_server.py)
 deploy/                    wdrożenie serwera na hoście (danaco_code_mcp_deploy.py), servers.tsv, pliki usługi zdalnej
 docs/                      architecture/ (kontrakt programu, taksonomia nazw, usługa zdalna), runbooks/, conventions/
-tests/                     testy przekrojowe: integration/ (wdrożenie), standard/, verify/, repository/
-tools/                     gate.sh (bramka testów), danaco-header, standard/ (kontrola standardu), verify/ (weryfikacja lokalna), ci/
+tests/                     testy przekrojowe: integration/ (wdrożenie), header/ (polecenie danaco-header), standard/, verify/, repository/
+tools/                     gate.sh (bramka testów), danaco-header i header/ (nagłówek producenta), standard/ (kontrola standardu), verify/ (weryfikacja lokalna), ci/
 .github/ .githooks/        przypisania przeglądu, szablony, konfiguracja kontroli; haki pre-commit i pre-push
 ```
 
@@ -93,15 +93,16 @@ Polecenia pierwszego planu działają w sesji bash (stan przechodzi między wywo
 
 ## Nagłówek producenta
 
-Pliki zapisane narzędziami `Write`, `Edit` i `NotebookEdit` w formatach z komentarzem dostają trzy wiersze nagłówka producenta
-(`Copyright (c) {rok} Danaco Official | Danaco Holding Group Sp. z o.o.`, odnośnik do licencji, kontakt); rok to rok UTC pierwszego
-wstawienia. Nagłówek nie powstaje, gdy w pierwszych 10 wierszach jest już `Danaco Holding Group Sp. z o.o.`, `Copyright` albo
-`SPDX-License-Identifier` (cudzy nagłówek licencyjny zostaje nietknięty); stare oznaczenie agenta i para `Copyright` + SPDX z projektu
-Danaco Nurt są zastępowane nagłówkiem. Pliki JSON, CSV, binarne i notatniki zostają bez zmian, bez pól `_danaco` i plików `*.danaco.txt`.
+Narzędzia `Write`, `Edit` i `NotebookEdit` zapisują dokładnie podaną treść i nie wstawiają nagłówka producenta. Nagłówek obsługuje
+program kontroli repozytorium:
 
-`python3 tools/danaco-header --check ŚCIEŻKA…` wypisuje pliki wymagające zmiany (kod wyjścia 1), a `--apply` wstawia nagłówek albo migruje
-stare oznaczenie. Treść nagłówka jest w jednym miejscu: `HEADER_TEMPLATE` w `services/files/src/danaco_files/write_tools.py`. Pełny nagłówek
-repozytorium (pola Module, Responsibility, Dependencies, Author, Version, License i stopka) wstawia `tools/standard/add-headers.py`.
+- brak nagłówka zgłasza kontrola standardu projektu (`tools/standard/check-project-standard.py`, reguła `headers.required`) w haku
+  `pre-commit`, w pełnej weryfikacji i w narzędziu `ProjectVerify`;
+- pełny nagłówek repozytorium (nota prawna, pola Module, Responsibility, Dependencies, Author, Version, License i stopka) wstawia na żądanie
+  `python3 -I tools/standard/add-headers.py --write`;
+- trzywierszową notę prawną (`Copyright (c) {rok} Danaco Official | Danaco Holding Group Sp. z o.o.`, odnośnik do licencji, kontakt)
+  sprawdza `python3 tools/danaco-header --check ŚCIEŻKA…` (kod wyjścia 1, gdy są pliki do zmiany), a wstawia albo migruje stare
+  oznaczenie `--apply`. Reguły i treść noty (`HEADER_TEMPLATE`) leżą w samodzielnym module `tools/header/producer_header.py`.
 
 ## Konwencje
 

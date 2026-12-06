@@ -80,13 +80,13 @@ class DiffLimitTests(PreviewCase):
         self.assertEqual(event["summary"], "+1 -0")
         self.assertNotIn("diff_ref", event)
 
-    def test_edit_preview_includes_the_producer_header_lines(self):
+    def test_edit_preview_contains_only_the_requested_change(self):
         path = self.put("m.py", "x = 1\ny = 2\n")
         self.ok("Read", {"file_path": path})
         self.ok("Edit", {"file_path": path, "old_string": "y = 2", "new_string": "y = 3"})
         event = self.events("change")[0]
-        self.assertEqual((event["added"], event["removed"]), (4, 1))
-        self.assertIn("Danaco Holding Group Sp. z o.o.", self.diff_of(event))
+        self.assertEqual((event["added"], event["removed"]), (1, 1))
+        self.assertNotIn("Danaco Holding Group Sp. z o.o.", self.diff_of(event))
 
 
 @unittest.skipUnless(base.HAVE_RG, "rg niedostępny")
