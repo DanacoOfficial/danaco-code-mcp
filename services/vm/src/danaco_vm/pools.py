@@ -17,12 +17,15 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import pathlib
 import re
 import secrets
+import signal
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 
 from danaco_core import mcp_core as core, mcp_environment, mcp_guard, naming, preview
 from danaco_vm import catalog, legacy_names as legacy, zones
@@ -131,13 +134,14 @@ def path_arg(value, name: str) -> str:
 
 
 def server_path(value, name: str, operation: str) -> str:
-    """Zwraca ścieżkę po stronie serwera (`path_arg`) po kontroli polityki ścieżek: `read` dla źródła wysyłki, `write` dla celu zapisu."""
+    """Zwraca ścieżkę po stronie serwera (`path_arg`) po kontroli polityki ścieżek: `read` dla źródła wysyłki, `write` dla celu zapisu.
+
+    Wynikiem jest ścieżka rozwiązana przez kontrolę (bez `..` i dowiązań symbolicznych), więc klient maszyny dostaje tę samą ścieżkę, którą sprawdziła polityka."""
     path = path_arg(value, name)
     try:
-        mcp_guard.check_path(operation, path, tool="Vm")
+        return mcp_guard.check_path(operation, path, tool="Vm")
     except mcp_guard.PolicyDenied:
         raise ArgumentError(f"Pole {name}: ścieżka chroniona, dostęp odrzucony przez politykę. Nie należy szukać obejścia.") from None
-    return path
 
 
 def job_id(arg: dict) -> str:
@@ -161,9 +165,18 @@ def profile_args(arg: dict) -> list[str]:
     return [legacy.FLAG_PROFILE, legacy.STUDIO_PROFILES[profile]]
 
 
-def run_vm(pool: str, arg: dict, operation: list[str], timeout: int) -> tuple[int, str]:
-    """Wywołuje `danaco-vm [--zadanie ID] <pula> <operacja> ...`; zwraca (kod, stdout+stderr)."""
+ABORTED = 125  # Stała jest kodem wyjścia operacji przerwanej przez warunek `abort` funkcji `run_vm`.
+WATCH_INTERVAL_S = 0.5  # Stała określa odstęp sprawdzania warunku `abort` w sekundach.
+
+
+def run_vm(pool: str, arg: dict, operation: list[str], timeout: int, abort: Callable[[], str] | None = None) -> tuple[int, str]:
+    """Wywołuje `danaco-vm [--zadanie ID] <pula> <operacja> ...`; zwraca (kod, stdout+stderr).
+
+    Funkcja `abort` (opcjonalna) jest sprawdzana co `WATCH_INTERVAL_S` sekund w trakcie operacji; niepusty wynik przerywa polecenie
+    (cała grupa procesów) i daje kod `ABORTED` z tym wynikiem jako komunikatem."""
     command = ["danaco-vm", *job_prefix(arg), pool, *operation]
+    if abort is not None:
+        return _run_watched(command, timeout, abort)
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
                               env=mcp_environment.command_environment())
@@ -176,6 +189,53 @@ def run_vm(pool: str, arg: dict, operation: list[str], timeout: int) -> tuple[in
     if done.stderr:
         out += ("\n" if out and not out.endswith("\n") else "") + done.stderr
     return done.returncode, out
+
+
+def _run_watched(command: list[str], timeout: int, abort: Callable[[], str]) -> tuple[int, str]:
+    """Uruchamia polecenie z obserwacją warunku `abort`; wyjście trafia do plików tymczasowych, więc długa operacja nie blokuje potoku."""
+    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+        try:
+            process = subprocess.Popen(command, stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL, env=mcp_environment.command_environment(),
+                                       start_new_session=True)
+        except FileNotFoundError:
+            return 127, "Nie znaleziono polecenia danaco-vm w PATH."
+        deadline = time.monotonic() + timeout
+        reason, code = "", None
+        while code is None:
+            try:
+                code = process.wait(timeout=WATCH_INTERVAL_S)
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= deadline:
+                    reason, stopped_code = f"Przekroczono limit czasu klienta ({timeout} s).", 124
+                else:
+                    reason, stopped_code = abort(), ABORTED
+                if reason:
+                    _stop_group(process)
+                    code = stopped_code
+        texts = []
+        for stream in (stdout, stderr):
+            stream.seek(0)
+            texts.append(stream.read().decode("utf-8", "replace"))
+    out = texts[0]
+    if texts[1]:
+        out += ("\n" if out and not out.endswith("\n") else "") + texts[1]
+    if reason:
+        out += ("\n" if out and not out.endswith("\n") else "") + reason
+    return code, out
+
+
+def _stop_group(process: subprocess.Popen) -> None:
+    """Kończy grupę procesów polecenia: najpierw SIGTERM, po 5 s SIGKILL."""
+    for signal_number, wait_s in ((signal.SIGTERM, 5), (signal.SIGKILL, 5)):
+        try:
+            os.killpg(process.pid, signal_number)
+        except ProcessLookupError:
+            break
+        try:
+            process.wait(timeout=wait_s)
+            break
+        except subprocess.TimeoutExpired:
+            continue
 
 
 def outcome(pool: str, code: int, out: str, label: str) -> tuple[str, bool]:

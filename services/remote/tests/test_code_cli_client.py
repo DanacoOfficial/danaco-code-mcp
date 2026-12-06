@@ -64,7 +64,7 @@ def test_client_uploads_runs_downloads_and_closes_the_transfer(stack, files_path
     methods = [method for method, path in gateway.seen if "/files/transfers" in path]
     assert methods[0] == "POST" and methods[-1] == "DELETE" and "PUT" in methods and "GET" in methods
     operations = [line.split()[2] for line in service.vm_calls() if line.split()[0].startswith("zdalne-")]
-    assert operations[-5:] == ["start", "przeslij", "shell", "pobierz", "stop"]
+    assert operations[-6:] == ["start", "przeslij", "shell", "shell", "pobierz", "stop"]  # Drugie wywołanie shell mierzy wyniki przed pobraniem.
 
 
 def test_client_without_a_valid_token_gets_a_refusal_and_nothing_runs(stack):

@@ -7,14 +7,16 @@
 # Responsibility:   Launcher of the danaco-project-verify command: runs the engine from the checkout or the installation of the engine.
 # Dependencies:     danaco_verify (engine)
 # Author:           Danaco Official
-# Version:          1.0.0
+# Version:          1.0.1
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Uruchamiacz polecenia danaco-project-verify: dodaje katalog silnika (nadrzędny wobec bin/) do ścieżki modułów i wywołuje ten sam silnik co narzędzie MCP ProjectVerify."""
+"""Uruchamiacz polecenia danaco-project-verify: dodaje katalog `src` pakietu (obok katalogu bin/) do ścieżki modułów i wywołuje ten sam silnik co narzędzie MCP ProjectVerify.
+
+Dowiązanie symboliczne do uruchamiacza (na przykład w katalogu z PATH) działa, bo ścieżka pakietu wynika ze ścieżki rzeczywistej pliku."""
 import os
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "src"))
 
 from danaco_verify.cli import main  # noqa: E402
 

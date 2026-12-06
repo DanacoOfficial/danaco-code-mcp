@@ -13,6 +13,7 @@ konfiguracja, rejestr i wykrywanie wtyczek."""
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -108,6 +109,30 @@ class EngineTests(support.Repository):
         self.write("new.txt", "FIXME\n")
         paths = [item.path for item in self.run_engine(areas=["probe-fixable"], scope="staged").results[0].findings]
         self.assertEqual(paths, ["new.txt"])
+
+    def git(self, *arguments: str) -> None:
+        """Uruchamia git w repozytorium testu z tożsamością autora próbnego i bez podpisu commitów."""
+        identity = ["-c", "user.email=a@b.c", "-c", "user.name=T", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", "-C", self.root, *identity, *arguments], check=True, capture_output=True)
+
+    def test_staged_scope_during_a_merge_checks_only_files_that_differ_from_both_parents(self):
+        """Zatwierdzenie scalenia sprawdza plik zmieniony po obu stronach, a pomija pliki przeniesione bez zmian z jednej strony."""
+        self.write("shared.txt", "jeden\ndwa\ntrzy\ncztery\n")
+        self.git("commit", "-q", "-m", "start")
+        self.git("branch", "-q", "-M", "main")
+        self.git("checkout", "-q", "-b", "feature")
+        self.write("feature.txt", "FIXME gałąź\n")
+        self.write("shared.txt", "jeden\ndwa\ntrzy\nFIXME gałąź\n")
+        self.git("commit", "-q", "-m", "feature")
+        self.git("checkout", "-q", "main")
+        self.write("incoming.txt", "FIXME main\n")
+        self.write("shared.txt", "FIXME main\ndwa\ntrzy\ncztery\n")
+        self.git("commit", "-q", "-m", "main")
+        self.git("checkout", "-q", "feature")
+        self.git("merge", "-q", "--no-commit", "--no-ff", "main")
+        self.assertEqual(engine.staged_files(self.root), ["shared.txt"])
+        paths = {item.path for item in self.run_engine(areas=["probe-fixable"], scope="staged").results[0].findings}
+        self.assertEqual(paths, {"shared.txt"})
 
     def test_missing_program_is_an_explicit_error_with_an_instruction_not_a_skip(self):
         report = self.run_engine(areas=["probe-program"], scope="release")

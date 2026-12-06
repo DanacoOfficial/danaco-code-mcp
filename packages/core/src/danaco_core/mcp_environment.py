@@ -34,6 +34,8 @@ SERVER_NAMES = COMMAND_NAMES | frozenset({
     "MAX_MCP_OUTPUT_TOKENS",
     "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "DANACO_SESSION", "DANACO_CODE_CLI_SESSION_ID",
     "PYTHONDONTWRITEBYTECODE", "PYTHONPATH", "PYTHONIOENCODING", "PYTHONUTF8",
+    # Program Agents czyta te zmienne platformy: znacznik i głębokość agenta w tle, konto modelu sesji, stan trybów pracy i etykiety kont.
+    "DANACO_SUBAGENT", "DANACO_SUBAGENT_DEPTH", "DANACO_MODEL_ACCOUNT", "DANACO_WORK_STATE", "CLAUDE_PLUGIN_DATA", "DANACO_ACCOUNTS_CONFIG",
 })
 PASSTHROUGH_NAMES = frozenset({"MAX_MCP_OUTPUT_TOKENS"})  # Limit wyniku Code CLI; liczba, nie poświadczenie.
 SERVER_PREFIXES = ("LC_", config.PREFIX)
@@ -55,6 +57,7 @@ def env_get(name: str, default: str | None = None) -> str | None:
 
 
 def env_int(name: str, default: int) -> int:
+    """Zwraca liczbę całkowitą zmiennej `name`; brak albo wartość nieliczbowa daje `default`."""
     try:
         return int(str(env_get(name, "")).strip() or default)
     except ValueError:
@@ -62,19 +65,23 @@ def env_int(name: str, default: int) -> int:
 
 
 def temp_dir() -> str:
+    """Zwraca katalog tymczasowy procesu (`TMPDIR`, a bez niego katalog tymczasowy systemu)."""
     return config.raw("TMPDIR") or tempfile.gettempdir()
 
 
 def writable_session_dir() -> str:
-    """Katalog `$DANACO_SESSION`, gdy istnieje i konto ma w nim prawo zapisu; pusty napis w przeciwnym razie (zapisy wtedy idą do
-    katalogu tymczasowego albo katalogu wyników sesji, a nie przepadają)."""
-    base = config.raw("DANACO_SESSION", "").strip()
+    """Zwraca katalog `$DANACO_SESSION`, gdy istnieje i konto ma w nim prawo zapisu, a w przeciwnym razie pusty napis.
+
+    Bez katalogu sesji zapisy idą do katalogu tymczasowego albo katalogu wyników sesji, a nie przepadają."""
+    base = (config.raw("DANACO_SESSION") or "").strip()
     return base if base and os.path.isdir(base) and os.access(base, os.W_OK | os.X_OK) else ""
 
 
 def owns_session_dir(session: str) -> bool:
-    """Czy `$DANACO_SESSION` może przyjąć kopie plików sesji `session`: katalog zapisywalny, którego nazwa nie kończy się
-    identyfikatorem innej sesji (`…-<8 znaków szesnastkowych>`); katalog cudzej sesji nie dostaje kopii plików tej sesji."""
+    """Zwraca, czy `$DANACO_SESSION` może przyjąć kopie plików sesji `session`.
+
+    Katalog musi być zapisywalny, a jego nazwa nie może kończyć się identyfikatorem innej sesji (`…-<8 znaków szesnastkowych>`);
+    katalog cudzej sesji nie dostaje kopii plików tej sesji."""
     base = writable_session_dir()
     if not base:
         return False
@@ -84,6 +91,7 @@ def owns_session_dir(session: str) -> bool:
 
 
 def server_name() -> str:
+    """Zwraca nazwę serwera z nazwy hosta (część przed pierwszą kropką)."""
     return socket.gethostname().split(".")[0]
 
 
@@ -103,11 +111,11 @@ SUBAGENT_LAYOUTS = ("subagents/*-{id8}", "*/subagents/*-{id8}", "*/*/subagents/*
 
 def session_bases() -> list[str]:
     """Zwraca katalogi `sessions`: obok `CLAUDE_CONFIG_DIR`, w `HOME` oraz `/<serwer>/danaco-users/sessions/<konto>`."""
-    config_directory = config.raw("CLAUDE_CONFIG_DIR", "").strip()
-    home = config.raw("HOME", "").strip()
+    config_directory = (config.raw("CLAUDE_CONFIG_DIR") or "").strip()
+    home = (config.raw("HOME") or "").strip()
     bases = [os.path.join(os.path.dirname(config_directory.rstrip("/")), "sessions")] if config_directory else []
     bases += [os.path.join(home, "sessions")] if home else []
-    account = config.raw("USER", "").strip()
+    account = (config.raw("USER") or "").strip()
     if account:
         bases.append(f"/{server_name()}/danaco-users/sessions/{account}")
     return list(dict.fromkeys(bases))
@@ -122,18 +130,18 @@ def find_session_dirs(id8: str) -> list[str]:
 
 def resolve_session_dir() -> str:
     """Zwraca katalog sesji z $DANACO_SESSION albo odtworzony po id8 (CLAUDE_CODE_SESSION_ID)."""
-    current = config.raw("DANACO_SESSION", "").strip()
+    current = (config.raw("DANACO_SESSION") or "").strip()
     if current and os.path.isdir(current):
         return current
-    id8 = config.raw("CLAUDE_CODE_SESSION_ID", "").strip()[:8]
+    id8 = (config.raw("CLAUDE_CODE_SESSION_ID") or "").strip()[:8]
     found = find_session_dirs(id8) if id8 else []
     return max(found, key=lambda path: os.stat(path).st_mtime) if found else ""
 
 
 def ensure_session_env() -> str:
     """Ustawia DANACO_SESSION w środowisku procesu, gdy nieustawiona a odtwarzalna; zwraca wartość albo pusty napis."""
-    if config.raw("DANACO_SESSION", "").strip():
-        return config.raw("DANACO_SESSION")
+    if (config.raw("DANACO_SESSION") or "").strip():
+        return config.raw("DANACO_SESSION") or ""
     resolved = resolve_session_dir()
     if resolved:
         config.put("DANACO_SESSION", resolved)
@@ -147,7 +155,7 @@ SESSION_ID_PATTERN = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4
 def code_cli_session_id() -> str:
     """UUID sesji Code CLI: `DANACO_CODE_CLI_SESSION_ID`, a bez niej `CLAUDE_CODE_SESSION_ID`; pusty napis, gdy żadna nie jest UUID."""
     for name in (SESSION_ID_VARIABLE, "CLAUDE_CODE_SESSION_ID"):
-        value = config.raw(name, "").strip().lower()
+        value = (config.raw(name) or "").strip().lower()
         if SESSION_ID_PATTERN.fullmatch(value):
             return value
     return ""
@@ -155,7 +163,7 @@ def code_cli_session_id() -> str:
 
 def ensure_session_directory() -> str:
     """Odtwarza DANACO_SESSION po id8 (także dla podagentów), gdy launcher jej nie przekazał; zwraca ścieżkę albo pusty napis."""
-    current = config.raw("DANACO_SESSION", "").strip()
+    current = (config.raw("DANACO_SESSION") or "").strip()
     if current:
         return current
     sid = code_cli_session_id()
@@ -190,6 +198,7 @@ def is_credential_name(name: str) -> bool:
 
 
 def _allowed(name: str, names: frozenset[str], prefixes: tuple[str, ...]) -> bool:
+    """Zwraca, czy zmienna `name` przechodzi filtr: nazwa z listy albo z przedrostkiem dozwolonym, bez nazw niosących poświadczenia."""
     if is_credential_name(name):
         return False
     return name in names or name.startswith(prefixes)

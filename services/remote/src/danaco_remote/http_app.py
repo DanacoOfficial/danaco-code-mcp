@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -35,6 +36,7 @@ from danaco_remote.transfers import CHUNK, TransferError
 LOGGER = logging.getLogger("danaco_remote")
 FILES_PATTERN = re.compile(r"^/transfers(?:/([^/]+)(?:/(input|results)(?:/(.*))?)?)?$")
 PREFIX = "/v1/code"
+CHUNK_SIZE_LINE = re.compile(rb"^[0-9A-Fa-f]{1,16}$")
 
 
 def route_of(raw_path: str) -> tuple[str, str] | None:
@@ -84,23 +86,47 @@ class ChunkedBody:
             return b""
         if self.remaining == 0:
             line = self.stream.readline(1024).split(b";", 1)[0].strip()
-            try:
-                self.remaining = int(line, 16)
-            except ValueError:
+            if not CHUNK_SIZE_LINE.match(line):
                 self.done = True
-                return b""
+                raise TransferError(400, "Niepoprawny rozmiar fragmentu treści (Transfer-Encoding: chunked).")
+            self.remaining = int(line, 16)
             if self.remaining == 0:
                 while self.stream.readline(1024) not in (b"\r\n", b"\n", b""):
                     pass
                 self.done = True
                 return b""
         data = self.stream.read(min(size, self.remaining))
+        if not data:
+            self.done = True
+            raise TransferError(400, "Treść żądania jest niepełna: połączenie zakończyło się w trakcie fragmentu.")
         self.remaining -= len(data)
         if self.remaining == 0:
             self.stream.readline(8)
-        if not data:
-            self.done = True
         return data
+
+
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """Klasa obsługuje żądania w wątkach, ale najwyżej `max_workers` naraz; kolejne połączenia czekają w kolejce gniazda nasłuchu."""
+
+    def __init__(self, address: tuple[str, int], handler: type, max_workers: int) -> None:
+        super().__init__(address, handler)
+        self.workers = threading.BoundedSemaphore(max_workers)
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        """Czeka na wolne miejsce w puli wątków i dopiero wtedy uruchamia wątek żądania."""
+        self.workers.acquire()
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self.workers.release()
+            raise
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        """Obsługuje żądanie i zwalnia miejsce w puli wątków."""
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.workers.release()
 
 
 class RequestHandler(BaseHTTPRequestHandler):
@@ -311,9 +337,11 @@ class RequestHandler(BaseHTTPRequestHandler):
 
 
 def make_server(service: Service) -> ThreadingHTTPServer:
-    """Tworzy serwer HTTP nasłuchujący na adresie i porcie z konfiguracji; port zero wybiera wolny port."""
-    handler = type("BoundRequestHandler", (RequestHandler,), {"service": service})
-    server = ThreadingHTTPServer((service.settings.listen_host, service.settings.listen_port), handler)
+    """Tworzy serwer HTTP nasłuchujący na adresie i porcie z konfiguracji; port zero wybiera wolny port.
+
+    Bezczynne połączenie jest zamykane po `socket_timeout_s` sekundach, a liczbę równoczesnych wątków żądań ogranicza `max_workers`."""
+    handler = type("BoundRequestHandler", (RequestHandler,), {"service": service, "timeout": service.settings.socket_timeout_s})
+    server = BoundedThreadingHTTPServer((service.settings.listen_host, service.settings.listen_port), handler, service.settings.max_workers)
     server.daemon_threads = True
     server.request_queue_size = 64
     return server

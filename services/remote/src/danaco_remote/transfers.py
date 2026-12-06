@@ -401,6 +401,21 @@ class TransferStore:
         finally:
             os.close(root_fd)
 
+    def discard_fetched(self, transfer: Transfer) -> None:
+        """Usuwa katalog tymczasowy pobierania `fetch` (na przykład po przerwanym pobraniu), jeśli istnieje."""
+        root_fd = os.open(transfer.path, safefs.DIRECTORY_FLAGS)
+        try:
+            safefs.remove_tree(root_fd, "fetch")
+        finally:
+            os.close(root_fd)
+
+    def directory_bytes(self, path: str) -> int:
+        """Zwraca łączny rozmiar plików katalogu; katalog nieistniejący albo zmieniany w trakcie odczytu daje 0 (pomiar w trakcie pobierania)."""
+        try:
+            return self._summary(path)[1]
+        except OSError:
+            return 0
+
     @staticmethod
     def _summary(path: str) -> tuple[int, int]:
         root_fd = os.open(path, safefs.DIRECTORY_FLAGS)

@@ -72,7 +72,7 @@ def test_run_roundtrip_uploads_files_runs_in_the_machine_and_returns_results(ser
     assert service.request("GET", results_url(transfer, "wynik.txt"), key=True, user="a")[2].strip() == b"3"
     job_lines = [line for line in service.vm_calls() if line.split()[0].startswith("zdalne-") and " linux " in line]
     operations = [line.split()[2] for line in job_lines]
-    assert operations[-5:] == ["start", "przeslij", "shell", "pobierz", "stop"]
+    assert operations[-6:] == ["start", "przeslij", "shell", "shell", "pobierz", "stop"]  # Drugie wywołanie shell mierzy wyniki przed pobraniem.
     upload_source = [line for line in job_lines if " przeslij " in line][-1].split()[3]
     assert upload_source.startswith(str(service.transfers)) and upload_source.endswith("stage")
     assert not list((service.machines / "sessions").iterdir())

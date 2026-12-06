@@ -34,8 +34,8 @@ class TechniqueArea(Area):
     scopes = ("full", "release")
 
     def files_for(self, ctx: AreaContext) -> list[str] | None:
-        """Zwraca zakres plików techniki: indeks w zakresie staged, cały zakres w pozostałych."""
-        return ctx.files if ctx.scope == "staged" else None
+        """Zwraca zakres plików techniki: listę plików w zakresach staged i changed, cały zakres w pozostałych."""
+        return ctx.files if ctx.limited else None
 
     def ecosystems_for(self, ctx: AreaContext, files: list[str] | None) -> list[str]:
         """Zwraca ekosystemy do sprawdzenia: wykryte w repozytorium albo jedyny pseudoekosystem `repository` dla obszarów całego repozytorium."""

@@ -36,8 +36,10 @@ Model to trunk-based development: jedna gałąź długożyjąca `main` i krótko
   nowej możliwości zgodnej wstecz, `PATCH` przy poprawce.
 - Wydanie to tag `v<wersja>` na commicie `main` i wpis `## [wersja] - RRRR-MM-DD` w `CHANGELOG.md` (Keep a Changelog 1.1.0).
 - Wersje wstępne mają postać `1.2.0-rc.1`; metadane budowy po plusie.
-- Wydanie serwerowe powstaje z commita wypchniętego na GitHub według `deploy/release.conf` (gdy projekt ma wydania
-  serwerowe); identyfikator wydania to `<RRRRMMDD-GGMMSS>-<commit>`.
+- Wydanie serwerowe powstaje z commita wypchniętego na GitHub (obecnego w `origin/main`) według `deploy/release.conf`; identyfikator wydania to
+  `<RRRRMMDD-GGMMSS>-<commit>`. Przebieg: `deploy/releases.py build` (katalog `releases/`), `stage` (poczekalnia `environments/staging`),
+  `promote` (produkcja `environments/production`, zgoda `/wydanie`), `rollback`; konfiguracje serwera MCP używają wyłącznie produkcji.
+  Szczegóły i polecenia: `deploy/README.md`, sekcja „Wydania: budowa, poczekalnia, produkcja”.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

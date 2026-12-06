@@ -45,6 +45,24 @@ SHELL_ENDED = r"\[powłoka zakończyła pracę; [^\]]+\]"  # Uwaga dopisywana, g
 OWN_VARIABLES = ("DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_", "DANACO_CODE_MCP_")
 KEEP_VARIABLES = ("DANACO_CODE_MCP_CORE_RESULTS_DIR", "DANACO_CODE_MCP_CORE_AUDIT_FILE", "DANACO_CODE_MCP_CORE_CACHE_DIR",
                   "DANACO_CODE_MCP_SHELL_FOLLOW")  # Według conftest.py testy nie czekają wywołania na koniec zadania.
+CLEANUP_SECONDS = 5.0
+
+
+def remove_temporary_directory(directory: tempfile.TemporaryDirectory, seconds: float = CLEANUP_SECONDS) -> None:
+    """Usuwa katalog tymczasowy testu i ponawia usuwanie przez najwyżej `seconds` sekund.
+
+    Wątek kończącego się zadania w tle może dopisać plik wyniku w trakcie usuwania drzewa, co daje błąd `Directory not empty`;
+    po upływie czasu funkcja zgłasza ostatni błąd.
+    """
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            directory.cleanup()
+            return
+        except OSError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.1)
 
 
 class ShellCase(unittest.TestCase):
@@ -83,7 +101,7 @@ class ShellCase(unittest.TestCase):
         shell._MANAGERS.clear()
         os.chdir(self.previous_cwd)
         self.env.stop()
-        self.tmp.cleanup()
+        remove_temporary_directory(self.tmp)
 
     def call(self, name: str, arguments=None) -> dict:
         outputs: list = []

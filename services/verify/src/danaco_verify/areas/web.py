@@ -49,7 +49,7 @@ class Ecosystems(StepArea):
 
     def execute(self, ctx: AreaContext, configuration: dict) -> list:
         """Wykonuje wykrywanie ekosystemów dla plików zakresu (staged) albo całego repozytorium."""
-        return ecosystems.run(ctx.root, configuration, ctx.files if ctx.scope == "staged" else None)
+        return ecosystems.run(ctx.root, configuration, ctx.files if ctx.limited else None)
 
 
 @register

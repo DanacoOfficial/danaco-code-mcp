@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           test-suite/verify/test_header_checks.py
+# Module:           services/verify/tests/test_header_checks.py
 # Responsibility:   Corpus of the header rules: generic Responsibility, version with a hand-written date and English formal comments, with the date fix.
 # Dependencies:     services/verify/src/danaco_verify/techniques/headers/checks.py
 # Author:           Danaco Official

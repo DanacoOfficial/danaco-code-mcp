@@ -26,12 +26,26 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Ochrona przed zapisami rozmów: wzorce w `.gitignore`, kontrola `tools/ci/check-no-transcripts.sh` w haku `pre-commit` i test `tests/repository/test-no-transcripts.sh`.
 - Hak `pre-push` skanuje gitleaksem nową gałąź od `origin/main` (nie całą historię) i uruchamia pełną kontrolę standardu; testy programów uruchamia `tools/gate.sh` przed zgłoszeniem zmiany do scalenia.
 - Kopia dowiązania instalacji w kopii wdrożenia: `--rollback` przywraca także wydanie, na które wskazywało dowiązanie.
+- Program Agents: cała logika agentów w tle w pakiecie `services/agents/src/danaco_agents` (uruchomienie, wiadomości, zatrzymanie, zdarzenia
+  dla agenta głównego, proces w tle, rejestr, obserwator, widoki), polecenia `services/agents/bin/danaco-agents` i `danaco-agents-registry`
+  oraz moduł zgodności hooka `deploy/compat/agents/background_agents.py`. Testy cyklu życia agenta, procesu w tle, widoków i ustawień.
+- Pakiet `danaco_verify` 1.1.0 przejmuje kontrole dawnego skryptu wzorca: obszary `whitespace`, `commits`, `dead-code`, `shell-tests`, `quality`,
+  `changed-tests` i `property-tests` (`areas/repository.py`), reguła `tests.leaves-no-files` z katalogiem tymczasowym przebiegu testów (`sandbox.py`),
+  zakres `changed` (pliki zmienione względem gałęzi bazowej), status commita `danaco/verification` (`status.py`).
+- Polecenie `danaco-project-verify`: poziomy haków `--level` (`pre-commit`, `pre-push`, `full`, `release`; poziom bez `--only` uruchamia etapy poziomu
+  dawnego skryptu wzorca, na przykład `pre-commit`: static, rules, hollow, config, standard, secrets), tryb wyniku `report` i `block` (pole `mode`
+  pliku `.github/verify.json`), `--only` z nazwami i numerami etapów dawnego skryptu, `--base`, `--mutation-scope`, `--fix`, `--check`, `--json`,
+  `--post-status`, `--target-url`, `--version`; narzędzie MCP `ProjectVerify` przyjmuje zakres `changed`.
 
 ### Changed
 
 - Kontrola zmian bez GitHub Actions: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
   `tools/verify/verify.py --level full --post-status`, zestaw reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md`
   opisują scalanie po statusie `danaco/verification` z wymogiem aktualności gałęzi zamiast kolejki scalania GitHub.
+- Program Agents nie ładuje już serwera `danaco-agents-mcp.py` z katalogu programów serwera; zmienne konta agentów mają nazwy
+  `DANACO_CODE_MCP_AGENTS_<PARAMETR>` (91 zmiennych w rejestrze i w `.env.example`, tabela nazw dawnych i nowych w `services/agents/README.md`),
+  bez okresu przejściowego. Filtr narzędzi agenta głównego korzysta z przełączników obszaru `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED`
+  i `DANACO_CODE_MCP_AGENTS_TOOLS_ALLOWED`. Sekcja `agents` pulpitu sesji czyta `danaco_agents.registry`.
 - Narzędzia `Write`, `Edit` i `NotebookEdit` zapisują dokładnie podaną treść: nie wstawiają nagłówka producenta, nie zastępują dawnego
   oznaczenia agenta ani pary `Copyright` + `SPDX-License-Identifier: Apache-2.0` z projektu Danaco Nurt. Nagłówek obsługuje program kontroli
   repozytorium: brak zgłasza kontrola standardu projektu (`headers.required`), a wstawia na żądanie `tools/standard/add-headers.py --write`
@@ -54,9 +68,53 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 ### Removed
 
 - Katalogi `build/` i `scripts/` (pliki przeniesione do `services/server/src/` i `tools/`).
+- Kopiowanie kodu serwera z drzewa roboczego repozytorium przy `danaco_code_mcp_deploy.py --apply` oraz katalog wydań
+  `danaco-code-mcp-releases` w katalogu programów.
+
+### Added
+
+- Wydania serwerowe według standardu projektu: `deploy/release.conf`, `deploy/releases.py` (`build` z commita `origin/main` przez `git archive`,
+  `compileall` z kontrolą kodu wyjścia, `manifest.json` z sumami SHA-256 i prawa tylko do odczytu; `stage` i `promote` z kontrolą stanu serwera
+  po stdio; `rollback`, `status`, `prune`), kroki `deploy/steps/build-danaco-code-mcp` i `deploy/steps/activate-danaco-code-mcp`, blokada
+  `.deployments.lock` i dziennik `logs/deployments.tsv`. Dowiązanie instalacji wskazuje `environments/production/danaco-code-mcp`.
+- Testy `tests/integration/test_deploy_releases.py`: budowa z `origin/main`, odmowa dla commita niewypchniętego, kontrola stanu, staging,
+  produkcja, wycofanie, wykrycie zmienionego pliku wydania, blokada i przechowywanie wydań.
+- Kopie silnika weryfikacji: 58 plików `tools/verify` wzorca repozytorium i jego testy `test-suite/verify`, `tools/verify/configurability.py` tego
+  repozytorium oraz zdublowany test języków `services/git/tests/test_verify_languages.py` z korpusem `verify_corpus` (korpus pakietu jest nadzbiorem).
+  `tools/verify/verify.py` w repozytorium i we wzorcu przekazuje wywołanie pakietowi `danaco_verify` (katalog `services/verify/src` repozytorium albo
+  polecenie `danaco-project-verify` na PATH).
+- Zmienne `DANACO_CODE_MCP_VERIFY_PROVIDER`, `DANACO_CODE_MCP_VERIFY_PROVIDER_URL` i `DANACO_CODE_MCP_VERIFY_PROGRAMS_PATH`: zestawy językowe używają
+  `DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR` i `DANACO_CODE_MCP_VERIFY_REMOTE_URL` jak pozostałe obszary.
+- Wiersz `#!/usr/bin/env python3` w 8 modułach zestawów językowych pakietu `danaco_verify` (`csharp_rules`, `go_rules`, `kotlin_rules`, `provider`,
+  `rust_rules`, `shell_rules`, `sql_rules`, `typescript_rules`), które nie są skryptami (brak bloku `__main__`, brak prawa wykonania); po usunięciu kopii
+  wzorca kontrola standardu zgłaszała je jako skrypty bez odwołań. Usunięcie katalogu `tools/verify/migrations` wzorca (moduły obszaru weryfikacji,
+  nie migracje bazy danych) ma wyjątek reguły `migrations.applied-changed` w `.github/standard-exceptions.tsv`.
 
 ### Fixed
 
+- Testy programu Shell (`ShellCase.tearDown`) ponawiają usuwanie katalogu tymczasowego przez najwyżej 5 s: wątek kończącego się zadania w tle
+  dopisywał plik wyniku w trakcie usuwania i bramka losowo kończyła się błędem `Directory not empty`.
+- Filtr środowiska serwera MCP przepuszcza zmienne platformy potrzebne programowi Agents (`DANACO_SUBAGENT`, `DANACO_SUBAGENT_DEPTH`,
+  `DANACO_MODEL_ACCOUNT`, `DANACO_WORK_STATE`, `CLAUDE_PLUGIN_DATA`, `DANACO_ACCOUNTS_CONFIG`); dotąd filtr usuwał też wszystkie zmienne konta
+  agentów `DANACO_CODE_CLI_*`, więc uruchamianie agentów było wyłączone niezależnie od pliku konta.
+- Powiadomienia i wybudzenia agenta głównego odsyłają do narzędzi `AgentResult` i `AgentSend` zamiast dawnych nazw `danaco_agent_*`.
+- Uruchamiacz `services/verify/bin/danaco-project-verify` dodaje do ścieżki modułów katalog `src` pakietu (wcześniej kończył się błędem `ModuleNotFoundError`).
+- Zakres `staged` podczas scalania (istnieje `MERGE_HEAD`) obejmuje tylko pliki, których treść w indeksie różni się od obu rodziców (rozstrzygnięcia
+  konfliktów, pliki zmienione po obu stronach). Wcześniej hak `pre-commit` przy zatwierdzaniu scalenia `main` do gałęzi sprawdzał wszystkie zmiany
+  wniesione z `main` i zatrzymywał scalenie na ustaleniach w kodzie spoza gałęzi.
+- Zestawy językowe weryfikacji uruchamiają programy przez łańcuch dostawców przebiegu (lokalny, a gdy programu lokalnie nie ma, zdalny serwer MCP),
+  a nie przez własnego dostawcę, którego tryb zdalny kończył się błędem.
+- Usługa zdalna nie zapełnia dysku wynikami ponad `max_results_bytes`: `ProgramsRun` mierzy pliki katalogu `out` w maszynie przed pobraniem i przy
+  przekroczeniu limitu ich nie pobiera, a pobieranie (`ProgramsRun`, `Vm<Pula>Get`) jest przerywane w trakcie, gdy katalog docelowy przekroczy limit
+  (`run_vm` z warunkiem `abort` i kodem `ABORTED`); pobrane części są usuwane.
+- Usługa zdalna odrzuca kodem 400 niepoprawny rozmiar fragmentu treści `Transfer-Encoding: chunked` (na przykład `-1`, który blokował wątek) i treść
+  przerwaną w trakcie fragmentu.
+
+### Added
+
+- Pola konfiguracji usługi zdalnej `socket_timeout_s` (domyślnie 120 s bezczynności gniazda) i `max_workers` (domyślnie 32 równoczesne żądania).
+- Narzędzia `VmGet`, `VmUpload`, `VmRender`, `VmSheet` i `VmScreenshot` przekazują klientowi maszyny ścieżkę rozwiązaną przez kontrolę polityki
+  (`mcp_guard.check_path`), a nie ścieżkę wejściową; dowiązanie symboliczne i `..` nie prowadzą już do innego katalogu niż sprawdzony.
 - `tools/gate.sh` ocenia każdy etap po kodzie wyjścia programu (pytest, kontrola nazw), a nie po tekście ostatniego wiersza raportu; test
   `tests/integration/test_gate_exit_codes.py` sprawdza etap z kodem 3 i raportem „1 passed”.
 - Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet silnika

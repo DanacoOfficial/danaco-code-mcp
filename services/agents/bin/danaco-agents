@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/agents/bin/danaco-agents
+# Responsibility:   Launcher of the danaco-agents command: the background process of an agent and the views for Danaco Official, run from the same release as the Agents program.
+# Dependencies:     danaco_agents, danaco_core
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+"""Uruchamiacz polecenia danaco-agents: dodaje katalogi pakietów `danaco_agents` i `danaco_core` tego samego wydania do ścieżki modułów
+(proces w tle startuje z `python3 -I`, które pomija PYTHONPATH) i wywołuje `danaco_agents.cli.main`."""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+for entry in ("packages/core/src", "services/agents/src"):
+    path = os.path.join(ROOT, entry)
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+from danaco_agents.cli import main  # noqa: E402
+
+sys.exit(main())
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
