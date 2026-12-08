@@ -165,7 +165,7 @@ def render_repository(destination: str, values: Values, directory: str = TEMPLAT
 
 
 #: Krotka opisuje pełny układ katalogu projektu (standard projektu 2.2): katalogi leżą względem korzenia projektu, rodzic przed dzieckiem.
-PROJECT_DIRECTORIES = ("repository", "worktrees", "releases", "environments", "environments/previews", "environments/staging", "environments/production", "build", "data",
+PROJECT_DIRECTORIES = ("repository", "repository/main", "repository/worktree", "releases", "environments", "environments/previews", "environments/staging", "environments/production", "build", "data",
                        "data/staging", "data/production", "data/previews", "logs", "logs/staging", "logs/production", "requests", "requests/inbox", "requests/outbox",
                        "requests/state", "danaco-official")
 DEPLOYMENTS_HEADER = "czas_utc\takcja\telement\tetap\twydanie\tcommit\twynik\tkonto\tpoprzednie\n"
@@ -174,8 +174,8 @@ PROJECT_FILES = (("logs/deployments.tsv", DEPLOYMENTS_HEADER), (".deployments.lo
 #: Drzewo projektu do README: (nazwa, opis, dzieci); katalogi kont wstawia się przed `.deployments.lock`.
 TREE = (
     ("README.md", "ten opis", ()),
-    ("repository/", "jedyny klon repozytorium, gałąź main", ()),
-    ("worktrees/", "drzewa robocze gałęzi w toku (puste, gdy nic nie trwa)", ()),
+    ("repository/", "repozytorium projektu", (("main/", "jedyny klon repozytorium, gałąź main", ()),
+                                           ("worktree/", "drzewa robocze gałęzi w toku: <gałąź>/ (puste, gdy nic nie trwa)", ()))),
     ("releases/", "niezmienne wydania: releases/<element>/<RRRRMMDD-GGMMSS>-<commit>/", ()),
     ("environments/", "wskaźniki do wydań", (("previews/", "podglądy PR: pr-<N>/<element>", ()), ("staging/", "<element>/current", ()),
                                                 ("production/", "<element>/current i previous", ()))),
