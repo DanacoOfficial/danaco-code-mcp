@@ -39,6 +39,12 @@ python3 -I tools/git-test/git-test.py --level full --only 5        # tylko wybra
 python3 -I tools/git-test/git-test.py --list-areas                 # obszary, etapy i zmienne konfiguracji bez uruchamiania
 ```
 
+**Miejsce wykonania.** Domyślnie testy działają na serwerze Danaco (wariant `fast`). Opcja `--variant vm` uruchamia sesje testowe maszyn z pola `platforms` pliku
+`.github/git-test.json` (`linux`, `windows-x64`, `windows-arm64`, `android`), a `--variant github` uruchamia workflow `.github/workflows/git-test.yml` na maszynach GitHub.
+Wariant `github` wymaga workflow w repozytorium: zapisuje go wyłącznie polecenie `danaco-git-test github install`; workflow ma tylko wyzwalacz `workflow_dispatch`
+(nie działa przy push ani pull request), a po zapisie wymaga włączonych GitHub Actions i sekretu `DANACO_GIT_TEST_TOKEN`. Minuty maszyn GitHub są rozliczane z puli organizacji,
+dlatego wariant nie jest wymaganą kontrolą scalania.
+
 | Opcja | Znaczenie | Wartość domyślna |
 |---|---|---|
 | `--root`, `--path` | katalog w repozytorium | korzeń repozytorium skryptu |
