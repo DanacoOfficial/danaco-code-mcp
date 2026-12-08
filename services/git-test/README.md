@@ -129,6 +129,12 @@ przebiegu: po `DANACO_CODE_MCP_GIT_TEST_STALL_SECONDS` (domyślnie 120) bez obu 
 | `danaco-git-test stop ID` | zatrzymanie po bieżącej jednostce; przebieg kończy się kodem 3 i raportem częściowym |
 | `danaco-git-test resume ID` | wznowienie: tylko jednostki niewykonane, gdy commit i zmiany są te same, inaczej wszystkie (zdarzenie `inputs-changed`) |
 
+Opcja `--snapshot` testuje migawkę commita HEAD w drzewie roboczym `tree` dziennika (`git worktree add --detach`), więc edycja plików
+w trakcie przebiegu nie zmienia wyniku. Opcja `--follow-commits` (zawiera `--snapshot`) po każdej jednostce sprawdza HEAD: nowy commit przestawia
+migawkę, zdarzenie `commit` podaje zmienione pliki, a wykonane obszary, których wejście obejmuje te pliki (obszar bez ekosystemów: każdy plik;
+obszar z ekosystemami: pliki ich rozszerzeń i manifesty), wracają do kolejki bez zaczynania przebiegu od nowa. Raport i pole `commit` stanu
+dotyczą najnowszego commita. Migawka znika po przebiegu; obie opcje wymagają dziennika.
+
 Każde polecenie sterowania przyjmuje `--json`. Narzędzie GitTest ma te same akcje (`action`: `run`, `status`, `results`, `stop`, `resume`, `list`),
 pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`fast`; `vm` i `github` dają błąd
 `unavailable` do czasu wdrożenia ich wykonawców).

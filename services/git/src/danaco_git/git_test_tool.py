@@ -35,6 +35,7 @@ DESCRIPTION = """Testuje projekt Danaco programem danaco-git-test: znajduje bł�
 - action: run (domyślnie) uruchamia przebieg; status, results, stop i resume działają na przebiegu run_id (status i results bez run_id: najnowszy); list zwraca przebiegi od najnowszego.
 - variant: fast (domyślnie, ten serwer), vm (maszyny wirtualne Linux, Windows, Windows ARM, Android) albo github (maszyny GitHub). Warianty vm i github zwracają błąd unavailable, dopóki ich wykonawcy nie są wdrożeni.
 - background=true uruchamia przebieg w tle i od razu zwraca run_id; postęp daje action=status (jednostki wykonane z wszystkich, niezaliczone, ustalenia według reguł, bieżący krok, czas bez postępu), ustalenia na bieżąco action=results.
+- follow_commits=true (z background) testuje migawkę commita; po nowym commicie obszary ze zmienionymi plikami wracają do kolejki bez zaczynania od nowa.
 - action=stop kończy bieżącą jednostkę i zapisuje raport częściowy; action=resume wykonuje tylko jednostki niewykonane, gdy commit i zmiany się nie zmieniły, a inaczej wszystkie.
 - path wskazuje katalog w repozytorium git (także podkatalog); bez path działa katalog roboczy serwera.
 - mode=check (domyślnie) tylko sprawdza i nie zmienia plików; mode=fix zapisuje poprawki obszarów, które je mają, i oznacza ustalenia fix_applied=true.
@@ -53,6 +54,7 @@ PROPERTIES = {
     "variant": {"type": "string", "enum": list(tool_actions.VARIANTS), "description": "fast (ten serwer), vm (maszyny wirtualne) albo github (maszyny GitHub). Domyślnie fast."},
     "run_id": {"type": "string", "description": "Identyfikator przebiegu dla status, results, stop i resume. Domyślnie najnowszy przebieg (status, results)."},
     "background": {"type": "boolean", "description": "Uruchamia przebieg (run, resume) w tle i od razu zwraca run_id. Domyślnie false."},
+    "follow_commits": {"type": "boolean", "description": "Przebieg w tle testuje migawkę commita i podąża za nowymi commitami. Domyślnie false."},
     "offset": {"type": "integer", "minimum": 0, "description": "Początek strony ustaleń dla results. Domyślnie 0."},
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Rozmiar strony ustaleń dla results. Domyślnie 100."},
     "path": {"type": "string", "description": "Katalog w repozytorium git (także podkatalog). Domyślnie katalog roboczy serwera."},
@@ -123,7 +125,8 @@ def _run(action: str, arg: dict[str, Any]) -> core.ToolResult:
         listing = [{"id": area.id, "title": area.title, "scopes": list(area.scopes), "fixable": area.fixable, "programs": list(area.programs)} for area in registry.areas().values()]
         return core.ToolResult(data={"areas": listing}, text="\n".join(f"{item['id']}\t{','.join(item['scopes'])}\t{item['title']}" for item in listing), target=path)
     if action == "resume" or arg.get("background"):
-        run_id = tool_actions.start_background(tool_actions.command_argv(engine.repository_root(path), mode, scope, names) if action == "run" else [],
+        follow = ["--follow-commits"] if arg.get("follow_commits") else []
+        run_id = tool_actions.start_background(tool_actions.command_argv(engine.repository_root(path), mode, scope, names) + follow if action == "run" else [],
                                                resume=runs.RunLog.open(core.text_argument(arg, "run_id", high=64) or "").id if action == "resume" else "")
         _emit(path, f"przebieg {run_id} w tle")
         return core.ToolResult(data={"run_id": run_id, "status": "started"}, text=f"przebieg {run_id} uruchomiony w tle; postęp: action=status, run_id={run_id}", target=path)

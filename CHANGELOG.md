@@ -27,6 +27,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   Polecenia `runs`, `status`, `watch`, `results`, `stop` i `resume`, opcje `--progress`, `--no-run-log` i `--run-id`; kod wyjścia 3 dla przebiegu
   zatrzymanego. Nadzorca zawieszenia (`STALL_SECONDS` 120, `STALL_KILL_SECONDS` 600) i reguła `engine.step-stalled`. Wznowienie wykonuje tylko
   jednostki niewykonane, gdy commit i zmiany się nie zmieniły.
+- Opcje `--snapshot` (przebieg na migawce commita w drzewie roboczym dziennika) i `--follow-commits` (nowy commit w trakcie przebiegu przestawia
+  migawkę, a wykonane obszary ze zmienionymi plikami wracają do kolejki bez zaczynania od nowa) programu `danaco-git-test`.
 - Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`; `vm` i `github` dają błąd
   `unavailable` do wdrożenia wykonawców), `run_id`, `background`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
 

@@ -23,7 +23,7 @@ import traceback
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from danaco_git_test import changed_lines, registry, sandbox
+from danaco_git_test import changed_lines, follow, registry, sandbox
 from danaco_git_test.area import SCOPES, AreaContext
 from danaco_git_test.finding import FAIL, AreaResult, Finding
 from danaco_git_test.providers import ProgramMissing, ProviderChain
@@ -141,28 +141,47 @@ def _narrower(root: str, scope: str) -> Callable[[list[AreaResult]], list[AreaRe
     return lambda results: changed_lines.narrow(results, changed)
 
 
-def _run_units(selected: list, make_context: Callable[[], AreaContext], narrow: Callable[[list[AreaResult]], list[AreaResult]], results: list[AreaResult],
-               recorder: Recorder | None) -> None:
-    """Funkcja wykonuje obszary po kolei i dopisuje ich wyniki do `results`.
+def _requeue(done: list, queue: list, results: list[AreaResult], changed: list[str], recorder: Recorder | None) -> None:
+    """Funkcja przenosi do kolejki wykonane obszary, których wejście obejmuje zmienione pliki nowego commita, i usuwa ich dotychczasowe wyniki."""
+    again = [area for area in done if follow.affected(area, changed)]
+    identifiers = {area.id for area in again}
+    results[:] = [result for result in results if result.area not in identifiers]
+    done[:] = [area for area in done if area.id not in identifiers]
+    queue.extend(area for area in again if area not in queue)
+    if recorder is not None:
+        recorder.requeue(sorted(identifiers), changed)
 
-    Zapis przebiegu dostaje początek i koniec każdej jednostki, a prośba o zatrzymanie kończy pętlę przed kolejną jednostką."""
-    for area in selected:
+
+def _run_units(selected: list, make_context: Callable[[], AreaContext], narrow: Callable[[list[AreaResult]], list[AreaResult]], results: list[AreaResult],
+               recorder: Recorder | None, advance: Callable[[], list[str] | None] | None = None) -> None:
+    """Funkcja wykonuje obszary z kolejki i dopisuje ich wyniki do `results`.
+
+    Zapis przebiegu dostaje początek i koniec każdej jednostki, a prośba o zatrzymanie kończy pętlę przed kolejną jednostką. Funkcja `advance`
+    (podążanie za commitami) po każdej jednostce zwraca pliki zmienione przez nowy commit, a wykonane obszary z tymi plikami wracają do kolejki."""
+    queue, done = list(selected), []
+    while queue:
         if recorder is not None and recorder.stop_requested():
             return
+        area = queue.pop(0)
         if recorder is not None:
             recorder.unit_start(area.id)
         unit_results = narrow(run_area(area, make_context()))
         if recorder is not None:
             unit_results = recorder.unit_end(area.id, unit_results)
         results.extend(unit_results)
+        done.append(area)
+        changed = advance() if advance is not None else None
+        if changed:
+            _requeue(done, queue, results, changed, recorder)
 
 
 def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: list[str] | None = None, settings: Settings | None = None,
-        providers: ProviderChain | None = None, files: list[str] | None = None, recorder: Recorder | None = None) -> Report:
+        providers: ProviderChain | None = None, files: list[str] | None = None, recorder: Recorder | None = None,
+        advance: Callable[[], list[str] | None] | None = None) -> Report:
     """Wykonuje weryfikację: mode check nie zmienia plików, mode fix stosuje poprawki obszarów; scope staged, changed, full albo release; areas zawęża obszary.
 
     Parametr files (względne ścieżki) zastępuje wyznaczanie plików zakresu, gdy wywołujący sam ustalił zakres; recorder zapisuje przebieg do dziennika
-    (plan, jednostki, ustalenia, zatrzymanie na prośbę)."""
+    (plan, jednostki, ustalenia, zatrzymanie na prośbę), a advance podąża za commitami (moduł follow)."""
     if mode not in MODES:
         raise GitTestError(f"tryb {mode!r} nie istnieje; dozwolone {list(MODES)}")
     if scope not in SCOPES:
@@ -173,18 +192,22 @@ def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: lis
     root = repository_root(path)
     config = load_config(root)
     chain = providers or ProviderChain.from_settings(settings)
-    everything = tracked_files(root)
-    scoped = files if files is not None else scope_files(root, scope, settings.base, everything)
     narrow = _narrower(root, scope)
     workdir = tempfile.mkdtemp(prefix="git-test-work-", dir=settings.workdir or None)
     started = time.perf_counter()
     results: list[AreaResult] = []
     if recorder is not None:
         recorder.plan([area.id for area in selected])
+
+    def make_context() -> AreaContext:
+        """Zwraca kontekst obszaru z plikami odczytanymi w chwili startu jednostki (po nowym commicie lista plików jest aktualna)."""
+        everything = tracked_files(root)
+        scoped = files if files is not None else scope_files(root, scope, settings.base, everything)
+        return AreaContext(root, scope, mode, scoped, config, settings, chain, workdir, everything, scoped if scope in ("staged", "changed") else None)
+
     try:
         with sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir,)):
-            _run_units(selected, lambda: AreaContext(root, scope, mode, scoped, config, settings, chain, workdir, everything,
-                                                     scoped if scope in ("staged", "changed") else None), narrow, results, recorder)
+            _run_units(selected, make_context, narrow, results, recorder, advance)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     return Report(root, scope, mode, results, time.perf_counter() - started)

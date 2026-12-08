@@ -39,7 +39,7 @@ class GitTestToolTests(RepoCase):
     def test_tool_is_registered_in_the_git_group_with_the_documented_parameters(self) -> None:
         from danaco_git import tools
         definition = tools.tool_definitions()["GitTest"]
-        self.assertEqual(sorted(definition.properties), ["action", "areas", "background", "format", "limit", "mode", "offset", "path", "run_id", "scope", "variant"])
+        self.assertEqual(sorted(definition.properties), ["action", "areas", "background", "follow_commits", "format", "limit", "mode", "offset", "path", "run_id", "scope", "variant"])
         self.assertEqual(definition.properties["variant"]["enum"], ["fast", "vm", "github"])
         self.assertEqual(definition.properties["action"]["enum"], ["run", "status", "results", "stop", "resume", "list"])
         self.assertEqual(definition.properties["mode"]["enum"], ["check", "fix"])

@@ -157,6 +157,24 @@ class Recorder:
         self.log.event("unit-end", unit=unit, carried=carried, failed=failed, findings=sum(len(result.findings) for result in results),
                        statuses=[result.status for result in results])
 
+    def requeue(self, units: list[str], changed: list[str]) -> None:
+        """Zapisuje nowy commit w trakcie przebiegu: jednostki `units` wracają do niewykonanych, a ich wyniki i ustalenia przestają się liczyć."""
+        with self.lock:
+            state = self.state
+            for unit in units:
+                if unit in state["done_units"]:
+                    state["done_units"].remove(unit)
+                    state["units"]["done"] -= 1
+                state["results"].pop(unit, None)
+                if unit not in state["units"]["pending"]:
+                    state["units"]["pending"].append(unit)
+            self.rules = Counter(item["rule"] for entries in state["results"].values() for entry in entries for item in entry["findings"])
+            state["units"]["failed"] = sum(1 for entries in state["results"].values() if any(entry["status"] in ("fail", "missing") for entry in entries))
+            state["findings"] = {"total": sum(self.rules.values()), "by_rule": dict(self.rules.most_common())}
+            self.log.event("commit", requeued=list(units), changed=changed[:200], changed_total=len(changed))
+            self._touch()
+            self._save(force=True)
+
     def stop_requested(self) -> bool:
         """Zwraca prawdę, gdy zapisano prośbę o zatrzymanie przebiegu."""
         return self.log.stop_requested()

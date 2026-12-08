@@ -26,7 +26,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
 import support  # noqa: F401
-from danaco_git_test import cli, recorder as recorder_module, run_commands, runs  # noqa: E402
+from danaco_git_test import cli, follow, recorder as recorder_module, run_commands, runs  # noqa: E402
 from danaco_git_test.finding import FAIL, OK, AreaResult, Finding  # noqa: E402
 
 SOURCE = os.path.join(os.path.dirname(HERE), "src")
@@ -283,6 +283,44 @@ class Commands(Base, support.Repository):
         code, output = quiet(run_commands.main, ["results", "", "--json"])
         self.assertEqual((code, {item["rule"] for item in json.loads(output)}), (0, {"conflict.marker"}))
         self.assertIn("failed", quiet(run_commands.main, ["runs"])[1])
+
+    def test_snapshot_tests_the_commit_and_not_the_edited_tree(self):
+        self.write("src/app.py", "<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\n", add=False)
+        self.assertEqual(self.run_cli("--areas", "conflicts", "--snapshot"), 0)
+        self.assertEqual(self.run_cli("--areas", "conflicts"), 1)
+        worktrees = subprocess.run(["git", "-C", self.root, "worktree", "list"], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(len(worktrees.strip().splitlines()), 1)
+
+    def test_snapshot_needs_the_run_log(self):
+        self.assertEqual(self.run_cli("--areas", "conflicts", "--snapshot", "--no-run-log"), 2)
+
+    def test_commit_during_the_run_requeues_only_done_units(self):
+        original = recorder_module.Recorder.unit_end
+        committed = []
+
+        def ending(record, unit, results):
+            """Kończy jednostkę, a po pierwszej zatwierdza w repozytorium plik ze znacznikami konfliktu."""
+            if not committed:
+                self.write("src/b.py", "<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\n")
+                git(self.root, "commit", "-q", "-m", "chore: add b")
+                committed.append(unit)
+            return original(record, unit, results)
+
+        with mock.patch.object(recorder_module.Recorder, "unit_end", ending):
+            code = self.run_cli("--areas", "conflicts,whitespace", "--follow-commits")
+        log = runs.RunLog.open("")
+        commits = [item for item in log.events() if item["kind"] == "commit"]
+        self.assertEqual((code, commits[0]["requeued"], commits[0]["changed"]), (1, ["conflicts"], ["src/b.py"]))
+        self.assertEqual([item["unit"] for item in log.events() if item["kind"] == "unit-start"], ["conflicts", "whitespace", "conflicts"])
+        self.assertEqual(log.state()["findings"]["by_rule"], {"conflict.marker": 3, "whitespace.diff-check": 3})
+        self.assertEqual(log.state()["commit"], subprocess.run(["git", "-C", self.root, "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip())
+
+    def test_affected_units_follow_the_ecosystems_of_the_area(self):
+        python_area = type("Area", (), {"ecosystems": ("python",)})()
+        any_area = type("Area", (), {"ecosystems": ()})()
+        self.assertEqual([follow.affected(python_area, ["a.go"]), follow.affected(python_area, ["src/a.py"]), follow.affected(python_area, ["x/pyproject.toml"])],
+                         [False, True, True])
+        self.assertEqual([follow.affected(any_area, ["a.go"]), follow.affected(any_area, [])], [True, False])
 
     def test_stop_of_a_finished_run_changes_nothing(self):
         self.run_cli("--areas", "conflicts")

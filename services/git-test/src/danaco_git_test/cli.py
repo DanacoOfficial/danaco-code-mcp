@@ -23,9 +23,9 @@ import argparse
 import dataclasses
 import json
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
-from danaco_git_test import VERSION, engine, registry, run_commands, run_session, runs, settings, status
+from danaco_git_test import VERSION, engine, follow, registry, run_commands, run_session, runs, settings, status
 from danaco_git_test.area import SCOPES
 from danaco_git_test.recorder import Recorder
 from danaco_git_test.report import Report
@@ -88,6 +88,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--list-areas", action="store_true", help="wypisuje obszary i zmienne konfiguracji, bez uruchamiania")
     parser.add_argument("--progress", action="store_true", help="wiersz postępu na stderr: jednostki wykonane z wszystkich, niezaliczone, ustalenia, krok, czas")
     parser.add_argument("--no-run-log", action="store_true", help="bez dziennika przebiegu (bez status, watch, stop i resume dla tego przebiegu)")
+    parser.add_argument("--snapshot", action="store_true", help="testuje migawkę commita HEAD w drzewie roboczym dziennika; edycja plików w trakcie nie zmienia wyniku")
+    parser.add_argument("--follow-commits", action="store_true", help="migawka podrąża za nowymi commitami: wykonane obszary ze zmienionymi plikami wracają do kolejki")
     parser.add_argument("--run-id", default="", help="identyfikator dziennika przebiegu założonego wcześniej (uruchomienie w tle przez narzędzie GitTest)")
     parser.add_argument("--version", action="version", version=f"danaco-git-test {VERSION}")
     return parser
@@ -183,7 +185,8 @@ def render(report: Report, arguments: argparse.Namespace, level: str, mode: str,
     return report.render_text() + f"\nwynik: {verdict} (poziom {level or '-'}, zakres {report.scope}, tryb wyniku {mode})"
 
 
-def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[str] | None, current: settings.Settings, recorder: Recorder | None = None) -> Report:
+def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[str] | None, current: settings.Settings, recorder: Recorder | None = None,
+            advance: Callable[[], list[str] | None] | None = None) -> Report:
     """Uruchamia wybrane obszary z zakresem mutacji z opcji `--mutation-scope`; pusta lista obszarów daje pusty raport bez wywołania `engine.run`.
 
     Przy wznowieniu obszary przeniesione z poprzedniego przebiegu (pole `carried` zapisu) nie są wykonywane ponownie, a ich wyniki poprzedzają wyniki nowe."""
@@ -196,7 +199,7 @@ def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[st
     else:
         overrides = {settings.AREA_PREFIX + "MUTATION_MUTATION_SCOPE": arguments.mutation_scope} if arguments.mutation_scope else {}
         with settings.override(overrides):
-            report = engine.run(root, mode=work_mode(arguments), scope=scope, areas=areas, settings=current, recorder=recorder)
+            report = engine.run(root, mode=work_mode(arguments), scope=scope, areas=areas, settings=current, recorder=recorder, advance=advance)
     if recorder is not None:
         report.results[:0] = run_session.carried_results(recorder)
     return report
@@ -206,14 +209,35 @@ def execute_logged(arguments: argparse.Namespace, root: str, label: str, scope: 
                    resume: runs.RunLog | None) -> tuple[Report, Recorder | None]:
     """Wykonuje przebieg z dziennikiem (chyba że `--no-run-log`); wyjątek w trakcie przebiegu kończy dziennik statusem `error` i przechodzi dalej."""
     if arguments.no_run_log and resume is None:
+        if arguments.snapshot or arguments.follow_commits:
+            raise engine.GitTestError("opcje --snapshot i --follow-commits wymagają dziennika przebiegu (bez --no-run-log)")
         return execute(arguments, root, scope, areas, current), None
     recorder = run_session.open_session(root, label, scope, arguments.argv, arguments.progress, resume, arguments.run_id)
     print(f"danaco-git-test: przebieg {recorder.log.id} (dziennik {recorder.log.directory})", file=sys.stderr)
+    snapshot = None
     try:
-        return execute(arguments, root, scope, areas, current, recorder), recorder
+        if arguments.snapshot or arguments.follow_commits:
+            snapshot = follow.Snapshot(root, recorder.log.path("tree"))
+            recorder.log.event("snapshot", commit=snapshot.commit, directory=snapshot.directory, follow=arguments.follow_commits)
+        target = snapshot.directory if snapshot is not None else root
+        return execute(arguments, target, scope, areas, current, recorder, commit_follower(recorder, snapshot) if arguments.follow_commits else None), recorder
     except BaseException as error:
         run_session.fail_session(recorder, error)
         raise
+    finally:
+        if snapshot is not None:
+            snapshot.close()
+
+
+def commit_follower(recorder: Recorder, snapshot: follow.Snapshot) -> Callable[[], list[str] | None]:
+    """Funkcja zwraca krok podrążania za commitami: przestawia migawkę na nowy commit, zapisuje go w stanie przebiegu i zwraca zmienione pliki."""
+    def advance() -> list[str] | None:
+        """Zwraca pliki zmienione przez nowy commit albo None, gdy HEAD się nie zmienił."""
+        changed = snapshot.advance()
+        if changed is not None:
+            recorder.state["commit"] = snapshot.commit
+        return changed
+    return advance
 
 
 def publish_status(arguments: argparse.Namespace, root: str, label: str, report: Report, passed: bool) -> bool:
@@ -299,7 +323,7 @@ def main(argv: list[str] | None = None, resume: runs.RunLog | None = None) -> in
     arguments.argv = argv
     try:
         return run(arguments, resume)
-    except (engine.GitTestError, registry.RegistryError, settings.SettingsError, runs.RunError) as error:
+    except (engine.GitTestError, registry.RegistryError, settings.SettingsError, runs.RunError, follow.SnapshotError) as error:
         print(f"danaco-git-test: {error}", file=sys.stderr)
         return 2
 
