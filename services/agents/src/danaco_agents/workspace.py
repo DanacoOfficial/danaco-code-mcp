@@ -155,8 +155,20 @@ def git(arguments: list[str], cwd: str) -> str:
     return completed.stdout.strip()
 
 
+def worktree_root(repository: str) -> str:
+    """Zwraca katalog drzew roboczych agentów: `repository/worktree` projektu, gdy klon leży w `repository/main` (standard projektu 2.2); w pozostałych przypadkach `$TMPDIR`."""
+    try:
+        clone = os.path.dirname(git(["rev-parse", "--path-format=absolute", "--git-common-dir"], repository))
+    except storage.AgentError:
+        return temp_dir()
+    container = os.path.dirname(clone)
+    if os.path.basename(clone) == "main" and os.path.basename(container) == "repository":
+        return os.path.join(container, "worktree")
+    return temp_dir()
+
+
 def create_worktree(workdir: str, session: str, number: int, name: str, prefix: str = "zespol", base_commit: str = "") -> dict:
-    """Tworzy drzewo robocze agenta w $TMPDIR na nowej gałęzi `<prefix>/<sesja8>-<nr>-<rola>` od `base_commit` (domyślnie HEAD)."""
+    """Tworzy drzewo robocze agenta w `repository/worktree` projektu (albo w $TMPDIR poza projektem) na nowej gałęzi `<prefix>/<sesja8>-<nr>-<rola>` od `base_commit` (domyślnie HEAD)."""
     try:
         repository = git(["rev-parse", "--show-toplevel"], workdir or os.getcwd())
     except (storage.AgentError, OSError) as error:
@@ -164,7 +176,7 @@ def create_worktree(workdir: str, session: str, number: int, name: str, prefix: 
     base = git(["rev-parse", base_commit or "HEAD"], repository)
     short = re.sub(r"[^A-Za-z0-9]", "", str(session))[:8] or "sesja"
     branch = f"{prefix}/{short}-{int(number):03d}-{name}"
-    path = os.path.join(temp_dir(), f"zespol-{short}", f"{int(number):03d}-{name}")
+    path = os.path.join(worktree_root(repository), f"zespol-{short}", f"{int(number):03d}-{name}")
     os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
     git(["worktree", "add", "-q", "-b", branch, path, base], repository)
     return {"path": path, "branch": branch, "base": base, "repo": repository}
