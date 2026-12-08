@@ -4,7 +4,7 @@
 #
 # Module:           services/git-test/src/danaco_git_test/providers.py
 # Responsibility:   Program providers: local (PATH and directories) and remote (MCP server over HTTPS), chained, with an explicit error when a program is missing.
-# Dependencies:     danaco_git_test/settings.py
+# Dependencies:     danaco_git_test/settings.py, danaco_git_test/remote_contract.py
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -12,7 +12,6 @@
 brak programu w obu to ProgramMissing z instrukcją, nigdy ciche pominięcie."""
 from __future__ import annotations
 
-import base64
 import json
 import os
 import shutil
@@ -21,6 +20,7 @@ import urllib.request
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from danaco_git_test import remote_contract
 from danaco_git_test.settings import PREFIX, Settings, child_environment, read
 
 
@@ -135,26 +135,26 @@ class RemoteProvider:
         """Otwiera sesję MCP (initialize i powiadomienie initialized), jeśli jeszcze nie jest otwarta."""
         if self._session:
             return
-        self._call("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "danaco-verify", "version": "1.0.0"}})
+        self._call("initialize", {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "danaco-git-test", "version": "1.0.0"}})
         self._call("notifications/initialized", {}, expect_reply=False)
 
     def remote_arguments(self, program: str, arguments: Sequence[str], files: Mapping[str, bytes], timeout: int) -> dict:
-        """Buduje argumenty narzędzia uruchamiającego program: nazwa, argumenty, pliki wejściowe (base64) i limit czasu."""
-        return {"program": program, "args": list(arguments), "timeout": timeout, "files": [{"path": path, "content_base64": base64.b64encode(content).decode("ascii")} for path, content in files.items()]}
+        """Buduje argumenty narzędzia ProgramsRun (`command` i `timeout_s`); pliki wejściowe niesie polecenie, a zbyt duże to ProviderError."""
+        try:
+            return remote_contract.tool_arguments(program, arguments, files, timeout)
+        except remote_contract.ContractError as error:
+            raise ProviderError(str(error)) from None
 
-    def remote_result(self, result: dict) -> RunResult:
-        """Czyta wynik narzędzia: structuredContent albo JSON w pierwszej treści tekstowej (exit_code, stdout, stderr, files)."""
-        data = result.get("structuredContent")
-        if data is None:
-            texts = [item.get("text", "") for item in result.get("content", []) if item.get("type") == "text"]
-            try:
-                data = json.loads(texts[0]) if texts else {}
-            except ValueError:
-                raise ProviderError("wynik narzędzia zdalnego nie ma postaci JSON z polami exit_code, stdout i stderr") from None
-        if result.get("isError") or "exit_code" not in data:
-            raise ProviderError("narzędzie zdalne zwróciło błąd: " + str(data.get("message") or data.get("error") or "brak pola exit_code"))
-        files = {item["path"]: base64.b64decode(item["content_base64"]) for item in data.get("files", [])}
-        return RunResult(int(data["exit_code"]), str(data.get("stdout", "")), str(data.get("stderr", "")), files, "remote")
+    def remote_result(self, result: dict, program: str = "", files: Mapping[str, bytes] | None = None) -> RunResult:
+        """Czyta odpowiedź ProgramsRun: polecenie zablokowane przez przydział albo nieznane na serwerze to ProgramMissing, odpowiedź bez kodu wyjścia albo obcięta to ProviderError."""
+        try:
+            parsed = remote_contract.parse_result(result, files or {})
+        except remote_contract.ContractError as error:
+            raise ProviderError(str(error)) from None
+        missing = bool(parsed.blocked) or (parsed.code == 127 and any(word in parsed.stderr.lower() for word in ("not found", "nie znaleziono")))
+        if missing:
+            raise ProgramMissing(program, [f"serwer zdalny {self.url}" + (f" ({parsed.blocked})" if parsed.blocked else "")])
+        return RunResult(parsed.code, parsed.stdout, parsed.stderr, parsed.files, "remote")
 
     def available(self, program: str, extra: Sequence[str] = ()) -> bool:
         """Zwraca prawdę: zdalna dostępność programu wychodzi dopiero z wywołania; brak programu na serwerze to ProgramMissing przy run."""
@@ -164,12 +164,7 @@ class RemoteProvider:
         """Uruchamia program na serwerze zdalnym z plikami wejściowymi i zwraca wynik z plikami wynikowymi."""
         self.handshake()
         result = self._call("tools/call", {"name": self.tool, "arguments": self.remote_arguments(program, arguments, files or {}, timeout or self.timeout)})
-        try:
-            return self.remote_result(result)
-        except ProviderError as error:
-            if "not found" in str(error).lower() or "nie znaleziono" in str(error).lower():
-                raise ProgramMissing(program, [f"serwer zdalny {self.url}"]) from None
-            raise
+        return self.remote_result(result, program, files)
 
 
 class ProviderChain:

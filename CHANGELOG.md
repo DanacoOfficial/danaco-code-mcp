@@ -167,6 +167,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   nie migracje bazy danych) ma wyjątek reguły `migrations.applied-changed` w `.github/standard-exceptions.tsv`.
 
 ### Fixed
+- Dostawca zdalny `danaco-git-test` mówił do `ProgramsRun` nieistniejącym kontraktem (pola `program`, `args`, pliki w base64, wynik `exit_code`), więc serwer odrzucał
+  każde wywołanie. Teraz wysyła pole `command` i `timeout_s`; pliki wejściowe niesie polecenie, pliki wynikowe wracają w stdout, kod wyjścia czyta z `exitCode`, a brak programu,
+  polecenie zablokowane przez przydział, wynik obcięty i polecenie dłuższe niż 20000 znaków są zgłaszane jawnie. Zgodność sprawdza test na prawdziwym serwerze Programs
+  (`test_programs_remote_provider.py`). Nazwa klienta MCP w uzgadnianiu to `danaco-git-test`.
 
 - Wariant `vm`: katalog `.danaco-git-test/` z kodem pakietu trafia do `.git/info/exclude` repozytorium w maszynie, więc nie jest sprawdzany
   jako kod projektu.

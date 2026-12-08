@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import atexit
+import base64
 import os
 import shutil
 import subprocess
@@ -36,6 +37,17 @@ if not os.environ.get("DANACO_CODE_MCP_GIT_TEST_CACHE_DIR"):
     CACHE_DIRECTORY = tempfile.mkdtemp(prefix="git-test-cache-")
     os.environ["DANACO_CODE_MCP_GIT_TEST_CACHE_DIR"] = CACHE_DIRECTORY
     atexit.register(remove_tree, CACHE_DIRECTORY)
+
+
+def programs_run_result(code: int = 0, stdout: str = "", stderr: str = "", files: dict[str, bytes] | None = None, truncated: bool = False) -> dict:
+    """Funkcja zwraca odpowiedź narzędzia ProgramsRun w tej postaci, w jakiej buduje ją serwer: tekst z sekcjami stdout i stderr oraz obiekt `structuredContent`; pliki wynikowe jako wiersze stdout."""
+    marks = "".join(f"\n@@danaco-file {base64.b64encode(path.encode()).decode()} {base64.b64encode(content).decode()}" for path, content in (files or {}).items())
+    parts = [f"Zadanie 20261208-120000-abcdef na danaco-nexus (lokalnie): kod wyjścia {code}, czas 0.1 s."]
+    parts += [f"--- {label} ---\n{text}" for label, text in (("stdout", stdout + marks), ("stderr", stderr)) if text.strip()]
+    parts.append("Wyniki: 0 plików, 0.0 MB w /tmp/wyniki")
+    text = "\n\n".join(parts)
+    data = {"type": "success" if code == 0 else "error", "message": text, "exitCode": code, "durationMs": 100, "truncated": truncated, "files": []}
+    return {"content": [{"type": "text", "text": text}], "structuredContent": data, "isError": code != 0}
 
 
 class Repository(unittest.TestCase):

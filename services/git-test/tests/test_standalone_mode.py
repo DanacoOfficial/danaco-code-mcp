@@ -76,12 +76,12 @@ class StandaloneMode(support.Repository):
         token = os.path.join(self.bare.name, "token")
         with open(token, "w", encoding="utf-8") as stream:
             stream.write("token-testowy\n")
-        server = FakeServer({"structuredContent": {"exit_code": 0, "stdout": "", "stderr": ""}})
+        server = FakeServer(support.programs_run_result())
         chain = ProviderChain(LocalProvider([]), RemoteProvider("https://mcp.example.org/mcp", token, opener=server))
         report = self.run_engine(["secrets"], providers=chain)
         self.assertTrue(report.passed)
         calls = [call for call in server.calls if call[0] == "tools/call"]
-        self.assertEqual([call[1]["arguments"]["program"] for call in calls], ["gitleaks"])
+        self.assertEqual([call[1]["arguments"]["command"].splitlines()[0].split()[0] for call in calls], ["gitleaks"])
 
     def test_remote_failure_is_reported_as_failed_step_and_not_as_exception(self):
         self.write("a.py", "x = 1\n")

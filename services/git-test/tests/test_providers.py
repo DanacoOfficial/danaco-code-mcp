@@ -9,7 +9,6 @@
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy dostawcy programów: lokalny (katalog i PATH), zdalny (odpowiedzi serwera MCP podstawione w miejscu otwarcia połączenia), łańcuch i jawny błąd braku programu."""
-import base64
 import io
 import json
 import os
@@ -17,7 +16,7 @@ import stat
 import tempfile
 import unittest
 
-import support  # noqa: F401
+import support
 from danaco_git_test.providers import LocalProvider, ProgramMissing, ProviderChain, ProviderError, RemoteProvider
 
 
@@ -81,20 +80,33 @@ class RemoteTests(unittest.TestCase):
         return RemoteProvider("https://mcp.example.org/mcp", self.token, "ProgramsRun", 30, server), server
 
     def test_files_are_sent_and_output_files_are_received_with_the_token_only_in_the_header(self):
-        output = {"structuredContent": {"exit_code": 3, "stdout": "ok", "stderr": "", "files": [{"path": "out/r.json", "content_base64": base64.b64encode(b"{}").decode()}]}}
-        provider, server = self.provider(output)
+        provider, server = self.provider(support.programs_run_result(3, "ok", "", {"out/r.json": b"{}", "a.sql": b"select 1;"}))
         done = provider.run("squawk", ["a.sql"], "/", files={"a.sql": b"select 1;"})
         self.assertEqual((done.code, done.stdout, done.files, done.source), (3, "ok", {"out/r.json": b"{}"}, "remote"))
         method, params, headers = server.calls[-1]
-        self.assertEqual((method, params["name"], params["arguments"]["program"], params["arguments"]["files"][0]["path"]), ("tools/call", "ProgramsRun", "squawk", "a.sql"))
+        self.assertEqual((method, params["name"], sorted(params["arguments"])), ("tools/call", "ProgramsRun", ["command", "timeout_s"]))
+        self.assertIn("squawk a.sql", params["arguments"]["command"].splitlines())
+        self.assertGreaterEqual(params["arguments"]["timeout_s"], 10)
         self.assertEqual(headers["Authorization"], "Bearer sekret-testowy")
         self.assertNotIn("sekret-testowy", json.dumps([call[1] for call in server.calls]))
         self.assertEqual([call[0] for call in server.calls[:2]], ["initialize", "notifications/initialized"])
 
     def test_unknown_program_on_the_server_is_missing(self):
-        provider, _ = self.provider({"isError": True, "content": [{"type": "text", "text": "{\"message\": \"program not found\"}"}]})
-        with self.assertRaises(ProgramMissing):
-            provider.run("nope", [], "/")
+        blocked = {"isError": True, "content": [{"type": "text", "text": "Polecenie używa programów spoza przydziału profilu: nope."}],
+                   "structuredContent": {"type": "blocked", "message": "Polecenie używa programów spoza przydziału profilu: nope.", "durationMs": 0, "truncated": False}}
+        for result in (blocked, support.programs_run_result(127, "", "bash: nope: command not found")):
+            provider, _ = self.provider(result)
+            with self.assertRaises(ProgramMissing):
+                provider.run("nope", [], "/")
+
+    def test_answers_that_cannot_be_trusted_are_provider_errors(self):
+        too_big = {"big.sql": b"x" * 30000}
+        cases = [(support.programs_run_result(0, "x" * 10, "", None, True), {}), ({"content": [{"type": "text", "text": "{}"}], "structuredContent": {"type": "error", "message": "brak"}}, {}),
+                 (support.programs_run_result(), too_big), (support.programs_run_result(), {"../x": b"1"}), (support.programs_run_result(), {"/etc/x": b"1"})]
+        for result, files in cases:
+            provider, _ = self.provider(result)
+            with self.assertRaises(ProviderError):
+                provider.run("tool", [], "/", files=files)
 
     def test_empty_token_file_is_reported(self):
         with open(self.token, "w", encoding="utf-8") as stream:
@@ -119,7 +131,7 @@ class ChainTests(unittest.TestCase):
             token = os.path.join(directory, "t")
             with open(token, "w", encoding="utf-8") as stream:
                 stream.write("x")
-            server = FakeServer({"structuredContent": {"exit_code": 0, "stdout": "r", "stderr": ""}})
+            server = FakeServer(support.programs_run_result(0, "r", ""))
             chain = ProviderChain(LocalProvider([]), RemoteProvider("https://h/mcp", token, opener=server))
             self.assertEqual(chain.run("no-such-program-zz", [], "/").source, "remote")
 
