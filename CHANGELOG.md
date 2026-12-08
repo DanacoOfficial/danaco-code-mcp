@@ -60,6 +60,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   Go (`go.waitgroup-add-in-goroutine`, `go.lock-without-unlock`, `go.query-in-loop`, `go.regexp-in-loop`, `go.string-concat-in-loop`) i Rust (`rust.static-mut`,
   `rust.guard-across-await`, `rust.query-in-loop`, `rust.regex-in-loop`, `rust.format-concat-in-loop`) z korpusem w `typescript-flow.json`, `go-flow.json`
   i `rust-flow.json`; wspólne wyszukiwanie pętli w module `loop_blocks`, łańcuch analizatorów `chain` w `suites.py`.
+- Obszar `staging` programu `danaco-git-test` (poziom `release`, etap 7): stan elementów z sekcji `[element:<nazwa>]` pliku `deploy/release.conf`
+  (`python3 deploy/releases.py status`), zgodność commita wydania z `HEAD` i testy dymne (`tests/smoke/run.sh` albo pytest); reguły w korpusie
+  `test_staging_area.py`.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

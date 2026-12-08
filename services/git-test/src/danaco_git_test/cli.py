@@ -56,7 +56,7 @@ LEVEL_STAGES = {
     "full": ("static", "ecosystems", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "migrations", "dependencies", "names",
              "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets"),
     "release": ("static", "ecosystems", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "flaky", "migrations", "dependencies",
-                "names", "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets", "audit"),
+                "names", "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets", "audit", "staging"),
 }
 STAGE_NUMBERS = {
     "1": ("static", "ecosystems", "rules", "deep", "names", "headers"),
@@ -65,7 +65,7 @@ STAGE_NUMBERS = {
     "4": ("migrations", "dependencies", "contracts", "properties", "property", "web", "seo"),
     "5": ("config",),
     "6": ("standard", "secrets"),
-    "7": ("audit",),
+    "7": ("audit", "staging"),
 }
 
 

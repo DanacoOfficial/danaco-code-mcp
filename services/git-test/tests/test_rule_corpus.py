@@ -148,12 +148,13 @@ def table_corpus(counts: dict[str, list[int]]) -> None:
 
 
 def case_tables(counts: dict[str, list[int]]) -> None:
-    """Funkcja liczy tabele przypadków testów Lighthouse, przeglądarki, budowy i mutacji (reguly seo, runtime i mutation)."""
-    import test_mutation_rules, test_runtime, test_seo  # noqa: E401,PLC0415
+    """Funkcja liczy tabele przypadków testów Lighthouse, przeglądarki, budowy, mutacji i stagingu (reguly seo, runtime, mutation i staging)."""
+    import test_mutation_rules, test_runtime, test_seo, test_staging_area as staging  # noqa: E401,PLC0415
     for rule, bugs, oks in (("seo.lighthouse-score", test_seo.SCORE_BUGS, test_seo.SCORE_OKS), ("seo.web-vitals", test_seo.VITALS_BUGS, test_seo.VITALS_OKS),
                             ("seo.lighthouse-unavailable", test_seo.UNAVAILABLE_BUGS, test_seo.UNAVAILABLE_OKS), ("runtime.visual-regression", test_runtime.VISUAL_BUGS, test_runtime.VISUAL_OKS),
                             ("runtime.build-failed", test_runtime.BUILD_BUGS, test_runtime.BUILD_OKS), ("runtime.browser-missing", test_runtime.BROWSER_BUGS, test_runtime.BROWSER_OKS),
-                            ("mutation.no-tests", test_mutation_rules.NO_TESTS_BUGS, test_mutation_rules.NO_TESTS_OKS)):
+                            ("mutation.no-tests", test_mutation_rules.NO_TESTS_BUGS, test_mutation_rules.NO_TESTS_OKS), ("staging.not-staged", staging.NOT_STAGED_BUGS, staging.NOT_STAGED_OKS),
+                            ("staging.commit-mismatch", staging.MISMATCH_BUGS, staging.MISMATCH_OKS), ("staging.smoke-failed", staging.SMOKE_BUGS, staging.SMOKE_OKS)):
         add(counts, rule, len(bugs), len(oks))
 
 
