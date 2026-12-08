@@ -34,6 +34,7 @@ from danaco_git_test.techniques.languages import (
     kotlin_rules,
     provider,
     python_rules,
+    python_suite,
     rust_rules,
     shell_rules,
     sql_rules,
@@ -143,6 +144,18 @@ class PythonRuleCorpus(RuleCorpusBase, unittest.TestCase):
     def test_syntax_error_is_a_finding(self) -> None:
         found = python_rules.analyze_source("src/x.py", "def broken(:\n")
         self.assertEqual(["python.syntax-error"], [item.rule for item in found])
+
+
+class PythonFlowRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa PythonFlowRuleCorpus uruchamia korpus reguł współbieżności i wydajności Pythona przez pełny zestaw."""
+
+    corpus = load("python-flow.json")
+    analyzer = staticmethod(python_suite.analyze_source)
+
+    def test_suite_runs_base_and_flow_rules_and_stops_on_syntax_error(self) -> None:
+        found = python_suite.analyze_source("src/x.py", "async def f():\n    time.sleep(1)\n    open('p')\n")
+        self.assertEqual({"python.blocking-in-async", "python.resource-leak", "python.async-without-await"}, {item.rule for item in found})
+        self.assertEqual(["python.syntax-error"], [item.rule for item in python_suite.analyze_source("src/x.py", "def broken(:\n")])
 
 
 class TypeScriptRuleCorpus(RuleCorpusBase, unittest.TestCase):

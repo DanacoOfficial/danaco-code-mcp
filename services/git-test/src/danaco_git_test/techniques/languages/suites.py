@@ -5,7 +5,7 @@
 #
 # Module:           services/git-test/src/danaco_git_test/techniques/languages/suites.py
 # Responsibility:   Registry of the own rules of the language suites and their execution on the files of a repository.
-# Dependencies:     services/git-test/src/danaco_git_test/techniques/languages/python_rules.py, services/git-test/src/danaco_git_test/techniques/compat.py
+# Dependencies:     services/git-test/src/danaco_git_test/techniques/languages/python_suite.py, services/git-test/src/danaco_git_test/techniques/compat.py
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -17,9 +17,9 @@ import os
 from collections.abc import Callable
 
 from danaco_git_test.techniques.compat import Finding, read_text
-from danaco_git_test.techniques.languages import csharp_rules, go_rules, kotlin_rules, python_rules, rust_rules, shell_rules, sql_rules, typescript_rules
+from danaco_git_test.techniques.languages import csharp_rules, go_rules, kotlin_rules, python_suite, rust_rules, shell_rules, sql_rules, typescript_rules
 
-ANALYZERS: dict[str, Callable[[str, str], list[Finding]]] = {".py": python_rules.analyze_source, ".go": go_rules.analyze_source, ".sh": shell_rules.analyze_source, ".sql": sql_rules.analyze_source, ".kt": kotlin_rules.analyze_source, ".kts": kotlin_rules.analyze_source, ".cs": csharp_rules.analyze_source, ".bash": shell_rules.analyze_source, ".rs": rust_rules.analyze_source, **{extension: typescript_rules.analyze_source for extension in (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")}}
+ANALYZERS: dict[str, Callable[[str, str], list[Finding]]] = {".py": python_suite.analyze_source, ".go": go_rules.analyze_source, ".sh": shell_rules.analyze_source, ".sql": sql_rules.analyze_source, ".kt": kotlin_rules.analyze_source, ".kts": kotlin_rules.analyze_source, ".cs": csharp_rules.analyze_source, ".bash": shell_rules.analyze_source, ".rs": rust_rules.analyze_source, **{extension: typescript_rules.analyze_source for extension in (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs")}}
 
 
 def analyze_files(root: str, files: list[str]) -> list[Finding]:

@@ -53,6 +53,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Pula maszyn `windows-arm` (Windows 11 ARM64 w emulacji aarch64) w programie `vm`: narzędzia `VmWindowsArm<Operacja>` (Info, Status, Start,
   Stop, Exec, Upload, Get, Screenshot, Input), pozycja grupy `DanacoVmWindowsArm`, skill `maszyna-windows-arm` i pula w `KNOWN_POOLS` usługi
   zdalnej. Grupa puli dobiera narzędzia po przedrostku i jednym słowie operacji, więc `DanacoVmWindows` nie obejmuje narzędzi `VmWindowsArm*`.
+- Reguły Pythona w `danaco-git-test` (moduły `python_concurrency`, `python_performance`, zestaw `python_suite`): współbieżność (`python.blocking-in-async`,
+  `python.missing-await`, `python.shared-state-unlocked`) i wydajność (`python.query-in-loop`, `python.regex-in-loop`, `python.string-concat-in-loop`,
+  `python.unbounded-growth`), każda z korpusem pięciu błędnych i trzech poprawnych przykładów w `python-flow.json`.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

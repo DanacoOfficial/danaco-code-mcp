@@ -1,0 +1,102 @@
+{
+  "python.blocking-in-async": {
+    "bug": [
+      ["async def f():", "    time.sleep(1)  # BUG"],
+      ["async def f(url):", "    return requests.get(url)  # BUG"],
+      ["async def f():", "    subprocess.run([\"ls\"])  # BUG"],
+      ["async def f(url):", "    data = urllib.request.urlopen(url)  # BUG", "    return data"],
+      ["async def f():", "    os.system(\"sync\")  # BUG"]
+    ],
+    "good": [
+      ["async def f():", "    await asyncio.sleep(1)"],
+      ["async def f(url):", "    return await asyncio.to_thread(requests.get, url)"],
+      ["def f():", "    time.sleep(1)"]
+    ]
+  },
+  "python.missing-await": {
+    "bug": [
+      ["async def fetch():", "    await asyncio.sleep(0)", "", "async def main():", "    fetch()  # BUG"],
+      ["async def main():", "    asyncio.sleep(1)  # BUG", "    await asyncio.sleep(0)"],
+      ["class A:", "    async def load(self):", "        await asyncio.sleep(0)", "", "    async def run(self):", "        self.load()  # BUG", "        await asyncio.sleep(0)"],
+      ["async def save():", "    await asyncio.sleep(0)", "", "def main():", "    save()  # BUG"],
+      ["async def main(r):", "    asyncio.wait_for(r.read(), 5)  # BUG", "    await asyncio.sleep(0)"]
+    ],
+    "good": [
+      ["async def fetch():", "    await asyncio.sleep(0)", "", "async def main():", "    await fetch()"],
+      ["async def fetch():", "    await asyncio.sleep(0)", "", "async def main():", "    task = asyncio.create_task(fetch())", "    await task"],
+      ["async def fetch():", "    await asyncio.sleep(0)", "", "def main():", "    asyncio.run(fetch())"]
+    ]
+  },
+  "python.shared-state-unlocked": {
+    "bug": [
+      ["count = 0", "", "def work():", "    global count", "    count += 1  # BUG", "", "threading.Thread(target=work).start()"],
+      ["counts = {}", "", "def work(k):", "    counts[k] += 1  # BUG", "", "t = threading.Thread(target=work, args=(1,))", "t.start()"],
+      ["items = []", "", "def work(x):", "    global items", "    items = items + [x]  # BUG", "", "pool = ThreadPoolExecutor()", "pool.submit(work, 1)"],
+      ["stats = {\"n\": 0}", "", "def work():", "    stats[\"n\"] = stats[\"n\"] + 1  # BUG", "", "with ThreadPoolExecutor() as pool:", "    pool.map(work, range(3))"],
+      ["total = 0", "", "def work():", "    global total", "    total = total + 1  # BUG", "", "threading.Timer(1, work).start()"]
+    ],
+    "good": [
+      ["count = 0", "lock = threading.Lock()", "", "def work():", "    global count", "    with lock:", "        count += 1", "", "threading.Thread(target=work).start()"],
+      ["items = []", "", "def work(x):", "    local = []", "    local.append(x)", "    return local", "", "pool = ThreadPoolExecutor()", "pool.submit(work, 1)"],
+      ["count = 0", "", "def work():", "    global count", "    count += 1", "", "work()"],
+      ["state = {\"failed_at\": 0.0}", "", "def work():", "    state[\"failed_at\"] = time.monotonic()", "", "threading.Thread(target=work).start()"]
+    ]
+  },
+  "python.query-in-loop": {
+    "bug": [
+      ["def f(cursor, ids):", "    for i in ids:", "        cursor.execute(\"select 1 where id = ?\", (i,))  # BUG"],
+      ["def f(conn, ids):", "    while ids:", "        conn.execute(\"delete from t\")  # BUG", "        ids.pop()"],
+      ["def f(session, ids):", "    for i in ids:", "        session.query(User).get(i)  # BUG"],
+      ["def f(ids):", "    for i in ids:", "        User.objects.get(id=i)  # BUG"],
+      ["def f(db, ids):", "    return [db.execute(\"select 1\", (i,)).fetchone() for i in ids]  # BUG"]
+    ],
+    "good": [
+      ["def f(cursor, rows):", "    cursor.executemany(\"insert into t values (?)\", rows)"],
+      ["def f(db, ids):", "    rows = db.execute(\"select * from t\").fetchall()", "    for row in rows:", "        use(row)"],
+      ["def f(cursor):", "    for row in cursor.execute(\"select 1\"):", "        use(row)"]
+    ]
+  },
+  "python.regex-in-loop": {
+    "bug": [
+      ["def f(lines):", "    for line in lines:", "        pattern = re.compile(r\"^a+\")  # BUG", "        pattern.match(line)"],
+      ["def f(lines):", "    while lines:", "        re.compile(r\"x\").match(lines.pop())  # BUG"],
+      ["def f(lines):", "    return [re.compile(r\"\\d+\").findall(line) for line in lines]  # BUG"],
+      ["def f(groups):", "    for group in groups:", "        for line in group:", "            rx = re.compile(r\"y\", re.I)  # BUG", "            rx.search(line)"],
+      ["def f(items):", "    for item in items:", "        if re.compile(r\"z\").search(item):  # BUG", "            use(item)"]
+    ],
+    "good": [
+      ["PATTERN = re.compile(r\"^a+\")", "", "def f(lines):", "    for line in lines:", "        PATTERN.match(line)"],
+      ["def f(lines):", "    pattern = re.compile(r\"^a+\")", "    for line in lines:", "        pattern.match(line)"],
+      ["def f(text):", "    return re.compile(r\"^a+\").match(text)"],
+      ["TABLE = {}", "for suffix in (\".a\", \".b\"):", "    TABLE[suffix] = re.compile(r\"^x\")"]
+    ]
+  },
+  "python.string-concat-in-loop": {
+    "bug": [
+      ["def f(lines):", "    out = \"\"", "    for line in lines:", "        out += line  # BUG", "    return out"],
+      ["def f(lines):", "    text = ''", "    while lines:", "        text += lines.pop()  # BUG", "    return text"],
+      ["def f(rows):", "    html = f\"<ul>\"", "    for row in rows:", "        html += f\"<li>{row}</li>\"  # BUG", "    return html"],
+      ["def f(rows):", "    buf = str()", "    for row in rows:", "        buf += str(row)  # BUG", "    return buf"],
+      ["def f(groups):", "    out = \"\"", "    for group in groups:", "        for item in group:", "            out += item  # BUG", "    return out"]
+    ],
+    "good": [
+      ["def f(lines):", "    parts = []", "    for line in lines:", "        parts.append(line)", "    return \"\".join(parts)"],
+      ["def f(numbers):", "    total = 0", "    for number in numbers:", "        total += number", "    return total"],
+      ["def f(a, b):", "    out = \"\"", "    out += a", "    out += b", "    return out"]
+    ]
+  },
+  "python.unbounded-growth": {
+    "bug": [
+      ["def f(source):", "    items = []", "    while True:", "        items.append(source.read())  # BUG"],
+      ["def f(source):", "    seen = set()", "    while True:", "        seen.add(source.next())  # BUG"],
+      ["def f(source):", "    cache = {}", "    while True:", "        key = source.next()", "        cache[key] = 1  # BUG"],
+      ["def f(source):", "    log = list()", "    while 1:", "        log.extend(source.batch())  # BUG"],
+      ["def f(source):", "    queue = []", "    while True:", "        queue.insert(0, source.next())  # BUG", "        use(queue[-1])"]
+    ],
+    "good": [
+      ["def f(source):", "    items = deque(maxlen=100)", "    while True:", "        items.append(source.read())"],
+      ["def f(source):", "    items = []", "    while True:", "        items.append(source.read())", "        if len(items) > 100:", "            items.pop(0)"],
+      ["def f(source):", "    items = []", "    for _ in range(10):", "        items.append(source.read())"]
+    ]
+  }
+}
