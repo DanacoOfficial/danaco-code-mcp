@@ -50,6 +50,18 @@ def programs_run_result(code: int = 0, stdout: str = "", stderr: str = "", files
     return {"content": [{"type": "text", "text": text}], "structuredContent": data, "isError": code != 0}
 
 
+def write_tool(folder: str, name: str, output: str, code: int) -> str:
+    """Funkcja zapisuje w katalogu skrypt programu zastępczego, który dopisuje argumenty do dziennika, wypisuje zapisany wynik i kończy się zapisanym kodem; zwraca ścieżkę dziennika."""
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, f"{name}.out"), "w", encoding="utf-8") as stream:
+        stream.write(output)
+    script = os.path.join(folder, name)
+    with open(script, "w", encoding="utf-8") as stream:
+        stream.write(f'#!/bin/sh\necho "$@" >> "$(dirname "$0")/{name}.log"\ncat "$(dirname "$0")/{name}.out"\nexit {code}\n')
+    os.chmod(script, os.stat(script).st_mode | 0o100)
+    return os.path.join(folder, f"{name}.log")
+
+
 class Repository(unittest.TestCase):
     """Klasa Repository jest bazą testów: tworzy tymczasowe repozytorium git i ustawienia z własnym katalogiem roboczym."""
 

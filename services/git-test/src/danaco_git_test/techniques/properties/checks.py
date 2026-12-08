@@ -4,7 +4,7 @@
 #
 # Module:           services/git-test/src/danaco_git_test/techniques/properties/checks.py
 # Responsibility:   Finds typed pure Python functions and parsers and runs a short Hypothesis fuzz on each with an exception, hang and return type check.
-# Dependencies:     services/git-test/src/danaco_git_test/techniques/properties/settings.py, services/git-test/src/danaco_git_test/techniques/migrations/programs.py, services/git-test/src/danaco_git_test/techniques/findings.py
+# Dependencies:     services/git-test/src/danaco_git_test/techniques/properties/go_fuzz.py, services/git-test/src/danaco_git_test/techniques/properties/rust_fuzz.py, services/git-test/src/danaco_git_test/techniques/properties/typescript_fuzz.py, services/git-test/src/danaco_git_test/techniques/properties/settings.py, services/git-test/src/danaco_git_test/techniques/migrations/programs.py, services/git-test/src/danaco_git_test/techniques/findings.py
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -12,7 +12,8 @@
 typów prostych (str, int, float, bool, bytes, list, dict), bez skutków ubocznych (bez wejścia-wyjścia, modułów systemowych, generatorów i metod), w modułach bez kodu wykonywanego
 przy imporcie; parsery to funkcje `parse_*`, `load_*`, `decode_*`, `from_*` i `deserialize_*`. Reguły: `properties.unexpected-exception` (wyjątek, którego funkcja nie zgłasza
 jawnie i nie opisuje w komentarzu; parser może zgłaszać ValueError), `properties.hang` (wywołanie dłuższe niż limit) i `properties.return-type` (wynik niezgodny z deklarowanym typem).
-Pakiety TypeScript (fast-check), Rust (proptest) i Go (natywny fuzzing) nie mają jeszcze harnessu: zgłaszane jest ustalenie środowiskowe `environment.properties-<ekosystem>`."""
+Pozostałe ekosystemy obsługują moduły `typescript_fuzz` (fast-check), `rust_fuzz` (cargo fuzz) i `go_fuzz` (natywny fuzzing, reguła `properties.fuzz-crash`); brak programu
+daje ustalenie środowiskowe `environment.properties-<ekosystem>`."""
 from __future__ import annotations
 
 import ast
@@ -20,10 +21,11 @@ import os
 import re
 from dataclasses import dataclass, field
 
+from danaco_git_test.providers import ProgramMissing
 from danaco_git_test.techniques.compat import Finding, ToolFailure, read_text
 from danaco_git_test.techniques.migrations.programs import run_program
 
-from . import settings
+from . import go_fuzz, rust_fuzz, settings, typescript_fuzz
 
 STRATEGIES = {"str": "st.text(max_size=40)", "int": "st.integers(min_value=-10**6, max_value=10**6)", "float": "st.floats(allow_nan=False, allow_infinity=False)", "bool": "st.booleans()",
               "bytes": "st.binary(max_size=40)", "list[str]": "st.lists(st.text(max_size=10), max_size=8)", "list[int]": "st.lists(st.integers(-1000, 1000), max_size=8)",
@@ -176,9 +178,11 @@ def analyze(root: str, names: list[str], config: dict, workdir: str) -> list[Fin
     python = [name for name in sorted(names) if name.endswith(".py") and "test" not in os.path.basename(name) and "/tests/" not in name and os.path.isfile(os.path.join(root, name))]
     for name in python[:limit]:
         found += analyze_file(root, name, read_text(os.path.join(root, name)), config, workdir)
-    for suffixes, ecosystem, tool in (((".ts", ".tsx"), "typescript", "fast-check"), ((".rs",), "rust", "proptest"), ((".go",), "go", "natywny fuzzing")):
-        if any(name.endswith(suffixes) for name in names):
-            found.append(Finding(f"environment.properties-{ecosystem}", ".", 1, 1, f"testy właściwości dla ekosystemu {ecosystem} ({tool}) nie mają jeszcze harnessu w pakiecie; kontrola jest niesprawdzona."))
+    for ecosystem, module in (("typescript", typescript_fuzz), ("rust", rust_fuzz), ("go", go_fuzz)):
+        try:
+            found += module.analyze(root, names, config, workdir)
+        except ProgramMissing as error:
+            found.append(Finding(f"environment.properties-{ecosystem}", ".", 1, 1, f"testy właściwości dla ekosystemu {ecosystem} są niesprawdzone: {error}"))
     return found
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

@@ -67,6 +67,15 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   (`design.literal-color`, `design.token-undefined`, `design.token-unused`, `design.tokens-invalid`, kontrast WCAG AA 4,5 dla par `pairs` w `design.contrast`), komponenty
   (`design.component-without-tokens`, `design.component-without-test`), księga znaku `design/brand` (`design.brand-incomplete`) i standard interfejsu przez program
   `danaco-interface-guard` (`design.interface-standard`; polecenie zmienia `areas.design.interface_guard_command`); korpus pięciu błędnych i trzech poprawnych przykładów na regułę.
+- Fuzzing właściwości w obszarze `properties` programu `danaco-git-test` (reguła `properties.fuzz-crash`, zamiast ustaleń środowiskowych o braku harnessu): Go (`go_fuzz`: własne cele
+  `Fuzz*` i cele generowane dla eksportowanych funkcji o parametrach prostych przez `go test -overlay`, bez zapisu w drzewie; wejście powodujące awarię zapisuje `go test`
+  w `testdata/fuzz`), Rust (`rust_fuzz`: cele `cargo fuzz` z `fuzz/fuzz_targets`, limit czasu `fuzz_seconds`) i TypeScript (`typescript_fuzz`: generowany test fast-check eksportowanych
+  funkcji czystych, plik tymczasowy usuwany po przebiegu, kontrprzykład z ziarnem i ścieżką odtwarzającą); sprawdzone na prawdziwym Go.
+- Współbieżność Rust w obszarze `race` (`detect_rust_race`): testy pod ThreadSanitizer (`-Zsanitizer=thread -Zbuild-std`, `race.data-race` z miejscem pierwszego ujęcia w repozytorium)
+  i Miri dla projektów z `unsafe` (`race.undefined-behavior`; brak komponentu miri to `environment.miri-missing`); sprawdzone na prawdziwym ThreadSanitizer.
+- Obszar `performance` programu `danaco-git-test` (zakresy `full` i `release`, etap 4 hooka; pakiet `techniques/performance`): budżet paczek frontendu po gzip
+  (`performance.bundle-budget`, domyślnie 300 KB dla js i 100 KB dla css), regresja benchmarków powyżej `regression_percent` (domyślnie 10) względem `benchmarks/baseline.json`
+  (`performance.benchmark-regression`, `performance.benchmark-missing`; pytest-benchmark, `go test -bench`, criterion) i lintery perflint oraz prealloc (`performance.linter`).
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

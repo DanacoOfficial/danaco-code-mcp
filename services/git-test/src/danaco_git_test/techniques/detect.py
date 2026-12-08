@@ -5,7 +5,7 @@
 #
 # Module:           services/git-test/src/danaco_git_test/techniques/detect.py
 # Responsibility:   Detection of ecosystems of a repository and dispatch of the techniques of deep defect detection to the ecosystem modules.
-# Dependencies:     services/git-test/src/danaco_git_test/techniques/detect_python.py, detect_js.py, detect_go.py, detect_rust.py, detect_sql.py, findings.py
+# Dependencies:     services/git-test/src/danaco_git_test/techniques/detect_python.py, detect_js.py, detect_go.py, detect_rust.py, detect_rust_race.py, detect_sql.py, findings.py
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -21,6 +21,7 @@ from danaco_git_test.techniques import detect_go
 from danaco_git_test.techniques import detect_js
 from danaco_git_test.techniques import detect_python
 from danaco_git_test.techniques import detect_rust
+from danaco_git_test.techniques import detect_rust_race
 from danaco_git_test.techniques import detect_sql
 from danaco_git_test.techniques import rules
 from danaco_git_test.techniques.contracts import checks as contract_checks
@@ -84,7 +85,7 @@ HANDLERS: dict[str, dict[str, Callable[..., list[Finding]]]] = {
               "rust": lambda r, f, c, w: detect_rust.failed_tests(r, c, w)},
     "hollow": {"python": lambda r, f, c, w: detect_python.hollow_tests(r, f), "typescript": lambda r, f, c, w: detect_js.hollow_tests(r, f),
                "go": lambda r, f, c, w: detect_go.hollow_tests(r, f), "rust": lambda r, f, c, w: detect_rust.hollow_tests(r, f)},
-    "race": {"go": lambda r, f, c, w: detect_go.go_test(r, c, w, True)},
+    "race": {"go": lambda r, f, c, w: detect_go.go_test(r, c, w, True), "rust": lambda r, f, c, w: detect_rust_race.race_tests(r, c, w)},
     "flaky": {"python": _flaky},
     "rules": {"repository": _rules},
     "dependencies": {"repository": lambda r, f, c, w: dependency_checks.analyze(r, tracked(r) if f is None else f, c, w)},

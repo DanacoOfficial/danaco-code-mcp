@@ -106,10 +106,10 @@ class FailedTests(TechniqueArea):
 
 @register
 class Races(TechniqueArea):
-    """Klasa Races wykrywa wyścigi danych (Go z detektorem wyścigów)."""
+    """Klasa Races wykrywa wyścigi danych (Go z detektorem wyścigów, Rust pod ThreadSanitizer) i niezdefiniowane zachowanie kodu `unsafe` Rust (Miri)."""
 
     id, title, technique = "race", "współbieżność", "race"
-    programs = ("go",)
+    programs = ("go", "cargo", "rustc")
 
 
 @register

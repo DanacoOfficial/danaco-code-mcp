@@ -22,7 +22,7 @@ Dokument opisuje, jak dodać obszar kontroli do silnika weryfikacji w repozytori
 | narzędzie MCP | `services/git/src/danaco_git/git_test_tool.py` |
 | test narzędzia | `services/git/tests/test_git_test_tool.py` |
 | korpus obszarów | `services/git-test/src/danaco_git_test/corpus/<obszar>/<przypadek>/` |
-| launcher polecenia | `services/git-test/bin/danaco-git-test` |
+| program uruchamiający polecenie | `services/git-test/bin/danaco-git-test` |
 
 Narzędzie `git_test_tool.py` dodaje katalog silnika do `sys.path` względem własnego położenia; serwer MCP dodaje go w `services/server/src/mcp_server.py`.
 
@@ -157,14 +157,14 @@ Moduł technik (`detect_*.py`, `rules_*.py`) jest obszarem albo kilkoma obszaram
 
 `python3 -m pytest -n auto services/git-test/tests services/git/tests/test_git_test_tool.py tests/git-test` z katalogu repozytorium (silnik, narzędzie MCP i skrypt repozytorium).
 
-## 9. Obszary wbudowane (stan po przepięciu etapu 2)
+## 9. Obszary wbudowane (stan bieżący)
 
 | Obszar | Zakresy | Opis | Poprawki |
 |---|---|---|---|
 | `conflicts` | staged, full, release | znaczniki konfliktu scalania, pliki pozostawione przez narzędzia scalania, wpisy niescalone | nie |
 | `static-deep` | staged, full, release | analiza statyczna głęboka: ruff i mypy (Python), tsc i oxlint (TypeScript, JavaScript), go vet, staticcheck i nilaway (Go), clippy (Rust), squawk i sqlfluff (SQL) | tak (ruff, tryb fix) |
 | `tests` | full, release | testy projektu z miejscem niezaliczonej asercji albo wyjątku w kodzie źródłowym; brak testów to ustalenie środowiskowe | nie |
-| `race` | full, release | wyścigi danych (Go z detektorem wyścigów) | nie |
+| `race` | full, release | wyścigi danych (Go z detektorem wyścigów, Rust pod ThreadSanitizer) i niezdefiniowane zachowanie kodu `unsafe` Rust (Miri) | nie |
 | `hollow` | staged, full, release | testy bez asercji, tautologie, testy tylko ze snapshotem | nie |
 | `mutation` | full, release | przeżywające mutanty; w full pliki zmienione względem bazy, w release całe repozytorium (albo `mutation_scope: all` w sekcji obszaru) | nie |
 | `flaky` | release | testy niestabilne (powtarzane uruchomienia) | nie |
@@ -178,6 +178,10 @@ Moduł technik (`detect_*.py`, `rules_*.py`) jest obszarem albo kilkoma obszaram
 | `dependencies` | full, release | zależności Python, npm, Go, Rust, NuGet i Gradle: przypięcie wersji, plik blokady, zgodność z manifestem (obszar całego repozytorium) | nie |
 | `names` | staged, full, release | nazwy plików, katalogów i identyfikatorów względem słownika członów polskich; propozycja zmiany nazwy (zmienne `DANACO_CODE_MCP_GIT_TEST_NAMES_*`) | zmiana nazwy |
 | `headers` | staged, full, release | nagłówki: konkretne pola Responsibility i Dependencies, data w polu Version, język komentarzy | nie |
+| `properties` | full, release | właściwości na danych losowych: Hypothesis (Python), fuzzing natywny (Go), cargo fuzz (Rust), fast-check (TypeScript); reguły `properties.*` | nie |
+| `staging` | release | elementy `deploy/release.conf` w stagingu, commit wydania zgodny z HEAD, testy dymne | nie |
+| `design` | full, release | tokeny, kontrast WCAG AA, księga znaku, komponenty i standard interfejsu (`danaco-interface-guard`) | nie |
+| `performance` | full, release | budżety paczek frontendu, regresja benchmarków, lintery perflint i prealloc | nie |
 
 Moduły wykrywania (`detect_*.py`, `rules_*.py`, `jsmutate.py`, `configurability.py`) leżą w `danaco_git_test/techniques/`. Adapter `techniques/compat.py` dostarcza im ustalenie silnika, `need`, `run_tool`, `local_program` i `relative` oraz kieruje uruchomienia przez dostawcę programów bieżącego przebiegu: program lokalny działa lokalnie, a gdy go nie ma i skonfigurowano serwer zdalny, uruchomienie idzie na serwer razem z plikami śledzonymi repozytorium (limit 64 MiB; przekroczenie to błąd z opisem).
 
@@ -185,8 +189,9 @@ Korpus etapu 2 (51 przypadków) leży w `danaco_git_test/corpus/<obszar>/<ekosys
 
 ## 10. Braki
 
-- Schemat narzędzia zdalnego (`ProgramsRun`) po stronie serwera jest niepotwierdzony; sprawdza go test z zastępnikiem połączenia.
-- Obszary dalszych patchów #14 (dane losowe, kontrakty, zestawy Python i TypeScript, SEO, runtime w przeglądarce, projekt graficzny, platformy) są przepinane po ich dostarczeniu tą samą drogą: moduł do `danaco_git_test/techniques/`, importy przez adapter `compat`, obszar w `areas/techniques.py`, testy do `services/git-test/tests/`.
+- Schemat narzędzia zdalnego (`ProgramsRun`) sprawdza `services/programs/tests/test_programs_remote_provider.py` na prawdziwym serwerze Programs (stdio, tryb local); próba na żywo wariantów `vm` i `github` wymaga zwolnienia wdrożenia.
+- Testy właściwości proptest (Rust) nie mają generatora: są zwykłymi testami obszaru `tests`, a obszar `properties` uruchamia cele `cargo fuzz`.
+- Nowy obszar dodaje się modułem w `danaco_git_test/areas/` (rejestracja dekoratorem `@register`, wykrycie przez `registry.discover`), etapem w `cli.LEVEL_STAGES` i testami w `services/git-test/tests/`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

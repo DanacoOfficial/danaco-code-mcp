@@ -155,6 +155,15 @@ def design_tables(counts: dict[str, list[int]], design: object) -> None:
         add(counts, rule, len(getattr(design, prefix + "_BUGS")), len(getattr(design, prefix + "_OKS")))
 
 
+def tool_tables(counts: dict[str, list[int]]) -> None:
+    """Funkcja liczy tabele przypadków fuzzingu właściwości (Go, Rust, TypeScript) i kontroli współbieżności Rust (ThreadSanitizer i Miri)."""
+    import test_fuzz_properties as fuzz, test_performance_area as performance, test_rust_race as race  # noqa: E401,PLC0415
+    for rule, bugs, oks in (("performance.bundle-budget", performance.BUNDLE_BUGS, performance.BUNDLE_OKS), ("performance.benchmark-regression", performance.REGRESSION_BUGS, performance.REGRESSION_OKS),
+                            ("performance.benchmark-missing", performance.MISSING_BUGS, performance.MISSING_OKS), ("performance.linter", performance.LINT_BUGS, performance.LINT_OKS),("properties.fuzz-crash", fuzz.GO_BUGS + fuzz.RUST_BUGS + fuzz.TS_BUGS, fuzz.GO_OKS + fuzz.RUST_OKS + fuzz.TS_OKS),
+                            ("race.data-race", race.RACE_BUGS, race.RACE_OKS), ("race.undefined-behavior", race.UB_BUGS, race.UB_OKS)):
+        add(counts, rule, len(bugs), len(oks))
+
+
 def case_tables(counts: dict[str, list[int]]) -> None:
     """Funkcja liczy tabele przypadków testów Lighthouse, przeglądarki, budowy, mutacji, stagingu i designu (reguly seo, runtime, mutation, staging i design)."""
     import test_design_area as design, test_mutation_rules, test_runtime, test_seo, test_staging_area as staging  # noqa: E401,PLC0415
@@ -165,6 +174,7 @@ def case_tables(counts: dict[str, list[int]]) -> None:
                             ("staging.commit-mismatch", staging.MISMATCH_BUGS, staging.MISMATCH_OKS), ("staging.smoke-failed", staging.SMOKE_BUGS, staging.SMOKE_OKS)):
         add(counts, rule, len(bugs), len(oks))
     design_tables(counts, design)
+    tool_tables(counts)
 
 
 def example_counts() -> dict[str, list[int]]:

@@ -175,6 +175,11 @@ def _body(text: str, start: int) -> tuple[str, int]:
     return text[start + 1:], len(text)
 
 
+#: Publiczne nazwy funkcji pomocniczych dla modułów, które uruchamiają vitest i czytają bloki kodu (fuzzing właściwości).
+vitest_report = _vitest_report
+block_body = _body
+
+
 def hollow_tests(root: str, files: list[str] | None) -> list[Finding]:
     """Funkcja wykrywa testy-wydmuszki vitest i jest: bez asercji, z asercją tautologiczną albo samymi migawkami."""
     found = []

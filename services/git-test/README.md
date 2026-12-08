@@ -29,6 +29,11 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 | `danaco_git_test/areas/` | obszary wbudowane (moduł na rodzinę kontroli); wzorzec: `conflicts.py`; `repository.py`: białe znaki, commity, martwy kod, testy powłoki, jakość testów, testy dotknięte zmianą, testy właściwości |
 | `danaco_git_test/machines.py` | wariant `vm`: sesje testowe brokera maszyn dla platform projektu, raport z polem `machine` ustaleń |
 | `danaco_git_test/github_runner.py`, `github_job.py`, `github_workflow.py` | wariant `github`: uruchomienia workflow na hoście, krok workflow w zadaniu GitHub, treść i instalacja workflow |
+| `danaco_git_test/areas/staging.py`, `design.py`, `performance.py` | obszary `staging` (wydania w stagingu i testy dymne), `design` (tokeny, księga znaku, komponenty) i `performance` (paczki, benchmarki, lintery) |
+| `danaco_git_test/design_tokens.py` | wczytywanie tokenów projektu graficznego, odwołania `var(--...)`, kontrast WCAG |
+| `danaco_git_test/techniques/properties/go_fuzz.py`, `rust_fuzz.py`, `typescript_fuzz.py` | fuzzing właściwości Go, Rust i TypeScript |
+| `danaco_git_test/techniques/detect_rust_race.py` | ThreadSanitizer i Miri dla Rust (obszar `race`) |
+| `danaco_git_test/techniques/performance/` | budżety paczek (`bundles.py`), regresja benchmarków (`benchmarks.py`), lintery wydajności (`lint.py`) |
 | `danaco_git_test/cli.py` | polecenie `danaco-git-test` (`python3 -m danaco_git_test`, launcher `bin/danaco-git-test`) z poziomami haków |
 | `plugin-interface.md` | opis interfejsu wtyczek: obszary, dostawca programów, korpus, narzędzie MCP |
 | `tests/` | testy silnika (`python3 -B -m unittest discover -s tests -p 'test_*.py'`) |
@@ -56,8 +61,8 @@ działających w zakresie poziomu; `--scope` bez poziomu uruchamia wszystkie obs
 |---|---|---|---|
 | `pre-commit` | `staged` | zmiany w indeksie | static, rules, hollow, config, standard, secrets |
 | `pre-push` | `changed` | pliki zmienione od punktu rozgałęzienia z gałęzią bazową i pliki nowe | static, ecosystems, rules, deep, hollow, tests, config, standard, secrets |
-| `full` | `full` | wszystkie pliki śledzone | etapy `pre-push` oraz race, quality, mutation, migrations, dependencies, names, headers, contracts, properties, property, web |
-| `release` | `release` | wszystkie pliki śledzone | etapy `full` oraz flaky i audit |
+| `full` | `full` | wszystkie pliki śledzone | etapy `pre-push` oraz race, quality, mutation, migrations, dependencies, names, headers, contracts, properties, property, web, design, performance |
+| `release` | `release` | wszystkie pliki śledzone | etapy `full` oraz flaky, audit i staging |
 
 Tryb wyniku (`--mode report` albo `block`, domyślnie pole `mode` pliku `.github/git-test.json`, a bez niego `block`) decyduje o kodzie wyjścia: `report` kończy się
 kodem 0 mimo ustaleń, `block` kodem 1. Brak programu (krok `missing`) jest niepowodzeniem tylko w trybie `block` zakresów `full` i `release`. Opcja `--only`
@@ -263,6 +268,55 @@ wypisywane jest saldo minut Actions organizacji, gdy API je podaje. Co 10 s stan
 trafiają do dziennika jako zdarzenie `machine-progress`. Zatrzymanie (`stop`) anuluje uruchomienia w toku (`gh run cancel`), a ich maszyny
 zostają niewykonane (zdarzenie `unit-interrupted`), więc `resume` uruchamia je ponownie; maszyny zakończone są przenoszone. Raport maszyny
 pochodzi z artefaktu; brak artefaktu albo raport bez kroków daje krok `missing`. Zasady wyniku i opcji są takie jak w wariancie vm.
+
+## Obszary staging, design i performance oraz fuzzing i współbieżność Rust
+
+Wszystkie progi i ścieżki ustawia sekcja `areas.<obszar>` pliku `.github/git-test.json` (zasady w sekcji „Progi i ścieżki obszarów”). Repozytorium bez plików danego
+obszaru nie daje ustaleń; brak programu daje krok `missing` (`environment.*`), a nie zaliczenie.
+
+**`staging`** (zakres `release`, etap 7). Warunek: plik `deploy/release.conf` z sekcjami `[element:<nazwa>]`. Stan stagingu wypisuje `python3 deploy/releases.py status`
+(wiersze `<element>: staging=<wydanie> production=<wydanie>`; `-` oznacza brak). Reguły: `staging.not-staged` (element bez wydania w stagingu), `staging.commit-mismatch`
+(commit z końcówki nazwy wydania `<data>-<godzina>-<commit>` nie jest początkiem skrótu HEAD) i `staging.smoke-failed` (testy dymne `tests/smoke/run.sh` albo pytest
+katalogu `tests/smoke` kończą się kodem niezerowym). Pola: `status_command`, `smoke_command`. Niedziałające polecenie stanu to `environment.staging-unavailable`.
+
+**`design`** (zakresy `full` i `release`, etap 4). Tokeny leżą w `design/tokens/*.json`: obiekt zagnieżdżony, liść to `{"value": "#111111"}`, nazwa tokenu to ścieżka z kropkami
+(`color.text`), a zmienna CSS to `--` i ścieżka z myślnikami (`--color-text`); lista `pairs` zawiera pary `[kolor, tło]` do kontroli kontrastu.
+
+| Reguła | Warunek zgłoszenia |
+|---|---|
+| `design.literal-color` | kolor wpisany wprost (szesnastkowy, `rgb(`, `hsl(`) w źródle poza definicją zmiennej `--nazwa: wartość`; poza CSS tylko przy właściwości koloru |
+| `design.token-undefined` | `var(--x)` bez wartości zastępczej, a `--x` nie jest ani tokenem, ani własną właściwością zdefiniowaną w źródłach |
+| `design.token-unused` | zmienna tokenu nie występuje w żadnym źródle |
+| `design.tokens-invalid` | plik tokenów nie jest JSON, nie jest obiektem, liść nie ma niepustej wartości tekstowej albo dwa tokeny dają tę samą zmienną |
+| `design.contrast` | kontrast pary z `pairs` jest niższy niż 4,5 (WCAG AA), para ma zły kształt albo wskazuje nieznany token; kolory inne niż `#rgb` i `#rrggbb` są pomijane |
+| `design.component-without-tokens` | `<katalog>/<nazwa>/<nazwa>.css` w katalogu `components` albo `komponenty` nie używa `var(--` |
+| `design.component-without-test` | brak pliku testu (`*.test.*`, `*.spec.*`, `*_test.*`, `test_*`) o nazwie zawierającej nazwę komponentu |
+| `design.brand-incomplete` | `design/brand` nie ma `README.md` albo pliku `logo*.svg` |
+| `design.interface-standard` | program `danaco-interface-guard file <plik>` kończy się kodem 1 dla pliku `.css` lub `.js` komponentu (kod inny niż 0 i 1 to `environment.interface-guard-failed`) |
+
+Pole `interface_guard_command` zmienia polecenie programu kontroli interfejsu.
+
+**`performance`** (zakresy `full` i `release`, etap 4).
+
+| Reguła | Warunek zgłoszenia i pola |
+|---|---|
+| `performance.bundle-budget` | plik zbudowany dobrany wzorcem glob ma po gzip (poziom 9) więcej KB niż budżet; pole `bundle_budgets` (lista `{glob, max_kb}`), domyślnie 300 KB dla `dist/**/*.js` i `build/**/*.js` oraz 100 KB dla `*.css` |
+| `performance.benchmark-regression` | wynik benchmarku wolniejszy od wartości bazowej o więcej niż `regression_percent` (domyślnie 10); wartości bazowe w pliku `baseline` (domyślnie `benchmarks/baseline.json`, obiekt `{"go:BenchmarkParse": 1200}` w ns; ekosystemy `python`, `go`, `rust`) |
+| `performance.benchmark-missing` | wpis wartości bazowych bez wyniku benchmarku |
+| `performance.linter` | zgłoszenie perflint (przez `pylint`, pole `perflint_command`) albo prealloc (pole `prealloc_command`) |
+
+Benchmarki uruchamiają się tylko dla ekosystemów z wpisami w pliku wartości bazowych: pytest-benchmark, `go test -bench` i criterion (`cargo bench`). Lint wydajności Rust to grupa
+`clippy::perf` analizy statycznej głębokiej.
+
+**Fuzzing właściwości** (obszar `properties`, reguła `properties.fuzz-crash`). Go: funkcje `Fuzz*` z plików `_test.go` oraz cele generowane dla eksportowanych funkcji o parametrach
+prostych (`string`, `[]byte`, `bool`, liczby), uruchamiane przez `go test -overlay` bez zapisu w drzewie; wejście powodujące awarię zapisuje `go test` w `testdata/fuzz/<cel>/`.
+Rust: cele `cargo fuzz run` z `fuzz/fuzz_targets` na łańcuchu `fuzz_toolchain` (domyślnie `nightly`). TypeScript: dla pakietu z zależnością `fast-check` generowany tymczasowo plik
+`zz-git-test-fuzz.test.ts` z właściwością na eksportowaną funkcję czystą (bez `throw` i wejścia-wyjścia w ciele). Pola: `fuzz_seconds` (domyślnie 5, Go i Rust), `fuzz_targets`
+(domyślnie 20, Go), `fuzz_runs` (domyślnie 100, TypeScript), `fuzz_timeout`. Testy właściwości proptest są zwykłymi testami obszaru `tests`.
+
+**Współbieżność Rust** (obszar `race`). ThreadSanitizer: `cargo +nightly test -Zbuild-std --target <host>` z `RUSTFLAGS=-Zsanitizer=thread` (wymaga komponentu `rust-src`),
+reguła `race.data-race` z miejscem pierwszego ujęcia stosu w repozytorium. Miri: `cargo +nightly miri test` tylko dla projektów z `unsafe`, reguła `race.undefined-behavior`;
+brak komponentu miri to `environment.miri-missing`. Pola: `thread_sanitizer` i `miri` (domyślnie włączone), `race_toolchain`, `race_timeout`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
