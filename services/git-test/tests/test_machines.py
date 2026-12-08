@@ -150,6 +150,10 @@ class MachineSessionTests(MachineCase):
         self.assertTrue(all(result["name"].startswith("linux: ") for result in report["results"]))
         self.assertEqual(self.operations(), [("start", "linux"), ("przeslij", "linux"), ("polecenie", "linux"), ("koniec", "linux")])
         self.assertEqual(self.broker.requests[0]["test"], {"project": os.path.basename(self.directory.name)})
+        tracked = subprocess.run(["git", "-C", self.work, "ls-files"], capture_output=True, text=True, check=True).stdout.split()
+        self.assertIn("c.py", tracked)
+        self.assertFalse([name for name in tracked if name.startswith(machines.EXCLUDED_DIRECTORY)])
+        self.assertFalse({item["path"] for item in findings} - {"c.py", "."})
 
     def test_the_archive_holds_the_commit_tree_and_the_package_code_without_bytecode(self) -> None:
         self.commit({"src/a.py": "X = 1\n"})

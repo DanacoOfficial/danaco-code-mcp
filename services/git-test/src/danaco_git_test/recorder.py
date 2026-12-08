@@ -152,6 +152,15 @@ class Recorder:
             self._save(force=True)
             return results
 
+    def unit_interrupted(self, unit: str, reason: str) -> None:
+        """Zapisuje jednostkę przerwaną na prośbę o zatrzymanie: jednostka zostaje niewykonana, więc wznowienie wykona ją ponownie."""
+        with self.lock:
+            self.running.pop(unit, None)
+            self.state["current"] = self._current()
+            self.log.event("unit-interrupted", unit=unit, reason=reason)
+            self._touch()
+            self._save(force=True)
+
     def _finish_unit(self, unit: str, results: list[AreaResult], carried: bool) -> None:
         """Dolicza jednostkę do wykonanych, zapisuje jej ustalenia i wyniki w stanie i dzienniku."""
         units = self.state["units"]

@@ -28,6 +28,7 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 | `danaco_git_test/corpus.py`, `corpus/` | korpus wstrzykniętych błędów obszarów |
 | `danaco_git_test/areas/` | obszary wbudowane (moduł na rodzinę kontroli); wzorzec: `conflicts.py`; `repository.py`: białe znaki, commity, martwy kod, testy powłoki, jakość testów, testy dotknięte zmianą, testy właściwości |
 | `danaco_git_test/machines.py` | wariant `vm`: sesje testowe brokera maszyn dla platform projektu, raport z polem `machine` ustaleń |
+| `danaco_git_test/github_runner.py`, `github_job.py`, `github_workflow.py` | wariant `github`: uruchomienia workflow na hoście, krok workflow w zadaniu GitHub, treść i instalacja workflow |
 | `danaco_git_test/cli.py` | polecenie `danaco-git-test` (`python3 -m danaco_git_test`, launcher `bin/danaco-git-test`) z poziomami haków |
 | `plugin-interface.md` | opis interfejsu wtyczek: obszary, dostawca programów, korpus, narzędzie MCP |
 | `tests/` | testy silnika (`python3 -B -m unittest discover -s tests -p 'test_*.py'`) |
@@ -149,8 +150,7 @@ obszar z ekosystemami: pliki ich rozszerzeń i manifesty), wracają do kolejki b
 dotyczą najnowszego commita. Migawka znika po przebiegu; obie opcje wymagają dziennika.
 
 Każde polecenie sterowania przyjmuje `--json`. Narzędzie GitTest ma te same akcje (`action`: `run`, `status`, `results`, `stop`, `resume`, `list`),
-pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`fast`, `vm` zawsze w tle; `github`
-daje błąd `unavailable` do czasu wdrożenia jego wykonawcy).
+pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`fast`; `vm` i `github` zawsze w tle).
 
 ## Szybkość: pamięć podręczna, równoległość i budżety czasu
 
@@ -219,6 +219,50 @@ Kroki raportu mają nazwę poprzedzoną platformą (`linux: znaczniki konfliktu`
 liczy `missing` jako niepowodzenie w trybie `block` niezależnie od zakresu, więc obszar jest zaliczony tylko wtedy, gdy przeszedł na każdej
 maszynie planu. Wariant vm działa w zakresach `full` i `release` (maszyna dostaje drzewo bez historii i gałęzi bazowej) i nie przyjmuje
 opcji `--fix`, `--snapshot` ani `--follow-commits` (kod wyjścia 2). Narzędzie GitTest zwraca błąd `unavailable`, gdy gniazdo brokera nie istnieje.
+Katalog `.danaco-git-test/` trafia do `.git/info/exclude` repozytorium w maszynie, więc kod pakietu nie jest częścią sprawdzanej migawki.
+
+## Wariant github: maszyny GitHub
+
+Opcja `--variant github` (narzędzie GitTest: `variant=github`, zawsze w tle) wykonuje przebieg w uruchomieniach workflow
+`.github/workflows/git-test.yml` (moduł `github_runner.py`, program `gh` z uwierzytelnieniem konta). Każda platforma z pola `platforms` jest
+jednostką dziennika i osobnym uruchomieniem; uruchomienia działają naraz.
+
+| Platforma (`platforms`) | Maszyna GitHub (`runs-on`) |
+|---|---|
+| `linux` | `ubuntu-latest` |
+| `linux-arm64` | `ubuntu-24.04-arm` (tylko wariant github) |
+| `windows-x64` | `windows-latest` |
+| `windows-arm64` | `windows-11-arm` |
+| `android` | `ubuntu-latest` z Android SDK maszyny (`ANDROID_HOME`) |
+
+**Instalacja workflow.** Wzorzec repozytorium Danaco nie zawiera workflow (testy działają na serwerze Danaco), więc plik zapisuje wyłącznie
+polecenie `danaco-git-test github install [--path P] [--force]` (moduł `github_workflow.py`; inna treść istniejącego pliku bez `--force` daje
+kod 2). Dalsze kroki: commit i wypchnięcie pliku, włączenie GitHub Actions w repozytorium oraz sekret repozytorium albo organizacji
+`DANACO_GIT_TEST_TOKEN` z dostępem do odczytu `DanacoOfficial/danaco-code-mcp`.
+
+**Workflow** ma wyłącznie wyzwalacz `workflow_dispatch` (żadnego uruchomienia przy push ani pull request), uprawnienia `contents: read`
+i `checks: write` oraz wejścia przekazywane do kroku przez zmienne środowiska:
+
+| Wejście | Znaczenie |
+|---|---|
+| `commit` | testowany commit (HEAD hosta) |
+| `scope` | `full` albo `release` |
+| `machine` | platforma z tabeli powyżej |
+| `run_id` | identyfikator przebiegu hosta; nazwa uruchomienia to `git-test <run_id> <machine>` |
+| `areas` | obszary po przecinku (puste: wszystkie obszary zakresu) |
+| `code_ref` | tag `DanacoOfficial/danaco-code-mcp` z pakietem: zmienna `DANACO_CODE_MCP_GIT_TEST_GITHUB_CODE_REF`, domyślnie najnowsze wydanie |
+
+Pamięć podręczna kompilacji leży w `.danaco-git-test/cache` (`actions/cache` z kluczem z plików blokad). Krok `python -m danaco_git_test.github_job`
+(moduł `github_job.py`) zakłada przebieg sprawdzenia `danaco/git-test (<maszyna>)` i co 10 s aktualizuje go wierszem postępu (tytuł
+i streszczenie) oraz JSON-em stanu (pole `text`: jednostki, testy, ustalenia); na końcu ustawia wynik `success` albo `failure` z adnotacjami
+ustaleń (po 50 w żądaniu), a raport JSON zapisuje jako artefakt `git-test-<maszyna>` (7 dni).
+
+**Przebieg na hoście.** Warunki: plik workflow w commicie HEAD, włączone GitHub Actions, commit wypchnięty i znany tag pakietu; niespełniony
+warunek daje krok `missing` każdej maszyny planu z ustaleniem `environment.machine-unavailable`, bez uruchomień workflow. Przed startem
+wypisywane jest saldo minut Actions organizacji, gdy API je podaje. Co 10 s stan uruchomienia (`gh run view`) i stan z przebiegu sprawdzenia
+trafiają do dziennika jako zdarzenie `machine-progress`. Zatrzymanie (`stop`) anuluje uruchomienia w toku (`gh run cancel`), a ich maszyny
+zostają niewykonane (zdarzenie `unit-interrupted`), więc `resume` uruchamia je ponownie; maszyny zakończone są przenoszone. Raport maszyny
+pochodzi z artefaktu; brak artefaktu albo raport bez kroków daje krok `missing`. Zasady wyniku i opcji są takie jak w wariancie vm.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

@@ -12,18 +12,20 @@
 
 Przebieg w tle zakłada dziennik w procesie wywołującym (identyfikator jest znany od razu), a polecenie `danaco-git-test --run-id ID` w osobnej sesji
 procesów zapisuje do niego postęp; wyjście polecenia trafia do pliku `output.txt` dziennika. Wariant `fast` działa na tym hoście, wariant `vm`
-w sesjach testowych brokera maszyn (tylko w tle, gdy gniazdo brokera istnieje), a wariant `github` (maszyny GitHub) jest jawnym błędem
-`unavailable` do czasu wdrożenia jego wykonawcy, nigdy zaliczeniem."""
+w sesjach testowych brokera maszyn (gdy gniazdo brokera istnieje), a wariant `github` w uruchomieniach workflow `git-test.yml` (gdy repozytorium
+ma workflow, włączone GitHub Actions i wypchnięty commit HEAD); warianty vm i github działają zawsze w tle. Niedostępny wariant to jawny błąd
+`unavailable`, nigdy zaliczenie."""
 from __future__ import annotations
 
 import os
 import subprocess
 import sys
 
-from danaco_git_test import engine, machines, run_commands, run_session, runs, settings
+from danaco_git_test import engine, github_runner, machines, run_commands, run_session, runs, settings
 from danaco_git_test.report import Report
 
 VARIANTS = ("fast", "vm", "github")
+REMOTE_VARIANTS = ("vm", "github")
 ACTIONS = ("run", "status", "results", "stop", "resume", "list")
 OUTPUT = "output.txt"
 RESUMABLE = ("stopped", "lost", "error")
@@ -31,16 +33,18 @@ SOURCE = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 
 
 class VariantUnavailable(RuntimeError):
-    """Wyjątek VariantUnavailable oznacza wariant wykonania, którego wykonawca nie jest jeszcze dostępny na tym serwerze."""
+    """Wyjątek VariantUnavailable oznacza wariant wykonania, którego warunki nie są spełnione na tym serwerze albo w repozytorium."""
 
 
-def require_variant(variant: str) -> None:
-    """Funkcja zgłasza VariantUnavailable dla wariantu bez wykonawcy na tym serwerze: vm bez gniazda brokera maszyn i github, z opisem, czego brakuje."""
+def require_variant(variant: str, path: str = "") -> None:
+    """Funkcja zgłasza VariantUnavailable dla wariantu bez spełnionych warunków (vm bez gniazda brokera, github bez warunków repozytorium `path`)."""
     if variant == "vm" and not machines.available():
         raise VariantUnavailable(f"wariant vm wymaga brokera maszyn z pakietami testowymi; gniazdo {machines.socket_path()} nie istnieje "
                                  f"(zmienna {machines.SOCKET_VARIABLE})")
     if variant == "github":
-        raise VariantUnavailable("wariant github wymaga workflow .github/workflows/git-test.yml i wykonawcy GitHub (etap 5 planu git-test); dziś działa wariant fast")
+        problem = github_runner.available(engine.repository_root(path or os.getcwd()))
+        if problem:
+            raise VariantUnavailable(f"wariant github: {problem}")
 
 
 def command_argv(path: str, mode: str, scope: str, areas: list[str]) -> list[str]:

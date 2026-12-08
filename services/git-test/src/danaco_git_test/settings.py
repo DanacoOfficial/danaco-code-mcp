@@ -209,6 +209,7 @@ DESCRIPTION = [
     ("CACHE_MAX_GB", "limit rozmiaru pamięci podręcznej repozytorium w GB (1..100000); po przebiegu usuwane są najdawniej używane podkatalogi narzędzi", "40"),
     ("TEST_EVENTS_FILE", "plik zdarzeń testów przebiegu (tests.jsonl); ustawia go silnik dla programów potomnych, które zapisują wynik każdego testu (plugin pytest, reporter vitest)", "brak (ustawia silnik)"),
     ("BROKER_SOCKET", "gniazdo brokera maszyn wariantu vm (sesje testowe stref linux, windows, windows-arm i android)", "/run/danaco-vm-broker/api.sock"),
+    ("GITHUB_CODE_REF", "tag danaco-code-mcp z pakietem danaco_git_test dla workflow wariantu github (wejście code_ref)", "najnowsze wydanie DanacoOfficial/danaco-code-mcp"),
     ("STALL_KILL_SECONDS", "sekundy zawieszenia, po których programy bieżącej jednostki dostają SIGTERM, a jednostka ustalenie engine.step-stalled (10..86400)", "600"),
     ("AREA_<OBSZAR>_<KLUCZ>", "nadpisanie progu albo ścieżki obszaru (na przykład AREA_RULES_LENGTH_MAX_COMPLEXITY=12, AREA_TESTS_TEST_TIMEOUT=900); wartość to JSON albo napis; ma pierwszeństwo przed sekcją areas.<obszar> pliku .github/git-test.json", "wartości z pliku konfiguracji repozytorium albo wartości domyślne obszaru"),
     ("NODE_MODULES", "katalog globalnych modułów node z Playwrightem (NODE_PATH sondy przeglądarki)", "wynik `npm root -g`"),

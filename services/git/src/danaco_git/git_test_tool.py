@@ -33,7 +33,7 @@ DESCRIPTION = """Testuje projekt Danaco programem danaco-git-test: znajduje bł�
 
 # Instrukcje
 - action: run (domyślnie) uruchamia przebieg; status, results, stop i resume działają na przebiegu run_id (status i results bez run_id: najnowszy); list zwraca przebiegi od najnowszego.
-- variant: fast (domyślnie, ten serwer), vm (sesje testowe brokera maszyn dla platform z pola platforms pliku .github/git-test.json: linux, windows-x64, windows-arm64, android) albo github (maszyny GitHub). vm działa zawsze w tle, tylko w trybie check i zakresach full i release; ustalenia mają pole machine. Bez gniazda brokera vm zwraca błąd unavailable; github zwraca unavailable, dopóki jego wykonawca nie jest wdrożony.
+- variant: fast (domyślnie, ten serwer), vm (sesje testowe brokera maszyn dla platform z pola platforms pliku .github/git-test.json: linux, windows-x64, windows-arm64, android) albo github (uruchomienia workflow .github/workflows/git-test.yml na maszynach GitHub; instalacja: danaco-git-test github install). vm i github działają zawsze w tle, tylko w trybie check i zakresach full i release; ustalenia mają pole machine. Bez gniazda brokera vm zwraca błąd unavailable, a github bez workflow w commicie HEAD, włączonych GitHub Actions albo wypchniętego commita.
 - background=true uruchamia przebieg w tle i od razu zwraca run_id; postęp daje action=status (jednostki wykonane z wszystkich, niezaliczone, ustalenia według reguł, bieżący krok, czas bez postępu), ustalenia na bieżąco action=results.
 - follow_commits=true (z background) testuje migawkę commita; po nowym commicie obszary ze zmienionymi plikami wracają do kolejki bez zaczynania od nowa.
 - action=stop kończy bieżącą jednostkę i zapisuje raport częściowy; action=resume wykonuje tylko jednostki niewykonane, gdy commit i zmiany się nie zmieniły, a inaczej wszystkie.
@@ -103,10 +103,10 @@ def handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     try:
         if action in ("status", "results", "stop", "list"):
             return _control(action, arg)
-        tool_actions.require_variant(variant)
+        tool_actions.require_variant(variant, core.text_argument(arg, "path", high=4096) or os.getcwd())
         return _run(action, arg, variant)
     except tool_actions.VariantUnavailable as error:
-        raise core.ToolError("unavailable", str(error), "Użyj variant=fast albo poczekaj na wdrożenie wykonawcy wariantu.") from None
+        raise core.ToolError("unavailable", str(error), "Użyj variant=fast albo spełnij warunek wariantu podany w komunikacie.") from None
     except runs.RunError as error:
         raise core.ToolError("not_found", str(error), "Sprawdź run_id; wykaz przebiegów zwraca action=list.") from None
     except (engine.GitTestError, registry.RegistryError, settings.SettingsError) as error:
@@ -120,11 +120,12 @@ def _areas_listing(path: str) -> core.ToolResult:
 
 
 def _background(action: str, arg: dict[str, Any], variant: str, path: str, mode: str, scope: str, names: list[str]) -> core.ToolResult:
-    """Uruchamia przebieg (run) albo wznowienie (resume) w tle i od razu zwraca run_id; wariant vm dostaje opcję `--variant vm`."""
-    if variant == "vm" and (mode == "fix" or arg.get("follow_commits") or scope not in ("full", "release")):
-        raise engine.GitTestError("wariant vm działa w trybie check, w zakresach full i release i bez follow_commits (maszyna testuje przesłany commit HEAD)")
+    """Uruchamia przebieg (run) albo wznowienie (resume) w tle i od razu zwraca run_id; warianty vm i github dostają opcję `--variant`."""
+    remote = variant in tool_actions.REMOTE_VARIANTS
+    if remote and (mode == "fix" or arg.get("follow_commits") or scope not in ("full", "release")):
+        raise engine.GitTestError(f"wariant {variant} działa w trybie check, w zakresach full i release i bez follow_commits (maszyny testują commit HEAD)")
     extra = ["--follow-commits"] if arg.get("follow_commits") else []
-    extra += ["--variant", "vm"] if variant == "vm" else []
+    extra += ["--variant", variant] if remote else []
     run_id = tool_actions.start_background(tool_actions.command_argv(engine.repository_root(path), mode, scope, names) + extra if action == "run" else [],
                                            resume=runs.RunLog.open(core.text_argument(arg, "run_id", high=64) or "").id if action == "resume" else "")
     _emit(path, f"przebieg {run_id} w tle")
@@ -132,7 +133,7 @@ def _background(action: str, arg: dict[str, Any], variant: str, path: str, mode:
 
 
 def _run(action: str, arg: dict[str, Any], variant: str = "fast") -> core.ToolResult:
-    """Wykonuje akcje run i resume: w tle (od razu run_id; wariant vm zawsze) albo w procesie serwera z dziennikiem i raportem."""
+    """Wykonuje akcje run i resume: w tle (od razu run_id; warianty vm i github zawsze) albo w procesie serwera z dziennikiem i raportem."""
     path = core.text_argument(arg, "path", high=4096) or os.getcwd()
     mode = core.choice_argument(arg, "mode", engine.MODES, "check")
     scope = core.choice_argument(arg, "scope", SCOPES, "full")
@@ -142,7 +143,7 @@ def _run(action: str, arg: dict[str, Any], variant: str = "fast") -> core.ToolRe
     registry.discover(current.plugins)
     if names == [AREAS_LIST]:
         return _areas_listing(path)
-    if action == "resume" or arg.get("background") or variant == "vm":
+    if action == "resume" or arg.get("background") or variant in tool_actions.REMOTE_VARIANTS:
         return _background(action, arg, variant, path, mode, scope, names)
     root = engine.repository_root(path)
     report, run_id = tool_actions.run_logged(root, mode, scope, names, current, lambda line: _emit(root, line))

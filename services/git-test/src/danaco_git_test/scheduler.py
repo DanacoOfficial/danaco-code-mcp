@@ -11,7 +11,8 @@
 """Harmonogram jednostek przebiegu. Najwyżej `jobs` obszarów działa naraz w wątkach (programy kontroli są osobnymi procesami, więc wątki
 nie ograniczają równoległości), a każdy wątek dostaje kopię zmiennych kontekstu przebiegu (katalog tymczasowy, plik zdarzeń testów, pamięć
 podręczna). Zapis przebiegu (`Recorder`) i podążanie za commitami działają wyłącznie w wątku wywołującym. Prośba o zatrzymanie wstrzymuje
-uruchamianie nowych jednostek, a jednostki w toku kończą się normalnie. Wyniki są ułożone w kolejności planu niezależnie od kolejności zakończenia."""
+uruchamianie nowych jednostek, a jednostki w toku kończą się normalnie albo zgłaszają UnitInterrupted i zostają niewykonane. Wyniki są ułożone
+w kolejności planu niezależnie od kolejności zakończenia."""
 from __future__ import annotations
 
 import contextvars
@@ -26,6 +27,10 @@ if TYPE_CHECKING:
     from danaco_git_test.recorder import Recorder
 
 RunOne = Callable[[object], list[AreaResult]]
+
+
+class UnitInterrupted(Exception):
+    """Wyjątek UnitInterrupted zgłasza jednostka przerwana na prośbę o zatrzymanie (na przykład anulowany przebieg workflow); jednostka zostaje niewykonana."""
 
 
 def requeue(done: list, queue: list, results: list[AreaResult], changed: list[str], recorder: Recorder | None) -> None:
@@ -65,7 +70,12 @@ class Scheduler:
     def _finish(self, future: Future) -> None:
         """Zapisuje wynik zakończonej jednostki i po nowym commicie przenosi do kolejki obszary dotknięte zmianą."""
         area = self.running.pop(future)
-        unit_results = future.result()
+        try:
+            unit_results = future.result()
+        except UnitInterrupted as interrupted:
+            if self.recorder is not None:
+                self.recorder.unit_interrupted(area.id, str(interrupted))
+            return
         if self.recorder is not None:
             unit_results = self.recorder.unit_end(area.id, unit_results)
         self.results.extend(unit_results)

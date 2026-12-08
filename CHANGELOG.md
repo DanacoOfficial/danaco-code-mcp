@@ -32,8 +32,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Wynik każdego testu na bieżąco w pliku `tests.jsonl` przebiegu: plugin pytest (także z pytest-xdist), reporter vitest 3+, wiersze
   `go test -json` i podsumowania `cargo test`; pole `tests` stanu (zaplanowane, wykonane, zaliczone, niezaliczone, pominięte), zdarzenie
   `test-result` dla testu niezaliczonego i licznik testów w wierszu postępu.
-- Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`, `vm` w tle; `github` daje błąd
-  `unavailable` do wdrożenia wykonawcy), `run_id`, `background`, `follow_commits`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
+- Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`; `vm` i `github` w tle),
+  `run_id`, `background`, `follow_commits`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
 - Trwała pamięć podręczna kompilacji programu `danaco-git-test` wspólna dla drzew roboczych repozytorium (`<projekt>/build/git-test`, zmienne
   `CACHE_DIR` i `CACHE_MAX_GB`, domyślnie 40 GB z usuwaniem najdawniej używanych podkatalogów): `CARGO_TARGET_DIR`, `GOCACHE`, `GOMODCACHE`
   i przyrostowy mypy. Równoległe obszary (`JOBS`, domyślnie liczba rdzeni; tryb fix po kolei) z własnym katalogiem roboczym każdego obszaru.
@@ -45,6 +45,11 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   brokera maszyn (gniazdo `DANACO_CODE_MCP_GIT_TEST_BROKER_SOCKET`) dla platform z pola `platforms` pliku `.github/git-test.json` (`linux`,
   `windows-x64`, `windows-arm64`, `android`), maszyny naraz jako jednostki dziennika, archiwum drzewa commita z kodem pakietu, `koniec` sesji
   zawsze, pole `machine` ustaleń i krok `missing` z ustaleniem `environment.machine-unavailable` liczony jako niepowodzenie w każdym zakresie.
+- Wariant `github` programu `danaco-git-test` (`--variant github`, narzędzie GitTest `variant=github`, moduły `github_runner.py`, `github_job.py`,
+  `github_workflow.py`): jedno uruchomienie workflow `git-test.yml` (tylko `workflow_dispatch`) na platformę (`ubuntu-latest`, `ubuntu-24.04-arm`,
+  `windows-latest`, `windows-11-arm`, Android na `ubuntu-latest`), postęp z przebiegu sprawdzenia `danaco/git-test (<maszyna>)` co 10 s,
+  adnotacje ustaleń, raport z artefaktu, saldo minut Actions, zatrzymanie anulujące uruchomienia i wznowienie powtarzające maszyny niewykonane
+  (zdarzenie `unit-interrupted`). Workflow zapisuje polecenie `danaco-git-test github install`, bo wzorzec repozytorium nie zawiera workflow.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje
@@ -150,6 +155,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Fixed
 
+- Wariant `vm`: katalog `.danaco-git-test/` z kodem pakietu trafia do `.git/info/exclude` repozytorium w maszynie, więc nie jest sprawdzany
+  jako kod projektu.
 - Budowa wydania (`deploy/releases.py build`) przechodzi: `deploy/release.conf` pomija katalogi `corpus` (przypadki testowe weryfikacji z celowo
   błędnym kodem, na których `compileall` kończył się błędem). Test `tests/integration/test_release_recipe_compiles.py` kompiluje każdy plik
   Pythona, który przepis umieszcza w wydaniu.

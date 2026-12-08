@@ -16,7 +16,8 @@ kodem 1; brak programu jest niepowodzeniem tylko w trybie `block` zakresów full
 2 błąd wywołania, konfiguracji albo zgłoszenia statusu commita, 3 przebieg zatrzymany na prośbę.
 
 Każdy przebieg (bez `--no-run-log`) ma dziennik w katalogu `DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`: postęp, zawieszenie, ustalenia na bieżąco, zatrzymanie
-i wznowienie obsługują polecenia `runs`, `status`, `watch`, `results`, `stop` i `resume` (moduł run_commands)."""
+i wznowienie obsługują polecenia `runs`, `status`, `watch`, `results`, `stop` i `resume` (moduł run_commands). Polecenie `github install [--force]`
+zapisuje workflow wariantu github w repozytorium (moduł github_workflow)."""
 from __future__ import annotations
 
 import argparse
@@ -26,7 +27,8 @@ import sys
 import time
 from collections.abc import Callable, Iterable
 
-from danaco_git_test import VERSION, budget, engine, follow, machines, registry, run_commands, run_session, runs, settings, status
+from danaco_git_test import (VERSION, budget, engine, follow, github_runner, github_workflow, machines, registry, run_commands, run_session, runs,
+                             settings, status)
 from danaco_git_test.area import SCOPES
 from danaco_git_test.recorder import Recorder
 from danaco_git_test.report import Report
@@ -36,7 +38,8 @@ STRICT_SCOPES = ("full", "release")
 RESULT_MODES = ("report", "block")
 DEFAULT_RESULT_MODE = "block"
 STOPPED_EXIT_CODE = 3
-VARIANTS = ("fast", "vm")
+VARIANTS = ("fast", "vm", "github")
+REMOTE_VARIANTS = {"vm": machines.run_all, "github": github_runner.run_all}
 #: Nazwy etapów skryptu weryfikacji wzorca repozytorium wskazują obszary silnika, więc dotychczasowe wywołania `--only` działają bez zmian.
 STAGE_ALIASES = {
     "static": ("conflicts", "whitespace", "commits", "dead-code"),
@@ -92,7 +95,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--snapshot", action="store_true", help="testuje migawkę commita HEAD w drzewie roboczym dziennika; edycja plików w trakcie nie zmienia wyniku")
     parser.add_argument("--follow-commits", action="store_true", help="migawka podąża za nowymi commitami: wykonane obszary ze zmienionymi plikami wracają do kolejki")
     parser.add_argument("--variant", choices=VARIANTS, default="fast",
-                        help="miejsce wykonania: fast (ten serwer) albo vm (sesje testowe brokera maszyn dla platform z pola platforms, zakres full albo release)")
+                        help="miejsce wykonania: fast (ten serwer), vm (sesje testowe brokera maszyn) albo github (workflow git-test.yml na maszynach GitHub); "
+                             "vm i github testują platformy z pola platforms w zakresie full albo release")
     parser.add_argument("--run-id", default="", help="identyfikator dziennika przebiegu założonego wcześniej (uruchomienie w tle przez narzędzie GitTest)")
     parser.add_argument("--version", action="version", version=f"danaco-git-test {VERSION}")
     return parser
@@ -193,7 +197,7 @@ def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[st
     """Uruchamia wybrane obszary z zakresem mutacji z opcji `--mutation-scope`; pusta lista obszarów daje pusty raport bez wywołania `engine.run`.
 
     Przy wznowieniu obszary przeniesione z poprzedniego przebiegu (pole `carried` zapisu) nie są wykonywane ponownie, a ich wyniki poprzedzają wyniki nowe."""
-    if arguments.variant == "vm":
+    if arguments.variant in REMOTE_VARIANTS:
         return machine_report(arguments, root, scope, areas, recorder)
     if recorder is not None and recorder.carried:
         areas = [area.id for area in registry.select(areas, scope) if area.id not in recorder.carried]
@@ -211,10 +215,13 @@ def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[st
 
 
 def machine_report(arguments: argparse.Namespace, root: str, scope: str, areas: list[str] | None, recorder: Recorder | None) -> Report:
-    """Funkcja wykonuje wariant vm (moduł machines) i zwraca raport z wynikami wszystkich maszyn planu, poprzedzonymi wynikami przeniesionymi przy wznowieniu."""
+    """Funkcja wykonuje wariant vm albo github i zwraca raport z wynikami wszystkich maszyn planu.
+
+    Wariant vm wykonuje moduł machines, a github moduł github_runner; wyniki przeniesione przy wznowieniu poprzedzają wyniki nowe."""
     started = time.monotonic()
+    run_all = REMOTE_VARIANTS[arguments.variant]
     try:
-        results = machines.run_all(root, scope, areas, engine.load_config(root), recorder, arguments.run_id or (recorder.log.id if recorder else ""))
+        results = run_all(root, scope, areas, engine.load_config(root), recorder, arguments.run_id or (recorder.log.id if recorder else ""))
     except ValueError as error:
         raise engine.GitTestError(str(error)) from None
     if recorder is not None:
@@ -294,20 +301,21 @@ def finish_log(recorder: Recorder | None, report: Report, level: str, mode: str,
 def status_conflict(arguments: argparse.Namespace, scope: str) -> bool:
     """Funkcja zwraca prawdę i wypisuje powód, gdy opcje przebiegu się wykluczają.
 
-    Wykluczają się `--post-status` z zakresem innym niż full i release albo z opcją `--only` lub `--areas` oraz wariant vm z opcją `--fix`,
-    `--snapshot` albo `--follow-commits`."""
+    Wykluczają się `--post-status` z zakresem innym niż full i release albo z opcją `--only` lub `--areas` oraz warianty vm i github z opcją
+    `--fix`, `--snapshot` albo `--follow-commits`."""
     if arguments.post_status and (scope not in STRICT_SCOPES or arguments.only or arguments.areas):
         print("danaco-git-test: status commita wymaga poziomu full albo release bez opcji --only i --areas", file=sys.stderr)
         return True
-    if arguments.variant == "vm" and (work_mode(arguments) == "fix" or arguments.snapshot or arguments.follow_commits):
-        print("danaco-git-test: wariant vm testuje przesłany commit HEAD, więc nie przyjmuje opcji --fix, --snapshot ani --follow-commits", file=sys.stderr)
+    if arguments.variant in REMOTE_VARIANTS and (work_mode(arguments) == "fix" or arguments.snapshot or arguments.follow_commits):
+        print(f"danaco-git-test: wariant {arguments.variant} testuje commit HEAD na maszynach, więc nie przyjmuje opcji --fix, --snapshot ani --follow-commits",
+              file=sys.stderr)
         return True
     return False
 
 
 def outcome(arguments: argparse.Namespace, root: str, report: Report, recorder: Recorder | None, level: str, mode: str) -> int:
     """Funkcja wypisuje raport, kończy dziennik, zgłasza status commita i zwraca kod wyjścia przebiegu."""
-    strict = mode == "block" and (report.scope in STRICT_SCOPES or arguments.variant == "vm")
+    strict = mode == "block" and (report.scope in STRICT_SCOPES or arguments.variant in REMOTE_VARIANTS)
     add_budget_step(level, report)
     passed = report.succeeded(strict)
     print(render(report, arguments, level, mode, passed, strict))
@@ -339,14 +347,34 @@ def run(arguments: argparse.Namespace, resume: runs.RunLog | None = None) -> int
     return outcome(arguments, root, report, recorder, level, mode)
 
 
+def github_command(argv: list[str]) -> int:
+    """Funkcja wykonuje polecenie `github install [--path P] [--force]`: zapisuje workflow wariantu github w repozytorium i wypisuje dalsze kroki."""
+    parser = argparse.ArgumentParser(prog="danaco-git-test github", description="Workflow wariantu github programu danaco-git-test.")
+    parser.add_argument("action", choices=("install",))
+    parser.add_argument("--path", default=".", help="katalog w repozytorium (domyślnie bieżący)")
+    parser.add_argument("--force", action="store_true", help="nadpisuje istniejący plik workflow o innej treści")
+    arguments = parser.parse_args(argv)
+    try:
+        path = github_workflow.install(engine.repository_root(arguments.path), arguments.force)
+    except (engine.GitTestError, github_workflow.WorkflowError) as error:
+        print(f"danaco-git-test: {error}", file=sys.stderr)
+        return 2
+    print(f"workflow zapisany: {path}\ndalej: commit i wypchnięcie pliku, włączenie GitHub Actions w repozytorium oraz sekret {github_workflow.TOKEN_SECRET} "
+          f"z dostępem do odczytu {github_workflow.CODE_REPOSITORY}; uruchomienie: danaco-git-test --variant github --scope full")
+    return 0
+
+
 def main(argv: list[str] | None = None, resume: runs.RunLog | None = None) -> int:
     """Funkcja main jest punktem wejścia polecenia i zwraca kod wyjścia.
 
     Kod 0 oznacza przebieg zaliczony albo tryb report, 1 przebieg niezaliczony, 2 błąd wywołania, konfiguracji lub statusu, a 3 przebieg
-    zatrzymany na prośbę. Pierwszy argument `runs`, `status`, `watch`, `results`, `stop` albo `resume` wybiera polecenie sterowania."""
+    zatrzymany na prośbę. Pierwszy argument `runs`, `status`, `watch`, `results`, `stop` albo `resume` wybiera polecenie sterowania, a `github`
+    polecenie instalacji workflow."""
     argv = list(sys.argv[1:] if argv is None else argv)
     if resume is None and argv and argv[0] in run_commands.COMMANDS:
         return run_commands.main(argv)
+    if resume is None and argv[:1] == ["github"]:
+        return github_command(argv[1:])
     arguments = build_parser().parse_args(argv)
     arguments.argv = argv
     try:
