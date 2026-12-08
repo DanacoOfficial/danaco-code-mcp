@@ -84,7 +84,8 @@ class Recorder:
         self.last_cpu = 0
         self.last_state = 0.0
         self.stalled = False
-        self.killed_unit = ""
+        self.running: dict[str, str] = {}  # Jednostki w toku z czasem startu; przy wykonaniu równoległym jest ich kilka naraz.
+        self.killed: set[str] = set()
         self.stopping = threading.Event()
         self.thread: threading.Thread | None = None
         self.rules: Counter[str] = Counter()
@@ -119,11 +120,18 @@ class Recorder:
             self._touch()
             self._save(force=True)
 
+    def _current(self) -> dict:
+        """Zwraca opis bieżącego kroku: jednostki w toku (pole `unit` łączy ich nazwy) i najwcześniejszy czas startu; bez jednostek pusty słownik."""
+        if not self.running:
+            return {}
+        return {"unit": ", ".join(self.running), "units": list(self.running), "since": min(self.running.values())}
+
     def unit_start(self, unit: str) -> None:
-        """Zapisuje początek jednostki `unit` jako bieżący krok."""
+        """Zapisuje początek jednostki `unit` i dopisuje ją do bieżącego kroku."""
         with self.lock:
-            self.state["current"] = {"unit": unit, "since": runs.now()}
-            self.killed_unit = ""
+            self.running[unit] = runs.now()
+            self.killed.discard(unit)
+            self.state["current"] = self._current()
             self.log.event("unit-start", unit=unit)
             self._touch()
             self._save(force=True)
@@ -132,12 +140,14 @@ class Recorder:
         """Zapisuje koniec jednostki z jej ustaleniami; jednostka przerwana przez nadzorcę dostaje ustalenie `engine.step-stalled`. Zwraca wyniki jednostki."""
         with self.lock:
             self.poll_tests()
-            if self.killed_unit == unit:
+            if unit in self.killed:
+                self.killed.discard(unit)
                 finding = Finding("engine.step-stalled", ".", 1, 1, f"jednostka {unit} nie robiła postępu przez {self.kill_seconds} s i została przerwana",
                                   "sprawdź program jednostki (pętla, oczekiwanie na wejście, blokada) albo zwiększ DANACO_CODE_MCP_GIT_TEST_STALL_KILL_SECONDS", unit)
                 results = [*results, AreaResult(unit, f"{unit}: zawieszenie", FAIL, 0.0, [finding.render()], [finding])]
             self._finish_unit(unit, results, carried=False)
-            self.state["current"] = {}
+            self.running.pop(unit, None)
+            self.state["current"] = self._current()
             self._touch()
             self._save(force=True)
             return results
@@ -236,8 +246,8 @@ class Recorder:
             if idle >= self.stall_seconds and not self.stalled:
                 self.stalled = True
                 self.log.event("stall", unit=unit, idle=round(idle, 1), pids=sorted(ticks))
-            if idle >= self.kill_seconds and self.killed_unit != unit:
-                self.killed_unit = unit
+            if idle >= self.kill_seconds and not self.running.keys() <= self.killed:
+                self.killed.update(self.running)
                 for pid in ticks:
                     try:
                         os.kill(pid, signal.SIGTERM)

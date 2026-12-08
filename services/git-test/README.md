@@ -118,7 +118,7 @@ Każdy przebieg polecenia i narzędzia GitTest (bez opcji `--no-run-log`) ma kat
 Jednostką pracy jest obszar. Nadzorca co 5 s porównuje czas od ostatniego zdarzenia z przyrostem czasu procesora programów potomnych
 przebiegu: po `DANACO_CODE_MCP_GIT_TEST_STALL_SECONDS` (domyślnie 120) bez obu zapisuje `stall`, a po `DANACO_CODE_MCP_GIT_TEST_STALL_KILL_SECONDS`
 (domyślnie 600) wysyła SIGTERM programom jednostki i dodaje ustalenie `engine.step-stalled`. Zachowywanych jest `DANACO_CODE_MCP_GIT_TEST_RUNS_KEEP`
-(domyślnie 20) najnowszych dzienników; przebiegi w toku nie są usuwane.
+(domyślnie 20) najnowszych dzienników; trwające przebiegi nie są usuwane.
 
 Wynik każdego testu trafia do `tests.jsonl` na bieżąco; ścieżkę pliku programy dostają w zmiennej `DANACO_CODE_MCP_GIT_TEST_TEST_EVENTS_FILE`.
 Nadzorca czyta przyrost pliku, a pole `tests` stanu podaje testy zaplanowane (`planned`), wykonane (`done`), zaliczone, niezaliczone, pominięte
@@ -150,6 +150,44 @@ dotyczą najnowszego commita. Migawka znika po przebiegu; obie opcje wymagają d
 Każde polecenie sterowania przyjmuje `--json`. Narzędzie GitTest ma te same akcje (`action`: `run`, `status`, `results`, `stop`, `resume`, `list`),
 pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`fast`; `vm` i `github` dają błąd
 `unavailable` do czasu wdrożenia ich wykonawców).
+
+## Szybkość: pamięć podręczna, równoległość i budżety czasu
+
+**Trwała pamięć podręczna kompilacji** jest wspólna dla drzew roboczych repozytorium, migawek przebiegów i kolejnych przebiegów (moduł `cache.py`).
+
+| Położenie (pierwsze pasujące) | Warunek |
+|---|---|
+| `$DANACO_CODE_MCP_GIT_TEST_CACHE_DIR/<repozytorium>-<skrót>` | zmienna ustawiona |
+| `<projekt>/build/git-test` | katalog główny repozytorium leży w projekcie z zapisywalnym katalogiem `build/` |
+| `$XDG_CACHE_HOME/danaco-git-test/<repozytorium>-<skrót>` | pozostałe repozytoria (bez `XDG_CACHE_HOME`: `~/.cache`) |
+
+Skrót to 12 znaków SHA-256 ścieżki wspólnego katalogu git, więc drzewa robocze jednego repozytorium mają jeden katalog. Podkatalogi narzędzi:
+`cargo-target` (`CARGO_TARGET_DIR`), `gocache` (`GOCACHE`), `gomod` (`GOMODCACHE`) i `mypy` (`MYPY_CACHE_DIR`, mypy działa przyrostowo).
+Po przebiegu, który użył pamięci, najdawniej używane podkatalogi są usuwane, dopóki łączny rozmiar przekracza `DANACO_CODE_MCP_GIT_TEST_CACHE_MAX_GB`
+(domyślnie 40). Katalog pamięci jest pomijany przez regułę `tests.leaves-no-files`.
+
+**Równoległość.** Najwyżej `DANACO_CODE_MCP_GIT_TEST_JOBS` obszarów (domyślnie liczba rdzeni) działa naraz (moduł `scheduler.py`); tryb `fix`
+wykonuje jeden obszar naraz. Każdy obszar ma własny podkatalog katalogu roboczego przebiegu, wyniki raportu mają kolejność planu niezależnie
+od kolejności zakończenia, a pole `current` stanu przebiegu wymienia wszystkie trwające jednostki (`units`). Zatrzymanie wstrzymuje uruchamianie
+nowych jednostek, a trwające jednostki kończą się normalnie. Wewnątrz obszarów równoległość zapewniają programy: `pytest -n auto`, `go test`
+(pakiety równolegle), `cargo test` (wątki testów) i wątki vitest.
+
+**Wybór testów według zmian.** Poziom pre-push (zakres `changed`) uruchamia obszar `changed-tests`: program `danaco-quality-check --base`
+wykonuje tylko testy dotknięte zmianą (Python, JavaScript i TypeScript, Go, Rust) z pamięcią wyników zależną od skrótów plików. W zakresie `full`
+mutacje obejmują tylko pliki zmienione względem gałęzi bazowej.
+
+**Budżety czasu** (moduł `budget.py`, wariant `fast`, ciepła pamięć podręczna):
+
+| Poziom | Budżet | Zmienna |
+|---|---|---|
+| `pre-commit` | 30 s | `DANACO_CODE_MCP_GIT_TEST_BUDGET_PRE_COMMIT_SECONDS` |
+| `pre-push` | 180 s | `DANACO_CODE_MCP_GIT_TEST_BUDGET_PRE_PUSH_SECONDS` |
+| `full` | 900 s | `DANACO_CODE_MCP_GIT_TEST_BUDGET_FULL_SECONDS` |
+| `release` | 2700 s | `DANACO_CODE_MCP_GIT_TEST_BUDGET_RELEASE_SECONDS` |
+
+Przebieg bez poziomu korzysta z budżetu poziomu swojego zakresu, a wartość 0 wyłącza budżet. Przekroczenie dopisuje krok `engine` o statusie `ok`
+z ustaleniem `engine.budget-exceeded` (czas przebiegu i pięć najwolniejszych kroków) oraz ostrzeżenie na stderr; ustalenie nie zmienia wyniku
+ani kodu wyjścia.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

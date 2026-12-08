@@ -23,7 +23,7 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ElementTree
 
-from danaco_git_test import test_events
+from danaco_git_test import cache, test_events
 
 from danaco_git_test.techniques.compat import TOOLING_PREFIXES, Finding, ToolFailure, need, read_text, relative, run_tool
 
@@ -130,10 +130,11 @@ def _ruff_run(root: str, targets: list[str]) -> list[Finding]:
 
 
 def _mypy(root: str, targets: list[str], config: dict, workdir: str) -> list[Finding]:
+    """Funkcja uruchamia mypy w trybie ścisłym i przyrostowym z pamięcią podręczną repozytorium i zwraca błędy typów; inny kod wyjścia bez wyniku to ToolFailure."""
     program = need("mypy")
-    environment = {"MYPY_CACHE_DIR": os.path.join(workdir, "mypy-cache")}
+    environment = {"MYPY_CACHE_DIR": cache.path("mypy", os.path.join(workdir, "mypy-cache"))}
     interpreter = virtual_environment(root, config)[0]
-    arguments = [program, "--strict", "--no-incremental", "--ignore-missing-imports", "--explicit-package-bases", *ANNOTATION_ARGUMENTS, "--output", "json", *(["--python-executable", interpreter] if interpreter else []),
+    arguments = [program, "--strict", "--ignore-missing-imports", "--explicit-package-bases", *ANNOTATION_ARGUMENTS, "--output", "json", *(["--python-executable", interpreter] if interpreter else []),
                  *config.get("mypy_arguments", []), *targets]
     code, output, errors = run_tool(arguments, root, 600, environment)
     found = []

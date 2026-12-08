@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
+from danaco_git_test.cache import remove_tree  # noqa: E402
 from danaco_git_test.settings import Settings  # noqa: E402
 
 # Dzienniki przebiegów testów trafiają do katalogu tymczasowego procesu testów, a nie do katalogu stanu konta; katalog znika po zakończeniu procesów.
@@ -30,6 +31,11 @@ if not os.environ.get("DANACO_CODE_MCP_GIT_TEST_RUNS_DIR"):
     RUNS_DIRECTORY = tempfile.mkdtemp(prefix="git-test-runs-")
     os.environ["DANACO_CODE_MCP_GIT_TEST_RUNS_DIR"] = RUNS_DIRECTORY
     atexit.register(shutil.rmtree, RUNS_DIRECTORY, True)
+# Trwała pamięć podręczna kompilacji testów leży w katalogu tymczasowym procesu testów, a nie w katalogu projektu ani w $XDG_CACHE_HOME.
+if not os.environ.get("DANACO_CODE_MCP_GIT_TEST_CACHE_DIR"):
+    CACHE_DIRECTORY = tempfile.mkdtemp(prefix="git-test-cache-")
+    os.environ["DANACO_CODE_MCP_GIT_TEST_CACHE_DIR"] = CACHE_DIRECTORY
+    atexit.register(remove_tree, CACHE_DIRECTORY)
 
 
 class Repository(unittest.TestCase):

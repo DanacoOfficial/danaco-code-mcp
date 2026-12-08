@@ -23,12 +23,12 @@ import traceback
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from danaco_git_test import changed_lines, follow, registry, sandbox
+from danaco_git_test import cache, changed_lines, registry, sandbox, scheduler
 from danaco_git_test.area import SCOPES, AreaContext
 from danaco_git_test.finding import FAIL, AreaResult, Finding
 from danaco_git_test.providers import ProgramMissing, ProviderChain
 from danaco_git_test.report import Report
-from danaco_git_test.settings import Settings, child_environment
+from danaco_git_test.settings import Settings, child_environment, integer
 
 if TYPE_CHECKING:
     from danaco_git_test.recorder import Recorder
@@ -141,47 +141,21 @@ def _narrower(root: str, scope: str) -> Callable[[list[AreaResult]], list[AreaRe
     return lambda results: changed_lines.narrow(results, changed)
 
 
-def _requeue(done: list, queue: list, results: list[AreaResult], changed: list[str], recorder: Recorder | None) -> None:
-    """Funkcja przenosi do kolejki wykonane obszary, których wejście obejmuje zmienione pliki nowego commita, i usuwa ich dotychczasowe wyniki."""
-    again = [area for area in done if follow.affected(area, changed)]
-    identifiers = {area.id for area in again}
-    results[:] = [result for result in results if result.area not in identifiers]
-    done[:] = [area for area in done if area.id not in identifiers]
-    queue.extend(area for area in again if area not in queue)
-    if recorder is not None:
-        recorder.requeue(sorted(identifiers), changed)
-
-
-def _run_units(selected: list, make_context: Callable[[], AreaContext], narrow: Callable[[list[AreaResult]], list[AreaResult]], results: list[AreaResult],
-               recorder: Recorder | None, advance: Callable[[], list[str] | None] | None = None) -> None:
-    """Funkcja wykonuje obszary z kolejki i dopisuje ich wyniki do `results`.
-
-    Zapis przebiegu dostaje początek i koniec każdej jednostki, a prośba o zatrzymanie kończy pętlę przed kolejną jednostką. Funkcja `advance`
-    (podążanie za commitami) po każdej jednostce zwraca pliki zmienione przez nowy commit, a wykonane obszary z tymi plikami wracają do kolejki."""
-    queue, done = list(selected), []
-    while queue:
-        if recorder is not None and recorder.stop_requested():
-            return
-        area = queue.pop(0)
-        if recorder is not None:
-            recorder.unit_start(area.id)
-        unit_results = narrow(run_area(area, make_context()))
-        if recorder is not None:
-            unit_results = recorder.unit_end(area.id, unit_results)
-        results.extend(unit_results)
-        done.append(area)
-        changed = advance() if advance is not None else None
-        if changed:
-            _requeue(done, queue, results, changed, recorder)
+def jobs_for(mode: str, jobs: int | None) -> int:
+    """Zwraca liczbę jednostek wykonywanych naraz: podaną, a bez niej zmienną `DANACO_CODE_MCP_GIT_TEST_JOBS` (domyślnie liczba rdzeni); tryb fix zawsze 1."""
+    if mode == "fix":
+        return 1
+    return jobs if jobs is not None else integer("JOBS", os.cpu_count() or 1, 1, 1024)
 
 
 def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: list[str] | None = None, settings: Settings | None = None,
         providers: ProviderChain | None = None, files: list[str] | None = None, recorder: Recorder | None = None,
-        advance: Callable[[], list[str] | None] | None = None) -> Report:
+        advance: Callable[[], list[str] | None] | None = None, jobs: int | None = None) -> Report:
     """Wykonuje weryfikację: mode check nie zmienia plików, mode fix stosuje poprawki obszarów; scope staged, changed, full albo release; areas zawęża obszary.
 
     Parametr files (względne ścieżki) zastępuje wyznaczanie plików zakresu, gdy wywołujący sam ustalił zakres; recorder zapisuje przebieg do dziennika
-    (plan, jednostki, ustalenia, zatrzymanie na prośbę), a advance podąża za commitami (moduł follow)."""
+    (plan, jednostki, ustalenia, zatrzymanie na prośbę), a advance podąża za commitami (moduł follow). Obszary działają równolegle (`jobs`, moduł scheduler),
+    każdy we własnym podkatalogu katalogu roboczego, a programy kompilujące korzystają z trwałej pamięci podręcznej repozytorium (moduł cache)."""
     if mode not in MODES:
         raise GitTestError(f"tryb {mode!r} nie istnieje; dozwolone {list(MODES)}")
     if scope not in SCOPES:
@@ -199,15 +173,17 @@ def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: lis
     if recorder is not None:
         recorder.plan([area.id for area in selected])
 
-    def make_context() -> AreaContext:
-        """Zwraca kontekst obszaru z plikami odczytanymi w chwili startu jednostki (po nowym commicie lista plików jest aktualna)."""
+    def run_one(area) -> list[AreaResult]:  # noqa: ANN001
+        """Wykonuje obszar z plikami odczytanymi w chwili startu jednostki (po nowym commicie lista plików jest aktualna) we własnym katalogu roboczym."""
         everything = tracked_files(root)
         scoped = files if files is not None else scope_files(root, scope, settings.base, everything)
-        return AreaContext(root, scope, mode, scoped, config, settings, chain, workdir, everything, scoped if scope in ("staged", "changed") else None)
+        own = os.path.join(workdir, area.id)
+        os.makedirs(own, exist_ok=True)
+        return narrow(run_area(area, AreaContext(root, scope, mode, scoped, config, settings, chain, own, everything, scoped if scope in ("staged", "changed") else None)))
 
     try:
-        with sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir,)):
-            _run_units(selected, make_context, narrow, results, recorder, advance)
+        with cache.using(root) as cache_directory, sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir, cache_directory)):
+            scheduler.Scheduler(run_one, results, recorder, advance, jobs_for(mode, jobs)).run(selected)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     return Report(root, scope, mode, results, time.perf_counter() - started)

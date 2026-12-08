@@ -26,7 +26,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.dont_write_bytecode = True
 import support  # noqa: F401
-from danaco_git_test import cli, follow, recorder as recorder_module, run_commands, runs  # noqa: E402
+from danaco_git_test import cli, follow, recorder as recorder_module, run_commands, runs, settings  # noqa: E402
 from danaco_git_test.finding import FAIL, OK, AreaResult, Finding  # noqa: E402
 
 SOURCE = os.path.join(os.path.dirname(HERE), "src")
@@ -228,8 +228,9 @@ class Commands(Base, support.Repository):
         git(self.root, "commit", "-q", "-m", "chore: start")
 
     def run_cli(self, *argv):
-        """Uruchamia polecenie z przechwyconym wyjściem i zwraca kod wyjścia."""
-        return quiet(cli.main, ["--path", self.root, *argv])[0]
+        """Uruchamia polecenie z przechwyconym wyjściem i zwraca kod wyjścia; jednostki działają po kolei, bo testy zatrzymują przebieg po pierwszej z nich."""
+        with settings.override({settings.PREFIX + "JOBS": "1"}):
+            return quiet(cli.main, ["--path", self.root, *argv])[0]
 
     def test_status_from_another_process(self):
         self.assertEqual(self.run_cli("--areas", "conflicts,whitespace"), 0)

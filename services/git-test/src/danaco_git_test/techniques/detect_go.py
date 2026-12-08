@@ -17,7 +17,7 @@ import json
 import os
 import re
 
-from danaco_git_test import test_events
+from danaco_git_test import cache, test_events
 from danaco_git_test.techniques.compat import Finding, ToolFailure, need, read_text, relative, run_tool
 
 ECOSYSTEM = "go"
@@ -31,8 +31,8 @@ HUNK = re.compile(r"^@{2} -(?P<old>\d+)(?:,\d+)? \+\d+(?:,\d+)? @{2}")
 
 
 def go_environment(workdir: str) -> dict[str, str]:
-    """Funkcja zwraca zmienne środowiska z zapisywalnymi pamięciami podręcznymi Go w katalogu przebiegu i lokalnym łańcuchem narzędzi."""
-    return {"GOCACHE": os.path.join(workdir, "gocache"), "GOMODCACHE": os.path.join(workdir, "gomod"), "GOTOOLCHAIN": "local", "GOFLAGS": "-mod=mod"}
+    """Funkcja zwraca zmienne środowiska z pamięciami podręcznymi Go w trwałej pamięci repozytorium (poza przebiegiem z nią: w katalogu przebiegu) i lokalnym łańcuchem narzędzi."""
+    return {"GOCACHE": cache.path("gocache", os.path.join(workdir, "gocache")), "GOMODCACHE": cache.path("gomod", os.path.join(workdir, "gomod")), "GOTOOLCHAIN": "local", "GOFLAGS": "-mod=mod"}
 
 
 def modules(root: str) -> list[str]:

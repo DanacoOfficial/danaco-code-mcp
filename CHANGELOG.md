@@ -34,6 +34,11 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   `test-result` dla testu niezaliczonego i licznik testów w wierszu postępu.
 - Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`; `vm` i `github` dają błąd
   `unavailable` do wdrożenia wykonawców), `run_id`, `background`, `follow_commits`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
+- Trwała pamięć podręczna kompilacji programu `danaco-git-test` wspólna dla drzew roboczych repozytorium (`<projekt>/build/git-test`, zmienne
+  `CACHE_DIR` i `CACHE_MAX_GB`, domyślnie 40 GB z usuwaniem najdawniej używanych podkatalogów): `CARGO_TARGET_DIR`, `GOCACHE`, `GOMODCACHE`
+  i przyrostowy mypy. Równoległe obszary (`JOBS`, domyślnie liczba rdzeni; tryb fix po kolei) z własnym katalogiem roboczym każdego obszaru.
+  Budżety czasu poziomów (pre-commit 30 s, pre-push 180 s, full 900 s, release 2700 s; zmienne `BUDGET_<POZIOM>_SECONDS`) z informacyjnym
+  ustaleniem `engine.budget-exceeded` i pięcioma najwolniejszymi krokami.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

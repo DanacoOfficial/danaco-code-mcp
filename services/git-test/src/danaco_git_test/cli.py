@@ -25,7 +25,7 @@ import json
 import sys
 from collections.abc import Callable, Iterable
 
-from danaco_git_test import VERSION, engine, follow, registry, run_commands, run_session, runs, settings, status
+from danaco_git_test import VERSION, budget, engine, follow, registry, run_commands, run_session, runs, settings, status
 from danaco_git_test.area import SCOPES
 from danaco_git_test.recorder import Recorder
 from danaco_git_test.report import Report
@@ -34,7 +34,6 @@ LEVELS = {"pre-commit": "staged", "pre-push": "changed", "full": "full", "releas
 STRICT_SCOPES = ("full", "release")
 RESULT_MODES = ("report", "block")
 DEFAULT_RESULT_MODE = "block"
-PRE_PUSH_BUDGET_SECONDS = 60
 STOPPED_EXIT_CODE = 3
 #: Nazwy etapów skryptu weryfikacji wzorca repozytorium wskazują obszary silnika, więc dotychczasowe wywołania `--only` działają bez zmian.
 STAGE_ALIASES = {
@@ -256,10 +255,12 @@ def publish_status(arguments: argparse.Namespace, root: str, label: str, report:
     return True
 
 
-def warn_about_budget(level: str, report: Report) -> None:
-    """Wypisuje ostrzeżenie, gdy przebieg poziomu pre-push trwał dłużej niż PRE_PUSH_BUDGET_SECONDS."""
-    if level == "pre-push" and report.seconds > PRE_PUSH_BUDGET_SECONDS:
-        print(f"danaco-git-test: ostrzeżenie: poziom pre-push trwał {report.seconds:.0f} s, dłużej niż {PRE_PUSH_BUDGET_SECONDS} s", file=sys.stderr)
+def add_budget_step(level: str, report: Report) -> None:
+    """Dopisuje do raportu krok informacyjny `engine.budget-exceeded`, gdy przebieg przekroczył budżet czasu poziomu (moduł budget)."""
+    step = budget.check(level, report)
+    if step is not None:
+        report.results.append(step)
+        print(f"danaco-git-test: ostrzeżenie: {step.findings[0].message}", file=sys.stderr)
 
 
 def finish_log(recorder: Recorder | None, report: Report, level: str, mode: str, passed: bool) -> bool:
@@ -283,9 +284,9 @@ def status_conflict(arguments: argparse.Namespace, scope: str) -> bool:
 def outcome(arguments: argparse.Namespace, root: str, report: Report, recorder: Recorder | None, level: str, mode: str) -> int:
     """Funkcja wypisuje raport, kończy dziennik, zgłasza status commita i zwraca kod wyjścia przebiegu."""
     strict = mode == "block" and report.scope in STRICT_SCOPES
+    add_budget_step(level, report)
     passed = report.succeeded(strict)
     print(render(report, arguments, level, mode, passed, strict))
-    warn_about_budget(level, report)
     if finish_log(recorder, report, level, mode, passed):
         return STOPPED_EXIT_CODE
     if not publish_status(arguments, root, level or report.scope, report, passed):

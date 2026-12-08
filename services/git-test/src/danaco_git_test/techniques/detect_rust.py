@@ -18,7 +18,7 @@ import os
 import re
 import subprocess
 
-from danaco_git_test import test_events
+from danaco_git_test import cache, test_events
 from danaco_git_test.techniques.compat import Finding, ToolFailure, need, read_text, relative, run_tool
 
 ECOSYSTEM = "rust"
@@ -41,8 +41,8 @@ def cargo_directories(root: str) -> list[str]:
 
 
 def cargo_environment(workdir: str) -> dict[str, str]:
-    """Funkcja zwraca zmienne środowiska Cargo z katalogiem budowy w katalogu przebiegu."""
-    return {"CARGO_TARGET_DIR": os.path.join(workdir, "cargo-target"), "CARGO_TERM_COLOR": "never"}
+    """Funkcja zwraca zmienne środowiska Cargo z katalogiem budowy w trwałej pamięci repozytorium (poza przebiegiem z nią: w katalogu przebiegu)."""
+    return {"CARGO_TARGET_DIR": cache.path("cargo-target", os.path.join(workdir, "cargo-target")), "CARGO_TERM_COLOR": "never"}
 
 
 def static_deep(root: str, files: list[str] | None, config: dict, workdir: str) -> list[Finding]:
