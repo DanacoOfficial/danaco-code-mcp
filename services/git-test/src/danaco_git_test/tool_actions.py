@@ -11,15 +11,16 @@
 """Akcje przebiegów dla narzędzia MCP GitTest.
 
 Przebieg w tle zakłada dziennik w procesie wywołującym (identyfikator jest znany od razu), a polecenie `danaco-git-test --run-id ID` w osobnej sesji
-procesów zapisuje do niego postęp; wyjście polecenia trafia do pliku `output.txt` dziennika. Wariant `fast` działa na tym hoście; warianty `vm`
-(maszyny wirtualne brokera) i `github` (maszyny GitHub) są jawnym błędem `unavailable` do czasu wdrożenia ich wykonawców, nigdy zaliczeniem."""
+procesów zapisuje do niego postęp; wyjście polecenia trafia do pliku `output.txt` dziennika. Wariant `fast` działa na tym hoście, wariant `vm`
+w sesjach testowych brokera maszyn (tylko w tle, gdy gniazdo brokera istnieje), a wariant `github` (maszyny GitHub) jest jawnym błędem
+`unavailable` do czasu wdrożenia jego wykonawcy, nigdy zaliczeniem."""
 from __future__ import annotations
 
 import os
 import subprocess
 import sys
 
-from danaco_git_test import engine, run_commands, run_session, runs, settings
+from danaco_git_test import engine, machines, run_commands, run_session, runs, settings
 from danaco_git_test.report import Report
 
 VARIANTS = ("fast", "vm", "github")
@@ -34,9 +35,10 @@ class VariantUnavailable(RuntimeError):
 
 
 def require_variant(variant: str) -> None:
-    """Funkcja zgłasza VariantUnavailable dla wariantu innego niż `fast`, z opisem, czego brakuje."""
-    if variant == "vm":
-        raise VariantUnavailable("wariant vm wymaga pakietów testowych brokera maszyn i wykonawcy maszyn (etapy 3 i 4 planu git-test); dziś działa wariant fast")
+    """Funkcja zgłasza VariantUnavailable dla wariantu bez wykonawcy na tym serwerze: vm bez gniazda brokera maszyn i github, z opisem, czego brakuje."""
+    if variant == "vm" and not machines.available():
+        raise VariantUnavailable(f"wariant vm wymaga brokera maszyn z pakietami testowymi; gniazdo {machines.socket_path()} nie istnieje "
+                                 f"(zmienna {machines.SOCKET_VARIABLE})")
     if variant == "github":
         raise VariantUnavailable("wariant github wymaga workflow .github/workflows/git-test.yml i wykonawcy GitHub (etap 5 planu git-test); dziś działa wariant fast")
 

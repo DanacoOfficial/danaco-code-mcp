@@ -33,7 +33,7 @@ DESCRIPTION = """Testuje projekt Danaco programem danaco-git-test: znajduje bł�
 
 # Instrukcje
 - action: run (domyślnie) uruchamia przebieg; status, results, stop i resume działają na przebiegu run_id (status i results bez run_id: najnowszy); list zwraca przebiegi od najnowszego.
-- variant: fast (domyślnie, ten serwer), vm (maszyny wirtualne Linux, Windows, Windows ARM, Android) albo github (maszyny GitHub). Warianty vm i github zwracają błąd unavailable, dopóki ich wykonawcy nie są wdrożeni.
+- variant: fast (domyślnie, ten serwer), vm (sesje testowe brokera maszyn dla platform z pola platforms pliku .github/git-test.json: linux, windows-x64, windows-arm64, android) albo github (maszyny GitHub). vm działa zawsze w tle, tylko w trybie check i zakresach full i release; ustalenia mają pole machine. Bez gniazda brokera vm zwraca błąd unavailable; github zwraca unavailable, dopóki jego wykonawca nie jest wdrożony.
 - background=true uruchamia przebieg w tle i od razu zwraca run_id; postęp daje action=status (jednostki wykonane z wszystkich, niezaliczone, ustalenia według reguł, bieżący krok, czas bez postępu), ustalenia na bieżąco action=results.
 - follow_commits=true (z background) testuje migawkę commita; po nowym commicie obszary ze zmienionymi plikami wracają do kolejki bez zaczynania od nowa.
 - action=stop kończy bieżącą jednostkę i zapisuje raport częściowy; action=resume wykonuje tylko jednostki niewykonane, gdy commit i zmiany się nie zmieniły, a inaczej wszystkie.
@@ -89,7 +89,8 @@ def _control(action: str, arg: dict[str, Any]) -> core.ToolResult:
         return core.ToolResult(data=data, text="\n".join(lines), target=data["root"])
     if action == "results":
         page = tool_actions.results(run_id, int(arg.get("offset") or 0), int(arg.get("limit") or 100))
-        text = "\n".join(f"[{item['rule']}] {item['path']}:{item['line']}:{item['column']}: {item['message']}" for item in page["findings"]) or "brak ustaleń"
+        text = "\n".join(f"[{item['rule']}] {item['path']}:{item['line']}:{item['column']}" + (f" (maszyna {item['machine']})" if item.get("machine") else "")
+                         + f": {item['message']}" for item in page["findings"]) or "brak ustaleń"
         return core.ToolResult(data=page, text=text + (f"\n… kolejna strona: offset {page['next_offset']}" if page["next_offset"] is not None else ""), allow_save=True)
     data = tool_actions.stop(run_id)
     return core.ToolResult(data=data, text=f"przebieg {data['run_id']}: {data['status']}")
@@ -103,7 +104,7 @@ def handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
         if action in ("status", "results", "stop", "list"):
             return _control(action, arg)
         tool_actions.require_variant(variant)
-        return _run(action, arg)
+        return _run(action, arg, variant)
     except tool_actions.VariantUnavailable as error:
         raise core.ToolError("unavailable", str(error), "Użyj variant=fast albo poczekaj na wdrożenie wykonawcy wariantu.") from None
     except runs.RunError as error:
@@ -112,8 +113,26 @@ def handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
         raise core.ToolError("invalid_argument", str(error), "Sprawdź path, scope, mode i areas oraz zmienne DANACO_CODE_MCP_GIT_TEST_*.") from None
 
 
-def _run(action: str, arg: dict[str, Any]) -> core.ToolResult:
-    """Wykonuje akcje run i resume: w tle (od razu run_id) albo w procesie serwera z dziennikiem i raportem."""
+def _areas_listing(path: str) -> core.ToolResult:
+    """Zwraca wykaz obszarów: identyfikator, zakresy, tytuł, możliwość poprawki i programy."""
+    listing = [{"id": area.id, "title": area.title, "scopes": list(area.scopes), "fixable": area.fixable, "programs": list(area.programs)} for area in registry.areas().values()]
+    return core.ToolResult(data={"areas": listing}, text="\n".join(f"{item['id']}\t{','.join(item['scopes'])}\t{item['title']}" for item in listing), target=path)
+
+
+def _background(action: str, arg: dict[str, Any], variant: str, path: str, mode: str, scope: str, names: list[str]) -> core.ToolResult:
+    """Uruchamia przebieg (run) albo wznowienie (resume) w tle i od razu zwraca run_id; wariant vm dostaje opcję `--variant vm`."""
+    if variant == "vm" and (mode == "fix" or arg.get("follow_commits") or scope not in ("full", "release")):
+        raise engine.GitTestError("wariant vm działa w trybie check, w zakresach full i release i bez follow_commits (maszyna testuje przesłany commit HEAD)")
+    extra = ["--follow-commits"] if arg.get("follow_commits") else []
+    extra += ["--variant", "vm"] if variant == "vm" else []
+    run_id = tool_actions.start_background(tool_actions.command_argv(engine.repository_root(path), mode, scope, names) + extra if action == "run" else [],
+                                           resume=runs.RunLog.open(core.text_argument(arg, "run_id", high=64) or "").id if action == "resume" else "")
+    _emit(path, f"przebieg {run_id} w tle")
+    return core.ToolResult(data={"run_id": run_id, "status": "started"}, text=f"przebieg {run_id} uruchomiony w tle; postęp: action=status, run_id={run_id}", target=path)
+
+
+def _run(action: str, arg: dict[str, Any], variant: str = "fast") -> core.ToolResult:
+    """Wykonuje akcje run i resume: w tle (od razu run_id; wariant vm zawsze) albo w procesie serwera z dziennikiem i raportem."""
     path = core.text_argument(arg, "path", high=4096) or os.getcwd()
     mode = core.choice_argument(arg, "mode", engine.MODES, "check")
     scope = core.choice_argument(arg, "scope", SCOPES, "full")
@@ -122,14 +141,9 @@ def _run(action: str, arg: dict[str, Any]) -> core.ToolResult:
     current = settings.Settings.from_environment()
     registry.discover(current.plugins)
     if names == [AREAS_LIST]:
-        listing = [{"id": area.id, "title": area.title, "scopes": list(area.scopes), "fixable": area.fixable, "programs": list(area.programs)} for area in registry.areas().values()]
-        return core.ToolResult(data={"areas": listing}, text="\n".join(f"{item['id']}\t{','.join(item['scopes'])}\t{item['title']}" for item in listing), target=path)
-    if action == "resume" or arg.get("background"):
-        follow = ["--follow-commits"] if arg.get("follow_commits") else []
-        run_id = tool_actions.start_background(tool_actions.command_argv(engine.repository_root(path), mode, scope, names) + follow if action == "run" else [],
-                                               resume=runs.RunLog.open(core.text_argument(arg, "run_id", high=64) or "").id if action == "resume" else "")
-        _emit(path, f"przebieg {run_id} w tle")
-        return core.ToolResult(data={"run_id": run_id, "status": "started"}, text=f"przebieg {run_id} uruchomiony w tle; postęp: action=status, run_id={run_id}", target=path)
+        return _areas_listing(path)
+    if action == "resume" or arg.get("background") or variant == "vm":
+        return _background(action, arg, variant, path, mode, scope, names)
     root = engine.repository_root(path)
     report, run_id = tool_actions.run_logged(root, mode, scope, names, current, lambda line: _emit(root, line))
     data = {**report.to_dict(), "run_id": run_id}

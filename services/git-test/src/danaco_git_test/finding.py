@@ -34,6 +34,7 @@ class Finding:
     reproduction: str = ""
     stack: tuple[str, ...] = field(default_factory=tuple)
     end_line: int = 0  # Ostatni wiersz funkcji albo klasy, której dotyczy ustalenie; 0 oznacza ustalenie jednego wiersza.
+    machine: str = ""  # Wariant vm podaje maszynę (linux, windows-x64, windows-arm64, android); pusty napis oznacza ten serwer.
 
     def place(self) -> str:
         """Zwraca miejsce ustalenia: ścieżka:wiersz:kolumna."""
@@ -43,17 +44,18 @@ class Finding:
 
     def render(self) -> str:
         """Zwraca ustalenie w jednym wierszu: reguła, miejsce, wyjaśnienie, oczekiwana wartość i status poprawki."""
-        text = f"[{self.rule}] {self.place()}: {self.message}"
+        text = f"[{self.rule}] {self.place()}" + (f" (maszyna {self.machine})" if self.machine else "") + f": {self.message}"
         text += f" Oczekiwane: {self.expected}" if self.expected else ""
         text += f" Odtworzenie: {self.reproduction}" if self.reproduction else ""
         return text + (" Poprawiono automatycznie." if self.fix_applied else "")
 
     def to_dict(self) -> dict:
-        """Zwraca ustalenie jako słownik z polami rule, path, line, column, message, expected, fix_applied i polami dodatkowymi (end_line tylko dla zakresu wierszy)."""
+        """Zwraca ustalenie jako słownik z polami rule, path, line, column, message, expected, fix_applied i polami dodatkowymi (end_line i machine tylko, gdy są ustawione)."""
         data = asdict(self)
         data["stack"] = list(self.stack)
-        if not self.end_line:
-            del data["end_line"]
+        for name in ("end_line", "machine"):
+            if not data[name]:
+                del data[name]
         return data
 
     @property

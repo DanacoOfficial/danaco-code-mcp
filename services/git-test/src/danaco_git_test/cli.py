@@ -23,9 +23,10 @@ import argparse
 import dataclasses
 import json
 import sys
+import time
 from collections.abc import Callable, Iterable
 
-from danaco_git_test import VERSION, budget, engine, follow, registry, run_commands, run_session, runs, settings, status
+from danaco_git_test import VERSION, budget, engine, follow, machines, registry, run_commands, run_session, runs, settings, status
 from danaco_git_test.area import SCOPES
 from danaco_git_test.recorder import Recorder
 from danaco_git_test.report import Report
@@ -35,6 +36,7 @@ STRICT_SCOPES = ("full", "release")
 RESULT_MODES = ("report", "block")
 DEFAULT_RESULT_MODE = "block"
 STOPPED_EXIT_CODE = 3
+VARIANTS = ("fast", "vm")
 #: Nazwy etapów skryptu weryfikacji wzorca repozytorium wskazują obszary silnika, więc dotychczasowe wywołania `--only` działają bez zmian.
 STAGE_ALIASES = {
     "static": ("conflicts", "whitespace", "commits", "dead-code"),
@@ -88,7 +90,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--progress", action="store_true", help="wiersz postępu na stderr: jednostki wykonane z wszystkich, niezaliczone, ustalenia, krok, czas")
     parser.add_argument("--no-run-log", action="store_true", help="bez dziennika przebiegu (bez status, watch, stop i resume dla tego przebiegu)")
     parser.add_argument("--snapshot", action="store_true", help="testuje migawkę commita HEAD w drzewie roboczym dziennika; edycja plików w trakcie nie zmienia wyniku")
-    parser.add_argument("--follow-commits", action="store_true", help="migawka podrąża za nowymi commitami: wykonane obszary ze zmienionymi plikami wracają do kolejki")
+    parser.add_argument("--follow-commits", action="store_true", help="migawka podąża za nowymi commitami: wykonane obszary ze zmienionymi plikami wracają do kolejki")
+    parser.add_argument("--variant", choices=VARIANTS, default="fast",
+                        help="miejsce wykonania: fast (ten serwer) albo vm (sesje testowe brokera maszyn dla platform z pola platforms, zakres full albo release)")
     parser.add_argument("--run-id", default="", help="identyfikator dziennika przebiegu założonego wcześniej (uruchomienie w tle przez narzędzie GitTest)")
     parser.add_argument("--version", action="version", version=f"danaco-git-test {VERSION}")
     return parser
@@ -189,6 +193,8 @@ def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[st
     """Uruchamia wybrane obszary z zakresem mutacji z opcji `--mutation-scope`; pusta lista obszarów daje pusty raport bez wywołania `engine.run`.
 
     Przy wznowieniu obszary przeniesione z poprzedniego przebiegu (pole `carried` zapisu) nie są wykonywane ponownie, a ich wyniki poprzedzają wyniki nowe."""
+    if arguments.variant == "vm":
+        return machine_report(arguments, root, scope, areas, recorder)
     if recorder is not None and recorder.carried:
         areas = [area.id for area in registry.select(areas, scope) if area.id not in recorder.carried]
     if areas == []:
@@ -202,6 +208,18 @@ def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[st
     if recorder is not None:
         report.results[:0] = run_session.carried_results(recorder)
     return report
+
+
+def machine_report(arguments: argparse.Namespace, root: str, scope: str, areas: list[str] | None, recorder: Recorder | None) -> Report:
+    """Funkcja wykonuje wariant vm (moduł machines) i zwraca raport z wynikami wszystkich maszyn planu, poprzedzonymi wynikami przeniesionymi przy wznowieniu."""
+    started = time.monotonic()
+    try:
+        results = machines.run_all(root, scope, areas, engine.load_config(root), recorder, arguments.run_id or (recorder.log.id if recorder else ""))
+    except ValueError as error:
+        raise engine.GitTestError(str(error)) from None
+    if recorder is not None:
+        results[:0] = run_session.carried_results(recorder)
+    return Report(root, scope, "check", results, time.monotonic() - started)
 
 
 def execute_logged(arguments: argparse.Namespace, root: str, label: str, scope: str, areas: list[str] | None, current: settings.Settings,
@@ -274,16 +292,22 @@ def finish_log(recorder: Recorder | None, report: Report, level: str, mode: str,
 
 
 def status_conflict(arguments: argparse.Namespace, scope: str) -> bool:
-    """Funkcja zwraca prawdę i wypisuje powód, gdy `--post-status` podano z zakresem innym niż full i release albo z opcją `--only` lub `--areas`."""
+    """Funkcja zwraca prawdę i wypisuje powód, gdy opcje przebiegu się wykluczają.
+
+    Wykluczają się `--post-status` z zakresem innym niż full i release albo z opcją `--only` lub `--areas` oraz wariant vm z opcją `--fix`,
+    `--snapshot` albo `--follow-commits`."""
     if arguments.post_status and (scope not in STRICT_SCOPES or arguments.only or arguments.areas):
         print("danaco-git-test: status commita wymaga poziomu full albo release bez opcji --only i --areas", file=sys.stderr)
+        return True
+    if arguments.variant == "vm" and (work_mode(arguments) == "fix" or arguments.snapshot or arguments.follow_commits):
+        print("danaco-git-test: wariant vm testuje przesłany commit HEAD, więc nie przyjmuje opcji --fix, --snapshot ani --follow-commits", file=sys.stderr)
         return True
     return False
 
 
 def outcome(arguments: argparse.Namespace, root: str, report: Report, recorder: Recorder | None, level: str, mode: str) -> int:
     """Funkcja wypisuje raport, kończy dziennik, zgłasza status commita i zwraca kod wyjścia przebiegu."""
-    strict = mode == "block" and report.scope in STRICT_SCOPES
+    strict = mode == "block" and (report.scope in STRICT_SCOPES or arguments.variant == "vm")
     add_budget_step(level, report)
     passed = report.succeeded(strict)
     print(render(report, arguments, level, mode, passed, strict))

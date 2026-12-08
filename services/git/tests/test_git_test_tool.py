@@ -9,7 +9,7 @@
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Testy narzędzia GitTest: rejestracja w grupie narzędzi git, wykaz obszarów, weryfikacja repozytorium próbnego z ustaleniem w dokładnym miejscu, błąd zakresu
-oraz akcje przebiegów (dziennik, status, stronicowane ustalenia, przebieg w tle, niedostępne warianty vm i github, nieznany przebieg)."""
+oraz akcje przebiegów (dziennik, status, stronicowane ustalenia, przebieg w tle, wariant vm bez gniazda brokera i z niedozwolonymi polami, niedostępny wariant github, nieznany przebieg)."""
 from __future__ import annotations
 
 import json
@@ -26,7 +26,9 @@ class GitTestToolTests(RepoCase):
         super().setUp()
         self.runs = tempfile.TemporaryDirectory()
         self.addCleanup(self.runs.cleanup)
-        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_GIT_TEST_RUNS_DIR": self.runs.name, "DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT": "1"})
+        self.socket = os.path.join(self.runs.name, "broker.sock")
+        patcher = mock.patch.dict(os.environ, {"DANACO_CODE_MCP_GIT_TEST_RUNS_DIR": self.runs.name, "DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT": "1",
+                                               "DANACO_CODE_MCP_GIT_TEST_BROKER_SOCKET": self.socket})
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -101,12 +103,21 @@ class GitTestToolTests(RepoCase):
             time.sleep(0.2)
         self.assertEqual(status["status"], "passed")
 
-    def test_vm_and_github_variants_are_unavailable_yet(self) -> None:
+    def test_vm_without_the_broker_socket_and_github_are_unavailable(self) -> None:
         for variant in ("vm", "github"):
             with self.subTest(variant=variant):
                 result = self.call(path=self.root, variant=variant)
                 self.assertTrue(result.get("isError"))
                 self.assertIn("unavailable", json.dumps(result))
+        self.assertIn("broker.sock", json.dumps(self.call(path=self.root, variant="vm")))
+
+    def test_vm_with_the_broker_socket_rejects_fix_mode_and_the_changed_scope(self) -> None:
+        write(self.runs.name, "broker.sock", "")
+        for arguments in ({"mode": "fix"}, {"scope": "changed"}, {"follow_commits": True}):
+            with self.subTest(arguments=arguments):
+                result = self.call(path=self.root, variant="vm", **arguments)
+                self.assertTrue(result.get("isError"))
+                self.assertIn("invalid_argument", json.dumps(result))
 
     def test_unknown_run_and_finished_stop(self) -> None:
         self.assertIn("not_found", json.dumps(self.call(action="status", run_id="20200101-000000-abcd")))

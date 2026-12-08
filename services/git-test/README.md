@@ -27,6 +27,7 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 | `danaco_git_test/report.py`, `finding.py` | raport (tekst, JSON) i model ustalenia |
 | `danaco_git_test/corpus.py`, `corpus/` | korpus wstrzykniętych błędów obszarów |
 | `danaco_git_test/areas/` | obszary wbudowane (moduł na rodzinę kontroli); wzorzec: `conflicts.py`; `repository.py`: białe znaki, commity, martwy kod, testy powłoki, jakość testów, testy dotknięte zmianą, testy właściwości |
+| `danaco_git_test/machines.py` | wariant `vm`: sesje testowe brokera maszyn dla platform projektu, raport z polem `machine` ustaleń |
 | `danaco_git_test/cli.py` | polecenie `danaco-git-test` (`python3 -m danaco_git_test`, launcher `bin/danaco-git-test`) z poziomami haków |
 | `plugin-interface.md` | opis interfejsu wtyczek: obszary, dostawca programów, korpus, narzędzie MCP |
 | `tests/` | testy silnika (`python3 -B -m unittest discover -s tests -p 'test_*.py'`) |
@@ -148,8 +149,8 @@ obszar z ekosystemami: pliki ich rozszerzeń i manifesty), wracają do kolejki b
 dotyczą najnowszego commita. Migawka znika po przebiegu; obie opcje wymagają dziennika.
 
 Każde polecenie sterowania przyjmuje `--json`. Narzędzie GitTest ma te same akcje (`action`: `run`, `status`, `results`, `stop`, `resume`, `list`),
-pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`fast`; `vm` i `github` dają błąd
-`unavailable` do czasu wdrożenia ich wykonawców).
+pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`fast`, `vm` zawsze w tle; `github`
+daje błąd `unavailable` do czasu wdrożenia jego wykonawcy).
 
 ## Szybkość: pamięć podręczna, równoległość i budżety czasu
 
@@ -188,6 +189,36 @@ mutacje obejmują tylko pliki zmienione względem gałęzi bazowej.
 Przebieg bez poziomu korzysta z budżetu poziomu swojego zakresu, a wartość 0 wyłącza budżet. Przekroczenie dopisuje krok `engine` o statusie `ok`
 z ustaleniem `engine.budget-exceeded` (czas przebiegu i pięć najwolniejszych kroków) oraz ostrzeżenie na stderr; ustalenie nie zmienia wyniku
 ani kodu wyjścia.
+
+## Wariant vm: maszyny wirtualne brokera
+
+Opcja `--variant vm` (narzędzie GitTest: `variant=vm`) wykonuje przebieg w sesjach testowych brokera maszyn (moduł `machines.py`), osobno dla
+każdej platformy z pola `platforms` pliku `.github/git-test.json` (domyślnie `["linux"]`). Maszyny działają naraz, a każda jest jednostką
+dziennika przebiegu (postęp, `status`, `stop`, `resume` jak w wariancie `fast`).
+
+| Platforma (`platforms`) | Strefa brokera |
+|---|---|
+| `linux` | `linux` |
+| `windows-x64` | `windows` |
+| `windows-arm64` | `windows-arm` |
+| `android` | `android` |
+
+Przebieg jednej maszyny przez gniazdo `DANACO_CODE_MCP_GIT_TEST_BROKER_SOCKET` (domyślnie `/run/danaco-vm-broker/api.sock`):
+
+1. `start` z polem `test` (`{"project": <nazwa projektu>}`): sesja z dyskiem pakietu testowego strefy i ciepłą pamięcią projektu;
+   nazwą projektu jest katalog nad `repository`, a poza tym układem nazwa katalogu repozytorium;
+2. `przeslij`: archiwum tar.gz drzewa commita `HEAD` (bez zmian niezatwierdzonych) z kodem pakietu `danaco_git_test` w katalogu
+   `.danaco-git-test/engine`;
+3. `polecenie`: w katalogu `~/praca` konta `danaco` maszyny (`/home/danaco/praca`) repozytorium git z przesłanego drzewa, środowisko `/opt/danaco-test/env.sh` pakietu
+   testowego i `python3 -m danaco_git_test.cli --scope <zakres> --mode report --no-run-log --json`; raport JSON wraca za znacznikiem
+   `@@danaco-git-test-report@@`;
+4. `koniec` zawsze, także po błędzie polecenia; broker usuwa warstwy sesji, więc kolejny przebieg startuje z tego samego pakietu.
+
+Kroki raportu mają nazwę poprzedzoną platformą (`linux: znaczniki konfliktu`), a ustalenia pole `machine`. Brak gniazda, odmowa strefy
+(na przykład brak pakietu testowego) albo wyjście bez raportu dają krok `missing` z ustaleniem `environment.machine-unavailable`; wariant vm
+liczy `missing` jako niepowodzenie w trybie `block` niezależnie od zakresu, więc obszar jest zaliczony tylko wtedy, gdy przeszedł na każdej
+maszynie planu. Wariant vm działa w zakresach `full` i `release` (maszyna dostaje drzewo bez historii i gałęzi bazowej) i nie przyjmuje
+opcji `--fix`, `--snapshot` ani `--follow-commits` (kod wyjścia 2). Narzędzie GitTest zwraca błąd `unavailable`, gdy gniazdo brokera nie istnieje.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

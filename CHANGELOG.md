@@ -32,8 +32,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Wynik każdego testu na bieżąco w pliku `tests.jsonl` przebiegu: plugin pytest (także z pytest-xdist), reporter vitest 3+, wiersze
   `go test -json` i podsumowania `cargo test`; pole `tests` stanu (zaplanowane, wykonane, zaliczone, niezaliczone, pominięte), zdarzenie
   `test-result` dla testu niezaliczonego i licznik testów w wierszu postępu.
-- Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`; `vm` i `github` dają błąd
-  `unavailable` do wdrożenia wykonawców), `run_id`, `background`, `follow_commits`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
+- Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`, `vm` w tle; `github` daje błąd
+  `unavailable` do wdrożenia wykonawcy), `run_id`, `background`, `follow_commits`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
 - Trwała pamięć podręczna kompilacji programu `danaco-git-test` wspólna dla drzew roboczych repozytorium (`<projekt>/build/git-test`, zmienne
   `CACHE_DIR` i `CACHE_MAX_GB`, domyślnie 40 GB z usuwaniem najdawniej używanych podkatalogów): `CARGO_TARGET_DIR`, `GOCACHE`, `GOMODCACHE`
   i przyrostowy mypy. Równoległe obszary (`JOBS`, domyślnie liczba rdzeni; tryb fix po kolei) z własnym katalogiem roboczym każdego obszaru.
@@ -41,6 +41,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   ustaleniem `engine.budget-exceeded` i pięcioma najwolniejszymi krokami (bez kroku `tests.leaves-no-files`, który mierzy cały blok testów).
   Pomiar 2026-12-08, danaco-code-mcp, poziom pre-push: `JOBS=1` 280,8 s, `JOBS=32` 290,8 s, raport identyczny (209 ustaleń); 278–290 s
   zajmuje jeden krok `shell-tests` (`tests/run-all.sh`, pełny zestaw testów repozytorium), więc równoległość obszarów nie skraca tego poziomu.
+- Wariant `vm` programu `danaco-git-test` (`--variant vm`, narzędzie GitTest `variant=vm`, moduł `machines.py`): przebieg w sesjach testowych
+  brokera maszyn (gniazdo `DANACO_CODE_MCP_GIT_TEST_BROKER_SOCKET`) dla platform z pola `platforms` pliku `.github/git-test.json` (`linux`,
+  `windows-x64`, `windows-arm64`, `android`), maszyny naraz jako jednostki dziennika, archiwum drzewa commita z kodem pakietu, `koniec` sesji
+  zawsze, pole `machine` ustaleń i krok `missing` z ustaleniem `environment.machine-unavailable` liczony jako niepowodzenie w każdym zakresie.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

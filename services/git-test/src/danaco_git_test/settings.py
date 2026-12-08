@@ -208,6 +208,7 @@ DESCRIPTION = [
     ("BUDGET_<POZIOM>_SECONDS", "budżet czasu poziomu haka w sekundach (PRE_COMMIT, PRE_PUSH, FULL, RELEASE; 0 wyłącza); przekroczenie daje informacyjne ustalenie engine.budget-exceeded", "PRE_COMMIT 30, PRE_PUSH 180, FULL 900, RELEASE 2700"),
     ("CACHE_MAX_GB", "limit rozmiaru pamięci podręcznej repozytorium w GB (1..100000); po przebiegu usuwane są najdawniej używane podkatalogi narzędzi", "40"),
     ("TEST_EVENTS_FILE", "plik zdarzeń testów przebiegu (tests.jsonl); ustawia go silnik dla programów potomnych, które zapisują wynik każdego testu (plugin pytest, reporter vitest)", "brak (ustawia silnik)"),
+    ("BROKER_SOCKET", "gniazdo brokera maszyn wariantu vm (sesje testowe stref linux, windows, windows-arm i android)", "/run/danaco-vm-broker/api.sock"),
     ("STALL_KILL_SECONDS", "sekundy zawieszenia, po których programy bieżącej jednostki dostają SIGTERM, a jednostka ustalenie engine.step-stalled (10..86400)", "600"),
     ("AREA_<OBSZAR>_<KLUCZ>", "nadpisanie progu albo ścieżki obszaru (na przykład AREA_RULES_LENGTH_MAX_COMPLEXITY=12, AREA_TESTS_TEST_TIMEOUT=900); wartość to JSON albo napis; ma pierwszeństwo przed sekcją areas.<obszar> pliku .github/git-test.json", "wartości z pliku konfiguracji repozytorium albo wartości domyślne obszaru"),
     ("NODE_MODULES", "katalog globalnych modułów node z Playwrightem (NODE_PATH sondy przeglądarki)", "wynik `npm root -g`"),
