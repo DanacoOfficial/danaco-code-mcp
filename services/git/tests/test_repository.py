@@ -2,13 +2,13 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           services/git/tests/test_repository_create.py
-# Responsibility:   Testy narzędzia GitRepositoryCreate.
+# Module:           services/git/tests/test_repository.py
+# Responsibility:   Testy narzędzia GitRepository.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy narzędzia GitRepositoryCreate: szablon, wpis w katalogu, zestaw reguł, kody błędów, cofanie i brak ścieżek serwera."""
+"""Testy narzędzia GitRepository: szablon, wpis w katalogu, zestaw reguł, kody błędów, cofanie i brak ścieżek serwera."""
 from __future__ import annotations
 
 import json
@@ -23,11 +23,11 @@ from unittest import mock
 
 import git_helpers as helpers
 from danaco_core import mcp_core as core
-from danaco_git import repository_catalog, repository_create, repository_remote, repository_scaffold, repository_security, repository_tool
+from danaco_git import repository, repository_catalog, repository_remote, repository_scaffold, repository_security, repository_tool
 from danaco_git.repo import GitError
 
 PROGRAM_DIRECTORY = Path(__file__).resolve().parents[1] / "danaco_git"
-VERIFY_COMMAND = str(Path(__file__).resolve().parents[2] / "verify" / "bin" / "danaco-project-verify")
+VERIFY_COMMAND = str(Path(__file__).resolve().parents[2] / "verify" / "bin" / "danaco-git-test")
 DESCRIPTION = "Projekt próbny do sprawdzenia narzędzia zakładania projektów."
 CATALOG = """## 3. Role
 
@@ -118,7 +118,7 @@ class ScaffoldTests(helpers.unittest.TestCase):
         self.assertEqual(standard.returncode, 0, standard.stdout + standard.stderr)
         command_directory = tempfile.mkdtemp(prefix="verify-command-")
         self.addCleanup(shutil.rmtree, command_directory, True)
-        os.symlink(VERIFY_COMMAND, os.path.join(command_directory, "danaco-project-verify"))
+        os.symlink(VERIFY_COMMAND, os.path.join(command_directory, "danaco-git-test"))
         with_command = {**os.environ, "PATH": command_directory + os.pathsep + os.environ.get("PATH", "")}
         configurability = subprocess.run([sys.executable, "-I", "tools/verify/verify.py", "--level", "full", "--only", "config", "--json"], cwd=directory,
                                          capture_output=True, text=True, env=with_command)
@@ -437,7 +437,7 @@ class ToolTests(helpers.RepoCase):
     def create(self, **extra: object) -> dict:
         arguments = {"name": "acme-sample", "parent_directory": self.parent, "owner": "AcmeOrg", "description": DESCRIPTION,
                      "profile": "usluga", "local_only": True, "format": "json", **extra}
-        return self.raw("GitRepositoryCreate", arguments)
+        return self.raw("GitRepository", arguments)
 
     def raw(self, name: str, arguments: dict) -> dict:
         self._id += 1
@@ -478,7 +478,7 @@ class ToolTests(helpers.RepoCase):
         self.assertNotIn("pustych katalogów się nie zakłada", readme)
         self.assertEqual(oct(os.stat(project).st_mode & 0o7777), "0o2775")
         subject = helpers.git(os.path.join(project, "repository"), "log", "--format=%s")
-        self.assertEqual(subject.strip(), repository_create.COMMIT_SUBJECT)
+        self.assertEqual(subject.strip(), repository.COMMIT_SUBJECT)
         message = helpers.git(os.path.join(project, "repository"), "log", "-1", "--format=%B")
         self.assertIn("Signed-off-by:", message)
         self.assertIn("Co-Authored-By: Danaco Agent", message)
@@ -496,7 +496,7 @@ class ToolTests(helpers.RepoCase):
             self.assertIn("invalid_argument", self.text(result), extra)
 
     def test_missing_required_argument_is_rejected(self) -> None:
-        self.assertTrue(self.raw("GitRepositoryCreate", {"name": "acme"})["isError"])
+        self.assertTrue(self.raw("GitRepository", {"name": "acme"})["isError"])
 
     def test_existing_directory_and_missing_parent(self) -> None:
         os.makedirs(os.path.join(self.parent, "acme-sample"))
@@ -504,7 +504,7 @@ class ToolTests(helpers.RepoCase):
         self.assertIn("not_found", self.text(self.create(name="acme-other", parent_directory=os.path.join(self.parent, "missing"))))
 
     def test_failure_rolls_back_and_keep_on_failure_keeps(self) -> None:
-        with mock.patch.object(repository_create, "build_repository", side_effect=GitError("internal", "błąd próbny")):
+        with mock.patch.object(repository, "build_repository", side_effect=GitError("internal", "błąd próbny")):
             result = self.create()
             self.assertIn("internal", self.text(result))
             self.assertEqual(os.listdir(self.parent), [])
@@ -514,7 +514,7 @@ class ToolTests(helpers.RepoCase):
 
     def test_journal_undoes_in_reverse_order(self) -> None:
         order: list[int] = []
-        journal = repository_create.Journal()
+        journal = repository.Journal()
         journal.add("pierwszy", lambda: order.append(1))
         journal.add("drugi", lambda: order.append(2))
         self.assertEqual(journal.rollback(), (["drugi", "pierwszy"], []))

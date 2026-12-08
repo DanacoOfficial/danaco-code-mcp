@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Uruchomienie `python3 -m danaco_verify` jest równoważne poleceniu danaco-project-verify."""
+"""Uruchomienie `python3 -m danaco_verify` jest równoważne poleceniu danaco-git-test."""
 import sys
 
 from danaco_verify.cli import main

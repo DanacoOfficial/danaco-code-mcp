@@ -2,13 +2,13 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           services/git/src/danaco_git/repository_create.py
-# Responsibility:   Przebieg narzędzia GitRepositoryCreate.
+# Module:           services/git/src/danaco_git/repository.py
+# Responsibility:   Przebieg narzędzia GitRepository.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Przebieg narzędzia GitRepositoryCreate: kontrole, drzewo katalogów, repozytorium zdalne, szablon, push, wpis w katalogu, weryfikacja."""
+"""Przebieg narzędzia GitRepository: kontrole, drzewo katalogów, repozytorium zdalne, szablon, push, wpis w katalogu, weryfikacja."""
 from __future__ import annotations
 
 import os
@@ -23,7 +23,7 @@ from danaco_core import mcp_environment, mcp_guard
 from danaco_git import policy, repository_banner, repository_catalog, repository_remote, repository_scaffold, repository_security
 from danaco_git.repo import GitError
 
-TOOL = "GitRepositoryCreate"
+TOOL = "GitRepository"
 GENERATOR = f"{TOOL} (danaco-git)"
 COMMIT_SUBJECT = "chore(repository): create the repository from the Danaco project template"
 GIT_TIMEOUT_SECONDS = 300

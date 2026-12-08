@@ -47,7 +47,7 @@ pustych katalogów się nie zakłada.
 - Hak `pre-commit`: nagłówki plików, `tools/verify/verify.py --level pre-commit` (analiza statyczna zmienionych plików, konfigurowalność, standard projektu, gitleaks na zmianach w indeksie).
 - Hak `pre-push`: gitleaks na wypychanym zakresie, `tools/verify/verify.py --level pre-push` (testy dotknięte zmianą) i `tests/run-all.sh`.
 - Przed dodaniem pull requestu do kolejki scalania: gałąź aktualna względem `main` i `tools/verify/verify.py --level full` z kodem 0. Kontrole działają wyłącznie lokalnie: GitHub Actions jest wyłączony, a zestaw reguł nie wymaga statusów commitów.
-- Haki włącza polecenie `git config core.hooksPath .githooks` (narzędzie `GitRepositoryCreate` robi to w `repository/`).
+- Haki włącza polecenie `git config core.hooksPath .githooks` (narzędzie `GitRepository` robi to w `repository/`).
 
 ## Praca na kodzie
 

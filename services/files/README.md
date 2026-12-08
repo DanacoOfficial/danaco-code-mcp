@@ -36,7 +36,7 @@ Kodowanie, BOM i końce wierszy istniejącego pliku są zachowane.
 Nagłówek producenta obsługuje program kontroli repozytorium:
 
 - brak nagłówka zgłasza kontrola standardu projektu (`tools/standard/check-project-standard.py`, reguła `headers.required`) w haku
-  `pre-commit`, w pełnej weryfikacji i w narzędziu `ProjectVerify`;
+  `pre-commit`, w pełnej weryfikacji i w narzędziu `GitTest`;
 - pełny nagłówek repozytorium (nota prawna, pola Module, Responsibility, Dependencies, Author, Version, License i stopka) wstawia na żądanie
   `tools/standard/add-headers.py --write`;
 - trzywierszową notę prawną wstawia na żądanie polecenie `tools/danaco-header --apply` (moduł `tools/header/producer_header.py`, bez

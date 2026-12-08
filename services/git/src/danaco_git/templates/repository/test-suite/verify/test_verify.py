@@ -48,8 +48,8 @@ class ScriptLayout(unittest.TestCase):
                 stream.write(text)
 
     def fake_command(self) -> None:
-        """Tworzy polecenie mock danaco-project-verify na PATH, które wypisuje argumenty i kończy się kodem 3."""
-        path = os.path.join(self.bin, "danaco-project-verify")
+        """Tworzy polecenie mock danaco-git-test na PATH, które wypisuje argumenty i kończy się kodem 3."""
+        path = os.path.join(self.bin, "danaco-git-test")
         with open(path, "w", encoding="utf-8") as stream:
             stream.write(FAKE_COMMAND)
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)

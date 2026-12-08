@@ -2,13 +2,13 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           git/tests/test_project_verify_tool.py
-# Responsibility:   Tests of the ProjectVerify MCP tool in the git program.
+# Module:           git/tests/test_git_test_tool.py
+# Responsibility:   Tests of the GitTest MCP tool in the git program.
 # Dependencies:     git/danaco_git/verify_tool.py, danaco_verify
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy narzędzia ProjectVerify: rejestracja w grupie narzędzi git, wykaz obszarów, weryfikacja repozytorium próbnego z ustaleniem w dokładnym miejscu i błąd zakresu."""
+"""Testy narzędzia GitTest: rejestracja w grupie narzędzi git, wykaz obszarów, weryfikacja repozytorium próbnego z ustaleniem w dokładnym miejscu i błąd zakresu."""
 from __future__ import annotations
 
 import json
@@ -17,16 +17,16 @@ import os
 from git_helpers import RepoCase, write, git
 
 
-class ProjectVerifyToolTests(RepoCase):
+class GitTestToolTests(RepoCase):
     def verify(self, **arguments: object) -> dict:
-        """Wywołuje ProjectVerify bez domyślnego pola repo (narzędzie przyjmuje path)."""
+        """Wywołuje GitTest bez domyślnego pola repo (narzędzie przyjmuje path)."""
         self._id += 1
-        self.server.handle({"jsonrpc": "2.0", "id": self._id, "method": "tools/call", "params": {"name": "ProjectVerify", "arguments": arguments}}, sync=True)
+        self.server.handle({"jsonrpc": "2.0", "id": self._id, "method": "tools/call", "params": {"name": "GitTest", "arguments": arguments}}, sync=True)
         return [m for m in self.messages if m.get("id") == self._id][0]["result"]
 
     def test_tool_is_registered_in_the_git_group_with_the_documented_parameters(self) -> None:
         from danaco_git import tools
-        definition = tools.tool_definitions()["ProjectVerify"]
+        definition = tools.tool_definitions()["GitTest"]
         self.assertEqual(sorted(definition.properties), ["areas", "format", "mode", "path", "scope"])
         self.assertEqual(definition.properties["mode"]["enum"], ["check", "fix"])
         self.assertEqual(definition.properties["scope"]["enum"], ["staged", "changed", "full", "release"])

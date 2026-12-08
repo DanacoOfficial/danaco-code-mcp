@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           git/danaco_git/verify_tool.py
-# Responsibility:   MCP tool ProjectVerify: runs the verification engine from agent sessions.
+# Responsibility:   MCP tool GitTest: runs the verification engine from agent sessions.
 # Dependencies:     danaco_verify (engine), danaco_core
 # Author:           Danaco Official
 # Version:          1.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Narzędzie ProjectVerify: weryfikacja projektu silnikiem danaco_verify (ten sam silnik co polecenie danaco-project-verify): ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki."""
+"""Narzędzie GitTest: weryfikacja projektu silnikiem danaco_verify (ten sam silnik co polecenie danaco-git-test): ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki."""
 from __future__ import annotations
 
 import os
@@ -26,10 +26,10 @@ if os.path.isdir(_ENGINE) and _ENGINE not in sys.path:
 from danaco_verify import engine, registry, settings  # noqa: E402
 from danaco_verify.area import SCOPES  # noqa: E402
 
-NAME = "ProjectVerify"
+NAME = "GitTest"
 ANNOTATIONS = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True}
 
-DESCRIPTION = """Weryfikuje projekt Danaco silnikiem weryfikacji: znajduje błędy w kodzie, testach, konfiguracji, dokumentacji i strukturze, podaje miejsce (plik, wiersz, kolumna), wyjaśnienie i oczekiwaną wartość, a w trybie fix stosuje poprawki bezpieczne.
+DESCRIPTION = """Testuje projekt Danaco silnikiem weryfikacji: znajduje błędy w kodzie, testach, konfiguracji, dokumentacji i strukturze, podaje miejsce (plik, wiersz, kolumna), wyjaśnienie i oczekiwaną wartość, a w trybie fix stosuje poprawki bezpieczne.
 
 # Instrukcje
 - path wskazuje katalog w repozytorium git (także podkatalog); bez path działa katalog roboczy serwera.

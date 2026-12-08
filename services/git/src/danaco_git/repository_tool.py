@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/git/src/danaco_git/repository_tool.py
-# Responsibility:   Narzędzie GitRepositoryCreate.
+# Responsibility:   Narzędzie GitRepository.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Narzędzie GitRepositoryCreate: opis, schemat parametrów, obsługa wywołania i postać wyniku."""
+"""Narzędzie GitRepository: opis, schemat parametrów, obsługa wywołania i postać wyniku."""
 from __future__ import annotations
 
 from typing import Any
@@ -16,11 +16,11 @@ from typing import Any
 from danaco_core import mcp_core as core
 from danaco_core import preview
 
-from danaco_git import repository_catalog, repository_create
+from danaco_git import repository, repository_catalog
 from danaco_git.repo import GitError
 from danaco_git.repository_scaffold import PROFILES, ScaffoldError
 
-NAME = "GitRepositoryCreate"
+NAME = "GitRepository"
 WRITE_COMMON = ["verbosity", "format", "meta"]
 ANNOTATIONS = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": True}
 
@@ -113,13 +113,13 @@ def _properties(arg: dict[str, Any]) -> dict[str, str]:
     return dict(value)
 
 
-def build_options(arg: dict[str, Any]) -> repository_create.CreateOptions:
+def build_options(arg: dict[str, Any]) -> repository.CreateOptions:
     """Buduje opcje z argumentów wywołania; błąd typu to ArgumentError rdzenia."""
-    options = repository_create.CreateOptions(
+    options = repository.CreateOptions(
         name=core.text_argument(arg, "name", required=True, high=200), parent_directory=core.text_argument(arg, "parent_directory", required=True, high=4096),
         owner=core.text_argument(arg, "owner", required=True, high=200), description=core.text_argument(arg, "description", required=True, high=2000),
         profile=core.text_argument(arg, "profile", required=True, high=50))
-    options.visibility = core.choice_argument(arg, "visibility", repository_create.VISIBILITIES, "private")
+    options.visibility = core.choice_argument(arg, "visibility", repository.VISIBILITIES, "private")
     options.title = core.text_argument(arg, "title", high=200)
     options.tagline = core.text_argument(arg, "tagline", high=1000)
     options.homepage = core.text_argument(arg, "homepage", high=500)
@@ -129,7 +129,7 @@ def build_options(arg: dict[str, Any]) -> repository_create.CreateOptions:
     options.account_directories = tuple(_strings(arg, "account_directories"))
     options.directory_mode = core.text_argument(arg, "directory_mode", high=10)
     options.catalog = _catalog(arg)
-    options.remote_protocol = core.choice_argument(arg, "remote_protocol", repository_create.REMOTE_PROTOCOLS, "ssh")
+    options.remote_protocol = core.choice_argument(arg, "remote_protocol", repository.REMOTE_PROTOCOLS, "ssh")
     options.token_file = core.text_argument(arg, "token_file", high=4096)
     options.standard_mode = core.choice_argument(arg, "standard_mode", ("report", "block"), "block")
     options.host_independent = core.boolean_argument(arg, "host_independent", None, allow_none=True)
@@ -147,8 +147,8 @@ def render(data: dict[str, Any]) -> str:
         lines.extend(f"- {item['step']}: {item['effect']}" for item in data["plan"])
         lines.append(f"plików szablonu: {len(data['planned_files'])}")
     else:
-        repository = data["repository"] or {}
-        lines.append(f"repozytorium: {repository.get('url') or 'lokalne'} (commit {repository.get('commit', '-')}, plików {len(repository.get('files', []))})")
+        created = data["repository"] or {}
+        lines.append(f"repozytorium: {created.get('url') or 'lokalne'} (commit {created.get('commit', '-')}, plików {len(created.get('files', []))})")
         github = data["github"]
         if github:
             lines.append(f"github: tematy {', '.join(github.get('topics', []))}; etykiet {github.get('labels', 0)}; zestaw reguł {github.get('ruleset', '-')}; GitHub Actions {github.get('actions', '-')}")
@@ -164,7 +164,7 @@ def handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
     """Obsługuje wywołanie narzędzia: zakłada projekt albo zwraca plan i zamienia błędy przebiegu na ToolError z kodem rdzenia."""
     options = build_options(arg)
     try:
-        data = repository_create.execute(options)
+        data = repository.execute(options)
     except GitError as error:
         raise core.ToolError(error.code, error.message, error.hint) from None
     except ScaffoldError as error:
@@ -178,7 +178,7 @@ def handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
 
 
 def spec() -> core.ToolSpec:
-    """Zwraca opis narzędzia GitRepositoryCreate dla rejestru serwera: nazwę, obsługę, schemat parametrów i wyniku."""
+    """Zwraca opis narzędzia GitRepository dla rejestru serwera: nazwę, obsługę, schemat parametrów i wyniku."""
     return core.ToolSpec(NAME, handler, "Zakładanie projektu i repozytorium", DESCRIPTION, PROPERTIES,
                          ["name", "parent_directory", "owner", "description", "profile"], dict(ANNOTATIONS), RESULT_PROPERTIES, "write",
                          common=WRITE_COMMON, target=lambda a: str(a.get("name") or "-"), mask_output=True)

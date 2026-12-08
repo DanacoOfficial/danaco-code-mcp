@@ -24,7 +24,7 @@ MAX_LENGTH = 64 - len(PREFIX)
 NAME_PATTERN = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 
 #: Zamknięty słownik wymienia rodziny pojęciowe (B.3.2); każda jest pierwszym członem nazwy.
-FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git", "Project")
+FAMILIES: tuple[str, ...] = ("Search", "Task", "Agent", "Vm", "Programs", "Cron", "Git")
 #: Zamknięta lista zawiera nazwy bez rodziny (B.3.3).
 BARE: tuple[str, ...] = ("Read", "Write", "Edit", "Stat", "NotebookEdit", "Bash", "Jobs", "PowerShell", "Fetch", "Report", "Status",
                          "Monitor", "Lsp", "Nurt")
@@ -96,6 +96,7 @@ def check(names_by_program: Mapping[str, Iterable[str]]) -> list[str]:
 
 
 def require(names_by_program: Mapping[str, Iterable[str]]) -> None:
+    """Sprawdza nazwy narzędzi wszystkich programów i zgłasza NamingError z wykazem naruszeń, gdy jakiekolwiek wystąpi."""
     found = check(names_by_program)
     if found:
         raise NamingError("Naruszenia reguł nazw narzędzi:\n" + "\n".join(f"- {item}" for item in found))

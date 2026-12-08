@@ -11,7 +11,7 @@
 
 # Interfejs wtyczek silnika weryfikacji (danaco_verify 1.0.0)
 
-Dokument opisuje, jak dodać obszar kontroli do silnika weryfikacji w repozytorium danaco-code-mcp. Silnik jest jedną biblioteką Pythona (`danaco_verify`), z której korzystają narzędzie MCP `ProjectVerify`, polecenie `danaco-project-verify` i szablon repozytorium. Logiki nie kopiuje się w dwóch miejscach.
+Dokument opisuje, jak dodać obszar kontroli do silnika weryfikacji w repozytorium danaco-code-mcp. Silnik jest jedną biblioteką Pythona (`danaco_verify`), z której korzystają narzędzie MCP `GitTest`, polecenie `danaco-git-test` i szablon repozytorium. Logiki nie kopiuje się w dwóch miejscach.
 
 ## 1. Położenie
 
@@ -20,7 +20,7 @@ Dokument opisuje, jak dodać obszar kontroli do silnika weryfikacji w repozytori
 | silnik | `verify/danaco_verify/` | `services/verify/src/danaco_verify/` |
 | testy silnika | `verify/tests/` | `services/verify/tests/` |
 | narzędzie MCP | `git/danaco_git/verify_tool.py` | `services/git/src/danaco_git/verify_tool.py` |
-| test narzędzia | `git/tests/test_project_verify_tool.py` | `services/git/tests/test_project_verify_tool.py` |
+| test narzędzia | `git/tests/test_git_test_tool.py` | `services/git/tests/test_git_test_tool.py` |
 | korpus obszarów | `verify/danaco_verify/corpus/<obszar>/<przypadek>/` | `services/verify/src/danaco_verify/corpus/<obszar>/<przypadek>/` |
 
 Ścieżkę docelową potwierdza agent #12; przeniesienie nie zmienia importów (`import danaco_verify`). Narzędzie `verify_tool.py` dodaje katalog silnika do `sys.path` względem własnego położenia; po ustaleniu układu #12 zastępuje to wpisem w budowie serwera.
@@ -144,9 +144,9 @@ Wariant `bug` musi dać ustalenie reguły w pliku i w wierszu ze znacznikiem `BU
 
 ## 6. Narzędzie MCP i polecenie
 
-`mcp__Danaco__ProjectVerify` (grupa narzędzi git; rodzina nazw `Project` dopisana do słownika rodzin w `core/danaco_core/naming.py`): `path`, `mode` (`check`, `fix`), `scope` (`staged`, `changed`, `full`, `release`), `areas` (lista; `["list"]` zwraca wykaz), `format` (`text`, `json`). Wynik: `passed`, `findings_total`, `fixed_total`, `by_rule`, `results[]` z ustaleniami (`rule`, `path`, `line`, `column`, `message`, `expected`, `fix_applied`).
+`mcp__Danaco__GitTest` (grupa narzędzi git, rodzina nazw `Git` w `packages/core/src/danaco_core/naming.py`): `path`, `mode` (`check`, `fix`), `scope` (`staged`, `changed`, `full`, `release`), `areas` (lista; `["list"]` zwraca wykaz), `format` (`text`, `json`). Wynik: `passed`, `findings_total`, `fixed_total`, `by_rule`, `results[]` z ustaleniami (`rule`, `path`, `line`, `column`, `message`, `expected`, `fix_applied`).
 
-`danaco-project-verify [--root|--path P] [--level pre-commit|pre-push|full|release | --scope staged|changed|full|release] [--only a,b] [--areas a,b] [--mode check|fix|report|block] [--fix|--check] [--base B] [--mutation-scope changed|all] [--format text|json] [--json] [--post-status] [--target-url U] [--list-areas] [--version]`; kody wyjścia: 0 zaliczone albo tryb `report`, 1 niezaliczone, 2 błąd wywołania, konfiguracji albo zgłoszenia statusu. Brak programu jest niepowodzeniem tylko w trybie `block` zakresów `full` i `release`. Uruchomienie bez instalacji: `python3 -m danaco_verify` z katalogu `services/verify/src` albo uruchamiacz `services/verify/bin/danaco-project-verify`.
+`danaco-git-test [--root|--path P] [--level pre-commit|pre-push|full|release | --scope staged|changed|full|release] [--only a,b] [--areas a,b] [--mode check|fix|report|block] [--fix|--check] [--base B] [--mutation-scope changed|all] [--format text|json] [--json] [--post-status] [--target-url U] [--list-areas] [--version]`; kody wyjścia: 0 zaliczone albo tryb `report`, 1 niezaliczone, 2 błąd wywołania, konfiguracji albo zgłoszenia statusu. Brak programu jest niepowodzeniem tylko w trybie `block` zakresów `full` i `release`. Uruchomienie bez instalacji: `python3 -m danaco_verify` z katalogu `services/verify/src` albo uruchamiacz `services/verify/bin/danaco-git-test`.
 
 ## 7. Przepinanie modułów etapów 2–5
 
@@ -158,7 +158,7 @@ Wariant `bug` musi dać ustalenie reguły w pliku i w wierszu ze znacznikiem `BU
 
 ## 8. Testy
 
-`cd verify/tests && python3 -B -m unittest discover -s . -p 'test_*.py'` (silnik, bez narzędzi zewnętrznych) i `python3 -m pytest git/tests/test_project_verify_tool.py` (narzędzie MCP). Stan: 31 testów silnika i 3 testy narzędzia zaliczone.
+`cd verify/tests && python3 -B -m unittest discover -s . -p 'test_*.py'` (silnik, bez narzędzi zewnętrznych) i `python3 -m pytest git/tests/test_git_test_tool.py` (narzędzie MCP). Stan: 31 testów silnika i 3 testy narzędzia zaliczone.
 
 ## 9. Obszary wbudowane (stan po przepięciu etapu 2)
 

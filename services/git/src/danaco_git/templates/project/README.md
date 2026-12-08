@@ -14,7 +14,7 @@
 ## Cel
 @@DESCRIPTION@@ Kod jest w jednym repozytorium `repository/` z odpowiednikiem na GitHubie `@@ORGANIZATION@@/@@PROJECT@@`
 (gałąź `@@DEFAULT_BRANCH@@`, zmiany przez gałąź i pull request). Profil projektu: `@@PROFILE@@`. Projekt został założony
-narzędziem `GitRepositoryCreate` dnia @@DATE@@.
+narzędziem `GitRepository` dnia @@DATE@@.
 
 ## Układ
 ```text
@@ -31,8 +31,8 @@ Osoby i agenci pracujący nad projektem.
 ## Wykaz
 | Plik lub katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
-| `README.md` | ten opis | GitRepositoryCreate | tak |
-| `repository/` | klon repozytorium | GitRepositoryCreate | tak |
+| `README.md` | ten opis | GitRepository | tak |
+| `repository/` | klon repozytorium | GitRepository | tak |
 | `worktrees/` | drzewa robocze gałęzi | autor zmiany | nie |
 @@ACCOUNT_ROWS@@
 ## Sprzątanie

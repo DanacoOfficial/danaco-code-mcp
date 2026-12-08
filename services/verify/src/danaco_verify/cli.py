@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/verify/src/danaco_verify/cli.py
-# Responsibility:   Command danaco-project-verify: runs the engine from hooks, releases and other hosts, with hook levels and the commit status.
+# Responsibility:   Command danaco-git-test: runs the engine from hooks, releases and other hosts, with hook levels and the commit status.
 # Dependencies:     danaco_verify/engine.py, danaco_verify/registry.py, danaco_verify/settings.py, danaco_verify/status.py
 # Author:           Danaco Official
 # Version:          1.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Polecenie danaco-project-verify: ten sam silnik co narzędzie MCP ProjectVerify, do haków, wydań i skryptu `tools/verify/verify.py` repozytoriów Danaco;
+"""Polecenie danaco-git-test: ten sam silnik co narzędzie MCP GitTest, do haków, wydań i skryptu `tools/verify/verify.py` repozytoriów Danaco;
 konfiguracja wyłącznie ze zmiennych DANACO_CODE_MCP_VERIFY_* i pliku `.github/verify.json` repozytorium.
 
 Poziomy haków: `pre-commit` (zakres staged), `pre-push` (zakres changed), `full` i `release`. Tryb wyniku `report` kończy się kodem 0 mimo ustaleń, tryb `block`
@@ -62,7 +62,7 @@ STAGE_NUMBERS = {
 
 def build_parser() -> argparse.ArgumentParser:
     """Buduje parser argumentów polecenia; opcje skryptu `tools/verify/verify.py` wzorca repozytorium są przyjmowane bez zmian."""
-    parser = argparse.ArgumentParser(prog="danaco-project-verify", description="Weryfikacja projektu Danaco (silnik danaco_verify).")
+    parser = argparse.ArgumentParser(prog="danaco-git-test", description="Weryfikacja projektu Danaco (silnik danaco_verify).")
     parser.add_argument("--path", "--root", dest="path", default=".", help="katalog w repozytorium (domyślnie bieżący)")
     where = parser.add_mutually_exclusive_group()
     where.add_argument("--level", choices=tuple(LEVELS), help="poziom haka: pre-commit (zakres staged), pre-push (changed), full, release")
@@ -81,7 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--post-status", action="store_true", help="zgłasza wynik jako status commita danaco/verification (tylko full i release bez --only i --areas, czyste drzewo)")
     parser.add_argument("--target-url", default="", help="adres raportu w statusie commita")
     parser.add_argument("--list-areas", action="store_true", help="wypisuje obszary i zmienne konfiguracji, bez uruchamiania")
-    parser.add_argument("--version", action="version", version=f"danaco-project-verify {VERSION}")
+    parser.add_argument("--version", action="version", version=f"danaco-git-test {VERSION}")
     return parser
 
 
@@ -191,16 +191,16 @@ def publish_status(arguments: argparse.Namespace, root: str, label: str, report:
     try:
         message = status.post_status(root, "success" if passed else "failure", f"{label}: {report.summary()}", arguments.target_url)
     except status.StatusError as error:
-        print(f"danaco-project-verify: status commita nie został zgłoszony: {error}", file=sys.stderr)
+        print(f"danaco-git-test: status commita nie został zgłoszony: {error}", file=sys.stderr)
         return False
-    print(f"danaco-project-verify: {message}", file=sys.stderr)
+    print(f"danaco-git-test: {message}", file=sys.stderr)
     return True
 
 
 def warn_about_budget(level: str, report: Report) -> None:
     """Wypisuje ostrzeżenie, gdy przebieg poziomu pre-push trwał dłużej niż PRE_PUSH_BUDGET_SECONDS."""
     if level == "pre-push" and report.seconds > PRE_PUSH_BUDGET_SECONDS:
-        print(f"danaco-project-verify: ostrzeżenie: poziom pre-push trwał {report.seconds:.0f} s, dłużej niż {PRE_PUSH_BUDGET_SECONDS} s", file=sys.stderr)
+        print(f"danaco-git-test: ostrzeżenie: poziom pre-push trwał {report.seconds:.0f} s, dłużej niż {PRE_PUSH_BUDGET_SECONDS} s", file=sys.stderr)
 
 
 def run(arguments: argparse.Namespace) -> int:
@@ -217,7 +217,7 @@ def run(arguments: argparse.Namespace) -> int:
     current = dataclasses.replace(current, base=base_branch(arguments, config, current), step_timeout=step_timeout(config, current))
     areas = selected_areas(arguments, scope)
     if arguments.post_status and (scope not in STRICT_SCOPES or arguments.only or arguments.areas):
-        print("danaco-project-verify: status commita wymaga poziomu full albo release bez opcji --only i --areas", file=sys.stderr)
+        print("danaco-git-test: status commita wymaga poziomu full albo release bez opcji --only i --areas", file=sys.stderr)
         return 2
     report = execute(arguments, root, scope, areas, current)
     strict = mode == "block" and scope in STRICT_SCOPES
@@ -235,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return run(arguments)
     except (engine.VerifyError, registry.RegistryError, settings.SettingsError) as error:
-        print(f"danaco-project-verify: {error}", file=sys.stderr)
+        print(f"danaco-git-test: {error}", file=sys.stderr)
         return 2
 
 

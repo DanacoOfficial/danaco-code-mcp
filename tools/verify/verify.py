@@ -4,15 +4,15 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           tools/verify/verify.py
-# Responsibility:   Entry point of the project verification in a repository: passes the call to the danaco_verify package (command danaco-project-verify).
-# Dependencies:     python3 (standard library), danaco_verify package (this repository or the command danaco-project-verify on PATH)
+# Responsibility:   Entry point of the project verification in a repository: passes the call to the danaco_verify package (command danaco-git-test).
+# Dependencies:     python3 (standard library), danaco_verify package (this repository or the command danaco-git-test on PATH)
 # Author:           Danaco Official
 # Version:          2.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Weryfikacja projektu Danaco w repozytorium: skrypt przekazuje wywołanie pakietowi danaco_verify (polecenie danaco-project-verify) i nie zawiera własnych kontroli.
+"""Weryfikacja projektu Danaco w repozytorium: skrypt przekazuje wywołanie pakietowi danaco_verify (polecenie danaco-git-test) i nie zawiera własnych kontroli.
 
 Pakiet jest szukany w kolejności: katalog `services/verify/src` tego repozytorium (repozytorium, które rozwija pakiet), potem polecenie
-`danaco-project-verify` na PATH (na serwerze Danaco wskazuje wydanie produkcyjne serwera MCP). Bez pakietu skrypt kończy się kodem 2 z instrukcją.
+`danaco-git-test` na PATH (na serwerze Danaco wskazuje wydanie produkcyjne serwera MCP). Bez pakietu skrypt kończy się kodem 2 z instrukcją.
 Bez opcji `--root` i `--path` korzeniem jest repozytorium, w którym leży skrypt. Opcje i kody wyjścia: `python3 -I tools/verify/verify.py --help`."""
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPOSITORY = os.path.dirname(os.path.dirname(HERE))
 PACKAGE = "danaco_verify"
-COMMAND = "danaco-project-verify"
+COMMAND = "danaco-git-test"
 REPOSITORY_PACKAGE = os.path.join(REPOSITORY, "services", "verify", "src")
 ROOT_OPTIONS = ("--root", "--path")
 

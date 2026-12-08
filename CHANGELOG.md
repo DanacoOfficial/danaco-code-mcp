@@ -46,6 +46,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Testy `tests/integration/test_deploy_releases.py`: budowa z `origin/main`, odmowa dla commita niewypchniętego, kontrola stanu, staging,
   produkcja, wycofanie, wykrycie zmienionego pliku wydania, blokada i przechowywanie wydań.
 - Pola konfiguracji usługi zdalnej `socket_timeout_s` (domyślnie 120 s bezczynności gniazda) i `max_workers` (domyślnie 32 równoczesne żądania).
+- Polecenie `danaco-git-repository` (launcher `services/git/bin/danaco-git-repository`, moduł `danaco_git.repository_cli`): zakłada projekt
+  tym samym przebiegiem co narzędzie `GitRepository`, z tymi samymi kontrolami parametrów i postacią wyniku; opcje odpowiadają polom narzędzia,
+  `--arguments` i `--catalog` czytają JSON, `--json` zwraca wynik jako JSON; kody wyjścia 0, 1 (błąd przebiegu) i 2 (błąd parametrów).
+  Testy w `services/git/tests/test_repository_cli.py`.
 
 ### Changed
 
@@ -89,6 +93,11 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   Zestaw „Kolejka scalania” w organizacji zawiera zakaz usunięcia i force-push tylko wtedy, gdy nie daje go zestaw organizacji ani przedsiębiorstwa
   (w DanacoOfficial daje go zestaw przedsiębiorstwa „Ochrona main (przedsiębiorstwo)”); weryfikacja ustawień uwzględnia reguły dziedziczone.
   `SECURITY.md` repozytorium i wzorca opisuje te ustawienia.
+- Nazwy w grupie DanacoGit, bez okresu przejściowego (dawne nazwy nie są rozpoznawane): narzędzie MCP `ProjectVerify` ma nazwę `GitTest`,
+  narzędzie `GitRepositoryCreate` ma nazwę `GitRepository`, polecenie `danaco-project-verify` ma nazwę `danaco-git-test` (launcher
+  `services/verify/bin/danaco-git-test`, wywołanie w `tools/verify/verify.py` repozytorium i wzorca), moduł `danaco_git.repository_create`
+  ma nazwę `danaco_git.repository`. Słownik rodzin nazw w `danaco_core/naming.py` nie zawiera już rodziny `Project`. Grupa `DanacoGit`
+  w `deploy/danaco_code_mcp_deploy.py` wymienia `GitTest`.
 
 ### Removed
 

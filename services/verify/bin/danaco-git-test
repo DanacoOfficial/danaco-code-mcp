@@ -3,13 +3,13 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           services/verify/bin/danaco-project-verify
-# Responsibility:   Launcher of the danaco-project-verify command: runs the engine from the checkout or the installation of the engine.
+# Module:           services/verify/bin/danaco-git-test
+# Responsibility:   Launcher of the danaco-git-test command: runs the engine from the checkout or the installation of the engine.
 # Dependencies:     danaco_verify (engine)
 # Author:           Danaco Official
 # Version:          1.0.1
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Uruchamiacz polecenia danaco-project-verify: dodaje katalog `src` pakietu (obok katalogu bin/) do ścieżki modułów i wywołuje ten sam silnik co narzędzie MCP ProjectVerify.
+"""Uruchamiacz polecenia danaco-git-test: dodaje katalog `src` pakietu (obok katalogu bin/) do ścieżki modułów i wywołuje ten sam silnik co narzędzie MCP GitTest.
 
 Dowiązanie symboliczne do uruchamiacza (na przykład w katalogu z PATH) działa, bo ścieżka pakietu wynika ze ścieżki rzeczywistej pliku."""
 import os

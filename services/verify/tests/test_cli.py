@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/verify/tests/test_cli.py
-# Responsibility:   Tests of the danaco-project-verify command.
+# Responsibility:   Tests of the danaco-git-test command.
 # Dependencies:     danaco_verify/cli.py
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy polecenia danaco-project-verify: kody wyjścia, wykaz obszarów i zmiennych, format JSON, błędy konfiguracji."""
+"""Testy polecenia danaco-git-test: kody wyjścia, wykaz obszarów i zmiennych, format JSON, błędy konfiguracji."""
 import contextlib
 import io
 import json

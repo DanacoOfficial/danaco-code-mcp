@@ -3,12 +3,12 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/verify/tests/test_levels.py
-# Responsibility:   Tests of the hook levels and options of danaco-project-verify: scopes staged and changed, result modes, stage aliases, base, timeouts and commit status.
+# Responsibility:   Tests of the hook levels and options of danaco-git-test: scopes staged and changed, result modes, stage aliases, base, timeouts and commit status.
 # Dependencies:     danaco_verify/cli.py, danaco_verify/engine.py, danaco_verify/status.py, git
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy poziomów haków i opcji polecenia danaco-project-verify na tymczasowych repozytoriach git: zakres staged sprawdza indeks, zakres changed zmiany
+"""Testy poziomów haków i opcji polecenia danaco-git-test na tymczasowych repozytoriach git: zakres staged sprawdza indeks, zakres changed zmiany
 względem gałęzi bazowej, tryb report nie blokuje, brak programu blokuje tylko zakresy full i release w trybie block, a status commita wymaga pełnego poziomu."""
 import argparse
 import contextlib
@@ -185,7 +185,7 @@ class OptionTests(LevelCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             cli.main(["--version"])
-        self.assertIn("danaco-project-verify 1.1.0", out.getvalue())
+        self.assertIn("danaco-git-test 1.1.0", out.getvalue())
         _, out_text, _ = self.call("--list-areas")
         self.assertIn("etap static\tconflicts,whitespace,commits,dead-code", out_text)
 

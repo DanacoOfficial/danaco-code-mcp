@@ -12,7 +12,7 @@
 # Silnik weryfikacji projektu (danaco_verify)
 
 ## Cel
-Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki. Korzystają z niej narzędzie MCP `ProjectVerify` (grupa narzędzi git), polecenie `danaco-project-verify` i skrypt `tools/verify/verify.py` każdego repozytorium Danaco (skrypt nie zawiera kontroli, tylko przekazuje wywołanie temu pakietowi). Działa na każdym hoście: konfiguracja wyłącznie zmiennymi `DANACO_CODE_MCP_VERIFY_<NAZWA>`, programy zewnętrzne z PATH, katalogów ze zmiennej albo z serwera MCP po HTTPS.
+Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki. Korzystają z niej narzędzie MCP `GitTest` (grupa narzędzi git), polecenie `danaco-git-test` i skrypt `tools/verify/verify.py` każdego repozytorium Danaco (skrypt nie zawiera kontroli, tylko przekazuje wywołanie temu pakietowi). Działa na każdym hoście: konfiguracja wyłącznie zmiennymi `DANACO_CODE_MCP_VERIFY_<NAZWA>`, programy zewnętrzne z PATH, katalogów ze zmiennej albo z serwera MCP po HTTPS.
 
 ## Wykaz
 | Plik/katalog | Rola |
@@ -27,7 +27,7 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 | `danaco_verify/report.py`, `finding.py` | raport (tekst, JSON) i model ustalenia |
 | `danaco_verify/corpus.py`, `corpus/` | korpus wstrzykniętych błędów obszarów |
 | `danaco_verify/areas/` | obszary wbudowane (moduł na rodzinę kontroli); wzorzec: `conflicts.py`; `repository.py`: białe znaki, commity, martwy kod, testy powłoki, jakość testów, testy dotknięte zmianą, testy właściwości |
-| `danaco_verify/cli.py` | polecenie `danaco-project-verify` (`python3 -m danaco_verify`, uruchamiacz `bin/danaco-project-verify`) z poziomami haków |
+| `danaco_verify/cli.py` | polecenie `danaco-git-test` (`python3 -m danaco_verify`, uruchamiacz `bin/danaco-git-test`) z poziomami haków |
 | `plugin-interface.md` | opis interfejsu wtyczek: obszary, dostawca programów, korpus, narzędzie MCP |
 | `tests/` | testy silnika (`python3 -B -m unittest discover -s tests -p 'test_*.py'`) |
 
@@ -45,7 +45,7 @@ Obszar `runtime-host` sprawdza stan środowiska hosta z systemd i działa w zakr
 
 Opcje sekcji `areas.runtime-host` pliku `.github/verify.json`: `host_root` (korzeń hosta, domyślnie `/`; ścieżka względna jest liczona od korzenia repozytorium, co pozwala sprawdzać drzewo udające host), `require_systemd` (domyślnie `true`), `unit_dirs` (domyślnie `/etc/systemd/system` i `/run/systemd/system`), `units` (wzorce nazw jednostek, domyślnie `*`), `config_files` (dodatkowe pliki konfiguracji, na przykład `config.php`) i `stale_layout` (lista wyrażeń regularnych ścieżek starego układu). Korpus obszaru to syntetyczne drzewa hosta w `danaco_verify/corpus/runtime-host/`; testy nie czytają `/etc` prawdziwego hosta.
 
-## Polecenie danaco-project-verify
+## Polecenie danaco-git-test
 
 Poziom bez `--only` i `--areas` uruchamia etapy z kolumny „Etapy” (`cli.LEVEL_STAGES`, te same co w dawnym skrypcie wzorca), zawężone do obszarów
 działających w zakresie poziomu; `--scope` bez poziomu uruchamia wszystkie obszary zakresu.
@@ -64,9 +64,9 @@ przyjmuje identyfikatory obszarów, nazwy etapów dawnego skryptu wzorca (`stati
 `DANACO_CODE_MCP_VERIFY_BASE`, pole `base`, `origin/main`; limit czasu programu: zmienna `DANACO_CODE_MCP_VERIFY_STEP_TIMEOUT`, pole `step_timeout`, 900 s.
 Kody wyjścia: 0 zaliczone albo tryb `report`, 1 niezaliczone, 2 błąd wywołania, konfiguracji albo zgłoszenia statusu.
 
-Uruchamiacz `bin/danaco-project-verify` wyznacza katalog pakietu ze swojej ścieżki rzeczywistej, więc dowiązanie w katalogu z PATH wskazuje pakiet wydania,
+Uruchamiacz `bin/danaco-git-test` wyznacza katalog pakietu ze swojej ścieżki rzeczywistej, więc dowiązanie w katalogu z PATH wskazuje pakiet wydania,
 do którego prowadzi. Skrypt `tools/verify/verify.py` repozytoriów Danaco używa pakietu z katalogu `services/verify/src` repozytorium, a gdy go nie ma, polecenia
-`danaco-project-verify` z PATH; bez obu kończy się kodem 2.
+`danaco-git-test` z PATH; bez obu kończy się kodem 2.
 
 Obszary uruchamiające testy i programy projektu (`tests`, `race`, `mutation`, `flaky`, `migrations`, `properties`, `quality`, `property-tests`, `changed-tests`,
 `shell-tests`) działają z własnym katalogiem tymczasowym przebiegu (zmienne `TMPDIR`, `TEMP` i `TMP` programów potomnych; środowisko procesu, na przykład
@@ -84,7 +84,7 @@ Silnik tworzy katalog roboczy przebiegu w `DANACO_CODE_MCP_VERIFY_WORKDIR` i usu
 Każdy próg i każdą ścieżkę obszaru (na przykład `max_complexity` obszaru `rules-length`, `test_timeout` obszaru `tests`, `site` obszaru `runtime`) ustawia sekcja `areas.<obszar>` pliku `.github/verify.json`
 albo zmienna `DANACO_CODE_MCP_VERIFY_AREA_<OBSZAR>_<KLUCZ>` (obszar wielkimi literami, myślniki jako podkreślenia, klucz wielkimi literami; na przykład
 `DANACO_CODE_MCP_VERIFY_AREA_RULES_LENGTH_MAX_COMPLEXITY=12`). Wartość to JSON (liczba, lista, napis w cudzysłowie) albo zwykły napis; zmienna ma pierwszeństwo przed plikiem. Wartości domyślne
-zapisano w kodzie obszaru, a wykaz zmiennych silnika wypisuje `danaco-project-verify --list-areas`. Kod silnika nie zawiera ścieżek serwera; programy znajduje dostawca lokalny
+zapisano w kodzie obszaru, a wykaz zmiennych silnika wypisuje `danaco-git-test --list-areas`. Kod silnika nie zawiera ścieżek serwera; programy znajduje dostawca lokalny
 (`DANACO_CODE_MCP_VERIFY_PROGRAMS_DIR`, PATH), a gdy ich nie ma, dostawca zdalny serwera MCP po HTTPS (`DANACO_CODE_MCP_VERIFY_REMOTE_URL`).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

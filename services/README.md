@@ -16,7 +16,7 @@ Programy serwera MCP Danaco i usługa zdalna. Każdy program ma katalog `service
 `docs/architecture/program-contract-v1.md`).
 
 - `services/server/` — punkt wejścia serwera `Danaco` (`mcp_server.py`), który łączy programy w jeden serwer, i kontrola nazw narzędzi (`check_tool_names.py`);
-- `services/verify/` — miejsce na program `verify` (narzędzie `ProjectVerify` w grupie `DanacoGit`, polecenie `danaco-project-verify`): kod w `services/verify/src/danaco_verify/`, testy w `services/verify/tests/`, punkt wejścia polecenia w `services/verify/bin/`; program dołącza się wpisem `verify` w `PROGRAMS` pliku `services/server/src/mcp_server.py` i w `INSTALLED_PARTS` skryptu wdrożenia;
+- `services/verify/` — miejsce na program `verify` (narzędzie `GitTest` w grupie `DanacoGit`, polecenie `danaco-git-test`): kod w `services/verify/src/danaco_verify/`, testy w `services/verify/tests/`, punkt wejścia polecenia w `services/verify/bin/`; program dołącza się wpisem `verify` w `PROGRAMS` pliku `services/server/src/mcp_server.py` i w `INSTALLED_PARTS` skryptu wdrożenia;
 - `services/remote/` — usługa zdalna programów Danaco (`remote_server.py`); pliki jej wdrożenia leżą w `deploy/remote/`;
 - pozostałe katalogi — programy narzędzi: `shell`, `files`, `web`, `tasks`, `session`, `agents`, `programs`, `vm`, `cron`, `lsp`, `git`.
 

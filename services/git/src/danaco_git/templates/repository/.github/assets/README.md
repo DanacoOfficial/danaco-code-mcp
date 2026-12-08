@@ -11,7 +11,7 @@
 
 # .github/assets
 
-Grafiki repozytorium na GitHub, generowane przez `GitRepositoryCreate` z zasobów marki Danaco.
+Grafiki repozytorium na GitHub, generowane przez `GitRepository` z zasobów marki Danaco.
 
 | Plik | Przeznaczenie |
 |---|---|

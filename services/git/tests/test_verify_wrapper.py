@@ -9,7 +9,7 @@
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zgodność weryfikacji wzorca repozytorium z pakietem danaco_verify: wzorzec ma tylko skrypt przekazujący (bez kontroli), skrypt i jego testy są identyczne
-z wersją tego repozytorium, a każde wywołanie skryptu w hakach wzorca i repozytorium jest poprawnym wywołaniem polecenia danaco-project-verify."""
+z wersją tego repozytorium, a każde wywołanie skryptu w hakach wzorca i repozytorium jest poprawnym wywołaniem polecenia danaco-git-test."""
 from __future__ import annotations
 
 import os
@@ -99,7 +99,7 @@ class HookCallTests(unittest.TestCase):
                 self.assertEqual([item for item in expanded if item not in known], [])
 
     def test_launcher_of_the_command_runs_the_package_of_its_release(self) -> None:
-        launcher = ROOT / "services" / "verify" / "bin" / "danaco-project-verify"
+        launcher = ROOT / "services" / "verify" / "bin" / "danaco-git-test"
         self.assertTrue(os.access(launcher, os.X_OK))
         self.assertIn('"src"', read(launcher))
         self.assertTrue((ENGINE / "danaco_verify" / "cli.py").is_file())
