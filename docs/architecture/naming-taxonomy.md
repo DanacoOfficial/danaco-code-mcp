@@ -338,6 +338,20 @@ Dotychczasowe narzędzia maszyn wirtualnych miały krótkie nazwy (`info`, `star
 | 53 | Vm Windows Screenshot (`screenshot`) | `VmWindowsScreenshot` | zbudowane | Zrzut ekranu 1280×800 do pliku PNG i jako obraz | Maszyny wirtualne |
 | 54 | Vm Windows Input (`input`) | `VmWindowsInput` | zbudowane | Mysz i klawiatura (do 50 akcji) | Maszyny wirtualne |
 
+**Pula windows-arm (Windows 11 ARM64 w emulacji aarch64; te same operacje co pula windows, `exec` = PowerShell w `C:\praca`).** Numeracja `54.n` nie przesuwa kolejnych liczb porządkowych.
+
+| Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
+|---|---|---|---|---|---|
+| 54.1 | Vm Windows Arm Info (`info`) | `VmWindowsArmInfo` | zbudowane | Opis puli i skill maszyny | — |
+| 54.2 | Vm Windows Arm Status (`status`) | `VmWindowsArmStatus` | zbudowane | Stan strefy: gniazdo, sesje, kolejka, wzorzec | Maszyny wirtualne |
+| 54.3 | Vm Windows Arm Start (`start`) | `VmWindowsArmStart` | zbudowane | Start sesji z czystego wzorca (start z migawki systemu) | Maszyny wirtualne |
+| 54.4 | Vm Windows Arm Stop (`stop`) | `VmWindowsArmStop` | zbudowane | Koniec sesji | Maszyny wirtualne |
+| 54.5 | Vm Windows Arm Exec (`exec`) | `VmWindowsArmExec` | zbudowane | Polecenie PowerShell w maszynie | Procesy |
+| 54.6 | Vm Windows Arm Upload (`upload`) | `VmWindowsArmUpload` | zbudowane | Wysyłanie katalogu serwera do maszyny | — |
+| 54.7 | Vm Windows Arm Get (`get`) | `VmWindowsArmGet` | zbudowane | Pobieranie plików przed `Stop` | — |
+| 54.8 | Vm Windows Arm Screenshot (`screenshot`) | `VmWindowsArmScreenshot` | zbudowane | Zrzut ekranu | Maszyny wirtualne |
+| 54.9 | Vm Windows Arm Input (`input`) | `VmWindowsArmInput` | zbudowane | Mysz i klawiatura | Maszyny wirtualne |
+
 **Pula android (Android 15; `exec` = powłoka urządzenia).**
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
