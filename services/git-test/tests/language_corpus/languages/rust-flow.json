@@ -1,0 +1,72 @@
+{
+  "rust.static-mut": {
+    "bug": [
+      ["static mut COUNTER: u32 = 0;  // BUG"],
+      ["pub static mut CACHE: Vec<u8> = Vec::new();  // BUG"],
+      ["static mut FLAG: bool = false;  // BUG"],
+      ["pub(crate) static mut TABLE: [u8; 4] = [0; 4];  // BUG"],
+      ["fn main() {}", "", "static mut NAME: &str = \"\";  // BUG"]
+    ],
+    "good": [
+      ["static COUNTER: AtomicU32 = AtomicU32::new(0);"],
+      ["static CACHE: Mutex<Vec<u8>> = Mutex::new(Vec::new());"],
+      ["const MAX: u32 = 4;", "fn f() {", "    let mut count = 0;", "    count += MAX;", "}"]
+    ]
+  },
+  "rust.guard-across-await": {
+    "bug": [
+      ["async fn f(m: &Mutex<u32>) {", "    let guard = m.lock().unwrap();  // BUG", "    work(*guard).await;", "}"],
+      ["async fn f(state: &RwLock<u32>) {", "    let g = state.read().unwrap();  // BUG", "    send(&g).await;", "}"],
+      ["async fn f(state: &RwLock<u32>) {", "    let mut g = state.write().unwrap();  // BUG", "    *g += 1;", "    flush().await;", "}"],
+      ["async fn f(m: &Mutex<u32>) {", "    let g = m.lock().expect(\"poisoned\");  // BUG", "    work(*g).await;", "}"],
+      ["async fn f(m: &Mutex<u32>, on: bool) {", "    let g = m.lock().unwrap();  // BUG", "    if on {", "        notify().await;", "    }", "    drop(g);", "}"]
+    ],
+    "good": [
+      ["async fn f(m: &Mutex<u32>) {", "    {", "        let g = m.lock().unwrap();", "        use_it(*g);", "    }", "    work().await;", "}"],
+      ["async fn f(m: &Mutex<u32>) {", "    let g = m.lock().unwrap();", "    let v = *g;", "    drop(g);", "    work(v).await;", "}"],
+      ["async fn f(m: &tokio::sync::Mutex<u32>) {", "    let g = m.lock().await;", "    work(*g).await;", "}"]
+    ]
+  },
+  "rust.query-in-loop": {
+    "bug": [
+      ["async fn f(pool: &Pool, ids: &[i64]) {", "    for id in ids {", "        let row = sqlx::query(\"select 1\").bind(id).fetch_one(pool).await;  // BUG", "        use_row(row);", "    }", "}"],
+      ["async fn f(pool: &Pool) {", "    while ready() {", "        let row = q.fetch_optional(pool).await;  // BUG", "        use_row(row);", "    }", "}"],
+      ["async fn f(client: &Client, ids: &[i64]) {", "    for id in ids {", "        let row = client.query_one(\"select 1\", &[id]).await;  // BUG", "        use_row(row);", "    }", "}"],
+      ["async fn f(pool: &Pool) {", "    loop {", "        let rows = q.fetch_all(pool).await;  // BUG", "        use_rows(rows);", "    }", "}"],
+      ["async fn f(pool: &Pool, groups: &[Vec<i64>]) {", "    for group in groups {", "        for id in group {", "            let row = q.fetch_one(pool).await;  // BUG", "            use_row(row);", "        }", "    }", "}"]
+    ],
+    "good": [
+      ["async fn f(pool: &Pool) {", "    let rows = q.fetch_all(pool).await;", "    for row in rows {", "        use_row(row);", "    }", "}"],
+      ["async fn f(pool: &Pool, ids: &[i64]) {", "    for id in ids {", "        q.bind(id).execute(pool).await;", "    }", "}"],
+      ["async fn f(pool: &Pool, ids: &[i64]) {", "    let rows = join_all(ids.iter().map(|id| q.bind(id).fetch_one(pool))).await;", "    use_rows(rows);", "}"]
+    ]
+  },
+  "rust.regex-in-loop": {
+    "bug": [
+      ["fn f(lines: &[String]) {", "    for line in lines {", "        let re = Regex::new(\"^a+\").unwrap();  // BUG", "        use_it(re.is_match(line));", "    }", "}"],
+      ["fn f(lines: &[String]) {", "    let mut i = 0;", "    while i < lines.len() {", "        let re = Regex::new(r\"x\").unwrap();  // BUG", "        i += 1;", "    }", "}"],
+      ["fn f() {", "    loop {", "        let re = Regex::new(r#\"y\"#).unwrap();  // BUG", "        break;", "    }", "}"],
+      ["fn f(groups: &[Vec<String>]) {", "    for group in groups {", "        for line in group {", "            let re = Regex::new(\"w\").unwrap();  // BUG", "            use_it(re.is_match(line));", "        }", "    }", "}"],
+      ["fn f(items: &[String]) {", "    for item in items {", "        if Regex::new(\"z\").unwrap().is_match(item) {  // BUG", "            use_it(item);", "        }", "    }", "}"]
+    ],
+    "good": [
+      ["static PATTERN: LazyLock<Regex> = LazyLock::new(|| Regex::new(\"^a+\").unwrap());", "fn f(lines: &[String]) {", "    for line in lines {", "        use_it(PATTERN.is_match(line));", "    }", "}"],
+      ["fn f(lines: &[String]) {", "    let re = Regex::new(\"^a+\").unwrap();", "    for line in lines {", "        use_it(re.is_match(line));", "    }", "}"],
+      ["fn f(lines: &[String], pattern: &str) {", "    for line in lines {", "        let re = Regex::new(pattern).unwrap();", "        use_it(re.is_match(line));", "    }", "}"]
+    ]
+  },
+  "rust.format-concat-in-loop": {
+    "bug": [
+      ["fn f(lines: &[String]) -> String {", "    let mut out = String::new();", "    for line in lines {", "        out = format!(\"{}{}\", out, line);  // BUG", "    }", "    out", "}"],
+      ["fn f(lines: &[String]) -> String {", "    let mut out = String::new();", "    for line in lines {", "        out = out + line;  // BUG", "    }", "    out", "}"],
+      ["fn f(n: usize) -> String {", "    let mut s = String::new();", "    let mut i = 0;", "    while i < n {", "        s = format!(\"{}x\", s);  // BUG", "        i += 1;", "    }", "    s", "}"],
+      ["fn f(items: &[u32]) -> String {", "    let mut out = String::new();", "    for item in items {", "        out = out + &item.to_string();  // BUG", "    }", "    out", "}"],
+      ["fn f(groups: &[Vec<String>]) -> String {", "    let mut out = String::new();", "    for group in groups {", "        for item in group {", "            out = format!(\"{}{}\", out, item);  // BUG", "        }", "    }", "    out", "}"]
+    ],
+    "good": [
+      ["fn f(lines: &[String]) -> String {", "    let mut out = String::new();", "    for line in lines {", "        out.push_str(line);", "    }", "    out", "}"],
+      ["fn f(lines: &[String]) -> String {", "    let mut out = String::new();", "    for line in lines {", "        out += line;", "    }", "    out", "}"],
+      ["fn f(a: &str, b: &str) -> String {", "    let out = format!(\"{}{}\", a, b);", "    out", "}"]
+    ]
+  }
+}

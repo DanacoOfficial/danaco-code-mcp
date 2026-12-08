@@ -56,6 +56,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Reguły Pythona w `danaco-git-test` (moduły `python_concurrency`, `python_performance`, zestaw `python_suite`): współbieżność (`python.blocking-in-async`,
   `python.missing-await`, `python.shared-state-unlocked`) i wydajność (`python.query-in-loop`, `python.regex-in-loop`, `python.string-concat-in-loop`,
   `python.unbounded-growth`), każda z korpusem pięciu błędnych i trzech poprawnych przykładów w `python-flow.json`.
+- Reguły współbieżności i wydajności dla TypeScript i JavaScript (`ts.atomic-update-race`, `ts.query-in-loop`, `ts.regex-in-loop`, `ts.unbounded-growth`),
+  Go (`go.waitgroup-add-in-goroutine`, `go.lock-without-unlock`, `go.query-in-loop`, `go.regexp-in-loop`, `go.string-concat-in-loop`) i Rust (`rust.static-mut`,
+  `rust.guard-across-await`, `rust.query-in-loop`, `rust.regex-in-loop`, `rust.format-concat-in-loop`) z korpusem w `typescript-flow.json`, `go-flow.json`
+  i `rust-flow.json`; wspólne wyszukiwanie pętli w module `loop_blocks`, łańcuch analizatorów `chain` w `suites.py`.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

@@ -30,15 +30,19 @@ from danaco_git_test.techniques.compat import ToolMissing, use_chain
 from danaco_git_test.techniques.languages import (
     csharp_rules,
     ecosystems,
+    go_flow,
     go_rules,
     kotlin_rules,
     provider,
     python_rules,
     python_suite,
+    rust_flow,
     rust_rules,
     shell_rules,
     sql_rules,
+    suites,
     typescript_rules,
+    typescript_suite,
 )
 
 CORPUS = os.path.join(HERE, "language_corpus", "languages")
@@ -158,6 +162,18 @@ class PythonFlowRuleCorpus(RuleCorpusBase, unittest.TestCase):
         self.assertEqual(["python.syntax-error"], [item.rule for item in python_suite.analyze_source("src/x.py", "def broken(:\n")])
 
 
+class TypeScriptFlowRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa TypeScriptFlowRuleCorpus uruchamia korpus reguł współbieżności i wydajności TypeScript przez pełny zestaw."""
+
+    corpus = load("typescript-flow.json")
+    analyzer = staticmethod(typescript_suite.analyze_source)
+    path = "src/x.ts"
+
+    def test_suite_runs_base_and_flow_rules(self) -> None:
+        text = "export async function f(a: any, ids: string[]) {\n  for (const id of ids) {\n    await db.query(id);\n  }\n}\n"
+        self.assertEqual({"ts.exported-any", "ts.query-in-loop"}, {item.rule for item in typescript_suite.analyze_source("src/x.ts", text)})
+
+
 class TypeScriptRuleCorpus(RuleCorpusBase, unittest.TestCase):
     """Klasa TypeScriptRuleCorpus uruchamia korpus reguł TypeScript i JavaScript."""
 
@@ -174,6 +190,18 @@ class TypeScriptRuleCorpus(RuleCorpusBase, unittest.TestCase):
         self.assertEqual([], typescript_rules.analyze_source("src/x.ts", text))
 
 
+class GoFlowRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa GoFlowRuleCorpus uruchamia korpus reguł współbieżności i wydajności Go."""
+
+    corpus = load("go-flow.json")
+    analyzer = staticmethod(go_flow.analyze_source)
+    path = "src/x.go"
+
+    def test_suite_keeps_base_and_flow_rules(self) -> None:
+        found = suites.ANALYZERS[".go"]("src/x.go", "func f(mu *sync.Mutex) {\n\tmu.Lock()\n\t_ = os.Remove(p)\n}\n")
+        self.assertEqual({"go.lock-without-unlock", "go.ignored-error"}, {item.rule for item in found})
+
+
 class GoRuleCorpus(RuleCorpusBase, unittest.TestCase):
     """Klasa GoRuleCorpus uruchamia korpus reguł Go."""
 
@@ -184,6 +212,18 @@ class GoRuleCorpus(RuleCorpusBase, unittest.TestCase):
     def test_unchecked_error_has_column(self) -> None:
         found = go_rules.analyze_source("src/x.go", "func f() {\n\t_ = os.Remove(p)\n}\n")
         self.assertEqual([("go.ignored-error", 2, 2)], [(item.rule, item.line, item.column) for item in found])
+
+
+class RustFlowRuleCorpus(RuleCorpusBase, unittest.TestCase):
+    """Klasa RustFlowRuleCorpus uruchamia korpus reguł współbieżności i wydajności Rust."""
+
+    corpus = load("rust-flow.json")
+    analyzer = staticmethod(rust_flow.analyze_source)
+    path = "src/x.rs"
+
+    def test_suite_keeps_base_and_flow_rules(self) -> None:
+        found = suites.ANALYZERS[".rs"]("src/x.rs", "static mut N: u32 = 0;\nfn f() {\n    x.unwrap();\n}\n")
+        self.assertEqual({"rust.static-mut", "rs.unwrap-in-production"}, {item.rule for item in found})
 
 
 class RustRuleCorpus(RuleCorpusBase, unittest.TestCase):
