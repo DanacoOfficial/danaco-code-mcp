@@ -220,7 +220,10 @@ def execute_logged(arguments: argparse.Namespace, root: str, label: str, scope: 
             snapshot = follow.Snapshot(root, recorder.log.path("tree"))
             recorder.log.event("snapshot", commit=snapshot.commit, directory=snapshot.directory, follow=arguments.follow_commits)
         target = snapshot.directory if snapshot is not None else root
-        return execute(arguments, target, scope, areas, current, recorder, commit_follower(recorder, snapshot) if arguments.follow_commits else None), recorder
+        with settings.collect_test_events(recorder.log.path("tests.jsonl")):
+            report = execute(arguments, target, scope, areas, current, recorder, commit_follower(recorder, snapshot) if arguments.follow_commits else None)
+        recorder.poll_tests()
+        return report, recorder
     except BaseException as error:
         run_session.fail_session(recorder, error)
         raise
@@ -230,7 +233,7 @@ def execute_logged(arguments: argparse.Namespace, root: str, label: str, scope: 
 
 
 def commit_follower(recorder: Recorder, snapshot: follow.Snapshot) -> Callable[[], list[str] | None]:
-    """Funkcja zwraca krok podrążania za commitami: przestawia migawkę na nowy commit, zapisuje go w stanie przebiegu i zwraca zmienione pliki."""
+    """Funkcja zwraca krok podążania za commitami: przestawia migawkę na nowy commit, zapisuje go w stanie przebiegu i zwraca zmienione pliki."""
     def advance() -> list[str] | None:
         """Zwraca pliki zmienione przez nowy commit albo None, gdy HEAD się nie zmienił."""
         changed = snapshot.advance()

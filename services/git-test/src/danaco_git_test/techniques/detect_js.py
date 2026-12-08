@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 
+from danaco_git_test import test_events
 from danaco_git_test.techniques import jsmutate
 from danaco_git_test.techniques.compat import TOOLING_PREFIXES, Finding, ToolFailure, local_program, need, read_text, relative, run_tool
 
@@ -106,33 +107,43 @@ def _oxlint(root: str, targets: list[str]) -> list[Finding]:
     return found
 
 
-def failed_tests(root: str, directory: str, config: dict, workdir: str) -> list[Finding]:
-    """Funkcja uruchamia vitest z raportem JSON i zwraca niezaliczone testy z miejscem z pierwszego ujęcia stosu leżącego w repozytorium."""
+def _vitest_report(root: str, directory: str, config: dict, workdir: str) -> dict | None:
+    """Funkcja uruchamia vitest z raportem JSON i reporterem zdarzeń testów; zwraca raport albo None, gdy składnik nie ma plików testów."""
     cwd = os.path.join(root, directory)
     program = local_program("vitest", cwd, root)
     report = os.path.join(workdir, f"vitest-{directory.replace('/', '_')}.json")
-    code, output, errors = run_tool([program, "run", f"--reporter=json", f"--outputFile={report}", *config.get("vitest_arguments", [])], cwd, int(config.get("test_timeout", 1800)))
+    arguments = [program, "run", "--reporter=json", *test_events.vitest_options(), f"--outputFile.json={report}", *config.get("vitest_arguments", [])]
+    code, output, errors = run_tool(arguments, cwd, int(config.get("test_timeout", 1800)))
     if not os.path.exists(report):
         if "No test files found" in output + errors:
-            return []
+            return None
         raise ToolFailure(f"vitest nie zapisał raportu (kod {code}): {(errors or output).strip()[-200:]}")
+    return json.loads(read_text(report))
+
+
+def _case_finding(root: str, suite: dict, case: dict) -> Finding:
+    """Funkcja zwraca ustalenie niezaliczonego testu vitest z miejscem z pierwszego ujęcia stosu leżącego w repozytorium."""
+    message = (case.get("failureMessages") or [""])[0]
+    frames = [(relative(root, match.group("path")), int(match.group("line")), int(match.group("column"))) for match in STACK_FRAME.finditer(message)]
+    frames = [frame for frame in frames if "node_modules" not in frame[0] and not frame[0].startswith(("/", ".."))]
+    path, line, column = frames[0] if frames else (relative(root, suite.get("name", "")), 0, 0)
+    first = message.splitlines()[0] if message else "test zawiódł"
+    return Finding("test.failed.assertion" if "AssertionError" in first or "expected" in first else "test.failed.exception", path, line, column,
+                   f"test „{case.get('fullName')}” nie przeszedł: {first}", "Test ma przejść; popraw kod albo oczekiwanie testu.", "tests", ECOSYSTEM,
+                   reproduction=f"vitest run {relative(root, suite.get('name', ''))} -t \"{case.get('title')}\"", stack=tuple(f"{p}:{n}:{c}" for p, n, c in frames))
+
+
+def failed_tests(root: str, directory: str, config: dict, workdir: str) -> list[Finding]:
+    """Funkcja uruchamia vitest z raportem JSON i zwraca niezaliczone testy z miejscem z pierwszego ujęcia stosu leżącego w repozytorium."""
+    data = _vitest_report(root, directory, config, workdir)
+    if data is None:
+        return []
     found = []
-    data = json.loads(read_text(report))
     if not data.get("numTotalTests"):
         found.append(Finding("environment.no-tests-run", directory, 0, 0, "vitest nie uruchomił żadnego testu mimo plików testów, więc testy są niesprawdzone",
                              "Sprawdź konfigurację vitest (include, root) i zależności składnika.", "tests", ECOSYSTEM))
     for suite in data.get("testResults", []):
-        for case in suite.get("assertionResults", []):
-            if case.get("status") != "failed":
-                continue
-            message = (case.get("failureMessages") or [""])[0]
-            frames = [(relative(root, match.group("path")), int(match.group("line")), int(match.group("column"))) for match in STACK_FRAME.finditer(message)]
-            frames = [frame for frame in frames if "node_modules" not in frame[0] and not frame[0].startswith(("/", ".."))]
-            path, line, column = frames[0] if frames else (relative(root, suite.get("name", "")), 0, 0)
-            first = message.splitlines()[0] if message else "test zawiódł"
-            found.append(Finding("test.failed.assertion" if "AssertionError" in first or "expected" in first else "test.failed.exception", path, line, column,
-                                 f"test „{case.get('fullName')}” nie przeszedł: {first}", "Test ma przejść; popraw kod albo oczekiwanie testu.", "tests", ECOSYSTEM,
-                                 reproduction=f"vitest run {relative(root, suite.get('name', ''))} -t \"{case.get('title')}\"", stack=tuple(f"{p}:{n}:{c}" for p, n, c in frames)))
+        found.extend(_case_finding(root, suite, case) for case in suite.get("assertionResults", []) if case.get("status") == "failed")
     return found
 
 

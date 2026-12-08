@@ -18,6 +18,7 @@ import os
 import re
 import subprocess
 
+from danaco_git_test import test_events
 from danaco_git_test.techniques.compat import Finding, ToolFailure, need, read_text, relative, run_tool
 
 ECOSYSTEM = "rust"
@@ -83,7 +84,8 @@ def failed_tests(root: str, config: dict, workdir: str) -> list[Finding]:
     found: list[Finding] = []
     for directory in cargo_directories(root):
         cwd = os.path.join(root, directory)
-        code, output, errors = run_tool([need("cargo"), "test", "--no-fail-fast", "--quiet"], cwd, int(config.get("test_timeout", 1800)), cargo_environment(workdir))
+        code, output, errors = run_tool([need("cargo"), "test", "--no-fail-fast", "--quiet"], cwd, int(config.get("test_timeout", 1800)), cargo_environment(workdir),
+                                        test_events.cargo_reader(f"cargo:{directory}"))
         if code not in (0, 101):
             raise ToolFailure(f"cargo test zakończył się kodem {code}: {(errors or output).strip()[-200:]}")
         for match in PANIC.finditer(errors + output):

@@ -28,7 +28,10 @@ PREFIX = "DANACO_CODE_MCP_GIT_TEST_"
 AREA_PREFIX = PREFIX + "AREA_"
 TEMPORARY_VARIABLES = ("TMPDIR", "TEMP", "TMP")
 
+TEST_EVENTS_VARIABLE = PREFIX + "TEST_EVENTS_FILE"
+
 _RUN_TEMPORARY: contextvars.ContextVar[str] = contextvars.ContextVar("danaco_git_test_run_temporary", default="")
+_TEST_EVENTS: contextvars.ContextVar[str] = contextvars.ContextVar("danaco_git_test_test_events", default="")
 
 
 def read(name: str, default: str | None = None) -> str | None:
@@ -50,7 +53,24 @@ def child_environment() -> dict[str, str]:
     directory = _RUN_TEMPORARY.get()
     if directory:
         environment.update(dict.fromkeys(TEMPORARY_VARIABLES, directory))
+    if _TEST_EVENTS.get():
+        environment[TEST_EVENTS_VARIABLE] = _TEST_EVENTS.get()
     return environment
+
+
+def test_events_file() -> str:
+    """Funkcja zwraca plik zdarzeń testów bieżącego przebiegu albo pusty napis poza blokiem `collect_test_events`."""
+    return _TEST_EVENTS.get()
+
+
+@contextlib.contextmanager
+def collect_test_events(path: str) -> Iterator[None]:
+    """Menedżer kontekstu przekazuje programom potomnym plik zdarzeń testów `path` na czas bloku; wartość dotyczy tylko bieżącego kontekstu wykonania."""
+    token = _TEST_EVENTS.set(path)
+    try:
+        yield
+    finally:
+        _TEST_EVENTS.reset(token)
 
 
 @contextlib.contextmanager
@@ -183,6 +203,7 @@ DESCRIPTION = [
     ("RUNS_DIR", "katalog dzienników przebiegów (events.jsonl, state.json, findings.jsonl, report.json w podkatalogu przebiegu)", "$XDG_STATE_HOME/danaco-git-test/runs"),
     ("RUNS_KEEP", "liczba zachowanych dzienników przebiegów (1..10000); starsze są usuwane przy starcie przebiegu", "20"),
     ("STALL_SECONDS", "sekundy bez zdarzenia i bez przyrostu czasu procesora programów przebiegu, po których dziennik zapisuje zdarzenie stall (5..86400)", "120"),
+    ("TEST_EVENTS_FILE", "plik zdarzeń testów przebiegu (tests.jsonl); ustawia go silnik dla programów potomnych, które zapisują wynik każdego testu (plugin pytest, reporter vitest)", "brak (ustawia silnik)"),
     ("STALL_KILL_SECONDS", "sekundy zawieszenia, po których programy bieżącej jednostki dostają SIGTERM, a jednostka ustalenie engine.step-stalled (10..86400)", "600"),
     ("AREA_<OBSZAR>_<KLUCZ>", "nadpisanie progu albo ścieżki obszaru (na przykład AREA_RULES_LENGTH_MAX_COMPLEXITY=12, AREA_TESTS_TEST_TIMEOUT=900); wartość to JSON albo napis; ma pierwszeństwo przed sekcją areas.<obszar> pliku .github/git-test.json", "wartości z pliku konfiguracji repozytorium albo wartości domyślne obszaru"),
     ("NODE_MODULES", "katalog globalnych modułów node z Playwrightem (NODE_PATH sondy przeglądarki)", "wynik `npm root -g`"),

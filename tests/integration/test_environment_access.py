@@ -33,8 +33,10 @@ from danaco_git_test import settings as git_test_settings
 FORBIDDEN_ATTRIBUTES = {"environ", "environb", "getenv", "getenvb", "putenv", "unsetenv"}
 #: Funkcja `option` techniki migracji czyta środowisko sama, bo reguła standardu `migrations.applied-changed` uznaje każdy plik w katalogu `migrations/`
 #: za zastosowaną migrację bazy danych i blokuje zmianę jego treści; plik jest kodem techniki weryfikacji, a wyjątek znika po poprawce tej reguły.
+#: Funkcja `_write` pluginu pytest czyta środowisko sama, bo plugin działa w interpreterze testowanego projektu, w którym pakietu danaco_git_test nie ma.
 ALLOWED_FUNCTIONS = {Path("deploy/danaco_code_mcp_deploy.py"): {"server_environment"},
-                     Path("services/git-test/src/danaco_git_test/techniques/migrations/programs.py"): {"option"}}
+                     Path("services/git-test/src/danaco_git_test/techniques/migrations/programs.py"): {"option"},
+                     Path("services/git-test/src/danaco_git_test/plugins/danaco_git_test_pytest.py"): {"_write"}}
 READER_MODULES = (Path("packages/core/src/danaco_core/config.py"), Path("services/git-test/src/danaco_git_test/settings.py"))
 GIT_TEST_PREFIX = "DANACO_CODE_MCP_GIT_TEST_"
 LEGACY = re.compile(r"\b(DANACO_TOOLS_|DANACO_CODE_CLI_TOOLS_|DANACO_CODE_CLI_MAIN_AGENT_|DANACO_MAIN_AGENT_|DANACO_CODE_CLI_BACKGROUND_AGENTS_|DCC_[A-Z])")

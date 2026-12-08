@@ -17,6 +17,7 @@ import json
 import os
 import re
 
+from danaco_git_test import test_events
 from danaco_git_test.techniques.compat import Finding, ToolFailure, need, read_text, relative, run_tool
 
 ECOSYSTEM = "go"
@@ -137,7 +138,7 @@ def go_test(root: str, config: dict, workdir: str, race: bool) -> list[Finding]:
     for directory in modules(root):
         cwd = os.path.join(root, directory)
         arguments = [need("go"), "test", "-count=1", "-json", *(["-race"] if race else []), "./..."]
-        code, output, errors = run_tool(arguments, cwd, int(config.get("test_timeout", 1800)), go_environment(workdir))
+        code, output, errors = run_tool(arguments, cwd, int(config.get("test_timeout", 1800)), go_environment(workdir), test_events.go_reader(f"go:{directory}"))
         if code not in (0, 1) and not output:
             raise ToolFailure(f"go test zakończył się kodem {code}: {errors.strip()[-200:]}")
         for key, lines in _test_events(output).items():

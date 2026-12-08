@@ -12,7 +12,7 @@
 krok, czas), `findings.jsonl` (ustalenia w chwili wykrycia), `report.json` (raport końcowy albo częściowy) i `stop` (prośba o zatrzymanie).
 
 Pliki są zapisywane tak, żeby drugi proces mógł je czytać w trakcie przebiegu: wiersze JSONL są dopisywane w całości, a `state.json` i `report.json`
-podmieniane atomowo. Identyfikator przebiegu ma postać `RRRRMMDD-GGMMSS-xxxx` (czas UTC i cztery znaki losowe)."""
+podmieniane atomowo. Identyfikator przebiegu ma postać `RRRRMMDD-GGMMSSmmm-xxxx` (czas UTC z milisekundami i cztery znaki losowe)."""
 from __future__ import annotations
 
 import json
@@ -40,8 +40,9 @@ def now() -> str:
 
 
 def new_id() -> str:
-    """Funkcja zwraca nowy identyfikator przebiegu: czas UTC i cztery znaki szesnastkowe."""
-    return datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(2)
+    """Funkcja zwraca nowy identyfikator przebiegu: czas UTC z milisekundami i cztery znaki szesnastkowe; kolejność nazw jest kolejnością startu."""
+    moment = datetime.now(timezone.utc)
+    return moment.strftime("%Y%m%d-%H%M%S") + f"{moment.microsecond // 1000:03d}-" + secrets.token_hex(2)
 
 
 def _write_atomic(path: str, text: str) -> None:

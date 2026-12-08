@@ -23,6 +23,8 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ElementTree
 
+from danaco_git_test import test_events
+
 from danaco_git_test.techniques.compat import TOOLING_PREFIXES, Finding, ToolFailure, need, read_text, relative, run_tool
 
 ECOSYSTEM = "python"
@@ -177,7 +179,8 @@ def run_junit(root: str, config: dict, workdir: str, label: str, extra: list[str
     environment = {"PYTHONDONTWRITEBYTECODE": "1"}
     if python_path(root, config):
         environment["PYTHONPATH"] = python_path(root, config)
-    arguments = [program, "-q", "-p", "no:cacheprovider", "--tb=short", f"--junitxml={report}", "-o", "junit_family=xunit2", f"--basetemp={os.path.join(workdir, 'pytest-basetemp-' + label)}", *config.get("pytest_arguments", []), *(extra or [])]
+    events = test_events.pytest_environment(environment)
+    arguments = [program, "-q", "-p", "no:cacheprovider", *events, "--tb=short", f"--junitxml={report}", "-o", "junit_family=xunit2", f"--basetemp={os.path.join(workdir, 'pytest-basetemp-' + label)}", *config.get("pytest_arguments", []), *(extra or [])]
     code, output, errors = run_tool(arguments, root, int(config.get("test_timeout", 1800)), environment)
     if not os.path.exists(report):
         if code == 5:

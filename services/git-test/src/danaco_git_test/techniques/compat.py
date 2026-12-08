@@ -17,7 +17,8 @@ import contextlib
 import contextvars
 import os
 import subprocess
-from collections.abc import Iterator
+import threading
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
 from danaco_git_test.finding import Finding
@@ -122,8 +123,36 @@ def _upload(cwd: str) -> dict[str, bytes]:
     return files
 
 
-def run_tool(argv: list[str], cwd: str, timeout: int, environment: dict[str, str] | None = None) -> tuple[int, str, str]:
-    """Uruchamia program (lokalnie albo zdalnie) i zwraca kod, standardowe wyjście i wyjście błędów; przekroczenie czasu to ProviderError."""
+def _stream(argv: list[str], cwd: str, timeout: int, environment: dict[str, str], on_line: Callable[[str], None]) -> tuple[int, str, str]:
+    """Uruchamia program lokalnie i przekazuje każdy wiersz standardowego wyjścia do `on_line` w chwili jego wypisania; zwraca kod i oba wyjścia."""
+    expired: list[bool] = []
+    with subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=environment, errors="replace") as process:
+        output, error_stream = process.stdout, process.stderr
+        if output is None or error_stream is None:
+            raise ProviderError(f"nie otwarto wyjścia programu {argv[0]}")
+        errors: list[str] = []
+        reader = threading.Thread(target=lambda: errors.append(error_stream.read()), daemon=True)
+        reader.start()
+        timer = threading.Timer(timeout, lambda: (expired.append(True), process.kill()))
+        timer.start()
+        lines = []
+        try:
+            for line in output:
+                lines.append(line)
+                on_line(line)
+            code = process.wait()
+        finally:
+            timer.cancel()
+            reader.join(timeout=5)
+    if expired:
+        raise ProviderError(f"przekroczono limit czasu {timeout} s: {' '.join(argv[:3])}")
+    return code, "".join(lines), "".join(errors)
+
+
+def run_tool(argv: list[str], cwd: str, timeout: int, environment: dict[str, str] | None = None, on_line: Callable[[str], None] | None = None) -> tuple[int, str, str]:
+    """Uruchamia program (lokalnie albo zdalnie) i zwraca kod, standardowe wyjście i wyjście błędów; przekroczenie czasu to ProviderError.
+
+    Czytnik `on_line` dostaje wiersze standardowego wyjścia programu lokalnego na bieżąco (wynik każdego testu); program zdalny zwraca wyjście dopiero po zakończeniu."""
     chain = _CHAIN.get()
     program, arguments = argv[0], argv[1:]
     if program.startswith(REMOTE_MARK):
@@ -135,6 +164,8 @@ def run_tool(argv: list[str], cwd: str, timeout: int, environment: dict[str, str
     environment_final.setdefault("NODE_DISABLE_COMPILE_CACHE", "1")  # Node nie zostawia katalogu node-compile-cache w TMPDIR przebiegu.
     environment_final.update(environment or {})
     try:
+        if on_line is not None:
+            return _stream(argv, cwd, timeout, environment_final, on_line)
         done = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=environment_final, check=False, errors="replace")
     except subprocess.TimeoutExpired as error:
         raise ProviderError(f"przekroczono limit czasu {timeout} s: {' '.join(argv[:3])}") from error

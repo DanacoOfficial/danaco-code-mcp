@@ -10,6 +10,8 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Zapis przebiegu na bieżąco. Jednostką pracy jest obszar; zdarzenia `plan`, `unit-start`, `finding`, `unit-end`, `heartbeat`, `stall`, `stall-kill`,
 `stop` i `run-end` trafiają do `events.jsonl`, a `state.json` podaje jednostki wykonane z wszystkich, ustalenia według reguły, bieżący krok i czas.
+Plik `tests.jsonl` z wynikiem każdego testu (`test_events`) nadzorca czyta na bieżąco: pole `tests` stanu liczy testy zaplanowane i wykonane,
+każdy niezaliczony test daje zdarzenie `test-result`, a nowe wyniki odnawiają aktywność jednostki.
 
 Nadzorca w osobnym wątku co `heartbeat` sekund porównuje czas od ostatniego zdarzenia z przyrostem czasu procesora programów potomnych przebiegu
 (odczyt `/proc`). Gdy przez `stall_seconds` nie ma ani zdarzenia, ani przyrostu, zapisuje zdarzenie `stall`; po `kill_seconds` wysyła SIGTERM programom
@@ -24,7 +26,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 
-from danaco_git_test import runs
+from danaco_git_test import runs, test_events
 from danaco_git_test.finding import FAIL, AreaResult, Finding
 
 HEARTBEAT_SECONDS = 5.0
@@ -87,9 +89,10 @@ class Recorder:
         self.thread: threading.Thread | None = None
         self.rules: Counter[str] = Counter()
         self.carried: dict[str, list[AreaResult]] = {}  # Wyniki jednostek przeniesionych z poprzedniego przebiegu ustawia wznowienie przed planem.
+        self.tests = test_events.TestTally(log.path("tests.jsonl"), skip_existing=True)
         self.state = {**header, "id": log.id, "pid": os.getpid(), "host": os.uname().nodename, "status": "running", "started": runs.now(),
                       "units": {"total": 0, "done": 0, "failed": 0, "pending": []}, "done_units": [], "current": {}, "findings": {"total": 0, "by_rule": {}},
-                      "results": {}, "elapsed": 0.0}
+                      "results": {}, "elapsed": 0.0, "tests": self.tests.snapshot()}
 
     def start(self) -> Recorder:
         """Zapisuje stan początkowy i uruchamia wątek nadzorcy; zwraca siebie."""
@@ -128,6 +131,7 @@ class Recorder:
     def unit_end(self, unit: str, results: list[AreaResult]) -> list[AreaResult]:
         """Zapisuje koniec jednostki z jej ustaleniami; jednostka przerwana przez nadzorcę dostaje ustalenie `engine.step-stalled`. Zwraca wyniki jednostki."""
         with self.lock:
+            self.poll_tests()
             if self.killed_unit == unit:
                 finding = Finding("engine.step-stalled", ".", 1, 1, f"jednostka {unit} nie robiła postępu przez {self.kill_seconds} s i została przerwana",
                                   "sprawdź program jednostki (pętla, oczekiwanie na wejście, blokada) albo zwiększ DANACO_CODE_MCP_GIT_TEST_STALL_KILL_SECONDS", unit)
@@ -189,6 +193,16 @@ class Recorder:
             self.log.event("stop" if status == "stopped" else "run-end", status=status, pending=list(self.state["units"]["pending"]))
             self._save(force=True)
 
+    def poll_tests(self) -> None:
+        """Czyta nowe wyniki testów: niezaliczone zapisuje jako zdarzenia `test-result`, a każdy przyrost odnawia aktywność."""
+        with self.lock:
+            before = self.tests.offset
+            for record in self.tests.poll():
+                self.log.event("test-result", unit=self.state["current"].get("unit", ""), test=record.get("test", ""), outcome=record.get("outcome", ""))
+            if self.tests.offset != before:
+                self.state["tests"] = self.tests.snapshot()
+                self._touch()
+
     def _touch(self) -> None:
         """Odnotowuje aktywność przebiegu (zdarzenie) i kasuje znacznik zawieszenia."""
         self.last_activity = self.clock()
@@ -208,6 +222,7 @@ class Recorder:
     def check(self) -> None:
         """Wykonuje jeden krok nadzorcy: przyrost czasu procesora albo zdarzenie odnawia aktywność; brak obu ponad progi daje `stall` i `stall-kill`."""
         with self.lock:
+            self.poll_tests()
             if not self.state["current"]:
                 self._touch()
                 return
@@ -249,7 +264,9 @@ def progress_line(state: dict) -> str:
     step = current.get("unit", "-")
     if current.get("idle", 0) >= 30:
         step += f" (bez postępu {current['idle']:.0f} s)"
-    return (f"[{state.get('id', '')}] jednostki {units.get('done', 0)}/{units.get('total', 0)}, niezaliczone {units.get('failed', 0)}, "
+    tests = state.get("tests") or {}
+    counted = f"testy {tests.get('done', 0)}/{tests.get('planned') or '?'} (niezaliczone {tests.get('failed', 0)}), " if tests.get("done") or tests.get("planned") else ""
+    return (f"[{state.get('id', '')}] jednostki {units.get('done', 0)}/{units.get('total', 0)}, niezaliczone {units.get('failed', 0)}, {counted}"
             f"ustalenia {state.get('findings', {}).get('total', 0)}, krok {step}, czas {state.get('elapsed', 0.0):.0f} s")
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

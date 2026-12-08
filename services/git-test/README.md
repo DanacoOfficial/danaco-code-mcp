@@ -105,12 +105,13 @@ Obszar `headers` sprawdza język komentarzy formalnych funkcji i klas (docstring
 ## Dziennik przebiegu, postęp, zatrzymanie i wznowienie
 
 Każdy przebieg polecenia i narzędzia GitTest (bez opcji `--no-run-log`) ma katalog `<RUNS_DIR>/<id>/`, gdzie `RUNS_DIR` to zmienna
-`DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`, a bez niej `$XDG_STATE_HOME/danaco-git-test/runs`. Identyfikator ma postać `RRRRMMDD-GGMMSS-xxxx`.
+`DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`, a bez niej `$XDG_STATE_HOME/danaco-git-test/runs`. Identyfikator ma postać `RRRRMMDD-GGMMSSmmm-xxxx` (czas UTC z milisekundami), więc kolejność nazw jest kolejnością startu.
 
 | Plik | Zawartość |
 |---|---|
-| `events.jsonl` | zdarzenia w kolejności: `plan`, `unit-start`, `unit-end`, `heartbeat`, `stall`, `stall-kill`, `stop`, `resume`, `inputs-changed`, `run-end` |
-| `state.json` | stan bieżący: jednostki wykonane z wszystkich, niezaliczone, niewykonane, ustalenia według reguły, bieżący krok, czas bez postępu, PID |
+| `events.jsonl` | zdarzenia w kolejności: `plan`, `unit-start`, `test-result` (niezaliczony test), `unit-end`, `heartbeat`, `stall`, `stall-kill`, `commit`, `stop`, `resume`, `inputs-changed`, `run-end` |
+| `state.json` | stan bieżący: jednostki wykonane z wszystkich, niezaliczone, niewykonane, testy (`tests`), ustalenia według reguły, bieżący krok, czas bez postępu, PID |
+| `tests.jsonl` | wynik każdego testu w chwili jego zakończenia i liczba testów po zebraniu (rekordy `planned`, `result`, `summary`) |
 | `findings.jsonl` | ustalenia w chwili zakończenia jednostki, z polem `unit` |
 | `report.json` | raport końcowy; po zatrzymaniu raport częściowy z polem `partial: true` |
 
@@ -118,6 +119,17 @@ Jednostką pracy jest obszar. Nadzorca co 5 s porównuje czas od ostatniego zdar
 przebiegu: po `DANACO_CODE_MCP_GIT_TEST_STALL_SECONDS` (domyślnie 120) bez obu zapisuje `stall`, a po `DANACO_CODE_MCP_GIT_TEST_STALL_KILL_SECONDS`
 (domyślnie 600) wysyła SIGTERM programom jednostki i dodaje ustalenie `engine.step-stalled`. Zachowywanych jest `DANACO_CODE_MCP_GIT_TEST_RUNS_KEEP`
 (domyślnie 20) najnowszych dzienników; przebiegi w toku nie są usuwane.
+
+Wynik każdego testu trafia do `tests.jsonl` na bieżąco; ścieżkę pliku programy dostają w zmiennej `DANACO_CODE_MCP_GIT_TEST_TEST_EVENTS_FILE`.
+Nadzorca czyta przyrost pliku, a pole `tests` stanu podaje testy zaplanowane (`planned`), wykonane (`done`), zaliczone, niezaliczone, pominięte
+i 20 ostatnich niezaliczonych (`failed_names`). Nowy wynik testu odnawia aktywność jednostki dla nadzorcy zawieszenia.
+
+| Ekosystem | Źródło wyniku | Liczba testów przed wykonaniem |
+|---|---|---|
+| Python | plugin pytest `plugins/danaco_git_test_pytest.py` (`-p danaco_git_test_pytest`, katalog pluginu na początku `PYTHONPATH`); z pytest-xdist wyniki zapisuje proces nadrzędny | po zebraniu testów |
+| TypeScript i JavaScript | reporter `plugins/vitest_events.mjs` (vitest 3 lub nowszy; starszy vitest nie podaje wyników na bieżąco) | po zebraniu modułu testu |
+| Go | wiersze `go test -json` czytane w chwili wypisania (testy najwyższego poziomu, bez podtestów) | brak |
+| Rust | wiersze `running N tests` i `test result:` programu `cargo test --quiet` (wynik na program testowy, nie na test) | po starcie programu testowego |
 
 | Polecenie | Działanie |
 |---|---|

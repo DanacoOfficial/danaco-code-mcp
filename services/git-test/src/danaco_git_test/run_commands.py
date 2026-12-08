@@ -71,8 +71,8 @@ def command_runs(arguments: argparse.Namespace) -> int:
 
 
 def describe(state: dict, findings: list[dict]) -> dict:
-    """Funkcja zwraca opis stanu przebiegu: skrót, bieżący krok, jednostki niewykonane, ustalenia według reguł i ostatnie ustalenia."""
-    return {**runs.summary(state), "current": state.get("current", {}), "pending": state.get("units", {}).get("pending", []),
+    """Funkcja zwraca opis stanu przebiegu: skrót, bieżący krok, testy, jednostki niewykonane, ustalenia według reguł i ostatnie ustalenia."""
+    return {**runs.summary(state), "current": state.get("current", {}), "tests": state.get("tests", {}), "pending": state.get("units", {}).get("pending", []),
             "failed_units": state.get("units", {}).get("failed", 0), "by_rule": state.get("findings", {}).get("by_rule", {}),
             "recent": [f"[{item['rule']}] {item['path']}:{item['line']}: {item['message']}" for item in findings[-RECENT_FINDINGS:]]}
 
@@ -82,6 +82,8 @@ def command_status(arguments: argparse.Namespace) -> int:
     log = runs.RunLog.open(arguments.run_id)
     data = describe(log.state(), log.findings())
     lines = [progress_line(log.state()), f"status {data['status']}, commit {data['commit']}, korzeń {data['root']}"]
+    if data["tests"].get("failed_names"):
+        lines.append("niezaliczone testy: " + ", ".join(data["tests"]["failed_names"]))
     if data["pending"]:
         lines.append("niewykonane: " + ", ".join(data["pending"]))
     if data["by_rule"]:

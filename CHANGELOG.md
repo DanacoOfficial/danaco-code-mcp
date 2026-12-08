@@ -29,8 +29,11 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   jednostki niewykonane, gdy commit i zmiany się nie zmieniły.
 - Opcje `--snapshot` (przebieg na migawce commita w drzewie roboczym dziennika) i `--follow-commits` (nowy commit w trakcie przebiegu przestawia
   migawkę, a wykonane obszary ze zmienionymi plikami wracają do kolejki bez zaczynania od nowa) programu `danaco-git-test`.
+- Wynik każdego testu na bieżąco w pliku `tests.jsonl` przebiegu: plugin pytest (także z pytest-xdist), reporter vitest 3+, wiersze
+  `go test -json` i podsumowania `cargo test`; pole `tests` stanu (zaplanowane, wykonane, zaliczone, niezaliczone, pominięte), zdarzenie
+  `test-result` dla testu niezaliczonego i licznik testów w wierszu postępu.
 - Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`; `vm` i `github` dają błąd
-  `unavailable` do wdrożenia wykonawców), `run_id`, `background`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
+  `unavailable` do wdrożenia wykonawców), `run_id`, `background`, `follow_commits`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje
