@@ -163,7 +163,7 @@ class ScaffoldTests(helpers.unittest.TestCase):
             repository_scaffold.render_project_readme(target, scaffold_values("aplikacja"), ())
             text = Path(target).read_text(encoding="utf-8")
         for name in ("releases/", "environments/", "previews/", "staging/", "production/", "build/", "data/", "logs/", "deployments.tsv", "requests/", "inbox/", "outbox/", "state/",
-                     "danaco-official/", "worktrees/", "repository/", ".deployments.lock"):
+                     "danaco-official/", "worktree/", "main/", "repository/", ".deployments.lock"):
             self.assertIn(name, text)
         self.assertNotIn("pustych katalogów się nie zakłada", text)
         self.assertNotIn("powstają, gdy projekt dostaje wydania", text)
@@ -463,7 +463,7 @@ class ToolTests(helpers.RepoCase):
         data = self.data(result)
         project = os.path.join(self.parent, "acme-sample")
         self.assertEqual(sorted(os.listdir(project)), sorted([".deployments.lock", "README.md", "build", "danaco-official", "data", "environments", "logs", "releases", "repository", "requests",
-                                                              "workspace", "worktrees"]))
+                                                              "workspace"]))
         for relative in repository_scaffold.PROJECT_DIRECTORIES:
             self.assertTrue(os.path.isdir(os.path.join(project, relative)), relative)
         for relative in ("environments/previews", "environments/staging", "environments/production", "data/staging", "data/production", "data/previews", "logs/staging", "logs/production",
@@ -477,16 +477,16 @@ class ToolTests(helpers.RepoCase):
         self.assertIn("environments/", readme)
         self.assertNotIn("pustych katalogów się nie zakłada", readme)
         self.assertEqual(oct(os.stat(project).st_mode & 0o7777), "0o2775")
-        subject = helpers.git(os.path.join(project, "repository"), "log", "--format=%s")
+        subject = helpers.git(os.path.join(project, "repository", "main"), "log", "--format=%s")
         self.assertEqual(subject.strip(), repository.COMMIT_SUBJECT)
-        message = helpers.git(os.path.join(project, "repository"), "log", "-1", "--format=%B")
+        message = helpers.git(os.path.join(project, "repository", "main"), "log", "-1", "--format=%B")
         self.assertIn("Signed-off-by:", message)
         self.assertIn("Co-Authored-By: Danaco Agent", message)
-        self.assertEqual(helpers.git(os.path.join(project, "repository"), "config", "core.hooksPath").strip(), ".githooks")
+        self.assertEqual(helpers.git(os.path.join(project, "repository", "main"), "config", "core.hooksPath").strip(), ".githooks")
         self.assertIn("zgodny z profilem usluga", data["verification"]["layout_test"])
         reasons = {item["step"] for item in data["skipped"]}
         self.assertTrue({"github", "catalog_entry"} <= reasons)
-        self.assertEqual(data["repository"]["commit"], helpers.git(os.path.join(project, "repository"), "rev-parse", "--short", "HEAD").strip())
+        self.assertEqual(data["repository"]["commit"], helpers.git(os.path.join(project, "repository", "main"), "rev-parse", "--short", "HEAD").strip())
 
     def test_invalid_arguments_are_rejected(self) -> None:
         for extra in ({"name": "Zle Nazwa"}, {"profile": "inny"}, {"description": "krótki"}, {"parent_directory": "wzgledna"},

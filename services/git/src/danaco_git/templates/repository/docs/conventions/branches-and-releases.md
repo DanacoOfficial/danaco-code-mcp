@@ -18,7 +18,7 @@ Model to trunk-based development: jedna gałąź długożyjąca `main` i krótko
 - Nazwa gałęzi: `<typ>/<opis>`, typ jak w commitach (`feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`),
   opis małymi literami z myślnikami, na przykład `fix/header-check`.
 - Gałąź zmiany żyje do scalenia; po scaleniu GitHub usuwa ją automatycznie.
-- Gałąź zmiany może mieć drzewo robocze w `worktrees/<typ>/<opis>` katalogu projektu; po scaleniu drzewo jest usuwane.
+- Gałąź zmiany może mieć drzewo robocze w `repository/worktree/<typ>/<opis>` katalogu projektu; po scaleniu drzewo jest usuwane.
 - Gałęzie wydań `release/*` zakłada się tylko dla składnika, który wymaga utrzymania wielu linii wydań, na polecenie Danaco Official.
 
 ## Ochrona main

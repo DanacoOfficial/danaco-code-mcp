@@ -123,10 +123,10 @@ def validate(options: CreateOptions) -> None:
 
 
 def project_paths(options: CreateOptions) -> dict[str, str]:
-    """Zwraca ścieżki projektu: katalog, README.md, repository/, worktrees/ oraz katalogi z account_directories pod kluczami `account:<nazwa>`."""
+    """Zwraca ścieżki projektu: katalog, README.md, repository/main/ (klon), repository/worktree/ oraz katalogi z account_directories pod kluczami `account:<nazwa>`."""
     base = os.path.join(options.parent_directory, options.name)
-    paths = {"project": base, "readme": os.path.join(base, "README.md"), "repository": os.path.join(base, "repository"),
-             "worktrees": os.path.join(base, "worktrees")}
+    paths = {"project": base, "readme": os.path.join(base, "README.md"), "repository": os.path.join(base, "repository", "main"),
+             "worktrees": os.path.join(base, "repository", "worktree")}
     for name in options.account_directories:
         paths[f"account:{name}"] = os.path.join(base, name)
     return paths

@@ -32,8 +32,8 @@ Osoby i agenci pracujący nad projektem.
 | Plik lub katalog | Rola | Kto tworzy | Trwały |
 |---|---|---|---|
 | `README.md` | ten opis | GitRepository | tak |
-| `repository/` | klon repozytorium | GitRepository | tak |
-| `worktrees/` | drzewa robocze gałęzi | autor zmiany | nie |
+| `repository/main/` | klon repozytorium | GitRepository | tak |
+| `repository/worktree/` | drzewa robocze gałęzi | autor zmiany | nie |
 @@ACCOUNT_ROWS@@
 ## Sprzątanie
-Drzewa robocze w `worktrees/` usuwa się po scaleniu gałęzi. Pozostałe katalogi nie przyrastają.
+Drzewa robocze w `repository/worktree/` usuwa się po scaleniu gałęzi. Pozostałe katalogi nie przyrastają.
