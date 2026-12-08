@@ -147,10 +147,20 @@ def table_corpus(counts: dict[str, list[int]]) -> None:
         add(counts, rule, 0, len(areas.QUALITY_OKS))
 
 
+def case_tables(counts: dict[str, list[int]]) -> None:
+    """Funkcja liczy tabele przypadków testów Lighthouse, przeglądarki, budowy i mutacji (reguly seo, runtime i mutation)."""
+    import test_mutation_rules, test_runtime, test_seo  # noqa: E401,PLC0415
+    for rule, bugs, oks in (("seo.lighthouse-score", test_seo.SCORE_BUGS, test_seo.SCORE_OKS), ("seo.web-vitals", test_seo.VITALS_BUGS, test_seo.VITALS_OKS),
+                            ("seo.lighthouse-unavailable", test_seo.UNAVAILABLE_BUGS, test_seo.UNAVAILABLE_OKS), ("runtime.visual-regression", test_runtime.VISUAL_BUGS, test_runtime.VISUAL_OKS),
+                            ("runtime.build-failed", test_runtime.BUILD_BUGS, test_runtime.BUILD_OKS), ("runtime.browser-missing", test_runtime.BROWSER_BUGS, test_runtime.BROWSER_OKS),
+                            ("mutation.no-tests", test_mutation_rules.NO_TESTS_BUGS, test_mutation_rules.NO_TESTS_OKS)):
+        add(counts, rule, len(bugs), len(oks))
+
+
 def example_counts() -> dict[str, list[int]]:
     """Funkcja zwraca liczby przykładów (błędne, poprawne) per reguła ze wszystkich korpusów."""
     counts: dict[str, list[int]] = {}
-    for function in (directory_corpus, language_corpus, call_corpus, table_corpus):
+    for function in (directory_corpus, language_corpus, call_corpus, table_corpus, case_tables):
         function(counts)
     return counts
 

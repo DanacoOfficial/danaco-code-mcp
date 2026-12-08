@@ -65,6 +65,15 @@ ACCESS = (
      PAGE.format(body='<img src="ok.png"> <!-- BUG -->'), PAGE.format(body='<button data-m="BUG"></button>'), PAGE.format(body='<a href="ok.json" data-m="BUG"></a>'),
      '<!DOCTYPE html>\n<html lang="en">\n<head><meta charset="utf-8"></head>\n<body><main><p>x</p></main></body>\n</html>\n'],
     [PAGE.format(body='<h1>x</h1>'), PAGE.format(body='<a href="ok.json">link</a><button>go</button>'), PAGE.format(body='<img src="ok.png" alt="logo">')])
+VISUAL_BUGS = range(5)
+VISUAL_OKS = range(5, 8)
+BUILD_BUGS = (["python3", "-c", "raise SystemExit(1)"], ["python3", "-c", "raise SystemExit(2)"], ["python3", "-c", "import sys; sys.stderr.write('boom'); sys.exit(3)"],
+              ["program-that-does-not-exist-danaco"], ["python3", "-c", "import time; time.sleep(30)"])
+BUILD_OKS = tuple(["python3", "-c", f"import os; os.makedirs('dist'); open('dist/index.html','w').write('<!DOCTYPE html><html lang=\"en\"><head><title>t</title></head><body><main><p>{text}</p></main></body></html>')"] for text in ("ok", "build", "done"))
+BROWSER_BUGS = ({"DANACO_CODE_MCP_GIT_TEST_BROWSERS_PATH": "/nonexistent-danaco-browsers"}, {"DANACO_CODE_MCP_GIT_TEST_NODE_MODULES": "/nonexistent-danaco-modules"},
+                {"DANACO_CODE_MCP_GIT_TEST_AXE_PATH": "/nonexistent/axe.min.js"}, {"DANACO_CODE_MCP_GIT_TEST_PROGRAMS_DIR": "", "PATH": "/nonexistent-danaco-bin"},
+                {"DANACO_CODE_MCP_GIT_TEST_BROWSERS_PATH": "/nonexistent-danaco-browsers", "DANACO_CODE_MCP_GIT_TEST_AXE_PATH": "/nonexistent/axe.min.js"})
+BROWSER_OKS = ({}, {"axe": True}, {"axe": False})
 
 
 class RuntimeCase(unittest.TestCase):
@@ -134,41 +143,35 @@ class RuntimeCase(unittest.TestCase):
         self.assert_corpus("runtime.a11y.", *ACCESS, runtime={"axe": True}, line=False)
 
     def test_visual_regression(self):
-        before = {f"p{index}.html": PAGE.format(body=f'<p style="color:#123">page {index}</p>') for index in range(8)}
+        before = {f"p{index}.html": PAGE.format(body=f'<p style="color:#123">page {index}</p>') for index in (*VISUAL_BUGS, *VISUAL_OKS)}
         root = self.build(before)
         self.analyze(root, {"axe": False}, fix=True)
         self.assertTrue(os.path.isdir(os.path.join(root, "tests", "visual-baseline")))
-        for index in range(5):
+        for index in VISUAL_BUGS:
             with open(os.path.join(root, f"p{index}.html"), "w", encoding="utf-8") as stream:
                 stream.write(PAGE.format(body=f'<div style="background:#000;height:600px;width:100%;color:#fff">changed {index}</div>'))
         found = [item for item in self.analyze(root, {"axe": False}) if item.rule == "runtime.visual-regression"]
-        self.assertEqual({item.path for item in found}, {f"p{index}.html" for index in range(5)})
+        self.assertEqual({item.path for item in found}, {f"p{index}.html" for index in VISUAL_BUGS})
         self.assertTrue(all(item.line == 1 and item.expected for item in found))
 
     def test_build_failed(self):
-        good = ["python3", "-c", "import os; os.makedirs('dist'); open('dist/index.html','w').write('<!DOCTYPE html><html lang=\"en\"><head><title>t</title></head><body><main><p>ok</p></main></body></html>')"]
-        bad = [["python3", "-c", "raise SystemExit(1)"], ["python3", "-c", "raise SystemExit(2)"], ["python3", "-c", "import sys; sys.stderr.write('boom'); sys.exit(3)"],
-               ["program-that-does-not-exist-danaco"], ["python3", "-c", "import time; time.sleep(30)"]]
-        for index, command in enumerate(bad):
+        for index, command in enumerate(BUILD_BUGS):
             root = self.build({"index.html": PAGE.format(body="<p>x</p>")})
             found = self.analyze(root, {"build": command, "build_timeout": 2 if index == 4 else 60, "axe": False})
             self.assertEqual([item.rule for item in found], ["runtime.build-failed"], command)
             self.assertTrue(found[0].path and found[0].line == 1 and found[0].expected)
-        for _ in range(3):
+        for command in BUILD_OKS:
             root = self.build({"index.html": PAGE.format(body="<p>x</p>")})
-            self.assertEqual(self.analyze(root, {"build": good, "axe": False}), [])
+            self.assertEqual(self.analyze(root, {"build": command, "axe": False}), [])
 
     def test_browser_missing_is_an_explicit_failure(self):
         root = self.build({"index.html": PAGE.format(body="<p>x</p>")})
-        bad_environments = [{"DANACO_CODE_MCP_GIT_TEST_BROWSERS_PATH": "/nonexistent-danaco-browsers"}, {"DANACO_CODE_MCP_GIT_TEST_NODE_MODULES": "/nonexistent-danaco-modules"},
-                            {"DANACO_CODE_MCP_GIT_TEST_AXE_PATH": "/nonexistent/axe.min.js"},
-                            {"DANACO_CODE_MCP_GIT_TEST_PROGRAMS_DIR": "", "PATH": "/nonexistent-danaco-bin"}]
-        for environment in bad_environments:
+        for environment in BROWSER_BUGS:
             found = self.analyze(root, {}, environment)
             self.assertEqual([item.rule for item in found], ["runtime.browser-missing"], environment)
             self.assertTrue(found[0].line >= 1 and found[0].expected)
-        for _ in range(3):
-            self.assertEqual([item.rule for item in self.analyze(root, {})], [])
+        for runtime in BROWSER_OKS:
+            self.assertEqual([item.rule for item in self.analyze(root, runtime)], [], runtime)
 
 
 if __name__ == "__main__":

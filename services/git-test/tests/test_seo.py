@@ -29,6 +29,13 @@ from danaco_git_test.techniques.compat import use_chain  # noqa: E402
 
 DESCRIPTION = "Opis strony {name} zawiera dość słów, aby mieścić się w zalecanym przedziale długości fragmentu wyników."
 MARK = " <!-- BUG -->"
+SCORE_BUGS = ({"performance": 0.5}, {"seo": 0.89}, {"accessibility": 0.1}, {"best": 0.7}, {"performance": 0.3, "seo": 0.2})
+SCORE_OKS = ({}, {"performance": 0.9, "seo": 0.9}, {"best": 1.0, "accessibility": 0.95})
+VITALS_BUGS = ({"lcp": 4000}, {"cls": 0.5}, {"tbt": 900}, {"lcp": 2501}, {"cls": 0.11})
+VITALS_OKS = ({}, {"lcp": 2500, "cls": 0.1, "tbt": 200}, {"lcp": 1, "cls": 0, "tbt": 0})
+UNAVAILABLE_BUGS = ("no-output", "exit-1", "invalid-json", "empty-file", "no-program")
+UNAVAILABLE_OKS = ({}, {"performance": 0.95}, {"lcp": 2000})
+UNAVAILABLE_OPTIONS = {"no-output": {"write": False}, "exit-1": {"exit_code": 1, "write": False}, "invalid-json": {"text": "{niepoprawny"}, "empty-file": {"text": ""}}
 
 
 def page(name, title=None, description=None, canonical=None, og=("og:title", "og:description", "og:image"), twitter='<meta name="twitter:card" content="summary">', body=None, marks=(), head_extra=(), doctype_mark=False):
@@ -315,30 +322,35 @@ class Seo(unittest.TestCase):
                 "audits": {"largest-contentful-paint": {"numericValue": lcp}, "cumulative-layout-shift": {"numericValue": cls}, "total-blocking-time": {"numericValue": tbt}}}
 
     def test_lighthouse_scores(self):
-        for kwargs in ({"performance": 0.5}, {"seo": 0.89}, {"accessibility": 0.1}, {"best": 0.7}, {"performance": 0.3, "seo": 0.2}):
+        for kwargs in SCORE_BUGS:
             found = [item for item in self.lighthouse(self.report(**kwargs)) if item.rule == "seo.lighthouse-score"]
             self.assertTrue(found and all(item.path == "home.html" and item.line == 1 and item.expected for item in found), kwargs)
-        for kwargs in ({}, {"performance": 0.9, "seo": 0.9}, {"best": 1.0, "accessibility": 0.95}):
+        for kwargs in SCORE_OKS:
             self.assertEqual([item for item in self.lighthouse(self.report(**kwargs)) if item.rule == "seo.lighthouse-score"], [], kwargs)
 
     def test_lighthouse_web_vitals(self):
-        for kwargs in ({"lcp": 4000}, {"cls": 0.5}, {"tbt": 900}, {"lcp": 2501}, {"cls": 0.11}):
+        for kwargs in VITALS_BUGS:
             found = [item for item in self.lighthouse(self.report(**kwargs)) if item.rule == "seo.web-vitals"]
             self.assertEqual(len(found), 1, kwargs)
             self.assertTrue(found[0].path == "home.html" and found[0].expected, kwargs)
-        for kwargs in ({}, {"lcp": 2500, "cls": 0.1, "tbt": 200}, {"lcp": 1, "cls": 0, "tbt": 0}):
+        for kwargs in VITALS_OKS:
             self.assertEqual([item for item in self.lighthouse(self.report(**kwargs)) if item.rule == "seo.web-vitals"], [], kwargs)
 
-    def test_lighthouse_unavailable_is_explicit(self):
-        cases = [self.lighthouse(None, write=False), self.lighthouse(None, exit_code=1, write=False), self.lighthouse(None, text="{niepoprawny", write=True), self.lighthouse(None, text="", write=True)]
+    def unavailable(self, name):
+        """Metoda zwraca ustalenia dla przypadku braku pomiaru Lighthouse: brak pliku wyniku, kod wyjścia 1, niepoprawny JSON, pusty plik albo brak programu."""
+        if name != "no-program":
+            return self.lighthouse(None, **UNAVAILABLE_OPTIONS[name])
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_GIT_TEST_PROGRAMS_DIR": "", "PATH": "/nonexistent-danaco-bin"}):
             root, names = self.repository({})
-            cases.append(self.analyze(root, names, {"lighthouse": [{"url": "https://example.com/", "path": "home.html"}]}))
-        for found in cases:
-            self.assertEqual([item.rule for item in found if item.rule.startswith("seo.lighthouse")], ["seo.lighthouse-unavailable"])
-            self.assertEqual([item.path for item in found if item.rule == "seo.lighthouse-unavailable"], ["home.html"])
-        for _ in range(3):
-            self.assertEqual([item for item in self.lighthouse(self.report()) if item.rule.startswith("seo.lighthouse")], [])
+            return self.analyze(root, names, {"lighthouse": [{"url": "https://example.com/", "path": "home.html"}]})
+
+    def test_lighthouse_unavailable_is_explicit(self):
+        for name in UNAVAILABLE_BUGS:
+            found = self.unavailable(name)
+            self.assertEqual([item.rule for item in found if item.rule.startswith("seo.lighthouse")], ["seo.lighthouse-unavailable"], name)
+            self.assertEqual([item.path for item in found if item.rule == "seo.lighthouse-unavailable"], ["home.html"], name)
+        for kwargs in UNAVAILABLE_OKS:
+            self.assertEqual([item for item in self.lighthouse(self.report(**kwargs)) if item.rule.startswith("seo.lighthouse")], [], kwargs)
 
 
 if __name__ == "__main__":
