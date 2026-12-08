@@ -40,8 +40,8 @@ def _server(names: list[str], descriptions: dict[str, str] | None = None, emit=N
 
 class GroupsModuleTests(unittest.TestCase):
     def test_entry_descriptions_fit_limit(self) -> None:
-        self.assertEqual(len(groups.ENTRIES), 29)
-        self.assertEqual(len(set(groups.ENTRY_NAMES)), 29)
+        self.assertEqual(len(groups.ENTRIES), 30)
+        self.assertEqual(len(set(groups.ENTRY_NAMES)), 30)
         for item in groups.ENTRIES:
             self.assertLessEqual(len(item.description), groups.DESCRIPTION_LIMIT, item.name)
             self.assertEqual(groups.problems(item.name), [], item.name)
@@ -74,6 +74,12 @@ class GroupsModuleTests(unittest.TestCase):
         self.assertNotIn("DanacoAudio", members)
         self.assertTrue(groups.is_category("Programs3d"))
         self.assertFalse(groups.is_category("ProgramsRun"))
+
+    def test_windows_pools_do_not_share_tools(self) -> None:
+        by_program = {"vm": ["VmCatalog", "VmWindowsExec", "VmWindowsArmExec", "VmWindowsArmStatus"]}
+        members = groups.membership(by_program)
+        self.assertEqual(members["DanacoVmWindows"], ["VmWindowsExec", "VmCatalog"])
+        self.assertEqual(members["DanacoVmWindowsArm"], ["VmWindowsArmExec", "VmWindowsArmStatus", "VmCatalog"])
 
 
 class GroupsHarness(unittest.TestCase):

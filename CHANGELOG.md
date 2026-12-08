@@ -50,6 +50,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   `windows-latest`, `windows-11-arm`, Android na `ubuntu-latest`), postęp z przebiegu sprawdzenia `danaco/git-test (<maszyna>)` co 10 s,
   adnotacje ustaleń, raport z artefaktu, saldo minut Actions, zatrzymanie anulujące uruchomienia i wznowienie powtarzające maszyny niewykonane
   (zdarzenie `unit-interrupted`). Workflow zapisuje polecenie `danaco-git-test github install`, bo wzorzec repozytorium nie zawiera workflow.
+- Pula maszyn `windows-arm` (Windows 11 ARM64 w emulacji aarch64) w programie `vm`: narzędzia `VmWindowsArm<Operacja>` (Info, Status, Start,
+  Stop, Exec, Upload, Get, Screenshot, Input), pozycja grupy `DanacoVmWindowsArm`, skill `maszyna-windows-arm` i pula w `KNOWN_POOLS` usługi
+  zdalnej. Grupa puli dobiera narzędzia po przedrostku i jednym słowie operacji, więc `DanacoVmWindows` nie obejmuje narzędzi `VmWindowsArm*`.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje
@@ -88,6 +91,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Changed
 
+- Moduł `danaco_vm/pools.py` (792 wiersze) podzielony na `pool_table.py` (pule, operacje, nazwy narzędzi), `arguments.py` (odczyt pól),
+  `actions.py` (akcje ekranu), `definitions.py` (schematy, opisy, instrukcje; `base_definitions` złożona z funkcji operacji sesji, ekranu,
+  Androida i studia) i `preview_events.py` (zdarzenia podglądu); nazwy dotychczas używane z `pools` pozostają dostępne.
 - Program testów nazywa się spójnie `git-test`: narzędzie MCP `GitTest`, polecenie `danaco-git-test`, pakiet `danaco_git_test` w `services/git-test`,
   zmienne `DANACO_CODE_MCP_GIT_TEST_*`, konfiguracja `.github/git-test.json`, skrypt `tools/git-test/git-test.py`, status commita `danaco/git-test`.
   Narzędzie zakładania projektów nazywa się `GitRepository` (polecenie `danaco-git-repository`). Dawne nazwy nie mają okresu przejściowego.

@@ -12,8 +12,12 @@
 from __future__ import annotations
 
 import dataclasses
+import re
 
 VM_CATALOG = "VmCatalog"
+
+# Wzorzec opisuje człon operacji po przedrostku puli: jedno słowo (VmWindowsExec należy do puli Windows, a VmWindowsArmExec do puli WindowsArm).
+OPERATION = re.compile(r"[A-Z][a-z]*")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -30,6 +34,10 @@ class Entry:
     subcategory: str = ""    # Pole zawiera klucz podkategorii katalogu; pozycja jest widoczna po otwarciu kategorii `parent`.
     parent: str = ""         # Pole wskazuje pozycję kategorii nadrzędnej (`Danaco<Kategoria>`) dla podkategorii.
 
+    def pool_tool(self, name: str) -> bool:
+        """Zwraca prawdę, gdy narzędzie `name` należy do puli pozycji: przedrostek `Vm<Pula>` i jedno słowo operacji, spoza listy `extra`."""
+        return bool(self.prefix) and name.startswith(self.prefix) and bool(OPERATION.fullmatch(name[len(self.prefix):])) and name not in self.extra
+
     def members(self, by_program: dict[str, list[str]]) -> list[str]:
         """Narzędzia grupy obecne w serwerze; grupa bez własnych narzędzi (na przykład pula spoza przydziału) jest pusta."""
         present = {name for names_ in by_program.values() for name in names_}
@@ -38,8 +46,7 @@ class Entry:
         if self.program:
             names = list(by_program.get(self.program, []))
         else:
-            names = [name for names in by_program.values() for name in names
-                     if self.prefix and name.startswith(self.prefix) and name not in self.extra]
+            names = [name for names in by_program.values() for name in names if self.pool_tool(name)]
         if not names:
             return []
         return names + [name for name in self.extra if name in present and name not in names]
@@ -173,6 +180,10 @@ ENTRIES: tuple[Entry, ...] = (
         "Udostępnia system Windows 11 do uruchamiania programów i poleceń, których nie da się wykonać na serwerze "
         "Linux. Maszyna startuje z czystego systemu, a po zatrzymaniu znika razem z danymi, więc wyniki trzeba pobrać "
         "wcześniej. Przed startem należy odczytać skill maszyny.", "Windows"),
+    _machine("DanacoVmWindowsArm", "Maszyna Windows ARM",
+        "Udostępnia system Windows 11 ARM64 w emulacji do uruchamiania testów i programów ARM64 zbudowanych krzyżowo w maszynie "
+        "Windows. Maszyna działa wolniej niż Windows x64, startuje z czystego systemu, a po zatrzymaniu znika razem z danymi, "
+        "więc wyniki trzeba pobrać wcześniej. Przed startem należy odczytać skill maszyny.", "WindowsArm"),
     _machine("DanacoVmAndroid", "Maszyna Android",
         "Udostępnia emulator Androida 15 w wersji telefonu albo tabletu do instalowania, uruchamiania i testowania "
         "aplikacji mobilnych. Emulator startuje z czystego systemu, a po zatrzymaniu znika razem z danymi, więc wyniki "

@@ -10,12 +10,12 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program vm
 
-Manifest programu Danaco Vm: maszyny wirtualne Danaco (pule `windows`, `android`, `linux`, `design-studio`) obsługiwane przez klienta
-`danaco-vm`. Klucz programu: `vm`, pakiet `danaco_vm`, deklaracja `danaco_vm.program:program`. Jeden program wystawia narzędzia wszystkich
-czterech pul w jednym procesie. Wyłączenie programu: `DANACO_CODE_MCP_VM_ENABLED=0`. Operacje realizuje polecenie
+Manifest programu Danaco Vm: maszyny wirtualne Danaco (pule `windows`, `windows-arm`, `android`, `linux`, `design-studio`) obsługiwane przez
+klienta `danaco-vm`. Klucz programu: `vm`, pakiet `danaco_vm`, deklaracja `danaco_vm.program:program`. Jeden program wystawia narzędzia wszystkich
+pięciu pul w jednym procesie. Wyłączenie programu: `DANACO_CODE_MCP_VM_ENABLED=0`. Operacje realizuje polecenie
 `danaco-vm [--zadanie ID] <pula> <operacja>`; sesja jest jednorazowa, po `Stop` dane znikają.
 
-## Narzędzia (43)
+## Narzędzia (52)
 
 Kolumna „źródłowa” podaje operację dotychczasowego serwera puli (`danaco-vm-<pula>`). W kolumnie „podgląd” `vm` oznacza zdarzenie panelu
 maszyn (`preview.emit("vm", …)`); `—` brak zdarzenia.
@@ -32,6 +32,15 @@ maszyn (`preview.emit("vm", …)`); `—` brak zdarzenia.
 | 52 | Vm Windows Get | `VmWindowsGet` | `get` | — | zbudowane |
 | 53 | Vm Windows Screenshot | `VmWindowsScreenshot` | `screenshot` | `vm` + `screenshot` (ścieżka PNG) | zbudowane — rozszerzone o podgląd |
 | 54 | Vm Windows Input | `VmWindowsInput` | `input` | — | zbudowane |
+| 54a | Vm Windows Arm Info | `VmWindowsArmInfo` | `info` | — | zbudowane (pula windows-arm) |
+| 54b | Vm Windows Arm Status | `VmWindowsArmStatus` | `status` | `vm` | zbudowane (pula windows-arm) |
+| 54c | Vm Windows Arm Start | `VmWindowsArmStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane (pula windows-arm) |
+| 54d | Vm Windows Arm Stop | `VmWindowsArmStop` | `stop` | `vm`: `stopped`/`error` | zbudowane (pula windows-arm) |
+| 54e | Vm Windows Arm Exec | `VmWindowsArmExec` | `exec` | — | zbudowane (pula windows-arm) |
+| 54f | Vm Windows Arm Upload | `VmWindowsArmUpload` | `upload` | — | zbudowane (pula windows-arm) |
+| 54g | Vm Windows Arm Get | `VmWindowsArmGet` | `get` | — | zbudowane (pula windows-arm) |
+| 54h | Vm Windows Arm Screenshot | `VmWindowsArmScreenshot` | `screenshot` | `vm` + `screenshot` (ścieżka PNG) | zbudowane (pula windows-arm) |
+| 54i | Vm Windows Arm Input | `VmWindowsArmInput` | `input` | — | zbudowane (pula windows-arm) |
 | 55 | Vm Android Info | `VmAndroidInfo` | `info` | — | zbudowane |
 | 56 | Vm Android Status | `VmAndroidStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
 | 57 | Vm Android Start | `VmAndroidStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |

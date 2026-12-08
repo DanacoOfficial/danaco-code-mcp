@@ -28,12 +28,13 @@ from danaco_vm import program as vm_program
 
 EXPECTED = {
     "windows": ["Info", "Status", "Start", "Stop", "Exec", "Upload", "Get", "Screenshot", "Input"],
+    "windows-arm": ["Info", "Status", "Start", "Stop", "Exec", "Upload", "Get", "Screenshot", "Input"],
     "android": ["Info", "Status", "Start", "Stop", "Exec", "Upload", "Get", "Screenshot", "Input", "Install", "Run", "Ui", "Logcat"],
     "linux": ["Info", "Status", "Start", "Stop", "Exec", "Upload", "Get"],
     "design-studio": ["Info", "Status", "Start", "Stop", "Exec", "Upload", "Get", "Screenshot", "Input", "Sheet", "Render", "Preview",
                       "Profile"],
 }
-PREFIX = {"windows": "VmWindows", "android": "VmAndroid", "linux": "VmLinux", "design-studio": "VmDesignStudio"}
+PREFIX = {"windows": "VmWindows", "windows-arm": "VmWindowsArm", "android": "VmAndroid", "linux": "VmLinux", "design-studio": "VmDesignStudio"}
 OLD_NAMES = re.compile(r"danaco_[a-z_]+|danaco-vm-[a-z-]+|danaco-programs-mcp|danaco_shell")
 
 
@@ -69,8 +70,9 @@ class VmServerTests(unittest.TestCase):
         self.assertEqual(names[0], "VmCatalog")
         for pool, operations in EXPECTED.items():
             with self.subTest(pool=pool):
-                self.assertEqual([name for name in names if name.startswith(PREFIX[pool])], [PREFIX[pool] + op for op in operations])
-        self.assertEqual(len(names), 43)
+                own = [name for name in names if name in {PREFIX[pool] + op for op in operations}]
+                self.assertEqual(own, [PREFIX[pool] + op for op in operations])
+        self.assertEqual(len(names), 52)
         self.assertEqual(naming.check({"vm": names}), [])
 
     def test_initialize_declares_core_capabilities_and_pool_instructions(self):
@@ -150,11 +152,12 @@ class ProgramDeclarationTests(unittest.TestCase):
         self.assertEqual((info.key, info.title), ("vm", "Danaco Vm"))
         self.assertIs(info.server, pools.SERVER)
         self.assertEqual(sorted(info.tool_names())[:1], ["VmAndroidExec"])
-        self.assertEqual(len(info.tool_names()), 43)
+        self.assertEqual(len(info.tool_names()), 52)
 
     def test_tool_name_builds_pascal_case(self):
         self.assertEqual(pools.tool_name("design-studio", "screenshot"), "VmDesignStudioScreenshot")
         self.assertEqual(pools.tool_name("windows", "info"), "VmWindowsInfo")
+        self.assertEqual(pools.tool_name("windows-arm", "exec"), "VmWindowsArmExec")
 
 
 if __name__ == "__main__":
