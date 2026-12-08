@@ -618,6 +618,12 @@ def migration_references(ctx: Context) -> list[str]:
     return references
 
 
+def moved_paths(ctx: Context, reference: str) -> set[str]:
+    """Zwraca dawne ścieżki plików przeniesionych względem punktu odniesienia (rozpoznanie przeniesienia z podobieństwem treści przez git); przeniesiona migracja nie znika."""
+    listing = ctx.run_git("diff", "--name-status", "-M", "--diff-filter=R", reference).decode("utf-8", "replace")
+    return {row.split("\t")[1] for row in listing.splitlines() if row.startswith("R") and row.count("\t") >= 2}
+
+
 def first_changed_line(diff: str) -> int:
     """Zwraca numer pierwszego zmienionego wiersza nowej wersji pliku z różnicy w formacie unified (1, gdy zmiana tylko usuwa wiersze)."""
     match = re.search(r"^@{2} -\S+ \+(\d+)", diff, re.MULTILINE)
@@ -640,7 +646,8 @@ def rule_applied_migrations(ctx: Context) -> list[Violation]:
         if ctx.staged:
             continue
         listed = ctx.run_git("ls-tree", "-r", "--name-only", reference).decode("utf-8", "replace").splitlines()
-        for path in sorted(item for item in listed if is_migration(item) and not os.path.exists(os.path.join(ctx.root, item))):
+        moved = moved_paths(ctx, reference)
+        for path in sorted(item for item in listed if is_migration(item) and item not in moved and not os.path.exists(os.path.join(ctx.root, item))):
             found.append(Violation("migrations.applied-changed", path, 1, f"migracja {path} istnieje w {reference}, a w drzewie roboczym jej nie ma",
                                    f"Przywróć plik poleceniem git checkout {reference} -- {path}; zastosowanej migracji się nie usuwa."))
     return found

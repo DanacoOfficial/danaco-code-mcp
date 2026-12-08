@@ -25,6 +25,7 @@ from danaco_git_test.techniques.rules_source import language_of, units_of
 DEFAULTS = {"max_file_lines": 400, "max_function_lines": 60, "max_complexity": 15, "duplicate_window": 12, "max_duplicate_ratio": 0.05, "max_depth": 6}
 SINGLE_FILE_ALLOW = (".*", "*/.*", "tests/*", "*/tests/*", "test-suite/*", "*/test-suite/*", "contracts/*", "*/migrations", "*/fixtures/*", "*/assets", "*/__tests__")
 TEST_PATTERNS = ("tests/*", "*/tests/*", "test-suite/*", "*/test-suite/*", "*_test.go", "*.test.ts", "*.test.tsx", "*.spec.ts", "test_*.py", "*/test_*.py", "*/conftest.py", "*/__tests__/*")
+TEMPLATE_TOOLS = "/templates/repository/tools/"
 INSIGNIFICANT = re.compile(r"^[\s{}()\[\];,]*$")
 IMPORT_LINE = re.compile(r"^\s*(?:import\b|from\s+\S+\s+import\b|use\s|package\s|#include|export\s+\*|export\s+\{[^}]*\}\s+from)")
 
@@ -40,8 +41,8 @@ def is_test(path: str) -> bool:
 
 
 def source_files(files: list[str]) -> list[str]:
-    """Zwraca pliki kodu obsługiwanych języków."""
-    return [name for name in files if language_of(name) is not None and not name.endswith((".d.ts", ".min.js"))]
+    """Zwraca pliki kodu obsługiwanych języków, bez kopii skryptów narzędziowych dostarczanych we wzorcu repozytorium (kopia skryptu z `tools/` ma te same wyjątki co oryginał)."""
+    return [name for name in files if language_of(name) is not None and not name.endswith((".d.ts", ".min.js")) and TEMPLATE_TOOLS not in name]
 
 
 def length_findings(root: str, files: list[str], config: dict) -> list[Finding]:
