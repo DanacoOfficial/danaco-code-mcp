@@ -90,7 +90,7 @@ class RootTests(ScriptLayout):
         self.fake_package()
 
     def test_explicit_root_and_path_are_passed_unchanged(self) -> None:
-        for arguments in (("--root", "/srv/x"), ("--path", "/srv/x"), ("--root=/srv/x",), ("--path=/srv/x",)):
+        for arguments in (("--root", "/repository/x"), ("--path", "/repository/x"), ("--root=/repository/x",), ("--path=/repository/x",)):
             with self.subTest(arguments=arguments):
                 done = self.run_script(*arguments, "--level", "full")
                 self.assertEqual(done.stdout.strip(), "pakiet " + " ".join((*arguments, "--level", "full")))
