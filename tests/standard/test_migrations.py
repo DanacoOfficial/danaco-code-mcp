@@ -65,6 +65,14 @@ class MigrationRuleTests(CheckerCase):
         repository.add()
         self.assertEqual(self.findings(repository), [])
 
+    def test_moved_applied_migration_is_not_reported_as_deleted(self):
+        repository = self.committed({MIGRATION: ORIGINAL}, tag="v1.0.0")
+        target = os.path.join(repository.root, "databases", "moved", "001_initial.sql")
+        os.makedirs(os.path.dirname(target))
+        os.replace(os.path.join(repository.root, MIGRATION), target)
+        repository.add()
+        self.assertEqual(self.findings(repository), [])
+
     def test_deleted_applied_migration_is_reported(self):
         repository = self.committed({MIGRATION: ORIGINAL}, tag="v1.0.0")
         os.remove(os.path.join(repository.root, MIGRATION))

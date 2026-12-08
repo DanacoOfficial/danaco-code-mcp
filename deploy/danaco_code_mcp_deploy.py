@@ -4,8 +4,8 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           deploy/danaco_code_mcp_deploy.py
-# Responsibility:   Wdrożenie serwera MCP `Danaco` w miejsce serwerów `danaco-*-mcp` (także `danaco-agents-mcp`.
-# Dependencies:     none
+# Responsibility:   Wdrożenie konfiguracji serwera MCP `Danaco` z wydania produkcyjnego w miejsce serwerów `danaco-*-mcp`.
+# Dependencies:     deploy/releases.py, deploy/deploy_tables.py, deploy/deploy_backup.py
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -23,99 +23,27 @@ i wymaga konta root w sesji uwierzytelnionej przez Danaco Official oraz istniej�
 from __future__ import annotations
 
 import argparse
-import contextlib
 import difflib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import releases  # Moduł wydań leży w tym samym katalogu co skrypt.
+import deploy_backup  # Moduły wdrożenia leżą w tym samym katalogu co skrypt.
+import releases
+from deploy_tables import (AGENT_NAMES, AGENTS_SERVER, CATEGORY_NAMES, CONFIG_PATCHES, DUPLICATE_BUILTINS, ELEMENT, ENTRYPOINT, FIXED_NAMES,
+                           GROUP_ENTRIES, GROUPS_VARIABLE, HOOK_ROOTS, INSTALL_DIRECTORY, KEPT_SERVERS, LAUNCHER, LEGACY_DIRECTORY, LEGACY_NAME,
+                           NATIVE_BASH_OFF, NEW_PREFIX, NEW_TOOLS, OPTIONAL_FRAGMENTS, POOL_NAMES, PRIVILEGED_NEW_TOOLS, REPLACED_SERVERS, REPOSITORY,
+                           TOOLS_FILES_ROOTS, WRAPPER_NAME)
 
-REPOSITORY = Path(__file__).resolve().parents[1]
-PROGRAMS_ROOT = Path("/danaco-nexus/danaco-programs/agents")
-LEGACY_DIRECTORY = PROGRAMS_ROOT / "danaco-mcp"
-INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # Dowiązanie wskazuje wydanie produkcyjne projektu.
-BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # Kopie plików sprzed --apply (tar z kontem i grupą plików, ACL i manifest).
-ELEMENT = "danaco-code-mcp"
 PRODUCTION_LINK = releases.Project(releases.PROJECT).link("production", ELEMENT)
-WRAPPER_NAME = "danaco-code-mcp.py"
-CONFIG_ROOT = Path("/danaco-nexus/danaco-config")
-LAUNCHER = CONFIG_ROOT / "danaco-code-cli-config" / "code-cli" / "danaco-code-cli-launcher"
-TOOLS_FILES_ROOTS = (CONFIG_ROOT / "danaco-users-config", CONFIG_ROOT / "danaco-code-cli-config" / "templates")
-HOOK_ROOTS = (CONFIG_ROOT / "danaco-server-config", CONFIG_ROOT / "danaco-code-cli-config")
-#: Stała wskazuje plik uruchamiający serwer, względem korzenia wydania i repozytorium.
-ENTRYPOINT = "services/server/src/mcp_server.py"
-PREVIOUS_LINK_FILE = "install-link.txt"  # W kopii wdrożenia: cel dowiązania instalacji sprzed --apply (wycofanie przywraca dowiązanie).
-REPLACED_SERVERS = ("danaco-programs-mcp", "danaco-files-mcp", "danaco-shell-mcp", "danaco-web-mcp", "danaco-tasks-mcp",
-                    "danaco-vm-windows", "danaco-vm-android", "danaco-vm-linux", "danaco-vm-design-studio", "danaco-agents-mcp")
-KEPT_SERVERS: tuple[str, ...] = ()
-AGENTS_SERVER = "danaco-agents-mcp"
-#: Narzędzia serwera `danaco-agents-mcp` przeniesione do serwera Danaco; pozostałe nazwy tego serwera zostają bez zmian.
-AGENT_NAMES = {"danaco_agent_start": "AgentStart", "danaco_agent_result": "AgentResult", "danaco_agent_send": "AgentSend",
-               "danaco_agent_stop": "AgentStop", "danaco_agent_list": "AgentList"}
-#: Pozycje startowe serwera Danaco (grupy narzędzi i maszyny) i ich członkowie; nazwa z `*` na końcu to przedrostek. Profil dostaje
-#: pozycję, gdy ma co najmniej jednego członka; wywołanie pozycji otwiera grupę (`notifications/tools/list_changed`).
-GROUP_ENTRIES = {
-    "DanacoShell": ("Bash", "PowerShell", "Jobs", "Monitor"),
-    "DanacoFiles": ("Read", "Write", "Edit", "SearchFile", "SearchContent", "Stat", "NotebookEdit"),
-    "DanacoGit": ("GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit", "GitRepositoryCreate"),
-    "DanacoLsp": ("Lsp", "SearchCode"),
-    "DanacoWeb": ("Fetch", "SearchWeb"),
-    "DanacoTasks": ("TaskCreate", "TaskGet", "TaskList", "TaskUpdate"),
-    "DanacoSession": ("Report", "Status"),
-    "DanacoCron": ("CronCreate", "CronList", "CronDelete"),
-    "DanacoAgents": ("AgentStart", "AgentResult", "AgentSend", "AgentStop", "AgentList"),
-    # Kategorie programów: pozycja Danaco<Kategoria> przekazuje wywołanie do narzędzia Programs<Kategoria>.
-    "Danaco3d": ("Programs3d",), "DanacoAi": ("ProgramsAi",), "DanacoAudio": ("ProgramsAudio",), "DanacoCode": ("ProgramsCode",),
-    "DanacoData": ("ProgramsData",), "DanacoDevops": ("ProgramsDevops",), "DanacoDiagnostics": ("ProgramsDiagnostics",),
-    "DanacoDocuments": ("ProgramsDocuments",), "DanacoGraphics": ("ProgramsGraphics",), "DanacoImages": ("ProgramsImages",),
-    "DanacoMobile": ("ProgramsMobile",), "DanacoOwn": ("ProgramsOwn",), "DanacoSecurity": ("ProgramsSecurity",),
-    "DanacoTests": ("ProgramsTests",), "DanacoVideo": ("ProgramsVideo",), "DanacoWebsites": ("ProgramsWeb",),
-    "DanacoVmWindows": ("VmWindows*", "VmCatalog"),
-    "DanacoVmAndroid": ("VmAndroid*", "VmCatalog"),
-    "DanacoVmLinux": ("VmLinux*", "VmCatalog"),
-    "DanacoVmDesignStudio": ("VmDesignStudio*", "VmCatalog"),
-}
-#: Zmienna serwera Danaco: wartość 0 daje pełną, płaską listę narzędzi razem z pozycjami grup (kontrola nazw wdrożenia).
-GROUPS_VARIABLE = "DANACO_CODE_MCP_CORE_GROUPS"
-NEW_PREFIX = "mcp__Danaco__"
-#: Natywne narzędzie Bash Code CLI jest wyłączane w profilach, które mają mcp__Danaco__Bash.
-NATIVE_BASH_OFF = True
-#: Narzędzia wbudowane Code CLI zastąpione odpowiednikami serwera Danaco: wbudowane jest usuwane
-#: z listy `builtin` profilu, który ma odpowiednik w liście `mcp`. Ścieżki chronione obejmuje guard serwera Danaco.
-DUPLICATE_BUILTINS = {
-    "Read": "Read", "Edit": "Edit", "Write": "Write", "Glob": "SearchFile", "Grep": "SearchContent", "PowerShell": "PowerShell",
-    "NotebookEdit": "NotebookEdit", "Monitor": "Monitor", "WebFetch": "Fetch", "WebSearch": "SearchWeb",
-    "TaskCreate": "TaskCreate", "TaskGet": "TaskGet", "TaskList": "TaskList", "TaskUpdate": "TaskUpdate",
-    "CronCreate": "CronCreate", "CronList": "CronList", "CronDelete": "CronDelete",
-}
-FIXED_NAMES = {
-    "danaco_read": "Read", "danaco_write": "Write", "danaco_edit": "Edit", "danaco_notebook_edit": "NotebookEdit", "danaco_stat": "Stat",
-    "danaco_glob": "SearchFile", "danaco_grep": "SearchContent", "danaco_shell": "Bash", "danaco_shell_job": "Jobs",
-    "danaco_web_fetch": "Fetch", "danaco_task_create": "TaskCreate", "danaco_task_get": "TaskGet", "danaco_task_list": "TaskList",
-    "danaco_task_update": "TaskUpdate", "danaco_report": "Report", "danaco_status": "Status", "danaco_programs_search": "SearchPrograms",
-    "danaco_programs_catalog": "ProgramsCatalog", "danaco_programs_describe": "ProgramsDescribe", "danaco_programs_run": "ProgramsRun",
-    "danaco_vm_catalog": "VmCatalog",
-}
-CATEGORY_NAMES = {"danaco": "Own"}
-POOL_NAMES = {"danaco-vm-windows": "Windows", "danaco-vm-android": "Android", "danaco-vm-linux": "Linux",
-              "danaco-vm-design-studio": "DesignStudio"}
-#: Wykaz zawiera narzędzia nowe, które wdrożenie dopisuje do profili, które mają dotychczasowy odpowiednik (klucz). Lsp, SearchCode oraz GitStatus, GitDiff,
-#: GitLog, GitShow i GitBranch nie są dopisywane: ich pracę przejmuje Nurt (grupy poleceń code i git).
-#: Narzędzia zapisujące albo wykonujące polecenia wdrożenie dopisuje tylko profilom z równoważnym uprawnieniem (Bash albo Write/Edit).
-PRIVILEGED_NEW_TOOLS = {"PowerShell": ("Bash",), "CronCreate": ("Bash",), "CronDelete": ("Bash",), "CronList": ("Bash",),
-                        "GitCommit": ("Write", "Edit"), "GitRepositoryCreate": ("Write", "Edit")}
-NEW_TOOLS = {"Bash": ("Monitor", "PowerShell"), "Fetch": ("SearchWeb",), "TaskCreate": ("CronCreate", "CronList", "CronDelete"),
-             "Read": ("GitCommit", "GitRepositoryCreate")}
-LEGACY_NAME = re.compile(r"^mcp__(?P<server>danaco-[a-z0-9-]+)__(?P<tool>[a-z0-9_]+)$")
 
 
 def build_part(word: str) -> str:
+    """Zwraca człon nazwy narzędzia zapisany wielką literą (człon zaczynający się cyfrą pozostaje bez zmian)."""
     return word if word[:1].isdigit() else word[:1].upper() + word[1:]
 
 
@@ -143,8 +71,9 @@ def server_environment() -> dict[str, str]:
 
 
 def served_names() -> set[str]:
-    """Nazwy `tools/list` serwera Danaco z wydania produkcyjnego (przed pierwszym wydaniem: z tego repozytorium, wyłącznie do planu `--check`);
-    `DANACO_CODE_MCP_CORE_GROUPS=0` daje pełną listę narzędzi razem z pozycjami grup."""
+    """Zwraca nazwy `tools/list` serwera Danaco z wydania produkcyjnego.
+
+    Przed pierwszym wydaniem źródłem jest to repozytorium, wyłącznie do planu `--check`; `DANACO_CODE_MCP_CORE_GROUPS=0` daje pełną listę narzędzi razem z pozycjami grup."""
     source = PRODUCTION_LINK if PRODUCTION_LINK.is_dir() else REPOSITORY
     request = "\n".join(json.dumps(item) for item in ({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
                                                     {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})) + "\n"
@@ -182,14 +111,8 @@ def group_entries(names: list[str], served: set[str]) -> list[str]:
     return found
 
 
-def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tuple[str, str]:
-    """(dotychczasowa treść, nowa treść) pliku tools.json: nazwy serwerów zastąpionych na mcp__Danaco__…, nowe narzędzia i pozycje
-    startowe grup dopisane; nazwy bez odpowiednika w `tools/list` serwera Danaco trafiają do `missing`."""
-    original = path.read_text(encoding="utf-8")
-    data = json.loads(original)
-    names = data.get("mcp")
-    if not isinstance(names, list):
-        return original, original
+def replaced_names(path: Path, names: list, served: set[str], missing: list[str]) -> list[str]:
+    """Zwraca nazwy profilu z nazwami serwerów zastąpionych zamienionymi na `mcp__Danaco__…`; nazwy bez odpowiednika w `served` trafiają do `missing`."""
     result: list[str] = []
     for name in names:
         target = new_name(name) if isinstance(name, str) else None
@@ -199,6 +122,11 @@ def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tupl
         if target not in served:
             missing.append(f"{path}: {name} → {target}")
         result.append(target)
+    return result
+
+
+def add_new_tools(result: list[str], served: set[str]) -> None:
+    """Dopisuje do `result` narzędzia nowe profilom z dotychczasowym odpowiednikiem; narzędzia uprzywilejowane tylko profilom z równoważnym uprawnieniem."""
     for base, extra in NEW_TOOLS.items():
         if NEW_PREFIX + base not in result:
             continue
@@ -208,18 +136,38 @@ def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tupl
                 continue
             if NEW_PREFIX + item in served and NEW_PREFIX + item not in result:
                 result.append(NEW_PREFIX + item)
-    result += group_entries(result, served)
-    data["mcp"] = list(dict.fromkeys(result))
+
+
+def adjust_builtin(data: dict) -> None:
+    """Usuwa z listy `builtin` profilu narzędzia zastąpione odpowiednikami serwera Danaco: powłokę Bash i duplikaty z `DUPLICATE_BUILTINS`."""
     builtin = data.get("builtin")
     if NATIVE_BASH_OFF and isinstance(builtin, list) and NEW_PREFIX + "Bash" in data["mcp"] and "Bash" in builtin:
         data["builtin"] = [name for name in builtin if name != "Bash"]  # Powłokę daje Bash serwera Danaco.
     builtin = data.get("builtin")
     if isinstance(builtin, list):  # Narzędzie wbudowane z odpowiednikiem w profilu: odpowiednik serwera Danaco zastępuje je.
         data["builtin"] = [name for name in builtin if NEW_PREFIX + DUPLICATE_BUILTINS.get(name, "\0") not in data["mcp"]]
+
+
+def rewrite_tools_file(path: Path, served: set[str], missing: list[str]) -> tuple[str, str]:
+    """Zwraca dotychczasową i nową treść pliku tools.json.
+
+    Nazwy serwerów zastąpionych są zamieniane na `mcp__Danaco__…`, nowe narzędzia i pozycje startowe grup dopisane; nazwy bez odpowiednika
+    w `tools/list` serwera Danaco trafiają do `missing`."""
+    original = path.read_text(encoding="utf-8")
+    data = json.loads(original)
+    names = data.get("mcp")
+    if not isinstance(names, list):
+        return original, original
+    result = replaced_names(path, names, served, missing)
+    add_new_tools(result, served)
+    result += group_entries(result, served)
+    data["mcp"] = list(dict.fromkeys(result))
+    adjust_builtin(data)
     return original, json.dumps(data, ensure_ascii=False, indent=2) + "\n"
 
 
 def tools_files() -> list[Path]:
+    """Zwraca pliki `tools.json` profili z katalogów `TOOLS_FILES_ROOTS` w kolejności nazw."""
     found: list[Path] = []
     for root in TOOLS_FILES_ROOTS:
         found += sorted(root.rglob("tools.json")) if root.is_dir() else []
@@ -227,6 +175,7 @@ def tools_files() -> list[Path]:
 
 
 def servers_tsv_text() -> tuple[str, str]:
+    """Zwraca dotychczasową i nową treść `servers.tsv`: bez serwerów zastąpionych, z wpisem serwera `Danaco`."""
     path = LEGACY_DIRECTORY / "servers.tsv"
     original = path.read_text(encoding="utf-8")
     lines = [line for line in original.splitlines() if line.startswith("#") or line.split("\t")[0] not in REPLACED_SERVERS]
@@ -236,6 +185,7 @@ def servers_tsv_text() -> tuple[str, str]:
 
 
 def launcher_text() -> tuple[str, str]:
+    """Zwraca dotychczasową i nową treść launchera z wpisem wrappera serwera `Danaco` w `MCP_PROGRAMS`; zmieniony układ pliku to ValueError."""
     original = LAUNCHER.read_text(encoding="utf-8")
     if f'"{WRAPPER_NAME}"' in original:
         return original, original
@@ -246,7 +196,7 @@ def launcher_text() -> tuple[str, str]:
 
 
 def hook_references() -> list[str]:
-    """Wiersze hooków i reguł z nazwami serwerów zastąpionych (dopasowania wymagają dopisania nazw mcp__Danaco__…)."""
+    """Zwraca wiersze hooków i reguł z nazwami serwerów zastąpionych; dopasowania wymagają dopisania nazw `mcp__Danaco__…`."""
     pattern = re.compile("|".join(re.escape(name) for name in REPLACED_SERVERS) + r"|danaco_programs_run|danaco_shell|danaco_agent_")
     rows: list[str] = []
     for root in HOOK_ROOTS:
@@ -263,16 +213,19 @@ def hook_references() -> list[str]:
 
 
 def unified(path: Path, before: str, after: str) -> str:
+    """Zwraca różnicę obu treści pliku w formacie unified z jednym wierszem kontekstu."""
     return "".join(difflib.unified_diff(before.splitlines(True), after.splitlines(True), str(path), str(path), n=1))
 
 
 def wrapper_text() -> str:
+    """Zwraca treść wrappera uruchamiającego serwer `Danaco` z dowiązania instalacji."""
     return ('#!/usr/bin/env python3\n# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official\n'
             '"""Serwer MCP Danaco (monorepo danaco-code-mcp) uruchamiany przez launcher z katalogu serwerów MCP."""\n'
             f'import runpy\n\nrunpy.run_path("{INSTALL_DIRECTORY / ENTRYPOINT}", run_name="__main__")\n')
 
 
 def plan(served: set[str], missing: list[str]) -> list[tuple[str, Path, str, str]]:
+    """Zwraca listę zmian (rodzaj, plik, treść, nowa treść) dla wrappera, `servers.tsv`, plików `tools.json`, launchera i poprawek konfiguracji."""
     changes: list[tuple[str, Path, str, str]] = []
     wrapper = LEGACY_DIRECTORY / WRAPPER_NAME
     before = wrapper.read_text(encoding="utf-8") if wrapper.exists() else ""
@@ -294,247 +247,52 @@ def plan(served: set[str], missing: list[str]) -> list[tuple[str, Path, str, str
         changes.append(("config", path, before, after))
     return changes
 
-
-SERVER_CONFIG = CONFIG_ROOT / "danaco-server-config"
-CLI_CONFIG = CONFIG_ROOT / "danaco-code-cli-config"
-#: Dopisanie nazw `mcp__Danaco__…` w konfiguracji rozpoznającej narzędzia po nazwie (hooki, walidator, przydział, manifest, ACL);
-#: każda pozycja: plik, fragment dotychczasowy, fragment nowy. Fragment już zmieniony jest pomijany (wdrożenie powtarzalne).
-CONFIG_PATCHES: tuple[tuple, ...] = (
-    (SERVER_CONFIG / "hooks/hooks-registry.json",
-     '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"',
-     '"matcher": "^(mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)|mcp__Danaco__(ProgramsDescribe|VmCatalog))$"'),
-    (SERVER_CONFIG / "hooks/hooks-registry.json",
-     '"mcp__*danaco-programs-mcp__danaco_vm_catalog"]',
-     '"mcp__*danaco-programs-mcp__danaco_vm_catalog", "mcp__Danaco__Bash", "mcp__Danaco__PowerShell", "mcp__Danaco__ProgramsRun", '
-     '"mcp__Danaco__Write", "mcp__Danaco__Edit", "mcp__Danaco__NotebookEdit", "mcp__Danaco__ProgramsDescribe", "mcp__Danaco__VmCatalog"]'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
-     '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"',
-     '"matcher": "^(mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)|mcp__Danaco__(ProgramsDescribe|VmCatalog))$"'),
-    (SERVER_CONFIG / "hooks/gate/programs_hook.py", 'MCP_PREFIX = "mcp__danaco-"\n', 'MCP_PREFIX = ("mcp__danaco-", "mcp__Danaco__")\n'),
-    (SERVER_CONFIG / "hooks/gate/programs_hook.py",
-     'MCP_WITHOUT_REMINDER = re.compile(r"^mcp__danaco-[\\w-]+__(danaco_programs_\\w+|danaco_vm_catalog)$")',
-     'MCP_WITHOUT_REMINDER = re.compile(r"^(mcp__danaco-[\\w-]+__(danaco_programs_\\w+|danaco_vm_catalog)|mcp__Danaco__(SearchPrograms|Programs\\w+|VmCatalog))$")'),
-    (SERVER_CONFIG / "hooks/gate/programs_hook.py", '.endswith(("__danaco_vm_catalog", "__vm"))',
-     '.endswith(("__danaco_vm_catalog", "__vm", "__VmCatalog"))'),
-    (SERVER_CONFIG / "hooks/gate/required_review.py", 'STUDIO_START_TOOL = re.compile(r"^mcp__danaco-vm-design-studio__start$")',
-     'STUDIO_START_TOOL = re.compile(r"^(mcp__danaco-vm-design-studio__start|mcp__Danaco__VmDesignStudioStart)$")'),
-    (SERVER_CONFIG / "hooks/gate/required_review.py", 'COMMAND_TOOLS = re.compile(r"^(Bash|Monitor|mcp__.*danaco_programs_run)$")',
-     'COMMAND_TOOLS = re.compile(r"^(Bash|Monitor|mcp__.*danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun))$")'),
-    (SERVER_CONFIG / "hooks/gate/required_studio.py", 'COMMAND_TOOLS = re.compile(r"^(Bash|mcp__.*danaco_programs_run)$")',
-     'COMMAND_TOOLS = re.compile(r"^(Bash|mcp__.*danaco_programs_run|mcp__Danaco__(Bash|PowerShell|ProgramsRun))$")'),
-    (SERVER_CONFIG / "hooks/gate/required_studio.py", 'STUDIO_GET_TOOL = re.compile(r"^mcp__danaco-vm-design-studio__get$")',
-     'STUDIO_GET_TOOL = re.compile(r"^(mcp__danaco-vm-design-studio__get|mcp__Danaco__VmDesignStudioGet)$")'),
-    (SERVER_CONFIG / "hooks/quality/post_write.py",
-     'READ_TOOLS = re.compile(r"^(Read|Glob|Grep|mcp__danaco-files-mcp__danaco_(read|glob|grep|stat))$")',
-     'READ_TOOLS = re.compile(r"^(Read|Glob|Grep|mcp__danaco-files-mcp__danaco_(read|glob|grep|stat)|mcp__Danaco__(Read|SearchFile|SearchContent|Stat))$")'),
-    (SERVER_CONFIG / "hooks/quality/post_write.py",
-     'WRITE_TOOLS = re.compile(r"^(Write|Edit|MultiEdit|NotebookEdit|mcp__danaco-files-mcp__danaco_(write|edit))$")',
-     'WRITE_TOOLS = re.compile(r"^(Write|Edit|MultiEdit|NotebookEdit|mcp__danaco-files-mcp__danaco_(write|edit)|mcp__Danaco__(Write|Edit|NotebookEdit))$")'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py", 'MCP_STARTING = {"danaco_programs_run", "danaco_vm_catalog", "run", "vm"}',
-     'MCP_STARTING = {"danaco_programs_run", "danaco_vm_catalog", "run", "vm", "ProgramsRun", "VmCatalog"}'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py", 'MCP_RESULTS_LOCAL = {"danaco_programs_run", "run"}',
-     'MCP_RESULTS_LOCAL = {"danaco_programs_run", "run", "ProgramsRun"}'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py",
-     'MCP_CHANGE_FILE = re.compile(r"(?i)(^|_)(write|edit|create|save|upload|delete|remove|unlink|move|rename|mkdir|trash|append|"\n                              r"patch|copy|rm|rmdir)(_|$)")',
-     'MCP_CHANGE_FILE = re.compile(r"(?i)((^|_)(write|edit|create|save|upload|delete|remove|unlink|move|rename|mkdir|trash|append|"\n                              r"patch|copy|rm|rmdir)(_|$)|^notebookedit$)")'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py",
-     'r"patch|copy|rm|rmdir)(_|$)|^notebookedit$)")',
-     'r"patch|copy|rm|rmdir)(_|$)|^notebookedit$|^vm\\w+(upload|install)$|^git(commit|branch)$)")'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/account_variables.py",
-     'SERVERS_MCP = ("danaco-programs-mcp", "danaco-agents-mcp", "lex", "lex-baza-prawa")',
-     'SERVERS_MCP = ("danaco-programs-mcp", "danaco-agents-mcp", "Danaco", "lex", "lex-baza-prawa")'),
-    (CLI_CONFIG / "code-cli/minimal_session.py", 'ASSIGNMENT_SERVERS = ("danaco-programs-mcp",)',
-     'ASSIGNMENT_SERVERS = ("danaco-programs-mcp", "Danaco")'),
-    (CLI_CONFIG / "code-cli/config-validator/validate_config.py",
-     'MAIN_OWN_TOOLS = {\n    "danaco-files-mcp": ("danaco_read", "danaco_glob", "danaco_grep", "danaco_stat", "danaco_write", "danaco_edit",\n'
-     '                         "danaco_notebook_edit"),\n    "danaco-shell-mcp": ("danaco_shell", "danaco_shell_job"),\n'
-     '    "danaco-web-mcp": ("danaco_web_fetch",),\n    "danaco-tasks-mcp": ("danaco_task_create", "danaco_task_get", "danaco_task_list", '
-     '"danaco_task_update", "danaco_report",\n                         "danaco_status"),\n}',
-     'MAIN_OWN_TOOLS = {\n    "Danaco": ("Read", "SearchFile", "SearchContent", "Stat", "Write", "Edit", "NotebookEdit", "Bash", "Jobs", "Fetch",\n'
-     '               "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "Report", "Status"),\n}'),
-    (SERVER_CONFIG / "deploy/manifest.tsv",
-     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n',
-     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'
-     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-code-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'),
-    (CONFIG_ROOT / "danaco-users-config/danaco-diagnostic-agent/settings.json", '"serverName": "danaco-programs-mcp"',
-     '"serverName": "Danaco"'),
-    # Natywne Bash wyłączone w profilach z mcp__Danaco__Bash: hooki porównujące nazwę z "Bash" obejmują też Bash serwera Danaco.
-    (SERVER_CONFIG / "hooks/quality/single_test.py", 'zdarzenie.get("tool_name") == "Bash":',
-     'zdarzenie.get("tool_name") in ("Bash", "mcp__Danaco__Bash"):'),
-    (SERVER_CONFIG / "hooks/quality/post_write.py", '    if narzedzie == "Bash":', '    if narzedzie in ("Bash", "mcp__Danaco__Bash"):'),
-    (SERVER_CONFIG / "hooks/quality/post_write.py", '    if zdarzenie.get("tool_name") == "Bash":',
-     '    if zdarzenie.get("tool_name") in ("Bash", "mcp__Danaco__Bash"):'),
-    (SERVER_CONFIG / "hooks/quality/post_write.py", '(zdarzenie.get("tool_name") == "Bash" or',
-     '(zdarzenie.get("tool_name") in ("Bash", "mcp__Danaco__Bash") or'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", '"matcher": "^Bash$",', '"matcher": "^(Bash|mcp__Danaco__Bash)$",', 3),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", 'mcp__Danaco__(Write|Edit|NotebookEdit))$"',
-     'mcp__Danaco__(Write|Edit|NotebookEdit|Bash))$"'),
-    (SERVER_CONFIG / "hooks/hooks-registry.json", '"matcher": "^Bash$",', '"matcher": "^(Bash|mcp__Danaco__Bash)$",', 3),
-    (SERVER_CONFIG / "hooks/hooks-registry.json", 'mcp__Danaco__(Write|Edit|NotebookEdit))$"',
-     'mcp__Danaco__(Write|Edit|NotebookEdit|Bash))$"'),
-    (CLI_CONFIG / "code-cli/config-validator/validate_config.py",
-     'MAIN_TOOLS_ENABLED = {"Agent", "Workflow", "AskUserQuestion", "Bash", "PowerShell",',
-     'MAIN_TOOLS_ENABLED = {"Agent", "Workflow", "AskUserQuestion", "PowerShell",'),
-    (SERVER_CONFIG / "deploy/config-read-acl/acl-policy.sh", '  "F|$MCP_ROOT/danaco-programs-mcp.py|@agents"\n',
-     '  "F|$MCP_ROOT/danaco-programs-mcp.py|@agents"\n  "F|$MCP_ROOT/danaco-code-mcp.py|@agents"\n'),
-    # Agenci w tle w serwerze Danaco (AgentStart, AgentResult, AgentSend, AgentStop, AgentList): dawne nazwy danaco_agent_* zostają
-    # rozpoznawane (trwające sesje), nowe dopisane obok. Pliki legacy danaco-agents-mcp.py i background_agents.py zostają.
-    (SERVER_CONFIG / "hooks/work-mode/scripts/rules.py",
-     '"mcp__danaco-agents-mcp__agent_run", "mcp__danaco-agents-mcp__agent_message"}',
-     '"mcp__danaco-agents-mcp__agent_run", "mcp__danaco-agents-mcp__agent_message",\n'
-     '                        "mcp__Danaco__AgentStart", "mcp__Danaco__AgentSend"}'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/rules.py",
-     'koncowka in ("danaco_agent_start", "danaco_agent_send", "agent_run", "agent_message"):',
-     'koncowka in ("danaco_agent_start", "danaco_agent_send", "agent_run", "agent_message", "AgentStart", "AgentSend"):'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/rules.py",
-     'tool.split("__")[-1] in ("danaco_agent_result", "agent_result"):',
-     'tool.split("__")[-1] in ("danaco_agent_result", "agent_result", "AgentResult"):'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/event_handler.py",
-     'MCP_TEXT_FOR_AGENT = {"danaco_agent_start", "danaco_agent_send", "agent_run", "agent_message"}',
-     'MCP_TEXT_FOR_AGENT = {"danaco_agent_start", "danaco_agent_send", "agent_run", "agent_message", "AgentStart", "AgentSend"}'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/wait_limits.py", '    if tool.split("__")[-1] == "danaco_agent_result":',
-     '    if tool.split("__")[-1] in ("danaco_agent_result", "AgentResult"):'),
-    (SERVER_CONFIG / "hooks/work-mode/scripts/account_variables.py",
-     'TOOLS_AGENTS_IN_BACKGROUND = ("danaco_agent_start", "danaco_agent_result", "danaco_agent_send", "danaco_agent_stop")',
-     'TOOLS_AGENTS_IN_BACKGROUND = ("danaco_agent_start", "danaco_agent_result", "danaco_agent_send", "danaco_agent_stop",\n'
-     '                              "AgentStart", "AgentResult", "AgentSend", "AgentStop")'),
-    (LAUNCHER, 'EXCHANGE_TOOLS = r"^mcp__danaco-agents-mcp__danaco_agent_(?P<action>start|send|stop|result)$"',
-     'EXCHANGE_TOOLS = r"^mcp__(danaco-agents-mcp__danaco_agent_|Danaco__Agent)(?P<action>start|send|stop|result|Start|Send|Stop|Result)$"'),
-    (LAUNCHER, '                action = match.group("action") if match else None',
-     '                action = match.group("action").lower() if match else None'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", 'collect the result with the tool `danaco_agent_result`.',
-     'collect the result with the tool `mcp__Danaco__AgentResult`.'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", 'należy odebrać wynik narzędziem `danaco_agent_result`.',
-     'należy odebrać wynik narzędziem `mcp__Danaco__AgentResult`.'),
-    # Pozycje startowe grup (mcp__Danaco__Danaco…) tylko otwierają grupę: bez przypomnienia o skillu programu.
-    (SERVER_CONFIG / "hooks/gate/programs_hook.py", 'mcp__Danaco__(SearchPrograms|Programs\\w+|VmCatalog))$")',
-     'mcp__Danaco__(SearchPrograms|Programs\\w+|VmCatalog|Danaco\\w+))$")'),
-)
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
 
 
-#: Fragmenty, których brak w pliku nie blokuje wdrożenia: Danaco Official świadomie wyłączył hooki z tych wpisów w `managed-settings.json`
-#: (zapis wyłączonych wpisów: `disabled-hooks.json` w katalogu build-env projektu Danaco Nurt). Obecne wystąpienia są nadal poprawiane.
-OPTIONAL_FRAGMENTS: frozenset[tuple[Path, str]] = frozenset({
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", '"matcher": "^Bash$",'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
-     '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"'),
-})
+def patch_outcome(index: int, patch: tuple, before: str, after: str, missing: list[str]) -> str:
+    """Zwraca treść pliku po poprawce `patch` z `CONFIG_PATCHES`; brak fragmentu dopisuje do `missing` i zostawia treść bez zmian.
+
+    Poprawka już zastosowana (także przez kolejną poprawkę łańcucha) i plik przebudowany z nazwami Danaco nie zmieniają treści;
+    fragment z `OPTIONAL_FRAGMENTS` może nie występować."""
+    path, old, new = patch[:3]
+    expected = patch[3] if len(patch) > 3 else 1
+    superseded = any(later[0] == path and later[1] in new and later[2] in after for later in CONFIG_PATCHES[index + 1:])
+    if new in after or superseded:
+        return after
+    if (path, old) in OPTIONAL_FRAGMENTS:
+        return after.replace(old, new)  # Brak wystąpień jest dopuszczalny, każde obecne jest poprawiane.
+    if after.count(old) == expected:
+        return after.replace(old, new)
+    added = set(re.findall(r"[A-Za-z_][\w-]*", new)) - set(re.findall(r"[A-Za-z_][\w-]*", old))
+    if (NEW_PREFIX in after or '"Danaco"' in after) and all(word in after for word in added):
+        return after  # Plik jest przebudowany w repozytorium konfiguracji, a nazwy Danaco już w nim występują.
+    missing.append(f"{path}: fragment do poprawki → {old[:80]!r} (wystąpień: {after.count(old)})")
+    return after
 
 
 def config_patches(missing: list[str], base: dict[Path, tuple[str, str]] | None = None) -> list[tuple[Path, str, str]]:
-    """(plik, treść, treść po poprawkach) dla `CONFIG_PATCHES`; `base` podaje treść już zmienioną innym krokiem planu (launcher).
-    Brak fragmentu trafia do `missing`, chyba że plik przebudowano i ma już wszystkie nazwy dopisywane przez poprawkę."""
+    """Zwraca listę (plik, treść, treść po poprawkach) dla `CONFIG_PATCHES`.
+
+    `base` podaje treść już zmienioną innym krokiem planu (launcher). Brak fragmentu trafia do `missing`, chyba że plik przebudowano i ma
+    już wszystkie nazwy dopisywane przez poprawkę."""
     contents: dict[Path, tuple[str, str]] = dict(base or {})
     for index, patch in enumerate(CONFIG_PATCHES):
-        path, old, new = patch[:3]
-        expected = patch[3] if len(patch) > 3 else 1
+        path = patch[0]
         before, after = contents.get(path) or ((text := path.read_text(encoding="utf-8")), text)
-        superseded = any(later[0] == path and later[1] in new and later[2] in after for later in CONFIG_PATCHES[index + 1:])  # Kolejna poprawka w łańcuchu jest już zastosowana.
-        if new in after or superseded:
-            contents[path] = (before, after)
-            continue
-        if (path, old) in OPTIONAL_FRAGMENTS:
-            contents[path] = (before, after.replace(old, new))  # Brak wystąpień jest dopuszczalny, każde obecne jest poprawiane.
-            continue
-        if after.count(old) != expected:
-            added = set(re.findall(r"[A-Za-z_][\w-]*", new)) - set(re.findall(r"[A-Za-z_][\w-]*", old))
-            if (NEW_PREFIX in after or '"Danaco"' in after) and all(word in after for word in added):
-                contents[path] = (before, after)  # Plik jest przebudowany w repozytorium konfiguracji, a nazwy Danaco już w nim występują.
-                continue
-            missing.append(f"{path}: fragment do poprawki → {old[:80]!r} (wystąpień: {after.count(old)})")
-            contents[path] = (before, after)
-            continue
-        contents[path] = (before, after.replace(old, new))
+        contents[path] = (before, patch_outcome(index, patch, before, after, missing))
     return [(path, before, after) for path, (before, after) in contents.items() if before != after or path in (base or {})]
 
 
-def release_name() -> str:
-    """Zwraca znacznik czasu kopii konfiguracji (`RRRRMMDD-GGMMSS`)."""
-    import datetime
-    return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-
-
 def install_link_ok() -> bool:
-    """Czy dowiązanie instalacji wskazuje wydanie produkcyjne projektu (`environments/production/danaco-code-mcp`)."""
+    """Zwraca prawdę, gdy dowiązanie instalacji wskazuje wydanie produkcyjne projektu (`environments/production/danaco-code-mcp`)."""
     return INSTALL_DIRECTORY.is_symlink() and os.readlink(INSTALL_DIRECTORY) == str(PRODUCTION_LINK)
 
 
-def backup(paths: list[Path]) -> Path:
-    """Kopia plików przed zapisem: tar z kontem i grupą plików oraz xattr (ACL) oraz manifest ścieżek; zwraca katalog kopii."""
-    import tarfile
-    BACKUP_DIRECTORY.mkdir(mode=0o700, exist_ok=True)
-    target = BACKUP_DIRECTORY / release_name()
-    target.mkdir(mode=0o700)
-    existing = [path for path in paths if path.exists()]
-    with tarfile.open(target / "files.tar", "w") as archive:
-        for path in existing:
-            archive.add(str(path), recursive=False)
-    acl = subprocess.run(["getfacl", "-p", "--absolute-names", *map(str, existing)], capture_output=True, text=True, check=False,
-                         stdin=subprocess.DEVNULL).stdout if existing else ""
-    (target / "acl.txt").write_text(acl, encoding="utf-8")
-    (target / "manifest.txt").write_text("\n".join(f"{'existing' if p.exists() else 'new'}\t{p}" for p in paths) + "\n", encoding="utf-8")
-    if INSTALL_DIRECTORY.is_symlink():
-        (target / PREVIOUS_LINK_FILE).write_text(os.readlink(INSTALL_DIRECTORY) + "\n", encoding="utf-8")
-    return target
-
-
-def rollback(name: str) -> int:
-    """Przywraca pliki z kopii `name` (konto, grupa i prawa z tar, ACL z getfacl); nowe pliki z manifestu są usuwane."""
-    import tarfile
-    source = BACKUP_DIRECTORY / name
-    if not (source / "files.tar").is_file():
-        print(f"Brak kopii {source}.", file=sys.stderr)
-        return 2
-    with tarfile.open(source / "files.tar") as archive:
-        archive.extractall("/", filter="fully_trusted")  # Kopię własną wdrożenia zapisał root.
-    subprocess.run(["setfacl", "--restore", str(source / "acl.txt")], check=False)
-    for row in (source / "manifest.txt").read_text(encoding="utf-8").splitlines():
-        state, _, path = row.partition("\t")
-        if state == "new" and path:
-            with contextlib.suppress(FileNotFoundError):
-                os.unlink(path)
-    previous = source / PREVIOUS_LINK_FILE
-    if previous.is_file():
-        restore_install_link(Path(previous.read_text(encoding="utf-8").strip()))
-    print(f"Przywrócono pliki z {source}. Następny krok: danaco-code-cli-admin render.")
-    return 0
-
-
-def restore_install_link(target: Path) -> None:
-    """Atomowo przywraca dowiązanie instalacji do celu sprzed `--apply`; brak celu pozostawia dowiązanie bez zmian."""
-    if not target.is_dir():
-        print(f"Wydanie {target} nie istnieje; dowiązanie instalacji bez zmian.", file=sys.stderr)
-        return
-    releases.point(INSTALL_DIRECTORY, str(target))
-
-
-def write_preserving(path: Path, text: str) -> None:
-    """Zapis atomowy z zachowaniem konta i grupy pliku, trybu i ACL (xattr) pliku; nowy plik dostaje prawa 0644."""
-    temporary = path.with_name(path.name + ".danaco-new")
-    temporary.write_text(text, encoding="utf-8")
-    if path.exists():
-        state = path.stat()
-        shutil.copystat(path, temporary)
-        os.chown(temporary, state.st_uid, state.st_gid)
-        os.utime(temporary, None)
-    else:
-        os.chmod(temporary, 0o644)
-    os.replace(temporary, path)
-
-
-def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--check", action="store_true", help="plan zmian bez zapisu (tryb domyślny)")
-    parser.add_argument("--apply", action="store_true", help="wykonuje zmiany (root, sesja uwierzytelniona przez Danaco Official)")
-    parser.add_argument("--diff", action="store_true", help="w trybie --check wypisuje pełne różnice plików")
-    parser.add_argument("--rollback", metavar="KOPIA", help="przywraca pliki z kopii w katalogu danaco-code-mcp-backups")
-    options = parser.parse_args(argv)
-    if options.rollback:
-        return rollback(options.rollback) if os.geteuid() == 0 else 2
-    served = served_names()
-    missing: list[str] = []
-    changes = plan(served, missing)
-    stale = not install_link_ok()
+def report_plan(changes: list[tuple[str, Path, str, str]], missing: list[str], served: set[str], stale: bool, show_diff: bool) -> str:
+    """Wypisuje plan wdrożenia (liczby, nazwy bez odpowiednika, pliki do zmiany, odwołania hooków) i zwraca nazwę wydania produkcyjnego."""
     production = releases.Project(releases.PROJECT).current("production", ELEMENT) or "brak wydania produkcyjnego"
     print(f"Serwer Danaco: {len(served)} narzędzi; zmian plików: {len(changes)}; produkcja: {production}; instalacja: {INSTALL_DIRECTORY} "
           f"({'nie wskazuje produkcji' if stale else 'wskazuje produkcję'})")
@@ -544,33 +302,62 @@ def main(argv: list[str]) -> int:
             print("  " + row)
     for kind, path, before, after in changes:
         print(f"- {kind}: {path}")
-        if options.diff:
+        if show_diff:
             print(unified(path, before, after))
     references = hook_references()
     print(f"Odwołania hooków i reguł do nazw zastąpionych (do przeglądu i dopisania nazw {NEW_PREFIX}…): {len(references)}")
     for row in references:
         print("  " + row)
-    if options.check or not options.apply:
-        return 1 if changes or missing or stale else 0
+    return production
+
+
+def apply_refusal(missing: list[str]) -> str:
+    """Zwraca powód odmowy `--apply` (nazwy bez odpowiednika, konto inne niż root, brak wydania produkcyjnego) albo pusty napis."""
     if missing:
-        print("--apply odrzucone: profile używają nazw, których serwer Danaco nie wystawia.", file=sys.stderr)
-        return 2
+        return "--apply odrzucone: profile używają nazw, których serwer Danaco nie wystawia."
     if os.geteuid() != 0:
-        print("--apply wymaga konta root (sudo) w sesji uwierzytelnionej przez Danaco Official.", file=sys.stderr)
-        return 2
+        return "--apply wymaga konta root (sudo) w sesji uwierzytelnionej przez Danaco Official."
     if not PRODUCTION_LINK.is_dir():
-        print(f"--apply odrzucone: brak wydania produkcyjnego {PRODUCTION_LINK}; najpierw deploy/releases.py build, stage i promote.", file=sys.stderr)
-        return 2
-    saved = backup([path for _kind, path, _before, _after in changes]) if changes or stale else None
+        return f"--apply odrzucone: brak wydania produkcyjnego {PRODUCTION_LINK}; najpierw deploy/releases.py build, stage i promote."
+    return ""
+
+
+def apply(changes: list[tuple[str, Path, str, str]], stale: bool, production: str) -> int:
+    """Zapisuje zmiany planu po kopii plików, przestawia dowiązanie instalacji na produkcję i zwraca kod wyjścia 0."""
+    saved = deploy_backup.backup([path for _kind, path, _before, _after in changes]) if changes or stale else None
     if stale:
         if INSTALL_DIRECTORY.exists() and not INSTALL_DIRECTORY.is_symlink():
-            INSTALL_DIRECTORY.rename(INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + "-legacy-" + release_name()))  # Dawna instalacja nie pochodzi z wydania, więc zostaje obok pod nową nazwą.
+            INSTALL_DIRECTORY.rename(INSTALL_DIRECTORY.with_name(INSTALL_DIRECTORY.name + "-legacy-" + deploy_backup.release_name()))  # Dawna instalacja nie pochodzi z wydania, więc zostaje obok pod nową nazwą.
         releases.point(INSTALL_DIRECTORY, str(PRODUCTION_LINK))
     for _kind, path, _before, after in changes:
-        write_preserving(path, after)
+        deploy_backup.write_preserving(path, after)
     print(f"Zastosowano. Produkcja: {production}; kopia plików: {saved or 'brak zmian'} "
           f"(wycofanie: --rollback {saved.name if saved else '-'}). Następny krok: danaco-code-cli-admin render, potem nowa sesja.")
     return 0
+
+
+def main(argv: list[str]) -> int:
+    """Wykonuje polecenie skryptu (`--check`, `--apply`, `--rollback`) i zwraca kod wyjścia: 0 bez zmian albo po zapisie, 1 plan ze zmianami, 2 odmowa."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--check", action="store_true", help="plan zmian bez zapisu (tryb domyślny)")
+    parser.add_argument("--apply", action="store_true", help="wykonuje zmiany (root, sesja uwierzytelniona przez Danaco Official)")
+    parser.add_argument("--diff", action="store_true", help="w trybie --check wypisuje pełne różnice plików")
+    parser.add_argument("--rollback", metavar="KOPIA", help="przywraca pliki z kopii w katalogu danaco-code-mcp-backups")
+    options = parser.parse_args(argv)
+    if options.rollback:
+        return deploy_backup.rollback(options.rollback) if os.geteuid() == 0 else 2
+    served = served_names()
+    missing: list[str] = []
+    changes = plan(served, missing)
+    stale = not install_link_ok()
+    production = report_plan(changes, missing, served, stale, options.diff)
+    if options.check or not options.apply:
+        return 1 if changes or missing or stale else 0
+    refusal = apply_refusal(missing)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
+    return apply(changes, stale, production)
 
 
 if __name__ == "__main__":

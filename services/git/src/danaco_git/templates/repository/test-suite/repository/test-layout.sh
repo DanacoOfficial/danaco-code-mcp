@@ -23,7 +23,7 @@ fail() {
   failures=$((failures + 1))
 }
 
-required_files="README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md LICENSE NOTICE CODE_OF_CONDUCT.md .gitignore .editorconfig .gitattributes .github/CODEOWNERS .github/PULL_REQUEST_TEMPLATE.md .githooks/pre-commit .githooks/pre-push docs/conventions/commits.md .github/project-standard.json tools/standard/check-project-standard.py tools/verify/verify.py .github/verify.json"
+required_files="README.md CONTRIBUTING.md SECURITY.md CHANGELOG.md LICENSE NOTICE CODE_OF_CONDUCT.md .gitignore .editorconfig .gitattributes .github/CODEOWNERS .github/PULL_REQUEST_TEMPLATE.md .githooks/pre-commit .githooks/pre-push docs/conventions/commits.md .github/project-standard.json tools/standard/check-project-standard.py tools/git-test/git-test.py .github/git-test.json"
 
 for file in $required_files; do
   [ -s "$file" ] || fail "brak pliku albo plik pusty: $file"

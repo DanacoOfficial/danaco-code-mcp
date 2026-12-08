@@ -92,8 +92,8 @@ class ZonesTests(VmReviewTestCase):
     def test_without_vms_section_or_with_all_every_pool_stays(self):
         for data in ({"all": True}, {"vms": {"all": True, "zones": []}}):
             with self.subTest(data=data):
-                self.assertEqual(len(self.vm_tools(self.start(DANACO_CODE_MCP_ASSIGNMENT=self.assign(data)))), 43)
-        self.assertEqual(len(self.vm_tools(self.start())), 43)
+                self.assertEqual(len(self.vm_tools(self.start(DANACO_CODE_MCP_ASSIGNMENT=self.assign(data)))), 52)
+        self.assertEqual(len(self.vm_tools(self.start())), 52)
 
     def test_unreadable_or_invalid_assignment_closes_all_pools(self):
         for data in ("{niepoprawny json", {"vms": {"zones": "linux"}}, {"vms": []}):

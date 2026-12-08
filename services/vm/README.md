@@ -11,8 +11,9 @@
 # Program Vm
 
 Program `vm` serwera MCP Danaco udostępnia maszyny wirtualne Danaco przez klienta `danaco-vm`. Zastępuje cztery dotychczasowe serwery pul
-(`danaco-vm-windows`, `-android`, `-linux`, `-design-studio`, dawniej jeden proces na pulę) jednym programem z 42 narzędziami pul oraz
-narzędziem `VmCatalog` przeniesionym z programu Programs. Manifest narzędzi: `program.md`.
+(`danaco-vm-windows`, `-android`, `-linux`, `-design-studio`, dawniej jeden proces na pulę) jednym programem z 51 narzędziami pul oraz
+narzędziem `VmCatalog` przeniesionym z programu Programs; pula `windows-arm` (Windows 11 ARM64 w emulacji aarch64) ma te same operacje co
+`windows` (`VmWindowsArm<Operacja>`, grupa `DanacoVmWindowsArm`). Manifest narzędzi: `program.md`.
 
 ## Układ
 

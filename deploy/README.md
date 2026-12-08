@@ -70,7 +70,7 @@ grupy; wywołanie kategorii programów odblokowuje `ProgramsCatalog`, `SearchPro
 |---|---|
 | `DanacoShell` | Nurt, Bash, PowerShell, Jobs, Monitor (Nurt tylko przy obecnym programie nurt) |
 | `DanacoFiles` | Read, Write, Edit, SearchFile, SearchContent, Stat, NotebookEdit |
-| `DanacoGit` | GitStatus, GitDiff, GitLog, GitShow, GitBranch, GitCommit, GitRepositoryCreate |
+| `DanacoGit` | GitStatus, GitDiff, GitLog, GitShow, GitBranch, GitCommit, GitRepository |
 | `DanacoLsp` | Lsp, SearchCode |
 | `DanacoWeb` | Fetch, SearchWeb |
 | `DanacoTasks` | TaskCreate, TaskGet, TaskList, TaskUpdate |

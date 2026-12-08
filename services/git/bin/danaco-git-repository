@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/git/bin/danaco-git-repository
+# Responsibility:   Launcher of the danaco-git-repository command: runs the GitRepository flow from the checkout or the release.
+# Dependencies:     danaco_core, danaco_git
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+"""Launcher polecenia danaco-git-repository: dodaje katalogi `src` rdzenia i programu git do ścieżki modułów i wywołuje przebieg narzędzia MCP GitRepository.
+
+Dowiązanie symboliczne do launchera (na przykład w katalogu z PATH) działa, bo ścieżki pakietów wynikają ze ścieżki rzeczywistej pliku."""
+import os
+import sys
+
+sys.dont_write_bytecode = True
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
+for package in (os.path.join(ROOT, "services", "git", "src"), os.path.join(ROOT, "packages", "core", "src")):
+    sys.path.insert(0, package)
+
+from danaco_git.repository_cli import main  # noqa: E402
+
+sys.exit(main())
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

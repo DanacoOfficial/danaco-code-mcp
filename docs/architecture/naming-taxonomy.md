@@ -74,7 +74,7 @@ Legenda statusu: **istniejący** — kod istnieje w obecnym katalogu i podlega p
 | 8 | Danaco Vm | `vm/` | Maszyny wirtualne: katalog pul (`VmCatalog`) oraz cztery pule (windows, android, linux, design-studio) jako podmoduły z jednym wspólnym klientem `danaco-vm` | `danaco-vm-mcp.py` następnie `vm/danaco_vm/{client,windows,android,linux,design_studio}.py`; cztery pliki opakowujące zastępuje manifest | `test_vm_server` następnie testy per pula + `test_programs_vm_catalog_links` | istniejący (4 serwery następnie 1 program) |
 | 9 | Danaco Cron | `cron/` | Harmonogram: tworzenie, wykaz i usuwanie zadań cyklicznych (`CronCreate`, `CronList`, `CronDelete`) | brak: `store`, `scheduler`, `dispatch` | brak: do utworzenia | nowy |
 | 10 | Danaco Lsp | `lsp/` | Inteligencja kodu przez serwery języków (`Lsp`) oraz wyszukiwanie symboli (`SearchCode`) | brak: `client`, `servers`, `symbols` | brak: do utworzenia | nowy |
-| 11 | Danaco Git | `git/` | Odczyt stanu i zmian repozytorium (`GitStatus`, `GitDiff`, `GitLog`, `GitShow`) oraz operacje zapisu pod ścisłą polityką (`GitCommit`, `GitBranch`) i zakładanie projektu (`GitRepositoryCreate`) | brak: `repo`, `diff`, `policy` | brak: do utworzenia | propozycja |
+| 11 | Danaco Git | `git/` | Odczyt stanu i zmian repozytorium (`GitStatus`, `GitDiff`, `GitLog`, `GitShow`) oraz operacje zapisu pod ścisłą polityką (`GitCommit`, `GitBranch`) i zakładanie projektu (`GitRepository`) | brak: `repo`, `diff`, `policy` | brak: do utworzenia | propozycja |
 
 \* `files_state` jest dziś wymieniony w kontrakcie `.importlinter` jako element rdzenia. Jeżeli żaden inny program nie korzysta z niego, należy go przenieść do programu `files`; w przeciwnym razie pozostaje w `core/`.
 
@@ -338,6 +338,20 @@ Dotychczasowe narzędzia maszyn wirtualnych miały krótkie nazwy (`info`, `star
 | 53 | Vm Windows Screenshot (`screenshot`) | `VmWindowsScreenshot` | zbudowane | Zrzut ekranu 1280×800 do pliku PNG i jako obraz | Maszyny wirtualne |
 | 54 | Vm Windows Input (`input`) | `VmWindowsInput` | zbudowane | Mysz i klawiatura (do 50 akcji) | Maszyny wirtualne |
 
+**Pula windows-arm (Windows 11 ARM64 w emulacji aarch64; te same operacje co pula windows, `exec` = PowerShell w `C:\praca`).** Numeracja `54.n` nie przesuwa kolejnych liczb porządkowych.
+
+| Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
+|---|---|---|---|---|---|
+| 54.1 | Vm Windows Arm Info (`info`) | `VmWindowsArmInfo` | zbudowane | Opis puli i skill maszyny | — |
+| 54.2 | Vm Windows Arm Status (`status`) | `VmWindowsArmStatus` | zbudowane | Stan strefy: gniazdo, sesje, kolejka, wzorzec | Maszyny wirtualne |
+| 54.3 | Vm Windows Arm Start (`start`) | `VmWindowsArmStart` | zbudowane | Start sesji z czystego wzorca (start z migawki systemu) | Maszyny wirtualne |
+| 54.4 | Vm Windows Arm Stop (`stop`) | `VmWindowsArmStop` | zbudowane | Koniec sesji | Maszyny wirtualne |
+| 54.5 | Vm Windows Arm Exec (`exec`) | `VmWindowsArmExec` | zbudowane | Polecenie PowerShell w maszynie | Procesy |
+| 54.6 | Vm Windows Arm Upload (`upload`) | `VmWindowsArmUpload` | zbudowane | Wysyłanie katalogu serwera do maszyny | — |
+| 54.7 | Vm Windows Arm Get (`get`) | `VmWindowsArmGet` | zbudowane | Pobieranie plików przed `Stop` | — |
+| 54.8 | Vm Windows Arm Screenshot (`screenshot`) | `VmWindowsArmScreenshot` | zbudowane | Zrzut ekranu | Maszyny wirtualne |
+| 54.9 | Vm Windows Arm Input (`input`) | `VmWindowsArmInput` | zbudowane | Mysz i klawiatura | Maszyny wirtualne |
+
 **Pula android (Android 15; `exec` = powłoka urządzenia).**
 
 | Lp | Nazwa w programie | Nazwa po build | Status | Funkcja | Podgląd |
@@ -406,7 +420,7 @@ Dotychczasowe narzędzia maszyn wirtualnych miały krótkie nazwy (`info`, `star
 | 96 | Danaco Git (`git/`) | Git Show | `GitShow` | do zbudowania (propozycja) | Zawartość rewizji (metadane i diff) | Git i diff |
 | 97 | Danaco Git (`git/`) | Git Commit | `GitCommit` | do zbudowania (propozycja, faza zapisu) | Tworzy rewizję zgodnie z konwencją wiadomości i stopką autorstwa; odmawia operacji zakazanych polityką repozytoriów | Git i diff |
 | 98 | Danaco Git (`git/`) | Git Branch | `GitBranch` | do zbudowania (propozycja, faza zapisu) | Wykaz, utworzenie i przełączenie gałęzi; bez usuwania gałęzi z niescalonymi zmianami | Git i diff |
-| 99 | Danaco Git (`git/`) | Git Repository Create | `GitRepositoryCreate` | zbudowane | Zakłada projekt: drzewo katalogów pod podaną lokalizacją, repozytorium z szablonu Danaco i repozytorium GitHub z ustawieniami; narzędzie globalne, bez ścieżek hosta | Git i diff |
+| 99 | Danaco Git (`git/`) | Git Repository | `GitRepository` | zbudowane | Zakłada projekt: drzewo katalogów pod podaną lokalizacją, repozytorium z szablonu Danaco i repozytorium GitHub z ustawieniami; narzędzie globalne, bez ścieżek hosta | Git i diff |
 
 (Numeracja Lp jest ciągła: 99 pozycji. Kolejność tabel w sekcjach od „Program Danaco Shell” do „Program propozycji: Git” jest tematyczna; numery 1–4 odpowiadają programowi `shell`, 5–11 — `files`, i tak dalej)
 

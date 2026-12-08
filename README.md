@@ -32,8 +32,8 @@ services/server/           punkt wejścia serwera Danaco (mcp_server.py) i kontr
 services/remote/           usługa zdalna programów Danaco (punkt wejścia remote_server.py)
 deploy/                    wdrożenie serwera na hoście (danaco_code_mcp_deploy.py), servers.tsv, pliki usługi zdalnej
 docs/                      architecture/ (kontrakt programu, taksonomia nazw, usługa zdalna), runbooks/, conventions/
-tests/                     testy przekrojowe: integration/ (wdrożenie), header/ (polecenie danaco-header), standard/, verify/, repository/
-tools/                     gate.sh (bramka testów), danaco-header i header/ (nagłówek producenta), standard/ (kontrola standardu), verify/ (weryfikacja lokalna), ci/
+tests/                     testy przekrojowe: integration/ (wdrożenie), header/ (polecenie danaco-header), standard/, git-test/, repository/
+tools/                     gate.sh (bramka testów), danaco-header i header/ (nagłówek producenta), standard/ (kontrola standardu), git-test/ (testy projektu), ci/
 .github/ .githooks/        przypisania przeglądu, szablony, konfiguracja kontroli; haki pre-commit i pre-push
 ```
 
@@ -50,7 +50,7 @@ tools/                     gate.sh (bramka testów), danaco-header i header/ (na
 | `services/vm/` | Danaco Vm | `VmCatalog`, `Vm<Pula><Operacja>` (Windows, Android, Linux, DesignStudio; 42) |
 | `services/cron/` | Danaco Cron | `CronCreate`, `CronList`, `CronDelete` |
 | `services/lsp/` | Danaco Lsp | `Lsp`, `SearchCode` |
-| `services/git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepositoryCreate`, `ProjectVerify` |
+| `services/git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepository`, `GitTest` |
 | `services/agents/` | Danaco Agents | narzędzia `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList` (opis: `services/agents/program.md`) |
 
 ## Narzędzia natywne
@@ -97,7 +97,7 @@ Narzędzia `Write`, `Edit` i `NotebookEdit` zapisują dokładnie podaną treść
 program kontroli repozytorium:
 
 - brak nagłówka zgłasza kontrola standardu projektu (`tools/standard/check-project-standard.py`, reguła `headers.required`) w haku
-  `pre-commit`, w pełnej weryfikacji i w narzędziu `ProjectVerify`;
+  `pre-commit`, w pełnej weryfikacji i w narzędziu `GitTest`;
 - pełny nagłówek repozytorium (nota prawna, pola Module, Responsibility, Dependencies, Author, Version, License i stopka) wstawia na żądanie
   `python3 -I tools/standard/add-headers.py --write`;
 - trzywierszową notę prawną (`Copyright (c) {rok} Danaco Official | Danaco Holding Group Sp. z o.o.`, odnośnik do licencji, kontakt)

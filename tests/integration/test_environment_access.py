@@ -12,8 +12,8 @@
 
 Test przechodzi przez drzewo składniowe każdego pliku kodu serwera (pakiety, programy, polecenie `danaco-header`, skrypt wdrożenia) i zgłasza użycie
 `os.environ`, `os.environb`, `os.getenv`, `os.putenv`, `os.unsetenv` oraz importu tych nazw poza modułem konfiguracji. Skrypt wdrożenia ma jeden wyjątek:
-funkcję `server_environment`. Samodzielna biblioteka weryfikacji ma własny moduł odczytu `danaco_verify/settings.py` i własny wykaz zmiennych
-`DANACO_CODE_MCP_VERIFY_*`. Test sprawdza też, że każda nazwa `DANACO_CODE_MCP_*` w kodzie jest w rejestrze (nazwy weryfikacji w wykazie biblioteki),
+funkcję `server_environment`. Samodzielna biblioteka weryfikacji ma własny moduł odczytu `danaco_git_test/settings.py` i własny wykaz zmiennych
+`DANACO_CODE_MCP_GIT_TEST_*`. Test sprawdza też, że każda nazwa `DANACO_CODE_MCP_*` w kodzie jest w rejestrze (nazwy weryfikacji w wykazie biblioteki),
 że rejestr jest opisany w `.env.example` i że w kodzie nie ma dawnych przedrostków. Korpus przypadków weryfikacji (`corpus/`) to dane, nie kod serwera."""
 from __future__ import annotations
 
@@ -25,18 +25,20 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "packages" / "core" / "src"))
-sys.path.insert(0, str(ROOT / "services" / "verify" / "src"))
+sys.path.insert(0, str(ROOT / "services" / "git-test" / "src"))
 
 from danaco_core import config
-from danaco_verify import settings as verify_settings
+from danaco_git_test import settings as git_test_settings
 
 FORBIDDEN_ATTRIBUTES = {"environ", "environb", "getenv", "getenvb", "putenv", "unsetenv"}
 #: Funkcja `option` techniki migracji czyta środowisko sama, bo reguła standardu `migrations.applied-changed` uznaje każdy plik w katalogu `migrations/`
 #: za zastosowaną migrację bazy danych i blokuje zmianę jego treści; plik jest kodem techniki weryfikacji, a wyjątek znika po poprawce tej reguły.
+#: Funkcja `_write` pluginu pytest czyta środowisko sama, bo plugin działa w interpreterze testowanego projektu, w którym pakietu danaco_git_test nie ma.
 ALLOWED_FUNCTIONS = {Path("deploy/danaco_code_mcp_deploy.py"): {"server_environment"},
-                     Path("services/verify/src/danaco_verify/techniques/migrations/programs.py"): {"option"}}
-READER_MODULES = (Path("packages/core/src/danaco_core/config.py"), Path("services/verify/src/danaco_verify/settings.py"))
-VERIFY_PREFIX = "DANACO_CODE_MCP_VERIFY_"
+                     Path("services/git-test/src/danaco_git_test/techniques/migrations/programs.py"): {"option"},
+                     Path("services/git-test/src/danaco_git_test/plugins/danaco_git_test_pytest.py"): {"_write"}}
+READER_MODULES = (Path("packages/core/src/danaco_core/config.py"), Path("services/git-test/src/danaco_git_test/settings.py"))
+GIT_TEST_PREFIX = "DANACO_CODE_MCP_GIT_TEST_"
 LEGACY = re.compile(r"\b(DANACO_TOOLS_|DANACO_CODE_CLI_TOOLS_|DANACO_CODE_CLI_MAIN_AGENT_|DANACO_MAIN_AGENT_|DANACO_CODE_CLI_BACKGROUND_AGENTS_|DCC_[A-Z])")
 NAME = re.compile(r"\bDANACO_CODE_MCP_[A-Z0-9]+(?:_[A-Z0-9]+)*(?![A-Za-z0-9_<{])")
 
@@ -99,7 +101,7 @@ class EnvironmentAccessTests(unittest.TestCase):
         unknown = set()
         for path in server_files():
             for name in NAME.findall(path.read_text(encoding="utf-8")):
-                known = verify_settings.known_name(name) if name.startswith(VERIFY_PREFIX) else config.known_name(name)
+                known = git_test_settings.known_name(name) if name.startswith(GIT_TEST_PREFIX) else config.known_name(name)
                 if name == config.PREFIX.rstrip("_") or not known:
                     unknown.add(f"{path.relative_to(ROOT)}: {name}")
         self.assertEqual(sorted(unknown), [])

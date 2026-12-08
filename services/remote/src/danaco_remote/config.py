@@ -27,7 +27,7 @@ from danaco_core import config
 
 ENV_PREFIX = "DANACO_CODE_MCP_REMOTE_"
 MIN_KEY_LENGTH = 24
-KNOWN_POOLS = ("linux", "windows", "android", "design-studio")
+KNOWN_POOLS = ("linux", "windows", "windows-arm", "android", "design-studio")
 
 
 class ConfigError(ValueError):

@@ -33,7 +33,8 @@ RELEASE_FD: int | None = None
 
 
 def setup_path() -> None:
-    for entry in [os.path.join("packages", "core", "src"), os.path.join("services", "verify", "src"), *(os.path.join("services", key, "src") for key in PROGRAMS)]:
+    """Funkcja dopisuje na początek sys.path katalogi źródeł pakietu wspólnego, programu git-test i programów serwera, których jeszcze tam nie ma."""
+    for entry in [os.path.join("packages", "core", "src"), os.path.join("services", "git-test", "src"), *(os.path.join("services", key, "src") for key in PROGRAMS)]:
         path = os.path.join(ROOT, entry)
         if path not in sys.path:
             sys.path.insert(0, path)

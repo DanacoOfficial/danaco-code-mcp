@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Szablon repozytorium: profile, wykaz plików, podstawianie wartości i zapis plików z ich trybami (narzędzie GitRepositoryCreate)."""
+"""Szablon repozytorium: profile, wykaz plików, podstawianie wartości i zapis plików z ich trybami (narzędzie GitRepository)."""
 from __future__ import annotations
 
 import os
@@ -191,7 +191,7 @@ LOCK_ENTRY = (".deployments.lock", "blokada wykluczająca równoległe operacje 
 ROWS = (("releases/", "niezmienne wydania tylko do odczytu", "wydanie serwerowe", "tak"), ("environments/", "wskaźniki do wydań (previews, staging, production)", "wydanie serwerowe", "tak"),
         ("build/", "trwałe drzewa budowy poza repozytorium", "skrypty budowy", "tak"), ("data/", "trwałe dane i bazy (staging, production, previews)", "aplikacje", "tak"),
         ("logs/", "deployments.tsv i logi plikowe (staging, production)", "wydanie serwerowe", "tak"), ("requests/", "wnioski projektu (inbox, outbox, state)", "projekt", "tak"),
-        ("danaco-official/", "katalog konta danaco-official", "GitRepositoryCreate", "tak"), (".deployments.lock", "blokada operacji wydań", "GitRepositoryCreate", "tak"))
+        ("danaco-official/", "katalog konta danaco-official", "GitRepository", "tak"), (".deployments.lock", "blokada operacji wydań", "GitRepository", "tak"))
 
 
 def tree_lines(entries: tuple, prefix: str = "") -> list[str]:

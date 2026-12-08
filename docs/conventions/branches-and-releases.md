@@ -24,7 +24,7 @@ Model to trunk-based development: jedna gałąź długożyjąca `main` i krótko
 ## Ochrona main
 
 - zmiana wchodzi przez pull request i kolejkę scalania GitHub (zestaw reguł repozytorium „Kolejka scalania”, merge commit);
-- testy i kontrole działają wyłącznie lokalnie na serwerze Danaco (haki `pre-commit` i `pre-push`, `tools/gate.sh`, `tools/verify/verify.py`);
+- testy i kontrole działają wyłącznie lokalnie na serwerze Danaco (haki `pre-commit` i `pre-push`, `tools/gate.sh`, `tools/git-test/git-test.py`);
   pull request trafia do kolejki scalania dopiero po kodzie 0 `tools/gate.sh` na gałęzi aktualnej względem `main`;
 - po stronie GitHub nie wykonuje się żaden test ani analiza kodu: zestawy reguł nie wymagają statusów commitów, GitHub Actions są wyłączone
   w ustawieniach repozytorium, a repozytorium nie ma workflow;

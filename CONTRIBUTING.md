@@ -24,7 +24,7 @@ Dokument obowiązuje każdego, kto zmienia repozytorium `danaco-code-mcp`. Szcze
 5. Testy i kontrole działają wyłącznie lokalnie na serwerze Danaco: przed dodaniem pull requestu do kolejki scalania gałąź jest aktualna
    względem `main`, a `tools/gate.sh` kończy się kodem 0. Po stronie GitHub nie wykonuje się żaden test ani analiza kodu (brak workflow, GitHub
    Actions wyłączone, brak wymaganych statusów); miejsca kontroli wymienia `docs/conventions/commits.md`, poziomy weryfikacji lokalnej
-   `tools/verify/README.md`.
+   `tools/git-test/README.md`.
 6. Kontrola standardu projektu (`tools/standard/check-project-standard.py`) działa w hakach i w pełnej weryfikacji; jej reguły i konfigurację
    opisuje `tools/standard/README.md`. Plików kontroli nie zmienia się lokalnie.
 

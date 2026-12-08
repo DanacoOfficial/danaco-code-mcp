@@ -37,17 +37,17 @@ pustych katalogów się nie zakłada.
 | `docs/` | dokumentacja; zasady pracy w `docs/conventions/` |
 | `tests/` | testy przekrojowe; test układu repozytorium w `tests/repository/` |
 | `tools/ci/` | skrypty kontroli używane przez haki git i pełną weryfikację |
-| `tools/verify/` | pełna weryfikacja lokalna: skrypt `verify.py` z poziomami przekazuje wywołanie pakietowi `danaco_verify` serwera MCP Danaco (`tools/verify/README.md`) |
-| `.github/` | szablony zgłoszeń i PR, plik CODEOWNERS, konfiguracja weryfikacji (`verify.json`, `verify-exceptions.tsv`) |
+| `tools/git-test/` | pełna weryfikacja lokalna: skrypt `git-test.py` z poziomami przekazuje wywołanie pakietowi `danaco_git_test` serwera MCP Danaco (`tools/git-test/README.md`) |
+| `.github/` | szablony zgłoszeń i PR, plik CODEOWNERS, konfiguracja weryfikacji (`git-test.json`, `git-test-exceptions.tsv`) |
 | `.githooks/` | haki `pre-commit` i `pre-push` |
 | `.env.example` | wzór zmiennych środowiska bez wartości |
 
 ## Kontrole
 
-- Hak `pre-commit`: nagłówki plików, `tools/verify/verify.py --level pre-commit` (analiza statyczna zmienionych plików, konfigurowalność, standard projektu, gitleaks na zmianach w indeksie).
-- Hak `pre-push`: gitleaks na wypychanym zakresie, `tools/verify/verify.py --level pre-push` (testy dotknięte zmianą) i `tests/run-all.sh`.
-- Przed dodaniem pull requestu do kolejki scalania: gałąź aktualna względem `main` i `tools/verify/verify.py --level full` z kodem 0. Kontrole działają wyłącznie lokalnie: GitHub Actions jest wyłączony, a zestaw reguł nie wymaga statusów commitów.
-- Haki włącza polecenie `git config core.hooksPath .githooks` (narzędzie `GitRepositoryCreate` robi to w `repository/`).
+- Hak `pre-commit`: nagłówki plików, `tools/git-test/git-test.py --level pre-commit` (analiza statyczna zmienionych plików, konfigurowalność, standard projektu, gitleaks na zmianach w indeksie).
+- Hak `pre-push`: gitleaks na wypychanym zakresie, `tools/git-test/git-test.py --level pre-push` (testy dotknięte zmianą) i `tests/run-all.sh`.
+- Przed dodaniem pull requestu do kolejki scalania: gałąź aktualna względem `main` i `tools/git-test/git-test.py --level full` z kodem 0. Kontrole działają wyłącznie lokalnie: GitHub Actions jest wyłączony, a zestaw reguł nie wymaga statusów commitów.
+- Haki włącza polecenie `git config core.hooksPath .githooks` (narzędzie `GitRepository` robi to w `repository/`).
 
 ## Praca na kodzie
 

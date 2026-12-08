@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Narzędzia programu git: GitStatus, GitDiff, GitLog, GitShow, GitBranch, GitCommit, GitRepositoryCreate (nazwy po zbudowaniu)."""
+"""Narzędzia programu git: GitStatus, GitDiff, GitLog, GitShow, GitBranch, GitCommit, GitRepository i GitTest (nazwy po zbudowaniu)."""
 from __future__ import annotations
 
 import functools
@@ -19,11 +19,11 @@ from typing import Any
 from danaco_core import mcp_core as core
 from danaco_core import mcp_guard, preview
 
-from danaco_git import history, policy, repo, repository_tool, status, verify_tool, writes
+from danaco_git import git_test_tool, history, policy, repo, repository_tool, status, writes
 
 STATUS, DIFF, LOG, SHOW, BRANCH, COMMIT = "GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit"
-REPOSITORY_CREATE = repository_tool.NAME
-PROJECT_VERIFY = verify_tool.NAME
+REPOSITORY = repository_tool.NAME
+TEST = git_test_tool.NAME
 READ_COMMON = ["verbosity", "fields", "format", "meta", "save_to"]
 WRITE_COMMON = ["verbosity", "format", "meta"]
 READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
@@ -103,6 +103,7 @@ def guarded(handler: Callable[[dict[str, Any], core.Context], core.ToolResult]) 
     """Zamienia błędy git na błędy zwarte rdzenia."""
     @functools.wraps(handler)
     def wrapper(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+        """Wywołuje obsługę narzędzia i zamienia GitError na ToolError z kodem, komunikatem i podpowiedzią."""
         try:
             return handler(arg, ctx)
         except repo.GitError as error:
@@ -111,10 +112,12 @@ def guarded(handler: Callable[[dict[str, Any], core.Context], core.ToolResult]) 
 
 
 def _int(arg: dict[str, Any], name: str, default: int, low: int, high: int) -> int:
+    """Zwraca argument całkowity z zakresu [low, high] albo wartość domyślną."""
     return core.integer_argument(arg, name, default, low, high)
 
 
 def _paths(arg: dict[str, Any], root: str, tool: str) -> list[str]:
+    """Zwraca ścieżki z pola `paths` względem repozytorium; pole niebedące listą napisów to ArgumentError."""
     value = arg.get("paths")
     if value is not None and (not isinstance(value, list) or not all(isinstance(item, str) for item in value)):
         raise core.ArgumentError("Pole paths musi być listą napisów.")
@@ -122,10 +125,12 @@ def _paths(arg: dict[str, Any], root: str, tool: str) -> list[str]:
 
 
 def _name(root: str) -> str:
+    """Zwraca nazwę katalogu repozytorium do opisów wyniku."""
     return os.path.basename(root) or root
 
 
 def _diff_text(header: str, patch: str) -> str:
+    """Zwraca tekst wyniku: nagłówek i diff bez końcowych pustych wierszy."""
     return f"{header}\n{patch}".rstrip("\n")
 
 
@@ -147,6 +152,7 @@ def _emit(*args: Any, **fields: Any) -> None:
 
 @guarded
 def status_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+    """Zwraca stan repozytorium (gałąź, śledzenie, zmiany, konflikty) i wysyła go do podglądu operatora."""
     root = repo.resolve(arg.get("repo"), tool=STATUS)
     mode = core.choice_argument(arg, "untracked", ("normal", "all", "no"), "normal")
     limit = _int(arg, "limit", 200, 1, 5000)
@@ -161,6 +167,7 @@ def status_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
 
 @guarded
 def diff_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+    """Zwraca diff zmian roboczych, indeksu albo między rewizjami; diff trafia do podglądu jako odnośnik."""
     root = repo.resolve(arg.get("repo"), tool=DIFF)
     result = history.diff(root, staged=core.boolean_argument(arg, "staged", False), base=core.text_argument(arg, "base"),
                           target=core.text_argument(arg, "target"), paths=_paths(arg, root, DIFF),
@@ -177,6 +184,7 @@ def diff_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
 
 @guarded
 def log_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+    """Zwraca historię rewizji z filtrami zakresu, ścieżek, autora, dat i komunikatu oraz stronicowaniem."""
     root = repo.resolve(arg.get("repo"), tool=LOG)
     data = history.log(root, revision_range=core.text_argument(arg, "range"), paths=_paths(arg, root, LOG),
                        author=core.text_argument(arg, "author"), since=core.text_argument(arg, "since"),
@@ -188,6 +196,7 @@ def log_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
 
 @guarded
 def show_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+    """Zwraca metadane i diff jednej rewizji; diff trafia do podglądu jako odnośnik."""
     root = repo.resolve(arg.get("repo"), tool=SHOW)
     result = history.show(root, rev=core.text_argument(arg, "rev") or "HEAD", paths=_paths(arg, root, SHOW),
                           stat=core.boolean_argument(arg, "stat", False), context=_int(arg, "context", 3, 0, 200))
@@ -205,6 +214,7 @@ def show_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
 
 @guarded
 def branch_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+    """Wypisuje gałęzie albo tworzy i przełącza gałąź; brak nazwy przy create i switch to ArgumentError."""
     action = core.choice_argument(arg, "action", ("list", "create", "switch"), "list")
     root = repo.resolve(arg.get("repo"), "read" if action == "list" else "write", tool=BRANCH)
     name = core.text_argument(arg, "name", required=action != "list")
@@ -227,6 +237,7 @@ def branch_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
 
 @guarded
 def commit_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
+    """Tworzy rewizję pod polityką repozytorium i zwraca jej skrót; pole files niebedące listą niepustych napisów to ArgumentError."""
     root = repo.resolve(arg.get("repo"), "write", tool=COMMIT)
     files = arg.get("files")
     if files is not None and (not isinstance(files, list) or not all(isinstance(item, str) and item.strip() for item in files)):
@@ -242,8 +253,14 @@ def commit_handler(arg: dict[str, Any], ctx: core.Context) -> core.ToolResult:
                            confirm={"quiet": f"OK {result['short']}", "compact": f"OK {result['short']}"}, target=root, allow_save=False)
 
 
-def tool_definitions() -> dict[str, core.ToolSpec]:
-    target = lambda a: str(a.get("repo") or "-")  # noqa: E731 — wspólny sposób opisu celu wywołania
+def _target(arg: dict[str, Any]) -> str:
+    """Zwraca opis celu wywołania: ścieżkę repozytorium albo myślnik."""
+    return str(arg.get("repo") or "-")
+
+
+def read_tool_definitions() -> dict[str, core.ToolSpec]:
+    """Zwraca specyfikacje narzędzi tylko do odczytu: GitStatus, GitDiff, GitLog i GitShow."""
+    target = _target
     return {
         STATUS: core.ToolSpec(STATUS, status_handler, "Stan repozytorium git", STATUS_DESCRIPTION, {
             "repo": REPO_PROPERTY,
@@ -282,6 +299,12 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
             [], dict(READ_ONLY), {"hash": {"type": "string"}, "short": {"type": "string"}, "author": {"type": "string"},
                                   "email": {"type": "string"}, "date": {"type": "string"}, "subject": {"type": "string"},
                                   "body": {"type": "string"}, **FILE_PROPERTIES}, "read", common=READ_COMMON, target=target, mask_output=True),
+    }
+
+
+def write_tool_definitions() -> dict[str, core.ToolSpec]:
+    """Zwraca specyfikacje narzędzi zapisu: GitBranch, GitCommit, GitRepository i GitTest."""
+    return {
         BRANCH: core.ToolSpec(BRANCH, branch_handler, "Gałęzie repozytorium git", BRANCH_DESCRIPTION, {
             "repo": REPO_PROPERTY,
             "action": {"type": "string", "enum": ["list", "create", "switch"], "description": "Operacja: list, create albo switch. Domyślnie list."},
@@ -299,15 +322,21 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
             ["message"], dict(WRITE), {"hash": {"type": "string"}, "short": {"type": "string"}, "branch": {"type": "string"},
                                        "subject": {"type": "string"}, "file_count": {"type": "integer"}, "stat": {"type": "string"},
                                        "diff_ref": {"type": "string"}}, "write", common=WRITE_COMMON,
-            target=lambda a: str(a.get("repo") or "-"), mask_output=True),
-        REPOSITORY_CREATE: repository_tool.spec(),
-        PROJECT_VERIFY: verify_tool.spec(),
+            target=_target, mask_output=True),
+        REPOSITORY: repository_tool.spec(),
+        TEST: git_test_tool.spec(),
     }
 
 
+def tool_definitions() -> dict[str, core.ToolSpec]:
+    """Zwraca specyfikacje wszystkich narzędzi programu git według nazwy."""
+    return {**read_tool_definitions(), **write_tool_definitions()}
+
+
 def instructions() -> str:
+    """Zwraca instrukcje programu git dołączane do wyniku otwarcia grupy DanacoGit."""
     return ("Repozytorium git w Danaco: GitStatus (stan), GitDiff (zmiany), GitLog (historia), GitShow (rewizja), GitBranch (gałęzie) "
-            f"i GitCommit (rewizja pod polityką: bez gałęzi chronionych, bez poświadczeń, bez push i force). ProjectVerify weryfikuje projekt (błędy z plikiem i wierszem, tryb fix). GitRepositoryCreate zakłada nowy projekt: drzewo katalogów, repozytorium z szablonu i repozytorium GitHub "
+            f"i GitCommit (rewizja pod polityką: bez gałęzi chronionych, bez poświadczeń, bez push i force). GitTest weryfikuje projekt (błędy z plikiem i wierszem, tryb fix). GitRepository zakłada nowy projekt: drzewo katalogów, repozytorium z szablonu i repozytorium GitHub "
             f"z ustawieniami; to jedyna droga zakładania projektu. Stopka autorstwa: {policy.FOOTER}")
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

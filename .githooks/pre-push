@@ -43,5 +43,5 @@ while read -r _ local_sha remote_ref remote_sha; do
 done
 
 # Kontrola standardu projektu w pełnym zakresie. Testy programów uruchamia `tools/gate.sh` jednym przebiegiem przed zgłoszeniem zmiany do scalenia:
-# każdy program ma stan globalny procesu i własny katalog testów, więc selekcja testów dotkniętych zmianą (`verify.py --level pre-push`) tu nie działa.
+# każdy program ma stan globalny procesu i własny katalog testów, więc selekcja testów dotkniętych zmianą (`git-test.py --level pre-push`) tu nie działa.
 python3 -I tools/standard/check-project-standard.py --full --root "$root"

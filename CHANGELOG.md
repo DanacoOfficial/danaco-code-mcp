@@ -22,6 +22,67 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Added
 
+- Dziennik przebiegu programu `danaco-git-test` (`DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`, domyślnie `$XDG_STATE_HOME/danaco-git-test/runs`): zdarzenia,
+  stan na bieżąco (jednostki wykonane z wszystkich, niezaliczone, ustalenia według reguły, bieżący krok), ustalenia w chwili wykrycia i raport.
+  Polecenia `runs`, `status`, `watch`, `results`, `stop` i `resume`, opcje `--progress`, `--no-run-log` i `--run-id`; kod wyjścia 3 dla przebiegu
+  zatrzymanego. Nadzorca zawieszenia (`STALL_SECONDS` 120, `STALL_KILL_SECONDS` 600) i reguła `engine.step-stalled`. Wznowienie wykonuje tylko
+  jednostki niewykonane, gdy commit i zmiany się nie zmieniły.
+- Opcje `--snapshot` (przebieg na migawce commita w drzewie roboczym dziennika) i `--follow-commits` (nowy commit w trakcie przebiegu przestawia
+  migawkę, a wykonane obszary ze zmienionymi plikami wracają do kolejki bez zaczynania od nowa) programu `danaco-git-test`.
+- Wynik każdego testu na bieżąco w pliku `tests.jsonl` przebiegu: plugin pytest (także z pytest-xdist), reporter vitest 3+, wiersze
+  `go test -json` i podsumowania `cargo test`; pole `tests` stanu (zaplanowane, wykonane, zaliczone, niezaliczone, pominięte), zdarzenie
+  `test-result` dla testu niezaliczonego i licznik testów w wierszu postępu.
+- Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`; `vm` i `github` w tle),
+  `run_id`, `background`, `follow_commits`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
+- Trwała pamięć podręczna kompilacji programu `danaco-git-test` wspólna dla drzew roboczych repozytorium (`<projekt>/build/git-test`, zmienne
+  `CACHE_DIR` i `CACHE_MAX_GB`, domyślnie 40 GB z usuwaniem najdawniej używanych podkatalogów): `CARGO_TARGET_DIR`, `GOCACHE`, `GOMODCACHE`
+  i przyrostowy mypy. Równoległe obszary (`JOBS`, domyślnie liczba rdzeni; tryb fix po kolei) z własnym katalogiem roboczym każdego obszaru.
+  Budżety czasu poziomów (pre-commit 30 s, pre-push 180 s, full 900 s, release 2700 s; zmienne `BUDGET_<POZIOM>_SECONDS`) z informacyjnym
+  ustaleniem `engine.budget-exceeded` i pięcioma najwolniejszymi krokami (bez kroku `tests.leaves-no-files`, który mierzy cały blok testów).
+  Pomiar 2026-12-08, danaco-code-mcp, poziom pre-push: `JOBS=1` 280,8 s, `JOBS=32` 290,8 s, raport identyczny (209 ustaleń); 278–290 s
+  zajmuje jeden krok `shell-tests` (`tests/run-all.sh`, pełny zestaw testów repozytorium), więc równoległość obszarów nie skraca tego poziomu.
+- Wariant `vm` programu `danaco-git-test` (`--variant vm`, narzędzie GitTest `variant=vm`, moduł `machines.py`): przebieg w sesjach testowych
+  brokera maszyn (gniazdo `DANACO_CODE_MCP_GIT_TEST_BROKER_SOCKET`) dla platform z pola `platforms` pliku `.github/git-test.json` (`linux`,
+  `windows-x64`, `windows-arm64`, `android`), maszyny naraz jako jednostki dziennika, archiwum drzewa commita z kodem pakietu, `koniec` sesji
+  zawsze, pole `machine` ustaleń i krok `missing` z ustaleniem `environment.machine-unavailable` liczony jako niepowodzenie w każdym zakresie.
+- Wariant `github` programu `danaco-git-test` (`--variant github`, narzędzie GitTest `variant=github`, moduły `github_runner.py`, `github_job.py`,
+  `github_workflow.py`): jedno uruchomienie workflow `git-test.yml` (tylko `workflow_dispatch`) na platformę (`ubuntu-latest`, `ubuntu-24.04-arm`,
+  `windows-latest`, `windows-11-arm`, Android na `ubuntu-latest`), postęp z przebiegu sprawdzenia `danaco/git-test (<maszyna>)` co 10 s,
+  adnotacje ustaleń, raport z artefaktu, saldo minut Actions, zatrzymanie anulujące uruchomienia i wznowienie powtarzające maszyny niewykonane
+  (zdarzenie `unit-interrupted`). Workflow zapisuje polecenie `danaco-git-test github install`, bo wzorzec repozytorium nie zawiera workflow.
+- Pula maszyn `windows-arm` (Windows 11 ARM64 w emulacji aarch64) w programie `vm`: narzędzia `VmWindowsArm<Operacja>` (Info, Status, Start,
+  Stop, Exec, Upload, Get, Screenshot, Input), pozycja grupy `DanacoVmWindowsArm`, skill `maszyna-windows-arm` i pula w `KNOWN_POOLS` usługi
+  zdalnej. Grupa puli dobiera narzędzia po przedrostku i jednym słowie operacji, więc `DanacoVmWindows` nie obejmuje narzędzi `VmWindowsArm*`.
+- Reguły Pythona w `danaco-git-test` (moduły `python_concurrency`, `python_performance`, zestaw `python_suite`): współbieżność (`python.blocking-in-async`,
+  `python.missing-await`, `python.shared-state-unlocked`) i wydajność (`python.query-in-loop`, `python.regex-in-loop`, `python.string-concat-in-loop`,
+  `python.unbounded-growth`), każda z korpusem pięciu błędnych i trzech poprawnych przykładów w `python-flow.json`.
+- Reguły współbieżności i wydajności dla TypeScript i JavaScript (`ts.atomic-update-race`, `ts.query-in-loop`, `ts.regex-in-loop`, `ts.unbounded-growth`),
+  Go (`go.waitgroup-add-in-goroutine`, `go.lock-without-unlock`, `go.query-in-loop`, `go.regexp-in-loop`, `go.string-concat-in-loop`) i Rust (`rust.static-mut`,
+  `rust.guard-across-await`, `rust.query-in-loop`, `rust.regex-in-loop`, `rust.format-concat-in-loop`) z korpusem w `typescript-flow.json`, `go-flow.json`
+  i `rust-flow.json`; wspólne wyszukiwanie pętli w module `loop_blocks`, łańcuch analizatorów `chain` w `suites.py`.
+- Obszar `staging` programu `danaco-git-test` (poziom `release`, etap 7): stan elementów z sekcji `[element:<nazwa>]` pliku `deploy/release.conf`
+  (`python3 deploy/releases.py status`), zgodność commita wydania z `HEAD` i testy dymne (`tests/smoke/run.sh` albo pytest); reguły w korpusie
+  `test_staging_area.py`.
+- Obszar `design` programu `danaco-git-test` (zakresy `full` i `release`, etap 4 hooka; moduły `areas/design.py` i `design_tokens.py`): tokeny z `design/tokens/*.json`
+  (`design.literal-color`, `design.token-undefined`, `design.token-unused`, `design.tokens-invalid`, kontrast WCAG AA 4,5 dla par `pairs` w `design.contrast`), komponenty
+  (`design.component-without-tokens`, `design.component-without-test`), księga znaku `design/brand` (`design.brand-incomplete`) i standard interfejsu przez program
+  `danaco-interface-guard` (`design.interface-standard`; polecenie zmienia `areas.design.interface_guard_command`); korpus pięciu błędnych i trzech poprawnych przykładów na regułę.
+- Fuzzing właściwości w obszarze `properties` programu `danaco-git-test` (reguła `properties.fuzz-crash`, zamiast ustaleń środowiskowych o braku harnessu): Go (`go_fuzz`: własne cele
+  `Fuzz*` i cele generowane dla eksportowanych funkcji o parametrach prostych przez `go test -overlay`, bez zapisu w drzewie; wejście powodujące awarię zapisuje `go test`
+  w `testdata/fuzz`), Rust (`rust_fuzz`: cele `cargo fuzz` z `fuzz/fuzz_targets`, limit czasu `fuzz_seconds`) i TypeScript (`typescript_fuzz`: generowany test fast-check eksportowanych
+  funkcji czystych, plik tymczasowy usuwany po przebiegu, kontrprzykład z ziarnem i ścieżką odtwarzającą); sprawdzone na prawdziwym Go.
+- Współbieżność Rust w obszarze `race` (`detect_rust_race`): testy pod ThreadSanitizer (`-Zsanitizer=thread -Zbuild-std`, `race.data-race` z miejscem pierwszego ujęcia w repozytorium)
+  i Miri dla projektów z `unsafe` (`race.undefined-behavior`; brak komponentu miri to `environment.miri-missing`); sprawdzone na prawdziwym ThreadSanitizer.
+- Obszar `performance` programu `danaco-git-test` (zakresy `full` i `release`, etap 4 hooka; pakiet `techniques/performance`): budżet paczek frontendu po gzip
+  (`performance.bundle-budget`, domyślnie 300 KB dla js i 100 KB dla css), regresja benchmarków powyżej `regression_percent` (domyślnie 10) względem `benchmarks/baseline.json`
+  (`performance.benchmark-regression`, `performance.benchmark-missing`; pytest-benchmark, `go test -bench`, criterion) i lintery ruff PERF oraz prealloc (`performance.linter`).
+
+- Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
+  pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje
+  ustalenie `headers.config-invalid`.
+- Zakres `staged` programu `danaco-git-test` (hak pre-commit) zawęża reguły funkcji (`structure.function-length`, `structure.complexity`, `comments.*`,
+  `hollow.*`) do funkcji ze zmienionymi wierszami w indeksie; przeniesienie pliku bez zmian treści nie ujawnia dawnego długu. Pole `end_line` ustalenia
+  podaje ostatni wiersz funkcji. Obszar `conflicts` pomija korpus błędów, zależności i wyniki budowy.
 - Dokumenty repozytorium według standardu projektów Danaco (profil `usluga`): `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `NOTICE`,
   zasady pracy w `docs/conventions/`, szablony zgłoszeń i pull requestów.
 - Kontrola standardu projektu (`tools/standard`, wersja 1.1.1), weryfikacja lokalna (`tools/verify`), haki `pre-commit` i `pre-push` oraz test układu repozytorium.
@@ -46,9 +107,19 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Testy `tests/integration/test_deploy_releases.py`: budowa z `origin/main`, odmowa dla commita niewypchniętego, kontrola stanu, staging,
   produkcja, wycofanie, wykrycie zmienionego pliku wydania, blokada i przechowywanie wydań.
 - Pola konfiguracji usługi zdalnej `socket_timeout_s` (domyślnie 120 s bezczynności gniazda) i `max_workers` (domyślnie 32 równoczesne żądania).
+- Polecenie `danaco-git-repository` (launcher `services/git/bin/danaco-git-repository`, moduł `danaco_git.repository_cli`): zakłada projekt
+  tym samym przebiegiem co narzędzie `GitRepository`, z tymi samymi kontrolami parametrów i postacią wyniku; opcje odpowiadają polom narzędzia,
+  `--arguments` i `--catalog` czytają JSON, `--json` zwraca wynik jako JSON; kody wyjścia 0, 1 (błąd przebiegu) i 2 (błąd parametrów).
+  Testy w `services/git/tests/test_repository_cli.py`.
 
 ### Changed
 
+- Moduł `danaco_vm/pools.py` (792 wiersze) podzielony na `pool_table.py` (pule, operacje, nazwy narzędzi), `arguments.py` (odczyt pól),
+  `actions.py` (akcje ekranu), `definitions.py` (schematy, opisy, instrukcje; `base_definitions` złożona z funkcji operacji sesji, ekranu,
+  Androida i studia) i `preview_events.py` (zdarzenia podglądu); nazwy dotychczas używane z `pools` pozostają dostępne.
+- Program testów nazywa się spójnie `git-test`: narzędzie MCP `GitTest`, polecenie `danaco-git-test`, pakiet `danaco_git_test` w `services/git-test`,
+  zmienne `DANACO_CODE_MCP_GIT_TEST_*`, konfiguracja `.github/git-test.json`, skrypt `tools/git-test/git-test.py`, status commita `danaco/git-test`.
+  Narzędzie zakładania projektów nazywa się `GitRepository` (polecenie `danaco-git-repository`). Dawne nazwy nie mają okresu przejściowego.
 - Program Agents nie ładuje już serwera `danaco-agents-mcp.py` z katalogu programów serwera; zmienne konta agentów mają nazwy
   `DANACO_CODE_MCP_AGENTS_<PARAMETR>` (91 zmiennych w rejestrze i w `.env.example`, tabela nazw dawnych i nowych w `services/agents/README.md`),
   bez okresu przejściowego. Filtr narzędzi agenta głównego korzysta z przełączników obszaru `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED`
@@ -89,6 +160,11 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   Zestaw „Kolejka scalania” w organizacji zawiera zakaz usunięcia i force-push tylko wtedy, gdy nie daje go zestaw organizacji ani przedsiębiorstwa
   (w DanacoOfficial daje go zestaw przedsiębiorstwa „Ochrona main (przedsiębiorstwo)”); weryfikacja ustawień uwzględnia reguły dziedziczone.
   `SECURITY.md` repozytorium i wzorca opisuje te ustawienia.
+- Nazwy w grupie DanacoGit, bez okresu przejściowego (dawne nazwy nie są rozpoznawane): narzędzie MCP `ProjectVerify` ma nazwę `GitTest`,
+  narzędzie `GitRepositoryCreate` ma nazwę `GitRepository`, polecenie `danaco-project-verify` ma nazwę `danaco-git-test` (launcher
+  `services/verify/bin/danaco-git-test`, wywołanie w `tools/verify/verify.py` repozytorium i wzorca), moduł `danaco_git.repository_create`
+  ma nazwę `danaco_git.repository`. Słownik rodzin nazw w `danaco_core/naming.py` nie zawiera już rodziny `Project`. Grupa `DanacoGit`
+  w `deploy/danaco_code_mcp_deploy.py` wymienia `GitTest`.
 
 ### Removed
 
@@ -107,7 +183,13 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   nie migracje bazy danych) ma wyjątek reguły `migrations.applied-changed` w `.github/standard-exceptions.tsv`.
 
 ### Fixed
+- Dostawca zdalny `danaco-git-test` mówił do `ProgramsRun` nieistniejącym kontraktem (pola `program`, `args`, pliki w base64, wynik `exit_code`), więc serwer odrzucał
+  każde wywołanie. Teraz wysyła pole `command` i `timeout_s`; pliki wejściowe niesie polecenie, pliki wynikowe wracają w stdout, kod wyjścia czyta z `exitCode`, a brak programu,
+  polecenie zablokowane przez przydział, wynik obcięty i polecenie dłuższe niż 20000 znaków są zgłaszane jawnie. Zgodność sprawdza test na prawdziwym serwerze Programs
+  (`test_programs_remote_provider.py`). Nazwa klienta MCP w uzgadnianiu to `danaco-git-test`.
 
+- Wariant `vm`: katalog `.danaco-git-test/` z kodem pakietu trafia do `.git/info/exclude` repozytorium w maszynie, więc nie jest sprawdzany
+  jako kod projektu.
 - Budowa wydania (`deploy/releases.py build`) przechodzi: `deploy/release.conf` pomija katalogi `corpus` (przypadki testowe weryfikacji z celowo
   błędnym kodem, na których `compileall` kończył się błędem). Test `tests/integration/test_release_recipe_compiles.py` kompiluje każdy plik
   Pythona, który przepis umieszcza w wydaniu.

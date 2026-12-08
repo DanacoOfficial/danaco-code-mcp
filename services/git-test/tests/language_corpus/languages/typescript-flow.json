@@ -1,0 +1,58 @@
+{
+  "ts.atomic-update-race": {
+    "bug": [
+      ["let total = 0;", "export async function add(id: string) {", "  total += await load(id);  // BUG", "}"],
+      ["let count = 0;", "async function bump() {", "  count = count + (await load());  // BUG", "}"],
+      ["class Meter {", "  total = 0;", "  async read() {", "    this.total += await this.fetch();  // BUG", "  }", "}"],
+      ["const state = { n: 0 };", "async function next() {", "  state.n = state.n + await step();  // BUG", "}"],
+      ["let sum = 0;", "async function f(items: Item[]) {", "  for (const item of items) {", "    sum -= await cost(item);  // BUG", "  }", "}"]
+    ],
+    "good": [
+      ["let total = 0;", "export async function add(id: string) {", "  const value = await load(id);", "  total += value;", "}"],
+      ["export async function add(ids: string[]) {", "  let local = 0;", "  for (const id of ids) {", "    local += await load(id);", "  }", "  return local;", "}"],
+      ["async function sum(ids: string[]) {", "  const parts = await Promise.all(ids.map(load));", "  return parts.reduce((a, b) => a + b, 0);", "}"]
+    ]
+  },
+  "ts.query-in-loop": {
+    "bug": [
+      ["async function f(ids: string[]) {", "  for (const id of ids) {", "    const row = await db.query(\"select 1\", [id]);  // BUG", "  }", "}"],
+      ["async function f(ids: string[]) {", "  for (const id of ids) {", "    await prisma.user.findUnique({ where: { id } });  // BUG", "  }", "}"],
+      ["async function f(ids: string[]) {", "  let i = 0;", "  while (i < ids.length) {", "    await conn.execute(\"delete\");  // BUG", "    i++;", "  }", "}"],
+      ["async function f(ids: string[]) {", "  for (let i = 0; i < ids.length; i++) {", "    const u = await User.findById(ids[i]);  // BUG", "  }", "}"],
+      ["async function f(ids: string[]) {", "  for (const id of ids) {", "    const r = await repo.findOne({ id });  // BUG", "    use(r);", "  }", "}"]
+    ],
+    "good": [
+      ["async function f(ids: string[]) {", "  const rows = await db.query(\"select 1\", [ids]);", "  for (const row of rows) {", "    use(row);", "  }", "}"],
+      ["async function f(ids: string[]) {", "  await Promise.all(ids.map((id) => db.query(\"select 1\", [id])));", "}"],
+      ["async function f(ids: string[]) {", "  for (const id of ids) {", "    use(id);", "  }", "  await db.execute(\"commit\");", "}"]
+    ]
+  },
+  "ts.regex-in-loop": {
+    "bug": [
+      ["function f(lines: string[]) {", "  for (const line of lines) {", "    const re = new RegExp(\"^a+\");  // BUG", "    re.test(line);", "  }", "}"],
+      ["function f(lines: string[]) {", "  let i = 0;", "  while (i < lines.length) {", "    new RegExp(\"x\").test(lines[i++]);  // BUG", "  }", "}"],
+      ["function f(lines: string[]) {", "  for (let i = 0; i < lines.length; i++) {", "    const re = new RegExp('\\\\d+', 'g');  // BUG", "    use(re);", "  }", "}"],
+      ["function f(groups: string[][]) {", "  for (const group of groups) {", "    for (const line of group) {", "      const re = new RegExp(\"y\", \"i\");  // BUG", "      re.test(line);", "    }", "  }", "}"],
+      ["function f(items: string[]) {", "  for (const item of items) {", "    if (new RegExp(\"z\").test(item)) {  // BUG", "      use(item);", "    }", "  }", "}"]
+    ],
+    "good": [
+      ["const PATTERN = new RegExp(\"^a+\");", "function f(lines: string[]) {", "  for (const line of lines) {", "    PATTERN.test(line);", "  }", "}"],
+      ["function f(lines: string[], source: string) {", "  for (const line of lines) {", "    new RegExp(source).test(line);", "  }", "}"],
+      ["function f(text: string) {", "  return new RegExp(\"^a+\").test(text);", "}"]
+    ]
+  },
+  "ts.unbounded-growth": {
+    "bug": [
+      ["async function f(source: Source) {", "  const items: string[] = [];", "  while (true) {", "    items.push(await source.read());  // BUG", "  }", "}"],
+      ["async function f(source: Source) {", "  const seen = new Set<string>();", "  while (true) {", "    seen.add(await source.next());  // BUG", "  }", "}"],
+      ["async function f(source: Source) {", "  const cache = new Map<string, number>();", "  for (;;) {", "    const key = await source.next();", "    cache.set(key, 1);  // BUG", "  }", "}"],
+      ["async function f(source: Source) {", "  let log = [];", "  while (1) {", "    log.unshift(await source.next());  // BUG", "  }", "}"],
+      ["async function f(source: Source) {", "  const index: Record<string, number> = {};", "  while (true) {", "    const key = await source.next();", "    index[key] = 1;  // BUG", "  }", "}"]
+    ],
+    "good": [
+      ["async function f(source: Source) {", "  const items: string[] = [];", "  while (true) {", "    items.push(await source.read());", "    if (items.length > 100) {", "      items.shift();", "    }", "  }", "}"],
+      ["async function f(source: Source) {", "  const items: string[] = [];", "  while (true) {", "    const next = await source.read();", "    if (next === null) {", "      break;", "    }", "    items.push(next);", "  }", "}"],
+      ["async function f(source: Source, count: number) {", "  const items: string[] = [];", "  for (let i = 0; i < count; i++) {", "    items.push(await source.read());", "  }", "}"]
+    ]
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "go.waitgroup-add-in-goroutine": {
+    "bug": [
+      ["func f() {", "\tvar wg sync.WaitGroup", "\tgo func() {", "\t\twg.Add(1)  // BUG", "\t\tdefer wg.Done()", "\t\twork()", "\t}()", "\twg.Wait()", "}"],
+      ["func (s *Server) f() {", "\tgo func() {", "\t\ts.wg.Add(1)  // BUG", "\t\twork()", "\t}()", "}"],
+      ["func f(xs []int) {", "\tvar wg sync.WaitGroup", "\tfor _, x := range xs {", "\t\tgo func(x int) {", "\t\t\twg.Add(1)  // BUG", "\t\t\tdefer wg.Done()", "\t\t\tuse(x)", "\t\t}(x)", "\t}", "\twg.Wait()", "}"],
+      ["func f() {", "\tvar waitGroup sync.WaitGroup", "\tgo func() {", "\t\twaitGroup.Add(2)  // BUG", "\t}()", "}"],
+      ["func f(n int) {", "\tvar workersWg sync.WaitGroup", "\tgo func() {", "\t\tworkersWg.Add(n)  // BUG", "\t}()", "}"]
+    ],
+    "good": [
+      ["func f() {", "\tvar wg sync.WaitGroup", "\twg.Add(1)", "\tgo func() {", "\t\tdefer wg.Done()", "\t\twork()", "\t}()", "\twg.Wait()", "}"],
+      ["func f(xs []int) {", "\tvar wg sync.WaitGroup", "\tfor _, x := range xs {", "\t\twg.Add(1)", "\t\tgo func(x int) {", "\t\t\tdefer wg.Done()", "\t\t\tuse(x)", "\t\t}(x)", "\t}", "\twg.Wait()", "}"],
+      ["func f(c *atomic.Int64) {", "\tgo func() {", "\t\tc.Add(1)", "\t}()", "}"]
+    ]
+  },
+  "go.lock-without-unlock": {
+    "bug": [
+      ["func f(mu *sync.Mutex) {", "\tmu.Lock()  // BUG", "\twork()", "}"],
+      ["func (s *Server) add() {", "\ts.mu.Lock()  // BUG", "\ts.n++", "}"],
+      ["func (s *Server) get() int {", "\ts.mu.RLock()  // BUG", "\treturn s.n", "}"],
+      ["func f() {", "\tmu.Lock()  // BUG", "\tdefer wg.Done()", "}"],
+      ["func (c *Cache) put(k string) {", "\tc.Lock()  // BUG", "\tc.items[k] = 1", "}"]
+    ],
+    "good": [
+      ["func f(mu *sync.Mutex) {", "\tmu.Lock()", "\tdefer mu.Unlock()", "\twork()", "}"],
+      ["func (s *Server) get() int {", "\ts.mu.RLock()", "\tv := s.n", "\ts.mu.RUnlock()", "\treturn v", "}"],
+      ["func f() {", "\twork()", "}"]
+    ]
+  },
+  "go.query-in-loop": {
+    "bug": [
+      ["func f(db *sql.DB, ids []int) {", "\tfor _, id := range ids {", "\t\trow := db.QueryRow(\"select 1\", id)  // BUG", "\t\tuse(row)", "\t}", "}"],
+      ["func f(tx *sql.Tx, n int) {", "\tfor i := 0; i < n; i++ {", "\t\trow := tx.QueryRowContext(ctx, \"select 1\", i)  // BUG", "\t\tuse(row)", "\t}", "}"],
+      ["func (s *Store) f(ids []int) {", "\tfor _, id := range ids {", "\t\trows, _ := s.db.Query(\"select 1\", id)  // BUG", "\t\tuse(rows)", "\t}", "}"],
+      ["func f(conn *sql.Conn) {", "\tfor {", "\t\trows, _ := conn.QueryContext(ctx, \"select 1\")  // BUG", "\t\tuse(rows)", "\t}", "}"],
+      ["func f(db *sqlx.DB, ids []int) {", "\tfor _, id := range ids {", "\t\terr := db.Get(&u, \"select 1\", id)  // BUG", "\t\tuse(err)", "\t}", "}"]
+    ],
+    "good": [
+      ["func f(db *sql.DB) {", "\trows, _ := db.Query(\"select 1\")", "\tfor rows.Next() {", "\t\tuse(rows)", "\t}", "}"],
+      ["func f(tx *sql.Tx, ids []int) {", "\tfor _, id := range ids {", "\t\t_, err := tx.Exec(\"insert\", id)", "\t\tuse(err)", "\t}", "}"],
+      ["func f(ids []int) {", "\tfor _, id := range ids {", "\t\tuse(id)", "\t}", "}"]
+    ]
+  },
+  "go.regexp-in-loop": {
+    "bug": [
+      ["func f(lines []string) {", "\tfor _, line := range lines {", "\t\tre := regexp.MustCompile(`^a+`)  // BUG", "\t\tuse(re, line)", "\t}", "}"],
+      ["func f(lines []string) {", "\tfor i := 0; i < len(lines); i++ {", "\t\tre, _ := regexp.Compile(\"x\")  // BUG", "\t\tuse(re)", "\t}", "}"],
+      ["func f() {", "\tfor {", "\t\tregexp.MustCompile(\"y\").MatchString(next())  // BUG", "\t}", "}"],
+      ["func f(groups [][]string) {", "\tfor _, g := range groups {", "\t\tfor _, line := range g {", "\t\t\tre := regexp.MustCompile(\"w\")  // BUG", "\t\t\tuse(re, line)", "\t\t}", "\t}", "}"],
+      ["func f(lines []string) {", "\tfor _, line := range lines {", "\t\tif regexp.MustCompile(\"z\").MatchString(line) {  // BUG", "\t\t\tuse(line)", "\t\t}", "\t}", "}"]
+    ],
+    "good": [
+      ["var pattern = regexp.MustCompile(`^a+`)", "", "func f(lines []string) {", "\tfor _, line := range lines {", "\t\tuse(pattern.MatchString(line))", "\t}", "}"],
+      ["func f(lines []string) {", "\tre := regexp.MustCompile(\"^a+\")", "\tfor _, line := range lines {", "\t\tuse(re.MatchString(line))", "\t}", "}"],
+      ["func f(lines []string, source string) {", "\tfor _, line := range lines {", "\t\tre := regexp.MustCompile(source)", "\t\tuse(re.MatchString(line))", "\t}", "}"]
+    ]
+  },
+  "go.string-concat-in-loop": {
+    "bug": [
+      ["func f(lines []string) string {", "\tvar out string", "\tfor _, line := range lines {", "\t\tout += line  // BUG", "\t}", "\treturn out", "}"],
+      ["func f(lines []string) string {", "\tout := \"\"", "\tfor i := 0; i < len(lines); i++ {", "\t\tout += lines[i]  // BUG", "\t}", "\treturn out", "}"],
+      ["func f(rows []Row) string {", "\thtml := \"<ul>\"", "\tfor _, row := range rows {", "\t\thtml += row.Name  // BUG", "\t}", "\treturn html", "}"],
+      ["func f(n int) string {", "\tvar s string", "\tfor i := 0; i < n; i++ {", "\t\ts += \"x\"  // BUG", "\t}", "\treturn s", "}"],
+      ["func f(groups [][]string) string {", "\tout := \"\"", "\tfor _, g := range groups {", "\t\tfor _, item := range g {", "\t\t\tout += item  // BUG", "\t\t}", "\t}", "\treturn out", "}"]
+    ],
+    "good": [
+      ["func f(lines []string) string {", "\tvar b strings.Builder", "\tfor _, line := range lines {", "\t\tb.WriteString(line)", "\t}", "\treturn b.String()", "}"],
+      ["func f(xs []int) int {", "\ttotal := 0", "\tfor _, x := range xs {", "\t\ttotal += x", "\t}", "\treturn total", "}"],
+      ["func f(a, b string) string {", "\tout := a", "\tout += b", "\treturn out", "}"]
+    ]
+  }
+}

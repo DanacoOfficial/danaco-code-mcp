@@ -65,7 +65,7 @@ STUDIO_PROFILES = {"graphics": "grafika", "web": "strony", "3d": "3d", "animatio
 ANDROID_PROFILES = {"phone": "telefon", "tablet": "tablet"}
 
 # Słownik wskazuje katalogi skilli maszyn w katalogu programów.
-POOL_SKILLS = {"windows": "maszyna-windows", "android": "android-emulator", "linux": "maszyna-linux",
+POOL_SKILLS = {"windows": "maszyna-windows", "windows-arm": "maszyna-windows-arm", "android": "android-emulator", "linux": "maszyna-linux",
                "design-studio": "vm-design-studio"}
 COMMON_SKILL = "maszyny-wirtualne"
 
