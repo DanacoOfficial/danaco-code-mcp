@@ -181,7 +181,7 @@ Moduł technik (`detect_*.py`, `rules_*.py`) jest obszarem albo kilkoma obszaram
 | `properties` | full, release | właściwości na danych losowych: Hypothesis (Python), fuzzing natywny (Go), cargo fuzz (Rust), fast-check (TypeScript); reguły `properties.*` | nie |
 | `staging` | release | elementy `deploy/release.conf` w stagingu, commit wydania zgodny z HEAD, testy dymne | nie |
 | `design` | full, release | tokeny, kontrast WCAG AA, księga znaku, komponenty i standard interfejsu (`danaco-interface-guard`) | nie |
-| `performance` | full, release | budżety paczek frontendu, regresja benchmarków, lintery perflint i prealloc | nie |
+| `performance` | full, release | budżety paczek frontendu, regresja benchmarków, lintery wydajności (ruff PERF i prealloc) | nie |
 
 Moduły wykrywania (`detect_*.py`, `rules_*.py`, `jsmutate.py`, `configurability.py`) leżą w `danaco_git_test/techniques/`. Adapter `techniques/compat.py` dostarcza im ustalenie silnika, `need`, `run_tool`, `local_program` i `relative` oraz kieruje uruchomienia przez dostawcę programów bieżącego przebiegu: program lokalny działa lokalnie, a gdy go nie ma i skonfigurowano serwer zdalny, uruchomienie idzie na serwer razem z plikami śledzonymi repozytorium (limit 64 MiB; przekroczenie to błąd z opisem).
 

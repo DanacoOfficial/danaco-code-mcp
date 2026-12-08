@@ -36,12 +36,12 @@ REGRESSION_OKS = (({"go:BenchmarkParse": 1000}, GO.format(1050), "", None), ({"g
 MISSING_BUGS = (({"go:BenchmarkGone": 1000}, GO.format(1000), "", None), ({"rust:gone": 450}, "", CRITERION.format("1.0 ns", "1.0 ns", "1.0 ns"), None),
                 ({"python:test_gone": 2000}, "", "", PYTHON_REPORT), ({"go:BenchmarkParse": 1000}, "", "", None), ({"go:BenchmarkParse": 1000, "go:BenchmarkOld": 5}, GO.format(1000), "", None))
 MISSING_OKS = (({"go:BenchmarkParse": 1000}, GO.format(1000), "", None), ({"python:test_parse": 3000}, "", "", PYTHON_REPORT), ({}, GO.format(1000), "", None))
-LINT_BUGS = (({"a.py": "x = 1\n"}, "a.py:3:4: W8201 Loop invariant statement (loop-invariant-statement)\n", ""),
-             ({"a.py": "x = 1\n"}, "a.py:10:0: R8203 Try..except block in loop (loop-try-except-usage)\n", ""),
+LINT_BUGS = (({"a.py": "x = 1\n"}, "a.py:3:5: PERF401 Use a list comprehension to create a transformed list\n", ""),
+             ({"a.py": "x = 1\n"}, "a.py:10:9: PERF203 `try`-`except` within a loop incurs performance overhead\n", ""),
              ({"go.mod": "module x\n", "a.go": "package x\n"}, "", "a.go:12 Consider preallocating `out`\n"),
              ({"go.mod": "module x\n", "a.go": "package x\n"}, "", "./pkg/b.go:7:2: Consider preallocating `x`\n"),
-             ({"a.py": "x = 1\n", "go.mod": "module x\n"}, "a.py:1:0: W8101 Unnecessary list cast (unnecessary-list-cast)\n", "c.go:3 Consider preallocating `y`\n"))
-LINT_OKS = (({"a.py": "x = 1\n"}, "", ""), ({"go.mod": "module x\n", "a.go": "package x\n"}, "", ""), ({"README.md": "x\n"}, "a.py:3:4: W8201 x\n", "a.go:1 x\n"))
+             ({"a.py": "x = 1\n", "go.mod": "module x\n"}, "a.py:1:1: PERF101 [*] Do not cast an iterable to `list` before iterating over it\n", "c.go:3 Consider preallocating `y`\n"))
+LINT_OKS = (({"a.py": "x = 1\n"}, "", ""), ({"go.mod": "module x\n", "a.go": "package x\n"}, "", ""), ({"README.md": "x\n"}, "a.py:3:4: PERF401 x\n", "a.go:1 x\n"))
 TOOL_PYTEST = ('#!/usr/bin/env python3\nimport os, shutil, sys\nsource = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bench.json")\n'
                'targets = [a.split("=", 1)[1] for a in sys.argv if a.startswith("--benchmark-json=")]\nif targets and os.path.exists(source):\n    shutil.copy(source, targets[0])\n')
 
@@ -102,7 +102,7 @@ class PerformanceCorpus(support.Repository):
             return self.analyze(case[0], case[1])
         if rule == "performance.linter":
             files, python, go = case
-            return self.analyze(files, tools={"pylint": python, "prealloc": go})
+            return self.analyze(files, tools={"ruff": python, "prealloc": go})
         return self.benchmark_findings(case, rule)
 
     def test_oversized_bundles_are_reported(self) -> None:
@@ -142,8 +142,13 @@ class PerformanceCorpus(support.Repository):
     def test_repository_without_a_baseline_runs_no_benchmark(self) -> None:
         self.assertEqual([], self.analyze({"README.md": "x\n"}, tools={"go": GO.format(99999), "cargo": ""}))
 
+    def test_go_linter_is_optional_and_the_fix_marker_is_stripped(self) -> None:
+        self.assertEqual([], self.analyze({"go.mod": "module x\n", "a.go": "package x\n"}))
+        found = self.analyze({"a.py": "x = 1\n"}, tools={"ruff": LINT_BUGS[4][1], "prealloc": ""})
+        self.assertEqual(["Do not cast an iterable to `list` before iterating over it"], [item.message.split(": ", 1)[1] for item in found])
+
     def test_missing_python_linter_is_environmental_not_a_pass(self) -> None:
-        found = self.analyze({"a.py": "x = 1\n"}, config={"perflint_command": ["danaco-no-such-linter"]})
+        found = self.analyze({"a.py": "x = 1\n"}, config={"ruff_command": ["danaco-no-such-linter"]})
         self.assertEqual(["environment.performance-linter"], [item.rule for item in found])
 
 

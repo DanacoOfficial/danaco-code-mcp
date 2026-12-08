@@ -75,7 +75,7 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   i Miri dla projektów z `unsafe` (`race.undefined-behavior`; brak komponentu miri to `environment.miri-missing`); sprawdzone na prawdziwym ThreadSanitizer.
 - Obszar `performance` programu `danaco-git-test` (zakresy `full` i `release`, etap 4 hooka; pakiet `techniques/performance`): budżet paczek frontendu po gzip
   (`performance.bundle-budget`, domyślnie 300 KB dla js i 100 KB dla css), regresja benchmarków powyżej `regression_percent` (domyślnie 10) względem `benchmarks/baseline.json`
-  (`performance.benchmark-regression`, `performance.benchmark-missing`; pytest-benchmark, `go test -bench`, criterion) i lintery perflint oraz prealloc (`performance.linter`).
+  (`performance.benchmark-regression`, `performance.benchmark-missing`; pytest-benchmark, `go test -bench`, criterion) i lintery ruff PERF oraz prealloc (`performance.linter`).
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

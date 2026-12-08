@@ -303,7 +303,7 @@ Pole `interface_guard_command` zmienia polecenie programu kontroli interfejsu.
 | `performance.bundle-budget` | plik zbudowany dobrany wzorcem glob ma po gzip (poziom 9) więcej KB niż budżet; pole `bundle_budgets` (lista `{glob, max_kb}`), domyślnie 300 KB dla `dist/**/*.js` i `build/**/*.js` oraz 100 KB dla `*.css` |
 | `performance.benchmark-regression` | wynik benchmarku wolniejszy od wartości bazowej o więcej niż `regression_percent` (domyślnie 10); wartości bazowe w pliku `baseline` (domyślnie `benchmarks/baseline.json`, obiekt `{"go:BenchmarkParse": 1200}` w ns; ekosystemy `python`, `go`, `rust`) |
 | `performance.benchmark-missing` | wpis wartości bazowych bez wyniku benchmarku |
-| `performance.linter` | zgłoszenie perflint (przez `pylint`, pole `perflint_command`) albo prealloc (pole `prealloc_command`) |
+| `performance.linter` | reguła `PERF` programu `ruff` (pole `ruff_command`) dla Pythona albo prealloc dla Go (pole `prealloc_command`; program nie należy do katalogu, więc kontrola Go działa tylko przy jego dostępności lokalnej lub dostawcy zdalnym) |
 
 Benchmarki uruchamiają się tylko dla ekosystemów z wpisami w pliku wartości bazowych: pytest-benchmark, `go test -bench` i criterion (`cargo bench`). Lint wydajności Rust to grupa
 `clippy::perf` analizy statycznej głębokiej.
