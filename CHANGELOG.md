@@ -63,6 +63,10 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 - Obszar `staging` programu `danaco-git-test` (poziom `release`, etap 7): stan elementów z sekcji `[element:<nazwa>]` pliku `deploy/release.conf`
   (`python3 deploy/releases.py status`), zgodność commita wydania z `HEAD` i testy dymne (`tests/smoke/run.sh` albo pytest); reguły w korpusie
   `test_staging_area.py`.
+- Obszar `design` programu `danaco-git-test` (zakresy `full` i `release`, etap 4 hooka; moduły `areas/design.py` i `design_tokens.py`): tokeny z `design/tokens/*.json`
+  (`design.literal-color`, `design.token-undefined`, `design.token-unused`, `design.tokens-invalid`, kontrast WCAG AA 4,5 dla par `pairs` w `design.contrast`), komponenty
+  (`design.component-without-tokens`, `design.component-without-test`), księga znaku `design/brand` (`design.brand-incomplete`) i standard interfejsu przez program
+  `danaco-interface-guard` (`design.interface-standard`; polecenie zmienia `areas.design.interface_guard_command`); korpus pięciu błędnych i trzech poprawnych przykładów na regułę.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

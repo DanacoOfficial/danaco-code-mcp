@@ -54,15 +54,15 @@ LEVEL_STAGES = {
     "pre-commit": ("static", "rules", "hollow", "config", "standard", "secrets"),
     "pre-push": ("static", "ecosystems", "rules", "deep", "hollow", "tests", "config", "standard", "secrets"),
     "full": ("static", "ecosystems", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "migrations", "dependencies", "names",
-             "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets"),
+             "headers", "contracts", "properties", "property", "web", "design", "config", "standard", "secrets"),
     "release": ("static", "ecosystems", "rules", "deep", "tests", "race", "quality", "hollow", "mutation", "flaky", "migrations", "dependencies",
-                "names", "headers", "contracts", "properties", "property", "web", "config", "standard", "secrets", "audit", "staging"),
+                "names", "headers", "contracts", "properties", "property", "web", "design", "config", "standard", "secrets", "audit", "staging"),
 }
 STAGE_NUMBERS = {
     "1": ("static", "ecosystems", "rules", "deep", "names", "headers"),
     "2": ("tests", "race"),
     "3": ("quality", "hollow", "mutation", "flaky"),
-    "4": ("migrations", "dependencies", "contracts", "properties", "property", "web", "seo"),
+    "4": ("migrations", "dependencies", "contracts", "properties", "property", "web", "seo", "design"),
     "5": ("config",),
     "6": ("standard", "secrets"),
     "7": ("audit", "staging"),
