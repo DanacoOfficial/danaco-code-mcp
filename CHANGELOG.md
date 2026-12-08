@@ -38,7 +38,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   `CACHE_DIR` i `CACHE_MAX_GB`, domyślnie 40 GB z usuwaniem najdawniej używanych podkatalogów): `CARGO_TARGET_DIR`, `GOCACHE`, `GOMODCACHE`
   i przyrostowy mypy. Równoległe obszary (`JOBS`, domyślnie liczba rdzeni; tryb fix po kolei) z własnym katalogiem roboczym każdego obszaru.
   Budżety czasu poziomów (pre-commit 30 s, pre-push 180 s, full 900 s, release 2700 s; zmienne `BUDGET_<POZIOM>_SECONDS`) z informacyjnym
-  ustaleniem `engine.budget-exceeded` i pięcioma najwolniejszymi krokami.
+  ustaleniem `engine.budget-exceeded` i pięcioma najwolniejszymi krokami (bez kroku `tests.leaves-no-files`, który mierzy cały blok testów).
+  Pomiar 2026-12-08, danaco-code-mcp, poziom pre-push: `JOBS=1` 280,8 s, `JOBS=32` 290,8 s, raport identyczny (209 ustaleń); 278–290 s
+  zajmuje jeden krok `shell-tests` (`tests/run-all.sh`, pełny zestaw testów repozytorium), więc równoległość obszarów nie skraca tego poziomu.
 
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje

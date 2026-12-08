@@ -15,7 +15,7 @@ Przebieg dłuższy niż budżet dostaje krok `engine` o statusie ok z ustaleniem
 najwolniejszych kroków. Ustalenie jest informacyjne: nie zmienia wyniku przebiegu ani kodu wyjścia, a trafia do raportu, dziennika i liczników reguł."""
 from __future__ import annotations
 
-from danaco_git_test import settings
+from danaco_git_test import sandbox, settings
 from danaco_git_test.finding import OK, AreaResult, Finding
 from danaco_git_test.report import Report
 
@@ -43,7 +43,8 @@ def check(level: str, report: Report) -> AreaResult | None:
     seconds = limit(level)
     if not seconds or report.seconds <= seconds:
         return None
-    slowest = sorted(report.results, key=lambda result: result.seconds, reverse=True)[:SLOWEST]
+    steps_only = [result for result in report.results if result.name != sandbox.RULE]  # Krok reguły sandboksa mierzy cały blok obszarów testowych, a nie jeden krok.
+    slowest = sorted(steps_only, key=lambda result: result.seconds, reverse=True)[:SLOWEST]
     steps = ", ".join(f"{result.area}: {result.name} {result.seconds:.0f} s" for result in slowest)
     finding = Finding("engine.budget-exceeded", ".", 1, 1, f"poziom {level} trwał {report.seconds:.0f} s, budżet {seconds} s; najwolniejsze kroki: {steps}",
                       f"przyspiesz najwolniejsze kroki (pamięć podręczna, równoległość, wybór testów według zmian) albo zmień budżet zmienną {variable(level)}", "engine")

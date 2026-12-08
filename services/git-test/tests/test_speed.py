@@ -60,12 +60,13 @@ class BudgetCorpus(unittest.TestCase):
     """Klasa BudgetCorpus sprawdza korpus reguły engine.budget-exceeded i krok budżetu w raporcie polecenia."""
 
     def test_step_is_informative_and_lists_slowest_steps(self):
-        report = Report("/r", "staged", "check", [AreaResult("tests", "testy python", OK, 40.0, [], [])], 45.0)
+        report = Report("/r", "staged", "check", [AreaResult("tests", "testy python", OK, 40.0, [], []), AreaResult("tests", "tests.leaves-no-files", OK, 45.0, [], [])], 45.0)
         with mock.patch("sys.stderr"):
             cli.add_budget_step("pre-commit", report)
         self.assertTrue(report.succeeded(True))
         self.assertEqual(report.results[-1].area, "engine")
         self.assertIn("tests: testy python 40 s", report.results[-1].findings[0].message)
+        self.assertNotIn("tests.leaves-no-files", report.results[-1].findings[0].message)
 
 
 for _case in BUDGET_BUGS:
