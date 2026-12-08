@@ -38,7 +38,7 @@ gałąź `main`.
 
 ## Kontrole w repozytorium
 
-- gitleaks w haku `pre-commit`, w haku `pre-push` i w pełnej weryfikacji (`tools/verify/verify.py`);
+- gitleaks w haku `pre-commit`, w haku `pre-push` i w pełnej weryfikacji (`tools/git-test/git-test.py`);
 - audyt zależności lokalnie (osv-scanner z bazy lokalnej) w poziomie `release` pełnej weryfikacji;
 - konfiguracja bezpieczeństwa organizacji GitHub „Danaco — repozytoria publiczne”: graf zależności, alerty
   Dependabot, aktualizacje zabezpieczeń Dependabot, skanowanie sekretów z blokadą wypychania (push protection)

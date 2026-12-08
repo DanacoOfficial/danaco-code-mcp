@@ -32,8 +32,8 @@ services/server/           punkt wejścia serwera Danaco (mcp_server.py) i kontr
 services/remote/           usługa zdalna programów Danaco (punkt wejścia remote_server.py)
 deploy/                    wdrożenie serwera na hoście (danaco_code_mcp_deploy.py), servers.tsv, pliki usługi zdalnej
 docs/                      architecture/ (kontrakt programu, taksonomia nazw, usługa zdalna), runbooks/, conventions/
-tests/                     testy przekrojowe: integration/ (wdrożenie), header/ (polecenie danaco-header), standard/, verify/, repository/
-tools/                     gate.sh (bramka testów), danaco-header i header/ (nagłówek producenta), standard/ (kontrola standardu), verify/ (weryfikacja lokalna), ci/
+tests/                     testy przekrojowe: integration/ (wdrożenie), header/ (polecenie danaco-header), standard/, git-test/, repository/
+tools/                     gate.sh (bramka testów), danaco-header i header/ (nagłówek producenta), standard/ (kontrola standardu), git-test/ (testy projektu), ci/
 .github/ .githooks/        przypisania przeglądu, szablony, konfiguracja kontroli; haki pre-commit i pre-push
 ```
 

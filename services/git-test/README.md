@@ -1,0 +1,107 @@
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           services/git-test/README.md -->
+<!-- Responsibility:   Describes the verification engine of the repository. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          1.1.0 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
+
+# Silnik weryfikacji projektu (danaco_git_test)
+
+## Cel
+Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki. Korzystają z niej narzędzie MCP `GitTest` (grupa narzędzi git), polecenie `danaco-git-test` i skrypt `tools/git-test/git-test.py` każdego repozytorium Danaco (skrypt nie zawiera kontroli, tylko przekazuje wywołanie temu pakietowi). Działa na każdym hoście: konfiguracja wyłącznie zmiennymi `DANACO_CODE_MCP_GIT_TEST_<NAZWA>`, programy zewnętrzne z PATH, katalogów ze zmiennej albo z serwera MCP po HTTPS.
+
+## Wykaz
+| Plik/katalog | Rola |
+|---|---|
+| `danaco_git_test/area.py` | interfejs wtyczki: klasa `Area` i kontekst `AreaContext` |
+| `danaco_git_test/registry.py` | rejestracja i wykrywanie obszarów (wbudowane i wtyczki zewnętrzne) |
+| `danaco_git_test/providers.py` | dostawca programów: lokalny, zdalny, łańcuch, błąd braku programu |
+| `danaco_git_test/settings.py` | zmienne `DANACO_CODE_MCP_GIT_TEST_*` z typem, wartością domyślną i walidacją |
+| `danaco_git_test/engine.py` | wyznaczanie plików zakresu (staged, changed, full, release), uruchomienie obszarów, raport |
+| `danaco_git_test/sandbox.py` | reguła `tests.leaves-no-files`: katalog tymczasowy przebiegu testów i wykrywanie pozostawionych plików |
+| `danaco_git_test/status.py` | status commita `danaco/git-test` w GitHub (program `gh`) |
+| `danaco_git_test/report.py`, `finding.py` | raport (tekst, JSON) i model ustalenia |
+| `danaco_git_test/corpus.py`, `corpus/` | korpus wstrzykniętych błędów obszarów |
+| `danaco_git_test/areas/` | obszary wbudowane (moduł na rodzinę kontroli); wzorzec: `conflicts.py`; `repository.py`: białe znaki, commity, martwy kod, testy powłoki, jakość testów, testy dotknięte zmianą, testy właściwości |
+| `danaco_git_test/cli.py` | polecenie `danaco-git-test` (`python3 -m danaco_git_test`, launcher `bin/danaco-git-test`) z poziomami haków |
+| `plugin-interface.md` | opis interfejsu wtyczek: obszary, dostawca programów, korpus, narzędzie MCP |
+| `tests/` | testy silnika (`python3 -B -m unittest discover -s tests -p 'test_*.py'`) |
+
+Pełny opis interfejsu wtyczek: plik `plugin-interface.md` w tym katalogu.
+
+## Obszar runtime-host
+Obszar `runtime-host` sprawdza stan środowiska hosta z systemd i działa w zakresach `full` i `release` (tryby `check` i `fix`; obszar niczego nie zmienia na hoście). Poza hostem z systemd (brak katalogu `/run/systemd/system`) krok ma status `skipped`, a nie błąd. Reguły czytają wyłącznie istnienie ścieżek: wartości sekretów nie są czytane, a plik środowiska jest czytany tylko po kluczach, których wartość jest ścieżką bezwzględną (klucze o nazwach z `SECRET`, `PASSW`, `TOKEN`, `PRIVATE`, `CREDENTIAL`, `SALT`, `API_KEY` i `AUTH` są pomijane, o ile nie kończą się `_FILE`, `_PATH` lub `_DIR`).
+
+| Reguła | Warunek zgłoszenia |
+|---|---|
+| `runtime-host.unit-exec-missing` | plik z `ExecStartPre`, `ExecStart`, `ExecStartPost`, `ExecReload`, `ExecStop` albo `ExecStopPost` (po rozwinięciu `EnvironmentFile`, `Environment` i dowiązań takich jak `current`) nie istnieje, jest katalogiem albo nie ma prawa wykonywania; przedrostek `-` dopuszcza brak pliku |
+| `runtime-host.unit-workdir-missing` | `WorkingDirectory`, `RootDirectory`, `ReadWritePaths`, `ReadOnlyPaths`, `InaccessiblePaths`, `BindPaths`, `BindReadOnlyPaths`, `ConditionPathExists`, `ConditionPathIsDirectory` albo `AssertPathExists` wskazuje nieistniejącą ścieżkę; pomijane są ścieżki z przedrostkiem `-` oraz warunki z przedrostkiem `!` lub `\|` |
+| `runtime-host.config-path-missing` | nieopcjonalny `EnvironmentFile` nie istnieje, wartość zachowanego klucza pliku środowiska albo ścieżka bezwzględna w pliku konfiguracji (argument polecenia lub opcja `config_files`: `Caddyfile`, `*.ini`, `*.conf`, `*.php` i inne) nie istnieje; ścieżki tworzone w czasie pracy (`.log`, `.pid`, `.sock`, `.lock`) wymagają istnienia katalogu nadrzędnego |
+| `runtime-host.stale-layout-reference` | jednostka, zachowana wartość pliku środowiska albo plik konfiguracji zawiera ścieżkę starego układu projektu (domyślnie `environments/<etap>/<projekt>/data`) |
+
+Opcje sekcji `areas.runtime-host` pliku `.github/git-test.json`: `host_root` (korzeń hosta, domyślnie `/`; ścieżka względna jest liczona od korzenia repozytorium, co pozwala sprawdzać drzewo udające host), `require_systemd` (domyślnie `true`), `unit_dirs` (domyślnie `/etc/systemd/system` i `/run/systemd/system`), `units` (wzorce nazw jednostek, domyślnie `*`), `config_files` (dodatkowe pliki konfiguracji, na przykład `config.php`) i `stale_layout` (lista wyrażeń regularnych ścieżek starego układu). Korpus obszaru to syntetyczne drzewa hosta w `danaco_git_test/corpus/runtime-host/`; testy nie czytają `/etc` prawdziwego hosta.
+
+## Polecenie danaco-git-test
+
+Poziom bez `--only` i `--areas` uruchamia etapy z kolumny „Etapy” (`cli.LEVEL_STAGES`, te same co w dawnym skrypcie wzorca), zawężone do obszarów
+działających w zakresie poziomu; `--scope` bez poziomu uruchamia wszystkie obszary zakresu.
+
+| Poziom (`--level`) | Zakres | Pliki zakresu | Etapy |
+|---|---|---|---|
+| `pre-commit` | `staged` | zmiany w indeksie | static, rules, hollow, config, standard, secrets |
+| `pre-push` | `changed` | pliki zmienione od punktu rozgałęzienia z gałęzią bazową i pliki nowe | static, ecosystems, rules, deep, hollow, tests, config, standard, secrets |
+| `full` | `full` | wszystkie pliki śledzone | etapy `pre-push` oraz race, quality, mutation, migrations, dependencies, names, headers, contracts, properties, property, web |
+| `release` | `release` | wszystkie pliki śledzone | etapy `full` oraz flaky i audit |
+
+Tryb wyniku (`--mode report` albo `block`, domyślnie pole `mode` pliku `.github/git-test.json`, a bez niego `block`) decyduje o kodzie wyjścia: `report` kończy się
+kodem 0 mimo ustaleń, `block` kodem 1. Brak programu (krok `missing`) jest niepowodzeniem tylko w trybie `block` zakresów `full` i `release`. Opcja `--only`
+przyjmuje identyfikatory obszarów, nazwy etapów dawnego skryptu wzorca (`static`, `deep`, `rules`, `tests`, `property`, `web`) i numery etapów 1–7, a
+`--post-status` zgłasza status `danaco/git-test` dla HEAD (tylko `full` i `release`, czyste drzewo). Gałąź bazowa: `--base`, zmienna
+`DANACO_CODE_MCP_GIT_TEST_BASE`, pole `base`, `origin/main`; limit czasu programu: zmienna `DANACO_CODE_MCP_GIT_TEST_STEP_TIMEOUT`, pole `step_timeout`, 900 s.
+Kody wyjścia: 0 zaliczone albo tryb `report`, 1 niezaliczone, 2 błąd wywołania, konfiguracji albo zgłoszenia statusu.
+
+W zakresie `staged` reguły dotyczące całej funkcji albo klasy (`structure.function-length`, `structure.complexity`, `comments.*`, `hollow.*`) zgłaszają tylko
+funkcje, w których indeks dodaje albo zmienia wiersz (`git diff --cached -M -U0`). Plik nowy jest sprawdzany w całości, a plik przeniesiony bez zmian treści
+nie ma zmienionych wierszy. Liczbę pominiętych ustaleń podaje opis kroku; zakresy `changed`, `full` i `release` zgłaszają wszystkie.
+
+Launcher `bin/danaco-git-test` wyznacza katalog pakietu ze swojej ścieżki rzeczywistej, więc dowiązanie w katalogu z PATH wskazuje pakiet wydania,
+do którego prowadzi. Skrypt `tools/git-test/git-test.py` repozytoriów Danaco używa pakietu z katalogu `services/git-test/src` repozytorium, a gdy go nie ma, polecenia
+`danaco-git-test` z PATH; bez obu kończy się kodem 2.
+
+Obszary uruchamiające testy i programy projektu (`tests`, `race`, `mutation`, `flaky`, `migrations`, `properties`, `quality`, `property-tests`, `changed-tests`,
+`shell-tests`) działają z własnym katalogiem tymczasowym przebiegu (zmienne `TMPDIR`, `TEMP` i `TMP` programów potomnych; środowisko procesu, na przykład
+serwera MCP, pozostaje bez zmian). Reguła `tests.leaves-no-files` zgłasza plik pozostawiony w tym katalogu, nowy plik nieśledzony w repozytorium i nowy wpis
+w katalogu projektu.
+
+## Kto korzysta
+Agenci i hooki projektów Danaco (narzędzie MCP, polecenie), wydania na innych hostach (polecenie) i autorzy obszarów kontroli.
+
+## Sprzątanie
+Silnik tworzy katalog roboczy przebiegu w `DANACO_CODE_MCP_GIT_TEST_WORKDIR` i usuwa go po przebiegu; testy używają katalogów tymczasowych i nic po sobie nie zostawiają.
+
+## Progi i ścieżki obszarów
+
+Każdy próg i każdą ścieżkę obszaru (na przykład `max_complexity` obszaru `rules-length`, `test_timeout` obszaru `tests`, `site` obszaru `runtime`) ustawia sekcja `areas.<obszar>` pliku `.github/git-test.json`
+albo zmienna `DANACO_CODE_MCP_GIT_TEST_AREA_<OBSZAR>_<KLUCZ>` (obszar wielkimi literami, myślniki jako podkreślenia, klucz wielkimi literami; na przykład
+`DANACO_CODE_MCP_GIT_TEST_AREA_RULES_LENGTH_MAX_COMPLEXITY=12`). Wartość to JSON (liczba, lista, napis w cudzysłowie) albo zwykły napis; zmienna ma pierwszeństwo przed plikiem. Wartości domyślne
+zapisano w kodzie obszaru, a wykaz zmiennych silnika wypisuje `danaco-git-test --list-areas`. Kod silnika nie zawiera ścieżek serwera; programy znajduje dostawca lokalny
+(`DANACO_CODE_MCP_GIT_TEST_PROGRAMS_DIR`, PATH), a gdy ich nie ma, dostawca zdalny serwera MCP po HTTPS (`DANACO_CODE_MCP_GIT_TEST_REMOTE_URL`).
+
+## Język zgodności komentarzy
+
+Obszar `headers` sprawdza język komentarzy formalnych funkcji i klas (docstringi Pythona, komentarze `//` i `///` nad deklaracjami innych języków; reguła
+`headers.comment-language`). Język zgodności repozytorium ustawia pole `comment_language` sekcji `areas.headers` pliku `.github/git-test.json` albo zmienna
+`DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE` (zmienna ma pierwszeństwo). Wartości: `pl` (domyślnie; komentarz angielski jest ustaleniem) albo `en`
+(komentarz polski jest ustaleniem). Inna wartość daje ustalenie `headers.config-invalid` w `.github/git-test.json:1:1` i wstrzymuje obszar. Przykład:
+
+```json
+{"areas": {"headers": {"comment_language": "en"}}}
+```
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->

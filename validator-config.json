@@ -1,8 +1,8 @@
 {
   "data_files": {
     "patterns": [
-      "services/verify/src/danaco_verify/corpus/*",
-      "services/verify/tests/language_corpus/*"
+      "services/git-test/src/danaco_git_test/corpus/*",
+      "services/git-test/tests/language_corpus/*"
     ],
     "justification": "Pliki korpusu reguł są danymi testowymi: zawierają celowe wady (komentarze bez zdań, znaczniki BUG, resztki scalania), które wykrywają reguły silnika, więc nie podlegają regułom prozy; kontroli kodowania podlegają."
   }

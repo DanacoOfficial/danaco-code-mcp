@@ -27,7 +27,7 @@ from danaco_git import repository, repository_catalog, repository_remote, reposi
 from danaco_git.repo import GitError
 
 PROGRAM_DIRECTORY = Path(__file__).resolve().parents[1] / "danaco_git"
-VERIFY_COMMAND = str(Path(__file__).resolve().parents[2] / "verify" / "bin" / "danaco-git-test")
+GIT_TEST_COMMAND = str(Path(__file__).resolve().parents[2] / "git-test" / "bin" / "danaco-git-test")
 DESCRIPTION = "Projekt próbny do sprawdzenia narzędzia zakładania projektów."
 CATALOG = """## 3. Role
 
@@ -107,7 +107,7 @@ class ScaffoldTests(helpers.unittest.TestCase):
     def test_full_profiles_carry_the_local_verification(self) -> None:
         for profile in ("aplikacja", "wieloskladnikowy"):
             _, written = self.render(profile)
-            for relative in ("tools/verify/verify.py", "tools/verify/README.md", ".github/verify.json", ".github/verify-exceptions.tsv", "tools/standard/add-headers.py"):
+            for relative in ("tools/git-test/git-test.py", "tools/git-test/README.md", ".github/git-test.json", ".github/git-test-exceptions.tsv", "tools/standard/add-headers.py"):
                 self.assertIn(relative, written, f"{profile}: {relative}")
 
     def test_rendered_repository_passes_its_own_standard_and_verification_tests(self) -> None:
@@ -118,13 +118,13 @@ class ScaffoldTests(helpers.unittest.TestCase):
         self.assertEqual(standard.returncode, 0, standard.stdout + standard.stderr)
         command_directory = tempfile.mkdtemp(prefix="verify-command-")
         self.addCleanup(shutil.rmtree, command_directory, True)
-        os.symlink(VERIFY_COMMAND, os.path.join(command_directory, "danaco-git-test"))
+        os.symlink(GIT_TEST_COMMAND, os.path.join(command_directory, "danaco-git-test"))
         with_command = {**os.environ, "PATH": command_directory + os.pathsep + os.environ.get("PATH", "")}
-        configurability = subprocess.run([sys.executable, "-I", "tools/verify/verify.py", "--level", "full", "--only", "config", "--json"], cwd=directory,
+        configurability = subprocess.run([sys.executable, "-I", "tools/git-test/git-test.py", "--level", "full", "--only", "config", "--json"], cwd=directory,
                                          capture_output=True, text=True, env=with_command)
         results = json.loads(configurability.stdout)["results"]
         self.assertEqual([(result["area"], result["status"], result["detail"]) for result in results], [("config", "ok", [])])
-        for script in ("tests/standard/test-standard.sh", "tests/verify/test-verify.sh"):
+        for script in ("tests/standard/test-standard.sh", "tests/git-test/test-git-test.sh"):
             done = subprocess.run(["bash", script], cwd=directory, capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
             self.assertEqual(done.returncode, 0, script + done.stdout + done.stderr)
 

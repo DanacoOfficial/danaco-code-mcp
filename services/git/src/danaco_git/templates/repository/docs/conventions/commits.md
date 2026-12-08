@@ -13,7 +13,7 @@
 
 Komunikaty commitów mają format [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/), a każdy
 commit ma podpis DCO (Developer Certificate of Origin 1.1). Commity gałęzi sprawdza lokalnie `tools/ci/check-commits.sh` (obszar `commits`
-weryfikacji `tools/verify/verify.py` na poziomach `pre-push` i `full`); po stronie GitHub nie działa żadna kontrola.
+weryfikacji `tools/git-test/git-test.py` na poziomach `pre-push` i `full`); po stronie GitHub nie działa żadna kontrola.
 
 ## Format
 

@@ -55,9 +55,9 @@ tests/standard/test_check_project_standard.py	test-suite/standard/test_check_pro
 tests/standard/test_migrations.py	test-suite/standard/test_migrations.py	full	0644
 tests/standard/test-standard.sh	test-suite/standard/test-standard.sh	full	0755
 tests/standard/test_headers.py	test-suite/standard/test_headers.py	full	0644
-tools/verify/verify.py	tools/verify/verify.py	full	0644
-tools/verify/README.md	tools/verify/README.md	full	0644
-.github/verify.json	.github/verify.json	full	0644
-.github/verify-exceptions.tsv	.github/verify-exceptions.tsv	full	0644
-tests/verify/test_verify.py	test-suite/verify/test_verify.py	full	0644
-tests/verify/test-verify.sh	test-suite/verify/test-verify.sh	full	0755
+tools/git-test/git-test.py	tools/git-test/git-test.py	full	0644
+tools/git-test/README.md	tools/git-test/README.md	full	0644
+.github/git-test.json	.github/git-test.json	full	0644
+.github/git-test-exceptions.tsv	.github/git-test-exceptions.tsv	full	0644
+tests/git-test/test_git_test.py	test-suite/git-test/test_git_test.py	full	0644
+tests/git-test/test-git-test.sh	test-suite/git-test/test-git-test.sh	full	0755

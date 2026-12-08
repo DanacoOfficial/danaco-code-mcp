@@ -19,11 +19,11 @@ from typing import Any
 from danaco_core import mcp_core as core
 from danaco_core import mcp_guard, preview
 
-from danaco_git import history, policy, repo, repository_tool, status, verify_tool, writes
+from danaco_git import git_test_tool, history, policy, repo, repository_tool, status, writes
 
 STATUS, DIFF, LOG, SHOW, BRANCH, COMMIT = "GitStatus", "GitDiff", "GitLog", "GitShow", "GitBranch", "GitCommit"
 REPOSITORY = repository_tool.NAME
-TEST = verify_tool.NAME
+TEST = git_test_tool.NAME
 READ_COMMON = ["verbosity", "fields", "format", "meta", "save_to"]
 WRITE_COMMON = ["verbosity", "format", "meta"]
 READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
@@ -324,7 +324,7 @@ def write_tool_definitions() -> dict[str, core.ToolSpec]:
                                        "diff_ref": {"type": "string"}}, "write", common=WRITE_COMMON,
             target=_target, mask_output=True),
         REPOSITORY: repository_tool.spec(),
-        TEST: verify_tool.spec(),
+        TEST: git_test_tool.spec(),
     }
 
 

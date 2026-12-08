@@ -15,11 +15,11 @@ Testy przekrojowe repozytorium. Testy jednostkowe programów leżą w `services/
 
 - `integration/` — testy wdrożenia (`deploy/danaco_code_mcp_deploy.py`): uprawnienia wydania, fragmenty opcjonalne, ochrona wydania używanego przez proces serwera;
 - `header/` — testy polecenia `danaco-header` i reguł nagłówka producenta (`tools/header/producer_header.py`); uruchamia je `tools/gate.sh`;
-- `standard/`, `verify/` — testy kontroli standardu projektu i weryfikacji lokalnej (wzorzec repozytoriów Danaco);
+- `standard/`, `git-test/` — testy kontroli standardu projektu i weryfikacji lokalnej (wzorzec repozytoriów Danaco);
 - `repository/` — test układu repozytorium;
 - `gate/` — test bramki `tools/gate.sh`: pełny przebieg testów programów, rdzenia i wdrożenia w osobnych procesach.
 
-`tests/run-all.sh` uruchamia każdy plik `tests/**/test-*.sh`. Testy nie zostawiają plików w katalogu tymczasowym: przebieg w `tools/verify` dostaje
+`tests/run-all.sh` uruchamia każdy plik `tests/**/test-*.sh`. Testy nie zostawiają plików w katalogu tymczasowym: przebieg w `tools/git-test` dostaje
 własny `TMPDIR` i kończy się niepowodzeniem, gdy po testach zostaje w nim wpis.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

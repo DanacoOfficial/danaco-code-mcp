@@ -22,6 +22,12 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Added
 
+- Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
+  pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje
+  ustalenie `headers.config-invalid`.
+- Zakres `staged` programu `danaco-git-test` (hak pre-commit) zawęża reguły funkcji (`structure.function-length`, `structure.complexity`, `comments.*`,
+  `hollow.*`) do funkcji ze zmienionymi wierszami w indeksie; przeniesienie pliku bez zmian treści nie ujawnia dawnego długu. Pole `end_line` ustalenia
+  podaje ostatni wiersz funkcji. Obszar `conflicts` pomija korpus błędów, zależności i wyniki budowy.
 - Dokumenty repozytorium według standardu projektów Danaco (profil `usluga`): `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `NOTICE`,
   zasady pracy w `docs/conventions/`, szablony zgłoszeń i pull requestów.
 - Kontrola standardu projektu (`tools/standard`, wersja 1.1.1), weryfikacja lokalna (`tools/verify`), haki `pre-commit` i `pre-push` oraz test układu repozytorium.
@@ -53,6 +59,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Changed
 
+- Program testów nazywa się spójnie `git-test`: narzędzie MCP `GitTest`, polecenie `danaco-git-test`, pakiet `danaco_git_test` w `services/git-test`,
+  zmienne `DANACO_CODE_MCP_GIT_TEST_*`, konfiguracja `.github/git-test.json`, skrypt `tools/git-test/git-test.py`, status commita `danaco/git-test`.
+  Narzędzie zakładania projektów nazywa się `GitRepository` (polecenie `danaco-git-repository`). Dawne nazwy nie mają okresu przejściowego.
 - Program Agents nie ładuje już serwera `danaco-agents-mcp.py` z katalogu programów serwera; zmienne konta agentów mają nazwy
   `DANACO_CODE_MCP_AGENTS_<PARAMETR>` (91 zmiennych w rejestrze i w `.env.example`, tabela nazw dawnych i nowych w `services/agents/README.md`),
   bez okresu przejściowego. Filtr narzędzi agenta głównego korzysta z przełączników obszaru `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED`

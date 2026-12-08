@@ -13,8 +13,8 @@
 Zmienne serwera mają postać `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>` i leżą w rejestrze `VARIABLES` z typem, wartością domyślną, listą dopuszczalnych
 wartości i opisem. Zmienne platformy (`EXTERNAL`) ustawia launcher albo system i nie mają przedrostka. Pozostałe moduły pobierają wartości przez
 `raw`, `value`, `environment` i `put`; test `tests/integration/test_environment_access.py` pilnuje, że żaden inny moduł nie sięga do `os.environ`.
-Zmienne `DANACO_CODE_MCP_VERIFY_*` należą do samodzielnej biblioteki weryfikacji (`danaco_verify`), która ma własny wykaz i własny moduł odczytu
-(`danaco_verify/settings.py`), bo działa także poza serwerem; rejestr serwera uznaje je jak ustawienia usługi zdalnej.
+Zmienne `DANACO_CODE_MCP_GIT_TEST_*` należą do samodzielnej biblioteki weryfikacji (`danaco_git_test`), która ma własny wykaz i własny moduł odczytu
+(`danaco_git_test/settings.py`), bo działa także poza serwerem; rejestr serwera uznaje je jak ustawienia usługi zdalnej.
 Nazwy z dawnych przedrostków (`DANACO_TOOLS_`, `DANACO_CODE_CLI_`, `DCC_`) nie są rozpoznawane.
 """
 from __future__ import annotations
@@ -319,7 +319,7 @@ def known_name(name: str) -> bool:
     if not name.startswith(PREFIX):
         return False
     tail = name[len(PREFIX):]
-    if tail.startswith(("REMOTE_", "VERIFY_")):
+    if tail.startswith(("REMOTE_", "GIT_TEST_")):
         return True
     return any(tail == f"{area}_{switch}" for area in AREAS for switch in AREA_SWITCHES)
 

@@ -5,7 +5,7 @@
 #
 # Module:           .githooks/pre-commit
 # Responsibility:   Pre-commit hook: runs the pre-commit level of the local verification (headers, static analysis, configurability, standard, gitleaks).
-# Dependencies:     tools/verify/verify.py
+# Dependencies:     tools/git-test/git-test.py
 # Author:           Danaco Official
 # Version:          0.1.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -17,4 +17,4 @@ root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 bash tools/ci/check-no-transcripts.sh --staged
-python3 -I tools/verify/verify.py --root "$root" --level pre-commit
+python3 -I tools/git-test/git-test.py --root "$root" --level pre-commit
