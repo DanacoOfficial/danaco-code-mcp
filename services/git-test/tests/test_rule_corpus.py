@@ -123,6 +123,8 @@ def table_corpus(counts: dict[str, list[int]]) -> None:
         add(counts, rule, 0, 3)
     import test_real_project_regressions  # noqa: PLC0415
     add(counts, "engine.area-crashed", len(test_real_project_regressions.CRASH_BUGS), len(test_real_project_regressions.CRASH_GOODS))
+    import test_runs  # noqa: PLC0415
+    add(counts, "engine.step-stalled", len(test_runs.STALL_BUGS), len(test_runs.STALL_GOODS))
     for rule, names in test_property_checks.BUGS.items():
         add(counts, rule, len(names), len(test_property_checks.OKS))
     import test_ecosystem_examples as examples  # noqa: PLC0415

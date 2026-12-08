@@ -20,6 +20,8 @@ import subprocess
 import tempfile
 import time
 import traceback
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from danaco_git_test import changed_lines, registry, sandbox
 from danaco_git_test.area import SCOPES, AreaContext
@@ -27,6 +29,9 @@ from danaco_git_test.finding import FAIL, AreaResult, Finding
 from danaco_git_test.providers import ProgramMissing, ProviderChain
 from danaco_git_test.report import Report
 from danaco_git_test.settings import Settings, child_environment
+
+if TYPE_CHECKING:
+    from danaco_git_test.recorder import Recorder
 
 CONFIG_FILE = ".github/git-test.json"
 MODES = ("check", "fix")
@@ -128,11 +133,36 @@ def run_area(area, context: AreaContext) -> list[AreaResult]:
         return [AreaResult(area.id, f"{area.title}: błąd programu", FAIL, 0.0, [finding.render()], [finding])]
 
 
+def _narrower(root: str, scope: str) -> Callable[[list[AreaResult]], list[AreaResult]]:
+    """Zwraca funkcję zawężającą wyniki obszaru: w zakresie staged do funkcji ze zmienionymi wierszami indeksu (moduł changed_lines), w pozostałych bez zmian."""
+    if scope != "staged":
+        return lambda results: results
+    changed = changed_lines.staged(lambda *arguments: _git(root, *arguments))
+    return lambda results: changed_lines.narrow(results, changed)
+
+
+def _run_units(selected: list, make_context: Callable[[], AreaContext], narrow: Callable[[list[AreaResult]], list[AreaResult]], results: list[AreaResult],
+               recorder: Recorder | None) -> None:
+    """Funkcja wykonuje obszary po kolei i dopisuje ich wyniki do `results`.
+
+    Zapis przebiegu dostaje początek i koniec każdej jednostki, a prośba o zatrzymanie kończy pętlę przed kolejną jednostką."""
+    for area in selected:
+        if recorder is not None and recorder.stop_requested():
+            return
+        if recorder is not None:
+            recorder.unit_start(area.id)
+        unit_results = narrow(run_area(area, make_context()))
+        if recorder is not None:
+            unit_results = recorder.unit_end(area.id, unit_results)
+        results.extend(unit_results)
+
+
 def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: list[str] | None = None, settings: Settings | None = None,
-        providers: ProviderChain | None = None, files: list[str] | None = None) -> Report:
+        providers: ProviderChain | None = None, files: list[str] | None = None, recorder: Recorder | None = None) -> Report:
     """Wykonuje weryfikację: mode check nie zmienia plików, mode fix stosuje poprawki obszarów; scope staged, changed, full albo release; areas zawęża obszary.
 
-    Parametr files (względne ścieżki) zastępuje wyznaczanie plików zakresu, gdy wywołujący sam ustalił zakres."""
+    Parametr files (względne ścieżki) zastępuje wyznaczanie plików zakresu, gdy wywołujący sam ustalił zakres; recorder zapisuje przebieg do dziennika
+    (plan, jednostki, ustalenia, zatrzymanie na prośbę)."""
     if mode not in MODES:
         raise GitTestError(f"tryb {mode!r} nie istnieje; dozwolone {list(MODES)}")
     if scope not in SCOPES:
@@ -145,18 +175,18 @@ def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: lis
     chain = providers or ProviderChain.from_settings(settings)
     everything = tracked_files(root)
     scoped = files if files is not None else scope_files(root, scope, settings.base, everything)
+    narrow = _narrower(root, scope)
     workdir = tempfile.mkdtemp(prefix="git-test-work-", dir=settings.workdir or None)
     started = time.perf_counter()
     results: list[AreaResult] = []
+    if recorder is not None:
+        recorder.plan([area.id for area in selected])
     try:
         with sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir,)):
-            for area in selected:
-                context = AreaContext(root, scope, mode, scoped, config, settings, chain, workdir, everything, scoped if scope in ("staged", "changed") else None)
-                results.extend(run_area(area, context))
+            _run_units(selected, lambda: AreaContext(root, scope, mode, scoped, config, settings, chain, workdir, everything,
+                                                     scoped if scope in ("staged", "changed") else None), narrow, results, recorder)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
-    if scope == "staged":
-        results = changed_lines.narrow(results, changed_lines.staged(lambda *arguments: _git(root, *arguments)))
     return Report(root, scope, mode, results, time.perf_counter() - started)
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

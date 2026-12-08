@@ -96,7 +96,25 @@ def _integer(env: Mapping[str, str], name: str, default: int, low: int, high: in
     return value
 
 
+def integer(name: str, default: int, low: int, high: int) -> int:
+    """Funkcja zwraca liczbę całkowitą zmiennej `DANACO_CODE_MCP_GIT_TEST_<name>` środowiska procesu z przedziału `low`–`high`; wartość spoza przedziału to SettingsError."""
+    return _integer(process_environment(), name, default, low, high)
+
+
+def runs_directory() -> str:
+    """Funkcja zwraca katalog dzienników przebiegów.
+
+    Katalogiem jest zmienna `DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`, a bez niej `$XDG_STATE_HOME/danaco-git-test/runs` (bez XDG_STATE_HOME katalog
+    `.local/state/danaco-git-test/runs` w katalogu domowym)."""
+    configured = (read(PREFIX + "RUNS_DIR") or "").strip()
+    if configured:
+        return configured
+    state = (read("XDG_STATE_HOME") or "").strip() or os.path.join(os.path.expanduser("~"), ".local", "state")
+    return os.path.join(state, "danaco-git-test", "runs")
+
+
 def _list(env: Mapping[str, str], name: str, separator: str) -> tuple[str, ...]:
+    """Zwraca niepuste pozycje zmiennej `PREFIX + name` rozdzielone znakiem `separator`."""
     return tuple(item.strip() for item in env.get(PREFIX + name, "").split(separator) if item.strip())
 
 
@@ -162,6 +180,10 @@ DESCRIPTION = [
     ("PLUGINS", "moduły Pythona z dodatkowymi obszarami (rozdzielone przecinkami), importowane przy starcie", "brak"),
     ("WORKDIR", "katalog nadrzędny katalogów roboczych przebiegu", "katalog tymczasowy systemu"),
     ("BASE", "gałąź bazowa porównań zmian", "origin/main"),
+    ("RUNS_DIR", "katalog dzienników przebiegów (events.jsonl, state.json, findings.jsonl, report.json w podkatalogu przebiegu)", "$XDG_STATE_HOME/danaco-git-test/runs"),
+    ("RUNS_KEEP", "liczba zachowanych dzienników przebiegów (1..10000); starsze są usuwane przy starcie przebiegu", "20"),
+    ("STALL_SECONDS", "sekundy bez zdarzenia i bez przyrostu czasu procesora programów przebiegu, po których dziennik zapisuje zdarzenie stall (5..86400)", "120"),
+    ("STALL_KILL_SECONDS", "sekundy zawieszenia, po których programy bieżącej jednostki dostają SIGTERM, a jednostka ustalenie engine.step-stalled (10..86400)", "600"),
     ("AREA_<OBSZAR>_<KLUCZ>", "nadpisanie progu albo ścieżki obszaru (na przykład AREA_RULES_LENGTH_MAX_COMPLEXITY=12, AREA_TESTS_TEST_TIMEOUT=900); wartość to JSON albo napis; ma pierwszeństwo przed sekcją areas.<obszar> pliku .github/git-test.json", "wartości z pliku konfiguracji repozytorium albo wartości domyślne obszaru"),
     ("NODE_MODULES", "katalog globalnych modułów node z Playwrightem (NODE_PATH sondy przeglądarki)", "wynik `npm root -g`"),
     ("BROWSERS_PATH", "katalog silników przeglądarek Playwrighta", "katalog wskazany przez `playwright install --dry-run`"),

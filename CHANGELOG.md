@@ -22,6 +22,14 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Added
 
+- Dziennik przebiegu programu `danaco-git-test` (`DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`, domyślnie `$XDG_STATE_HOME/danaco-git-test/runs`): zdarzenia,
+  stan na bieżąco (jednostki wykonane z wszystkich, niezaliczone, ustalenia według reguły, bieżący krok), ustalenia w chwili wykrycia i raport.
+  Polecenia `runs`, `status`, `watch`, `results`, `stop` i `resume`, opcje `--progress`, `--no-run-log` i `--run-id`; kod wyjścia 3 dla przebiegu
+  zatrzymanego. Nadzorca zawieszenia (`STALL_SECONDS` 120, `STALL_KILL_SECONDS` 600) i reguła `engine.step-stalled`. Wznowienie wykonuje tylko
+  jednostki niewykonane, gdy commit i zmiany się nie zmieniły.
+- Narzędzie GitTest: pola `action` (`run`, `status`, `results`, `stop`, `resume`, `list`), `variant` (`fast`; `vm` i `github` dają błąd
+  `unavailable` do wdrożenia wykonawców), `run_id`, `background`, `offset` i `limit`; wiersz postępu trafia do panelu podglądu.
+
 - Przełącznik języka zgodności komentarzy formalnych obszaru `headers` programu `danaco-git-test`: pole `comment_language` sekcji `areas.headers`
   pliku `.github/git-test.json` albo zmienna `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE`, wartości `pl` (domyślnie) i `en`; inna wartość daje
   ustalenie `headers.config-invalid`.

@@ -13,7 +13,10 @@ konfiguracja wyłącznie ze zmiennych DANACO_CODE_MCP_GIT_TEST_* i pliku `.githu
 
 Poziomy haków: `pre-commit` (zakres staged), `pre-push` (zakres changed), `full` i `release`. Tryb wyniku `report` kończy się kodem 0 mimo ustaleń, tryb `block`
 kodem 1; brak programu jest niepowodzeniem tylko w trybie `block` zakresów full i release. Kody wyjścia: 0 zaliczone albo tryb report, 1 niezaliczone,
-2 błąd wywołania, konfiguracji albo zgłoszenia statusu commita."""
+2 błąd wywołania, konfiguracji albo zgłoszenia statusu commita, 3 przebieg zatrzymany na prośbę.
+
+Każdy przebieg (bez `--no-run-log`) ma dziennik w katalogu `DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`: postęp, zawieszenie, ustalenia na bieżąco, zatrzymanie
+i wznowienie obsługują polecenia `runs`, `status`, `watch`, `results`, `stop` i `resume` (moduł run_commands)."""
 from __future__ import annotations
 
 import argparse
@@ -22,8 +25,9 @@ import json
 import sys
 from collections.abc import Iterable
 
-from danaco_git_test import VERSION, engine, registry, settings, status
+from danaco_git_test import VERSION, engine, registry, run_commands, run_session, runs, settings, status
 from danaco_git_test.area import SCOPES
+from danaco_git_test.recorder import Recorder
 from danaco_git_test.report import Report
 
 LEVELS = {"pre-commit": "staged", "pre-push": "changed", "full": "full", "release": "release"}
@@ -31,6 +35,7 @@ STRICT_SCOPES = ("full", "release")
 RESULT_MODES = ("report", "block")
 DEFAULT_RESULT_MODE = "block"
 PRE_PUSH_BUDGET_SECONDS = 60
+STOPPED_EXIT_CODE = 3
 #: Nazwy etapów skryptu weryfikacji wzorca repozytorium wskazują obszary silnika, więc dotychczasowe wywołania `--only` działają bez zmian.
 STAGE_ALIASES = {
     "static": ("conflicts", "whitespace", "commits", "dead-code"),
@@ -81,6 +86,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--post-status", action="store_true", help="zgłasza wynik jako status commita danaco/git-test (tylko full i release bez --only i --areas, czyste drzewo)")
     parser.add_argument("--target-url", default="", help="adres raportu w statusie commita")
     parser.add_argument("--list-areas", action="store_true", help="wypisuje obszary i zmienne konfiguracji, bez uruchamiania")
+    parser.add_argument("--progress", action="store_true", help="wiersz postępu na stderr: jednostki wykonane z wszystkich, niezaliczone, ustalenia, krok, czas")
+    parser.add_argument("--no-run-log", action="store_true", help="bez dziennika przebiegu (bez status, watch, stop i resume dla tego przebiegu)")
+    parser.add_argument("--run-id", default="", help="identyfikator dziennika przebiegu założonego wcześniej (uruchomienie w tle przez narzędzie GitTest)")
     parser.add_argument("--version", action="version", version=f"danaco-git-test {VERSION}")
     return parser
 
@@ -175,13 +183,37 @@ def render(report: Report, arguments: argparse.Namespace, level: str, mode: str,
     return report.render_text() + f"\nwynik: {verdict} (poziom {level or '-'}, zakres {report.scope}, tryb wyniku {mode})"
 
 
-def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[str] | None, current: settings.Settings) -> Report:
-    """Uruchamia wybrane obszary z zakresem mutacji z opcji `--mutation-scope`; pusta lista obszarów daje pusty raport bez wywołania `engine.run`."""
+def execute(arguments: argparse.Namespace, root: str, scope: str, areas: list[str] | None, current: settings.Settings, recorder: Recorder | None = None) -> Report:
+    """Uruchamia wybrane obszary z zakresem mutacji z opcji `--mutation-scope`; pusta lista obszarów daje pusty raport bez wywołania `engine.run`.
+
+    Przy wznowieniu obszary przeniesione z poprzedniego przebiegu (pole `carried` zapisu) nie są wykonywane ponownie, a ich wyniki poprzedzają wyniki nowe."""
+    if recorder is not None and recorder.carried:
+        areas = [area.id for area in registry.select(areas, scope) if area.id not in recorder.carried]
     if areas == []:
-        return Report(root, scope, work_mode(arguments), [], 0.0)
-    overrides = {settings.AREA_PREFIX + "MUTATION_MUTATION_SCOPE": arguments.mutation_scope} if arguments.mutation_scope else {}
-    with settings.override(overrides):
-        return engine.run(root, mode=work_mode(arguments), scope=scope, areas=areas, settings=current)
+        if recorder is not None:
+            recorder.plan([])
+        report = Report(root, scope, work_mode(arguments), [], 0.0)
+    else:
+        overrides = {settings.AREA_PREFIX + "MUTATION_MUTATION_SCOPE": arguments.mutation_scope} if arguments.mutation_scope else {}
+        with settings.override(overrides):
+            report = engine.run(root, mode=work_mode(arguments), scope=scope, areas=areas, settings=current, recorder=recorder)
+    if recorder is not None:
+        report.results[:0] = run_session.carried_results(recorder)
+    return report
+
+
+def execute_logged(arguments: argparse.Namespace, root: str, label: str, scope: str, areas: list[str] | None, current: settings.Settings,
+                   resume: runs.RunLog | None) -> tuple[Report, Recorder | None]:
+    """Wykonuje przebieg z dziennikiem (chyba że `--no-run-log`); wyjątek w trakcie przebiegu kończy dziennik statusem `error` i przechodzi dalej."""
+    if arguments.no_run_log and resume is None:
+        return execute(arguments, root, scope, areas, current), None
+    recorder = run_session.open_session(root, label, scope, arguments.argv, arguments.progress, resume, arguments.run_id)
+    print(f"danaco-git-test: przebieg {recorder.log.id} (dziennik {recorder.log.directory})", file=sys.stderr)
+    try:
+        return execute(arguments, root, scope, areas, current, recorder), recorder
+    except BaseException as error:
+        run_session.fail_session(recorder, error)
+        raise
 
 
 def publish_status(arguments: argparse.Namespace, root: str, label: str, report: Report, passed: bool) -> bool:
@@ -203,8 +235,41 @@ def warn_about_budget(level: str, report: Report) -> None:
         print(f"danaco-git-test: ostrzeżenie: poziom pre-push trwał {report.seconds:.0f} s, dłużej niż {PRE_PUSH_BUDGET_SECONDS} s", file=sys.stderr)
 
 
-def run(arguments: argparse.Namespace) -> int:
-    """Wykonuje przebieg według argumentów i zwraca kod wyjścia; błędy wywołania i konfiguracji przechodzą jako wyjątki do main."""
+def finish_log(recorder: Recorder | None, report: Report, level: str, mode: str, passed: bool) -> bool:
+    """Kończy dziennik przebiegu i zwraca prawdę, gdy przebieg zatrzymano na prośbę (raport częściowy, polecenie wznowienia na stderr)."""
+    if recorder is None:
+        return False
+    status = run_session.close_session(recorder, report, passed, {"level": level, "result_mode": mode, "passed": passed})
+    if status == "stopped":
+        print(f"danaco-git-test: przebieg {recorder.log.id} zatrzymany; wznowienie: danaco-git-test resume {recorder.log.id}", file=sys.stderr)
+    return status == "stopped"
+
+
+def status_conflict(arguments: argparse.Namespace, scope: str) -> bool:
+    """Funkcja zwraca prawdę i wypisuje powód, gdy `--post-status` podano z zakresem innym niż full i release albo z opcją `--only` lub `--areas`."""
+    if arguments.post_status and (scope not in STRICT_SCOPES or arguments.only or arguments.areas):
+        print("danaco-git-test: status commita wymaga poziomu full albo release bez opcji --only i --areas", file=sys.stderr)
+        return True
+    return False
+
+
+def outcome(arguments: argparse.Namespace, root: str, report: Report, recorder: Recorder | None, level: str, mode: str) -> int:
+    """Funkcja wypisuje raport, kończy dziennik, zgłasza status commita i zwraca kod wyjścia przebiegu."""
+    strict = mode == "block" and report.scope in STRICT_SCOPES
+    passed = report.succeeded(strict)
+    print(render(report, arguments, level, mode, passed, strict))
+    warn_about_budget(level, report)
+    if finish_log(recorder, report, level, mode, passed):
+        return STOPPED_EXIT_CODE
+    if not publish_status(arguments, root, level or report.scope, report, passed):
+        return 2
+    return 0 if passed or mode == "report" else 1
+
+
+def run(arguments: argparse.Namespace, resume: runs.RunLog | None = None) -> int:
+    """Funkcja wykonuje przebieg według argumentów i zwraca kod wyjścia; błędy wywołania i konfiguracji przechodzą jako wyjątki do main.
+
+    Przebieg zatrzymany na prośbę (`danaco-git-test stop ID`) kończy się kodem 3 bez zgłoszenia statusu commita."""
     current = settings.Settings.from_environment()
     registry.discover(current.plugins)
     if arguments.list_areas:
@@ -216,25 +281,25 @@ def run(arguments: argparse.Namespace) -> int:
     mode = result_mode(arguments, config)
     current = dataclasses.replace(current, base=base_branch(arguments, config, current), step_timeout=step_timeout(config, current))
     areas = selected_areas(arguments, scope)
-    if arguments.post_status and (scope not in STRICT_SCOPES or arguments.only or arguments.areas):
-        print("danaco-git-test: status commita wymaga poziomu full albo release bez opcji --only i --areas", file=sys.stderr)
+    if status_conflict(arguments, scope):
         return 2
-    report = execute(arguments, root, scope, areas, current)
-    strict = mode == "block" and scope in STRICT_SCOPES
-    passed = report.succeeded(strict)
-    print(render(report, arguments, level, mode, passed, strict))
-    warn_about_budget(level, report)
-    if not publish_status(arguments, root, level or scope, report, passed):
-        return 2
-    return 0 if passed or mode == "report" else 1
+    report, recorder = execute_logged(arguments, root, level or scope, scope, areas, current, resume)
+    return outcome(arguments, root, report, recorder, level, mode)
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Funkcja main jest punktem wejścia i zwraca 0 dla zaliczonego przebiegu albo trybu report, 1 dla niezaliczonego, 2 dla błędu wywołania, konfiguracji lub statusu."""
+def main(argv: list[str] | None = None, resume: runs.RunLog | None = None) -> int:
+    """Funkcja main jest punktem wejścia polecenia i zwraca kod wyjścia.
+
+    Kod 0 oznacza przebieg zaliczony albo tryb report, 1 przebieg niezaliczony, 2 błąd wywołania, konfiguracji lub statusu, a 3 przebieg
+    zatrzymany na prośbę. Pierwszy argument `runs`, `status`, `watch`, `results`, `stop` albo `resume` wybiera polecenie sterowania."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if resume is None and argv and argv[0] in run_commands.COMMANDS:
+        return run_commands.main(argv)
     arguments = build_parser().parse_args(argv)
+    arguments.argv = argv
     try:
-        return run(arguments)
-    except (engine.GitTestError, registry.RegistryError, settings.SettingsError) as error:
+        return run(arguments, resume)
+    except (engine.GitTestError, registry.RegistryError, settings.SettingsError, runs.RunError) as error:
         print(f"danaco-git-test: {error}", file=sys.stderr)
         return 2
 

@@ -102,6 +102,37 @@ Obszar `headers` sprawdza język komentarzy formalnych funkcji i klas (docstring
 {"areas": {"headers": {"comment_language": "en"}}}
 ```
 
+## Dziennik przebiegu, postęp, zatrzymanie i wznowienie
+
+Każdy przebieg polecenia i narzędzia GitTest (bez opcji `--no-run-log`) ma katalog `<RUNS_DIR>/<id>/`, gdzie `RUNS_DIR` to zmienna
+`DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`, a bez niej `$XDG_STATE_HOME/danaco-git-test/runs`. Identyfikator ma postać `RRRRMMDD-GGMMSS-xxxx`.
+
+| Plik | Zawartość |
+|---|---|
+| `events.jsonl` | zdarzenia w kolejności: `plan`, `unit-start`, `unit-end`, `heartbeat`, `stall`, `stall-kill`, `stop`, `resume`, `inputs-changed`, `run-end` |
+| `state.json` | stan bieżący: jednostki wykonane z wszystkich, niezaliczone, niewykonane, ustalenia według reguły, bieżący krok, czas bez postępu, PID |
+| `findings.jsonl` | ustalenia w chwili zakończenia jednostki, z polem `unit` |
+| `report.json` | raport końcowy; po zatrzymaniu raport częściowy z polem `partial: true` |
+
+Jednostką pracy jest obszar. Nadzorca co 5 s porównuje czas od ostatniego zdarzenia z przyrostem czasu procesora programów potomnych
+przebiegu: po `DANACO_CODE_MCP_GIT_TEST_STALL_SECONDS` (domyślnie 120) bez obu zapisuje `stall`, a po `DANACO_CODE_MCP_GIT_TEST_STALL_KILL_SECONDS`
+(domyślnie 600) wysyła SIGTERM programom jednostki i dodaje ustalenie `engine.step-stalled`. Zachowywanych jest `DANACO_CODE_MCP_GIT_TEST_RUNS_KEEP`
+(domyślnie 20) najnowszych dzienników; przebiegi w toku nie są usuwane.
+
+| Polecenie | Działanie |
+|---|---|
+| `danaco-git-test … --progress` | wiersz postępu na stderr po każdej zmianie stanu |
+| `danaco-git-test runs` | przebiegi od najnowszego |
+| `danaco-git-test status [ID]` | stan przebiegu (domyślnie najnowszego) z bieżącym krokiem i ostatnimi ustaleniami |
+| `danaco-git-test watch [ID] [--interval 2]` | wiersz postępu do końca przebiegu |
+| `danaco-git-test results ID [--partial]` | ustalenia z raportu albo zapisane do tej pory |
+| `danaco-git-test stop ID` | zatrzymanie po bieżącej jednostce; przebieg kończy się kodem 3 i raportem częściowym |
+| `danaco-git-test resume ID` | wznowienie: tylko jednostki niewykonane, gdy commit i zmiany są te same, inaczej wszystkie (zdarzenie `inputs-changed`) |
+
+Każde polecenie sterowania przyjmuje `--json`. Narzędzie GitTest ma te same akcje (`action`: `run`, `status`, `results`, `stop`, `resume`, `list`),
+pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`fast`; `vm` i `github` dają błąd
+`unavailable` do czasu wdrożenia ich wykonawców).
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

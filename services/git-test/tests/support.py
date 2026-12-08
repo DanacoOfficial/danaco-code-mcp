@@ -8,10 +8,12 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Pomoce testów silnika: tymczasowe repozytorium git i ustawienia z własnym katalogiem roboczym."""
+"""Pomoce testów silnika: tymczasowe repozytorium git, ustawienia z własnym katalogiem roboczym i tymczasowy katalog dzienników przebiegów."""
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,12 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "src"))
 
 from danaco_git_test.settings import Settings  # noqa: E402
+
+# Dzienniki przebiegów testów trafiają do katalogu tymczasowego procesu testów, a nie do katalogu stanu konta; katalog znika po zakończeniu procesów.
+if not os.environ.get("DANACO_CODE_MCP_GIT_TEST_RUNS_DIR"):
+    RUNS_DIRECTORY = tempfile.mkdtemp(prefix="git-test-runs-")
+    os.environ["DANACO_CODE_MCP_GIT_TEST_RUNS_DIR"] = RUNS_DIRECTORY
+    atexit.register(shutil.rmtree, RUNS_DIRECTORY, True)
 
 
 class Repository(unittest.TestCase):
