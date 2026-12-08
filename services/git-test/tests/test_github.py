@@ -123,8 +123,10 @@ class GithubCase(support.Repository):
     def set_state(self, **values: object) -> None:
         """Zapisuje pola stanu zastępnika gh (pozostałe pola bez zmian)."""
         state = self.state() if os.path.exists(self.state_path) else {}
-        with open(self.state_path, "w", encoding="utf-8") as stream:
+        temporary = self.state_path + ".new"
+        with open(temporary, "w", encoding="utf-8") as stream:
             json.dump({**state, **values}, stream)
+        os.replace(temporary, self.state_path)
 
     def state(self) -> dict:
         """Zwraca stan zastępnika gh."""
