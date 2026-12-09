@@ -1,3 +1,13 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           pyproject.toml
+# Responsibility:   Plik przypadku python-hollow-no-assertion-second (wariant fixed) korpusu obszaru hollow programu GitTest.
+# Dependencies:     brak
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
 [project]
 name = "corpus"
 version = "0"
@@ -5,3 +15,7 @@ version = "0"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

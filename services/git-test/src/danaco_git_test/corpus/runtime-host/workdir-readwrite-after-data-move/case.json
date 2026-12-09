@@ -4,7 +4,7 @@
     {
       "rule": "runtime-host.unit-workdir-missing",
       "path": "host/etc/systemd/system/danaco-nexus-postgres.service",
-      "line": 6
+      "line": 16
     }
   ],
   "config": {

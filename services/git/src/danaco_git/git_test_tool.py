@@ -29,7 +29,7 @@ from danaco_git_test.area import SCOPES  # noqa: E402
 NAME = "GitTest"
 ANNOTATIONS = {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": True}
 
-DESCRIPTION = """Testuje projekt Danaco programem danaco-git-test: znajduje błędy w kodzie, testach, konfiguracji, dokumentacji i strukturze, podaje miejsce (plik, wiersz, kolumna), wyjaśnienie i oczekiwaną wartość, a w trybie fix stosuje poprawki bezpieczne. Każdy przebieg ma dziennik z postępem, który można śledzić, zatrzymać i wznowić.
+DESCRIPTION = """Testuje projekt Danaco programem danaco-git-test: znajduje błędy w kodzie, testach, konfiguracji, dokumentacji i strukturze, podaje miejsce (plik, wiersz, kolumna), wyjaśnienie i oczekiwaną wartość, a w trybie fix stosuje poprawki bezpieczne, każdą pokazuje z różnicą i powodem i cofa poprawkę z regresją. Każdy przebieg ma dziennik z postępem, który można śledzić, zatrzymać i wznowić.
 
 # Instrukcje
 - action: run (domyślnie) uruchamia przebieg; status, results, stop i resume działają na przebiegu run_id (status i results bez run_id: najnowszy); list zwraca przebiegi od najnowszego.
@@ -39,7 +39,7 @@ DESCRIPTION = """Testuje projekt Danaco programem danaco-git-test: znajduje bł�
 - Obszary zakresów full i release obejmują także: properties (fuzzing Go, Rust i TypeScript), race (Rust pod ThreadSanitizer i Miri), design (tokeny, kontrast, komponenty, księga znaku), performance (budżety paczek, regresja benchmarków, lintery) oraz staging (tylko release: wydania w stagingu i testy dymne); progi ustawia sekcja areas.<obszar> pliku .github/git-test.json.
 - action=stop kończy bieżącą jednostkę i zapisuje raport częściowy; action=resume wykonuje tylko jednostki niewykonane, gdy commit i zmiany się nie zmieniły, a inaczej wszystkie.
 - path wskazuje katalog w repozytorium git (także podkatalog); bez path działa katalog roboczy serwera.
-- mode=check (domyślnie) tylko sprawdza i nie zmienia plików; mode=fix zapisuje poprawki obszarów, które je mają, i oznacza ustalenia fix_applied=true.
+- mode=check (domyślnie) tylko sprawdza i nie zmienia plików; mode=fix zapisuje poprawki obszarów, które je mają, i oznacza ustalenia fix_applied=true. Każda zmiana pliku trafia od razu do podglądu i dziennika (zdarzenie fix-applied z różnicą i powodem), przechodzi weryfikację (składnia, ponowna kontrola obszaru, a po wszystkich obszarach testy porównane z treścią sprzed poprawek) i zostaje tylko bez regresji; inaczej wraca do treści sprzed poprawki z ustaleniem fix.reverted. Zmiana pliku bez ustalenia z poprawką daje fix.unexplained-change, a cofnięcie pliku zmienionego po poprawce fix.revert-conflict. Wynik ma pole fixes: plik, rodzaj zmiany, powód, status (verified, reverted, conflict, unexplained) i różnica; klucz fix.verify_tests pliku .github/git-test.json wyłącza krok testów.
 - scope: staged (pliki z indeksu, szybki), changed (pliki zmienione względem gałęzi bazowej; przed wypchnięciem), full (wszystkie pliki; przed scaleniem), release (pełny z obszarami wydania).
 - areas zawęża obszary (identyfikatory); bez areas działają wszystkie obszary zakresu. Wykaz obszarów zwraca wywołanie z areas=["list"].
 - results stronicuje offset i limit (domyślnie 0 i 100); wynik podaje total, next_offset, katalog dziennika (run_directory) i zestawienie wszystkich ustaleń (summary: liczby według poziomu ważności, obszaru i reguły). Pola rule (przedrostek reguły), area i severity (blocker, error, warning, style, environment; kilka po przecinku) zawężają ustalenia; ustalenia są uporządkowane od blokujących wydanie.

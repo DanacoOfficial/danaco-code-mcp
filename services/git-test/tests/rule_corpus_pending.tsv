@@ -1,1 +1,15 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           services/git-test/tests/rule_corpus_pending.tsv
+# Responsibility:   Wykaz reguł silnika z niepełnym korpusem przykładów, czytany przez test_rule_corpus.py.
+# Dependencies:     services/git-test/tests/test_rule_corpus.py
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
 # Reguły silnika z niepełnym korpusem: reguła, liczba błędnych, liczba poprawnych przykładów; wpis usuwa się, gdy reguła ma co najmniej 5 błędnych i 3 poprawne.
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

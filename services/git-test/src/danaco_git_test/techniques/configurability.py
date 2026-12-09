@@ -82,16 +82,16 @@ class ExceptionRow:
     justification: str
 
 
-def load_exceptions(text: str) -> tuple[list[ExceptionRow], list[str]]:
-    """Czyta wykaz wyjątków i zwraca wyjątki oraz błędy: wiersz bez uzasadnienia jest błędem."""
+def load_exceptions(text: str) -> tuple[list[ExceptionRow], list[tuple[int, str]]]:
+    """Czyta wykaz wyjątków i zwraca wyjątki oraz błędy z numerem wiersza: wiersz bez uzasadnienia jest błędem."""
     result: list[ExceptionRow] = []
-    errors: list[str] = []
+    errors: list[tuple[int, str]] = []
     for number, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.startswith("#"):
             continue
         fields = line.split("\t")
         if len(fields) < 4 or not fields[3].strip():
-            errors.append(f"wiersz {number} wyjątków nie ma uzasadnienia (układ: reguła, wzorzec ścieżki, wzorzec treści, uzasadnienie)")
+            errors.append((number, f"wiersz {number} wyjątków nie ma uzasadnienia (układ: reguła, wzorzec ścieżki, wzorzec treści, uzasadnienie)"))
             continue
         result.append(ExceptionRow(fields[0], fields[1], fields[2], fields[3]))
     return result, errors
@@ -253,7 +253,21 @@ def variable_findings(reads: dict[str, list[tuple[str, int]]], env_example: str,
     return findings
 
 
-def scan(files: dict[str, str], env_example: str | None, config: dict, exceptions_text: str = "") -> tuple[list[Finding], list[str]]:
+def _read_findings(path: str, source: str, in_config: bool, external: set[str], prefix: str, reads: dict[str, list[tuple[str, int]]]) -> list[Finding]:
+    """Zapisuje odczyty zmiennych środowiska pliku w reads i zwraca ustalenia odczytu poza konfiguracją, nazwy bez przedrostka i wartości domyślnej poza konfiguracją."""
+    findings: list[Finding] = []
+    for name, number, has_default in environment_reads(source):
+        reads.setdefault(name, []).append((path, number))
+        if name not in external and not in_config:
+            findings.append(Finding("variable-read-outside-config", path, number, f"zmienna {name} jest czytana poza modułem konfiguracji", "Zmienne środowiska czyta jeden moduł konfiguracji składnika (typ, wartość domyślna, walidacja); reszta kodu dostaje wartości z konfiguracji."))
+        if prefix and name not in external and not name.startswith(prefix):
+            findings.append(Finding("variable-name", path, number, f"zmienna {name} nie ma przedrostka {prefix}", f"Nazwa zmiennej ma postać {prefix}<NAZWA> (DANACO_<PROJEKT>_<NAZWA>)."))
+        if has_default and not in_config:
+            findings.append(Finding("default-outside-config", path, number, f"wartość domyślna zmiennej {name} poza modułem konfiguracji", "Wartości domyślne ustawia jeden moduł konfiguracji składnika."))
+    return findings
+
+
+def scan(files: dict[str, str], env_example: str | None, config: dict, exceptions_text: str = "") -> tuple[list[Finding], list[tuple[int, str]]]:
     """Wykonuje test konfigurowalności na plikach (ścieżka do treści) i zwraca ustalenia po wyjątkach oraz błędy konfiguracji."""
     exceptions, errors = load_exceptions(exceptions_text)
     config_modules = tuple(config.get("config_modules") or DEFAULT_CONFIG_MODULES)
@@ -270,16 +284,8 @@ def scan(files: dict[str, str], env_example: str | None, config: dict, exception
         in_config = matches_any(path, config_modules)
         if not is_test and not in_config:
             findings += scan_lines(path, language, source)
-        if is_test:
-            continue
-        for name, number, has_default in environment_reads(source):
-            reads.setdefault(name, []).append((path, number))
-            if name not in external and not in_config:
-                findings.append(Finding("variable-read-outside-config", path, number, f"zmienna {name} jest czytana poza modułem konfiguracji", "Zmienne środowiska czyta jeden moduł konfiguracji składnika (typ, wartość domyślna, walidacja); reszta kodu dostaje wartości z konfiguracji."))
-            if prefix and name not in external and not name.startswith(prefix):
-                findings.append(Finding("variable-name", path, number, f"zmienna {name} nie ma przedrostka {prefix}", f"Nazwa zmiennej ma postać {prefix}<NAZWA> (DANACO_<PROJEKT>_<NAZWA>)."))
-            if has_default and not in_config:
-                findings.append(Finding("default-outside-config", path, number, f"wartość domyślna zmiennej {name} poza modułem konfiguracji", "Wartości domyślne ustawia jeden moduł konfiguracji składnika."))
+        if not is_test:
+            findings += _read_findings(path, source, in_config, external, prefix, reads)
     if env_example is not None:
         findings += variable_findings(reads, env_example, external)
     return [item for item in findings if not is_excepted(item, exceptions)], errors

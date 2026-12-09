@@ -84,8 +84,9 @@ ENTRIES: tuple[Entry, ...] = (
         "kodzie źródłowym.", "files"),
     _tools("DanacoGit", "Repozytorium git",
         "Pokazuje stan, zmiany i historię repozytorium git, zarządza gałęziami, tworzy rewizje i zakłada nowe projekty wraz z "
-        "repozytorium GitHub. Rewizja nie powstanie na gałęzi chronionej, pliki z poświadczeniami są pomijane, a zmiany nie "
-        "są wysyłane do repozytorium zdalnego.", "git"),
+        "repozytorium GitHub. Testuje i naprawia projekt: błędy z plikiem i wierszem, poprawki pokazane z różnicą, "
+        "zweryfikowane i cofane przy regresji. Rewizja nie powstanie na gałęzi chronionej, pliki z poświadczeniami są "
+        "pomijane, a zmiany nie są wysyłane do repozytorium zdalnego.", "git"),
     _tools("DanacoLsp", "Analiza kodu",
         "Pomaga poruszać się po kodzie źródłowym. Wskazuje definicje symboli i odwołania do nich, podaje błędy "
         "kompilacji oraz wyszukuje klasy, funkcje i stałe po nazwie w całym repozytorium. Użyj jej, gdy trzeba "

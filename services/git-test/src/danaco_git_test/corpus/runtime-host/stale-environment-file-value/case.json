@@ -4,7 +4,7 @@
     {
       "rule": "runtime-host.stale-layout-reference",
       "path": "host/etc/app/app.env",
-      "line": 1
+      "line": 11
     }
   ],
   "config": {

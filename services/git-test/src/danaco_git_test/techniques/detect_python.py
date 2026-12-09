@@ -26,6 +26,7 @@ import xml.etree.ElementTree as ElementTree
 from danaco_git_test import cache, test_events
 
 from danaco_git_test.techniques.compat import TOOLING_PREFIXES, Finding, ToolFailure, need, read_text, relative, run_tool
+from danaco_git_test.techniques.mutant_location import file_line, mutant_location
 from danaco_git_test.techniques.mypy_groups import module_name, mypy_groups  # noqa: F401
 
 ECOSYSTEM = "python"
@@ -35,7 +36,6 @@ RUFF_SELECT = "B,F,E9,PLE,PLW,RET,SIM,ASYNC,RUF006,RUF012,S102,S110,S301,S307,S5
 TEST_FILE = re.compile(r"(^|/)(test_[^/]*|[^/]*_test)\.py$|(^|/)tests?/[^/]*\.py$")
 FRAME = re.compile(r"^(?P<path>[^\s:][^:\n]*\.py):(?P<line>\d+): ", re.MULTILINE)
 SURVIVOR = re.compile(r"^\s*(?P<name>\S+): (?:survived|no tests|timeout|suspicious)\s*$", re.MULTILINE)
-HUNK = re.compile(r"^@{2} -(?P<old>\d+)(?:,\d+)? \+(?P<new>\d+)(?:,\d+)? @{2}")
 FAILED_LOCATION_LIMIT = 100
 
 
@@ -330,28 +330,18 @@ def _mutmut_configuration(copy: str, source_paths: list[str]) -> None:
         stream.write(section)
 
 
-def _mutant_location(diff: str) -> tuple[str, int, int, str, str]:
-    """Funkcja wyznacza z różnicy mutanta plik, wiersz i kolumnę zmiany oraz wiersze przed i po zmianie."""
-    path, old_line, removed, added = "", 0, "", ""
-    current = 0
-    for row in diff.splitlines():
-        if row.startswith("--- "):
-            path = row[4:].strip()
-        match = HUNK.match(row)
-        if match:
-            current = int(match.group("old"))
+def _survivor_findings(program: str, copy: str, root: str, names: list[str], wanted: set[str], environment: dict) -> list[Finding]:
+    """Funkcja zamienia nazwy przeżyłych mutantów na ustalenia z wierszem pliku źródłowego, oryginałem i mutantem."""
+    found = []
+    for name in names[:FAILED_LOCATION_LIMIT]:
+        _, diff, _ = run_tool([program, "show", name], copy, 120, environment)
+        path, line, column, before, after = mutant_location(diff)
+        if not path or os.path.splitext(path)[0] not in wanted:
             continue
-        if not current:
-            continue
-        if row.startswith("-") and not row.startswith("---") and not removed:
-            old_line, removed = current, row[1:]
-            current += 1
-        elif row.startswith("+") and not row.startswith("+++") and removed and not added:
-            added = row[1:]
-        elif row.startswith(" "):
-            current += 1
-    column = next((index for index, (a, b) in enumerate(zip(removed, added)) if a != b), 0) + 1
-    return path, old_line, column, removed.strip(), added.strip()
+        line = file_line(os.path.join(root, path), diff, line)
+        found.append(Finding("mutation.survived", path, line, column, f"mutant przeżył: „{before}” zastąpiono „{after}”, a żaden test tego nie wykrył",
+                             "Dopisz test, który zawodzi dla zmienionego zachowania (wartość graniczna, dokładna asercja).", "mutation", ECOSYSTEM, reproduction=f"mutmut show {name}"))
+    return found
 
 
 def surviving_mutants(root: str, files: list[str] | None, config: dict, workdir: str) -> list[Finding]:
@@ -374,16 +364,7 @@ def surviving_mutants(root: str, files: list[str] | None, config: dict, workdir:
     names = [match.group("name") for match in SURVIVOR.finditer(listing)]
     if code != 0 and not names and not os.path.isdir(os.path.join(copy, "mutants")):
         raise ToolFailure(f"mutmut nie wykonał pracy (kod {code}): {errors.strip()[-200:]}")
-    wanted = {os.path.splitext(name)[0] for name in sources}
-    found = []
-    for name in names[:FAILED_LOCATION_LIMIT]:
-        _, diff, _ = run_tool([program, "show", name], copy, 120, environment)
-        path, line, column, before, after = _mutant_location(diff)
-        if not path or os.path.splitext(path)[0] not in wanted:
-            continue
-        found.append(Finding("mutation.survived", path, line, column, f"mutant przeżył: „{before}” zastąpiono „{after}”, a żaden test tego nie wykrył",
-                             "Dopisz test, który zawodzi dla zmienionego zachowania (wartość graniczna, dokładna asercja).", "mutation", ECOSYSTEM, reproduction=f"mutmut show {name}"))
-    return found
+    return _survivor_findings(program, copy, root, names, {os.path.splitext(name)[0] for name in sources}, environment)
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

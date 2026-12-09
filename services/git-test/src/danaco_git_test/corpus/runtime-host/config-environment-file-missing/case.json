@@ -4,7 +4,7 @@
     {
       "rule": "runtime-host.config-path-missing",
       "path": "host/etc/systemd/system/app.service",
-      "line": 5
+      "line": 15
     }
   ],
   "config": {

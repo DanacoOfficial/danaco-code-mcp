@@ -336,7 +336,7 @@ def tool_definitions() -> dict[str, core.ToolSpec]:
 def instructions() -> str:
     """Zwraca instrukcje programu git dołączane do wyniku otwarcia grupy DanacoGit."""
     return ("Repozytorium git w Danaco: GitStatus (stan), GitDiff (zmiany), GitLog (historia), GitShow (rewizja), GitBranch (gałęzie) "
-            f"i GitCommit (rewizja pod polityką: bez gałęzi chronionych, bez poświadczeń, bez push i force). GitTest weryfikuje projekt (błędy z plikiem i wierszem, tryb fix). GitRepository zakłada nowy projekt: drzewo katalogów, repozytorium z szablonu i repozytorium GitHub "
+            f"i GitCommit (rewizja pod polityką: bez gałęzi chronionych, bez poświadczeń, bez push i force). GitTest testuje i naprawia projekt (błędy z plikiem i wierszem; w trybie fix każda zmiana jest pokazana z różnicą i powodem, zweryfikowana i cofana przy regresji). GitRepository zakłada nowy projekt: drzewo katalogów, repozytorium z szablonu i repozytorium GitHub "
             f"z ustawieniami; to jedyna droga zakładania projektu. Stopka autorstwa: {policy.FOOTER}")
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

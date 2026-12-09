@@ -111,6 +111,15 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   tym samym przebiegiem co narzędzie `GitRepository`, z tymi samymi kontrolami parametrów i postacią wyniku; opcje odpowiadają polom narzędzia,
   `--arguments` i `--catalog` czytają JSON, `--json` zwraca wynik jako JSON; kody wyjścia 0, 1 (błąd przebiegu) i 2 (błąd parametrów).
   Testy w `services/git/tests/test_repository_cli.py`.
+- Tryb fix programu `danaco-git-test` 1.2.0 z weryfikacją poprawek (`fix_verification.py`): każda zmiana pliku trafia do podglądu jako zdarzenie
+  `fix-applied` z różnicą i powodem, po poprawkach obszar jest sprawdzany ponownie, a składnia i testy porównywane z bazową kontrolą; poprawka
+  z regresją jest cofana (`fix.reverted`), zmiana bez ustalenia zgłaszana (`fix.unexplained-change`), a niemożliwe cofnięcie zgłasza
+  `fix.revert-conflict`. Pole `fixes` raportu, klucz `fix.verify_tests` pliku `.github/git-test.json`. Testy w `services/git-test/tests/test_fix_verification.py`.
+- Formalny opis programu `services/git-test/program.md` (narzędzia, akcje i pola, polecenie i kody wyjścia, obszary, tryb fix, raport,
+  zmienne, testy i wdrożenie, wyjątki nagłówków korpusu). Opisy grupy DanacoGit i narzędzia GitTest (poziom startu sesji, wykaz grupy, pełny
+  opis narzędzia i instrukcje grupy) mówią o trybie fix z weryfikacją poprawek.
+- Nagłówki i stopki plików korpusu `services/git-test/src/danaco_git_test/corpus` w formatach z komentarzem (z przesunięciem jawnych numerów
+  wierszy w `case.json`) i pliku `tests/rule_corpus_pending.tsv`.
 
 ### Changed
 
@@ -183,6 +192,11 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   nie migracje bazy danych) ma wyjątek reguły `migrations.applied-changed` w `.github/standard-exceptions.tsv`.
 
 ### Fixed
+
+- `danaco-git-test` 1.2.1: raport podaje także poprawki cofnięte w kroku testów.
+- `danaco-git-test` 1.2.2: reguła `config.exceptions` wskazuje wiersz błędnego wpisu `.github/git-test-exceptions.tsv`, a nie zawsze wiersz 1;
+  `mutation.survived` podaje wiersz pliku, a nie wiersz liczony od początku funkcji z `mutmut show` (w pliku z nagłówkiem wskazywała złe miejsce);
+  `comments.function-missing` i `comments.sentence` nie traktują nagłówka pliku jako komentarza funkcji stojącej tuż pod nim.
 - Dostawca zdalny `danaco-git-test` mówił do `ProgramsRun` nieistniejącym kontraktem (pola `program`, `args`, pliki w base64, wynik `exit_code`), więc serwer odrzucał
   każde wywołanie. Teraz wysyła pole `command` i `timeout_s`; pliki wejściowe niesie polecenie, pliki wynikowe wracają w stdout, kod wyjścia czyta z `exitCode`, a brak programu,
   polecenie zablokowane przez przydział, wynik obcięty i polecenie dłuższe niż 20000 znaków są zgłaszane jawnie. Zgodność sprawdza test na prawdziwym serwerze Programs

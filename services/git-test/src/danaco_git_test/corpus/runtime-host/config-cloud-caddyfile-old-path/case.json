@@ -4,12 +4,12 @@
     {
       "rule": "runtime-host.config-path-missing",
       "path": "host/srv/nexus/shared/caddy/Caddyfile",
-      "line": 2
+      "line": 12
     },
     {
       "rule": "runtime-host.stale-layout-reference",
       "path": "host/srv/nexus/shared/caddy/Caddyfile",
-      "line": 2
+      "line": 12
     }
   ],
   "config": {

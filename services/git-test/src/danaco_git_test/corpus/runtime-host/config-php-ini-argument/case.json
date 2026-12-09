@@ -4,7 +4,7 @@
     {
       "rule": "runtime-host.config-path-missing",
       "path": "host/etc/php/nextcloud.ini",
-      "line": 3
+      "line": 13
     }
   ],
   "config": {

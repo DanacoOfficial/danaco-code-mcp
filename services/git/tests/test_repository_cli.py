@@ -89,7 +89,7 @@ class RepositoryCliTests(helpers.unittest.TestCase):
     def test_local_project_is_created_with_the_first_commit(self) -> None:
         code, out, err = self.run_main()
         self.assertEqual(code, 0, err)
-        repository = os.path.join(self.parent, "acme-sample", "repository")
+        repository = os.path.join(self.parent, "acme-sample", "repository", "main")
         self.assertTrue(os.path.isfile(os.path.join(repository, "README.md")))
         self.assertEqual(helpers.git(repository, "rev-list", "--count", "HEAD").strip(), "1")
         self.assertIn("pominięto github: local_only=true", out)
