@@ -29,6 +29,7 @@ from danaco_git_test.fix_changes import Change, Snapshot, reapply, restore, synt
 
 Notify = Callable[[str, str, dict], None]
 VERIFIED = "składnia i ponowna kontrola obszaru bez nowych ustaleń"
+SUMMARY_NAME = "poprawki i ich weryfikacja"
 DETAIL_DIFF_LINES = 40
 
 
@@ -103,11 +104,28 @@ def failing_tests(findings: list[Finding]) -> set[str]:
     return {f"{item.path}: {item.message.split(':', 1)[0]}" for item in findings if item.rule.startswith("test.")}
 
 
-def unfix(result: AreaResult, paths: set[str]) -> AreaResult:
-    """Funkcja zwraca wynik obszaru, w którym ustalenia plików `paths` nie są już poprawione; krok z takim ustaleniem ma status fail."""
+def reverted_lines(detail: list[str], paths: set[str], reason: str) -> tuple[list[str], bool]:
+    """Funkcja zamienia w opisie kroku poprawek werdykt `zachowana` plików `paths` na `cofnięta` z powodem; zwraca opis i informację, czy coś zamieniła."""
+    kept, lines, changed = f"zachowana: {VERIFIED}", [], False
+    for line in detail:
+        if line.endswith(kept) and line.split(" (", 1)[0] in paths:
+            line, changed = line[: -len(kept)] + f"cofnięta: {reason}", True
+        lines.append(line)
+    return lines, changed
+
+
+def unfix(result: AreaResult, paths: set[str], reason: str = "") -> AreaResult:
+    """Funkcja zwraca wynik obszaru, w którym ustalenia plików `paths` nie są już poprawione; krok z takim ustaleniem ma status fail.
+
+    Opis kroku jest aktualizowany: wiersze ustaleń tracą dopisek o poprawce, a w kroku poprawek werdykt zachowania pliku zmienia się na cofnięcie z powodem `reason`."""
     findings = [dataclasses.replace(item, fix_applied=False) if item.fix_applied and item.path in paths else item for item in result.findings]
+    renders = {old.render(): new.render() for old, new in zip(result.findings, findings) if old is not new}
+    detail = [renders.get(line, line) for line in result.detail]
     status = FAIL if findings != result.findings and any(not item.environment and not item.fix_applied for item in findings) else result.status
-    return AreaResult(result.area, result.name, status, result.seconds, result.detail, findings)
+    if reason and result.name == SUMMARY_NAME:
+        detail, changed = reverted_lines(detail, paths, reason)
+        status = FAIL if changed else status
+    return AreaResult(result.area, result.name, status, result.seconds, detail, findings)
 
 
 class FixVerifier:
@@ -201,7 +219,7 @@ class FixVerifier:
             detail.append(f"{change.path} ({change.kind}, {change.stat()}) {verdict}")
             detail.extend("    " + line for line in change.diff().splitlines()[:DETAIL_DIFF_LINES])
         detail.extend(item.render() for item in findings if item.rule == "fix.unexplained-change")
-        return AreaResult(area_id, "poprawki i ich weryfikacja", FAIL if findings else OK, 0.0, detail, findings)
+        return AreaResult(area_id, SUMMARY_NAME, FAIL if findings else OK, 0.0, detail, findings)
 
     def check_tests(self, run_tests: Callable[[], list[Finding]] | None, results: list[AreaResult]) -> AreaResult | None:
         """Uruchamia testy po poprawkach; nowy niezaliczony test (zaliczony na treści sprzed poprawek) cofa wszystkie zachowane poprawki przebiegu.
@@ -220,7 +238,7 @@ class FixVerifier:
         reason = "po poprawkach nie przechodzą testy, które przechodziły przed nimi: " + ", ".join(sorted(new)[:10])
         reverted = [self._revert(area_id, change, reason) for area_id, change in reversed(self.kept)]
         paths = {change.path for _area, change in self.kept}
-        results[:] = [unfix(result, paths) for result in results]
+        results[:] = [unfix(result, paths, reason) for result in results]
         self.kept = []
         return AreaResult("fix", "testy po poprawkach", FAIL, 0.0, [reason], reverted)
 

@@ -11,7 +11,7 @@
 """Silnik weryfikacji projektu Danaco: jedna biblioteka dla narzędzia MCP GitTest, polecenia danaco-git-test i szablonu repozytorium."""
 from __future__ import annotations
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 
 from danaco_git_test.area import Area, AreaContext  # noqa: E402
 from danaco_git_test.engine import run  # noqa: E402
