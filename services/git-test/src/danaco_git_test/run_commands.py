@@ -27,6 +27,7 @@ import time
 from collections.abc import Callable
 
 from danaco_git_test import runs
+from danaco_git_test.finding import SEVERITIES, severity_of
 from danaco_git_test.recorder import progress_line
 
 COMMANDS = ("runs", "status", "watch", "results", "stop", "resume")
@@ -81,7 +82,14 @@ def command_status(arguments: argparse.Namespace) -> int:
     """Wypisuje stan przebiegu z bieżącym krokiem, jednostkami niewykonanymi i ostatnimi ustaleniami."""
     log = runs.RunLog.open(arguments.run_id)
     data = describe(log.state(), log.findings())
-    lines = [progress_line(log.state()), f"status {data['status']}, commit {data['commit']}, korzeń {data['root']}"]
+    lines = [progress_line(log.state()), f"status {data['status']}, commit {data['commit']}, korzeń {data['root']}, dziennik {log.directory}"]
+    severities: dict[str, int] = {}
+    for item in log.findings():
+        level = item.get("severity") or severity_of(str(item.get("rule", "")))
+        severities[level] = severities.get(level, 0) + 1
+    data["by_severity"], data["run_directory"] = severities, log.directory
+    if severities:
+        lines.append("ustalenia według ważności: " + ", ".join(f"{level}={severities[level]}" for level in SEVERITIES if level in severities))
     if data["tests"].get("failed_names"):
         lines.append("niezaliczone testy: " + ", ".join(data["tests"]["failed_names"]))
     if data["pending"]:

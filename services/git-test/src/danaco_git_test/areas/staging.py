@@ -19,7 +19,7 @@ import os
 import re
 
 from danaco_git_test.area import Area, AreaContext
-from danaco_git_test.finding import Finding
+from danaco_git_test.finding import SKIPPED, AreaResult, Finding
 from danaco_git_test.registry import register
 
 CONFIG = "deploy/release.conf"
@@ -78,6 +78,27 @@ class Staging(Area):
     title = "staging: elementy, commit i testy dymne"
     scopes = ("release",)
     programs = ("python3",)
+
+    def skip_reason(self, ctx: AreaContext) -> str:
+        """Zwraca powód pominięcia obszaru, gdy repozytorium nie ma układu wydań ze stagingiem, albo pusty napis, gdy obszar ma co sprawdzić.
+
+        Powodem jest brak pliku `deploy/release.conf`, brak sekcji `[element:<nazwa>]` albo brak skryptu stanu `deploy/releases.py` przy domyślnym poleceniu stanu."""
+        if not os.path.isfile(ctx.path(CONFIG)):
+            return f"repozytorium nie ma pliku {CONFIG}, więc nie ma wydań w stagingu do sprawdzenia"
+        if not elements(ctx.read(CONFIG)):
+            return f"plik {CONFIG} nie ma sekcji [element:<nazwa>], więc nie opisuje elementów wydania w stagingu"
+        configuration = ctx.area_config(self.id)
+        if not configuration.get("status_command") and not os.path.isfile(ctx.path(STATUS_COMMAND[1])):
+            return (f"repozytorium nie ma skryptu stanu wydań {STATUS_COMMAND[1]}; ustaw polecenie stanu w polu areas.staging.status_command, "
+                    "gdy wydania prowadzi inny program")
+        return ""
+
+    def run(self, ctx: AreaContext) -> list[AreaResult]:
+        """Wykonuje obszar; repozytorium bez układu wydań ze stagingiem daje krok `skipped` z powodem zamiast ustalenia."""
+        reason = self.skip_reason(ctx)
+        if reason:
+            return [AreaResult(self.id, self.title, SKIPPED, 0.0, [f"pominięto: {reason}"], [])]
+        return super().run(ctx)
 
     def analyze(self, ctx: AreaContext) -> list[Finding]:
         """Zwraca ustalenia obszaru; repozytorium bez `deploy/release.conf` nie ma stagingu, więc obszar niczego nie zgłasza."""

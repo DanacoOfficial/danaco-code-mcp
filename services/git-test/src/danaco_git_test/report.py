@@ -15,7 +15,27 @@ import json
 from dataclasses import dataclass
 
 from danaco_git_test import VERSION
-from danaco_git_test.finding import FAIL, MISSING, OK, AreaResult
+from danaco_git_test.finding import FAIL, MISSING, OK, SEVERITIES, AreaResult
+
+
+def breakdown(findings: list[dict]) -> dict:
+    """Funkcja zwraca zestawienie ustaleń (słowników): liczby według poziomu ważności, obszaru, reguły oraz pary obszar i reguła, a także liczbę ustaleń blokujących."""
+    by_severity = {name: 0 for name in SEVERITIES}
+    by_area: dict[str, int] = {}
+    by_rule: dict[str, int] = {}
+    by_area_rule: dict[str, dict[str, int]] = {}
+    blocking = 0
+    for item in findings:
+        severity = item.get("severity") or "warning"
+        area, rule = item.get("area") or "-", item.get("rule", "")
+        by_severity[severity] = by_severity.get(severity, 0) + 1
+        by_area[area] = by_area.get(area, 0) + 1
+        by_rule[rule] = by_rule.get(rule, 0) + 1
+        by_area_rule.setdefault(area, {})[rule] = by_area_rule.get(area, {}).get(rule, 0) + 1
+        blocking += severity == "blocker" and not item.get("fix_applied")
+    ordered = lambda counts: dict(sorted(counts.items(), key=lambda pair: (-pair[1], pair[0])))  # noqa: E731
+    return {"total": len(findings), "blocking": blocking, "by_severity": {key: value for key, value in by_severity.items() if value},
+            "by_area": ordered(by_area), "by_rule": ordered(by_rule), "by_area_rule": {area: ordered(rules) for area, rules in sorted(by_area_rule.items())}}
 
 
 @dataclass
@@ -58,6 +78,8 @@ class Report:
         text = f"weryfikacja {VERSION}: zakres {self.scope}, tryb {self.mode}, {status['ok']} zaliczonych, {status['fail']} niezaliczonych, {status['missing']} z błędem braku programu"
         if manual or fixed:
             text += f", ustaleń {manual} ({', '.join(f'{rule}={number}' for rule, number in list(by_rule.items())[:8])}), poprawionych automatycznie {fixed}, do poprawy ręcznej {manual}"
+        blocking = sum(1 for result in self.results for item in result.findings if item.blocking)
+        text += f", blokujących wydanie {blocking}" if blocking else ""
         return text + f", czas {self.seconds:.1f} s"
 
     def render_text(self, limit: int = 25) -> str:
@@ -74,8 +96,11 @@ class Report:
     def to_dict(self) -> dict:
         """Zwraca raport jako słownik: wersja, zakres, tryb, wynik, liczby, kroki z ustaleniami (pola rule, path, line, column, message, expected, fix_applied)."""
         manual, fixed, by_rule = self.counts()
+        results = [result.to_dict() for result in self.results]
+        summary = breakdown([item for result in results for item in result["findings"]])
         return {"version": VERSION, "root": self.root, "scope": self.scope, "mode": self.mode, "seconds": round(self.seconds, 2), "passed": self.passed,
-                "findings_total": manual, "fixed_total": fixed, "by_rule": by_rule, "results": [result.to_dict() for result in self.results]}
+                "findings_total": manual, "fixed_total": fixed, "by_rule": by_rule, "blocking_total": summary["blocking"], "by_severity": summary["by_severity"],
+                "by_area": summary["by_area"], "results": results}
 
     def render_json(self) -> str:
         """Zwraca raport jako tekst JSON."""

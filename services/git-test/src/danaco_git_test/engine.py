@@ -181,8 +181,15 @@ def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: lis
         os.makedirs(own, exist_ok=True)
         return narrow(run_area(area, AreaContext(root, scope, mode, scoped, config, settings, chain, own, everything, scoped if scope in ("staged", "changed") else None)))
 
+    def notify(text: str, removed: list[str]) -> None:
+        """Zapisuje zmianę drzewa roboczego w chwili jej wykonania: zdarzenie `cleanup` dziennika przebiegu i wiersz podglądu postępu."""
+        if recorder is not None:
+            recorder.log.event("cleanup", message=text, removed=removed)
+            if recorder.progress is not None:
+                recorder.progress(text)
+
     try:
-        with cache.using(root) as cache_directory, sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir, cache_directory)):
+        with cache.using(root) as cache_directory, sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir, cache_directory), notify):
             scheduler.Scheduler(run_one, results, recorder, advance, jobs_for(mode, jobs)).run(selected)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

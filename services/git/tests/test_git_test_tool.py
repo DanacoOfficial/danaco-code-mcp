@@ -41,7 +41,8 @@ class GitTestToolTests(RepoCase):
     def test_tool_is_registered_in_the_git_group_with_the_documented_parameters(self) -> None:
         from danaco_git import tools
         definition = tools.tool_definitions()["GitTest"]
-        self.assertEqual(sorted(definition.properties), ["action", "areas", "background", "follow_commits", "format", "limit", "mode", "offset", "path", "run_id", "scope", "variant"])
+        self.assertEqual(sorted(definition.properties), ["action", "area", "areas", "background", "follow_commits", "format", "limit", "mode", "offset", "path", "rule", "run_id",
+                                                         "scope", "severity", "variant"])
         self.assertEqual(definition.properties["variant"]["enum"], ["fast", "vm", "github"])
         self.assertEqual(definition.properties["action"]["enum"], ["run", "status", "results", "stop", "resume", "list"])
         self.assertEqual(definition.properties["mode"]["enum"], ["check", "fix"])
@@ -89,6 +90,17 @@ class GitTestToolTests(RepoCase):
         rest = self.call(action="results", run_id=run_id, offset=1, limit=10)["structuredContent"]
         self.assertEqual((len(rest["findings"]), rest["next_offset"]), (2, None))
         self.assertIn(run_id, json.dumps(self.call(action="list")))
+
+    def test_status_and_results_give_the_summary_severity_and_filters(self) -> None:
+        run_id = self.conflict_run()["structuredContent"]["run_id"]
+        status = self.call(action="status", run_id=run_id)
+        summary = status["structuredContent"]["summary"]
+        self.assertEqual((summary["total"], summary["blocking"], summary["by_area"]), (3, 3, {"conflicts": 3}))
+        self.assertTrue(os.path.isdir(status["structuredContent"]["run_directory"]))
+        self.assertIn("blokujących wydanie 3", json.dumps(status, ensure_ascii=False))
+        page = self.call(action="results", run_id=run_id, severity="blocker", rule="conflict.")["structuredContent"]
+        self.assertEqual((page["total"], {item["severity"] for item in page["findings"]}), (3, {"blocker"}))
+        self.assertEqual(self.call(action="results", run_id=run_id, severity="style")["structuredContent"]["total"], 0)
 
     def test_background_run_returns_the_id_at_once_and_finishes(self) -> None:
         write(self.root, "c.py", "X = 1\n")

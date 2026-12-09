@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from danaco_git_test.finding import FAIL, OK, AreaResult, Finding
@@ -31,6 +31,35 @@ RULE = "tests.leaves-no-files"
 SANDBOX_AREAS = frozenset({"tests", "race", "mutation", "flaky", "migrations", "properties", "quality", "property-tests", "changed-tests", "shell-tests"})
 PROJECT_DEPTH = 2
 LISTED_LIMIT = 25
+#: Zbiór zawiera nazwy katalogów pozostałości uruchomień: instalacji zależności, pamięci podręcznych oraz korpusu i awarii fuzzera. Katalog, który w całości
+#: powstał w trakcie przebiegu, program usuwa po przebiegu i nie zgłasza go jako wycieku testów projektu.
+GENERATED_DIRECTORIES = frozenset({"node_modules", "__pycache__", ".pytest_cache", ".hypothesis", ".mypy_cache", ".ruff_cache", "mutants.out", ".nyc_output"})
+GENERATED_FUZZ = frozenset({"artifacts", "corpus", "coverage"})
+CLEANUP_TEXT = "usunięto katalogi utworzone w całości w trakcie przebiegu (powód: pozostałości uruchomień; drzewo wraca do stanu sprzed przebiegu): "
+
+
+def generated_root(path: str) -> str:
+    """Zwraca katalog pozostałości uruchomienia, w którym leży plik `path` (na przykład `pkg/node_modules` albo `crates/a/fuzz/artifacts`); pusty napis, gdy plik do żadnego nie należy."""
+    parts = path.split("/")
+    for index, part in enumerate(parts[:-1]):
+        if part in GENERATED_DIRECTORIES:
+            return "/".join(parts[:index + 1])
+        if part == "fuzz" and index + 1 < len(parts) - 1 and parts[index + 1] in GENERATED_FUZZ:
+            return "/".join(parts[:index + 2])
+    return ""
+
+
+def remove_generated(root: str, before: set[str], after: set[str]) -> list[str]:
+    """Usuwa katalogi pozostałości uruchomień, których wszystkie pliki są nowymi plikami nieśledzonymi (`after` bez `before`); zwraca usunięte katalogi."""
+    created = after - before
+    removed = []
+    for directory in sorted({generated_root(path) for path in created} - {""}):
+        full = os.path.join(root, directory)
+        inside = {os.path.relpath(os.path.join(current, name), root).replace(os.sep, "/") for current, _dirs, files in os.walk(full) for name in files}
+        if os.path.isdir(full) and not os.path.islink(full) and inside <= created:
+            shutil.rmtree(full, ignore_errors=True)
+            removed.append(directory + "/")
+    return removed
 
 
 def untracked_files(root: str) -> set[str]:
@@ -90,30 +119,46 @@ class RunSandbox:
                                  "Wyniki testów nie leżą w katalogu projektu.", "tests"))
         return found
 
-    def finish(self) -> AreaResult:
-        """Porównuje stan po testach ze stanem przed, usuwa katalog przebiegu i zwraca krok reguły."""
+    def finish(self, notify: Callable[[str, list[str]], None] | None = None) -> AreaResult:
+        """Porównuje stan po testach ze stanem przed, usuwa katalog przebiegu i zwraca krok reguły; `notify` dostaje opis usuniętych pozostałości w chwili usunięcia."""
         try:
+            removed = remove_generated(self.root, self.untracked, untracked_files(self.root))
+            if removed and notify is not None:
+                notify(CLEANUP_TEXT + ", ".join(removed[:LISTED_LIMIT]), removed)
             found = self.leaks()
         finally:
             shutil.rmtree(self.directory, ignore_errors=True)
         detail = [item.render() for item in found[:LISTED_LIMIT]]
+        if removed:
+            detail.append(CLEANUP_TEXT + ", ".join(removed[:LISTED_LIMIT]))
         return AreaResult("tests", RULE, FAIL if found else OK, time.perf_counter() - self.started, detail, found)
 
 
 @contextmanager
-def guarded(root: str, area_ids: list[str], parent: str | None, results: list[AreaResult], ignored: tuple[str, ...] = ()) -> Iterator[None]:
+def guarded(root: str, area_ids: list[str], parent: str | None, results: list[AreaResult], ignored: tuple[str, ...] = (),
+            notify: Callable[[str, list[str]], None] | None = None) -> Iterator[None]:
     """Menedżer kontekstu obejmuje przebieg obszarów; gdy któryś z nich uruchamia testy, po bloku dopisuje do `results` krok reguły tests.leaves-no-files.
 
-    Katalogi `ignored` (katalog roboczy przebiegu weryfikacji) są pomijane przy porównaniu wpisów katalogu projektu."""
+    Katalogi `ignored` (katalog roboczy przebiegu weryfikacji) są pomijane przy porównaniu wpisów katalogu projektu. Usunięcie pozostałości uruchomień trafia
+    do `notify` w chwili usunięcia (dziennik i podgląd przebiegu) oraz do raportu."""
     if not SANDBOX_AREAS.intersection(area_ids):
-        yield
+        before = untracked_files(root)
+        try:
+            yield
+        finally:
+            removed = remove_generated(root, before, untracked_files(root))
+            if removed:
+                text = CLEANUP_TEXT + ", ".join(removed[:LISTED_LIMIT])
+                if notify is not None:
+                    notify(text, removed)
+                results.append(AreaResult("engine", "sprzątanie pozostałości uruchomień", OK, 0.0, [text], []))
         return
     sandbox = RunSandbox(root, parent, ignored)
     with run_temporary_directory(sandbox.directory):
         try:
             yield
         finally:
-            results.append(sandbox.finish())
+            results.append(sandbox.finish(notify))
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

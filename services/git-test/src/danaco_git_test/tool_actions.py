@@ -22,7 +22,8 @@ import subprocess
 import sys
 
 from danaco_git_test import engine, github_runner, machines, run_commands, run_session, runs, settings
-from danaco_git_test.report import Report
+from danaco_git_test.finding import SEVERITIES, severity_of
+from danaco_git_test.report import Report, breakdown
 
 VARIANTS = ("fast", "vm", "github")
 REMOTE_VARIANTS = ("vm", "github")
@@ -89,21 +90,39 @@ def start_background(argv: list[str], resume: str = "") -> str:
     return log.id
 
 
-def status(run_id: str) -> dict:
-    """Funkcja zwraca opis stanu przebiegu (liczniki, bieżący krok, jednostki niewykonane, ostatnie ustalenia)."""
-    log = runs.RunLog.open(run_id)
-    return {**run_commands.describe(log.state(), log.findings()), "run_id": log.id}
-
-
-def results(run_id: str, offset: int, limit: int) -> dict:
-    """Funkcja zwraca stronę ustaleń przebiegu: z raportu końcowego albo zapisanych do tej pory, z polami `total`, `offset` i `next_offset`."""
-    log = runs.RunLog.open(run_id)
+def _all_findings(log: runs.RunLog) -> tuple[dict, list[dict]]:
+    """Funkcja zwraca raport przebiegu i jego ustalenia: z raportu końcowego albo zapisane do tej pory w `findings.jsonl`; brak poziomu ważności (dzienniki starszych wersji) uzupełnia z reguły."""
     report = log.report()
     found = [item for result in report.get("results", []) for item in result.get("findings", [])] if report.get("results") else log.findings()
+    return report, [item if item.get("severity") else {**item, "severity": severity_of(str(item.get("rule", "")))} for item in found]
+
+
+def status(run_id: str) -> dict:
+    """Funkcja zwraca opis stanu przebiegu: liczniki, bieżący krok, jednostki niewykonane, ostatnie ustalenia i katalog dziennika.
+
+    Pole `summary` podaje zestawienie ustaleń według poziomu ważności, obszaru i reguły."""
+    log = runs.RunLog.open(run_id)
+    _report, found = _all_findings(log)
+    return {**run_commands.describe(log.state(), log.findings()), "run_id": log.id, "run_directory": log.directory, "summary": breakdown(found)}
+
+
+def results(run_id: str, offset: int, limit: int, *, rule: str = "", area: str = "", severity: str = "") -> dict:
+    """Funkcja zwraca stronę ustaleń przebiegu z polami `total`, `offset` i `next_offset`, uporządkowaną od ustaleń blokujących wydanie.
+
+    Pola `rule` (przedrostek reguły), `area` i `severity` (poziom albo lista poziomów po przecinku) zawężają ustalenia, a pole `summary` podaje
+    zestawienie wszystkich ustaleń przebiegu."""
+    log = runs.RunLog.open(run_id)
+    report, every = _all_findings(log)
+    levels = {item.strip() for item in severity.split(",") if item.strip()}
+    found = [item for item in every if (not rule or str(item.get("rule", "")).startswith(rule)) and (not area or item.get("area") == area)
+             and (not levels or item.get("severity") in levels)]
+    order = {name: index for index, name in enumerate(SEVERITIES)}
+    found.sort(key=lambda item: order.get(item.get("severity", ""), len(order)))
     page = found[offset:offset + limit]
     following = offset + len(page)
     return {"run_id": log.id, "status": runs.summary(log.state())["status"], "partial": not report or bool(report.get("partial")), "total": len(found),
-            "offset": offset, "next_offset": following if following < len(found) else None, "findings": page}
+            "offset": offset, "next_offset": following if following < len(found) else None, "run_directory": log.directory, "summary": breakdown(every),
+            "findings": page}
 
 
 def stop(run_id: str) -> dict:

@@ -22,7 +22,7 @@ import unittest
 from unittest import mock
 
 import support
-from danaco_git_test import cli, engine, settings, status
+from danaco_git_test import VERSION, cli, engine, settings, status
 from danaco_git_test.finding import FAIL, MISSING, OK, AreaResult
 from danaco_git_test.report import Report
 
@@ -185,7 +185,7 @@ class OptionTests(LevelCase):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             cli.main(["--version"])
-        self.assertIn("danaco-git-test 1.1.0", out.getvalue())
+        self.assertIn(f"danaco-git-test {VERSION}", out.getvalue())
         _, out_text, _ = self.call("--list-areas")
         self.assertIn("etap static\tconflicts,whitespace,commits,dead-code", out_text)
 

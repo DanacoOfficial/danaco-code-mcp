@@ -26,6 +26,7 @@ import xml.etree.ElementTree as ElementTree
 from danaco_git_test import cache, test_events
 
 from danaco_git_test.techniques.compat import TOOLING_PREFIXES, Finding, ToolFailure, need, read_text, relative, run_tool
+from danaco_git_test.techniques.mypy_groups import module_name, mypy_groups  # noqa: F401
 
 ECOSYSTEM = "python"
 #: Wywołania, które FastAPI i Starlette wymagają w wartościach domyślnych parametrów (wstrzykiwanie zależności); reguła B008 nie jest dla nich wadą.
@@ -130,9 +131,17 @@ def _ruff_run(root: str, targets: list[str]) -> list[Finding]:
 
 
 def _mypy(root: str, targets: list[str], config: dict, workdir: str) -> list[Finding]:
-    """Funkcja uruchamia mypy w trybie ścisłym i przyrostowym z pamięcią podręczną repozytorium i zwraca błędy typów; inny kod wyjścia bez wyniku to ToolFailure."""
+    """Funkcja uruchamia mypy osobno dla każdej grupy plików bez powtórzonej nazwy modułu i zwraca błędy typów."""
+    found: list[Finding] = []
+    for index, group in enumerate(mypy_groups(targets)):
+        found += _mypy_group(root, group, config, workdir, index)
+    return found
+
+
+def _mypy_group(root: str, targets: list[str], config: dict, workdir: str, index: int = 0) -> list[Finding]:
+    """Funkcja uruchamia mypy dla jednej grupy plików i zwraca błędy typów; inny kod wyjścia bez wyniku to ToolFailure."""
     program = need("mypy")
-    environment = {"MYPY_CACHE_DIR": cache.path("mypy", os.path.join(workdir, "mypy-cache"))}
+    environment = {"MYPY_CACHE_DIR": cache.path("mypy" if not index else f"mypy-{index}", os.path.join(workdir, f"mypy-cache-{index}"))}
     interpreter = virtual_environment(root, config)[0]
     arguments = [program, "--strict", "--ignore-missing-imports", "--explicit-package-bases", *ANNOTATION_ARGUMENTS, "--output", "json", *(["--python-executable", interpreter] if interpreter else []),
                  *config.get("mypy_arguments", []), *targets]
@@ -214,13 +223,29 @@ def failed_tests(root: str, config: dict, workdir: str) -> list[Finding]:
     return found
 
 
+def tree_fingerprint(root: str) -> str:
+    """Funkcja zwraca odcisk stanu plików śledzonych repozytorium: commit HEAD i zmiany plików śledzonych względem HEAD.
+
+    Zmiana odcisku między powtórzeniami oznacza, że testy działały na różnej treści kodu. Pliki nieśledzone nie wchodzą do odcisku,
+    bo zapisują je także testy zależne od stanu."""
+    def git(*arguments: str) -> str:
+        return subprocess.run(["git", "-C", root, *arguments], capture_output=True, text=True, check=False, errors="replace").stdout
+    return git("rev-parse", "HEAD") + git("diff", "HEAD", "--no-ext-diff", "--binary")
+
+
 def flaky_tests(root: str, config: dict, workdir: str, repeats: int) -> list[Finding]:
     """Funkcja uruchamia testy kilka razy i zgłasza te, których wynik się zmienia między powtórzeniami (testy niestabilne)."""
     outcomes: dict[tuple[str, str], list[bool]] = {}
+    fingerprints = [tree_fingerprint(root)]
     for index in range(max(2, repeats)):
         for case in run_junit(root, config, workdir, f"flaky-{index}"):
             failed = case.find("failure") is not None or case.find("error") is not None
             outcomes.setdefault((case.get("classname", ""), case.get("name", "")), []).append(not failed)
+        fingerprints.append(tree_fingerprint(root))
+    if len(set(fingerprints)) > 1:
+        return [Finding("environment.tree-changed", ".", 0, 0, "pliki repozytorium zmieniły się między powtórzeniami testów, więc różne wyniki nie dowodzą niestabilności testów; "
+                        "kontrola testów niestabilnych jest niesprawdzona",
+                        "Nie zmieniaj plików w trakcie przebiegu albo uruchom przebieg z follow_commits=true (testy na migawce commita).", "flaky", ECOSYSTEM)]
     found = []
     for (classname, name), results in sorted(outcomes.items()):
         if len(set(results)) > 1:

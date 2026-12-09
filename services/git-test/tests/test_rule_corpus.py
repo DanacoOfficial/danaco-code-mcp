@@ -125,6 +125,9 @@ def table_corpus(counts: dict[str, list[int]]) -> None:
     add(counts, "engine.area-crashed", len(test_real_project_regressions.CRASH_BUGS), len(test_real_project_regressions.CRASH_GOODS))
     import test_runs  # noqa: PLC0415
     add(counts, "engine.step-stalled", len(test_runs.STALL_BUGS), len(test_runs.STALL_GOODS))
+    import test_reported_defects as defects  # noqa: PLC0415
+    add(counts, "engine.tool-failed", len(defects.TOOL_FAILURE_BUGS), len(defects.TOOL_FAILURE_GOODS))
+    add(counts, "test.failed.script", len(defects.SCRIPT_BUGS), len(defects.SCRIPT_GOODS))
     import test_speed  # noqa: PLC0415
     add(counts, "engine.budget-exceeded", len(test_speed.BUDGET_BUGS), len(test_speed.BUDGET_GOODS))
     for rule, names in test_property_checks.BUGS.items():

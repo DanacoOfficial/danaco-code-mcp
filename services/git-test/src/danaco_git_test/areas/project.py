@@ -121,11 +121,88 @@ class Audit(Area):
     programs = ("osv-scanner",)
 
     def analyze(self, ctx: AreaContext) -> list[Finding]:
-        """Uruchamia osv-scanner offline; niezerowy kod to ustalenie z końcówką wyjścia."""
-        done = ctx.run_program("osv-scanner", ["scan", "source", "--offline", "-r", "."])
-        if done.code == 0:
+        """Uruchamia osv-scanner offline z raportem JSON i zwraca jedno ustalenie na każdy podatny pakiet.
+
+        Ustalenie podaje plik manifestu lub blokady z wierszem pakietu, pakiet, wersję, identyfikatory i opis podatności oraz wersję z poprawką.
+        Kod 128 (brak manifestów) nie daje ustaleń, a inny kod bez raportu daje ustalenie środowiskowe z końcówką wyjścia."""
+        done = ctx.run_program("osv-scanner", ["scan", "source", "--offline", "--format", "json", "-r", "."])
+        if done.code in (0, 128):
             return []
-        return [Finding("audit.vulnerable-dependency", ".", 1, 1, "osv-scanner zgłosił podatne zależności: " + (done.stdout.strip().splitlines() or [""])[-1][:200], "Zaktualizuj zależności do wersji bez znanych podatności.", self.id)]
+        try:
+            report = json.loads(done.stdout[done.stdout.find("{"):]) if "{" in done.stdout else {}
+        except ValueError:
+            report = {}
+        found = audit_findings(ctx.root, report, self.id)
+        if found:
+            return found
+        lines = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+        if done.code == 1 and lines:
+            relevant = [line for line in lines if re.search(r"(?i)vulnerab|CVE-|GHSA-|PYSEC-|RUSTSEC-|GO-\d{4}-|affected", line) and not re.search(r"(?i)^0 vulnerabilit", line)]
+            summary = "; ".join((relevant or lines)[:5])[:600]
+            return [Finding("audit.vulnerable-dependency", ".", 1, 1, f"osv-scanner zgłosił podatne zależności (raport bez listy pakietów w formacie JSON): {summary}",
+                            "Zaktualizuj zależności do wersji bez znanych podatności; listę pakietów podaje osv-scanner scan source --offline --format table -r .", self.id,
+                            reproduction="osv-scanner scan source --offline -r .")]
+        tail = " ".join((done.stderr.strip() or done.stdout.strip()).splitlines()[-3:])[:400]
+        return [Finding("environment.audit-unavailable", ".", 1, 1, f"osv-scanner zakończył się kodem {done.code} bez listy podatnych pakietów: {tail}",
+                        "Zaktualizuj lokalną bazę osv-scanner (osv-scanner scan --offline-vulnerabilities --download-offline-databases) i powtórz audyt.", self.id)]
+
+
+def _fixed_versions(vulnerability: dict, package: str) -> list[str]:
+    """Funkcja zwraca wersje z poprawką podatności dla pakietu (zdarzenia `fixed` zakresów sekcji affected)."""
+    versions = []
+    for affected in vulnerability.get("affected", []) or []:
+        if (affected.get("package") or {}).get("name") != package:
+            continue
+        for entry in affected.get("ranges", []) or []:
+            versions += [event["fixed"] for event in entry.get("events", []) if event.get("fixed")]
+    return sorted(set(versions))
+
+
+def _package_line(root: str, manifest: str, package: str) -> int:
+    """Funkcja zwraca wiersz pierwszego wystąpienia nazwy pakietu w pliku manifestu albo blokady (1, gdy go nie ma)."""
+    try:
+        with open(os.path.join(root, manifest), encoding="utf-8", errors="replace") as stream:
+            for number, line in enumerate(stream, 1):
+                if re.search(rf"(?<![\w.-]){re.escape(package)}(?![\w.-])", line):
+                    return number
+    except OSError:
+        pass
+    return 1
+
+
+def vulnerability_text(package: dict, groups: list[dict], vulnerabilities: list[dict]) -> str:
+    """Funkcja zwraca opis podatnego pakietu: nazwa, wersja, ekosystem, identyfikatory podatności, najwyższa ocena CVSS i pierwszy opis podatności."""
+    identifiers = [", ".join(group.get("ids", [])) for group in groups]
+    severity = max((str(group.get("max_severity") or "") for group in groups), default="")
+    summary = next((item.get("summary") for item in vulnerabilities if item.get("summary")), "")
+    ecosystem = package.get("ecosystem", "")
+    text = f"pakiet {package.get('name', '?')} {package.get('version', '?')}" + (f" ({ecosystem})" if ecosystem else "")
+    text += f" ma {len(groups)} znanych podatności: {'; '.join(identifiers)}"
+    return text + (f"; najwyższa ocena CVSS {severity}" if severity else "") + (f". {summary}" if summary else "")
+
+
+def package_finding(root: str, manifest: str, entry: dict, area: str) -> Finding | None:
+    """Funkcja zwraca ustalenie jednego pakietu raportu osv-scanner albo None, gdy pakiet nie ma podatności."""
+    package = entry.get("package") or {}
+    name = package.get("name", "?")
+    vulnerabilities = entry.get("vulnerabilities", []) or []
+    if not vulnerabilities:
+        return None
+    message = vulnerability_text(package, entry.get("groups") or [{"ids": [item.get("id", "?")]} for item in vulnerabilities], vulnerabilities)
+    fixed = sorted({value for item in vulnerabilities for value in _fixed_versions(item, name)})
+    expected = f"zaktualizuj {name} do wersji {fixed[-1]} lub nowszej" if fixed else f"zastąp pakiet {name} albo przypnij wersję bez podatności (baza nie podaje wersji z poprawką)"
+    return Finding("audit.vulnerable-dependency", manifest, _package_line(root, manifest, name), 1, message, expected, area,
+                   reproduction=f"osv-scanner scan source --offline -r {manifest}")
+
+
+def audit_findings(root: str, report: dict, area: str = "audit") -> list[Finding]:
+    """Funkcja zwraca ustalenia raportu JSON osv-scanner: jedno na podatny pakiet z miejscem w manifeście, wersją, identyfikatorami, opisem i wersją z poprawką."""
+    found = []
+    for result in report.get("results", []) or []:
+        source = (result.get("source") or {}).get("path", "")
+        manifest = os.path.relpath(source, root) if os.path.isabs(source) else (source or ".")
+        found += [item for entry in result.get("packages", []) or [] for item in [package_finding(root, manifest, entry, area)] if item is not None]
+    return found
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
