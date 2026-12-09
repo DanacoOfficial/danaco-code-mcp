@@ -60,7 +60,7 @@ PROPERTIES = {
     "offset": {"type": "integer", "minimum": 0, "description": "Początek strony ustaleń dla results. Domyślnie 0."},
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Rozmiar strony ustaleń dla results. Domyślnie 100."},
     "path": {"type": "string", "description": "Katalog w repozytorium git (także podkatalog). Domyślnie katalog roboczy serwera."},
-    "mode": {"type": "string", "enum": list(engine.MODES), "description": "check: tylko sprawdza; fix: stosuje poprawki bezpieczne. Domyślnie check."},
+    "mode": {"type": "string", "enum": list(engine.MODES), "description": "check: tylko sprawdza; fix: stosuje poprawki bezpieczne, każdą zmianę pokazuje w podglądzie z różnicą i powodem, weryfikuje ją (składnia, ponowna kontrola, testy) i cofa poprawkę z regresją. Domyślnie check."},
     "scope": {"type": "string", "enum": list(SCOPES), "description": "Zakres: staged (indeks), changed (zmiany względem gałęzi bazowej), full (wszystkie pliki), release (pełny z obszarami wydania). Domyślnie full."},
     "areas": {"type": "array", "items": {"type": "string"}, "description": "Identyfikatory obszarów; [\"list\"] zwraca wykaz obszarów. Domyślnie wszystkie obszary zakresu."},
     "format": {"type": "string", "enum": ["text", "json"], "description": "Postać tekstu wyniku: text albo json. Domyślnie text."},

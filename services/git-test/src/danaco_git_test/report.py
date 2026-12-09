@@ -12,7 +12,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from danaco_git_test import VERSION
 from danaco_git_test.finding import FAIL, MISSING, OK, SEVERITIES, AreaResult
@@ -47,6 +47,7 @@ class Report:
     mode: str
     results: list[AreaResult]
     seconds: float
+    fixes: list[dict] = field(default_factory=list)  # Lista opisuje zmiany plików trybu fix polami area, path, change, stat, reason, status, verification i diff.
 
     @property
     def passed(self) -> bool:
@@ -80,6 +81,10 @@ class Report:
             text += f", ustaleń {manual} ({', '.join(f'{rule}={number}' for rule, number in list(by_rule.items())[:8])}), poprawionych automatycznie {fixed}, do poprawy ręcznej {manual}"
         blocking = sum(1 for result in self.results for item in result.findings if item.blocking)
         text += f", blokujących wydanie {blocking}" if blocking else ""
+        if self.fixes:
+            states = {name: sum(1 for item in self.fixes if item["status"] == name) for name in ("verified", "reverted", "conflict", "unexplained")}
+            text += (f", zmienionych plików {len(self.fixes)} (zachowanych po weryfikacji {states['verified']}, cofniętych {states['reverted']},"
+                     f" konfliktów cofnięcia {states['conflict']}, zmian bez poprawki {states['unexplained']})")
         return text + f", czas {self.seconds:.1f} s"
 
     def render_text(self, limit: int = 25) -> str:
@@ -100,7 +105,7 @@ class Report:
         summary = breakdown([item for result in results for item in result["findings"]])
         return {"version": VERSION, "root": self.root, "scope": self.scope, "mode": self.mode, "seconds": round(self.seconds, 2), "passed": self.passed,
                 "findings_total": manual, "fixed_total": fixed, "by_rule": by_rule, "blocking_total": summary["blocking"], "by_severity": summary["by_severity"],
-                "by_area": summary["by_area"], "results": results}
+                "by_area": summary["by_area"], "fixes": list(self.fixes), "results": results}
 
     def render_json(self) -> str:
         """Zwraca raport jako tekst JSON."""

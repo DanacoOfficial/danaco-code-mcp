@@ -128,6 +128,10 @@ def table_corpus(counts: dict[str, list[int]]) -> None:
     import test_reported_defects as defects  # noqa: PLC0415
     add(counts, "engine.tool-failed", len(defects.TOOL_FAILURE_BUGS), len(defects.TOOL_FAILURE_GOODS))
     add(counts, "test.failed.script", len(defects.SCRIPT_BUGS), len(defects.SCRIPT_GOODS))
+    import test_fix_verification as fixes  # noqa: PLC0415
+    add(counts, "fix.reverted", len(fixes.REVERT_BUGS), len(fixes.REVERT_GOODS))
+    add(counts, "fix.unexplained-change", len(fixes.UNEXPLAINED_BUGS), len(fixes.UNEXPLAINED_GOODS))
+    add(counts, "fix.revert-conflict", len(fixes.CONFLICT_BUGS), len(fixes.CONFLICT_GOODS))
     import test_speed  # noqa: PLC0415
     add(counts, "engine.budget-exceeded", len(test_speed.BUDGET_BUGS), len(test_speed.BUDGET_GOODS))
     for rule, names in test_property_checks.BUGS.items():

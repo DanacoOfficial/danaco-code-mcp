@@ -34,6 +34,7 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 | `danaco_git_test/techniques/properties/go_fuzz.py`, `rust_fuzz.py`, `typescript_fuzz.py` | fuzzing właściwości Go, Rust i TypeScript |
 | `danaco_git_test/techniques/detect_rust_race.py` | ThreadSanitizer i Miri dla Rust (obszar `race`) |
 | `danaco_git_test/techniques/mypy_groups.py` | podział plików Pythona na wywołania mypy bez powtórzonej nazwy modułu (obszar `static-deep`) |
+| `danaco_git_test/fix_changes.py`, `fix_verification.py` | tryb fix: zapis stanu plików przed obszarem, różnica każdej zmiany, weryfikacja poprawki i cofnięcie poprawki z regresją |
 | `danaco_git_test/techniques/web/site_pages.py` | strony HTML katalogu serwowanego bez stron wykluczonych przez `.gitignore` (obszar `runtime`) |
 | `danaco_git_test/techniques/performance/` | budżety paczek (`bundles.py`), regresja benchmarków (`benchmarks.py`), lintery wydajności (`lint.py`) |
 | `danaco_git_test/cli.py` | polecenie `danaco-git-test` (`python3 -m danaco_git_test`, launcher `bin/danaco-git-test`) z poziomami haków |
@@ -111,6 +112,36 @@ Akcja `status` narzędzia GitTest podaje katalog dziennika przebiegu (`run_direc
 obszar i reguła). Akcja `results` przyjmuje pola `rule` (przedrostek reguły), `area` i `severity` (poziom albo kilka po przecinku), porządkuje ustalenia od
 blokujących wydanie i dołącza `summary` wszystkich ustaleń. Wyjście programu, który nie wykonał pracy (`ProviderError`), daje ustalenie `engine.tool-failed` z
 komunikatem programu, więc krok `fail` zawsze ma co najmniej jedno ustalenie.
+
+## Tryb fix: poprawki weryfikowane
+
+W trybie fix (opcja `--fix` polecenia, pole `mode` o wartości `fix` narzędzia GitTest) obszary działają po kolei (jedna jednostka naraz). Przed każdym obszarem program zapisuje stan plików
+repozytorium (rozmiar i czas zmiany, treść plików różnych od indeksu i nieśledzonych), a po obszarze wyznacza każdy zmieniony, dodany i usunięty plik
+(bez pozostałości uruchomień). Każda zmiana jest ogłaszana w chwili wykrycia, przed weryfikacją: zdarzenie `fix-applied` dziennika przebiegu (`events.jsonl`)
+z polami `area`, `path`, `change` (`added`, `modified`, `deleted`), `stat` (liczba dodanych i usuniętych wierszy), `reason` (reguły i komunikaty ustaleń z
+poprawką tego pliku) i `diff` (różnica unified, najwyżej 120 wierszy) oraz wiersze podglądu postępu z tekstem i pierwszymi 40 wierszami różnicy.
+
+Weryfikacja poprawki obszaru:
+
+| Krok | Kryterium zachowania | Skutek niespełnienia |
+|---|---|---|
+| składnia | plik `.py`, `.json` i `.toml` poprawny przed zmianą jest poprawny po zmianie | cofnięcie pliku |
+| ponowna kontrola | obszar w trybie check zgłasza w zmienionym pliku dla każdej reguły najwyżej tyle ustaleń, ile było przed poprawką bez ustaleń poprawionych; przy zmianie nazwy pliku liczby są sumowane po wszystkich zmienionych plikach | cofnięcie pliku; gdy po cofnięciu części plików kontrola nadal zgłasza nowe ustalenia, cofnięcie wszystkich zmian obszaru |
+| testy po poprawkach | po wszystkich obszarach obszar `tests` w trybie check nie ma niezaliczonego testu, który przechodzi na treści sprzed poprawek (porównanie z przebiegiem testów na treści sprzed poprawek) | cofnięcie wszystkich zachowanych poprawek przebiegu |
+
+Cofnięcie przywraca treść sprzed poprawki tylko wtedy, gdy plik ma nadal treść po poprawce (zapis atomowy z zachowaniem praw pliku). Zdarzenia: `fix-verified`,
+`fix-reverted`, `fix-revert-conflict`, `fix-unexplained`, `fix-tests`, `fix-tests-baseline`, `fix-tests-passed`. Ustalenia:
+
+| Reguła | Poziom | Znaczenie |
+|---|---|---|
+| `fix.reverted` | warning | poprawka nie przeszła weryfikacji i została cofnięta; komunikat podaje powód i cofniętą różnicę, a ustalenia pliku nie są już oznaczone jako poprawione |
+| `fix.revert-conflict` | error | poprawka nie przeszła weryfikacji, ale plik zmienił się po poprawce, więc program niczego nie zapisał |
+| `fix.unexplained-change` | error | plik zmienił się w trakcie obszaru bez ustalenia z poprawką (na przykład edycja użytkownika); program tej zmiany nie cofa |
+
+Każdy obszar ze zmianami dostaje krok `poprawki i ich weryfikacja` z wierszem na plik (rodzaj, skrót, wynik weryfikacji) i początkiem różnicy. Raport JSON ma
+pole `fixes` (lista zmian z polami `area`, `path`, `change`, `stat`, `reason`, `status` o wartości `verified`, `reverted`, `conflict` albo `unexplained`,
+`verification` i `diff`), a podsumowanie tekstowe liczby plików zachowanych, cofniętych, konfliktów i zmian bez poprawki. Klucz `fix.verify_tests` pliku
+`.github/git-test.json` (domyślnie `true`) włącza krok testów po poprawkach.
 
 ## Kto korzysta
 Agenci i hooki projektów Danaco (narzędzie MCP, polecenie), wydania na innych hostach (polecenie) i autorzy obszarów kontroli.

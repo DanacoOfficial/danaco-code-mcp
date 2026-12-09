@@ -35,6 +35,7 @@ SEVERITY_PREFIXES: dict[str, str] = {
     "dependencies.lockfile-mismatch": ERROR, "engine.": ERROR, "config.": ERROR, "staging.": ERROR, "design.tokens-invalid": ERROR,
     "headers.": STYLE, "comments.": STYLE, "names.": STYLE, "docs.": STYLE, "seo.": STYLE, "commits.": STYLE, "design.literal-color": STYLE,
     "design.token-unused": STYLE, "dead-code.": STYLE, "worktree.": WARNING,
+    "fix.revert-conflict": ERROR, "fix.unexplained-change": ERROR, "fix.reverted": WARNING,
 }
 #: Ustalenia programów zewnętrznych mają regułę `program:poziom` albo `program:kod`; poziom programu wyznacza ważność.
 TOOL_LEVELS = {"error": ERROR, "fatal": BLOCKER, "warning": WARNING, "note": STYLE, "info": STYLE, "style": STYLE, "convention": STYLE, "refactor": STYLE}
