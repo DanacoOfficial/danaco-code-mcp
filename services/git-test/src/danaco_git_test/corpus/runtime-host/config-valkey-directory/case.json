@@ -4,7 +4,7 @@
     {
       "rule": "runtime-host.config-path-missing",
       "path": "host/etc/valkey/valkey.conf",
-      "line": 2
+      "line": 12
     }
   ],
   "config": {

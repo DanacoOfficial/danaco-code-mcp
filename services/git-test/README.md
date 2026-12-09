@@ -17,6 +17,7 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 ## Wykaz
 | Plik/katalog | Rola |
 |---|---|
+| `program.md` | formalny opis programu: narzędzia i poziomy opisu, akcje i pola, polecenie i kody wyjścia, obszary, tryb fix, raport, zmienne, testy, wdrożenie i wyjątki nagłówków korpusu |
 | `danaco_git_test/area.py` | interfejs wtyczki: klasa `Area` i kontekst `AreaContext` |
 | `danaco_git_test/registry.py` | rejestracja i wykrywanie obszarów (wbudowane i wtyczki zewnętrzne) |
 | `danaco_git_test/providers.py` | dostawca programów: lokalny, zdalny, łańcuch, błąd braku programu |
@@ -26,6 +27,7 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 | `danaco_git_test/status.py` | status commita `danaco/git-test` w GitHub (program `gh`) |
 | `danaco_git_test/report.py`, `finding.py` | raport (tekst, JSON) i model ustalenia |
 | `danaco_git_test/corpus.py`, `corpus/` | korpus wstrzykniętych błędów obszarów |
+| `danaco_git_test/techniques/mutant_location.py` | miejsce przeżyłego mutanta mutmut: plik, wiersz pliku źródłowego (różnica `mutmut show` obejmuje wyciętą funkcję), kolumna, wiersze przed i po zmianie |
 | `danaco_git_test/areas/` | obszary wbudowane (moduł na rodzinę kontroli); wzorzec: `conflicts.py`; `repository.py`: białe znaki, commity, martwy kod, testy powłoki, jakość testów, testy dotknięte zmianą, testy właściwości |
 | `danaco_git_test/machines.py` | wariant `vm`: sesje testowe brokera maszyn dla platform projektu, raport z polem `machine` ustaleń |
 | `danaco_git_test/github_runner.py`, `github_job.py`, `github_workflow.py` | wariant `github`: uruchomienia workflow na hoście, krok workflow w zadaniu GitHub, treść i instalacja workflow |

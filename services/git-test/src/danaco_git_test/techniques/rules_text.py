@@ -174,7 +174,17 @@ def _documented_before(lines: list[str], line: int, language: str) -> str | None
     while index >= 0 and (lines[index].strip().startswith(("//", "/*", "*", "///", "*/")) or lines[index].strip().endswith("*/")):
         collected.insert(0, lines[index].strip())
         index -= 1
+    if index < 0 or (index == 0 and lines[0].startswith("#!")):
+        collected = _without_file_header(collected)
     return " ".join(collected) if collected else None
+
+
+def _without_file_header(collected: list[str]) -> list[str]:
+    """Zwraca część bloku komentarza sięgającego początku pliku, która leży po nagłówku pliku (wiersz Copyright, koniec na wierszu License)."""
+    if not any("Copyright" in row for row in collected):
+        return collected
+    ends = [position for position, row in enumerate(collected) if "License:" in row]
+    return collected[ends[-1] + 1:] if ends else []
 
 
 def comment_findings(root: str, files: list[str], config: dict) -> list[Finding]:

@@ -4,7 +4,7 @@
     {
       "rule": "runtime-host.unit-workdir-missing",
       "path": "host/etc/systemd/system/app.service",
-      "line": 3
+      "line": 13
     }
   ],
   "config": {

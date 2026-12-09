@@ -57,7 +57,7 @@ class Configurability(Area):
         settings["env_prefix"] = environment_prefix(ctx.root, settings, ctx.git("config", "--get", "remote.origin.url"))
         raw, errors = configurability.scan(contents, env_text, settings, exceptions)
         found = [Finding(f"config.{item.rule}", item.path, item.line or 1, 1, item.text, item.hint, self.id) for item in raw]
-        found += [Finding("config.exceptions", EXCEPTIONS_FILE, 1, 1, error, "Popraw wiersz wyjątku: reguła, wzorzec ścieżki, wzorzec treści i uzasadnienie.", self.id) for error in errors]
+        found += [Finding("config.exceptions", EXCEPTIONS_FILE, number, 1, error, "Popraw wiersz wyjątku: reguła, wzorzec ścieżki, wzorzec treści i uzasadnienie.", self.id) for number, error in errors]
         return found
 
 
