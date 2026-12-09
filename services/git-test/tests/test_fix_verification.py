@@ -152,6 +152,12 @@ class FixVerifierTests(support.Repository):
         self.assertEqual(self.read("a.py"), "def value():\n  return 1\n")
         self.assertFalse(results[0].findings[0].fix_applied)
         self.assertIn("tests/test_a.py: test_value", step.findings[0].message)
+        summary = results[-1]
+        self.assertEqual(summary.status, FAIL)
+        self.assertTrue(summary.detail[0].startswith("a.py (modified, "))
+        self.assertIn("cofnięta: po poprawkach nie przechodzą testy", summary.detail[0])
+        self.assertNotIn("Poprawiono automatycznie.", results[0].detail[0])
+        self.assertEqual(results[0].detail[0], results[0].findings[0].render())
 
     def test_failing_test_present_before_fix_keeps_fix(self):
         results = self.guard(GOOD)
