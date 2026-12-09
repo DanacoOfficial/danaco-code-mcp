@@ -133,15 +133,175 @@ def _case_finding(root: str, suite: dict, case: dict) -> Finding:
                    reproduction=f"vitest run {relative(root, suite.get('name', ''))} -t \"{case.get('title')}\"", stack=tuple(f"{p}:{n}:{c}" for p, n, c in frames))
 
 
+VITEST, NODE_TEST, SCRIPT, NO_RUNNER = "vitest", "node", "script", ""
+NPM_PLACEHOLDER = "no test specified"
+TAP_FAILURE = re.compile(r"^(?P<indent>\s*)not ok \d+ - (?P<name>.*?)\s*(?:#.*)?$")
+TAP_FIELD = re.compile(r"^\s*(?P<key>location|error|failureType|code):\s*(?P<value>.*)$")
+TAP_LOCATION = re.compile(r"^['\"]?(?P<path>.+?):(?P<line>\d+):(?P<column>\d+)['\"]?$")
+MISSING_DEPENDENCY = ("Cannot find module", "ERR_MODULE_NOT_FOUND", "command not found", "not recognized as an internal or external command", "Cannot find package")
+
+
+def package_manifest(root: str, directory: str) -> dict:
+    """Funkcja zwraca treść `package.json` składnika (pusty słownik, gdy pliku nie ma albo jest niepoprawny)."""
+    try:
+        data = json.loads(read_text(os.path.join(root, directory, "package.json")))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def test_runner(root: str, directory: str) -> str:
+    """Funkcja rozpoznaje program testowy składnika ze skryptu `test` pliku `package.json`: vitest, `node --test` albo inny skrypt.
+
+    Bez skryptu (albo ze skryptem zastępczym npm) program wynika z zależności vitest albo z importów plików testów (`vitest` albo `node:test`);
+    bez żadnej wskazówki funkcja zwraca pusty napis (brak programu testowego)."""
+    manifest = package_manifest(root, directory)
+    script = str((manifest.get("scripts") or {}).get("test") or "")
+    dependencies = {**(manifest.get("dependencies") or {}), **(manifest.get("devDependencies") or {})}
+    if script and NPM_PLACEHOLDER not in script:
+        if re.search(r"\bvitest\b", script):
+            return VITEST
+        if re.search(r"\bnode\b[^&|;]*--test\b", script):
+            return NODE_TEST
+        return SCRIPT
+    if "vitest" in dependencies:
+        return VITEST
+    return imported_runner(root, directory)
+
+
+def imported_runner(root: str, directory: str) -> str:
+    """Funkcja zwraca program testowy z importów plików testów składnika: vitest, `node:test` albo pusty napis, gdy pliki testów nie importują żadnego z nich."""
+    base = os.path.join(root, directory)
+    for current, names, files in os.walk(base):
+        names[:] = [name for name in names if name not in ("node_modules", ".git", "dist", "build")]
+        for name in files:
+            relative_name = os.path.relpath(os.path.join(current, name), root).replace(os.sep, "/")
+            if not name.endswith(SOURCE_EXTENSIONS) or not is_test_path(relative_name):
+                continue
+            text = read_text(os.path.join(current, name))
+            if re.search(r"""from\s+["']vitest["']|require\(["']vitest["']\)""", text):
+                return VITEST
+            if re.search(r"""["']node:test["']""", text):
+                return NODE_TEST
+    return NO_RUNNER
+
+
+def package_manager(root: str, directory: str) -> str:
+    """Funkcja zwraca menedżer pakietów składnika według pliku blokady (pnpm, yarn, bun), a domyślnie npm; szuka blokady od katalogu składnika w górę do korzenia."""
+    current = os.path.join(root, directory)
+    while True:
+        for lock, manager in (("pnpm-lock.yaml", "pnpm"), ("yarn.lock", "yarn"), ("bun.lockb", "bun"), ("bun.lock", "bun"), ("package-lock.json", "npm")):
+            if os.path.isfile(os.path.join(current, lock)):
+                return manager
+        if os.path.realpath(current) == os.path.realpath(root) or os.path.dirname(current) == current:
+            return "npm"
+        current = os.path.dirname(current)
+
+
+def script_line(root: str, directory: str) -> int:
+    """Funkcja zwraca wiersz skryptu `test` w `package.json` składnika (1, gdy go nie ma)."""
+    try:
+        lines = read_text(os.path.join(root, directory, "package.json")).splitlines()
+    except OSError:
+        return 1
+    return next((index for index, line in enumerate(lines, 1) if re.search(r'"test"\s*:', line)), 1)
+
+
+def tap_fields(lines: list[str]) -> dict[str, str]:
+    """Funkcja zwraca pola bloku YAML wpisu TAP (location, error, failureType, code) z wierszy po wierszu `not ok`, do końca bloku albo kolejnego wpisu."""
+    fields: dict[str, str] = {}
+    for following in lines:
+        if TAP_FAILURE.match(following) or re.match(r"^\s*ok \d+ - ", following) or following.strip() == "...":
+            break
+        field = TAP_FIELD.match(following)
+        if field and field.group("key") not in fields:
+            fields[field.group("key")] = field.group("value").strip().strip("'\"|>-").strip()
+    return fields
+
+
+def parse_tap(root: str, directory: str, output: str) -> list[tuple[str, str, int, int, str]]:
+    """Funkcja zwraca niezaliczone testy z wyjścia TAP programu `node --test` jako krotki (nazwa, plik, wiersz, kolumna, komunikat).
+
+    Wpisy zbiorcze grup (failureType subtestsFailed) powtarzają błędy testów podrzędnych, więc funkcja je pomija."""
+    found = []
+    lines = output.splitlines()
+    for index, line in enumerate(lines):
+        match = TAP_FAILURE.match(line)
+        if not match:
+            continue
+        fields = tap_fields(lines[index + 1:index + 40])
+        if "subtestsFailed" in fields.get("failureType", ""):
+            continue
+        location = TAP_LOCATION.match(fields.get("location", ""))
+        path, line_number, column = (relative(root, location.group("path")), int(location.group("line")), int(location.group("column"))) if location else (directory, 0, 0)
+        message = fields.get("error") or "test zawiódł"
+        if not fields.get("error"):
+            tail = [item.strip() for item in lines[index + 1:index + 40] if item.strip().startswith(("Error", "AssertionError", "expected", "actual"))]
+            message = "; ".join(tail[:3]) or message
+        found.append((match.group("name"), path, line_number, column, message))
+    return found
+
+
+def node_test_failures(root: str, directory: str, config: dict) -> list[Finding]:
+    """Funkcja uruchamia testy składnika programem `node --test` z reporterem TAP i zwraca niezaliczone testy z miejscem asercji.
+
+    Polecenie to skrypt `test` (albo `node --test` bez skryptu); niezerowy kod bez rozpoznanych testów daje ustalenie skryptu."""
+    manager = package_manager(root, directory)
+    script = str((package_manifest(root, directory).get("scripts") or {}).get("test") or "")
+    command = [need(manager), "run", "test"] + (["--silent"] if manager == "npm" else []) if script and NPM_PLACEHOLDER not in script else [need("node"), "--test"]
+    code, output, errors = run_tool(command, os.path.join(root, directory), int(config.get("test_timeout", 1800)),
+                                    {"NODE_OPTIONS": "--test-reporter=tap", "FORCE_COLOR": "0", "NO_COLOR": "1"})
+    failures = parse_tap(root, directory, output + "\n" + errors)
+    found = [Finding("test.failed.assertion" if "assert" in message.lower() or "expected" in message.lower() else "test.failed.exception", path, line, column,
+                     f"test „{name}” nie przeszedł: {message}", "Test ma przejść; popraw kod albo oczekiwanie testu.", "tests", ECOSYSTEM,
+                     reproduction=f"cd {os.path.join(root, directory)} && node --test --test-name-pattern=\"{name}\"")
+             for name, path, line, column, message in failures]
+    if code != 0 and not found:
+        found = script_failure(root, directory, manager, code, output, errors)
+    return found
+
+
+def script_failure(root: str, directory: str, manager: str, code: int, output: str, errors: str) -> list[Finding]:
+    """Funkcja zwraca ustalenie niezaliczonego skryptu `test` z miejscem w wierszu skryptu pliku `package.json` i końcem wyjścia.
+
+    Brak zainstalowanych zależności składnika daje ustalenie środowiskowe z poleceniem instalacji."""
+    manifest = os.path.join(directory, "package.json") if directory != "." else "package.json"
+    tail = " ".join((errors.strip() or output.strip()).splitlines()[-6:])[-600:]
+    if any(marker in output + errors for marker in MISSING_DEPENDENCY) and not os.path.isdir(os.path.join(root, directory, "node_modules")):
+        return [Finding("environment.missing-dependency", manifest, script_line(root, directory), 1,
+                        f"skrypt test składnika {directory} nie uruchomił testów, bo brak zainstalowanych zależności: {tail}",
+                        f"zainstaluj zależności poleceniem `{manager} install` w katalogu {directory}", "tests", ECOSYSTEM)]
+    return [Finding("test.failed.script", manifest, script_line(root, directory), 1, f"skrypt test składnika {directory} zakończył się kodem {code}: {tail}",
+                    "Skrypt test ma zakończyć się kodem 0; popraw niezaliczone testy wskazane w wyjściu.", "tests", ECOSYSTEM,
+                    reproduction=f"cd {os.path.join(root, directory)} && {manager} run test")]
+
+
+def script_failures(root: str, directory: str, config: dict) -> list[Finding]:
+    """Funkcja uruchamia skrypt `test` składnika menedżerem pakietów projektu i zwraca ustalenie, gdy skrypt kończy się kodem różnym od 0."""
+    manager = package_manager(root, directory)
+    code, output, errors = run_tool([need(manager), "run", "test"], os.path.join(root, directory), int(config.get("test_timeout", 1800)),
+                                    {"CI": "1", "FORCE_COLOR": "0", "NO_COLOR": "1"})
+    return [] if code == 0 else script_failure(root, directory, manager, code, output, errors)
+
+
 def failed_tests(root: str, directory: str, config: dict, workdir: str) -> list[Finding]:
-    """Funkcja uruchamia vitest z raportem JSON i zwraca niezaliczone testy z miejscem z pierwszego ujęcia stosu leżącego w repozytorium."""
+    """Funkcja uruchamia testy składnika programem ze skryptu `test` pliku `package.json` i zwraca niezaliczone testy z miejscem.
+
+    Program to vitest z raportem JSON, `node --test` z raportem TAP albo inny skrypt; składnik bez programu testowego nie daje ustaleń."""
+    runner = str(config.get("js_test_runner") or test_runner(root, directory))
+    if runner == NODE_TEST:
+        return node_test_failures(root, directory, config)
+    if runner == SCRIPT:
+        return script_failures(root, directory, config)
+    if runner == NO_RUNNER:
+        return []
     data = _vitest_report(root, directory, config, workdir)
     if data is None:
         return []
     found = []
     if not data.get("numTotalTests"):
-        found.append(Finding("environment.no-tests-run", directory, 0, 0, "vitest nie uruchomił żadnego testu mimo plików testów, więc testy są niesprawdzone",
-                             "Sprawdź konfigurację vitest (include, root) i zależności składnika.", "tests", ECOSYSTEM))
+        found.append(Finding("environment.no-tests-run", directory, 0, 0, "vitest (program ze skryptu test albo zależności składnika) nie uruchomił żadnego testu mimo plików testów, więc testy są niesprawdzone",
+                             "Sprawdź konfigurację vitest (include, root) i zależności składnika albo ustaw program pole js_test_runner (vitest, node, script).", "tests", ECOSYSTEM))
     for suite in data.get("testResults", []):
         found.extend(_case_finding(root, suite, case) for case in suite.get("assertionResults", []) if case.get("status") == "failed")
     return found

@@ -33,6 +33,9 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 | `danaco_git_test/design_tokens.py` | wczytywanie tokenów projektu graficznego, odwołania `var(--...)`, kontrast WCAG |
 | `danaco_git_test/techniques/properties/go_fuzz.py`, `rust_fuzz.py`, `typescript_fuzz.py` | fuzzing właściwości Go, Rust i TypeScript |
 | `danaco_git_test/techniques/detect_rust_race.py` | ThreadSanitizer i Miri dla Rust (obszar `race`) |
+| `danaco_git_test/techniques/mypy_groups.py` | podział plików Pythona na wywołania mypy bez powtórzonej nazwy modułu (obszar `static-deep`) |
+| `danaco_git_test/fix_changes.py`, `fix_verification.py` | tryb fix: zapis stanu plików przed obszarem, różnica każdej zmiany, weryfikacja poprawki i cofnięcie poprawki z regresją |
+| `danaco_git_test/techniques/web/site_pages.py` | strony HTML katalogu serwowanego bez stron wykluczonych przez `.gitignore` (obszar `runtime`) |
 | `danaco_git_test/techniques/performance/` | budżety paczek (`bundles.py`), regresja benchmarków (`benchmarks.py`), lintery wydajności (`lint.py`) |
 | `danaco_git_test/cli.py` | polecenie `danaco-git-test` (`python3 -m danaco_git_test`, launcher `bin/danaco-git-test`) z poziomami haków |
 | `plugin-interface.md` | opis interfejsu wtyczek: obszary, dostawca programów, korpus, narzędzie MCP |
@@ -82,7 +85,63 @@ do którego prowadzi. Skrypt `tools/git-test/git-test.py` repozytoriów Danaco u
 Obszary uruchamiające testy i programy projektu (`tests`, `race`, `mutation`, `flaky`, `migrations`, `properties`, `quality`, `property-tests`, `changed-tests`,
 `shell-tests`) działają z własnym katalogiem tymczasowym przebiegu (zmienne `TMPDIR`, `TEMP` i `TMP` programów potomnych; środowisko procesu, na przykład
 serwera MCP, pozostaje bez zmian). Reguła `tests.leaves-no-files` zgłasza plik pozostawiony w tym katalogu, nowy plik nieśledzony w repozytorium i nowy wpis
-w katalogu projektu.
+w katalogu projektu. Katalogi pozostałości uruchomień (`node_modules`, `__pycache__`, `.pytest_cache`, `.hypothesis`, `.mypy_cache`, `.ruff_cache`, `mutants.out`,
+`.nyc_output` oraz `fuzz/artifacts`, `fuzz/corpus` i `fuzz/coverage`), które w całości powstały w trakcie przebiegu, silnik usuwa po przebiegu każdego zakresu
+i nie zgłasza ich jako wycieku testów projektu; wiersz opisu kroku reguły wymienia usunięte katalogi.
+
+## Dopasowanie do repozytorium
+
+| Ekosystem | Zachowanie |
+|---|---|
+| Node.js (obszar `tests`) | Program testowy wynika ze skryptu `test` pliku `package.json` składnika: `vitest` (raport JSON z miejscem z ujęcia stosu), `node --test` (raport TAP przez `NODE_OPTIONS=--test-reporter=tap`, miejsce z pola `location`) albo inny skrypt (`<menedżer> run test`; kod różny od 0 daje `test.failed.script` w wierszu skryptu). Bez skryptu program wynika z zależności `vitest` albo z importów plików testów (`vitest`, `node:test`). Menedżer pakietów wynika z pliku blokady (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`, domyślnie npm). Pole `js_test_runner` obszaru (`vitest`, `node`, `script`) ustawia program jawnie. Brak zainstalowanych zależności daje `environment.missing-dependency` z poleceniem instalacji. |
+| Python (obszar `static-deep`) | mypy działa osobno dla każdej grupy plików bez powtórzonej nazwy modułu, więc niezależne przykłady z plikami o tej samej nazwie (dwa pliki `agent.py`) nie dają błędu wywołania „Duplicate module named”. |
+| Python (obszar `flaky`) | Odcisk plików śledzonych (commit HEAD i zmiany względem HEAD) jest liczony przed i po każdym powtórzeniu; zmiana odcisku daje `environment.tree-changed` zamiast `flaky.test`. |
+| Strony WWW (obszar `runtime`) | Strony wykluczone przez `.gitignore` (na przykład dokumentacja `target/doc` programu `cargo doc`) nie są trasami, chyba że sam katalog serwowany jest wynikiem budowy wykluczonym przez `.gitignore` (`dist`, `build`). |
+| Audyt zależności (obszar `audit`) | osv-scanner działa z `--format json`; ustalenie na każdy podatny pakiet podaje plik manifestu lub blokady z wierszem pakietu, wersję, identyfikatory podatności, ocenę CVSS i wersję z poprawką. Kod 128 (brak manifestów) nie daje ustaleń. |
+
+## Poziomy ważności i zestawienie ustaleń
+
+Każde ustalenie ma pole `severity` wyznaczane z reguły (`finding.severity_of`): `blocker` blokuje wydanie (niezaliczony test `test.*`, awaria fuzzingu
+`properties.fuzz-crash`, `race.*`, `secrets.*`, `conflict.*`, `audit.vulnerable-dependency`, `engine.area-crashed`, `engine.tool-failed`, błędy budowy i migracji),
+`error` (błąd kodu albo kontraktu, na przykład `mypy:error`, `contracts.*`, `flaky.test`), `warning` (reguła bez przypisanego poziomu), `style` (`headers.*`,
+`comments.*`, `names.*`, `docs.*`, `seo.*`, kody programów bez litery E lub F) i `environment` (`environment.*`, kontrola niewykonana). Raport JSON podaje
+`blocking_total`, `by_severity`, `by_area` i `by_rule`, a podsumowanie tekstowe liczbę ustaleń blokujących wydanie. Komunikat, wartość oczekiwana i polecenie
+odtworzenia są skracane do 2000 znaków (początek, koniec i liczba pominiętych znaków).
+
+Akcja `status` narzędzia GitTest podaje katalog dziennika przebiegu (`run_directory`) i zestawienie `summary` (liczby według poziomu, obszaru, reguły oraz pary
+obszar i reguła). Akcja `results` przyjmuje pola `rule` (przedrostek reguły), `area` i `severity` (poziom albo kilka po przecinku), porządkuje ustalenia od
+blokujących wydanie i dołącza `summary` wszystkich ustaleń. Wyjście programu, który nie wykonał pracy (`ProviderError`), daje ustalenie `engine.tool-failed` z
+komunikatem programu, więc krok `fail` zawsze ma co najmniej jedno ustalenie.
+
+## Tryb fix: poprawki weryfikowane
+
+W trybie fix (opcja `--fix` polecenia, pole `mode` o wartości `fix` narzędzia GitTest) obszary działają po kolei (jedna jednostka naraz). Przed każdym obszarem program zapisuje stan plików
+repozytorium (rozmiar i czas zmiany, treść plików różnych od indeksu i nieśledzonych), a po obszarze wyznacza każdy zmieniony, dodany i usunięty plik
+(bez pozostałości uruchomień). Każda zmiana jest ogłaszana w chwili wykrycia, przed weryfikacją: zdarzenie `fix-applied` dziennika przebiegu (`events.jsonl`)
+z polami `area`, `path`, `change` (`added`, `modified`, `deleted`), `stat` (liczba dodanych i usuniętych wierszy), `reason` (reguły i komunikaty ustaleń z
+poprawką tego pliku) i `diff` (różnica unified, najwyżej 120 wierszy) oraz wiersze podglądu postępu z tekstem i pierwszymi 40 wierszami różnicy.
+
+Weryfikacja poprawki obszaru:
+
+| Krok | Kryterium zachowania | Skutek niespełnienia |
+|---|---|---|
+| składnia | plik `.py`, `.json` i `.toml` poprawny przed zmianą jest poprawny po zmianie | cofnięcie pliku |
+| ponowna kontrola | obszar w trybie check zgłasza w zmienionym pliku dla każdej reguły najwyżej tyle ustaleń, ile było przed poprawką bez ustaleń poprawionych; przy zmianie nazwy pliku liczby są sumowane po wszystkich zmienionych plikach | cofnięcie pliku; gdy po cofnięciu części plików kontrola nadal zgłasza nowe ustalenia, cofnięcie wszystkich zmian obszaru |
+| testy po poprawkach | po wszystkich obszarach obszar `tests` w trybie check nie ma niezaliczonego testu, który przechodzi na treści sprzed poprawek (porównanie z przebiegiem testów na treści sprzed poprawek) | cofnięcie wszystkich zachowanych poprawek przebiegu |
+
+Cofnięcie przywraca treść sprzed poprawki tylko wtedy, gdy plik ma nadal treść po poprawce (zapis atomowy z zachowaniem praw pliku). Zdarzenia: `fix-verified`,
+`fix-reverted`, `fix-revert-conflict`, `fix-unexplained`, `fix-tests`, `fix-tests-baseline`, `fix-tests-passed`. Ustalenia:
+
+| Reguła | Poziom | Znaczenie |
+|---|---|---|
+| `fix.reverted` | warning | poprawka nie przeszła weryfikacji i została cofnięta; komunikat podaje powód i cofniętą różnicę, a ustalenia pliku nie są już oznaczone jako poprawione |
+| `fix.revert-conflict` | error | poprawka nie przeszła weryfikacji, ale plik zmienił się po poprawce, więc program niczego nie zapisał |
+| `fix.unexplained-change` | error | plik zmienił się w trakcie obszaru bez ustalenia z poprawką (na przykład edycja użytkownika); program tej zmiany nie cofa |
+
+Każdy obszar ze zmianami dostaje krok `poprawki i ich weryfikacja` z wierszem na plik (rodzaj, skrót, wynik weryfikacji) i początkiem różnicy. Raport JSON ma
+pole `fixes` (lista zmian z polami `area`, `path`, `change`, `stat`, `reason`, `status` o wartości `verified`, `reverted`, `conflict` albo `unexplained`,
+`verification` i `diff`), a podsumowanie tekstowe liczby plików zachowanych, cofniętych, konfliktów i zmian bez poprawki. Klucz `fix.verify_tests` pliku
+`.github/git-test.json` (domyślnie `true`) włącza krok testów po poprawkach.
 
 ## Kto korzysta
 Agenci i hooki projektów Danaco (narzędzie MCP, polecenie), wydania na innych hostach (polecenie) i autorzy obszarów kontroli.
@@ -102,8 +161,11 @@ zapisano w kodzie obszaru, a wykaz zmiennych silnika wypisuje `danaco-git-test -
 
 Obszar `headers` sprawdza język komentarzy formalnych funkcji i klas (docstringi Pythona, komentarze `//` i `///` nad deklaracjami innych języków; reguła
 `headers.comment-language`). Język zgodności repozytorium ustawia pole `comment_language` sekcji `areas.headers` pliku `.github/git-test.json` albo zmienna
-`DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE` (zmienna ma pierwszeństwo). Wartości: `pl` (domyślnie; komentarz angielski jest ustaleniem) albo `en`
-(komentarz polski jest ustaleniem). Inna wartość daje ustalenie `headers.config-invalid` w `.github/git-test.json:1:1` i wstrzymuje obszar. Przykład:
+`DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE` (zmienna ma pierwszeństwo). Wartości: `auto` (domyślnie), `pl` (komentarz angielski jest ustaleniem) albo
+`en` (komentarz polski jest ustaleniem). Wartość `auto` przyjmuje język przeważającej części komentarzy repozytorium (co najmniej 10 rozpoznanych komentarzy
+i udział 60%); bez wyraźnej przewagi kontrola nie zgłasza ustaleń. Gdy język ustawiony jawnie jest sprzeczny z przeważającym językiem repozytorium, obszar
+zgłasza jedno ustalenie `headers.comment-language` w `.github/git-test.json:1:1` z liczbami komentarzy obu języków zamiast ustalenia przy każdym komentarzu.
+Inna wartość daje ustalenie `headers.config-invalid` w `.github/git-test.json:1:1` i wstrzymuje obszar. Przykład:
 
 ```json
 {"areas": {"headers": {"comment_language": "en"}}}
@@ -278,6 +340,8 @@ obszaru nie daje ustaleń; brak programu daje krok `missing` (`environment.*`), 
 (wiersze `<element>: staging=<wydanie> production=<wydanie>`; `-` oznacza brak). Reguły: `staging.not-staged` (element bez wydania w stagingu), `staging.commit-mismatch`
 (commit z końcówki nazwy wydania `<data>-<godzina>-<commit>` nie jest początkiem skrótu HEAD) i `staging.smoke-failed` (testy dymne `tests/smoke/run.sh` albo pytest
 katalogu `tests/smoke` kończą się kodem niezerowym). Pola: `status_command`, `smoke_command`. Niedziałające polecenie stanu to `environment.staging-unavailable`.
+Repozytorium bez pliku `deploy/release.conf`, bez sekcji `[element:<nazwa>]` albo bez skryptu `deploy/releases.py` (przy braku pola `status_command`) daje krok
+`skipped` z powodem zamiast ustalenia.
 
 **`design`** (zakresy `full` i `release`, etap 4). Tokeny leżą w `design/tokens/*.json`: obiekt zagnieżdżony, liść to `{"value": "#111111"}`, nazwa tokenu to ścieżka z kropkami
 (`color.text`), a zmienna CSS to `--` i ścieżka z myślnikami (`--color-text`); lista `pairs` zawiera pary `[kolor, tło]` do kontroli kontrastu.
@@ -310,7 +374,9 @@ Benchmarki uruchamiają się tylko dla ekosystemów z wpisami w pliku wartości 
 
 **Fuzzing właściwości** (obszar `properties`, reguła `properties.fuzz-crash`). Go: funkcje `Fuzz*` z plików `_test.go` oraz cele generowane dla eksportowanych funkcji o parametrach
 prostych (`string`, `[]byte`, `bool`, liczby), uruchamiane przez `go test -overlay` bez zapisu w drzewie; wejście powodujące awarię zapisuje `go test` w `testdata/fuzz/<cel>/`.
-Rust: cele `cargo fuzz run` z `fuzz/fuzz_targets` na łańcuchu `fuzz_toolchain` (domyślnie `nightly`). TypeScript: dla pakietu z zależnością `fast-check` generowany tymczasowo plik
+Rust: cele `cargo fuzz run` z `fuzz/fuzz_targets` na łańcuchu `fuzz_toolchain` (domyślnie `nightly`); korpus roboczy i pliki awarii leżą w katalogu roboczym
+przebiegu (`-artifact_prefix`), korpus projektu `fuzz/corpus/<cel>` jest tylko czytany, a awarię rozpoznaje kod 77, plik `crash-*` albo komunikat libFuzzera mimo
+kodu 1 programu cargo-fuzz; ustalenie podaje cel, wejście z pliku awarii (tekst albo bajty szesnastkowo) i polecenie odtworzenia. TypeScript: dla pakietu z zależnością `fast-check` generowany tymczasowo plik
 `zz-git-test-fuzz.test.ts` z właściwością na eksportowaną funkcję czystą (bez `throw` i wejścia-wyjścia w ciele). Pola: `fuzz_seconds` (domyślnie 5, Go i Rust), `fuzz_targets`
 (domyślnie 20, Go), `fuzz_runs` (domyślnie 100, TypeScript), `fuzz_timeout`. Testy właściwości proptest są zwykłymi testami obszaru `tests`.
 

@@ -115,7 +115,9 @@ class Area:
         except ProgramMissing as error:
             return [AreaResult(self.id, self.title, MISSING, time.perf_counter() - started, [f"błąd: {error}"])]
         except ProviderError as error:
-            return [AreaResult(self.id, self.title, FAIL, time.perf_counter() - started, [f"program kontroli nie wykonał pracy: {error}"])]
+            finding = Finding("engine.tool-failed", ".", 1, 1, f"program kontroli obszaru {self.id} nie wykonał pracy: {error}",
+                              "Sprawdź komunikat programu; obszar nie został sprawdzony, a jego wynik nie jest zaliczeniem.", self.id)
+            return [AreaResult(self.id, self.title, FAIL, time.perf_counter() - started, [finding.render()], [finding])]
         real = [item for item in found if not item.environment]
         environment = [item for item in found if item.environment]
         elapsed = time.perf_counter() - started

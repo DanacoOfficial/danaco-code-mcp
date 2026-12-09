@@ -42,7 +42,8 @@ DESCRIPTION = """Testuje projekt Danaco programem danaco-git-test: znajduje bł�
 - mode=check (domyślnie) tylko sprawdza i nie zmienia plików; mode=fix zapisuje poprawki obszarów, które je mają, i oznacza ustalenia fix_applied=true.
 - scope: staged (pliki z indeksu, szybki), changed (pliki zmienione względem gałęzi bazowej; przed wypchnięciem), full (wszystkie pliki; przed scaleniem), release (pełny z obszarami wydania).
 - areas zawęża obszary (identyfikatory); bez areas działają wszystkie obszary zakresu. Wykaz obszarów zwraca wywołanie z areas=["list"].
-- results stronicuje offset i limit (domyślnie 0 i 100); wynik podaje total i next_offset.
+- results stronicuje offset i limit (domyślnie 0 i 100); wynik podaje total, next_offset, katalog dziennika (run_directory) i zestawienie wszystkich ustaleń (summary: liczby według poziomu ważności, obszaru i reguły). Pola rule (przedrostek reguły), area i severity (blocker, error, warning, style, environment; kilka po przecinku) zawężają ustalenia; ustalenia są uporządkowane od blokujących wydanie.
+- Każde ustalenie ma poziom severity: blocker (blokuje wydanie: niezaliczony test, awaria fuzzingu, podatność, konflikt), error, warning, style albo environment (kontrola niewykonana).
 - Programy zewnętrzne program bierze z PATH i katalogów ze zmiennej DANACO_CODE_MCP_GIT_TEST_PROGRAMS_DIR albo z serwera zdalnego (DANACO_CODE_MCP_GIT_TEST_REMOTE_URL i DANACO_CODE_MCP_GIT_TEST_REMOTE_TOKEN_FILE). Brak programu w obu źródłach to jawny błąd z instrukcją (status missing), nigdy zaliczenie.
 
 NIE należy używać do uruchamiania testów jednego projektu poleceniem projektu ani do commitów; służą do tego Nurt i GitCommit.
@@ -59,13 +60,29 @@ PROPERTIES = {
     "offset": {"type": "integer", "minimum": 0, "description": "Początek strony ustaleń dla results. Domyślnie 0."},
     "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "description": "Rozmiar strony ustaleń dla results. Domyślnie 100."},
     "path": {"type": "string", "description": "Katalog w repozytorium git (także podkatalog). Domyślnie katalog roboczy serwera."},
-    "mode": {"type": "string", "enum": list(engine.MODES), "description": "check: tylko sprawdza; fix: stosuje poprawki bezpieczne. Domyślnie check."},
+    "mode": {"type": "string", "enum": list(engine.MODES), "description": "check: tylko sprawdza; fix: stosuje poprawki bezpieczne, każdą zmianę pokazuje w podglądzie z różnicą i powodem, weryfikuje ją (składnia, ponowna kontrola, testy) i cofa poprawkę z regresją. Domyślnie check."},
     "scope": {"type": "string", "enum": list(SCOPES), "description": "Zakres: staged (indeks), changed (zmiany względem gałęzi bazowej), full (wszystkie pliki), release (pełny z obszarami wydania). Domyślnie full."},
     "areas": {"type": "array", "items": {"type": "string"}, "description": "Identyfikatory obszarów; [\"list\"] zwraca wykaz obszarów. Domyślnie wszystkie obszary zakresu."},
     "format": {"type": "string", "enum": ["text", "json"], "description": "Postać tekstu wyniku: text albo json. Domyślnie text."},
+    "rule": {"type": "string", "description": "Przedrostek reguły zawężający ustalenia results (np. test. albo headers.comment-language). Domyślnie wszystkie reguły."},
+    "area": {"type": "string", "description": "Obszar zawężający ustalenia results. Domyślnie wszystkie obszary."},
+    "severity": {"type": "string", "description": "Poziom ważności zawężający ustalenia results: blocker, error, warning, style, environment albo kilka po przecinku. Domyślnie wszystkie."},
 }
 RESULT_PROPERTIES = {"passed": {"type": "boolean"}, "scope": {"type": "string"}, "mode": {"type": "string"}, "findings_total": {"type": "integer"}, "fixed_total": {"type": "integer"},
-                     "by_rule": {"type": "object"}, "results": {"type": "array"}, "areas": {"type": "array"}, "run_id": {"type": "string"}, "status": {"type": "string"}}
+                     "by_rule": {"type": "object"}, "results": {"type": "array"}, "areas": {"type": "array"}, "run_id": {"type": "string"}, "status": {"type": "string"},
+                     "blocking_total": {"type": "integer"}, "by_severity": {"type": "object"}, "by_area": {"type": "object"}, "summary": {"type": "object"},
+                     "run_directory": {"type": "string"}}
+
+
+def _summary_lines(summary: dict, rules: int = 15) -> list[str]:
+    """Zwraca wiersze zestawienia ustaleń: liczby według poziomu ważności, obszaru i najczęstszych reguł."""
+    if not summary.get("total"):
+        return ["ustalenia: brak"]
+    lines = [f"ustalenia {summary['total']}, blokujących wydanie {summary['blocking']}; poziomy: " + ", ".join(f"{key}={value}" for key, value in summary["by_severity"].items()),
+             "obszary: " + ", ".join(f"{key}={value}" for key, value in summary["by_area"].items())]
+    top = list(summary["by_rule"].items())
+    lines.append("reguły: " + ", ".join(f"{key}={value}" for key, value in top[:rules]) + (f" … oraz {len(top) - rules} kolejnych" if len(top) > rules else ""))
+    return lines
 
 
 def _emit(root: str, line: str, state: str = "run") -> None:
@@ -76,6 +93,25 @@ def _emit(root: str, line: str, state: str = "run") -> None:
         pass
 
 
+def _status(run_id: str) -> core.ToolResult:
+    """Zwraca stan przebiegu z bieżącym krokiem, katalogiem dziennika, zestawieniem ustaleń i ostatnimi ustaleniami."""
+    data = tool_actions.status(run_id)
+    lines = [f"{data['run_id']}: {data['status']}, jednostki {data['units']}, niezaliczone {data['failed_units']}, ustalenia {data['findings']}",
+             f"krok: {data['current'].get('unit', '-')}" + (f", bez postępu {data['current']['idle']:.0f} s" if data['current'].get('idle') else ""),
+             f"dziennik: {data['run_directory']}", *_summary_lines(data["summary"]), *data["recent"]]
+    return core.ToolResult(data=data, text="\n".join(lines), target=data["root"])
+
+
+def _results(run_id: str, arg: dict[str, Any]) -> core.ToolResult:
+    """Zwraca stronę ustaleń przebiegu zawężoną polami rule, area i severity, z zestawieniem wszystkich ustaleń i katalogiem dziennika."""
+    page = tool_actions.results(run_id, int(arg.get("offset") or 0), int(arg.get("limit") or 100), rule=core.text_argument(arg, "rule", high=200) or "",
+                                area=core.text_argument(arg, "area", high=200) or "", severity=core.text_argument(arg, "severity", high=200) or "")
+    text = "\n".join(f"{item.get('severity', '')} [{item['rule']}] {item['path']}:{item['line']}:{item['column']}" + (f" (maszyna {item['machine']})" if item.get("machine") else "")
+                     + f": {item['message']}" for item in page["findings"]) or "brak ustaleń"
+    text = "\n".join([*_summary_lines(page["summary"]), f"dziennik: {page['run_directory']}; pokazane {page['offset']}–{page['offset'] + len(page['findings'])} z {page['total']}", text])
+    return core.ToolResult(data=page, text=text + (f"\n… kolejna strona: offset {page['next_offset']}" if page["next_offset"] is not None else ""), allow_save=True)
+
+
 def _control(action: str, arg: dict[str, Any]) -> core.ToolResult:
     """Wykonuje akcje status, results, stop i list na dzienniku przebiegu."""
     run_id = core.text_argument(arg, "run_id", high=64) or ""
@@ -84,15 +120,9 @@ def _control(action: str, arg: dict[str, Any]) -> core.ToolResult:
         return core.ToolResult(data={"runs": rows}, text="\n".join(f"{row['id']}  {row['status']}  {row['label']}  jednostki {row['units']}, ustalenia {row['findings']}"
                                                                     for row in rows) or "brak przebiegów")
     if action == "status":
-        data = tool_actions.status(run_id)
-        lines = [f"{data['run_id']}: {data['status']}, jednostki {data['units']}, niezaliczone {data['failed_units']}, ustalenia {data['findings']}",
-                 f"krok: {data['current'].get('unit', '-')}" + (f", bez postępu {data['current']['idle']:.0f} s" if data['current'].get('idle') else ""), *data["recent"]]
-        return core.ToolResult(data=data, text="\n".join(lines), target=data["root"])
+        return _status(run_id)
     if action == "results":
-        page = tool_actions.results(run_id, int(arg.get("offset") or 0), int(arg.get("limit") or 100))
-        text = "\n".join(f"[{item['rule']}] {item['path']}:{item['line']}:{item['column']}" + (f" (maszyna {item['machine']})" if item.get("machine") else "")
-                         + f": {item['message']}" for item in page["findings"]) or "brak ustaleń"
-        return core.ToolResult(data=page, text=text + (f"\n… kolejna strona: offset {page['next_offset']}" if page["next_offset"] is not None else ""), allow_save=True)
+        return _results(run_id, arg)
     data = tool_actions.stop(run_id)
     return core.ToolResult(data=data, text=f"przebieg {data['run_id']}: {data['status']}")
 

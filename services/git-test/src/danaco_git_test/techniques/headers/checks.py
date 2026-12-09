@@ -167,8 +167,9 @@ def analyze(root: str, names: list[str], config: dict, workdir: str) -> list[Fin
         language = settings.comment_language(config)
     except ValueError as error:
         return [Finding("headers.config-invalid", ".github/git-test.json", 1, 1, f"niepoprawny język zgodności komentarzy: {error}",
-                        "ustaw comment_language na pl albo en", "headers", "")]
+                        "ustaw comment_language na pl, en albo auto", "headers", "")]
     found: list[Finding] = []
+    texts: dict[str, str] = {}
     for name in sorted(names):
         full = os.path.join(root, name)
         if not os.path.isfile(full) or any(part in ("node_modules", "vendor", "target", "dist") for part in name.split("/")) or "/corpus/" in name:
@@ -178,8 +179,47 @@ def analyze(root: str, names: list[str], config: dict, workdir: str) -> list[Fin
         if updated != text:
             with open(full, "w", encoding="utf-8", newline="") as stream:
                 stream.write(updated)
-        found += items + comment_findings(name, updated, language)
-    return found
+        found += items
+        texts[name] = updated
+    return found + language_findings(texts, language, settings.configured_language(config))
+
+
+def majority_language(comments: list[str]) -> tuple[str, int, int]:
+    """Funkcja zwraca język przeważającej części komentarzy (`pl` albo `en`) oraz liczby komentarzy polskich i angielskich.
+
+    Język jest pustym napisem, gdy rozpoznanych komentarzy jest mniej niż settings.MIN_COMMENTS albo żaden język nie ma udziału settings.MAJORITY."""
+    polish = sum(1 for body in comments if is_polish(body))
+    english = sum(1 for body in comments if is_english(body))
+    total = polish + english
+    if total < settings.MIN_COMMENTS:
+        return "", polish, english
+    if polish >= total * settings.MAJORITY:
+        return "pl", polish, english
+    if english >= total * settings.MAJORITY:
+        return "en", polish, english
+    return "", polish, english
+
+
+def language_findings(texts: dict[str, str], language: str, configured: bool) -> list[Finding]:
+    """Funkcja zwraca ustalenia języka komentarzy plików `texts`.
+
+    Język `auto` (domyślny) to język przeważającej części komentarzy repozytorium; bez wyraźnej przewagi kontrola nie zgłasza ustaleń. Gdy język ustawiony w konfiguracji jest sprzeczny z przeważającym językiem repozytorium, wynikiem jest jedno ustalenie
+    konfiguracji `headers.comment-language` zamiast ustalenia przy każdym komentarzu."""
+    bodies = {name: [item for item in (python_comments(name, text) if name.endswith(".py") else other_comments(name, text))] for name, text in texts.items()}
+    detected, polish, english = majority_language([body for items in bodies.values() for _line, _column, body in items])
+    if language == settings.AUTO:
+        if not detected:
+            return []
+        language = detected
+    elif configured and detected and detected != language:
+        names = {"pl": "polski", "en": "angielski"}
+        return [Finding("headers.comment-language", ".github/git-test.json", 1, 1,
+                        f"językiem zgodności komentarzy jest {names[language]} (comment_language={language}), a przeważająca część komentarzy repozytorium jest w języku "
+                        f"{names[detected]} (polskich {polish}, angielskich {english}); kontrola nie zgłasza każdego komentarza osobno.",
+                        f"ustaw comment_language na {detected} albo auto w sekcji areas.headers, albo przepisz komentarze na język {names[language]}", "headers", "")]
+    message, expected = LANGUAGE_TEXT[language]
+    return [Finding("headers.comment-language", name, line, column, message, expected, "headers", "")
+            for name, items in bodies.items() for line, column, body in items if language_issue(body, language)]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

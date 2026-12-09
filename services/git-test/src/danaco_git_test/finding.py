@@ -17,6 +17,50 @@ OK, FAIL, MISSING, UNSUPPORTED, SKIPPED = "ok", "fail", "missing", "unsupported"
 STATUSES = (OK, FAIL, MISSING, UNSUPPORTED, SKIPPED)
 ENVIRONMENT_PREFIX = "environment."
 
+#: Poziomy ważności od najwyższego: blocker blokuje wydanie (niezaliczony test, awaria, podatność, konflikt), error to błąd kodu albo kontraktu,
+#: warning to ryzyko do oceny, style to uwaga stylu i dokumentacji, environment to kontrola niewykonana z powodu środowiska.
+BLOCKER, ERROR, WARNING, STYLE, ENVIRONMENT = "blocker", "error", "warning", "style", "environment"
+SEVERITIES = (BLOCKER, ERROR, WARNING, STYLE, ENVIRONMENT)
+MESSAGE_LIMIT = 2000
+
+#: Przedrostki reguł według ważności; pierwszy pasujący przedrostek (sprawdzany od najdłuższego) wyznacza poziom, a reguła bez dopasowania ma poziom warning.
+SEVERITY_PREFIXES: dict[str, str] = {
+    ENVIRONMENT_PREFIX: ENVIRONMENT,
+    "test.": BLOCKER, "properties.fuzz-crash": BLOCKER, "race.": BLOCKER, "secrets.": BLOCKER, "conflict.": BLOCKER,
+    "audit.vulnerable-dependency": BLOCKER, "engine.area-crashed": BLOCKER, "engine.tool-failed": BLOCKER, "runtime.build-failed": BLOCKER,
+    "python.syntax-error": BLOCKER, "migrations.up-failed": BLOCKER, "migrations.down-failed": BLOCKER, "migrations.checksum-mismatch": BLOCKER,
+    "quality.failed": BLOCKER,
+    "properties.": ERROR, "flaky.": ERROR, "migrations.": ERROR, "contracts.": ERROR, "python.": ERROR, "go.": ERROR, "rust.": ERROR, "rs.": ERROR,
+    "cs.": ERROR, "kt.": ERROR, "sh.": ERROR, "sql.": ERROR, "ts.": ERROR, "runtime.": ERROR, "runtime-host.": ERROR, "dependencies.undeclared": ERROR,
+    "dependencies.lockfile-mismatch": ERROR, "engine.": ERROR, "config.": ERROR, "staging.": ERROR, "design.tokens-invalid": ERROR,
+    "headers.": STYLE, "comments.": STYLE, "names.": STYLE, "docs.": STYLE, "seo.": STYLE, "commits.": STYLE, "design.literal-color": STYLE,
+    "design.token-unused": STYLE, "dead-code.": STYLE, "worktree.": WARNING,
+    "fix.revert-conflict": ERROR, "fix.unexplained-change": ERROR, "fix.reverted": WARNING,
+}
+#: Ustalenia programów zewnętrznych mają regułę `program:poziom` albo `program:kod`; poziom programu wyznacza ważność.
+TOOL_LEVELS = {"error": ERROR, "fatal": BLOCKER, "warning": WARNING, "note": STYLE, "info": STYLE, "style": STYLE, "convention": STYLE, "refactor": STYLE}
+
+
+def severity_of(rule: str) -> str:
+    """Funkcja zwraca poziom ważności reguły: według przedrostka z SEVERITY_PREFIXES (najdłuższy pasujący), dla reguł programów `program:poziom` według poziomu programu, a w pozostałych przypadkach warning."""
+    for prefix in sorted(SEVERITY_PREFIXES, key=len, reverse=True):
+        if rule.startswith(prefix):
+            return SEVERITY_PREFIXES[prefix]
+    if ":" in rule:
+        level = rule.rsplit(":", 1)[1].strip().lower()
+        if level in TOOL_LEVELS:
+            return TOOL_LEVELS[level]
+        return ERROR if level[:1] in ("e", "f") and level[1:].isdigit() else STYLE
+    return WARNING
+
+
+def shorten(text: str, limit: int = MESSAGE_LIMIT) -> str:
+    """Funkcja skraca tekst dłuższy niż `limit` znaków: zostawia początek i koniec oraz podaje liczbę pominiętych znaków."""
+    if len(text) <= limit:
+        return text
+    head, tail = text[:limit * 3 // 4], text[-(limit // 4 - 60):]
+    return f"{head.rstrip()} … [pominięto {len(text) - len(head) - len(tail)} znaków] … {tail.lstrip()}"
+
 
 @dataclass(frozen=True)
 class Finding:
@@ -35,6 +79,20 @@ class Finding:
     stack: tuple[str, ...] = field(default_factory=tuple)
     end_line: int = 0  # Ostatni wiersz funkcji albo klasy, której dotyczy ustalenie; 0 oznacza ustalenie jednego wiersza.
     machine: str = ""  # Wariant vm podaje maszynę (linux, windows-x64, windows-arm64, android); pusty napis oznacza ten serwer.
+    severity: str = ""  # Poziom ważności z SEVERITIES; pusty napis oznacza poziom wyznaczony z reguły (severity_of).
+
+    def __post_init__(self) -> None:
+        """Uzupełnia poziom ważności z reguły i skraca komunikat oraz oczekiwaną wartość do MESSAGE_LIMIT znaków."""
+        if self.severity not in SEVERITIES:
+            object.__setattr__(self, "severity", severity_of(self.rule))
+        object.__setattr__(self, "message", shorten(str(self.message)))
+        object.__setattr__(self, "expected", shorten(str(self.expected)))
+        object.__setattr__(self, "reproduction", shorten(str(self.reproduction)))
+
+    @property
+    def blocking(self) -> bool:
+        """Zwraca prawdę dla ustalenia blokującego wydanie (poziom blocker), którego nie poprawiono automatycznie."""
+        return self.severity == BLOCKER and not self.fix_applied
 
     def place(self) -> str:
         """Zwraca miejsce ustalenia: ścieżka:wiersz:kolumna."""

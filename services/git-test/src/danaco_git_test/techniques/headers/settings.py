@@ -12,14 +12,23 @@
 
 `DANACO_CODE_MCP_GIT_TEST_HEADERS_ALLOW_DATE` (pole `allow_date`): `1` dopuszcza datę w polu Version, `0` zgłasza ją jako ustalenie; domyślnie `1`,
 bo standard projektu zapisuje w nagłówku `wersja, data`. `DANACO_CODE_MCP_GIT_TEST_HEADERS_COMMENT_LANGUAGE` (pole `comment_language`): język zgodności
-komentarzy formalnych funkcji i klas, `pl` albo `en`; domyślnie `pl`."""
+komentarzy formalnych funkcji i klas, `pl`, `en` albo `auto`; domyślnie `auto`, czyli język przeważającej części komentarzy repozytorium (co najmniej
+`MIN_COMMENTS` rozpoznanych komentarzy i udział `MAJORITY`)."""
 from __future__ import annotations
 
 from danaco_git_test.settings import read
 
 PREFIX = "DANACO_CODE_MCP_GIT_TEST_HEADERS_"
-LANGUAGES = ("pl", "en")
-DEFAULT_LANGUAGE = "pl"
+AUTO = "auto"
+LANGUAGES = ("pl", "en", AUTO)
+DEFAULT_LANGUAGE = AUTO
+MIN_COMMENTS = 10
+MAJORITY = 0.6
+
+
+def configured_language(config: dict) -> bool:
+    """Funkcja zwraca prawdę, gdy język zgodności ustawiono jawnie (zmienna środowiska albo pole `comment_language` konfiguracji)."""
+    return read(PREFIX + "COMMENT_LANGUAGE") is not None or bool(config.get("comment_language"))
 
 
 def allow_date(config: dict) -> bool:
@@ -29,7 +38,7 @@ def allow_date(config: dict) -> bool:
 
 
 def comment_language(config: dict) -> str:
-    """Funkcja zwraca język zgodności komentarzy formalnych (`pl` albo `en`): zmienna środowiska, pole `comment_language` konfiguracji, wartość domyślna.
+    """Funkcja zwraca język zgodności komentarzy formalnych (`pl`, `en` albo `auto`): zmienna środowiska, pole `comment_language` konfiguracji, wartość domyślna.
 
     Wartość spoza `LANGUAGES` zgłasza ValueError z nazwą źródła."""
     raw = read(PREFIX + "COMMENT_LANGUAGE")

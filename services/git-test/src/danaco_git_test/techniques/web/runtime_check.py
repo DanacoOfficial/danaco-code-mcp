@@ -33,6 +33,7 @@ from danaco_git_test.techniques import compat  # noqa: E402
 from danaco_git_test.techniques.compat import Finding, Step, ToolFailure, ToolMissing, read_text  # noqa: E402
 from danaco_git_test.techniques.web import provider  # noqa: E402
 from danaco_git_test.techniques.web.provider import run_program  # noqa: E402
+from danaco_git_test.techniques.web.site_pages import html_pages, without_ignored  # noqa: E402
 
 PROBE = os.path.join(os.path.dirname(os.path.realpath(__file__)), "browser_probe.js")
 SITE_CANDIDATES = ("dist", "out", "build", "public", "site", ".")
@@ -67,17 +68,15 @@ def site_directory(root: str, settings: dict) -> str:
     return root
 
 
-def discover_routes(site: str, settings: dict) -> list[str]:
-    """Funkcja zwraca trasy do przejścia: z konfiguracji albo wszystkie strony HTML katalogu (index.html jako ścieżka katalogu), najwyżej ROUTE_LIMIT."""
+def discover_routes(site: str, settings: dict, root: str = "") -> list[str]:
+    """Funkcja zwraca trasy do przejścia: z konfiguracji albo wszystkie strony HTML katalogu (index.html jako ścieżka katalogu), najwyżej ROUTE_LIMIT.
+
+    Z korzeniem repozytorium `root` funkcja pomija strony wykluczone przez `.gitignore` (wyniki budowy innych narzędzi, na przykład `target/doc` programu
+    `cargo doc`), chyba że sam katalog serwowany jest wykluczony, bo wtedy jest wynikiem budowy strony (`dist`, `build`) i jego strony są sprawdzane."""
     if settings.get("routes"):
         return list(settings["routes"])[:ROUTE_LIMIT]
-    routes = []
-    for directory, names, files in os.walk(site):
-        names[:] = sorted(name for name in names if name not in ("node_modules", ".git", "_next"))
-        for name in sorted(files):
-            if name.endswith((".html", ".htm")):
-                relative = os.path.relpath(os.path.join(directory, name), site).replace(os.sep, "/")
-                routes.append("/" + (relative[: -len("index.html")] if relative.endswith("index.html") else relative))
+    pages = without_ignored(root, site, html_pages(site, root))
+    routes = ["/" + (relative[: -len("index.html")] if relative.endswith("index.html") else relative) for relative in pages]
     return sorted(set(routes))[:ROUTE_LIMIT]
 
 
@@ -338,7 +337,7 @@ def analyze(root: str, config: dict, workdir: str, fix: bool = False) -> list[Fi
         if failure is not None:
             return [failure]
         prefix = settings.get("output", "dist")
-    routes = discover_routes(site, settings)
+    routes = discover_routes(site, settings, "" if settings.get("build") or settings.get("site") else root)
     if not routes:
         return []
     port = int(settings.get("port") or free_port())
@@ -367,7 +366,8 @@ def run(root: str, config: dict, files: list[str] | None, fix: bool, workdir: st
         found = analyze(root, config, scratch, fix)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    if not found and not discover_routes(site_directory(root, config.get("runtime", {})), config.get("runtime", {})) and not config.get("runtime", {}).get("build"):
+    runtime = config.get("runtime", {})
+    if not found and not discover_routes(site_directory(root, runtime), runtime, "" if runtime.get("site") else root) and not runtime.get("build"):
         return [Step("web", "runtime w przeglądarce", "skipped", time.perf_counter() - started, ["brak stron HTML ani konfiguracji budowy: nic do sprawdzenia"], [])]
     detail = [item.render() for item in found[:25]] + ([f"… oraz {len(found) - 25} kolejnych ustaleń"] if len(found) > 25 else [])
     return [Step("web", "runtime w przeglądarce", "fail" if found else "ok", time.perf_counter() - started, detail, found)]
