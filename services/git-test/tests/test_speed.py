@@ -173,6 +173,108 @@ class Directories(unittest.TestCase):
         self.assertEqual(cache.prune(self.base, 150), ["gomod"])
         self.assertFalse(os.path.exists(path))
 
+    def cargo_unit(self, profile, crate, unit_hash, size, moment):
+        """Tworzy jednostkę kompilacji Cargo (wpisy .fingerprint, deps i build o wspólnym skrócie) o podanym rozmiarze i chwili użycia."""
+        paths = [os.path.join(profile, ".fingerprint", f"{crate}-{unit_hash}"), os.path.join(profile, "build", f"{crate}-{unit_hash}")]
+        for path in paths:
+            os.makedirs(path, exist_ok=True)
+            with open(os.path.join(path, "data"), "wb") as stream:
+                stream.write(b"x" * (size // 4))
+        os.makedirs(os.path.join(profile, "deps"), exist_ok=True)
+        for suffix in (".rlib", ".rmeta"):
+            with open(os.path.join(profile, "deps", f"lib{crate}-{unit_hash}{suffix}"), "wb") as stream:
+                stream.write(b"x" * (size // 4))
+        for path in [*paths, *(os.path.join(path, "data") for path in paths), *(os.path.join(profile, "deps", f"lib{crate}-{unit_hash}{suffix}") for suffix in (".rlib", ".rmeta"))]:
+            os.utime(path, (moment, moment))
+
+    def test_cargo_build_directory_is_pruned_unit_by_unit(self):
+        target = os.path.join(self.base, "cargo-target")
+        debug = os.path.join(target, "debug")
+        self.cargo_unit(debug, "old", "a" * 16, 400, 1000)
+        self.cargo_unit(debug, "new", "b" * 16, 400, 3000)
+        self.cargo_unit(os.path.join(target, "x86_64-unknown-linux-musl", "release"), "cross", "c" * 16, 400, 2000)
+        session = os.path.join(debug, "incremental", "old-1x2y3z")
+        os.makedirs(session)
+        with open(os.path.join(session, "query-cache.bin"), "wb") as stream:
+            stream.write(b"x" * 400)
+        os.utime(os.path.join(session, "query-cache.bin"), (500, 500))
+        self.make("gocache", 400, 2500)
+        names = {unit.name for unit in cache.cache_units(self.base)}
+        self.assertEqual(names, {"gocache", "cargo-target/debug/incremental/old-1x2y3z", f"cargo-target/debug/{'a' * 16}", f"cargo-target/debug/{'b' * 16}",
+                                 f"cargo-target/x86_64-unknown-linux-musl/release/{'c' * 16}"})
+        removed = cache.prune(self.base, 900)
+        self.assertEqual(removed, ["cargo-target/debug/incremental/old-1x2y3z", f"cargo-target/debug/{'a' * 16}", f"cargo-target/x86_64-unknown-linux-musl/release/{'c' * 16}"])
+        self.assertTrue(os.path.isdir(os.path.join(debug, ".fingerprint", f"new-{'b' * 16}")))
+        self.assertFalse(os.path.exists(os.path.join(debug, "deps", f"libold-{'a' * 16}.rlib")))
+        self.assertFalse(os.path.exists(os.path.join(debug, "build", f"old-{'a' * 16}")))
+        self.assertTrue(os.path.isdir(os.path.join(self.base, "gocache")))
+
+    def test_units_used_in_the_current_run_are_kept(self):
+        debug = os.path.join(self.base, "cargo-target", "debug")
+        self.cargo_unit(debug, "old", "a" * 16, 400, 1000)
+        self.cargo_unit(debug, "used", "b" * 16, 400, 5000)
+        self.assertEqual(cache.prune(self.base, 1, keep_after=4000), [f"cargo-target/debug/{'a' * 16}"])
+        self.assertTrue(os.path.isdir(os.path.join(debug, ".fingerprint", f"used-{'b' * 16}")))
+
+    def test_limit_comes_from_the_variable_then_from_the_project(self):
+        with settings.override({settings.PREFIX + "CACHE_MAX_GB": ""}):
+            self.assertEqual(cache.limit_bytes(150), 150 * cache.GIGABYTE)
+            for invalid in (None, "150", True, 0, 200000):
+                self.assertEqual(cache.limit_bytes(invalid), cache.DEFAULT_MAX_GB * cache.GIGABYTE)
+        with settings.override({settings.PREFIX + "CACHE_MAX_GB": "7"}):
+            self.assertEqual(cache.limit_bytes(150), 7 * cache.GIGABYTE)
+
+
+class CargoTargetDirectory(unittest.TestCase):
+    """Klasa CargoTargetDirectory sprawdza katalog budowy ustawiony przez konfigurację Cargo projektu (build.target-dir)."""
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.project = os.path.join(self.directory.name, "workspace", "project")
+        os.makedirs(os.path.join(self.project, "crates", "core"))
+        self.home = os.path.join(self.directory.name, "cargo-home")
+        os.makedirs(self.home)
+        override = settings.override({"CARGO_HOME": self.home})
+        override.__enter__()
+        self.addCleanup(override.__exit__, None, None, None)
+
+    def configure(self, directory, text, name="config.toml"):
+        os.makedirs(os.path.join(directory, ".cargo"), exist_ok=True)
+        with open(os.path.join(directory, ".cargo", name), "w", encoding="utf-8") as stream:
+            stream.write(text)
+
+    def test_without_configuration_the_cache_directory_is_used(self):
+        self.assertEqual(detect_rust.project_target_directory(self.project), "")
+        self.assertEqual(detect_rust.cargo_environment("/run", self.project)["CARGO_TARGET_DIR"], "/run/cargo-target")
+
+    def test_relative_directory_of_a_parent_configuration(self):
+        self.configure(os.path.dirname(self.project), "[build]\ntarget-dir = \"shared-target\"\n")
+        expected = os.path.join(os.path.dirname(self.project), "shared-target")
+        self.assertEqual(detect_rust.project_target_directory(os.path.join(self.project, "crates", "core")), expected)
+        self.assertEqual(detect_rust.cargo_environment("/run", self.project)["CARGO_TARGET_DIR"], expected)
+
+    def test_nearest_configuration_wins_and_absolute_paths_stay(self):
+        self.configure(os.path.dirname(self.project), "[build]\ntarget-dir = \"shared-target\"\n")
+        self.configure(self.project, "[build]\ntarget-dir = \"/opt/cargo/nurt\"\n")
+        self.assertEqual(detect_rust.project_target_directory(self.project), "/opt/cargo/nurt")
+
+    def test_file_without_extension_is_read_first(self):
+        self.configure(self.project, "[build]\ntarget-dir = \"from-toml\"\n")
+        self.configure(self.project, "[build]\njobs = 4\n", name="config")
+        self.assertEqual(detect_rust.project_target_directory(self.project), "")
+
+    def test_configuration_of_cargo_home(self):
+        with open(os.path.join(self.home, "config.toml"), "w", encoding="utf-8") as stream:
+            stream.write("[build]\ntarget-dir = \"global-target\"\n")
+        self.assertEqual(detect_rust.project_target_directory(self.project), os.path.join(self.directory.name, "global-target"))
+
+    def test_invalid_configuration_is_ignored(self):
+        self.configure(self.project, "[build\ntarget-dir = 1\n")
+        self.assertEqual(detect_rust.project_target_directory(self.project), "")
+        self.configure(self.project, "[build]\ntarget-dir = 1\n")
+        self.assertEqual(detect_rust.project_target_directory(self.project), "")
+
 
 class Parallel(unittest.TestCase):
     """Klasa Parallel sprawdza harmonogram jednostek: limit, kolejność wyników, zatrzymanie i ponowienie po commicie."""

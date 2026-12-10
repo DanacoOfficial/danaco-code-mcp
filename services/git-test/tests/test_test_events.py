@@ -32,6 +32,15 @@ PYTEST_PROJECT = {
     "tests/test_sample.py": "import pytest\n\n\ndef test_one():\n    assert 1 + 1 == 2\n\n\ndef test_two():\n    assert 2 * 2 == 5\n\n\n"
                             "@pytest.mark.skip(reason='pominięty')\ndef test_three():\n    assert True\n\n\ndef test_four():\n    assert 'a' in 'abc'\n",
 }
+NEXTEST_LINES = [
+    '{"type":"suite","event":"started","test_count":3,"nextest":{"crate":"nx","test_binary":"nx","kind":"lib"}}',
+    '{"type":"test","event":"started","name":"nx::nx$tests::ok"}',
+    '{"type":"test","event":"ok","name":"nx::nx$tests::ok","exec_time":0.001}',
+    '{"type":"test","event":"failed","name":"nx::nx$tests::bad","exec_time":0.001,"stdout":"panicked"}',
+    '{"type":"test","event":"ignored","name":"nx::nx$tests::slow"}',
+    'niepoprawny wiersz',
+    '{"type":"suite","event":"failed","passed":1,"failed":1,"ignored":1}',
+]
 GO_LINES = [
     '{"Action":"run","Package":"example/a","Test":"TestOne"}',
     '{"Action":"pass","Package":"example/a","Test":"TestOne","Elapsed":0}',
@@ -132,6 +141,18 @@ class Readers(unittest.TestCase):
         tally = test_events.TestTally(self.path)
         tally.poll()
         self.assertEqual(tally.snapshot(), {"planned": 4, "done": 4, "passed": 2, "failed": 1, "skipped": 1, "failed_names": []})
+
+    def test_nextest_reader_counts_tests_of_each_binary(self):
+        self.assertIsNone(test_events.nextest_reader("nextest:."))
+        with settings.collect_test_events(self.path):
+            reader = test_events.nextest_reader("nextest:.")
+            for line in NEXTEST_LINES:
+                reader(line + "\n")
+        self.assertEqual([(item["kind"], item.get("count"), item.get("outcome")) for item in records(self.path)],
+                         [("planned", 3, None), ("result", None, "passed"), ("result", None, "failed"), ("result", None, "skipped")])
+        tally = test_events.TestTally(self.path)
+        tally.poll()
+        self.assertEqual({key: tally.snapshot()[key] for key in ("planned", "passed", "failed", "skipped")}, {"planned": 3, "passed": 1, "failed": 1, "skipped": 1})
 
     def test_options_inside_a_run(self):
         environment = {}
