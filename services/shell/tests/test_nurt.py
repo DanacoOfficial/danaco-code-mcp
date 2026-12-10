@@ -99,6 +99,27 @@ class RequestTests(unittest.TestCase):
         self.assertEqual(shell_nurt.duration_s("dziesięć"), shell_nurt.DEFAULT_TIMEOUT_S)
         self.assertEqual(shell_nurt.duration_s(""), shell_nurt.DEFAULT_TIMEOUT_S)
 
+    def test_run_waits_in_the_foreground_only_for_a_host_that_moves_calls_to_the_background(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS": "3000"}):
+            self.assertEqual(shell_nurt.run_wait_s(), 600)
+            with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_NURT_HOST_WAIT_S": "45"}):
+                self.assertEqual(shell_nurt.run_wait_s(), 45)
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS": "0"}):
+            self.assertEqual(shell_nurt.run_wait_s(), 0)
+
+    def test_call_timeout_covers_the_foreground_wait(self):
+        self.assertEqual(shell_nurt.call_timeout("", 0), "")
+        self.assertEqual(shell_nurt.call_timeout("30s", 0), "30s")
+        self.assertEqual(shell_nurt.call_timeout("", 600), "610s")
+        self.assertEqual(shell_nurt.call_timeout("30s", 60), "70s")
+        self.assertEqual(shell_nurt.call_timeout("2h", 600), "2h")
+
+    def test_call_parameters_paragraph_is_removed_and_the_paging_sentence_stays(self):
+        text = "RULES\n1. x\n\nCALL PARAMETERS: preview, approve, limit=50.\nA shortened result ends with `more: next`.\n\nEXAMPLES\nlist"
+        self.assertEqual(shell_nurt.without_call_parameters(text),
+                         "RULES\n1. x\n\nA shortened result ends with `more: next`.\n\nEXAMPLES\nlist")
+        self.assertEqual(shell_nurt.without_call_parameters("RULES\n1. x"), "RULES\n1. x")
+
 
 @unittest.skipUnless(shell_nurt.nurt_binary(), "brak programu nurt na hoście")
 class NurtToolTests(base.ShellCase):
@@ -216,6 +237,16 @@ class NurtToolTests(base.ShellCase):
         self.assertLess(time.monotonic() - started, 15.0)
         result = self.nurt(program=f'list "{self.work}"')
         self.assertFalse(result.get("isError", False), self.text(result))
+
+
+    def test_host_that_moves_calls_to_the_background_gets_the_result_of_a_program_longer_than_three_seconds(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS": "3000", "DANACO_CODE_MCP_SHELL_NURT_HOST_WAIT_S": "20"}):
+            result = self.nurt(program=f'run ["sh", "-c", "sleep 6; echo koniec"] cwd: "{self.work}" track_changes: none',
+                               timeout="5s")
+        self.assertFalse(result.get("isError", False), self.text(result))
+        self.assertIn("koniec", self.text(result))
+        self.assertNotIn("running", self.text(result))
+        self.assertEqual(shell_nurt._SERVER.run_wait_s, 20)
 
 
 class MissingBinaryTests(unittest.TestCase):

@@ -128,6 +128,37 @@ class DetachTests(unittest.TestCase):
         self.assertTrue(mcp_detach.result_text(None, {"code": -1, "message": "zły"})[1])
 
 
+class HostBackgroundTests(unittest.TestCase):
+    """Klient Code CLI, który sam przenosi wywołanie w tło, dostaje od serwera pełny wynik zamiast odpowiedzi „BG job-N”."""
+
+    setUp = DetachTests.setUp
+    tearDown = DetachTests.tearDown
+    call = DetachTests.call
+    responses = DetachTests.responses
+
+    def host(self) -> mock._patch:
+        """Zwraca łatkę środowiska klienta przenoszącego wywołania w tło po 0,2 s, bez zmiennej serwera."""
+        environment = {name: value for name, value in os.environ.items() if name != "DANACO_CODE_MCP_CORE_DETACH_AFTER_S"}
+        return mock.patch.dict(os.environ, {**environment, "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS": "200"}, clear=True)
+
+    def test_slow_call_answers_with_the_full_result(self) -> None:
+        with self.host():
+            self.assertEqual(core.detach_after_s(), 0.0)
+            self.call(1, "Slow", 0.5).join(3)
+        self.assertEqual(self.handles, [])
+        self.assertEqual(len(self.responses(1)), 1)
+        self.assertTrue(self.responses(1)[0]["result"]["content"][0]["text"].endswith("gotowe"))
+
+    def test_explicit_variable_keeps_the_server_rule(self) -> None:
+        with self.host(), mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_DETACH_AFTER_S": "0.2"}):
+            self.assertEqual(core.detach_after_s(), 0.2)
+
+    def test_disabled_background_tasks_keep_the_server_rule(self) -> None:
+        with self.host(), mock.patch.dict(os.environ, {"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"}):
+            self.assertEqual(core.host_background_s(), 0.0)
+            self.assertEqual(core.detach_after_s(), 3.0)
+
+
 if __name__ == "__main__":
     unittest.main()
 

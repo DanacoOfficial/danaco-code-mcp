@@ -33,6 +33,13 @@ domyślnie `/<host>/danaco-programs`). PowerShell jest wystawiany, gdy dostępny
 katalogi zmiennej `PATH` albo `<katalog programów>/bin/pwsh`. Wyjście błędów procesu nurt trafia do
 `$TMPDIR/danaco-tools/nurt/serve-<pid serwera>.log`. Wywołanie dłuższe niż 3 s przechodzi w tło jak inne narzędzia (zadanie `job-N`).
 
+Klient Code CLI ze zmienną `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` większą od zera sam przenosi wywołanie w tło i po jego końcu dostarcza
+modelowi pełny wynik powiadomieniem, które budzi agenta. Przy takim kliencie serwer nie zakłada zadania `job-N` (chyba że ustawiono
+`DANACO_CODE_MCP_CORE_DETACH_AFTER_S`), a proces nurt serve dostaje `NURT_RUN_WAIT` równe `DANACO_CODE_MCP_SHELL_NURT_HOST_WAIT_S`
+(domyślnie 600 s): etap `run` czeka na program na pierwszym planie, więc wynik niesie wyjście programu zamiast numeru zadania Nurt.
+Limit czasu wywołania jest wtedy podnoszony do co najmniej czasu pierwszego planu plus 10 s; program dłuższy przechodzi w tło jako
+zadanie Nurt (`jobs "jNNNN"`). Akapit `CALL PARAMETERS` opisu z `nurt schema tool` jest pomijany, bo te parametry opisuje schemat wejścia.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

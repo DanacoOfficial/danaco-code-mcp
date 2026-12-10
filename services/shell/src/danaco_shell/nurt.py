@@ -41,6 +41,7 @@ HOST_FIELDS = ("session", "verbosity", "save_to")  # Wrapper ustawia session sam
 VERBOSITY = {"quiet": "quiet", "verbose": "detailed"}  # Poziom normal jest wartością domyślną Nurt i nie trafia do opcji.
 DURATION = re.compile(r"(\d+)(ms|s|m|h|d)")
 UNIT_S = {"ms": 0.001, "s": 1.0, "m": 60.0, "h": 3600.0, "d": 86400.0}
+RUN_WAIT_MARGIN_S = 10  # Zapas limitu wywołania ponad czas pierwszego planu etapu run: program przechodzi w tło, zanim limit go zatrzyma.
 
 
 def nurt_binary() -> str:
@@ -83,23 +84,37 @@ def nurt_definition() -> dict[str, Any] | None:
             tool = json.loads(done.stdout) if done.returncode == 0 else None
         except (OSError, subprocess.SubprocessError, ValueError):
             tool = None
-        definition = None
-        schema = tool.get("inputSchema") if isinstance(tool, dict) else None
-        properties = schema.get("properties") if isinstance(schema, dict) else None
-        if isinstance(tool, dict) and isinstance(tool.get("description"), str) and isinstance(properties, dict) and "program" in properties:
-            definition = {"description": tool["description"].rstrip() + HOST_INSTRUCTIONS,
-                          "properties": {name: with_default(spec) for name, spec in properties.items() if name not in HOST_FIELDS}}
+        definition = host_definition(tool)
         _DEFINITION = (real, stamp, definition)
         return definition
+
+
+def host_definition(tool: Any) -> dict[str, Any] | None:
+    """Zwraca opis i parametry narzędzia z definicji `nurt schema tool` po zmianach serwera; definicja bez opisu albo bez `program` daje None.
+
+    Opis traci akapit CALL PARAMETERS i dostaje HOST_INSTRUCTIONS, a parametry tracą pola wrappera (HOST_FIELDS) i dostają wartość domyślną w opisie.
+    """
+    schema = tool.get("inputSchema") if isinstance(tool, dict) else None
+    properties = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(tool, dict) or not isinstance(tool.get("description"), str) or not isinstance(properties, dict) or "program" not in properties:
+        return None
+    return {"description": without_call_parameters(tool["description"]).rstrip() + HOST_INSTRUCTIONS,
+            "properties": {name: with_default(spec) for name, spec in properties.items() if name not in HOST_FIELDS}}
 
 
 HOST_INSTRUCTIONS = """
 
 # Instructions
-- Fields of the Danaco tool: verbosity (quiet, normal, verbose) goes to Nurt as quiet, normal or detailed; save_to writes the result to a file.
-- The tool sets session itself, so undo and history belong to this session.
+- The tool sets session; save_to writes the result to a file.
 
-Do NOT run the nurt program through Bash or PowerShell; this tool runs it with the journal and undo."""
+Do NOT run nurt through Bash or PowerShell."""
+#: Wzorzec akapitu opisu Nurt z wykazem parametrów wywołania; te same parametry opisuje schemat wejścia narzędzia.
+CALL_PARAMETERS = re.compile(r"\n\nCALL PARAMETERS:.*?(?=\n\n)", re.DOTALL)
+
+
+def without_call_parameters(description: str) -> str:
+    """Zwraca opis Nurt bez akapitu CALL PARAMETERS, który powtarza schemat wejścia; zdanie o stronicowaniu wyniku zostaje."""
+    return CALL_PARAMETERS.sub(lambda match: "\n\n" + "\n".join(line for line in match.group(0).strip().splitlines()[1:]), description)
 
 
 def with_default(spec: dict[str, Any]) -> dict[str, Any]:
@@ -136,6 +151,30 @@ def duration_s(text: str) -> float:
     return sum(int(number) * UNIT_S[unit] for number, unit in parts)
 
 
+def run_wait_s() -> int:
+    """Zwraca czas pierwszego planu etapu `run` w sekundach dla procesu nurt serve; 0 zostawia wartość Nurt (3 s).
+
+    Klient, który sam przenosi wywołanie w tło i dostarcza wynik powiadomieniem (`host_background_s`), dostaje wynik programu
+    zamiast numeru zadania Nurt, gdy program kończy się w czasie DANACO_CODE_MCP_SHELL_NURT_HOST_WAIT_S (domyślnie 600 s).
+    """
+    if core.host_background_s() <= 0:
+        return 0
+    try:
+        return max(0, int(core.setting(AREA, "NURT_HOST_WAIT_S", default=600, kind="int")))
+    except (TypeError, ValueError):
+        return 600
+
+
+def call_timeout(given: str, wait: int) -> str:
+    """Zwraca limit czasu wywołania dla Nurt: podany albo domyślny, a przy czasie pierwszego planu `wait` co najmniej wait + RUN_WAIT_MARGIN_S.
+
+    Limit krótszy od czasu pierwszego planu zatrzymałby program etapu `run` błędem E_TIMEOUT, zanim przejdzie w tło.
+    """
+    if wait <= 0 or duration_s(given) >= wait + RUN_WAIT_MARGIN_S:
+        return given
+    return f"{wait + RUN_WAIT_MARGIN_S}s"
+
+
 _SERVER: NurtServer | None = None
 _SERVER_LOCK = threading.Lock()
 
@@ -147,11 +186,12 @@ def server() -> NurtServer:
     if not binary:
         raise core.ToolError("unavailable", "Brak programu nurt na hoście sesji.",
                              "Zainstaluj nurt w katalogu z PATH albo wskaż plik programu zmienną DANACO_CODE_MCP_SHELL_NURT_PATH.")
+    wait = run_wait_s()
     with _SERVER_LOCK:
-        if _SERVER is None or _SERVER.binary != binary:
+        if _SERVER is None or _SERVER.binary != binary or _SERVER.run_wait_s != wait:
             if _SERVER is not None:
                 _SERVER.stop()
-            _SERVER = NurtServer(binary)
+            _SERVER = NurtServer(binary, wait)
         return _SERVER
 
 
@@ -196,10 +236,11 @@ def summary_data(report: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-def tool_nurt(arg: dict, ctx: core.Context) -> core.ToolResult:
-    request = build_request(arg, ctx.session, ctx.verbosity, option_names())
-    wait_s = duration_s(str(arg.get("timeout") or "")) + CANCEL_GRACE_S
-    target = str(arg.get("program") or arg.get("accept") or arg.get("cursor") or "")
+def nurt_response(request: dict[str, Any], wait_s: float) -> dict[str, Any]:
+    """Wysyła żądanie `run` do procesu nurt serve i zwraca odpowiedź Nurt (raport i jego tekst).
+
+    Anulowanie wywołania daje ToolError `timeout`, niedostępny proces daje `unavailable`, a błąd protokołu bez odpowiedzi Nurt daje `internal`.
+    """
     try:
         reply = server().call("run", request, wait_s)
     except NurtCancelled as error:
@@ -211,8 +252,21 @@ def tool_nurt(arg: dict, ctx: core.Context) -> core.ToolResult:
         response = (failure.get("data") or {}).get("response")
         if not response:
             raise core.ToolError("internal", f"Nurt: {failure.get('message', 'błąd protokołu')} ({failure.get('code')}).")
-    else:
-        response = reply.get("result") or {}
+        return response
+    return reply.get("result") or {}
+
+
+def tool_nurt(arg: dict, ctx: core.Context) -> core.ToolResult:
+    """Wykonuje program Nurt wywołania i zwraca wynik z tekstem raportu Nurt; błąd programu daje wynik z błędem, a nie wyjątek.
+
+    Przy kliencie, który sam przenosi wywołania w tło, limit czasu wywołania obejmuje czas pierwszego planu etapu `run` (`call_timeout`).
+    """
+    request = build_request(arg, ctx.session, ctx.verbosity, option_names())
+    timeout = call_timeout(str(arg.get("timeout") or ""), run_wait_s())
+    if timeout:
+        request.setdefault("options", {})["timeout"] = timeout
+    target = str(arg.get("program") or arg.get("accept") or arg.get("cursor") or "")
+    response = nurt_response(request, duration_s(timeout) + CANCEL_GRACE_S)
     report = response.get("report") or {}
     rendered = (response.get("rendered") or {}).get("text") or json.dumps(report, ensure_ascii=False, indent=1)
     data = summary_data(report)

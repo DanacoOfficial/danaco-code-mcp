@@ -55,9 +55,13 @@ class NurtServer:
     Nurt żądanie `cancel`; proces jest zatrzymywany dopiero wtedy, gdy nie odpowie także na nie.
     """
 
-    def __init__(self, binary: str) -> None:
-        """Konstruktor zapamiętuje ścieżkę programu nurt; proces startuje dopiero przy pierwszym wywołaniu `call`."""
+    def __init__(self, binary: str, run_wait_s: int = 0) -> None:
+        """Konstruktor zapamiętuje ścieżkę programu nurt i czas pierwszego planu etapu `run` (0 zostawia wartość Nurt).
+
+        Proces startuje dopiero przy pierwszym wywołaniu `call`.
+        """
         self.binary = binary
+        self.run_wait_s = run_wait_s
         self.process: subprocess.Popen[str] | None = None
         self.replies: dict[str, queue.Queue[dict[str, Any]]] = {}
         self.replies_lock = threading.Lock()
@@ -73,6 +77,8 @@ class NurtServer:
     def start(self) -> None:
         """Funkcja uruchamia proces nurt serve, wątek odczytu i wymianę `initialize`; brak odpowiedzi daje `NurtUnavailable`."""
         environment = dict(config.environment(), NO_COLOR="1")
+        if self.run_wait_s > 0:
+            environment["NURT_RUN_WAIT"] = f"{self.run_wait_s}s"
         runtime = f"/run/user/{os.getuid()}"
         if not environment.get("XDG_RUNTIME_DIR") and os.path.isdir(runtime):
             environment["XDG_RUNTIME_DIR"] = runtime  # Bez tej zmiennej nurt nie widzi działającej usługi konta (nurt service).

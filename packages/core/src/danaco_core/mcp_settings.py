@@ -181,12 +181,26 @@ def allowed_tools(area: str) -> tuple[str, ...] | None:
 session_id = mcp_environment.session_id
 
 
-def detach_after_s() -> float:
-    """Funkcja zwraca liczbę sekund, po której wywołanie narzędzia przechodzi w tło jako zadanie job-N.
+def host_background_s() -> float:
+    """Funkcja zwraca liczbę sekund, po której klient Code CLI sam przenosi wywołanie narzędzia MCP w tło; 0 oznacza klienta bez tej funkcji.
 
-    Wartość ustawia DANACO_CODE_MCP_CORE_DETACH_AFTER_S (domyślnie 3, 0 wyłącza). Bash, PowerShell, Jobs i Monitor oddają wynik
-    po 3 s same i są z tego wyłączone.
+    Code CLI ze zmienną CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS większą od zera czeka na odpowiedź serwera w tle i po jej nadejściu
+    dostarcza modelowi pełny wynik powiadomieniem, które budzi agenta. Zmienna CLAUDE_CODE_DISABLE_BACKGROUND_TASKS wyłącza tę funkcję.
     """
+    if (mcp_environment.env_get("CLAUDE_CODE_DISABLE_BACKGROUND_TASKS") or "").strip() not in ("", "0", "false"):
+        return 0.0
+    return max(0, mcp_environment.env_int("CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", 0)) / 1000.0
+
+
+def detach_after_s() -> float:
+    """Funkcja zwraca liczbę sekund, po której wywołanie narzędzia przechodzi w tło jako zadanie job-N; 0 wyłącza przenoszenie.
+
+    Wartość ustawia DANACO_CODE_MCP_CORE_DETACH_AFTER_S. Bez niej serwer nie przenosi wywołań klienta, który przenosi je sam
+    (`host_background_s`), bo odpowiedź „BG job-N” zastąpiłaby wtedy wynik w powiadomieniu klienta; dla innych klientów wartość
+    domyślna wynosi 3. Bash, PowerShell, Jobs i Monitor oddają wynik po 3 s same i są z tego wyłączone.
+    """
+    if not (mcp_environment.env_get("DANACO_CODE_MCP_CORE_DETACH_AFTER_S") or "").strip() and host_background_s() > 0:
+        return 0.0
     try:
         return max(0.0, float(setting("CORE", "DETACH_AFTER_S", default=3, kind="float")))
     except (TypeError, ValueError):

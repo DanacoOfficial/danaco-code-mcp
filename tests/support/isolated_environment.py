@@ -27,7 +27,8 @@ import pytest
 SCRATCH_PREFIX = "isolated-state-"
 #: Zmienne konfiguracji serwera i sesji, które test ustawia sam; wartości z sesji uruchamiającej nie mogą zmieniać wyniku testu.
 SCRUBBED_PREFIXES = ("DANACO_CODE_MCP_",)
-SCRUBBED_NAMES = ("DANACO_SESSION", "DANACO_CODE_MCP_ACCOUNT", "DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_CONFIG_ROOT", "CLAUDE_CODE_SESSION_ID")
+SCRUBBED_NAMES = ("DANACO_SESSION", "DANACO_CODE_MCP_ACCOUNT", "DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_CONFIG_ROOT", "CLAUDE_CODE_SESSION_ID",
+                  "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
 #: Konfiguracja git środowiska (podpisywanie commitów i tagów, tożsamość) nie obowiązuje w repozytoriach testowych.
 GIT_ISOLATION = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 _STATE: dict[str, object] = {"scratch": "", "previous": None, "removed": {}, "git": {}}
