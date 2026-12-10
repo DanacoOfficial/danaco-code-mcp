@@ -32,6 +32,8 @@ COMMAND_NAMES = frozenset({
 })
 SERVER_NAMES = COMMAND_NAMES | frozenset({
     "MAX_MCP_OUTPUT_TOKENS",
+    # Rdzeń czyta te zmienne Code CLI, żeby nie przenosić w tło wywołań, które klient przenosi sam (mcp_settings.host_backgrounds).
+    "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS",
     "CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "DANACO_SESSION", "DANACO_CODE_CLI_SESSION_ID",
     "PYTHONDONTWRITEBYTECODE", "PYTHONPATH", "PYTHONIOENCODING", "PYTHONUTF8",
     # Program Agents czyta te zmienne platformy: znacznik i głębokość agenta w tle, konto modelu sesji, stan trybów pracy i etykiety kont.

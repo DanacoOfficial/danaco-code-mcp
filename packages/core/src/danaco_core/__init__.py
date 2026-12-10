@@ -64,7 +64,7 @@ API_V1_EXTRA: dict[str, tuple[str, ...]] = {
     "activity": ("plural", "clip", "format_duration"),
     "mcp_environment": ("platform_directory", "programs_root"),
     "mcp_core": ("session_id", "MARK_FULL", "short_name", "RESOURCE_METHODS", "resources_enabled", "structured_output", "READ_TOOL",
-                 "detach_after_s"),
+                 "detach_after_s", "host_background_s"),
     "mcp_resources": ("SESSION_PREFIX", "is_registered", "session_changed", "watched_path", "CODE_INTERNAL", "LIST_LIMIT", "SMALL_PROVIDER"),
     "session_summary": ("tasks_state_path", "READER_MODULES"),
 }

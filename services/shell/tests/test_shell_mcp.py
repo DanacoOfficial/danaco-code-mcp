@@ -99,7 +99,7 @@ class ShellCase(unittest.TestCase):
         self.env.start()
         for name in [n for n in os.environ if n.startswith(OWN_VARIABLES) and n not in KEEP_VARIABLES
                      and n not in ("DANACO_CODE_MCP_CORE_SCHEMA_LEVEL", "DANACO_CODE_MCP_SHELL_JOBS_DIR", "DANACO_CODE_MCP_FILES_PATHS_PROTECTED",
-                                   "DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT")]:
+                                   "DANACO_CODE_MCP_CORE_STRUCTURED_OUTPUT", "DANACO_CODE_MCP_SHELL_BASH")]:
             os.environ.pop(name)
         shell._MANAGERS.clear()
         self.out: list = []
@@ -183,6 +183,16 @@ def list_tools_from_process(environment: dict) -> list[dict]:
                           capture_output=True, text=True, env=environment, timeout=60, check=False)
     replies = {json.loads(line)["id"]: json.loads(line) for line in done.stdout.splitlines()}
     return replies[2]["result"]["tools"]
+
+
+class BashVisibilityTests(ShellCase):
+    def test_bash_is_hidden_without_the_variable_and_powershell_follows_the_host(self):
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_BASH": ""}):
+            names = list(shell.tool_definitions())
+        self.assertNotIn("Bash", names)
+        self.assertEqual("PowerShell" in names, bool(shell.powershell_binary()))
+        self.assertIn("Jobs", names)
+        self.assertIn("Bash", shell.tool_definitions())
 
 
 class DefinitionTests(ShellCase):

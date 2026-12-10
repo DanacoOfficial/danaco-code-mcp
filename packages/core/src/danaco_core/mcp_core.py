@@ -57,7 +57,7 @@ from danaco_core.mcp_settings import (AREAS, ArgumentError, DANACO_META, DEFAULT
                                       DESCRIPTION_MAX_CHARS, DESCRIPTION_SECTIONS, ERROR_CODES, LIMIT_CODES, MARK_FULL, MARK_MODEL,
                                       MARK_SHORT, OUTPUT_LOCK, OVERFLOW_KEEP_S, READ_TOOL, RESERVED_KEYS, RESULT_LIMIT, SEEN_LIMIT,
                                       TOOL_THREADS, ToolError, allowed_tools, area_enabled, description_language, description_problems,
-                                      detach_after_s, mask_results_enabled, read_tool_hint, result_limit, session_id, setting, stamp_text,
+                                      detach_after_s, host_background_s, mask_results_enabled, read_tool_hint, result_limit, session_id, setting, stamp_text,
                                       strip_mark, structured_output)
 from danaco_core.mcp_arguments import boolean_argument, choice_argument, integer_argument, number_argument, schema, text_argument  # noqa: F401 — nazwy udostępniane przez mcp_core
 from danaco_core.mcp_overflow import (LINK_DESCRIPTION_MAX, RESOURCE_METHODS, _prune_overflow, _resource_registered, add_call_link,  # noqa: F401 — nazwy udostępniane przez mcp_core

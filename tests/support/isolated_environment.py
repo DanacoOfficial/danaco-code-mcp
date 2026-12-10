@@ -27,9 +27,12 @@ import pytest
 SCRATCH_PREFIX = "isolated-state-"
 #: Zmienne konfiguracji serwera i sesji, które test ustawia sam; wartości z sesji uruchamiającej nie mogą zmieniać wyniku testu.
 SCRUBBED_PREFIXES = ("DANACO_CODE_MCP_",)
-SCRUBBED_NAMES = ("DANACO_SESSION", "DANACO_CODE_MCP_ACCOUNT", "DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_CONFIG_ROOT", "CLAUDE_CODE_SESSION_ID")
+SCRUBBED_NAMES = ("DANACO_SESSION", "DANACO_CODE_MCP_ACCOUNT", "DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_CONFIG_ROOT", "CLAUDE_CODE_SESSION_ID",
+                  "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
 #: Konfiguracja git środowiska (podpisywanie commitów i tagów, tożsamość) nie obowiązuje w repozytoriach testowych.
 GIT_ISOLATION = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+#: Ustawienia serwera obowiązujące w testach: narzędzie Bash jest ukryte domyślnie, a większość testów programu shell go wywołuje.
+TEST_DEFAULTS = {"DANACO_CODE_MCP_SHELL_BASH": "1"}
 _STATE: dict[str, object] = {"scratch": "", "previous": None, "removed": {}, "git": {}}
 
 
@@ -43,12 +46,15 @@ def pytest_configure(config: pytest.Config) -> None:
     for name in removed:
         del os.environ[name]
     _STATE["removed"] = removed
+    os.environ.update(TEST_DEFAULTS)
     _STATE["git"] = {name: os.environ.get(name) for name in GIT_ISOLATION}
     os.environ.update(GIT_ISOLATION)
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
     """Przywraca zmienne środowiska, w tym `TMPDIR`, i usuwa katalog prywatny procesu."""
+    for name in TEST_DEFAULTS:
+        os.environ.pop(name, None)
     os.environ.update(_STATE["removed"])  # type: ignore[arg-type]
     for name, value in _STATE["git"].items():  # type: ignore[attr-defined]
         if value is None:
