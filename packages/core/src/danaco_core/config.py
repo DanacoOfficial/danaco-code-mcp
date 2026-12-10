@@ -198,6 +198,7 @@ VARIABLES: tuple[Variable, ...] = (
     Variable('PROGRAMS_SUBCATEGORIES_FILE', 'str', default=None, description='plik podkategorii katalogu programów; bez wartości plik dołączony do programu `programs`'),
     Variable('SHELL_ENV_ALLOWED', 'list', default=['DANACO_SESSION', 'TMPDIR'], description='nazwy zmiennych procesu serwera przekazywanych poleceniom `Bash` i `PowerShell` obok zestawu systemowego'),
     Variable('SHELL_FOLLOW', 'bool', default=False, description='trzymanie wywołania do końca zadania w tle zamiast zwrotu numeru zadania po 3 sekundach; trzymane wywołanie blokuje model'),
+    Variable('SHELL_BASH', 'bool', default=False, description='wystawienie narzędzia `Bash`; bez wartości 1 narzędzie jest ukryte, a powłoką agentów jest `Nurt` (PowerShell zostaje)'),
     Variable('SHELL_FOREGROUND', 'bool', default=True, description='dopuszczenie poleceń na pierwszym planie; 0 wymaga `background=true` w każdym wywołaniu'),
     Variable('SHELL_JOBS_DIR', 'str', default=None, description='katalog zadań w tle; bez wartości `$TMPDIR/danaco-tools/shell-jobs`'),
     Variable('SHELL_JOBS_KEEP_DAYS', 'int', default=2, minimum=0, description='liczba dni przechowywania zakończonych zadań w tle'),

@@ -93,20 +93,27 @@ TOOLS = {
 }
 
 
+def bash_enabled() -> bool:
+    """Zwraca, czy narzędzie Bash jest wystawione: tylko przy DANACO_CODE_MCP_SHELL_BASH=1, bo powłoką agentów jest Nurt."""
+    return bool(core.setting(AREA, "BASH", default=False, kind="bool"))
+
+
 def tool_definitions() -> dict:
     """Zwraca narzędzia programu; PowerShell tylko, gdy na hoście jest pwsh (albo DANACO_CODE_MCP_SHELL_POWERSHELL_PATH).
 
-    Definicja Nurt powstaje przy każdym wykazie z pamiętanego wyniku `nurt schema tool`, więc zmiana programu nurt zmienia opis.
+    Bash jest wystawiany tylko przy DANACO_CODE_MCP_SHELL_BASH=1 (`bash_enabled`). Definicja Nurt powstaje przy każdym wykazie
+    z pamiętanego wyniku `nurt schema tool`, więc zmiana programu nurt zmienia opis.
     """
-    available = {name: spec for name, spec in TOOLS.items() if name != "PowerShell" or powershell_binary()}
+    hidden = {name for name, shown in (("PowerShell", powershell_binary()), ("Bash", bash_enabled())) if not shown}
+    available = {name: spec for name, spec in TOOLS.items() if name not in hidden}
     if shell_nurt.nurt_binary():
         available = {"Nurt": shell_nurt.tool_spec(), **available}
     return available
 
 
 INSTRUCTIONS = ("Nurt wykonuje programy języka Danaco Nurt z dziennikiem i cofaniem każdej zmiany; to podstawowe narzędzie pracy agenta "
-                "na plikach i w systemie. Bash i PowerShell działają wyłącznie w profilach, które je przydzielają. "
-                "Bash wykonuje polecenia; katalog i zmienne przechodzą między wywołaniami, a polecenie dłuższe niż 3 s działa dalej w tle. "
+                "na plikach i w systemie. Bash jest wystawiany tylko przy DANACO_CODE_MCP_SHELL_BASH=1; wtedy wykonuje polecenia, "
+                "katalog i zmienne przechodzą między wywołaniami, a polecenie dłuższe niż 3 s działa dalej w tle. "
                 "Jobs obsługuje zadania w tle, Monitor obserwuje ich wyjście na żywo, PowerShell wykonuje pwsh. Pełne wyjście leży w plikach "
                 "zadań; wynik zawiera początek i koniec wyjścia.")
 

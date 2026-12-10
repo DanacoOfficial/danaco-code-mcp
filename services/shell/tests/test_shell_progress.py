@@ -48,7 +48,7 @@ def server_environment(tmp: str) -> dict[str, str]:
     """Zwraca środowisko procesu serwera: katalogi sesji, zadań i dziennika w katalogu tymczasowym testu."""
     return {"PYTHONDONTWRITEBYTECODE": "1", "TMPDIR": tmp, "DANACO_SESSION": tmp, "DANACO_CODE_MCP_CORE_RESULTS_DIR": f"{tmp}/activity",
             "DANACO_CODE_MCP_SHELL_JOBS_DIR": f"{tmp}/jobs", "DANACO_CODE_MCP_CORE_AUDIT_FILE": f"{tmp}/audit.jsonl",
-            "DANACO_CODE_MCP_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp,
+            "DANACO_CODE_MCP_CORE_CACHE_DIR": f"{tmp}/cache", "HOME": tmp, "DANACO_CODE_MCP_SHELL_BASH": "1",
             "DANACO_CODE_MCP_SHELL_FOLLOW": os.environ.get("DANACO_CODE_MCP_SHELL_FOLLOW", "0")}
 
 

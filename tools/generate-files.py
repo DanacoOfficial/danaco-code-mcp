@@ -38,7 +38,8 @@ COMPONENTS = ("server", "remote", "git-test")
 #: Narzędzia, które program rejestruje tylko przy określonym wyposażeniu hosta; indeks wymienia je osobno, bo generator ładuje programy
 #: w środowisku bez katalogu programów i bez programów nurt oraz pwsh, żeby wynik nie zależał od hosta.
 HOST_TOOLS = {
-    "shell": "`Nurt` (gdy dostępny jest program nurt), `PowerShell` (gdy dostępny jest program pwsh)",
+    "shell": ("`Nurt` (gdy dostępny jest program nurt), `PowerShell` (gdy dostępny jest program pwsh), "
+              "`Bash` (tylko przy `DANACO_CODE_MCP_SHELL_BASH=1`)"),
     "programs": "`Programs<Kategoria>`: jedno narzędzie na kategorię katalogu programów hosta",
 }
 NOTICE = (
@@ -123,7 +124,7 @@ def neutral_host(scratch: str) -> None:
                         "XDG_CACHE_HOME": f"{scratch}/cache", "PATH": f"{scratch}/bin"}.items():
         config.put(name, value)
     for name in ("DANACO_CODE_MCP_ASSIGNMENT", "DANACO_CODE_MCP_NEXUS_HOST", "DANACO_CODE_MCP_PROGRAMS_MODE",
-                 "DANACO_CODE_MCP_SHELL_NURT_PATH", "DANACO_CODE_MCP_SHELL_POWERSHELL_PATH"):
+                 "DANACO_CODE_MCP_SHELL_NURT_PATH", "DANACO_CODE_MCP_SHELL_POWERSHELL_PATH", "DANACO_CODE_MCP_SHELL_BASH"):
         config.remove(name)
 
 

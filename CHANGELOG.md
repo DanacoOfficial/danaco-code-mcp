@@ -23,7 +23,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   pełny wynik powiadomieniem; serwer nie odpowiada mu wtedy komunikatem „BG job-N” (funkcja `mcp_core.host_background_s`, wyjątek:
   jawne `DANACO_CODE_MCP_CORE_DETACH_AFTER_S`). Narzędzie `Nurt` uruchamia przy takim kliencie proces nurt serve z `NURT_RUN_WAIT`
   równym `DANACO_CODE_MCP_SHELL_NURT_HOST_WAIT_S` (domyślnie 600 s), więc wynik niesie wyjście programu i jeden numer zadania klienta.
-
+- Zmienna `DANACO_CODE_MCP_SHELL_BASH`: narzędzie `Bash` jest domyślnie ukryte, a powłoką agentów jest `Nurt`; wartość 1 wystawia
+  `Bash` ponownie. `PowerShell` zostaje bez zmian.
 - Generator plików pochodnych `tools/generate-files.py`: plik `.env.example` z rejestru `config.VARIABLES` i sekcja „Programy” pliku
   `README.md` z rejestru programów serwera (narzędzia stałe i narzędzia zależne od hosta). Opcja `--check` sprawdza zgodność bez zapisu;
   kontrolę wykonują `tools/gate.sh` i hak `pre-commit`.

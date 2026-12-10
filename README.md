@@ -41,11 +41,11 @@ tools/                     gate.sh (bramka testów), danaco-header i header/ (na
 
 <!-- program-index:start: sekcję generuje tools/generate-files.py -->
 
-Serwer `Danaco` udostępnia 92 narzędzi stałych w 11 programach; pełna nazwa narzędzia w sesji ma postać `mcp__Danaco__<Narzędzie>`. Narzędzia zależne od hosta program rejestruje tylko przy wskazanym wyposażeniu hosta.
+Serwer `Danaco` udostępnia 91 narzędzi stałych w 11 programach; pełna nazwa narzędzia w sesji ma postać `mcp__Danaco__<Narzędzie>`. Narzędzia zależne od hosta program rejestruje tylko przy wskazanym wyposażeniu hosta.
 
 | Katalog | Program | Liczba narzędzi stałych | Narzędzia stałe | Narzędzia zależne od hosta |
 |---|---|---|---|---|
-| `services/shell/` | Danaco Shell | 3 | `Bash`, `Jobs`, `Monitor` | `Nurt` (gdy dostępny jest program nurt), `PowerShell` (gdy dostępny jest program pwsh) |
+| `services/shell/` | Danaco Shell | 2 | `Jobs`, `Monitor` | `Nurt` (gdy dostępny jest program nurt), `PowerShell` (gdy dostępny jest program pwsh), `Bash` (tylko przy `DANACO_CODE_MCP_SHELL_BASH=1`) |
 | `services/files/` | Danaco Files | 7 | `Read`, `SearchFile`, `SearchContent`, `Stat`, `Write`, `Edit`, `NotebookEdit` | — |
 | `services/web/` | Danaco Web | 2 | `Fetch`, `SearchWeb` | — |
 | `services/tasks/` | Danaco Tasks | 4 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | — |
@@ -91,7 +91,8 @@ Narzędzia zapisują zdarzenia podglądu (procesy, wyszukiwania, zmiany plików 
 
 ## Bash
 
-Polecenia działają w trwałej sesji bash: katalog roboczy, zmienne, funkcje i aliasy przechodzą między wywołaniami. Pierwszy plan trwa
+Narzędzie `Bash` jest ukryte, a powłoką agentów jest `Nurt`; zmienna `DANACO_CODE_MCP_SHELL_BASH=1` wystawia je ponownie. `PowerShell`
+zostaje wystawiony, gdy host ma program pwsh. Polecenia Bash działają w trwałej sesji bash: katalog roboczy, zmienne, funkcje i aliasy przechodzą między wywołaniami. Pierwszy plan trwa
 najwyżej 3 s; dłuższe polecenie nie jest przerywane i działa dalej w tle jako zadanie `job-N`, którym zarządza `Jobs`, a którego wyjście
 obserwuje `Monitor`. Pole `timeout_s` ogranicza cały czas zadania. Szczegóły: `services/shell/README.md`.
 
