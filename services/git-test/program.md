@@ -142,7 +142,8 @@ Wszystkie zmienne mają przedrostek `DANACO_CODE_MCP_GIT_TEST_`:
 | `RUNS_DIR`, `RUNS_KEEP` | dzienniki przebiegów i ich liczba | `$XDG_STATE_HOME/danaco-git-test/runs`, `20` |
 | `STALL_SECONDS`, `STALL_KILL_SECONDS` | zawieszenie: zdarzenie `stall` i przerwanie jednostki | `120`, `600` |
 | `JOBS` | obszary wykonywane naraz (tryb fix: 1) | liczba rdzeni |
-| `CACHE_DIR`, `CACHE_MAX_GB` | trwała pamięć podręczna kompilacji | `<projekt>/build/git-test` albo `$XDG_CACHE_HOME/danaco-git-test/<repozytorium>`, `40` |
+| `CACHE_DIR`, `CACHE_MAX_GB` | trwała pamięć podręczna kompilacji; limit w GB ma pierwszeństwo przed polem `cache_max_gb` pliku `.github/git-test.json` | `<projekt>/build/git-test` albo `$XDG_CACHE_HOME/danaco-git-test/<repozytorium>`, `40` |
+| `SHELL_STEPS_FILE` | plik JSON Lines kroków skryptu `tests/run-all.sh`; ustawia go biblioteka dla skryptu | brak (ustawia biblioteka) |
 | `BUDGET_<POZIOM>_SECONDS` | budżet czasu poziomu haka | `PRE_COMMIT` 30, `PRE_PUSH` 180, `FULL` 900, `RELEASE` 2700 |
 | `AREA_<OBSZAR>_<KLUCZ>` | nadpisanie progu obszaru | wartości z `.github/git-test.json` |
 | `BROKER_SOCKET` | gniazdo brokera maszyn wariantu `vm` | `/run/danaco-vm-broker/api.sock` |

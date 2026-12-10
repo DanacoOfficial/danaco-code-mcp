@@ -96,6 +96,8 @@ i nie zgłasza ich jako wycieku testów projektu; wiersz opisu kroku reguły wym
 | Ekosystem | Zachowanie |
 |---|---|
 | Node.js (obszar `tests`) | Program testowy wynika ze skryptu `test` pliku `package.json` składnika: `vitest` (raport JSON z miejscem z ujęcia stosu), `node --test` (raport TAP przez `NODE_OPTIONS=--test-reporter=tap`, miejsce z pola `location`) albo inny skrypt (`<menedżer> run test`; kod różny od 0 daje `test.failed.script` w wierszu skryptu). Bez skryptu program wynika z zależności `vitest` albo z importów plików testów (`vitest`, `node:test`). Menedżer pakietów wynika z pliku blokady (`pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `bun.lockb`, domyślnie npm). Pole `js_test_runner` obszaru (`vitest`, `node`, `script`) ustawia program jawnie. Brak zainstalowanych zależności daje `environment.missing-dependency` z poleceniem instalacji. |
+| Rust (obszar `tests`) | Testy uruchamia `cargo nextest run` (każdy test w osobnym procesie, testy równolegle, wynik JSON `libtest-json-plus`), gdy lokalny program `cargo-nextest` jest dostępny; doctesty, których nextest nie wykonuje, uruchamia osobno `cargo test --doc` (projekt bez biblioteki nie ma doctestów). Bez nextest testy i doctesty uruchamia `cargo test`. Pole `test_runner` obszaru (`auto`, `nextest`, `cargo`) ustawia program jawnie. Niezaliczony doctest daje ustalenie w wierszu bloku przykładu w dokumentacji. |
+| Testy powłoki (obszar `shell-tests`) | Skrypt `tests/run-all.sh` dostaje w zmiennej `DANACO_CODE_MCP_GIT_TEST_SHELL_STEPS_FILE` ścieżkę pliku JSON Lines. Każdy wiersz opisuje krok: `{"step": "<nazwa>", "status": "ok" \| "fail" \| "skip", "seconds": <liczba>, "path": "<plik repozytorium>", "line": <wiersz>, "detail": "<opis>"}`. Każdy krok o stanie `fail`, `failed` albo `error` daje osobne ustalenie `tests.shell-failed` w pliku i wierszu kroku (plik spoza repozytorium: `tests/run-all.sh`). Skrypt bez pliku kroków albo kod różny od 0 bez niezaliczonego kroku daje jedno ustalenie z pięcioma końcowymi wierszami wyjścia. |
 | Python (obszar `static-deep`) | mypy działa osobno dla każdej grupy plików bez powtórzonej nazwy modułu, więc niezależne przykłady z plikami o tej samej nazwie (dwa pliki `agent.py`) nie dają błędu wywołania „Duplicate module named”. |
 | Python (obszar `flaky`) | Odcisk plików śledzonych (commit HEAD i zmiany względem HEAD) jest liczony przed i po każdym powtórzeniu; zmiana odcisku daje `environment.tree-changed` zamiast `flaky.test`. |
 | Strony WWW (obszar `runtime`) | Strony wykluczone przez `.gitignore` (na przykład dokumentacja `target/doc` programu `cargo doc`) nie są trasami, chyba że sam katalog serwowany jest wynikiem budowy wykluczonym przez `.gitignore` (`dist`, `build`). |
@@ -233,8 +235,17 @@ pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, 
 
 Skrót to 12 znaków SHA-256 ścieżki wspólnego katalogu git, więc drzewa robocze jednego repozytorium mają jeden katalog. Podkatalogi narzędzi:
 `cargo-target` (`CARGO_TARGET_DIR`), `gocache` (`GOCACHE`), `gomod` (`GOMODCACHE`) i `mypy` (`MYPY_CACHE_DIR`, mypy działa przyrostowo).
-Po przebiegu, który użył pamięci, najdawniej używane podkatalogi są usuwane, dopóki łączny rozmiar przekracza `DANACO_CODE_MCP_GIT_TEST_CACHE_MAX_GB`
-(domyślnie 40). Katalog pamięci jest pomijany przez regułę `tests.leaves-no-files`.
+
+Projekt Cargo, który ustawia katalog budowy (`build.target-dir` w `.cargo/config.toml` katalogu projektu albo katalogu nadrzędnego, potem
+`$CARGO_HOME/config.toml`), buduje w tym katalogu, a nie w `cargo-target` pamięci; ścieżka względna odnosi się do katalogu nadrzędnego względem
+katalogu z plikiem konfiguracji. Katalog projektu należy do projektu i nie podlega przycinaniu pamięci.
+
+Limit rozmiaru pamięci w GB (pierwsze ustawione): zmienna `DANACO_CODE_MCP_GIT_TEST_CACHE_MAX_GB`, pole `cache_max_gb` pliku `.github/git-test.json`,
+wartość 40. Po przebiegu, który użył pamięci, najdawniej używane jednostki są usuwane, dopóki łączny rozmiar przekracza limit. Jednostką jest
+podkatalog narzędzia, a w katalogach budowy Cargo (`cargo-target`, `cargo-tsan`) sesja kompilacji przyrostowej (`<profil>/incremental/<crate>`)
+albo jednostka kompilacji (wpisy `.fingerprint`, `deps` i `build` o wspólnym skrócie metadanych), więc usunięcie wymusza przebudowę tylko
+tej jednostki. Chwilę użycia wyznacza najpóźniejszy z czasów odczytu i zmiany plików jednostki (czas katalogów zmienia samo wyliczanie zawartości); jednostki użyte w bieżącym przebiegu zostają. Katalog pamięci
+jest pomijany przez regułę `tests.leaves-no-files`.
 
 **Równoległość.** Najwyżej `DANACO_CODE_MCP_GIT_TEST_JOBS` obszarów (domyślnie liczba rdzeni) działa naraz (moduł `scheduler.py`); tryb `fix`
 wykonuje jeden obszar naraz. Każdy obszar ma własny podkatalog katalogu roboczego przebiegu, wyniki raportu mają kolejność planu niezależnie

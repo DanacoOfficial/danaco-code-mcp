@@ -201,7 +201,7 @@ def run(path: str = ".", *, mode: str = "check", scope: str = "full", areas: lis
                 recorder.progress(text)
 
     try:
-        with cache.using(root) as cache_directory, sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir, cache_directory), notify):
+        with cache.using(root, config.get("cache_max_gb")) as cache_directory, sandbox.guarded(root, [area.id for area in selected], settings.workdir, results, (workdir, cache_directory), notify):
             scheduler.Scheduler(run_one, results, recorder, advance, jobs_for(mode, jobs)).run(selected)
             if verifier is not None:
                 _record(recorder, verifier.check_tests(_tests_runner(check_findings), results), results)

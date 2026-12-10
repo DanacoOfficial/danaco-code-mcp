@@ -109,7 +109,7 @@ def miri_run(root: str, directory: str, config: dict, workdir: str) -> list[Find
     """Funkcja uruchamia testy projektu z `unsafe` pod Miri i zwraca niezdefiniowane zachowanie; brak komponentu miri daje ustalenie środowiskowe."""
     cwd = os.path.join(root, directory)
     toolchain = str(config.get("race_toolchain", "nightly"))
-    code, output, errors = run_tool([need("cargo"), f"+{toolchain}", "miri", "test", "--no-fail-fast"], cwd, int(config.get("race_timeout", 1800)), detect_rust.cargo_environment(workdir))
+    code, output, errors = run_tool([need("cargo"), f"+{toolchain}", "miri", "test", "--no-fail-fast"], cwd, int(config.get("race_timeout", 1800)), detect_rust.cargo_environment(workdir, cwd))
     text = errors + "\n" + output
     if any(mark in text for mark in MIRI_MISSING):
         return [Finding("environment.miri-missing", directory, 0, 0, f"komponent miri nie jest zainstalowany w łańcuchu narzędzi {toolchain}, więc testy `unsafe` są niesprawdzone",

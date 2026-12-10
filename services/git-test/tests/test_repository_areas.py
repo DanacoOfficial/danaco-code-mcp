@@ -121,6 +121,22 @@ class ProgramAreaTests(AreaCase):
         self.write("tests/run-all.sh", "exit 0\n")
         self.assertEqual(self.findings("shell-tests"), [])
 
+    def test_shell_tests_report_each_failed_step_of_the_steps_file(self) -> None:
+        self.write("tests/unit/test-a.sh", "exit 1\n")
+        steps = ['{"step": "jednostkowe", "status": "ok", "seconds": 1.5}', '{"step": "test-a", "status": "fail", "seconds": 2, "path": "tests/unit/test-a.sh", "line": 7, "detail": "oczekiwano 3"}',
+                 '{"step": "spoza", "status": "error", "path": "/tmp/x.sh", "line": 4}', 'niepoprawny wiersz', '{"step": "pominięty", "status": "skip"}']
+        self.write("tests/run-all.sh", "".join(f"printf '%s\\n' '{line}' >> \"$DANACO_CODE_MCP_GIT_TEST_SHELL_STEPS_FILE\"\n" for line in steps) + "exit 1\n")
+        found = self.findings("shell-tests")
+        self.assertEqual([(item.rule, item.path, item.line) for item in found], [("tests.shell-failed", "tests/unit/test-a.sh", 7), ("tests.shell-failed", "tests/run-all.sh", 1)])
+        self.assertEqual(found[0].message, "krok test-a testów powłoki nie przeszedł po 2 s: oczekiwano 3")
+        self.assertIn("krok spoza", found[1].message)
+
+    def test_shell_tests_without_failed_steps_fall_back_to_the_exit_code(self) -> None:
+        self.write("tests/run-all.sh", "printf '%s\\n' '{\"step\": \"a\", \"status\": \"ok\"}' >> \"$DANACO_CODE_MCP_GIT_TEST_SHELL_STEPS_FILE\"\necho koniec >&2\nexit 3\n")
+        found = self.findings("shell-tests")
+        self.assertEqual([(item.path, item.line) for item in found], [("tests/run-all.sh", 1)])
+        self.assertIn("kodem 3", found[0].message)
+
     def test_quality_verdict_comes_from_the_program(self) -> None:
         self.assertEqual(repository.quality_findings(0, '{"ok": true}', "", "quality"), [])
         verdict = '{"ok": false, "reasons": ["pokrycie 80 < 100"], "languages": [{"language": "python", "steps": [{"name": "mutmut", "ok": false, "description": "2 mutanty"}]}]}'

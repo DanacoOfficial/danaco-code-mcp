@@ -35,6 +35,8 @@ LOCATED_LINE = re.compile(r"^(?P<path>[^:\n]+):(?P<line>\d+): (?P<message>.+)$")
 COMMIT_LINE = re.compile(r"^commit (?P<commit>[0-9a-f]{7,40}): (?P<message>.+)$")
 COMMITS_SCRIPT = "tools/ci/check-commits.sh"
 SHELL_TESTS_SCRIPT = "tests/run-all.sh"
+SHELL_STEPS_VARIABLE = "DANACO_CODE_MCP_GIT_TEST_SHELL_STEPS_FILE"
+SHELL_STEP_FAILED = ("fail", "failed", "error")
 NO_TESTS_EXIT_CODE = 5
 
 
@@ -166,14 +168,56 @@ class ShellTests(Area):
     programs = ("bash",)
 
     def analyze(self, ctx: AreaContext) -> list[Finding]:
-        """Zwraca ustalenie z końcówką wyjścia, gdy skrypt zakończył się kodem różnym od zera."""
+        """Zwraca ustalenie dla każdego niezaliczonego kroku z pliku kroków skryptu, a bez pliku kroków jedno ustalenie z końcówką wyjścia.
+
+        Skrypt dostaje w zmiennej `DANACO_CODE_MCP_GIT_TEST_SHELL_STEPS_FILE` ścieżkę pliku JSON Lines; każdy wiersz opisuje krok polami
+        `step`, `status` (`ok`, `fail`, `skip`), `seconds`, `path`, `line` i `detail`. Kod wyjścia różny od zera bez niezaliczonego kroku daje
+        ustalenie z końcówką wyjścia.
+        """
         if not os.path.exists(ctx.path(SHELL_TESTS_SCRIPT)):
             return []
-        done = ctx.run_program("bash", [ctx.path(SHELL_TESTS_SCRIPT)])
-        if done.code == 0:
-            return []
+        steps_file = os.path.join(ctx.workdir, f"shell-steps-{os.getpid()}-{time.monotonic_ns()}.jsonl")
+        done = ctx.run_program("bash", [ctx.path(SHELL_TESTS_SCRIPT)], env={SHELL_STEPS_VARIABLE: steps_file})
+        found = shell_step_findings(read_shell_steps(steps_file), ctx.all_files or ctx.files, self.id)
+        if found or done.code == 0:
+            return found
         detail = " | ".join(tail(done.stdout + "\n" + done.stderr)[-5:])
         return [Finding("tests.shell-failed", SHELL_TESTS_SCRIPT, 1, 1, f"testy powłoki zakończyły się kodem {done.code}: {detail}", "Uruchom tests/run-all.sh i popraw zgłoszone testy.", self.id)]
+
+
+def read_shell_steps(path: str) -> list[dict]:
+    """Funkcja zwraca kroki zapisane przez skrypt testów powłoki (obiekty JSON z pliku JSON Lines); brak pliku i wiersze niepoprawne pomija."""
+    if not os.path.exists(path):
+        return []
+    steps = []
+    with open(path, encoding="utf-8", errors="replace") as stream:
+        for line in stream:
+            try:
+                item = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(item, dict) and item.get("step"):
+                steps.append(item)
+    return steps
+
+
+def shell_step_findings(steps: list[dict], files: list[str], area: str) -> list[Finding]:
+    """Funkcja zwraca ustalenie `tests.shell-failed` dla każdego kroku o stanie `fail`, `failed` albo `error`, z plikiem kroku, gdy należy do repozytorium."""
+    found = []
+    for step in steps:
+        if str(step.get("status", "")).lower() not in SHELL_STEP_FAILED:
+            continue
+        path = str(step.get("path") or "")
+        line = step.get("line") if isinstance(step.get("line"), int) and step["line"] > 0 else 1
+        if path not in files:
+            path, line = SHELL_TESTS_SCRIPT, 1
+        seconds = step.get("seconds")
+        timing = f" po {seconds:g} s" if isinstance(seconds, (int, float)) else ""
+        detail = str(step.get("detail") or "").strip()
+        message = f"krok {step['step']} testów powłoki nie przeszedł{timing}" + (f": {detail}" if detail else "")
+        found.append(Finding("tests.shell-failed", path, line, 1, message, f"Popraw krok {step['step']} skryptu tests/run-all.sh.", area,
+                             reproduction=f"bash {SHELL_TESTS_SCRIPT}"))
+    return found
 
 
 def quality_findings(code: int, output: str, errors: str, area: str) -> list[Finding]:

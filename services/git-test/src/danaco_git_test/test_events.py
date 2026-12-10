@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/git-test/src/danaco_git_test/test_events.py
-# Responsibility:   Live results of single tests: the tests.jsonl channel, readers of go test -json and cargo test lines, the pytest and vitest options and the counter.
+# Responsibility:   Live results of single tests: the tests.jsonl channel, readers of go test -json, cargo test and cargo nextest lines, the pytest and vitest options and the counter.
 # Dependencies:     danaco_git_test/settings.py
 # Author:           Danaco Official
 # Version:          1.0.0
@@ -14,8 +14,8 @@
 - `{"kind": "result", "source": S, "test": T, "outcome": "passed" | "failed" | "skipped"}` — wynik jednego testu (pytest, vitest, `go test -json`);
 - `{"kind": "summary", "source": S, "passed": P, "failed": F, "skipped": K}` — wynik programu testów cargo (`test result:`).
 
-pytest dostaje plugin `danaco_git_test_pytest` z katalogu `plugins`, vitest reporter `vitest_events.mjs`; wyjście `go test -json` i `cargo test`
-przetwarzają czytniki wierszy tego modułu. `TestTally` czyta przyrost pliku i liczy testy zaplanowane, zaliczone, niezaliczone i pominięte."""
+pytest dostaje plugin `danaco_git_test_pytest` z katalogu `plugins`, vitest reporter `vitest_events.mjs`; wyjście `go test -json`, `cargo test`
+i `cargo nextest run --message-format libtest-json-plus` przetwarzają czytniki wierszy tego modułu. `TestTally` czyta przyrost pliku i liczy testy zaplanowane, zaliczone, niezaliczone i pominięte."""
 from __future__ import annotations
 
 import json
@@ -33,6 +33,7 @@ FAILED_NAMES_KEPT = 20
 CARGO_RUNNING = re.compile(r"^running (\d+) tests?$")
 CARGO_RESULT = re.compile(r"^test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored")
 GO_OUTCOMES = {"pass": "passed", "fail": "failed", "skip": "skipped"}
+NEXTEST_OUTCOMES = {"ok": "passed", "failed": "failed", "ignored": "skipped"}
 
 
 def write(path: str, record: dict) -> None:
@@ -95,6 +96,30 @@ def cargo_reader(source: str) -> Callable[[str], None] | None:
         if result:
             passed, failed, skipped = (int(group) for group in result.groups())
             emit({"kind": "summary", "source": f"{source}#{binaries[0]}", "passed": passed, "failed": failed, "skipped": skipped})
+    return read_line
+
+
+def json_object(line: str) -> dict:
+    """Funkcja zwraca obiekt JSON wiersza albo pusty słownik, gdy wiersz nie jest obiektem JSON."""
+    try:
+        item = json.loads(line)
+    except ValueError:
+        return {}
+    return item if isinstance(item, dict) else {}
+
+
+def nextest_reader(source: str) -> Callable[[str], None] | None:
+    """Funkcja zwraca czytnik wierszy JSON `cargo nextest run`: liczbę testów programu testowego i wynik każdego testu; poza przebiegiem z dziennikiem zwraca None."""
+    if not settings.test_events_file():
+        return None
+
+    def read_line(line: str) -> None:
+        item = json_object(line)
+        if item.get("type") == "suite" and item.get("event") == "started":
+            binary = (item.get("nextest") or {}).get("test_binary", "") if isinstance(item.get("nextest"), dict) else ""
+            emit({"kind": "planned", "source": f"{source}#{binary}", "count": int(item.get("test_count") or 0)})
+        elif item.get("type") == "test" and item.get("event") in NEXTEST_OUTCOMES:
+            emit({"kind": "result", "source": source, "test": str(item.get("name", "")), "outcome": NEXTEST_OUTCOMES[item["event"]]})
     return read_line
 
 

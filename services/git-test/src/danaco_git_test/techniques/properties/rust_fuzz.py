@@ -134,7 +134,7 @@ def fuzz_target(root: str, project: str, target: str, config: dict, workdir: str
     existed = {item for item in tree_dirs if os.path.isdir(item)}
     arguments, artifacts = fuzz_arguments(project, target, config, workdir, [item for item in (tree_dirs[1],) if item in existed])
     try:
-        code, output, errors = run_tool(arguments, project_dir, int(config.get("fuzz_timeout", 900)), detect_rust.cargo_environment(workdir))
+        code, output, errors = run_tool(arguments, project_dir, int(config.get("fuzz_timeout", 900)), detect_rust.cargo_environment(workdir, project_dir))
     finally:
         _remove_created(tree_dirs, existed)
     combined = errors + "\n" + output
