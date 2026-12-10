@@ -23,6 +23,7 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Added
 
+- Polecenie `danaco-git-test warm` (moduł `machine_warm.py`): budowa ciepłej pamięci projektu w strefach platform wariantu `vm` przez broker maszyn.
 - Blokada budów na hoście programu `danaco-git-test` (moduł `host_guard.py`): programy zostawiające artefakty (`cargo`, `go`, `npm`, `pytest`,
   kompilatory i podobne) nie uruchamiają się poza maszyną wirtualną i maszyną GitHub; błąd zaleca `--variant vm` albo `--variant github`.
   Miejsce wykonania wskazuje zmienna `DANACO_CODE_MCP_GIT_TEST_EXECUTION_PLACE` (`machine` albo `github`), którą ustawiają przebiegi zdalne.
