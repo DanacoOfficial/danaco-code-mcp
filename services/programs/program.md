@@ -10,34 +10,34 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program programs
 
-Manifest programu Danaco Programs: katalog programów Danaco (`/danaco-nexus/danaco-programs`), wyszukiwanie, karty z skillami, uruchamianie
-na danaco-nexus i prompty skilli. Klucz programu: `programs`, pakiet `danaco_programs`, deklaracja `danaco_programs.program:program`.
+Manifest programu Danaco Programs: katalog programów Danaco, wyszukiwanie, karty ze skillami, uruchamianie programów na hoście
+programów i prompty skilli. Klucz programu: `programs`, pakiet `danaco_programs`, deklaracja `danaco_programs.program:program`.
 Wyłączenie programu: `DANACO_CODE_MCP_PROGRAMS_ENABLED=0`.
 
 ## Narzędzia (20)
 
-| Lp | Nazwa w programie | Po build | Źródłowa | Podgląd | Status |
-|---|---|---|---|---|---|
-| 25 | Search Programs | `SearchPrograms` | `danaco_programs_search` | brak zdarzeń (panel wyszukiwania poza zakresem portu) | zbudowane |
-| 26 | Programs Catalog | `ProgramsCatalog` | `danaco_programs_catalog` | — | zbudowane |
-| 27 | Programs Describe | `ProgramsDescribe` | `danaco_programs_describe` | — | zbudowane |
-| 28 | Programs Run | `ProgramsRun` | `danaco_programs_run` | `process`: `running` na `ok`/`error`, `target`, `job`, `exit_code`, `tail` | zbudowane — rozszerzone o podgląd |
-| 29 | Programs 3d | `Programs3d` | `danaco_programs_3d` | — | zbudowane |
-| 30 | Programs Ai | `ProgramsAi` | `danaco_programs_ai` | — | zbudowane |
-| 31 | Programs Audio | `ProgramsAudio` | `danaco_programs_audio` | — | zbudowane |
-| 32 | Programs Code | `ProgramsCode` | `danaco_programs_code` | — | zbudowane |
-| 33 | Programs Own | `ProgramsOwn` | `danaco_programs_danaco` | — | zbudowane — człon z tabeli aliasów (taksonomia nazw, sekcja „Kategorie programów”) |
-| 34 | Programs Data | `ProgramsData` | `danaco_programs_data` | — | zbudowane |
-| 35 | Programs Devops | `ProgramsDevops` | `danaco_programs_devops` | — | zbudowane |
-| 36 | Programs Diagnostics | `ProgramsDiagnostics` | `danaco_programs_diagnostics` | — | zbudowane |
-| 37 | Programs Documents | `ProgramsDocuments` | `danaco_programs_documents` | — | zbudowane |
-| 38 | Programs Graphics | `ProgramsGraphics` | `danaco_programs_graphics` | — | zbudowane |
-| 39 | Programs Images | `ProgramsImages` | `danaco_programs_images` | — | zbudowane |
-| 40 | Programs Mobile | `ProgramsMobile` | `danaco_programs_mobile` | — | zbudowane |
-| 41 | Programs Security | `ProgramsSecurity` | `danaco_programs_security` | — | zbudowane |
-| 42 | Programs Tests | `ProgramsTests` | `danaco_programs_tests` | — | zbudowane |
-| 43 | Programs Video | `ProgramsVideo` | `danaco_programs_video` | — | zbudowane |
-| 44 | Programs Web | `ProgramsWeb` | `danaco_programs_web` | — | zbudowane |
+| Nazwa w programie | Nazwa narzędzia | Podgląd | Uwagi |
+|---|---|---|---|
+| Search Programs | `SearchPrograms` | brak zdarzeń | — |
+| Programs Catalog | `ProgramsCatalog` | — | — |
+| Programs Describe | `ProgramsDescribe` | — | — |
+| Programs Run | `ProgramsRun` | `process`: `running` na `ok`/`error`, `target`, `job`, `exit_code`, `tail` | — |
+| Programs 3d | `Programs3d` | — | — |
+| Programs Ai | `ProgramsAi` | — | — |
+| Programs Audio | `ProgramsAudio` | — | — |
+| Programs Code | `ProgramsCode` | — | — |
+| Programs Own | `ProgramsOwn` | — | człon z tabeli aliasów (taksonomia nazw, sekcja „Kategorie programów” |
+| Programs Data | `ProgramsData` | — | — |
+| Programs Devops | `ProgramsDevops` | — | — |
+| Programs Diagnostics | `ProgramsDiagnostics` | — | — |
+| Programs Documents | `ProgramsDocuments` | — | — |
+| Programs Graphics | `ProgramsGraphics` | — | — |
+| Programs Images | `ProgramsImages` | — | — |
+| Programs Mobile | `ProgramsMobile` | — | — |
+| Programs Security | `ProgramsSecurity` | — | — |
+| Programs Tests | `ProgramsTests` | — | — |
+| Programs Video | `ProgramsVideo` | — | — |
+| Programs Web | `ProgramsWeb` | — | — |
 
 Narzędzia kategorii powstają z katalogu przy starcie (jedno na kategorię objętą przydziałem). Człon nazwy pochodzi z tabeli
 `danaco_programs/categories-names.json` (obecnie `danaco` na `Own`), a dla pozostałych kategorii jest zapisem PascalCase klucza. Nowa kategoria
@@ -59,9 +59,11 @@ Zasób `danaco://programs/vms` należy do programu Vm (`VmCatalog`).
 | Zmienna | Znaczenie |
 |---|---|
 | `DANACO_CODE_MCP_ASSIGNMENT` | plik przydziału programów profilu (moduł `danaco_core.assignment`); bez niej cały katalog |
-| `DANACO_CODE_MCP_PROGRAMS_MODE` | `local` (danaco-nexus) albo `remote` (rsync katalogu, wykonanie przez ssh); domyślnie po nazwie hosta |
-| `DANACO_CODE_MCP_CATALOG` | położenie katalogu programów (tylko próby) |
-| `DANACO_CODE_MCP_EXCHANGE_DIR` | katalog wymiany zadań ProgramsRun na nexusie |
+| `DANACO_CODE_MCP_NEXUS_HOST` | nazwa hosta programów; inna niż nazwa bieżącego hosta włącza tryb `remote`; bez wartości tryb `local` |
+| `DANACO_CODE_MCP_PROGRAMS_MODE` | `local` (katalog programów na tym hoście) albo `remote` (rsync katalogu, wykonanie przez ssh); domyślnie według `DANACO_CODE_MCP_NEXUS_HOST` |
+| `DANACO_CODE_MCP_PROGRAMS_ROOT` | katalog instalacji programów w trybie `local`; domyślnie `/<host>/danaco-programs` |
+| `DANACO_CODE_MCP_CATALOG` | położenie katalogu programów; domyślnie `<katalog programów>/catalog` w trybie `local` albo kopia w `$XDG_CACHE_HOME/danaco-programs/catalog` w trybie `remote` |
+| `DANACO_CODE_MCP_EXCHANGE_DIR` | katalog wymiany zadań ProgramsRun na hoście programów; domyślnie `/<host programów>/danaco-cache/system/programs-jobs` |
 | `DANACO_CODE_MCP_PROGRAMS_PROMPTS`, `DANACO_CODE_MCP_PROGRAMS_PROMPTS_MAX` | prompty MCP (domyślnie włączone, najwyżej 100) |
 | `DANACO_CODE_MCP_PROGRAMS_ASSIGNMENT_RELOAD` | przeładowanie przydziału po zmianie pliku, z powiadomieniami `list_changed` |
 | `DANACO_CODE_MCP_PROGRAMS_RUN_PREVIEW_IMAGES` | dołączenie pierwszego obrazu wyniku ProgramsRun jako bloku `image` |
@@ -69,13 +71,13 @@ Zasób `danaco://programs/vms` należy do programu Vm (`VmCatalog`).
 
 ## Podgląd operatora
 
-ProgramsRun woła `preview.emit("process", "ProgramsRun", …)`: `running` po przekazaniu plików na nexusa, potem `ok` albo `error` z `exit_code`,
+ProgramsRun woła `preview.emit("process", "ProgramsRun", …)`: `running` po przekazaniu plików na host programów, potem `ok` albo `error` z `exit_code`,
 `tail` (ostatnie 10 niepustych wierszy stdout i stderr), `elapsed_s`; `target` to polecenie (do 500 znaków), `job` to identyfikator zadania
-nexusa. Błąd przygotowania zadania daje od razu `error`. Wywołania zablokowane przydziałem i z błędnymi argumentami nie emitują zdarzeń.
+na hoście programów. Błąd przygotowania zadania daje od razu `error`. Wywołania zablokowane przydziałem i z błędnymi argumentami nie emitują zdarzeń.
 
 ## Testy
 
-`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider programs/tests` — serwer Danaco startuje w osobnym procesie (`services/server/src/mcp_server.py`)
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/programs/tests` — serwer Danaco startuje w osobnym procesie (`services/server/src/mcp_server.py`)
 na tymczasowym katalogu programów w trybie local. Pliki: `test_prompts`, `test_programs_links`, `test_programs_catalog_links`,
 `test_programs_describe_links`, `test_programs_run_view` (z zdarzeniami podglądu), `test_programs_names`.
 

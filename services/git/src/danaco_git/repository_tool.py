@@ -40,7 +40,7 @@ DESCRIPTION = """Zakłada nowy projekt: drzewo katalogów pod podaną lokalizacj
 
 NIE należy używać dla istniejącego repozytorium ani do samego klonowania; służą do tego polecenia git w Nurt. NIE należy zakładać projektu ręcznie (katalog, repozytorium, ustawienia). NIE należy zmieniać ustawień istniejącego repozytorium tym narzędziem.
 
-Przykład: name „acme-portal”, parent_directory „/srv/projects”, owner „AcmeOrg”, profile „usluga”, description „Portal klienta Acme: usługa API i panel administracyjny.”, topics [„acme”, „portal”], dry_run true."""
+Przykład: name „acme-portal”, parent_directory „/var/projects”, owner „AcmeOrg”, profile „usluga”, description „Portal klienta Acme: usługa API i panel administracyjny.”, topics [„acme”, „portal”], dry_run true."""
 
 PROPERTIES = {
     "name": {"type": "string", "description": "Nazwa projektu i repozytorium: małe litery, cyfry i myślniki, do 60 znaków. Domyślnie brak (wymagane)."},

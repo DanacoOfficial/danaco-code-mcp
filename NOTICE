@@ -5,6 +5,12 @@ This product was created by Danaco Holding Group Sp. z o.o. (Cieszyn, Poland).
 The names Danaco and Danaco Code MCP and the marks in this repository are trademarks of
 Danaco Holding Group Sp. z o.o.
 
-Third-party components: none at the time of creation. When a component of a third
-party is added, its name, version, license and source are listed here, and its
-license text is kept with it.
+License: proprietary, see the LICENSE file. The repository is publicly visible; public
+visibility does not grant a license to copy, modify, distribute or use its contents.
+
+Third-party components: none are included in this repository. The server runs on the
+Python standard library. The verification library danaco_git_test reads YAML contracts
+with PyYAML when that package is installed, and its pytest plugin runs inside pytest of
+the tested project; neither PyYAML nor pytest is distributed with this repository. When
+a component of a third party is added, its name, version, license and source are listed
+here, and its license text is kept with it.

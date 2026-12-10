@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Silnik weryfikacji projektu Danaco: jedna biblioteka dla narzędzia MCP GitTest, polecenia danaco-git-test i szablonu repozytorium."""
+"""Biblioteka weryfikacji projektu Danaco: jeden pakiet dla narzędzia MCP GitTest, polecenia danaco-git-test i szablonu repozytorium."""
 from __future__ import annotations
 
 VERSION = "1.2.2"

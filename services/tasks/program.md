@@ -10,17 +10,17 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program Tasks (`tasks`)
 
-Manifest programu Danaco Tasks serwera Danaco. Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/docs/architecture/program-contract-v1.md`;
-nazwy narzędzi: `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/docs/architecture/naming-taxonomy.md` (sekcje „Reguły nazewnictwa” i „Program Danaco Tasks”).
+Manifest programu Danaco Tasks serwera Danaco. Kontrakt programu: `docs/architecture/program-contract-v1.md`;
+nazwy narzędzi: `docs/architecture/naming-taxonomy.md` (sekcje „Reguły nazewnictwa” i „Program Danaco Tasks”).
 
 ## Narzędzia
 
-| Nazwa w programie | Po build | Źródłowa | Podgląd | Status |
-|---|---|---|---|---|
-| Task Create | `TaskCreate` | `danaco_task_create` | `task` — zdarzenie dla każdego utworzonego zadania | zbudowane |
-| Task Get | `TaskGet` | `danaco_task_get` | — | zbudowane |
-| Task List | `TaskList` | `danaco_task_list` | — | zbudowane |
-| Task Update | `TaskUpdate` | `danaco_task_update` | `task` — zdarzenie dla każdego zmienionego, anulowanego albo usuniętego zadania | zbudowane |
+| Nazwa w programie | Nazwa narzędzia | Podgląd |
+|---|---|---|
+| Task Create | `TaskCreate` | `task` — zdarzenie dla każdego utworzonego zadania |
+| Task Get | `TaskGet` | — |
+| Task List | `TaskList` | — |
+| Task Update | `TaskUpdate` | `task` — zdarzenie dla każdego zmienionego, anulowanego albo usuniętego zadania |
 
 Port bez zmiany funkcji; zmieniono nazwy narzędzi i odwołania tekstowe w opisach, podpowiedziach oraz komunikatach (`TaskList`, `TaskGet`, `TaskUpdate`).
 
@@ -55,7 +55,7 @@ podglądu nie przerywa narzędzia.
 | `key` | `tasks` |
 | `readers` | `{"tasks": "danaco_tasks.store"}` — funkcja `read_state` moduł `store` czyta pulpit sesji (`danaco_core.session_summary`) |
 | `setup` | `register_resources` — zasoby `danaco://task/{id}` i `danaco://tasks` |
-| obszar | `TASKS` (głowa `DANACO_CODE_MCP_TASKS_ENABLED`) |
+| obszar | `TASKS` (przełącznik obszaru `DANACO_CODE_MCP_TASKS_ENABLED`) |
 
 Program nie importuje innych programów. Program Session czyta stan zadań z plików magazynu (`<katalog zadań>/<sesja>.json`), bez importu tego pakietu.
 
@@ -81,7 +81,7 @@ Katalog `tests`: `test_tasks_store.py`, `test_tasks_store_gaps.py`, `test_tasks_
 (serwer Danaco po stdio w izolowanym środowisku). Nowe przypadki w `test_tasks_mcp.py`: przekreślenie zadań ukończonych, kopia tablicy
 w `$DANACO_SESSION`, zdarzenia podglądu.
 
-Uruchomienie z katalogu repozytorium: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tasks/tests`.
+Uruchomienie z katalogu repozytorium: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/tasks/tests`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

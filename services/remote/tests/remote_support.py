@@ -33,8 +33,25 @@ for entry in (ROOT / "packages" / "core" / "src", ROOT / "services" / "programs"
 SERVICE_KEY = "klucz-uslugi-testowy-0123456789abcdef"
 KEY_HEADER = "X-Danaco-Service-Key"
 USER_HEADER = "X-Danaco-User"
-# Pakiet silnika Code CLI (moduły src/programs i src/view) używany przez test klienta; zmienna środowiska wskazuje inną kopię.
-CODE_CLI_ENGINE = Path(os.environ.get("DANACO_CODE_MCP_CODE_CLI_ENGINE", "/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-cli/repository/packages/engine"))
+
+
+def code_cli_engine() -> Path:
+    """Zwraca katalog pakietu `packages/engine` repozytorium Code CLI, którego moduły programów i widoku wywołuje test klienta.
+
+    Zmienna DANACO_CODE_MCP_CODE_CLI_ENGINE wskazuje katalog jawnie. Bez niej katalog leży w projekcie `danaco-code-cli`, który sąsiaduje
+    z projektem tego repozytorium; projekt tego repozytorium to katalog nadrzędny głównego klonu."""
+    configured = os.environ.get("DANACO_CODE_MCP_CODE_CLI_ENGINE")
+    if configured:
+        return Path(configured)
+    try:
+        common = subprocess.run(["git", "-C", str(TESTS), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return Path(os.devnull)
+    return Path(common).parents[2] / "danaco-code-cli" / "repository" / "packages" / "engine"
+
+
+CODE_CLI_ENGINE = code_cli_engine()
 CATEGORIES = {"data": "Programy do danych.", "video": "Programy do wideo."}
 SKILLS = {"zliczaj-skill": "Treść skilla programu zliczaj.\n", "dlugi-skill": "Wiersz skilla.\n" * 40}
 TOOLS = [

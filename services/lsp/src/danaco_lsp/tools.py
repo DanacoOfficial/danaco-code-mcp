@@ -36,7 +36,7 @@ LSP_DESCRIPTION = """Wykonuje operację serwera języka (LSP) na pliku kodu: def
 
 NIE należy używać do wyszukiwania symbolu po nazwie w całym repozytorium; służy do tego SearchCode. NIE należy używać do szukania tekstu; służy do tego SearchContent.
 
-Przykład: operation „definition”, file „/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/core/danaco_core/preview.py”, line 61, column 5."""
+Przykład: operation „definition”, file „/var/app/src/app/server.py”, line 61, column 5."""
 SEARCH_DESCRIPTION = """Wyszukuje definicje symboli (klasy, funkcje, metody, stałe, typy) w repozytorium po nazwie i zwraca plik, wiersz, rodzaj i kontener.
 
 # Instrukcje
@@ -47,7 +47,7 @@ SEARCH_DESCRIPTION = """Wyszukuje definicje symboli (klasy, funkcje, metody, sta
 
 NIE należy używać do wyszukiwania tekstu w treści plików; służy do tego SearchContent. NIE należy używać do definicji w miejscu użycia ani do referencji; służy do tego Lsp.
 
-Przykład: query „Server”, kind „class”, path „/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/core”."""
+Przykład: query „Server”, kind „class”, path „/var/app/src”."""
 
 
 def _relative(path: str, root: str) -> str:

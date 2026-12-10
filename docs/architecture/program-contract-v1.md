@@ -14,27 +14,29 @@
 |---|---|
 | **Przedmiot** | Sposób, w jaki program monorepo `danaco-code-mcp` dołącza się do serwera MCP `Danaco` |
 | **Wersja rdzenia** | `danaco_core.CORE_VERSION = "1"`, wykaz publicznych nazw `danaco_core.API_V1` |
-| **Data** | 2026-11-08 |
-| **Autor** | Danaco Agent [danaco-agent-5-0] · Danaco Code CLI |
+| **Status** | obowiązujący |
 
 ## 1. Układ katalogu programu
 
-```
-<klucz>/                     np. shell/, files/, vm/
-├─ program.md                manifest: tabela narzędzi (nazwa w programie → nazwa po build → nazwa źródłowa), zmienne, testy
+```text
+services/<klucz>/            na przykład services/shell/, services/files/, services/vm/
+├─ program.md                manifest: tabela narzędzi (nazwa w programie i nazwa narzędzia), zmienne, zdarzenia podglądu, testy
 ├─ README.md                 opis programu
-├─ danaco_<klucz>/           pakiet Pythona
+├─ src/danaco_<klucz>/       pakiet Pythona
 │  ├─ __init__.py
-│  ├─ program.py             OBOWIĄZKOWY: funkcja program() -> danaco_core.registry.ProgramInfo
-│  └─ <moduły>.py            kod programu (port modułów źródłowych)
-└─ tests/                    testy programu (pytest/unittest), uruchamiane z katalogu repozytorium
+│  ├─ program.py             obowiązkowy: funkcja program() -> danaco_core.registry.ProgramInfo
+│  └─ <moduły>.py            kod programu
+└─ tests/                    testy programu (pytest, unittest), uruchamiane z korzenia repozytorium
 ```
+
+Serwer ładuje program, gdy klucz występuje w krotce `PROGRAMS` pliku `services/server/src/mcp_server.py`.
 
 ## 2. Zasady importów
 
 1. Program importuje wyłącznie `danaco_core` (`from danaco_core import mcp_core as core`) i własny pakiet (`from danaco_<klucz> import …`).
-2. Program nie importuje innego programu. Wspólny kod trafia do `core/` (zmiana rdzenia wymaga uzgodnienia z sesją główną).
-3. Moduły źródłowe w płaskim układzie (`import shell_jobs`) zamienia się na import z pakietu (`from danaco_shell import jobs`).
+2. Program nie importuje innego programu. Wspólny kod trafia do rdzenia `packages/core/src/danaco_core`; zmiana publicznego API rdzenia
+   podlega zasadom wersji opisanym w `packages/core/README.md`.
+3. Moduły programu importuje się z pakietu (`from danaco_shell import jobs`), a nie jako moduły najwyższego poziomu (`import jobs`).
 
 ## 3. Funkcja `program()`
 
@@ -54,17 +56,17 @@ def program() -> registry.ProgramInfo:
     )
 ```
 
-Serwer programu tworzy się jak w rewizji źródłowej (`core.Server(nazwa, wersja, narzędzia, instrukcje, area=…, gate=…)`), ale
-**klucze słownika narzędzi i pole `ToolSpec.name` to nazwy po zbudowaniu** (PascalCase). Metoda `serve()` serwera programu nie jest
+Serwer programu tworzy się wywołaniem `core.Server(nazwa, wersja, narzędzia, instrukcje, area=…, gate=…)`. Klucze słownika narzędzi
+i pole `ToolSpec.name` to nazwy narzędzi w zapisie PascalCase. Metoda `serve()` serwera programu nie jest
 wołana; pętlę stdio prowadzi `AggregateServer`. Serwer programu obsługuje `tools/call` swoich narzędzi ze swoimi opcjami (obszar,
 bramka, `known_errors`, `is_error`, `lint_tools`).
 
 ## 4. Nazwy
 
-- Nazwa po build: PascalCase, rodzina z `naming.FAMILIES` albo nazwa z `naming.BARE` (taksonomia nazw, sekcja „Reguły nazewnictwa”). Kontrola: `python3 services/server/src/check_tool_names.py`.
-- Odwołania w opisach i instrukcjach do innych narzędzi piszemy nazwą po build (`Jobs`, `Read`), nie nazwą źródłową (`danaco_shell_job`).
-- Pola wejścia (parametry) zachowują nazwy źródłowe (taksonomia nazw, sekcja „Zakazy w nazwie narzędzia”, zakaz zmiany nazw pól wejścia).
-- Macierz pól wspólnych rdzenia działa przez `naming.LEGACY_SHORT`; nowe narzędzie bez wpisu dostaje pola wspólne „dla wszystkich”.
+- Nazwa narzędzia: PascalCase, rodzina z `naming.FAMILIES` albo nazwa z `naming.BARE` (taksonomia nazw, sekcja „Reguły nazewnictwa”). Kontrola: `python3 services/server/src/check_tool_names.py`.
+- Opisy i instrukcje odwołują się do innych narzędzi nazwą narzędzia (`Jobs`, `Read`).
+- Pola wejścia mają zapis snake_case z wyjątkami wymienionymi w taksonomii nazw (sekcja „Zakazy w nazwie narzędzia”).
+- Macierz pól wspólnych rdzenia działa przez `naming.LEGACY_SHORT`; narzędzie bez wpisu dostaje wszystkie pola wspólne.
 
 ## 5. Podgląd operatora (`danaco_core.preview`)
 
@@ -82,11 +84,11 @@ Podgląd nie zmienia wyniku modelu; błąd zapisu podglądu nie przerywa narzęd
 
 ## 6. Testy i bramka
 
-- `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider <klucz>/tests` — testy programu zielone.
-- Testy źródłowe przenosi się z `/danaco-nexus/danaco-programs/agents/danaco-mcp/tests` (rewizja `c6985fa7`) z poprawionymi importami i
-  nazwami narzędzi; testy zależne od repozytorium konfiguracji oznacza się pominięciem warunkowym (brak `secrets_guard`).
+- `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/<klucz>/tests` — testy programu dają kod 0.
+- Testy zależne od repozytorium konfiguracji platformy oznacza się pominięciem warunkowym (brak modułu `secrets_guard`).
 - `python3 services/server/src/check_tool_names.py` — kod 0.
-- Uruchomienie serwera: `printf '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' | python3 services/server/src/mcp_server.py`.
+- `python3 tools/generate-files.py` — aktualizacja indeksu programów w `README.md` i pliku `.env.example` po zmianie narzędzi albo zmiennych.
+- `tools/gate.sh` — kod 0 przed zgłoszeniem zmiany do scalenia.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

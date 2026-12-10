@@ -94,12 +94,12 @@ class RunnerTests(AgentsTestCase):
     def test_background_environment_contains_the_account_policy_and_depth(self) -> None:
         """Środowisko procesu agenta zawiera zasady konta pod nazwami hooka, głębokość, zakres zapisu i klucz kanału."""
         data = dict(self.run.data, zmienne_konta={"DANACO_BACKGROUND_AGENT_TOOLS_DENIED": "Bash", "INNA": "x"}, depth=1, max_depth=2,
-                    write_scope=["/srv/projekt"])
+                    write_scope=["/var/projekt"])
         environment = runner.background_environment(data)
         self.assertEqual(environment["DANACO_BACKGROUND_AGENT_TOOLS_DENIED"], "Bash")
         self.assertNotIn("INNA", environment)
         self.assertEqual((environment["DANACO_SUBAGENT_DEPTH"], environment["DANACO_SUBAGENT_AGENTS_ALLOWED"]), ("1", "1"))
-        self.assertEqual(json.loads(environment["DANACO_WRITE_SCOPE"]), ["/srv/projekt"])
+        self.assertEqual(json.loads(environment["DANACO_WRITE_SCOPE"]), ["/var/projekt"])
         self.assertEqual(environment["DANACO_SUBAGENT_CHANNEL_KEY"], data["channel_key"])
 
     def test_turn_failure_of_the_gateway_is_reported(self) -> None:
@@ -199,7 +199,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(settings.values("TYPES_ALLOWED", settings.AGENT_TYPES), ("ogolny", "rozpoznanie"))
 
     def test_members_work_only_with_the_group_head(self) -> None:
-        """Członek grupy działa wyłącznie przy głowie grupy równej 1."""
+        """Zmienna grupy działa wyłącznie przy przełączniku grupy równym 1."""
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_AGENTS_TYPES_ALLOWED": "ogolny"}):
             self.assertEqual(settings.group_members("TYPES_FILTER_ENABLED", "TYPES_ALLOWED", settings.AGENT_TYPES), ())
             with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_AGENTS_TYPES_FILTER_ENABLED": "1"}):

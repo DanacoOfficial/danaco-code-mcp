@@ -102,8 +102,8 @@ class WorkingDirectoryTests(PolicyCase):
     def test_secrets_guard_receives_the_given_or_current_directory(self):
         module = fake_guard()
         with guard_state(module):
-            mcp_guard.is_protected("file.txt", cwd="/srv/cwd")
-            self.assertEqual(module.DIRECTORY["cwd"], "/srv/cwd")  # type: ignore[attr-defined]
+            mcp_guard.is_protected("file.txt", cwd="/var/cwd")
+            self.assertEqual(module.DIRECTORY["cwd"], "/var/cwd")  # type: ignore[attr-defined]
             mcp_guard.is_protected("file.txt")
             self.assertEqual(module.DIRECTORY["cwd"], os.getcwd())  # type: ignore[attr-defined]
 
@@ -157,11 +157,11 @@ class ProtectedEntriesTests(PolicyCase):
         self.assertIs(mcp_guard.is_protected("/elsewhere/rel/dir/x"), False)
 
     def test_home_and_dotdot_in_entries_are_normalised(self):
-        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = "~/protected-tree:/srv/a/../b"
+        os.environ["DANACO_CODE_MCP_FILES_PATHS_PROTECTED"] = "~/protected-tree:/var/a/../b"
         with mock.patch.dict(os.environ, {"HOME": str(self.root)}):
             roots = mcp_guard._protected_roots()
         self.assertIn(str(self.root / "protected-tree"), roots)
-        self.assertIn("/srv/b", roots)
+        self.assertIn("/var/b", roots)
 
     def test_is_under_respects_segment_boundaries(self):
         under = mcp_guard._is_under

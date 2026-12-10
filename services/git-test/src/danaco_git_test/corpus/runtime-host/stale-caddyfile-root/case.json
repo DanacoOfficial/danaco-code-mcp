@@ -3,7 +3,7 @@
   "expect": [
     {
       "rule": "runtime-host.stale-layout-reference",
-      "path": "host/srv/nexus/shared/caddy/Caddyfile",
+      "path": "host/srv/platform/shared/caddy/Caddyfile",
       "line": 12
     }
   ],

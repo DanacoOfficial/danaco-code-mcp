@@ -29,6 +29,7 @@ from danaco_core import mcp_core as core
 from danaco_core import mcp_guard
 from danaco_core import session_summary
 from danaco_session import status as status_tool
+from danaco_session import status_render
 import test_session_summary as base
 
 NOW = 1_793_000_000.0
@@ -372,7 +373,7 @@ class RenderTests(unittest.TestCase):
                     "turns": 1, "last_step": ""}],
         "last_events": ["10:00:00Z OK         read          a.txt — x", "10:00:01Z BŁĄD       shell         ls — y"],
         "results_dir": "/r/s", "results": {"files": 2, "reports": 1, "overflow": 3}, "warnings": ["guard_source=fallback", "wyniki ucięte: 1"]}
-    NOW = status_tool._epoch("2026-11-05T10:00:00Z")
+    NOW = status_render._epoch("2026-11-05T10:00:00Z")
 
     def test_text_layout_with_every_section(self):
         lines = status_tool.render_text(self.SUMMARY, now=self.NOW).split("\n")
@@ -427,9 +428,9 @@ class RenderTests(unittest.TestCase):
                             base_print)
 
     def test_epoch_parser(self):
-        self.assertEqual(status_tool._epoch("2026-11-05T10:00:00Z"), status_tool._epoch("2026-11-05 10:00:00"))
-        self.assertIsNone(status_tool._epoch("brak"))
-        self.assertIsNone(status_tool._epoch(None))
+        self.assertEqual(status_render._epoch("2026-11-05T10:00:00Z"), status_render._epoch("2026-11-05 10:00:00"))
+        self.assertIsNone(status_render._epoch("brak"))
+        self.assertIsNone(status_render._epoch(None))
 
 
 if __name__ == "__main__":

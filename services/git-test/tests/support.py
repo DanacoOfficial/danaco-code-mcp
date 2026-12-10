@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Pomoce testów silnika: tymczasowe repozytorium git, ustawienia z własnym katalogiem roboczym i tymczasowy katalog dzienników przebiegów."""
+"""Pomoce testów biblioteki: tymczasowe repozytorium git, ustawienia z własnym katalogiem roboczym i tymczasowy katalog dzienników przebiegów."""
 from __future__ import annotations
 
 import atexit
@@ -42,7 +42,7 @@ if not os.environ.get("DANACO_CODE_MCP_GIT_TEST_CACHE_DIR"):
 def programs_run_result(code: int = 0, stdout: str = "", stderr: str = "", files: dict[str, bytes] | None = None, truncated: bool = False) -> dict:
     """Funkcja zwraca odpowiedź narzędzia ProgramsRun w tej postaci, w jakiej buduje ją serwer: tekst z sekcjami stdout i stderr oraz obiekt `structuredContent`; pliki wynikowe jako wiersze stdout."""
     marks = "".join(f"\n@@danaco-file {base64.b64encode(path.encode()).decode()} {base64.b64encode(content).decode()}" for path, content in (files or {}).items())
-    parts = [f"Zadanie 20261208-120000-abcdef na danaco-nexus (lokalnie): kod wyjścia {code}, czas 0.1 s."]
+    parts = [f"Zadanie 20261208-120000-abcdef na host-programow (lokalnie): kod wyjścia {code}, czas 0.1 s."]
     parts += [f"--- {label} ---\n{text}" for label, text in (("stdout", stdout + marks), ("stderr", stderr)) if text.strip()]
     parts.append("Wyniki: 0 plików, 0.0 MB w /tmp/wyniki")
     text = "\n\n".join(parts)

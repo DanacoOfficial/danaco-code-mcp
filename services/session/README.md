@@ -28,11 +28,11 @@ w `ProgramInfo.readers` właściwych programów.
 
 ## Układ
 
-Pakiet `danaco_session` (`report.py`, `status.py`, `tools.py`, `taskfiles.py`, `program.py`), testy w katalogu `tests`, manifest w `program.md`.
+Pakiet `danaco_session` (`report.py`, `status.py`, `status_render.py`, `tools.py`, `taskfiles.py`, `program.py`), testy w katalogu `tests`, manifest w `program.md`.
 
 ## Uruchomienie testów
 
-Z katalogu repozytorium: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider session/tests`.
+Z katalogu repozytorium: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/session/tests`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

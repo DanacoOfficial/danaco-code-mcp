@@ -10,20 +10,28 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program shell (Danaco Shell)
 
-| Nazwa w programie | Nazwa po build | Nazwa źródłowa | Podgląd | Status |
-|---|---|---|---|---|
-| Nurt | `Nurt` | — | brak | nowe: programy języka Danaco Nurt przez trwały proces `nurt serve --stdio` (nurt-rpc/1), kolejne żądania w kolejności, dziennik i cofanie zmian; narzędzie pierwszego wyboru, Bash i PowerShell zapasowe |
-| Bash | `Bash` | `danaco_shell` | procesy | przebudowane: trwała sesja bash, przejście w tło po timeout bez przerywania |
-| Jobs | `Jobs` | `danaco_shell_job` | procesy | port + akcja `shells`, zadania przeniesione z pierwszego planu |
-| Monitor | `Monitor` | — | procesy | nowe: obserwacja strumieniowa wyjścia zadań z filtrem i kursorem |
-| Power Shell | `PowerShell` | — | procesy | nowe: pwsh na hoście, model pierwszego planu i tła jak Bash |
+| Nazwa w programie | Nazwa narzędzia | Podgląd | Uwagi |
+|---|---|---|---|
+| Nurt | `Nurt` | brak | programy języka Danaco Nurt przez trwały proces `nurt serve --stdio` (protokół nurt-rpc/1); żądania w kolejności, dziennik zmian i cofanie zmian; narzędzie pierwszego wyboru, Bash i PowerShell zapasowe |
+| Bash | `Bash` | procesy | trwała sesja bash; przejście w tło po 3 s bez przerywania polecenia |
+| Jobs | `Jobs` | procesy | zadania w tle, także zadania przeniesione z pierwszego planu; akcja `shells` pokazuje powłoki sesji |
+| Monitor | `Monitor` | procesy | obserwacja strumieniowa wyjścia zadań z filtrem wierszy i kursorem |
+| Power Shell | `PowerShell` | procesy | program pwsh na hoście; pierwszy plan i tło jak w `Bash` |
 
-Moduły: `danaco_shell/tools.py` (narzędzia), `danaco_shell/session.py` (trwała sesja bash), `danaco_shell/jobs.py` (zadania, runner),
-`danaco_shell/monitor.py` (Monitor), `danaco_shell/nurt.py` (Nurt), `danaco_shell/program.py` (`ProgramInfo`, klucz `shell`).
+Moduły: `src/danaco_shell/tools.py` (definicje narzędzi i rejestracja), `src/danaco_shell/shell_commands.py` (obsługa `Bash` i `PowerShell`),
+`src/danaco_shell/shell_run.py` (pierwszy plan do 3 s, przejście w tło, trwała sesja bash, anulowanie), `src/danaco_shell/shell_request.py`
+(walidacja żądania), `src/danaco_shell/shell_job_actions.py` (akcje `Jobs`), `src/danaco_shell/shell_environment.py` (środowisko procesu
+potomnego), `src/danaco_shell/shell_events.py` (zdarzenia końca zadania, podgląd), `src/danaco_shell/shell_resources.py` (zasoby
+`danaco://job/...`), `src/danaco_shell/shell_settings.py` (stałe i ustawienia), `src/danaco_shell/shell_texts.py` (opisy i schematy
+narzędzi), `src/danaco_shell/session.py` (trwała sesja bash), `src/danaco_shell/jobs.py` (zadania, runner), `src/danaco_shell/monitor.py`
+(Monitor), `src/danaco_shell/nurt.py` i `src/danaco_shell/nurt_process.py` (Nurt), `src/danaco_shell/program.py` (`ProgramInfo`, klucz
+`shell`).
 
-Nurt jest wystawiany tylko wtedy, gdy plik programu istnieje: `DANACO_CODE_MCP_SHELL_NURT_PATH` albo
-`/danaco-nexus/danaco-programs/code/narzedzia/nurt/current/nurt`. Wyjście błędów procesu trafia do
-`$TMPDIR/danaco-tools/nurt/serve-<pid serwera>.log`. Wywołanie dłuższe niż 3 s przechodzi w tło jak inne narzędzia (zadanie job-N).
+Nurt jest wystawiany tylko wtedy, gdy program nurt jest dostępny. Kolejność wyszukiwania: `DANACO_CODE_MCP_SHELL_NURT_PATH`, katalogi
+zmiennej `PATH`, plik `<katalog programów>/code/narzedzia/nurt/current/nurt` (`<katalog programów>` to `DANACO_CODE_MCP_PROGRAMS_ROOT`,
+domyślnie `/<host>/danaco-programs`). PowerShell jest wystawiany, gdy dostępny jest program pwsh: `DANACO_CODE_MCP_SHELL_POWERSHELL_PATH`,
+katalogi zmiennej `PATH` albo `<katalog programów>/bin/pwsh`. Wyjście błędów procesu nurt trafia do
+`$TMPDIR/danaco-tools/nurt/serve-<pid serwera>.log`. Wywołanie dłuższe niż 3 s przechodzi w tło jak inne narzędzia (zadanie `job-N`).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

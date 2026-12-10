@@ -1,0 +1,20 @@
+{
+  "area": "runtime-host",
+  "expect": [
+    {
+      "rule": "runtime-host.unit-exec-missing",
+      "path": "host/etc/systemd/system/app-alerts.service",
+      "line": 15
+    },
+    {
+      "rule": "runtime-host.unit-exec-missing",
+      "path": "host/etc/systemd/system/app-monitor.service",
+      "line": 15
+    }
+  ],
+  "config": {
+    "host_root": "host",
+    "require_systemd": false
+  },
+  "scope": "full"
+}

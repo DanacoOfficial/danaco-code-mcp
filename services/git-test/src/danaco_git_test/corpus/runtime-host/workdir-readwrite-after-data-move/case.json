@@ -3,7 +3,7 @@
   "expect": [
     {
       "rule": "runtime-host.unit-workdir-missing",
-      "path": "host/etc/systemd/system/danaco-nexus-postgres.service",
+      "path": "host/etc/systemd/system/app-postgres.service",
       "line": 16
     }
   ],

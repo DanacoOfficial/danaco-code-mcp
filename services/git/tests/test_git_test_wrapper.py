@@ -43,7 +43,7 @@ def hook_calls() -> list[tuple[str, list[str]]]:
     for hooks in (REPOSITORY_TEMPLATE / ".githooks", ROOT / ".githooks"):
         for hook in sorted(hooks.iterdir()):
             for match in HOOK_CALL.finditer(read(hook)):
-                found.append((str(hook.relative_to(ROOT)), shlex.split(match["arguments"].replace('"$root"', "/srv/repository"))))
+                found.append((str(hook.relative_to(ROOT)), shlex.split(match["arguments"].replace('"$root"', "/var/repository"))))
     return found
 
 

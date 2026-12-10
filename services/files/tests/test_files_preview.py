@@ -19,6 +19,7 @@ from unittest import mock
 
 import test_files_mcp as base
 from danaco_core import mcp_core as core
+from danaco_core import mcp_settings
 from danaco_core import preview
 from danaco_files import program as files_program
 from danaco_files import read_tools, write_tools
@@ -157,7 +158,7 @@ class SearchEventTests(PreviewCase):
 
 class ProgramRegistrationTests(unittest.TestCase):
     def setUp(self) -> None:
-        patch = mock.patch.object(core, "READ_TOOL", core.READ_TOOL)
+        patch = mock.patch.object(mcp_settings, "READ_TOOL", mcp_settings.READ_TOOL)
         patch.start()
         self.addCleanup(patch.stop)
 

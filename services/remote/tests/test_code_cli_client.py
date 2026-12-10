@@ -22,7 +22,7 @@ from remote_support import CODE_CLI_ENGINE, TESTS, GatewayProxy, ServiceProcess
 SCRIPT = TESTS / "code_cli_client_flow.ts"
 BUN = shutil.which("bun")
 pytestmark = pytest.mark.skipif(BUN is None or not (CODE_CLI_ENGINE / "src" / "programs" / "danaco-run.ts").is_file(),
-                                reason="brak środowiska Bun albo pakietu silnika Code CLI (zmienna DANACO_CODE_MCP_CODE_CLI_ENGINE)")
+                                reason="brak środowiska Bun albo pakietu packages/engine Danaco Code CLI (zmienna DANACO_CODE_MCP_CODE_CLI_ENGINE)")
 
 
 @pytest.fixture(scope="module")

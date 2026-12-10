@@ -4,7 +4,7 @@
 #
 # Module:           packages/core/src/danaco_core/activity.py
 # Responsibility:   Digest po polsku i dziennik aktywności narzędzi MCP — jedno źródło formatu strumienia zdarzeń dla widoku verbose.
-# Dependencies:     none
+# Dependencies:     packages/core/src/danaco_core/activity_digest.py
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
@@ -38,13 +38,15 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from typing import Any, TypedDict, Unpack
 
 from danaco_core import mcp_environment
 from danaco_core import mcp_guard
 from danaco_core import mcp_notify
 from danaco_core import results_output
+from danaco_core.activity_digest import DIGESTS, UNCHANGED_DIGESTS, digest_for, plural  # noqa: F401 — nazwy digestu udostępniane przez activity
+from danaco_core.activity_digest import clip, digest_limit, format_duration, short_target
 
 sys.dont_write_bytecode = True
 
@@ -84,142 +86,6 @@ def block_wanted(event: dict[str, Any]) -> bool:
     if mode == "mutations":
         return event.get("kind") in BLOCK_MUTATING
     return True
-
-
-def plural(count: float, one: str, few: str, many: str) -> str:
-    """Zwraca polską odmianę rzeczownika po liczbie: 1 plik, 2 pliki, 5 plików, 22 pliki, 12 plików."""
-    if count == 1:
-        return one
-    if 2 <= count % 10 <= 4 and not 12 <= count % 100 <= 14:
-        return few
-    return many
-
-
-def clip(text: str, limit: int) -> str:
-    """Tekst w jednym wierszu, najwyżej `limit` znaków (środek zastępuje wielokropek)."""
-    flat = " ".join(str(text or "").split())
-    if len(flat) <= limit:
-        return flat
-    head = max(1, (limit - 1) * 2 // 3)
-    return flat[:head] + "…" + flat[len(flat) - (limit - 1 - head):]
-
-
-def format_duration(milliseconds: float) -> str:
-    """Zwraca czas w polskim zapisie: `0,2 s`, `38,0 s`, `4 min 12 s`."""
-    seconds = milliseconds / 1000
-    if seconds < 60:
-        return f"{seconds:.1f}".replace(".", ",") + " s"
-    minutes, rest = divmod(round(seconds), 60)
-    if minutes < 60:
-        return f"{minutes} min {rest} s"
-    hours, minutes = divmod(minutes, 60)
-    return f"{hours} h {minutes} min"
-
-
-def short_target(target: str) -> str:
-    return clip(mcp_guard.mask(str(target or "")), mcp_environment.env_int("DANACO_CODE_MCP_CORE_ACTIVITY_VIEW_TARGET_MAX", 120)) or "-"
-
-
-def digest_limit() -> int:
-    return mcp_environment.env_int("DANACO_CODE_MCP_CORE_DIGEST_MAX_CHARS", 280)
-
-
-def _first_number(data: dict[str, Any], *keys: str) -> float | None:
-    for key in keys:
-        value = data.get(key)
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return value
-    return None
-
-
-def _delta(data: dict[str, Any]) -> str:
-    added, removed = _first_number(data, "added", "lines_added"), _first_number(data, "removed", "lines_removed")
-    return f" (+{added} −{removed})" if added is not None and removed is not None else ""
-
-
-def _sha(data: dict[str, Any]) -> str:
-    sha = data.get("sha8") or (data.get("sha256") or "")[:8]
-    return f", sha {sha}" if sha else ""
-
-
-def _lines_read(data: dict[str, Any]) -> str | None:
-    count = _first_number(data, "lines", "lines_total")
-    if count is None:
-        return None
-    span = f" (zakres {data['first']}–{data['last']})" if data.get("first") and data.get("last") else ""
-    return f"Odczytano {count} {plural(count, 'wiersz', 'wiersze', 'wierszy')}{span}"
-
-
-def _grep(data: dict[str, Any]) -> str | None:
-    matches, files = _first_number(data, "matches_total", "matches"), _first_number(data, "files_matched", "files")
-    if matches is None:
-        return None
-    where = f" w {files} {plural(files, 'pliku', 'plikach', 'plikach')}" if files is not None else ""
-    return f"{matches} {plural(matches, 'trafienie', 'trafienia', 'trafień')}{where}"
-
-
-def _count(noun: tuple[str, str, str]) -> Callable[[dict[str, Any]], str | None]:
-    def build(data: dict[str, Any]) -> str | None:
-        count = _first_number(data, "total", "count")
-        return None if count is None else f"{count} {plural(count, *noun)}"
-    return build
-
-
-def _bytes_written(data: dict[str, Any]) -> str | None:
-    size = _first_number(data, "bytes")
-    return None if size is None else f"Zapisano {size} B{_delta(data)}{_sha(data)}"
-
-
-def _edited(data: dict[str, Any]) -> str | None:
-    count = _first_number(data, "replacements")
-    return None if count is None else f"Edytowano: {count} {plural(count, 'zamiana', 'zamiany', 'zamian')}{_delta(data)}{_sha(data)}"
-
-
-def _shell(data: dict[str, Any]) -> str | None:
-    code = _first_number(data, "exitCode", "exit_code")
-    if code is None:
-        return None
-    lines = _first_number(data, "output_lines", "lines")
-    return f"Kod {code}" + (f", {lines} {plural(lines, 'wiersz', 'wiersze', 'wierszy')} wyjścia" if lines is not None else "")
-
-
-def _web(data: dict[str, Any]) -> str | None:
-    size = _first_number(data, "bytes")
-    if size is None:
-        return None
-    amount = f"{size} B" if size < 1024 else f"{round(size / 1024)} KB"
-    return f"Pobrano {amount}" + (f" ({data['http_status']})" if data.get("http_status") else "")
-
-
-#: Szablony digestu po polsku per nazwa skrócona narzędzia (bez prefiksu `danaco_`); zwracają None, gdy brak danych.
-DIGESTS: dict[str, Callable[[dict[str, Any]], str | None]] = {
-    "read": _lines_read, "grep": _grep, "glob": _count(("plik", "pliki", "plików")), "write": _bytes_written, "edit": _edited,
-    "notebook_edit": lambda d: f"Notatnik: {d['action']}{_sha(d)}" if d.get("action") else None, "shell": _shell,
-    "shell_job": lambda d: f"Zadanie {d['state']}" + (f": kod {d['exitCode']}" if d.get("exitCode") is not None else "")
-    if d.get("state") else None, "web_fetch": _web, "web_search": _count(("wynik", "wyniki", "wyników")),
-    "task_create": lambda d: "Utworzono zadanie", "task_get": lambda d: "Odczytano zadanie",
-    "task_list": _count(("zadanie", "zadania", "zadań")), "task_update": lambda d: d.get("summary") or "Zaktualizowano zadanie",
-}
-UNCHANGED_DIGESTS = {"read": "Plik bez zmian od odczytu", "glob": "Wynik bez zmian", "grep": "Wynik bez zmian",
-                     "web_fetch": "Strona bez zmian"}
-
-
-def digest_for(tool: str, data: dict[str, Any], status: str = "ok", note: str = "") -> str:
-    """Zwraca jedno zdanie po polsku bez treści plików i bez powtarzania celu; zamaskowane i przycięte do DIGEST_MAX_CHARS."""
-    from danaco_core import naming
-    short = naming.legacy_short(tool)
-    text: str
-    if status == "unchanged":
-        text = UNCHANGED_DIGESTS.get(short, "Bez zmian")
-    elif status in ("error", "denied", "limit"):
-        error: dict[str, Any] = data.get("error") or {}
-        text = {"protected_path": "Ścieżka chroniona"}.get(str(error.get("code") or ""), "") or error.get("message") or "Operacja nie powiodła się"
-    else:
-        template = DIGESTS.get(short)
-        text = (template(data) if template else None) or data.get("digest") or "Wykonano"
-    if note and status == "ok":
-        text = f"{text}. {note}"
-    return clip(mcp_guard.mask(text), digest_limit())
 
 
 class EventOptions(TypedDict, total=False):
@@ -412,9 +278,10 @@ def clip_text(text: str) -> str:
 
 
 def record_structured(session: str, request_id: str, tool: str, envelope: dict[str, Any], status: str = "ok", seq: int | None = None) -> None:
-    """Dopisuje pełną kopertę wyniku (dane strukturalne) do structured.jsonl sesji; rekord niesie identyfikator żądania JSON-RPC
-    i nazwę narzędzia, więc panel albo klient wiąże go z wywołaniem. Przy wyłączonym dzienniku (ACTIVITY_LEVEL=off albo głowa
-    rdzenia równa 0) rekord nie powstaje. Błędy zapisu są połykane."""
+    """Funkcja dopisuje pełną kopertę wyniku (dane strukturalne) do pliku structured.jsonl sesji.
+
+    Rekord niesie identyfikator żądania JSON-RPC i nazwę narzędzia, więc panel albo klient wiąże go z wywołaniem. Przy wyłączonym
+    dzienniku (ACTIVITY_LEVEL=off albo przełącznik obszaru CORE równy 0) rekord nie powstaje. Błędy zapisu są pomijane."""
     if activity_level() == "off" or not view_enabled():
         return
     from danaco_core import mcp_core  # Import w funkcji: rdzeń importuje ten moduł (cykl).

@@ -13,12 +13,13 @@
 Protokół, filtr konta, pola wspólne i render wyniku zapewnia rdzeń `danaco_core`; narzędzia pochodzą z modułów `read_tools`
 i `write_tools` (każdy udostępnia `tool_specs() -> {nazwa: ToolSpec}`). Pętlę stdio prowadzi serwer zagregowany.
 
-Zmienne: `DANACO_CODE_MCP_FILES_ENABLED` (głowa grupy; 0 = obszar wyłączony) i członkowie `DANACO_CODE_MCP_FILES_*`.
+Zmienne: `DANACO_CODE_MCP_FILES_ENABLED` (przełącznik grupy; 0 = obszar wyłączony) i zmienne `DANACO_CODE_MCP_FILES_*`.
 """
 from __future__ import annotations
 
 from danaco_core import activity, naming, registry
 from danaco_core import mcp_core as core
+from danaco_core import mcp_settings
 from danaco_files import read_tools, write_tools
 
 VERSION = "1.0.0"
@@ -67,7 +68,8 @@ def register_digests() -> None:
 
 
 def program() -> registry.ProgramInfo:
-    core.READ_TOOL = READ_TOOL_FULL_NAME
+    """Funkcja ustawia narzędzie odczytu w komunikatach rdzenia, rejestruje szablony digestu i zwraca opis programu Danaco Files."""
+    mcp_settings.READ_TOOL = READ_TOOL_FULL_NAME
     register_digests()
     return registry.ProgramInfo(key="files", title="Danaco Files", server=SERVER)
 

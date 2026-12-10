@@ -13,21 +13,20 @@
 | | |
 |---|---|
 | **Klucz programu** | `files` |
-| **Pakiet** | `files/danaco_files` (punkt wejścia: `danaco_files.program.program()`) |
-| **Źródło** | serwer plików z `/danaco-nexus/danaco-programs/agents/danaco-mcp` (rewizja `c6985fa7`) |
+| **Pakiet** | `services/files/src/danaco_files` (punkt wejścia: `danaco_files.program.program()`) |
 | **Zmienna wyłączająca** | `DANACO_CODE_MCP_FILES_ENABLED=0` |
 
 ## Narzędzia
 
-| Nazwa w programie | Po build | Źródłowa | Podgląd | Status |
-|---|---|---|---|---|
-| Read | `Read` | `danaco_read` | — | zbudowane |
-| Write | `Write` | `danaco_write` | `change` (diff unified, `+N -M`) | zbudowane |
-| Edit | `Edit` | `danaco_edit` | `change` (diff unified, `+N -M`) | zbudowane |
-| NotebookEdit | `NotebookEdit` | `danaco_notebook_edit` | `change` (diff unified, `+N -M`) | zbudowane |
-| Stat | `Stat` | `danaco_stat` | — | zbudowane |
-| Search File | `SearchFile` | `danaco_glob` | `search` (`hits`: liczba i pierwsze 10 ścieżek) | zbudowane |
-| Search Content | `SearchContent` | `danaco_grep` | `search` (`hits`: liczba i pierwsze 10 pozycji `plik:wiersz`) | zbudowane |
+| Nazwa w programie | Nazwa narzędzia | Podgląd |
+|---|---|---|
+| Read | `Read` | — |
+| Write | `Write` | `change` (diff unified, `+N -M`) |
+| Edit | `Edit` | `change` (diff unified, `+N -M`) |
+| NotebookEdit | `NotebookEdit` | `change` (diff unified, `+N -M`) |
+| Stat | `Stat` | — |
+| Search File | `SearchFile` | `search` (`hits`: liczba i pierwsze 10 ścieżek) |
+| Search Content | `SearchContent` | `search` (`hits`: liczba i pierwsze 10 pozycji `plik:wiersz`) |
 
 ## Podgląd operatora
 
@@ -41,36 +40,38 @@
 
 ## Moduły
 
-| Moduł | Rola | Źródło |
-|---|---|---|
-| `program` | `program()`, serwer programu, instrukcje | `danaco-files-mcp.py` |
-| `read_tools` | `Read`, `SearchFile`, `SearchContent`, `Stat` | `files_read_tools.py` |
-| `write_tools` | `Write`, `Edit`, `NotebookEdit` | `files_write_tools.py` |
-| `ops` | operacje na plikach (kodowania, obrazy, PDF, zarysy) | `files_ops.py` |
-| `search` | silnik wyszukiwania plików i treści | `files_search.py` |
-| `state` | rejestr odczytów sesji (kontrola „plik zmieniony od odczytu”) | `files_state.py` |
-| `events` | zdarzenia podglądu operatora | nowy |
+| Moduł | Rola |
+|---|---|
+| `program` | `program()`, serwer programu, instrukcje |
+| `read_tools` | `Read`, `SearchFile`, `SearchContent`, `Stat` |
+| `write_tools` | `Write`, `Edit`, `NotebookEdit` |
+| `ops` | wywołanie programów zewnętrznych, symbole i zarysy plików, obrazy, PDF, notatniki, diff |
+| `file_text` | odczyt pliku tekstowego: kodowanie, BOM, wiersze, zakresy, strony |
+| `outline` | zarysy plików Python, Markdown, JSON i CSV, wybór ścieżki JSON |
+| `search` | wyszukiwanie plików i treści |
+| `state` | rejestr odczytów sesji (kontrola „plik zmieniony od odczytu”) |
+| `events` | zdarzenia podglądu operatora |
 
 ## Nagłówek producenta
 
 Narzędzia zapisu nie wstawiają nagłówka producenta ani dawnych oznaczeń (wiersz `core.MARK_FULL`, pole `_danaco` w JSON, metadane notebooka,
 pliki `*.danaco.txt`): `Write`, `Edit` i `NotebookEdit` zapisują dokładnie podaną treść. Reguły nagłówka (`HEADER_TEMPLATE`, `comment_syntax`,
 `header_state`, `apply_header`, migracja oznaczenia i pary Danaco Nurt) leżą w samodzielnym module `tools/header/producer_header.py`,
-uruchamianym poleceniem `tools/danaco-header`; brak nagłówka zgłasza kontrola standardu projektu. Oznaczenie w wynikach narzędzi
-(`MARK_FULL`, `MARK_SHORT` w `core`) bez zmian.
+uruchamianym poleceniem `tools/danaco-header`; brak nagłówka zgłasza kontrola standardu projektu. Oznaczenie wyników narzędzi
+ustalają stałe `MARK_FULL` i `MARK_SHORT` modułu `danaco_core.mcp_core`.
 
 ## Zmienne środowiska
 
-Bez zmian względem źródła: `DANACO_CODE_MCP_FILES_*` (między innymi `STATE_DIR`, `STALE_CHECK`, `BACKUP`, `BACKUP_DIR`, `MAX_BYTES`, `ROOTS_ALLOWED`,
-`GREP_BACKEND`, `GREP_TIMEOUT_S`) w formach rozpoznawanych przez `mcp_environment`.
+Zmienne `DANACO_CODE_MCP_FILES_*` (między innymi `STATE_DIR`, `STALE_CHECK`, `BACKUP`, `BACKUP_DIR`, `MAX_BYTES`, `ROOTS_ALLOWED`,
+`GREP_BACKEND`, `GREP_TIMEOUT_S`); rodzaj, wartość domyślną i opis każdej zmiennej podaje plik `.env.example`.
 
 ## Testy
 
-`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider files/tests`
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/files/tests`
 
-Testy źródłowe `test_files_*`, `test_grep_protection_layers`, część `test_byte_identity` (zrzuty w `files/tests/snapshots`, nazwy po build)
-oraz fragmenty plików dotyczące narzędzi plikowych (`test_output_masking`, `test_result_links`, `test_guard_mask_independent`,
-`test_minor_findings`, `test_markings`). Nowe: `test_files_preview` (zdarzenia podglądu).
+Zakres: testy `test_files_*` narzędzi plikowych, ochrona wyszukiwania (`test_grep_protection_layers`), zgodność bajtowa odpowiedzi
+ze zrzutami w `services/files/tests/snapshots` (`test_files_byte_identity`), maskowanie poświadczeń, odnośniki wyników i zdarzenia
+podglądu (`test_files_preview`, `test_files_preview_limits`).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

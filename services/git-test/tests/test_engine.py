@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Testy silnika na tymczasowych repozytoriach git: zakresy staged i full, tryby check i fix (idempotentne poprawki, check nie zmienia plików), wybór obszarów, błąd braku programu,
+"""Testy biblioteki na tymczasowych repozytoriach git: zakresy staged i full, tryby check i fix (idempotentne poprawki, check nie zmienia plików), wybór obszarów, błąd braku programu,
 konfiguracja, rejestr i wykrywanie wtyczek."""
 import hashlib
 import json

@@ -4,13 +4,14 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           tools/gate.sh
-# Responsibility:   Implements gate.
+# Responsibility:   Runs the test gate of the monorepo: tests, tool name check, generated file check and server start.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Bramka monorepo danaco-code-mcp: testy rdzenia i każdego programu w osobnym procesie pytest (programy mają stan globalny procesu:
-# rejestr zasobów, serwery), kontrola nazw narzędzi (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”) i start serwera Danaco z odpowiedzią tools/list.
+# rejestr zasobów, serwery), kontrola nazw narzędzi (taksonomia nazw, sekcja „Gwarancja globalnej unikalności”), zgodność plików
+# generowanych (.env.example, indeks programów w README.md) i start serwera Danaco z odpowiedzią tools/list.
 # Użycie: tools/gate.sh [katalog ...]; kod wyjścia 0 = bramka zielona. Wynik każdego etapu pochodzi z kodu wyjścia programu, a nie z tekstu raportu.
 set -u
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -52,6 +53,13 @@ if naming="$(python3 services/server/src/check_tool_names.py 2>&1)"; then
 else
   echo "naming    NIEPOWODZENIE (python3 services/server/src/check_tool_names.py)"
   printf '%s\n' "$naming" | tail -5 | sed 's/^/  /'
+  failed=1
+fi
+if generated="$(python3 tools/generate-files.py --check 2>&1)"; then
+  echo "generated $(printf '%s\n' "$generated" | tail -1)"
+else
+  echo "generated NIEPOWODZENIE (python3 tools/generate-files.py --check)"
+  printf '%s\n' "$generated" | tail -5 | sed 's/^/  /'
   failed=1
 fi
 listing="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \

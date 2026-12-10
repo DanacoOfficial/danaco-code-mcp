@@ -12,7 +12,7 @@
 Description=App
 
 [Service]
-Environment=DATA_DIR=/srv/environments/dev/nexus/data/app
+Environment=DATA_DIR=/srv/environments/dev/platform/data/app
 ExecStart=/usr/bin/postgres
 
 [Install]

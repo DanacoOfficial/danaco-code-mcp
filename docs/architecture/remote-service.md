@@ -72,7 +72,7 @@ Wykaz narzędzi (`tools/list`) zawiera wyłącznie następujące pozycje.
 | `Programs<Kategoria>` | po jednym narzędziu na kategorię katalogu, jak w serwerze sesji lokalnych |
 | `ProgramsRun` | ta sama nazwa i ten sam schemat wejścia i wyniku; wykonanie w jednorazowej maszynie Linux (`docs/architecture/remote-machines.md`) |
 | `VmCatalog` | program Vm: wykaz maszyn i skille maszyn |
-| `Vm<Pula><Operacja>` | program Vm dla pul `Linux`, `Windows`, `Android`, `DesignStudio` i operacji `Info`, `Status`, `Start`, `Stop`, `Exec`, `Upload`, `Get` |
+| `Vm<Pula><Operacja>` | program Vm dla pul z pola `vm_pools` (`Linux`, `Windows`, `WindowsArm`, `Android`, `DesignStudio`) i operacji `Info`, `Status`, `Start`, `Stop`, `Exec`, `Upload`, `Get` |
 
 Usługa nie udostępnia narzędzi plików, powłoki, git, agentów, zadań, sieci, harmonogramu ani kodu. Nazwa spoza wzorca dozwolonego
 (`SearchPrograms`, `Programs<Kategoria>`, `VmCatalog`, `Vm<Pula><Operacja>`) jest odrzucana już przy budowie rejestru, a wywołanie nieznanego

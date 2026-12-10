@@ -15,13 +15,18 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Wpisy w sekcjach `Added`, `Changed`,
 `Deprecated`, `Removed`, `Fixed`, `Security`; wydanie otrzymuje sekcję `## [wersja] - RRRR-MM-DD`.
 
-<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
-<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
-<!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 ## [Unreleased]
 
 ### Added
 
+- Generator plików pochodnych `tools/generate-files.py`: plik `.env.example` z rejestru `config.VARIABLES` i sekcja „Programy” pliku
+  `README.md` z rejestru programów serwera (narzędzia stałe i narzędzia zależne od hosta). Opcja `--check` sprawdza zgodność bez zapisu;
+  kontrolę wykonują `tools/gate.sh` i hak `pre-commit`.
+- Funkcje `mcp_environment.platform_directory` i `mcp_environment.programs_root` oraz zmienna `DANACO_CODE_MCP_PROGRAMS_ROOT` (katalog
+  instalacji programów, domyślnie `/<host>/danaco-programs`); ścieżki platformy wynikają z nazwy hosta, a repozytorium ma
+  `host_independent: true` w `.github/project-standard.json`.
+- Plik `services/server/README.md` z opisem punktu wejścia serwera i kontroli nazw narzędzi.
+- Wyjątki standardu `host.paths` dla testów i korpusu, które zawierają ścieżki serwera jako dane (`.github/standard-exceptions.tsv`).
 - Dziennik przebiegu programu `danaco-git-test` (`DANACO_CODE_MCP_GIT_TEST_RUNS_DIR`, domyślnie `$XDG_STATE_HOME/danaco-git-test/runs`): zdarzenia,
   stan na bieżąco (jednostki wykonane z wszystkich, niezaliczone, ustalenia według reguły, bieżący krok), ustalenia w chwili wykrycia i raport.
   Polecenia `runs`, `status`, `watch`, `results`, `stop` i `resume`, opcje `--progress`, `--no-run-log` i `--run-id`; kod wyjścia 3 dla przebiegu
@@ -123,6 +128,20 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Changed
 
+- **Zmiana niezgodna:** tryb `remote` programów `programs` i `vm` wymaga zmiennej `DANACO_CODE_MCP_NEXUS_HOST` z nazwą hosta programów;
+  bez niej serwer działa w trybie `local`. Wcześniejsza wartość domyślna nazwy hosta programów została usunięta z kodu.
+- Program `shell` szuka programu nurt w `DANACO_CODE_MCP_SHELL_NURT_PATH`, w katalogach `PATH` i w katalogu programów, a programu pwsh
+  w `DANACO_CODE_MCP_SHELL_POWERSHELL_PATH`, w `PATH` i w `<katalog programów>/bin`. Program `files` szuka programów pomocniczych
+  w `<katalog programów>/bin`, `/usr/local/bin` i `/usr/bin`. Pole `install_link` przepisu wydań przyjmuje symbol `{programs_root}`,
+  a katalog projektu wyznacza wspólny katalog git klonu.
+- Rejestr zmiennych `config.VARIABLES` podaje rzeczywiste wartości domyślne kodu, wartości dopuszczalne i opisy działania;
+  `DANACO_CODE_MCP_SHELL_JOBS_NOTIFY` ma rodzaj `str` (`none`, `error`, `exit`), a `DANACO_CODE_MCP_SHELL_JOB_PROGRESS` rodzaj `str`.
+  Opisy zmiennych obszaru `AGENTS` wymieniają przełącznik grupy i nazwę zmiennej w procesie agenta.
+- Dokumentacja: `docs/architecture/naming-taxonomy.md` opisuje obowiązujące reguły nazw narzędzi, programów i zmiennych;
+  `packages/core/README.md` opisuje core v1; manifesty programów, README i dokumenty wdrożenia nie zawierają ścieżek serwera.
+- Test publicznego API rdzenia ma nazwę `packages/core/tests/test_public_api.py`.
+- Korpus obszaru `runtime-host` biblioteki `danaco_git_test` używa neutralnych nazw katalogów i jednostek hosta zamiast nazw serwera produkcyjnego.
+- `LICENSE` i `NOTICE` opisują warunki dla repozytorium publicznie widocznego; licencja pozostaje własnościowa.
 - Moduł `danaco_vm/pools.py` (792 wiersze) podzielony na `pool_table.py` (pule, operacje, nazwy narzędzi), `arguments.py` (odczyt pól),
   `actions.py` (akcje ekranu), `definitions.py` (schematy, opisy, instrukcje; `base_definitions` złożona z funkcji operacji sesji, ekranu,
   Androida i studia) i `preview_events.py` (zdarzenia podglądu); nazwy dotychczas używane z `pools` pozostają dostępne.
@@ -148,8 +167,8 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
   wrapper `danaco-code-mcp.py` wskazuje nowy punkt wejścia.
 - Manifest każdego programu ma nazwę `program.md` (dawniej `PROGRAM.md`); ścieżki starego położenia katalogu projektu zastąpione ścieżkami z `repository/`.
 - Testy: `test_log_refs_rendered` i test odczytu wskazówki narzędzia nie zależą od konfiguracji środowiska uruchamiającego; test gniazda UNIX używa krótkiej ścieżki.
-- Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet silnika
-  `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-cli/repository/packages/engine` (zmienna `DANACO_CODE_MCP_CODE_CLI_ENGINE`).
+- Test klienta Code CLI (`services/remote/tests/test_code_cli_client.py`) nie jest pomijany: domyślna ścieżka wskazuje pakiet `packages/engine`
+  repozytorium Danaco Code CLI leżącego obok katalogu projektu (zmienna `DANACO_CODE_MCP_CODE_CLI_ENGINE`).
 - Nazwa spółki w `LICENSE`, `NOTICE`, `README.md` i we wzorcu repozytorium ma jedną postać: „Danaco Holding Group Sp. z o.o.”.
 - Kontrola zmian wyłącznie lokalna: `docs/conventions/commits.md` wymienia miejsca kontroli (haki `pre-commit` i `pre-push`, `tools/gate.sh`,
   `tools/verify/verify.py`, zestawy reguł GitHub), a `CONTRIBUTING.md` i `docs/conventions/branches-and-releases.md` opisują scalanie przez
@@ -177,10 +196,11 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Removed
 
+- Zmienne `DANACO_CODE_MCP_CORE_SHELL` i `DANACO_CODE_MCP_CORE_TASKS`, których żaden moduł nie czytał.
 - Katalogi `build/` i `scripts/` (pliki przeniesione do `services/server/src/` i `tools/`).
 - Kopiowanie kodu serwera z drzewa roboczego repozytorium przy `danaco_code_mcp_deploy.py --apply` oraz katalog wydań
   `danaco-code-mcp-releases` w katalogu programów.
-- Kopie silnika weryfikacji: 58 plików `tools/verify` wzorca repozytorium i jego testy `test-suite/verify`, `tools/verify/configurability.py` tego
+- Kopie biblioteki weryfikacji: 58 plików `tools/verify` wzorca repozytorium i jego testy `test-suite/verify`, `tools/verify/configurability.py` tego
   repozytorium oraz zdublowany test języków `services/git/tests/test_verify_languages.py` z korpusem `verify_corpus` (korpus pakietu jest nadzbiorem).
   `tools/verify/verify.py` w repozytorium i we wzorcu przekazuje wywołanie pakietowi `danaco_verify` (katalog `services/verify/src` repozytorium albo
   polecenie `danaco-project-verify` na PATH).
@@ -236,6 +256,9 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ### Security
 
+- Historia commitów przeszła skan gitleaks (361 commitów). Wszystkie 28 trafień to syntetyczne wartości testowe; bloki kluczy prywatnych
+  nie wczytują się w `openssl` ani `ssh-keygen`. Odciski trafień wymienia `.gitleaksignore` razem z uzasadnieniem.
+- Opisy narzędzi `Lsp`, `SearchCode`, `GitTest` i `GitRepository` podają przykładowe ścieżki neutralne zamiast ścieżek serwera.
 - Narzędzia `VmGet`, `VmUpload`, `VmRender`, `VmSheet` i `VmScreenshot` przekazują klientowi maszyny ścieżkę rozwiązaną przez kontrolę polityki
   (`mcp_guard.check_path`), a nie ścieżkę wejściową; dowiązanie symboliczne i `..` nie prowadzą już do innego katalogu niż sprawdzony.
 - Obraz bazowy usługi zdalnej (`deploy/remote/Containerfile`) jest przypięty skrótem SHA-256 indeksu obrazu.

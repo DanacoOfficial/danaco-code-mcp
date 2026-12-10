@@ -1,15 +1,17 @@
 Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved.
 
-PROPRIETARY AND CONFIDENTIAL
+PROPRIETARY SOFTWARE
 
 This repository and all of its contents, including source code, documentation,
 configuration, data and graphics, are the exclusive property of Danaco Holding
 Group Sp. z o.o. (Cieszyn, Poland).
 
-No license, express or implied, is granted to any person. Copying, modifying,
-distributing, publishing, sublicensing or using the contents of this repository,
-in whole or in part, is prohibited without the prior written permission of
-Danaco Holding Group Sp. z o.o.
+The repository is publicly visible. Public visibility does not grant a license.
+Under the GitHub Terms of Service, GitHub users may view this repository and fork
+it within GitHub. No other right is granted to any person, express or implied.
+Copying, modifying, distributing, publishing, sublicensing or using the contents
+of this repository, in whole or in part, outside of these GitHub functions is
+prohibited without the prior written permission of Danaco Holding Group Sp. z o.o.
 
 Components of third parties included in this repository remain subject to their
 own licenses.

@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Kontrola pokrycia reguł korpusem. Reguły silnika to identyfikatory literalne `grupa.nazwa` przekazywane do `Finding(...)` albo `make(...)` w kodzie `src/danaco_git_test`;
+"""Kontrola pokrycia reguł korpusem. Reguły biblioteki to identyfikatory literalne `grupa.nazwa` przekazywane do `Finding(...)` albo `make(...)` w kodzie `src/danaco_git_test`;
 ustalenia środowiskowe (`environment.*`) i reguły o nazwie złożonej z wyrażenia (na przykład `runtime.a11y.<id>`) nie mają przykładów błędów i są pominięte. Przykłady pochodzą z:
 korpusu katalogowego (`corpus/<obszar>/<przypadek>/case.json`: każdy przypadek to jeden błędny i jeden poprawny wariant), korpusu języków (`language_corpus/*.json`),
 wywołań `self.corpus(reguła, błędne, poprawne)` w testach runtime i SEO (pomocnik sam wymaga co najmniej pięciu błędnych i trzech poprawnych przypadków) oraz tabel BUGS i OKS testów modułów. Reguła ma mieć co najmniej pięć przykładów błędnych i trzy poprawne.
@@ -30,7 +30,7 @@ PENDING = os.path.join(HERE, "rule_corpus_pending.tsv")
 
 
 def engine_rules() -> set[str]:
-    """Funkcja zwraca identyfikatory reguł literalnych z kodu silnika, bez ustaleń środowiskowych."""
+    """Funkcja zwraca identyfikatory reguł literalnych z kodu biblioteki, bez ustaleń środowiskowych."""
     rules: set[str] = set()
     for folder, _, names in os.walk(SOURCE):
         if os.sep + "corpus" in folder:

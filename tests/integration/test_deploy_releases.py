@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "deploy"))
@@ -193,7 +194,24 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(element.name, "danaco-code-mcp")
         self.assertTrue(all((ROOT / part).is_dir() for part in element.parts), element.parts)
         self.assertTrue((ROOT / element.entrypoint).is_file())
-        self.assertEqual(element.install_link, "/danaco-nexus/danaco-programs/agents/danaco-code-mcp")
+        self.assertEqual(element.install_link, os.path.join(releases.mcp_environment.programs_root(), "agents", "danaco-code-mcp"))
+
+    def test_install_link_symbol_follows_the_programs_root(self) -> None:
+        with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_PROGRAMS_ROOT": "/opt/programs"}):
+            self.assertEqual(releases.expand_install_link("{programs_root}/agents/x"), "/opt/programs/agents/x")
+
+    def test_default_project_is_the_parent_of_the_main_clone_also_from_a_worktree(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory).resolve() / "project"
+            clone = project / "repository"
+            clone.mkdir(parents=True)
+            run = lambda *arguments: subprocess.run(["git", *arguments], cwd=clone, check=True, capture_output=True)  # noqa: E731
+            run("init", "-q", "-b", "main")
+            run("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q", "--allow-empty", "-m", "init")
+            run("worktree", "add", "-q", "-b", "fix/x", str(project / "worktrees" / "fix-x"))
+            self.assertEqual(releases.default_project(clone), project)
+            self.assertEqual(releases.default_project(project / "worktrees" / "fix-x"), project)
+            self.assertEqual(releases.default_project(Path(directory) / "missing"), Path(directory))
 
     def test_invalid_recipe_is_reported(self) -> None:
         with self.assertRaises(releases.ReleaseError):

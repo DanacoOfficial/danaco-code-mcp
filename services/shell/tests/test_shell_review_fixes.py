@@ -27,6 +27,7 @@ sys.path.insert(0, str(TESTS))
 import test_shell_mcp as base  # noqa: E402
 from danaco_shell import jobs as shell_jobs  # noqa: E402
 from danaco_shell import session as shell_session  # noqa: E402
+from danaco_shell import shell_events  # noqa: E402
 from danaco_shell import tools as shell  # noqa: E402
 
 
@@ -157,7 +158,7 @@ class RaceTests(ReviewCase):
             original(session)
 
         with mock.patch.object(shell_session.ShellSession, "detach", slow_detach), \
-                mock.patch.object(shell, "finish_event", lambda job: seen.append(job.background)):
+                mock.patch.object(shell_events, "finish_event", lambda job: seen.append(job.background)):
             # Polecenie kończy się w trakcie opóźnionego przekazania w tło (przekazanie po 3 s trwa jeszcze 1,2 s).
             result = self.run_shell("perl -e 'select(undef,undef,undef,3.6)'; echo gotowe")
             self.assertTrue(self.wait_for(lambda: bool(seen)))

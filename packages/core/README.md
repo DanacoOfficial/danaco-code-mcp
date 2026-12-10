@@ -3,161 +3,112 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           packages/core/README.md -->
-<!-- Responsibility:   Documents README.md. -->
+<!-- Responsibility:   Documents the shared core package danaco_core (core v1): modules, public API, dependencies and tests. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          1.0.0, 2026-12-05 -->
+<!-- Version:          1.1.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
-# core — wspólny rdzeń narzędzi MCP Danaco (core v0)
+# Rdzeń danaco_core (core v1)
 
-Pakiet `danaco_core` (katalog `core/danaco_core`) zawiera moduły wspólne dla wszystkich programów monorepo. Port z zacommitowanego `HEAD`
-repozytorium `danaco-programs` (`agents/danaco-mcp`); zmieniono wyłącznie importy (`from danaco_core import <moduł>`), układ pakietu
-oraz obsługę zmiennych środowiska i sesji podagentów (moduł `mcp_environment`). Funkcjonalność pozostałych modułów jest bez zmian.
+Pakiet `danaco_core` w katalogu `packages/core/src/danaco_core` zawiera moduły wspólne dla wszystkich programów serwera MCP `Danaco`:
+protokół MCP, kontrolę ścieżek i maskowanie poświadczeń, konfigurację, zasoby, powiadomienia, dziennik aktywności, pamięć podręczną,
+rejestr programów i reguły nazw narzędzi. Rdzeń nie importuje modułów programów.
 
-Kontrakt „core v0” jest zamrożony: wykaz publicznych nazw to `danaco_core.API_V0`, pilnowany testem `core/tests/test_api_v0.py`.
-Zmiana wykazu wymaga podniesienia `CORE_VERSION` i aktualizacji tego pliku. Programy importują wyłącznie nazwy z `API_V0`.
+## Wersja i publiczne API
+
+Stała `CORE_VERSION` ma wartość `"1"`. Publiczne nazwy rdzenia wymienia słownik `danaco_core.API_V1` (moduł i krotka nazw):
+
+- `API_V0` — wykaz bazowy modułów `mcp_core`, `mcp_guard`, `mcp_environment`, `mcp_resources`, `mcp_notify`, `activity`, `cache`,
+  `results_output` i `session_summary`;
+- `API_V1_EXTRA` — nazwy dopisane do modułów wykazu bazowego bez zmiany ich zachowania;
+- moduły `naming`, `registry`, `assignment`, `preview` i `mcp_detach`.
+
+Programy importują wyłącznie nazwy z `API_V1`. Test `packages/core/tests/test_public_api.py` sprawdza, że każda nazwa istnieje, że import
+rdzenia nie ładuje modułów programów i że moduły rdzenia importują się przez pakiet (`from danaco_core import <moduł>`). Dopisanie nazwy
+rozszerza `API_V1_EXTRA`; usunięcie nazwy albo zmiana jej znaczenia wymaga nowej wartości `CORE_VERSION` i aktualizacji tego dokumentu.
 
 ## Moduły
 
-| Moduł | Rola |
+| Moduł | Zakres |
 |---|---|
-| `mcp_core` | protokół JSON-RPC/MCP, `Server`, `ToolSpec`, wynik, przelew, ustawienia |
-| `mcp_guard` | polityka ścieżek i maskowanie poświadczeń, dziennik bezpieczeństwa |
-| `mcp_environment` | lista dozwolona zmiennych, formy zmiennych, resolver `DANACO_SESSION` |
-| `mcp_resources` | zasoby MCP (`resources/*`, subskrypcje) |
-| `mcp_notify` | powiadomienia postępu i dziennika (`notifications/progress`, `notifications/message`) |
-| `activity` | dziennik aktywności sesji (`activity.jsonl`, `activity.md`) |
-| `results_output` | zapis wyniku do pliku (`save_to`) |
-| `cache` | `ContentCache`, `SnapshotStore` (kursory), etag |
-| `session_summary` | pulpit `session.json` (czyta stan programów leniwie, patrz „Zależności”) |
+| `config` | jedyny odczyt i zapis środowiska procesu; rejestr `VARIABLES` zmiennych `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>` (rodzaj, wartość domyślna, wartości dopuszczalne, opis), zmienne platformy `EXTERNAL`, walidacja `validate` |
+| `agent_variables` | wpisy rejestru dla obszaru `AGENTS`, dołączane do `config.VARIABLES` |
+| `mcp_core` | protokół JSON-RPC i MCP na stdio: klasa `Server` (wątek na wywołanie, zamknięcie serwera); udostępnia nazwy modułów `mcp_settings`, `mcp_arguments`, `mcp_overflow`, `mcp_render`, `mcp_tool_types`, `mcp_call_state` i `mcp_tool_calls` |
+| `mcp_settings` | stałe rdzenia, oznaczenia modelu, błędy `ToolError` i `ArgumentError`, hierarchia ustawień `setting`, przełączniki obszarów |
+| `mcp_arguments` | schemat wejścia narzędzia (`schema`) i walidacja argumentów (`text_argument`, `number_argument`, `integer_argument`, `boolean_argument`, `choice_argument`) |
+| `mcp_overflow` | przelew długiego wyniku do pliku (`deliver`, `store_overflow`, `finalize_text`) i bloki `resource_link` wyniku |
+| `mcp_render` | czyszczenie tekstu (`scrub`, `sanitize`), render wyniku (`render_text`, `render_pairs`, `render_rows`, `render_json`) i kontrola formy (`lint_text`) |
+| `mcp_tool_types` | `ToolResult`, `Context`, `ToolSpec`, macierz pól wspólnych, kontrola schematu wyniku, wybór pól `fields` |
+| `mcp_call_state` | stan wywołania narzędzia, mapowanie wyjątków na błędy zwarte, maskowanie wyniku, tekst końcowy, zdarzenie dziennika i odpowiedź MCP |
+| `mcp_tool_calls` | klasa bazowa `ToolCalls` klasy `Server`: wywołanie narzędzia krotkowego i `ToolSpec`, odpowiedź „bez zmian”, zapis `save_to`, pole `meta` |
+| `mcp_guard` | polityka ścieżek (`check_path`, `PolicyDenied`), maskowanie poświadczeń w wynikach, dziennik bezpieczeństwa |
+| `mcp_environment` | filtr środowiska procesu serwera i poleceń, układ katalogów platformy (`platform_directory`, `config_root`, `programs_root`), odtworzenie katalogu `DANACO_SESSION` |
+| `mcp_resources` | zasoby MCP (`resources/list`, `resources/read`, subskrypcje i powiadomienia o zmianach) |
+| `mcp_notify` | powiadomienia `notifications/progress` i `notifications/message`, anulowanie wywołań |
+| `mcp_detach` | przeniesienie długiego wywołania narzędzia w tło i odbiór jego wyniku |
+| `activity` | dziennik aktywności sesji (`activity.jsonl`, `activity.md`, `structured.jsonl`) |
+| `activity_digest` | szablony opisów zdarzeń dziennika (`DIGESTS`, `digest_for`) i formatowanie liczebników, czasu oraz celów |
+| `cache` | `ContentCache` (pamięć i dysk, LRU), `SnapshotStore` (migawki dla kursorów), etag |
+| `results_output` | zapis wyniku narzędzia do pliku (`save_to`) z podglądem |
+| `session_summary` | pulpit sesji `session.json`; stan programów czyta leniwie z modułów wskazanych w `ProgramInfo.readers` |
+| `registry` | `ProgramInfo`, rejestr programów, `AggregateServer` (jeden serwer `Danaco`, kierowanie `tools/call` do serwera programu) |
+| `naming` | reguły nazw narzędzi: rodziny pojęciowe, lista nazw pojedynczych `BARE`, kontrola kolizji (`check`, `require`) |
+| `assignment` | przydział programów, kategorii i maszyn profilu, wspólny dla programów `programs` i `vm` |
+| `preview` | kanał podglądu operatora: zdarzenia w `$DANACO_SESSION/preview`, diffy, zasób `danaco://session/preview` |
+| `groups`, `group_entries` | pozycje startowe serwera: grupy narzędzi udostępniane na żądanie |
 
-## API core v0
+## Ustawienia
 
-### Rejestracja narzędzi (`mcp_core`)
+Funkcja `mcp_core.setting(area, param, call_value, default, kind, choices)` zwraca pierwszą ustaloną wartość w kolejności: pole wywołania
+narzędzia, zmienna `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>`, zmienna `DANACO_CODE_MCP_CORE_<PARAMETR>`, wartość `default`. Zmienne czyta moduł
+`config`; dawne przedrostki (`DANACO_TOOLS_`, `DANACO_CODE_CLI_`, `DCC_`) nie są rozpoznawane. Wykaz wszystkich zmiennych z rodzajem
+i wartością domyślną zawiera plik `.env.example`, generowany poleceniem `python3 tools/generate-files.py`.
 
-- `Server(name, version, tools, instructions, **options)` — serwer stdio; `tools` to funkcja zwracająca słownik `nazwa -> ToolSpec`.
-  `Server.serve()` uruchamia pętlę stdio (filtr środowiska, odtworzenie `DANACO_SESSION`).
-- `ToolSpec(name, handler, title, description, properties, required, annotations, result_properties, ...)` — definicja narzędzia;
-  `handler(arguments, context) -> ToolResult | dane`.
-- `Context` — kontekst wywołania (sesja, `request_id`, pola wspólne: `verbosity`, `fmt`, `fields`, `budget_tokens`, `unchanged_since`,
-  `cursor`, `save_to`).
-- `ToolResult(data, text, confirm, markdown, summary, digest, etag, next_cursor, ...)` — wynik; `ToolError`, `ArgumentError` — błędy zwarte.
-- Budowa schematów i argumentów: `schema`, `text_argument`, `number_argument`, `integer_argument`, `boolean_argument`, `choice_argument`,
-  `check_against_schema`, `select_fields`.
-- Ustawienia: `setting(area, param, call_value, default, kind, choices)` — pole wywołania > zmienna obszaru > zmienna `CORE` > domyślna;
-  `area_enabled`, `allowed_tools`, `mask_results_enabled`, `result_limit`.
-- Render: `render_pairs`, `render_rows`, `render_json`, `render_text`, `lint_text`, `strip_mark`, `stamp_text`, `finalize_text`.
+## Katalogi platformy
 
-### Bloki wyniku i `resource_link` (`mcp_core`)
+Funkcja `mcp_environment.platform_directory(*części, host=None)` zwraca ścieżkę `/<host>/<część>/...`, gdzie `<host>` to nazwa hosta
+przed pierwszą kropką. Korzeń konfiguracji (`config_root`) wskazuje zmienna `DANACO_CODE_MCP_CONFIG_ROOT`, a bez niej
+`/<host>/danaco-config`. Katalog instalacji programów (`programs_root`, podkatalogi `bin`, `catalog`, `agents`) wskazuje zmienna
+`DANACO_CODE_MCP_PROGRAMS_ROOT`, a bez niej `/<host>/danaco-programs`.
 
-- `link_item(path_or_uri, description, mime, name)` — pozycja `resource_link`; `add_call_link(...)` dopisuje ją do bieżącego wywołania,
-  `note_link`/`begin_links`/`take_links` zarządzają listą wywołania, `result_link_blocks(core_links, tool_links, failed)` składa bloki
-  `content`, `append_result_links` dopisuje je do odpowiedzi.
-- Przelew długiego wyniku do pliku: `deliver(text, label, limit, directory_name)`, `store_overflow`.
+## Katalog sesji
 
-### Guard (`mcp_guard`)
+Funkcje `resolve_session_dir()` i `ensure_session_env()` zwracają katalog z `DANACO_SESSION`. Gdy zmienna nie wskazuje istniejącego
+katalogu, funkcje szukają katalogu `*-<id8>`, gdzie `<id8>` to pierwsze 8 znaków `CLAUDE_CODE_SESSION_ID`, w katalogach `sessions`
+z `session_bases()` (obok `CLAUDE_CONFIG_DIR`, w `HOME` i w `/<host>/danaco-users/sessions/<konto>`), także w podkatalogach `subagents`.
+Przy kilku trafieniach wybierany jest katalog o najnowszym czasie modyfikacji.
 
-- `check_path(op, path, cwd=None, tool="") -> str` — ścieżka kanoniczna albo `PolicyDenied`; `op` to na przykład `read`, `write`.
-- `filter_paths`, `partition_paths`, `is_protected`, `canonical`, `exclusion_globs`, `protected_entries`.
-- `mask(text)`, `mask_result(text) -> (tekst, lista)` — maskowanie poświadczeń; `audit(event)` — dziennik bezpieczeństwa; `status()` — źródło
-  polityki (`secrets_guard` z repozytorium konfiguracji albo `fallback`).
-
-### Środowisko (`mcp_environment`)
-
-- Formy zmiennych ustawień, w kolejności pierwszeństwa (wygrywa pierwsza ustawiona, także pusta):
-  1. `DANACO_CODE_CLI_<GRUPA>_<PODGRUPA>_<NAZWA>`
-  2. `DANACO_<GRUPA>_<PODGRUPA>_<NAZWA>`
-  3. alias `DANACO_<NAZWA>` (gdy nazwa ma co najmniej trzy człony; `<NAZWA>` to człony po grupie i podgrupie)
-  4. `DCC_<GRUPA>_<PODGRUPA>_<NAZWA>` — forma historyczna, **przejściowa**, wyłącznie zgodność wewnątrz monorepo; do usunięcia na
-     etapie zmiennych (usunięcie: stała `LEGACY_PREFIX` i `"DCC_"` w `NAME_PREFIXES`, `SERVER_PREFIXES`, `FAMILY_PREFIXES`).
-- `env_names(nazwa)`, `env_get(nazwa, default)`, `env_int(nazwa, default)` przyjmują nazwę w dowolnej formie. Nazwa bez znanego prefiksu
-  (na przykład `MAX_MCP_OUTPUT_TOKENS`) jest czytana bez zmian. Wszystkie moduły rdzenia czytają ustawienia wyłącznie przez `env_get`.
-- Filtr procesu: `server_environment`, `command_environment`, `restart_with_allowed_environment`, `is_credential_name`
-  (człony `TOKEN`, `SECRET`, `PASSWORD`, `AUTH` i tak dalej są blokowane; w rodzinie `*_TOOLS_` liczy się cały człon).
-- Sesja: `resolve_session_dir()` i `ensure_session_env()` — gdy `DANACO_SESSION` nie wskazuje istniejącego katalogu, odtwarzają go po
-  `id8` (8 znaków `CLAUDE_CODE_SESSION_ID`); `ensure_session_directory()` robi to samo z UUID z `DANACO_CODE_CLI_SESSION_ID`.
-  Wspólny wyszukiwacz `find_session_dirs(id8)` przeszukuje katalogi `sessions` (obok `CLAUDE_CONFIG_DIR`, w `HOME`,
-  `/<serwer>/danaco-users/sessions/<konto>`) w układach sesji głównych (do trzech poziomów) oraz podagentów: `subagents/*-<id8>`
-  na zerowym do trzeciego poziomie i `*/*/subagents/*/subagents/*-<id8>` (podagent podagenta). Przy wielu trafieniach wygrywa najnowszy
-  katalog (`mtime`).
-- Pozostałe: `server_name`, `config_root` (`DANACO_CODE_MCP_CONFIG_ROOT` albo `/<serwer>/danaco-config`), `temp_dir`, `session_id`,
-  `code_cli_session_id`, `core_enabled`.
-
-### Zasoby (`mcp_resources`)
-
-- `Provider(uri, name, description, mime, list_fn, read_fn, subscribable, greedy)`, `register(provider)`, `providers`,
-  `list_resources`, `list_templates`, `read`, `subscribe`/`unsubscribe`, `notify_updated(uri)`, `notify_list_changed`,
-  `register_core` (zasoby sesji: `session.json`, aktywność, przelewy), `is_session_uri`; błąd: `ResourceError`.
-
-### Powiadomienia postępu (`mcp_notify`)
-
-- `progress(current, total=None, message="")` — `notifications/progress` dla bieżącego wywołania (tylko gdy klient podał `progressToken`;
-  odstęp minimalny `MIN_INTERVAL_MS`); `ticker(message_fn, total, step_s)` — menedżer kontekstu cyklicznych powiadomień.
-- `log(level, logger, text, detail)` — `notifications/message`; `set_level`, `effective_level`, `channel_enabled`.
-- `open_call`/`close_call`/`current`/`attach`/`detach`, `CallContext` — wiązanie powiadomień z wywołaniem (używa `Server`).
-
-### Dziennik aktywności (`activity`)
-
-- `make_event(session, tool, kind, status, target, digest, **options)` i `record(event, force, notify)` — zapis do `activity.jsonl`
-  i `activity.md` (`O_APPEND`, numer kolejny, retencja `prune_once`); `record_structured` — `structured.jsonl`.
-- `format_row`, `digest_for`, `iter_events`, `activity_level`, `view_enabled`, `should_record`.
-
-### Cache (`cache`)
-
-- `ContentCache(memory_bytes, directory, disk_bytes)` — cache treści (pamięć + dysk, LRU); `SnapshotStore(ttl_s, max_snapshots, directory)` —
-  migawki dla kursorów (`CursorExpired`); `etag(content, length)`, `is_unchanged`, `file_validator`, `etag_length`, `cache_dir`.
-
-### Zapis `save_to` (`results_output`)
-
-- `save_text(text, save_to, session, tool="", preview_lines=None, full_preview=False) -> dict` — zapis wyniku do pliku z podglądem;
-  `resolve_save_target(save_to, session, tool)`; `save_roots` (dozwolone korzenie, `…_SAVE_TO_ROOTS`), `results_dir`, `session_dir`;
-  błąd: `SaveError`. Nadpisanie wymaga `…_SAVE_TO_OVERWRITE=1`.
-
-## Zależności i granice
-
-- Moduły rdzenia importują się wyłącznie przez pakiet (`from danaco_core import ...`); cykle (`mcp_core` oraz `activity`, `mcp_notify` oraz `mcp_core`,
-  `mcp_resources`) są rozwiązane importami w funkcjach, jak w źródle.
-- Rdzeń nie importuje modułów programów. Dwa miejsca ładują je leniwie po nazwie i znoszą ich brak:
-  `session_summary.READER_MODULES` (`danaco_tasks.store`, `danaco_shell.jobs`, `danaco_agents.agent_registry` — funkcje `read_state`, nadpisywane przez `ProgramInfo.readers`) i `mcp_resources` (`danaco_session.status.render_markdown`
-  dla widoku Markdown sesji). Układ nazw tych modułów w monorepo zostanie ustalony przy portach programów.
-- `mcp_guard` ładuje opcjonalnie `secrets_guard` z repozytorium konfiguracji (`config_root()`); bez niego działa polityka `fallback`.
-
-## Testy
-
-`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider core/tests`
-
-Testy wewnętrzne rdzenia: `test_activity`, `test_cache`, `test_mcp_core`, `test_mcp_core_branches`, `test_mcp_guard`, `test_mcp_guard_policy`,
-`test_results_output`, `test_environment` (nowy), `test_api_v0` (nowy). Pominięte automatycznie przy braku `secrets_guard`
-(zależność od repozytorium konfiguracji): `RemovedPermissionRulesTests` i `test_secrets_guard_paths_denied`.
-Testy rdzenia, które uruchamiają serwery programów (`test_logging_notify`, `test_progress_notifications`, `test_resources`,
-`test_result_links`, `test_session_summary`, `test_output_masking`, `test_guard_mask_independent`, `test_clean_output`, `test_server`,
-`test_tool_contract`, `test_markings`) wracają razem z portami odpowiednich programów.
-
-## core v1 (2026-11-08)
-
-`CORE_VERSION = "1"`, wykaz `API_V1` = `API_V0` + moduły:
-
-| Moduł | Rola |
-|---|---|
-| `naming` | reguły nazw (taksonomia nazw, sekcja „Reguły nazewnictwa”): `build_name`, `family`, `check`/`require` (kolizje, rodziny, lista bare), `legacy_short` dla macierzy pól wspólnych |
-| `registry` | `ProgramInfo`, rejestr programów, `AggregateServer` (jeden serwer `Danaco`, routing `tools/call` do serwera programu) |
-| `preview` | kanał podglądu operatora (taksonomia nazw, sekcja „Kryterium nadzoru w oknie klienta”): `emit`, `store_diff`, `latest`, zasób `danaco://session/preview` |
-| `assignment` | przydział programów profilu (wspólny dla `programs` i `vm`) |
-| `groups` | pozycje startowe serwera: grupy narzędzi ładowane na żądanie (trzy poziomy), opisy pozycji do 450 znaków |
-
-Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/docs/architecture/program-contract-v1.md`.
-
-## Pozycje startowe (moduł `groups`, 2026-11-10)
+## Pozycje startowe
 
 | Poziom | Chwila | Zawartość |
 |---|---|---|
-| 1 | `tools/list` po `initialize` | 9 grup narzędzi (`DanacoShell`, `DanacoFiles`, `DanacoGit`, `DanacoLsp`, `DanacoWeb`, `DanacoTasks`, `DanacoSession`, `DanacoCron`, `DanacoAgents`), kategorie `Programs<Kategoria>` (opis skrócony do 450 znaków), 4 maszyny (`DanacoVmWindows`, `DanacoVmAndroid`, `DanacoVmLinux`, `DanacoVmDesignStudio`); instrukcje serwera: `groups.INSTRUCTIONS` |
-| 2 | `tools/call` pozycji `Danaco*` bez argumentów | wynik: narzędzia grupy z opisami do 450 znaków i instrukcje programu, bez udostępniania schematów; wywołanie z polem `tool` udostępnia tylko to narzędzie (`notifications/tools/list_changed`, pełny schemat jednego narzędzia) |
-| 3 | definicja narzędzia albo `ProgramsDescribe` | pełny schemat parametrów; karta programu z informacją o obowiązkowym skillu |
+| 1 | `tools/list` po `initialize` | grupy narzędzi programów (`DanacoShell`, `DanacoFiles`, `DanacoGit` i pozostałe), kategorie programów i maszyny wirtualne; opis pozycji ma najwyżej 450 znaków; instrukcje serwera: `groups.INSTRUCTIONS` |
+| 2 | `tools/call` pozycji `Danaco*` bez argumentów | wykaz narzędzi grupy z opisami i instrukcje programu, bez schematów; wywołanie z polem `tool` udostępnia jedno narzędzie z pełnym schematem i wysyła `notifications/tools/list_changed` |
+| 3 | definicja narzędzia albo `ProgramsDescribe` | pełny schemat parametrów albo karta programu |
 
-Lista płaska (wszystkie narzędzia razem z pozycjami grup): `DANACO_CODE_MCP_CORE_GROUPS=0`, klient `clientInfo.name == "render"` albo
-`initialize` bez `clientInfo` (kontrola nazw, program wdrożenia). Narzędzie ukryte pozostaje wywoływalne (serwer nie odrzuca wywołania).
-Narzędzia programów spoza grup są widoczne od startu. Testy: `core/tests/test_groups.py`.
+Listę płaską, czyli wszystkie narzędzia razem z pozycjami grup, serwer zwraca przy `DANACO_CODE_MCP_CORE_GROUPS=0`, dla klienta
+`clientInfo.name == "render"` i dla `initialize` bez `clientInfo`. Narzędzie ukryte pozostaje wywoływalne.
+
+## Zależności
+
+- Moduły rdzenia importują się przez pakiet; cykle importu (`mcp_core` z `activity`, `mcp_notify` i `mcp_resources`) rozwiązują importy
+  wewnątrz funkcji.
+- Rdzeń ładuje moduły programów wyłącznie leniwie po nazwie i znosi ich brak: `session_summary.READER_MODULES` (stan zadań, zadań
+  w tle i agentów) oraz widok Markdown sesji w `mcp_resources`.
+- `mcp_guard` ładuje opcjonalnie moduł `secrets_guard` z repozytorium konfiguracji (`config_root()`); bez niego działa polityka
+  wbudowana (`status()` zwraca źródło `fallback`).
+
+## Testy
+
+```bash
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider packages/core/tests
+```
+
+Pliki testów: `test_activity.py`, `test_cache.py`, `test_core_v1.py`, `test_environment.py`, `test_groups.py`, `test_mcp_core.py`,
+`test_mcp_core_branches.py`, `test_mcp_detach.py`, `test_mcp_guard.py`, `test_mcp_guard_policy.py`, `test_public_api.py`,
+`test_results_output.py`. Testy zależne od modułu `secrets_guard` (`RemovedPermissionRulesTests` i kontrola ścieżek zabronionych
+w `GuardTests`) są pomijane, gdy repozytorium konfiguracji jest niedostępne. Testy rdzenia z serwerami programów leżą w katalogach
+`services/<program>/tests`; całość uruchamia `tools/gate.sh`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

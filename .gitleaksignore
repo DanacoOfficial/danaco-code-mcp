@@ -1,2 +1,36 @@
-# Dane testowe maskowania wyników: wiersz zawiera nazwy zmiennych, które maskowanie ma przepuścić (nie sekrety), więc reguła generic-api-key zgłasza go błędnie.
+# Wyjątki gitleaks. Każdy wpis wskazuje syntetyczną wartość w danych testowych maskowania poświadczeń, a nie prawdziwy sekret.
+# Weryfikacja 2026-12-10: wartości są jawnymi wzorcami testowymi (na przykład abcdef1234567890, SEKRET-XYZ-123, sk_live_abcdefgh12),
+# a żaden z trzech bloków PRIVATE KEY nie wczytuje się jako klucz (openssl pkey, ssh-keygen -y). Wpisy z commitem dotyczą historii.
+
+# Bieżące drzewo: wiersz zawiera nazwy zmiennych, które maskowanie ma przepuścić.
 services/files/tests/test_files_output_masking.py:generic-api-key:35
+
+# Historia repozytorium (skan gitleaks git, 361 commitów).
+d923c2b5f0f54c29498ad5d747d78eaf176f3151:core/tests/test_core_v1.py:generic-api-key:176
+c1fc5ae2cd6478bee2ef54e14165ca770e6772da:core/tests/test_mcp_guard.py:private-key:128
+c1fc5ae2cd6478bee2ef54e14165ca770e6772da:core/tests/test_mcp_guard.py:stripe-access-token:136
+c1fc5ae2cd6478bee2ef54e14165ca770e6772da:core/tests/test_mcp_guard.py:generic-api-key:140
+c1fc5ae2cd6478bee2ef54e14165ca770e6772da:core/tests/test_mcp_guard.py:jwt:146
+f8bf0823d61d491bbab47b89f0013e732241399a:files/tests/test_files_output_masking.py:private-key:19
+f8bf0823d61d491bbab47b89f0013e732241399a:files/tests/test_files_output_masking.py:curl-auth-header:24
+f8bf0823d61d491bbab47b89f0013e732241399a:files/tests/test_files_output_masking.py:generic-api-key:25
+62ae798010fef01d8a2d8f1cf1ce7f997e4cf418:files/tests/test_files_output_masking.py:generic-api-key:26
+757db9cf73dd1d57818ce6cee3a1e5f632e02c4b:files/tests/test_files_output_masking.py:generic-api-key:26
+f8bf0823d61d491bbab47b89f0013e732241399a:files/tests/test_files_output_masking.py:generic-api-key:26
+f8bf0823d61d491bbab47b89f0013e732241399a:files/tests/test_files_output_masking.py:generic-api-key:52
+f8bf0823d61d491bbab47b89f0013e732241399a:files/tests/test_files_output_masking.py:generic-api-key:55
+f8bf0823d61d491bbab47b89f0013e732241399a:files/tests/test_files_output_masking.py:curl-auth-header:66
+76afcd58ea8bcd19d7633ce70fd63b92661c2135:git/tests/test_security.py:generic-api-key:16
+667a717ce1fbbe46c05dab065fc95a589a3d52b1:lsp/tests/test_security.py:generic-api-key:16
+3bcd839e387b34c93bb5245687135b060ee162a6:native/core/tests/foundation.test.ts:generic-api-key:240
+3bcd839e387b34c93bb5245687135b060ee162a6:native/core/tests/foundation.test.ts:generic-api-key:241
+3bcd839e387b34c93bb5245687135b060ee162a6:native/core/tests/foundation.test.ts:generic-api-key:276
+8fd203f5878759b20ebe091481dadedd4af90066:native/files/tests/helpers.ts:generic-api-key:127
+3e52091331607bee0d0b2b9f4faee16d489ae036:native/session/attach/tests/attach.test.ts:private-key:100
+d3eb151b7c555723c67c89cb461b4da2f608f7f4:native/tests/round2.test.ts:generic-api-key:421
+596c56022ed9613c67513cdf65d8de91800f019e:remote/tests/remote_support.py:generic-api-key:24
+da56e22a60b63c938b5d98ff1888af135d3078d8:session/tests/test_report_activity_export.py:generic-api-key:90
+da56e22a60b63c938b5d98ff1888af135d3078d8:session/tests/test_report_activity_export.py:generic-api-key:194
+01428e904f85b74cd0c4b1149898fd332357b96f:session/tests/test_report_activity_export.py:generic-api-key:201
+da56e22a60b63c938b5d98ff1888af135d3078d8:session/tests/test_status_tool.py:generic-api-key:250
+2bcbdedbc255965c37d1282e52fd2c6890bad237:web/tests/web_fixtures.py:generic-api-key:68

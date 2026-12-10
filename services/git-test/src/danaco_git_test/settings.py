@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Konfiguracja silnika wyłącznie ze zmiennych środowiska DANACO_CODE_MCP_GIT_TEST_<NAZWA>: typ, wartość domyślna i walidacja w jednym miejscu; kod nie zna ścieżek żadnego hosta.
+"""Konfiguracja biblioteki wyłącznie ze zmiennych środowiska DANACO_CODE_MCP_GIT_TEST_<NAZWA>: typ, wartość domyślna i walidacja w jednym miejscu; kod nie zna ścieżek żadnego hosta.
 
 Moduł jest jedynym miejscem pakietu, które czyta i zmienia środowisko procesu (`read`, `process_environment`, `child_environment`, `override`,
 `run_temporary_directory`).
@@ -156,7 +156,7 @@ def area_environment(area: str, env: Mapping[str, str] | None = None) -> dict:
 
 @dataclass(frozen=True)
 class Settings:
-    """Klasa Settings zbiera ustawienia silnika; pola odpowiadają zmiennym DANACO_CODE_MCP_GIT_TEST_<NAZWA> (wielkimi literami)."""
+    """Klasa Settings zbiera ustawienia biblioteki; pola odpowiadają zmiennym DANACO_CODE_MCP_GIT_TEST_<NAZWA> (wielkimi literami)."""
 
     programs_dir: tuple[str, ...] = field(default_factory=tuple)
     remote_url: str = ""
@@ -207,7 +207,7 @@ DESCRIPTION = [
     ("CACHE_DIR", "katalog trwałej pamięci podręcznej kompilacji (Cargo, Go, mypy) z podkatalogiem na repozytorium", "<projekt>/build/git-test, gdy projekt ma katalog build/, inaczej $XDG_CACHE_HOME/danaco-git-test/<repozytorium>"),
     ("BUDGET_<POZIOM>_SECONDS", "budżet czasu poziomu haka w sekundach (PRE_COMMIT, PRE_PUSH, FULL, RELEASE; 0 wyłącza); przekroczenie daje informacyjne ustalenie engine.budget-exceeded", "PRE_COMMIT 30, PRE_PUSH 180, FULL 900, RELEASE 2700"),
     ("CACHE_MAX_GB", "limit rozmiaru pamięci podręcznej repozytorium w GB (1..100000); po przebiegu usuwane są najdawniej używane podkatalogi narzędzi", "40"),
-    ("TEST_EVENTS_FILE", "plik zdarzeń testów przebiegu (tests.jsonl); ustawia go silnik dla programów potomnych, które zapisują wynik każdego testu (plugin pytest, reporter vitest)", "brak (ustawia silnik)"),
+    ("TEST_EVENTS_FILE", "plik zdarzeń testów przebiegu (tests.jsonl); ustawia go biblioteka dla programów potomnych, które zapisują wynik każdego testu (plugin pytest, reporter vitest)", "brak (ustawia biblioteka)"),
     ("BROKER_SOCKET", "gniazdo brokera maszyn wariantu vm (sesje testowe stref linux, windows, windows-arm i android)", "/run/danaco-vm-broker/api.sock"),
     ("GITHUB_CODE_REF", "tag danaco-code-mcp z pakietem danaco_git_test dla workflow wariantu github (wejście code_ref)", "najnowsze wydanie DanacoOfficial/danaco-code-mcp"),
     ("STALL_KILL_SECONDS", "sekundy zawieszenia, po których programy bieżącej jednostki dostają SIGTERM, a jednostka ustalenie engine.step-stalled (10..86400)", "600"),

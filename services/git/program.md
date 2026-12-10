@@ -10,19 +10,19 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program git
 
-Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: `GIT` · status: propozycja, faza odczytu (taksonomia nazw, sekcja „Program propozycji: Git”, narzędzia od Git Status do Git Branch).
+Klucz: `git` · pakiet: `danaco_git` · tytuł: Danaco Git · obszar ustawień: `GIT` (taksonomia nazw, sekcja „Program Danaco Git”).
 
 ## Narzędzia
 
-| Nazwa w programie | Po build | Podgląd | Status |
+| Nazwa w programie | Nazwa narzędzia | Podgląd | Uwagi |
 |---|---|---|---|
-| Git Status | `GitStatus` | Git i diff (`git`: gałąź, liczba zmian) | zbudowane |
-| Git Diff | `GitDiff` | Git i diff (`git` z `diff_ref`) | zbudowane |
-| Git Log | `GitLog` | Git i diff (`git`: liczba rewizji) | zbudowane |
-| Git Show | `GitShow` | Git i diff (`git` z `diff_ref`) | zbudowane |
-| Git Commit | `GitCommit` | Git i diff (`git` z `diff_ref` rewizji) | zbudowane — pod polityką zapisów w repozytorium |
-| Git Branch | `GitBranch` | Git i diff (`git`: gałąź bieżąca) | zbudowane — bez usuwania gałęzi |
-| Git Repository | `GitRepository` | Git i diff (`git`: katalog projektu) | zbudowane — narzędzie globalne, parametry podaje wywołujący |
+| Git Status | `GitStatus` | Git i diff (`git`: gałąź, liczba zmian) | — |
+| Git Diff | `GitDiff` | Git i diff (`git` z `diff_ref`) | — |
+| Git Log | `GitLog` | Git i diff (`git`: liczba rewizji) | — |
+| Git Show | `GitShow` | Git i diff (`git` z `diff_ref`) | — |
+| Git Commit | `GitCommit` | Git i diff (`git` z `diff_ref` rewizji) | pod polityką zapisów w repozytorium |
+| Git Branch | `GitBranch` | Git i diff (`git`: gałąź bieżąca) | bez usuwania gałęzi |
+| Git Repository | `GitRepository` | Git i diff (`git`: katalog projektu) | narzędzie globalne, parametry podaje wywołujący |
 
 ## Polityka zapisów w repozytorium (moduł `policy`)
 
@@ -63,7 +63,7 @@ Szablon repozytorium zawiera kontrolę zgodności ze standardem projektu Danaco:
 
 ## Testy
 
-`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider git/tests` (repozytoria tymczasowe w `$TMPDIR`).
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/git/tests` (repozytoria tymczasowe w `$TMPDIR`).
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

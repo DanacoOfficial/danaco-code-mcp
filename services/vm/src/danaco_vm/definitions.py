@@ -26,7 +26,7 @@ PROFILE_STUDIO = {"type": "string", "enum": list(legacy.STUDIO_PROFILES),
                   "description": "Profil sandboxa: graphics, web, 3d, animation, video. "
                                  "Wymagany przy start; przy kilku otwartych sandboxach wskazuje właściwy."}
 SHELLS = {"windows": "PowerShell (ssh) w C:\\praca", "windows-arm": "PowerShell (ssh) w C:\\praca", "android": "powłoka urządzenia (root)",
-          "linux": "bash w /home/danaco/praca", "design-studio": "bash w /praca sandboxa"}
+          "linux": "bash w ~/praca konta danaco", "design-studio": "bash w /praca sandboxa"}
 ORDER = ("info", "status", "start", "stop", "exec", "upload", "get", "screenshot", "input", "install", "run", "ui", "logcat", "sheet", "render",
          "preview", "profile")
 VNC_DESCRIPTION = ("Akcje: {action: move, x, y} | {action: click, button: 1|3} | {action: type, text} | "
@@ -48,7 +48,7 @@ def start_input(pool: str) -> tuple[dict, list[str]]:
     if pool == "design-studio":
         props["profile"] = PROFILE_STUDIO
         props["project"] = {"type": "string", "maxLength": 4096,
-                            "description": "Katalog projektu z /danaco-nexus/danaco-projects (widoczny w sandboksie jako /projekt, tylko do odczytu)."}
+                            "description": "Katalog projektu na serwerze (widoczny w sandboksie jako /projekt, tylko do odczytu)."}
         return props, ["profile", "project"]
     return props, []
 
@@ -244,7 +244,7 @@ INSTRUCTIONS_POOL = {
                    "programów ARM64 nie buduj tu, tylko krzyżowo w puli windows, a tu uruchamiaj testy.",
     "android": "`VmAndroidStart` przyjmuje profil phone|tablet; `VmAndroidExec` to powłoka urządzenia (root); `VmAndroidScreenshot` "
                "i `VmAndroidInput` (dotyk, przesunięcie, tekst ASCII, klawisze).",
-    "linux": "Debian 13 bez grafiki, sudo bez hasła w maszynie; `VmLinuxExec` to bash w /home/danaco/praca; brak zrzutu ekranu i wejścia.",
+    "linux": "Debian 13 bez grafiki, sudo bez hasła w maszynie; `VmLinuxExec` to bash w ~/praca konta danaco; brak zrzutu ekranu i wejścia.",
     "design-studio": "Sandbox z ekranem; `VmDesignStudioStart` wymaga profilu (graphics|web|3d|animation|video) i katalogu projektu; "
                      "`VmDesignStudioExec` to bash w /praca; przy kilku sandboxach podawaj `profile`.",
 }
