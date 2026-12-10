@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Silnik: ustala pliki zakresu (staged: indeks, changed: pliki zmienione względem gałęzi bazowej, full i release: wszystkie śledzone), wczytuje konfigurację
+"""Przebieg weryfikacji: moduł ustala pliki zakresu (staged: indeks, changed: pliki zmienione względem gałęzi bazowej, full i release: wszystkie śledzone), wczytuje konfigurację
 repozytorium, uruchamia wybrane obszary i składa raport. Obszary uruchamiające testy działają w katalogu przebiegu z regułą tests.leaves-no-files. W zakresie staged
 reguły funkcji zgłaszają tylko funkcje ze zmienionymi wierszami (moduł changed_lines)."""
 from __future__ import annotations

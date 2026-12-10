@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Obszary wbudowane silnika: każdy moduł tego pakietu rejestruje swoje obszary przy imporcie; kolejne moduły dokładają agenci kolejnych etapów."""
+"""Obszary wbudowane biblioteki: każdy moduł tego pakietu rejestruje swoje obszary przy imporcie."""
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

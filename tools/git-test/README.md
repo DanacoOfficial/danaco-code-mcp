@@ -13,7 +13,7 @@
 
 Weryfikacja działa wyłącznie lokalnie; po stronie GitHub nie wykonuje się żaden test ani analiza kodu (GitHub Actions wyłączone).
 Skrypt `tools/git-test/git-test.py` nie zawiera własnych kontroli: przekazuje wywołanie pakietowi
-`danaco_git_test` (polecenie `danaco-git-test`), czyli temu samemu silnikowi, którego używa narzędzie MCP `GitTest`. Skrypt jest identyczny w każdym
+`danaco_git_test` (polecenie `danaco-git-test`), czyli tej samej bibliotece, której używa narzędzie MCP `GitTest`. Skrypt jest identyczny w każdym
 repozytorium Danaco. Obszary kontroli, reguły i korpus wstrzykniętych błędów leżą wyłącznie w pakiecie (repozytorium `danaco-code-mcp`, katalog
 `services/git-test`); zmiana kontroli trafia do wszystkich repozytoriów z kolejnym wydaniem serwera MCP Danaco.
 

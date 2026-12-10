@@ -51,9 +51,12 @@ class ProgramTests(unittest.TestCase):
         self.assertEqual(ops.find_program(os.path.join(self.dir, "missing")), "")
 
     def test_find_program_searches_the_catalogue_directories_after_path(self):
-        write_script(self.dir, "only-in-catalogue", "true")
-        with mock.patch.object(ops, "PROGRAM_DIRS", (self.dir,)), mock.patch.object(ops.shutil, "which", return_value=None):
-            self.assertEqual(ops.find_program("only-in-catalogue"), os.path.join(self.dir, "only-in-catalogue"))
+        catalogue = os.path.join(self.dir, "bin")
+        os.mkdir(catalogue)
+        write_script(catalogue, "only-in-catalogue", "true")
+        with mock.patch.object(ops, "SYSTEM_PROGRAM_DIRS", ()), mock.patch.object(ops.shutil, "which", return_value=None), \
+                mock.patch.dict(os.environ, {"DANACO_CODE_MCP_PROGRAMS_ROOT": self.dir}):
+            self.assertEqual(ops.find_program("only-in-catalogue"), os.path.join(catalogue, "only-in-catalogue"))
             self.assertEqual(ops.find_program("absent-program"), "")
         with mock.patch.object(ops.shutil, "which", return_value="/usr/bin/from-path"):
             self.assertEqual(ops.find_program("anything"), "/usr/bin/from-path")

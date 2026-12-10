@@ -105,8 +105,8 @@ class VmServerTests(unittest.TestCase):
         self.assertIn("args: --zadanie j windows ssh dir --pulpit", self.text(answer))
 
     def test_design_studio_start_maps_public_names_to_backend_arguments(self):
-        answer = self.start().call("VmDesignStudioStart", {"job": "j", "profile": "graphics", "project": "/danaco-nexus/danaco-projects/x"})
-        self.assertIn("args: --zadanie j design-studio start --profil grafika --projekt /danaco-nexus/danaco-projects/x", self.text(answer))
+        answer = self.start().call("VmDesignStudioStart", {"job": "j", "profile": "graphics", "project": "/var/projects/x"})
+        self.assertIn("args: --zadanie j design-studio start --profil grafika --projekt /var/projects/x", self.text(answer))
 
     def test_android_start_maps_profile(self):
         answer = self.start().call("VmAndroidStart", {"job": "j", "profile": "tablet", "wait_s": 5})

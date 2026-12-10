@@ -10,16 +10,16 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program lsp
 
-Klucz: `lsp` · pakiet: `danaco_lsp` · tytuł: Danaco Lsp · obszar ustawień: `LSP` · status: nowy (taksonomia nazw, sekcja „Programy nowe: Cron, Lsp”, narzędzia Lsp i Search Code).
+Klucz: `lsp` · pakiet: `danaco_lsp` · tytuł: Danaco Lsp · obszar ustawień: `LSP` (taksonomia nazw, sekcja „Programy Danaco Cron i Danaco Lsp”).
 
 ## Narzędzia
 
-| Nazwa w programie | Po build | Podgląd | Status |
+| Nazwa w programie | Nazwa narzędzia | Podgląd | Uwagi |
 |---|---|---|---|
-| Lsp | `Lsp` | podgląd wyszukiwania (`search` z `hits`) | zbudowane — operacje: definition, references, hover, document_symbols, workspace_symbols, diagnostics |
-| Search Code | `SearchCode` | podgląd wyszukiwania (`search` z `hits`, `pattern`, `path`) | zbudowane |
+| Lsp | `Lsp` | podgląd wyszukiwania (`search` z `hits`) | operacje: definition, references, hover, document_symbols, workspace_symbols, diagnostics |
+| Search Code | `SearchCode` | podgląd wyszukiwania (`search` z `hits`, `pattern`, `path`) | — |
 
-Operacje `implementations` z taksonomii nazw (sekcja „Programy nowe: Cron, Lsp”) nie są częścią tego wydania — zakres według zlecenia etapu budowy programów nowych.
+Operacja `implementations` protokołu LSP nie jest obsługiwana.
 
 ## Serwery języków
 
@@ -58,7 +58,7 @@ Serwer jest uruchamiany przy pierwszym użyciu jako proces stdio LSP, współdzi
 
 ## Testy
 
-`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider lsp/tests` — testy używają serwera próbnego (`tests/fake_server.py`); test z `pyright-langserver` jest pomijany, gdy serwera brak.
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/lsp/tests` — testy używają serwera próbnego (`tests/fake_server.py`); test z `pyright-langserver` jest pomijany, gdy serwera brak.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

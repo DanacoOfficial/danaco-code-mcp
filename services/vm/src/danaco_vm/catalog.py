@@ -28,9 +28,13 @@ from danaco_core import mcp_core as core, mcp_environment, mcp_resources
 from danaco_vm import legacy_names, zones
 from danaco_core import config
 
-NEXUS = config.raw("DANACO_CODE_MCP_NEXUS_HOST", "danaco-nexus")
-LOCAL = ((config.raw("DANACO_CODE_MCP_PROGRAMS_MODE") or "").lower() or ("local" if socket.gethostname() == NEXUS else "remote")) == "local"
-NEXUS_CATALOG = "/danaco-nexus/danaco-programs/catalog"
+#: Host programów Danaco; pusta wartość oznacza, że katalog programów leży na tym hoście (tryb `local`).
+NEXUS = config.raw("DANACO_CODE_MCP_NEXUS_HOST") or ""
+LOCAL = ((config.raw("DANACO_CODE_MCP_PROGRAMS_MODE") or "").lower()
+         or ("remote" if NEXUS and socket.gethostname() != NEXUS else "local")) == "local"
+#: Katalog programów leży na hoście programów: w trybie `remote` ścieżka dotyczy hosta `NEXUS` i jest źródłem kopii rsync.
+NEXUS_CATALOG = os.path.join(mcp_environment.programs_root() if LOCAL
+                             else mcp_environment.platform_directory("danaco-programs", host=NEXUS), "catalog")
 VMS_FILE = "vms.json"
 SKILLS_DIR = "skills"
 GROUP_LIMIT = 500  # Stała ogranicza liczbę znaków opisu maszyny w wykazie.
@@ -47,7 +51,7 @@ POOLS = tuple(legacy_names.POOL_SKILLS)
 
 
 def catalog_dir() -> pathlib.Path:
-    """Zwraca katalog programów: DANACO_CODE_MCP_CATALOG, a bez niego katalog nexusa (local) albo kopia w pamięci podręcznej konta (remote)."""
+    """Zwraca katalog programów: DANACO_CODE_MCP_CATALOG, a bez niego katalog hosta programów (local) albo kopia w pamięci podręcznej konta (remote)."""
     override = config.raw("DANACO_CODE_MCP_CATALOG")
     if LOCAL:
         return pathlib.Path(override or NEXUS_CATALOG)

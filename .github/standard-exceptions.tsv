@@ -11,3 +11,14 @@ transient.name	services/git-test/src/danaco_git_test/corpus/conflicts/leftover-*
 naming.case	services/git-test/src/danaco_git_test/corpus/conflicts/leftover-*/*/src/app.py.*	Nazwa pliku pozostałego po scaleniu (BASE, LOCAL, REMOTE) jest wadą wykrywaną przez regułę conflict.file; zmiana nazwy usuwa przypadek z korpusu.
 layout.root-entries	validator-config.json	Walidator style_guard.py szuka pliku konfiguracji w korzeniu sprawdzanego repozytorium; plik wskazuje pliki danych korpusu zwolnione z reguł prozy.
 migrations.applied-changed	services/git/src/danaco_git/templates/repository/tools/git-test/migrations/**	Katalog zawierał moduły Pythona obszaru weryfikacji migracji we wzorcu repozytorium, a nie migracje bazy danych; kontrolę wykonuje pakiet danaco_git_test, a kopia wzorca została usunięta.
+host.paths	services/git-test/src/danaco_git_test/corpus/runtime-host/**	Korpus obszaru runtime-host odwzorowuje syntetyczne drzewo katalogów hosta (/etc, /srv); reguły obszaru sprawdzają właśnie ścieżki tego drzewa.
+host.paths	services/git-test/tests/test_runtime_host.py	Test obszaru runtime-host podaje ścieżki syntetycznego drzewa katalogów hosta jako dane wejściowe i oczekiwane ustalenia.
+host.paths	services/git-test/tests/test_settings.py	Test zawiera wyrażenie regularne ścieżek serwera, którym sprawdza brak takich ścieżek w kodzie biblioteki weryfikacji.
+host.paths	services/git-test/tests/test_languages.py	Test zawiera wzorzec ścieżki serwera, którym sprawdza brak takich ścieżek w zestawach reguł językowych.
+host.paths	services/git/tests/test_no_host_paths.py	Test zawiera wzorce ścieżek serwera, którymi sprawdza brak takich ścieżek w kodzie programu git.
+host.paths	services/git/tests/test_repository.py	Test zawiera wyrażenie regularne ścieżek serwera, którym sprawdza brak takich ścieżek w kodzie i szablonie repozytorium.
+host.paths	services/remote/tests/test_units.py	Test zawiera nazwy hostów i ścieżki serwera, których brak sprawdza w kodzie usługi zdalnej i w plikach deploy/remote.
+host.paths	packages/core/tests/test_mcp_guard.py	Test sprawdza ochronę katalogu /root ustawianą zmienną DANACO_CODE_MCP_FILES_PATHS_PROTECTED; ścieżka jest daną testu.
+host.paths	tests/standard/test_check_project_standard.py	Test reguły host.paths podaje ścieżki serwera jako przypadki, które reguła ma zgłosić.
+host.paths	services/git/src/danaco_git/templates/repository/test-suite/standard/test_check_project_standard.py	Kopia testu reguły host.paths we wzorcu repozytorium podaje ścieżki serwera jako przypadki, które reguła ma zgłosić.
+host.paths	services/git/src/danaco_git/templates/repository/tools/standard/check-project-standard.py	Kopia kontroli standardu we wzorcu repozytorium zawiera wzorce ścieżek serwera, które rozpoznaje reguła host.paths.

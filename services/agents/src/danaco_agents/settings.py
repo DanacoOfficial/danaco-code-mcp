@@ -11,8 +11,8 @@
 """Ustawienia konta agentów w tle: zmienne `DANACO_CODE_MCP_AGENTS_*` z pliku konta sesji (środowisko sesji dziedziczone przez serwer MCP).
 
 Każdy plik konta jest samodzielny: zmienna, której w nim nie ma, albo wartość spoza przyjmowanych ma wartość bezpieczną (agenci i orkiestracja
-wyłączeni, limity i modele z `agents.json`). Głowa grupy (`…_ENABLED`) równa `1` włącza grupę; członkowie grupy działają tylko przy włączonej
-głowie. Funkcje odczytu nie zgłaszają wyjątków: zła wartość oznacza wartość domyślną.
+wyłączeni, limity i modele z `agents.json`). Przełącznik grupy (`…_ENABLED`) równy `1` włącza grupę; zmienne grupy działają tylko przy włączonym
+przełączniku. Funkcje odczytu nie zgłaszają wyjątków: zła wartość oznacza wartość domyślną.
 
 Zasady wykonywane przez hooki w procesie agenta w tle (zakazy narzędzi, serwerów MCP, programów powłoki, blokady, typy plików, prośby do agenta
 głównego) i w procesie orkiestratora (zakazy dla jego podagentów, wiadomości, narzędzia) serwer tylko przekazuje: `background_snapshot`
@@ -120,12 +120,12 @@ def positive(suffix: str, default: int) -> int:
 
 
 def group_enabled(head: str, default: bool = False) -> bool:
-    """Zwraca, czy grupa działa: głowa grupy równa `1`; `default` dla głowy, której wartość domyślna to `1`."""
+    """Zwraca, czy grupa działa: przełącznik grupy równy `1`; `default` dotyczy przełącznika, którego wartość domyślna to `1`."""
     return switch(head, default)
 
 
 def group_members(head: str, member: str, allowed: Iterable[str]) -> tuple[str, ...]:
-    """Zwraca listę członka grupy, gdy głowa grupy jest równa `1`, inaczej pustą listę."""
+    """Zwraca listę zmiennej grupy, gdy przełącznik grupy jest równy `1`, inaczej pustą listę."""
     return values(member, allowed) if group_enabled(head) else ()
 
 

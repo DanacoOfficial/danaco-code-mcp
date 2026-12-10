@@ -23,7 +23,7 @@ from danaco_git_test.techniques.compat import ToolFailure, use_chain
 REPORT = ("WARNING: ThreadSanitizer: data race (pid=1)\n  Write of size 4 at 0x1 by thread T1:\n    #0 x::bump {root}/src/lib.rs:12:5 (x+0x1)\n\n"
           "  Previous read of size 4 at 0x1 by main thread:\n    #0 x::get {root}/src/lib.rs:20:9 (x+0x2)\n==================\n")
 RACE_BUGS = ((REPORT, 101), (REPORT.replace("lib.rs:12:5", "main.rs:7").replace("/src/lib.rs:20:9", "/src/main.rs:20"), 101),
-             ("WARNING: ThreadSanitizer: data race (pid=1)\n  Write of size 8 at 0x1 by thread T1:\n    #0 core::ptr /home/u/.cargo/registry/src/x/lib.rs:1:1 (x+0x1)\n"
+             ("WARNING: ThreadSanitizer: data race (pid=1)\n  Write of size 8 at 0x1 by thread T1:\n    #0 core::ptr /usr/local/cargo/registry/src/x/lib.rs:1:1 (x+0x1)\n"
               "    #1 x::f {root}/src/lib.rs:3:1 (x+0x2)\n==================\n", 101),
              ("WARNING: ThreadSanitizer: data race on vptr (ctor/dtor vs virtual call) (pid=2)\n  Write of size 8 at 0x1 by thread T1:\n    #0 x::new {root}/src/lib.rs:5:1 (x+0x1)\n", 101),
              (REPORT + REPORT.replace("12:5", "30:5"), 66))

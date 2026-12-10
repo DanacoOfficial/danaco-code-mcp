@@ -4,17 +4,18 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           .githooks/pre-commit
-# Responsibility:   Pre-commit hook: runs the pre-commit level of the local verification (headers, static analysis, configurability, standard, gitleaks).
+# Responsibility:   Pre-commit hook: checks the generated files and runs the pre-commit level of the local verification (headers, static analysis, configurability, standard, gitleaks).
 # Dependencies:     tools/git-test/git-test.py
 # Author:           Danaco Official
 # Version:          0.1.0, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-# Hak pre-commit: odrzucenie zapisów rozmów w indeksie, potem poziom pre-commit pełnej weryfikacji lokalnej (kilka sekund) na zmianach w indeksie.
+# Hak pre-commit: odrzucenie zapisów rozmów w indeksie, kontrola plików generowanych (.env.example, indeks programów), potem poziom pre-commit pełnej weryfikacji lokalnej (kilka sekund) na zmianach w indeksie.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 
 bash tools/ci/check-no-transcripts.sh --staged
+python3 -I -B tools/generate-files.py --check
 python3 -I tools/git-test/git-test.py --root "$root" --level pre-commit

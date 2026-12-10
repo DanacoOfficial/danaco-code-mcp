@@ -29,6 +29,7 @@ sys.path.insert(0, str(MCP))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from danaco_core import mcp_core as core
+from danaco_core import mcp_overflow
 from danaco_core import mcp_environment
 import test_mcp_core as base
 
@@ -74,11 +75,11 @@ class OverflowBranchTests(unittest.TestCase):
     def test_store_overflow_returns_empty_text_when_no_file_can_be_created(self):
         with mock.patch.object(core.os, "open", side_effect=FileExistsError):
             self.assertEqual(core.store_overflow("x", "tekst"), "")
-        with mock.patch.object(core, "overflow_dir", side_effect=OSError("brak miejsca")):
+        with mock.patch.object(mcp_overflow, "overflow_dir", side_effect=OSError("brak miejsca")):
             self.assertEqual(core.store_overflow("x", "tekst"), "")
 
     def test_deliver_reports_that_the_remainder_was_not_saved(self):
-        with mock.patch.object(core, "store_overflow", return_value=""):
+        with mock.patch.object(mcp_overflow, "store_overflow", return_value=""):
             text = core.deliver("\n".join(["wiersz"] * 3000), "t")
         self.assertTrue(text.endswith("pełnej treści nie zapisano]"))
 

@@ -10,30 +10,30 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program git-test
 
-Klucz: `git-test` · pakiet: `danaco_git_test` (wersja 1.2.2) · tytuł: Danaco Git Test · obszar ustawień: `GIT_TEST` · status: zbudowany, wdrożony
-(wydanie produkcyjne serwera `/danaco-nexus/danaco-programs/agents/danaco-code-mcp`).
+Klucz: `git-test` · pakiet: `danaco_git_test` (wersja 1.2.2) · tytuł: Danaco Git Test · obszar ustawień: `GIT_TEST`. Biblioteka jest częścią wydania serwera
+(`<katalog programów>/agents/danaco-code-mcp`, gdzie `<katalog programów>` to `DANACO_CODE_MCP_PROGRAMS_ROOT`, domyślnie `/<host>/danaco-programs`).
 
 | | |
 |---|---|
 | **Przedmiot** | Testowanie i naprawa projektów: kontrola kodu, testów, konfiguracji, dokumentacji i struktury repozytorium; ustalenia z plikiem, wierszem, poziomem ważności i oczekiwaną wartością; poprawki weryfikowane i cofane przy regresji |
-| **Narzędzie MCP** | `GitTest` (pełna nazwa `mcp__Danaco__GitTest`, grupa `DanacoGit`, moduł `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/services/git/src/danaco_git/git_test_tool.py`) |
-| **Polecenie** | `danaco-git-test` (PATH: `/danaco-nexus/danaco-programs/bin/danaco-git-test` → `/danaco-nexus/danaco-programs/agents/danaco-code-mcp/services/git-test/bin/danaco-git-test`; moduł `danaco_git_test.cli`) |
+| **Narzędzie MCP** | `GitTest` (pełna nazwa `mcp__Danaco__GitTest`, grupa `DanacoGit`, moduł `services/git/src/danaco_git/git_test_tool.py`) |
+| **Polecenie** | `danaco-git-test` (dowiązanie `<katalog programów>/bin/danaco-git-test` wskazuje `<katalog programów>/agents/danaco-code-mcp/services/git-test/bin/danaco-git-test`; moduł `danaco_git_test.cli`) |
 | **Wejście w repozytorium projektu** | `tools/git-test/git-test.py` (szablon repozytorium; haki `.githooks/pre-commit` i `.githooks/pre-push`) |
 | **Konfiguracja repozytorium** | `.github/git-test.json` w katalogu głównym repozytorium projektu |
-| **Opis szczegółowy** | `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/services/git-test/README.md` |
+| **Opis szczegółowy** | `services/git-test/README.md` |
 
 ## 1. Narzędzia
 
-| Nazwa w programie | Po build | Nazwa źródłowa | Podgląd | Status |
-|---|---|---|---|---|
-| Git Test | `GitTest` | `ProjectVerify` (do 2026-12-08) | przebieg (`report`: postęp jednostek, ustalenia, zdarzenia `fix-*` z różnicą) | zbudowane |
+| Nazwa w programie | Nazwa narzędzia | Podgląd |
+|---|---|---|
+| Git Test | `GitTest` | przebieg (`report`: postęp jednostek, ustalenia, zdarzenia `fix-*` z różnicą) |
 
 Opisy narzędzia dla agentów (trzy poziomy serwera Danaco):
 
 | Poziom | Miejsce | Długość |
 |---|---|---|
-| 1, start sesji | opis pozycji `DanacoGit` w `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/packages/core/src/danaco_core/group_entries.py` | do 450 znaków |
-| 2, otwarcie grupy | wpis `GitTest` w `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/packages/core/src/danaco_core/groups.py` | do 450 znaków |
+| 1, start sesji | opis pozycji `DanacoGit` w `packages/core/src/danaco_core/group_entries.py` | do 450 znaków |
+| 2, otwarcie grupy | wpis `GitTest` w `packages/core/src/danaco_core/groups.py` | do 450 znaków |
 | 3, schemat narzędzia | `DESCRIPTION` w `git_test_tool.py` (sekcje `# Instrukcje`, `NIE należy`, `Przykład`) | bez limitu |
 
 ## 2. Akcje i pola narzędzia GitTest

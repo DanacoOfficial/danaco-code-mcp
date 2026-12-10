@@ -95,9 +95,25 @@ def server_name() -> str:
     return socket.gethostname().split(".")[0]
 
 
+def platform_directory(*parts: str, host: str | None = None) -> str:
+    """Zwraca ścieżkę w układzie katalogów platformy Danaco: `/<host>/<część>/...`, domyślnie dla tego hosta.
+
+    Platforma trzyma konfigurację, programy, pamięć podręczną i katalogi kont w katalogach `danaco-config`, `danaco-programs`,
+    `danaco-cache` i `danaco-users` pod katalogiem nazwanym jak host; zmienne `DANACO_CODE_MCP_*_ROOT` nadpisują położenie
+    na tym hoście. Parametr `host` wskazuje inny host platformy, na przykład host programów w trybie `remote`."""
+    return os.path.join(f"/{(host or server_name()).split('.')[0]}", *parts)
+
+
 def config_root() -> str:
     """Zwraca korzeń repozytorium konfiguracji: `DANACO_CODE_MCP_CONFIG_ROOT`, a bez niej `/<serwer>/danaco-config`."""
-    return config.raw("DANACO_CODE_MCP_CONFIG_ROOT") or f"/{server_name()}/danaco-config"
+    return config.raw("DANACO_CODE_MCP_CONFIG_ROOT") or platform_directory("danaco-config")
+
+
+def programs_root() -> str:
+    """Funkcja zwraca katalog instalacji programów Danaco z podkatalogami `bin`, `catalog` i `agents`.
+
+    Wartość pochodzi ze zmiennej `DANACO_CODE_MCP_PROGRAMS_ROOT`, a bez niej jest katalogiem `/<serwer>/danaco-programs`."""
+    return config.raw("DANACO_CODE_MCP_PROGRAMS_ROOT") or platform_directory("danaco-programs")
 
 
 def session_id() -> str:
@@ -117,7 +133,7 @@ def session_bases() -> list[str]:
     bases += [os.path.join(home, "sessions")] if home else []
     account = (config.raw("USER") or "").strip()
     if account:
-        bases.append(f"/{server_name()}/danaco-users/sessions/{account}")
+        bases.append(platform_directory("danaco-users", "sessions", account))
     return list(dict.fromkeys(bases))
 
 

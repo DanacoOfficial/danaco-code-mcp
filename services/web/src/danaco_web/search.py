@@ -11,7 +11,7 @@
 """Narzędzie `SearchWeb` programu Web: wyszukiwanie przez wyszukiwarkę HTML DuckDuckGo bez klucza API.
 
 Żądanie idzie klientem HTTP i z zabezpieczeniami adresów (SSRF) narzędzia `Fetch`; poza zapytaniem i językiem nie są wysyłane
-żadne dane. Zmienne: `…_TOOLS_WEB_SEARCH_URL`, `…_TOOLS_WEB_SEARCH_ENABLED`.
+żadne dane. Zmienne: `DANACO_CODE_MCP_WEB_SEARCH_URL`, `DANACO_CODE_MCP_WEB_SEARCH_ENABLED`.
 """
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ VOID_TAGS = {"br", "img", "hr", "input", "meta", "link", "wbr"}
 
 
 def enabled() -> bool:
-    """Czy SearchWeb jest na liście narzędzi (`…_TOOLS_WEB_SEARCH_ENABLED=0` usuwa je)."""
+    """Czy SearchWeb jest na liście narzędzi (`DANACO_CODE_MCP_WEB_SEARCH_ENABLED=0` je usuwa)."""
     return bool(core.setting(fetch.AREA, "SEARCH_ENABLED", None, True, "bool"))
 
 

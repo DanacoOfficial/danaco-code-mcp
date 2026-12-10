@@ -48,8 +48,7 @@ Każde polecenie zapisuje zdarzenia `process` (`danaco_core.preview`): `running`
 
 ## Testy
 
-`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider shell/tests` (katalog roboczy: korzeń repozytorium
-`/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository`).
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/shell/tests` (katalog roboczy: korzeń repozytorium).
 
 - `test_bash_session.py` — trwała sesja (stan, exit, przejście w tło, powłoki nazwane, podgląd).
 - `test_bash_edge_cases.py` — wywołania równoległe (busy), stop z innego wywołania, stdin, składnia, `set -e`, UTF-8, limity w tle,

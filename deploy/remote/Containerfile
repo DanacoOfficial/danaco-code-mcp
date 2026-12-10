@@ -1,4 +1,14 @@
-# Danaco Agent [danaco-agent-5-0] · Danaco Code CLI by Danaco Official
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           deploy/remote/Containerfile
+# Responsibility:   Builds the container image of the remote program service.
+# Dependencies:     packages/core, services/programs, services/vm, services/remote
+# Author:           Danaco Official
+# Version:          1.0.0
+# License:          see the LICENSE file or https://www.danaco-group.pl
+#
 # Obraz kontenera usługi zdalnej programów Danaco. Kontekst budowy: korzeń repozytorium danaco-code-mcp.
 #
 # Budowa:   podman build -f deploy/remote/Containerfile -t danaco-code-mcp-remote .
@@ -8,7 +18,7 @@
 #
 #   podman run --rm -p 8787:8787 \
 #     -v /etc/danaco-code-mcp:/etc/danaco-code-mcp:ro \
-#     -v /srv/danaco-programs:/srv/danaco-programs:ro \
+#     -v <katalog programów hosta>:/opt/danaco-programs:ro \
 #     -v danaco-code-mcp-data:/var/lib/danaco-code-mcp \
 #     -v /run/danaco-vm-broker:/run/danaco-vm-broker \
 #     danaco-code-mcp-remote

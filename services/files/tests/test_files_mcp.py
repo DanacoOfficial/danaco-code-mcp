@@ -33,6 +33,8 @@ from danaco_files import ops
 from danaco_files import read_tools as tools
 from danaco_files import state
 from danaco_core import mcp_core as core
+from danaco_core import mcp_call_state
+from danaco_core import mcp_settings
 from danaco_core import mcp_environment
 from danaco_files import program as files_program
 import test_files_read_tools as read_tests
@@ -99,7 +101,7 @@ class FilesCase(fixtures.ServerCase):
 
 class LoaderAndContractTests(unittest.TestCase):
     def setUp(self) -> None:
-        patch = mock.patch.object(core, "READ_TOOL", core.READ_TOOL)
+        patch = mock.patch.object(mcp_settings, "READ_TOOL", mcp_settings.READ_TOOL)
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -757,7 +759,7 @@ class VerbatimContentTests(FilesCase):
 
     def lint_problems(self, name: str, arguments: dict) -> list[str]:
         problems, calls = [], []
-        original = core.lint_text
+        original = mcp_call_state.lint_text
 
         def spy(text, mode="text", verbatim=()):
             calls.append(text)
@@ -765,7 +767,7 @@ class VerbatimContentTests(FilesCase):
             problems.extend(found)
             return found
 
-        with mock.patch.object(core, "lint_text", spy), mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_CLEAN_STRICT": "1"}):
+        with mock.patch.object(mcp_call_state, "lint_text", spy), mock.patch.dict(os.environ, {"DANACO_CODE_MCP_CORE_CLEAN_STRICT": "1"}):
             self.ok(name, arguments)
         self.assertTrue(calls, "linter nie został wywołany")
         return problems

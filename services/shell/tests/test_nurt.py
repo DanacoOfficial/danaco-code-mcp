@@ -34,6 +34,7 @@ sys.path.insert(0, str(TESTS))
 import test_shell_mcp as base  # noqa: E402
 from danaco_core import mcp_core as core  # noqa: E402
 from danaco_shell import nurt as shell_nurt  # noqa: E402
+from danaco_shell import nurt_process  # noqa: E402
 from danaco_shell import tools as shell  # noqa: E402
 
 
@@ -52,8 +53,8 @@ class RequestTests(unittest.TestCase):
         self.assertNotIn("options", normal)
 
     def test_approval_is_passed_also_when_it_is_withheld(self):
-        granted = shell_nurt.build_request({"program": 'remove "/srv/a"', "approve": True}, "")
-        withheld = shell_nurt.build_request({"program": 'remove "/srv/a"', "approve": False}, "")
+        granted = shell_nurt.build_request({"program": 'remove "/var/app/a"', "approve": True}, "")
+        withheld = shell_nurt.build_request({"program": 'remove "/var/app/a"', "approve": False}, "")
         self.assertEqual(granted["options"], {"approve": True})
         self.assertEqual(withheld["options"], {"approve": False})
 
@@ -66,7 +67,7 @@ class RequestTests(unittest.TestCase):
     def test_options_follow_the_names_of_the_definition_and_skip_the_host_fields(self):
         names = ("preview", "format", "fields", "privilege", "as_user", "session", "save_to")
         arguments = {"program": 'list "/srv"', "format": "json", "fields": ["path"], "privilege": "elevated", "as_user": "www",
-                     "session": "obca", "save_to": "/srv/wynik.txt", "unknown": 1}
+                     "session": "obca", "save_to": "/var/app/wynik.txt", "unknown": 1}
         request = shell_nurt.build_request(arguments, "sesja-1", "normal", names)
         self.assertEqual(request["options"], {"format": "json", "fields": ["path"], "privilege": "elevated", "as_user": "www",
                                               "session": "sesja-1"})
@@ -209,7 +210,7 @@ class NurtToolTests(base.ShellCase):
     def test_cancelled_call_stops_the_program_in_nurt(self):
         self.nurt(program=f'list "{self.work}"')
         started = time.monotonic()
-        with mock.patch.object(shell_nurt.mcp_notify, "cancelled", side_effect=lambda: time.monotonic() - started > 1.0):
+        with mock.patch.object(nurt_process.mcp_notify, "cancelled", side_effect=lambda: time.monotonic() - started > 1.0):
             with self.assertRaises(shell_nurt.NurtCancelled):
                 shell_nurt.server().call("run", {"nurt": "1.0", "program": self.slow_program(60)}, 120)
         self.assertLess(time.monotonic() - started, 15.0)
@@ -220,8 +221,8 @@ class NurtToolTests(base.ShellCase):
 class MissingBinaryTests(unittest.TestCase):
     def test_tool_is_hidden_without_the_program(self):
         with tempfile.TemporaryDirectory() as directory, \
-                mock.patch.object(shell_nurt, "NURT_FALLBACK", str(Path(directory) / "missing")), \
-                mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_NURT_PATH": ""}):
+                mock.patch.object(shell_nurt.shutil, "which", return_value=None), \
+                mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_NURT_PATH": "", "DANACO_CODE_MCP_PROGRAMS_ROOT": directory}):
             self.assertNotIn("Nurt", shell.tool_definitions())
 
 

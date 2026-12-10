@@ -11,7 +11,7 @@
 # Pakiet danaco_agents: agenci w tle
 
 Pakiet `danaco_agents` zawiera całą logikę agentów w tle: narzędzia MCP programu Agents, proces w tle agenta, widoki dla Danaco Official
-i interfejs dla hooka trybów pracy. Pakiet nie ładuje kodu z katalogu `/danaco-nexus/danaco-programs/agents/danaco-mcp/`; dawne pliki
+i interfejs dla hooka trybów pracy. Pakiet nie ładuje kodu z katalogu `/<host>/danaco-programs/agents/danaco-mcp/`; dawne pliki
 `danaco-agents-mcp.py`, `background_agents.py`, `agent_watch.py`, `agent_display.py` i `agent_registry.py` zastępują moduły tego pakietu.
 Plik `danaco-agents.py` (dawny wariant serwera bez użytkowników) nie został przeniesiony.
 
@@ -51,15 +51,15 @@ Plik `danaco-agents.py` (dawny wariant serwera bez użytkowników) nie został p
 | `services/agents/bin/danaco-agents-registry preview` | dane podglądu agentów wszystkich sesji na stdout (JSON) | 0 |
 | `services/agents/bin/danaco-agents-registry publish [sekundy] [--once]` | cykliczny zapis `preview.json` (usługa systemowa podglądu, domyślnie co 2 s) | 0, 1 błąd zapisu, 2 |
 
-Moduł zgodności `deploy/compat/agents/background_agents.py` kopiuje się do `/danaco-nexus/danaco-programs/agents/danaco-mcp/background_agents.py`.
-Hook trybów pracy importuje go z tego katalogu; moduł dołącza pakiety wydania produkcyjnego `/danaco-nexus/danaco-programs/agents/danaco-code-mcp`
+Moduł zgodności `deploy/compat/agents/background_agents.py` kopiuje się do `/<host>/danaco-programs/agents/danaco-mcp/background_agents.py`.
+Hook trybów pracy importuje go z tego katalogu; moduł dołącza pakiety wydania produkcyjnego `/<host>/danaco-programs/agents/danaco-code-mcp`
 i przyjmuje dawne nazwy funkcji (`zatrzymaj`, `zglos`, `message`) oraz argumentów (`katalog_roboczy`, `czekaj_s`, `zyje`, `z_zadaniem`,
 `wiadomosc`, `wiadomosc_od`). Wywołany jako program przekazuje dawne podpolecenia `lista`, `podglad`, `napisz`, `zatrzymaj`, `wynik`
 i `runner` do `danaco-agents`.
 
 ## Pliki stanu
 
-Stan agentów konta leży w `/danaco-nexus/danaco-cache/accounts/<konto>/agenci-w-tle/<sesja>/<nr>/` (prawa 0700). Nazwy plików i pola
+Stan agentów konta leży w `/<host>/danaco-cache/accounts/<konto>/agenci-w-tle/<sesja>/<nr>/` (prawa 0700). Nazwy plików i pola
 `agent.json` są wspólne z hookiem trybów pracy i zostają bez zmian.
 
 | Plik | Zawartość | Pisarz |
@@ -72,12 +72,12 @@ Stan agentów konta leży w `/danaco-nexus/danaco-cache/accounts/<konto>/agenci-
 | `wynik.txt` | pełny wynik agenta (prawa 0600) | program Agents |
 | `runner.log`, `stderr.log` | wyjście procesu w tle i stderr Danaco Code CLI | proces w tle |
 
-Rejestr agentów wszystkich sesji leży w `/danaco-nexus/danaco-cache/system/background-agents/` (wpis `<konto>.<sesja>.<nr>.json`, plik `preview.json`).
+Rejestr agentów wszystkich sesji leży w `/<host>/danaco-cache/system/background-agents/` (wpis `<konto>.<sesja>.<nr>.json`, plik `preview.json`).
 
 ## Zmienne konta
 
-Zmienne ustawia plik konta sesji; serwer MCP dziedziczy je ze środowiska sesji. Głowa grupy (`…_ENABLED`) równa `1` włącza grupę, a członkowie
-grupy działają tylko przy włączonej głowie. Wartość spoza przyjmowanych oznacza wartość domyślną. Kod czyta wyłącznie nowe nazwy; okresu
+Zmienne ustawia plik konta sesji; serwer MCP dziedziczy je ze środowiska sesji. Przełącznik grupy (`…_ENABLED`) równy `1` włącza grupę, a pozostałe zmienne
+grupy działają tylko przy włączonym przełączniku. Wartość spoza przyjmowanych oznacza wartość domyślną. Kod czyta wyłącznie nowe nazwy; okresu
 przejściowego nie ma. Rejestr zmiennych z rodzajem i wartością domyślną: `packages/core/src/danaco_core/config.py` i `.env.example`.
 
 Program Agents korzysta z przełączników obszaru `DANACO_CODE_MCP_AGENTS_ENABLED`, `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED`
@@ -191,7 +191,7 @@ które czyta hook (kolumna „Nazwa w procesie agenta”).
 
 ## Testy
 
-`cd /danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository && PYTHONPATH=tests/support python3 -m pytest -q -p no:cacheprovider -p isolated_environment services/agents/tests`
+`PYTHONPATH=tests/support python3 -m pytest -q -p no:cacheprovider -p isolated_environment services/agents/tests`
 
 Testy zastępują proces w tle krótkotrwałym procesem Pythona, a moduły hooka trybów pracy modułami zastępczymi (`services/agents/tests/agents_support.py`);
 Danaco Code CLI ani brama API nie są uruchamiane.

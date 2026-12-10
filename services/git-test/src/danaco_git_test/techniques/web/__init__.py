@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Pakiet kontroli WWW silnika: runtime w bezgłowej przeglądarce i SEO."""
+"""Pakiet kontroli WWW biblioteki: runtime w bezgłowej przeglądarce i SEO."""
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

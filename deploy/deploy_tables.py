@@ -4,25 +4,32 @@
 #
 # Module:           deploy/deploy_tables.py
 # Responsibility:   Tabele wdrożenia konfiguracji serwera MCP `Danaco`: ścieżki, nazwy serwerów i narzędzi, grupy startowe oraz poprawki plików konfiguracji.
-# Dependencies:     none
+# Dependencies:     packages/core/src/danaco_core/mcp_environment.py
 # Author:           Danaco Official
-# Version:          1.0.0, 2026-12-08
+# Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Tabele skryptu `danaco_code_mcp_deploy.py`: stałe ścieżki hosta, nazwy serwerów zastąpionych, mapy nazw narzędzi, pozycje startowe grup,
+"""Tabele skryptu `danaco_code_mcp_deploy.py`: ścieżki hosta wyznaczane z układu katalogów platformy (`danaco_core.mcp_environment`), nazwy serwerów zastąpionych, mapy nazw narzędzi, pozycje startowe grup,
 poprawki plików konfiguracji (`CONFIG_PATCHES`) i fragmenty opcjonalne (`OPTIONAL_FRAGMENTS`). Moduł nie wykonuje żadnych działań."""
 from __future__ import annotations
 
 import re
+import sys
 from pathlib import Path
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-PROGRAMS_ROOT = Path("/danaco-nexus/danaco-programs/agents")
+if str(REPOSITORY / "packages" / "core" / "src") not in sys.path:
+    sys.path.insert(0, str(REPOSITORY / "packages" / "core" / "src"))
+
+from danaco_core import mcp_environment  # noqa: E402
+
+#: Katalog `agents` w katalogu programów Danaco zawiera instalację serwera, dawne serwery MCP i kopie wdrożenia.
+PROGRAMS_ROOT = Path(mcp_environment.programs_root()) / "agents"
 LEGACY_DIRECTORY = PROGRAMS_ROOT / "danaco-mcp"
 INSTALL_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp"           # Dowiązanie wskazuje wydanie produkcyjne projektu.
 BACKUP_DIRECTORY = PROGRAMS_ROOT / "danaco-code-mcp-backups"     # Kopie plików sprzed --apply (tar z kontem i grupą plików, ACL i manifest).
 ELEMENT = "danaco-code-mcp"
 WRAPPER_NAME = "danaco-code-mcp.py"
-CONFIG_ROOT = Path("/danaco-nexus/danaco-config")
+CONFIG_ROOT = Path(mcp_environment.config_root())
 LAUNCHER = CONFIG_ROOT / "danaco-code-cli-config" / "code-cli" / "danaco-code-cli-launcher"
 TOOLS_FILES_ROOTS = (CONFIG_ROOT / "danaco-users-config", CONFIG_ROOT / "danaco-code-cli-config" / "templates")
 HOOK_ROOTS = (CONFIG_ROOT / "danaco-server-config", CONFIG_ROOT / "danaco-code-cli-config")
@@ -95,6 +102,9 @@ LEGACY_NAME = re.compile(r"^mcp__(?P<server>danaco-[a-z0-9-]+)__(?P<tool>[a-z0-9
 
 SERVER_CONFIG = CONFIG_ROOT / "danaco-server-config"
 CLI_CONFIG = CONFIG_ROOT / "danaco-code-cli-config"
+#: Nazwa hosta przed pierwszą kropką wyznacza katalog ustawień zarządzanych klienta i katalogi platformy w manifeście wdrożenia.
+HOST = mcp_environment.server_name()
+MANAGED_SETTINGS = CLI_CONFIG / "managed" / HOST / "managed-settings.json"
 #: Dopisanie nazw `mcp__Danaco__…` w konfiguracji rozpoznającej narzędzia po nazwie (hooki, walidator, przydział, manifest, ACL);
 #: każda pozycja: plik, fragment dotychczasowy, fragment nowy. Fragment już zmieniony jest pomijany (wdrożenie powtarzalne).
 CONFIG_PATCHES: tuple[tuple, ...] = (
@@ -105,7 +115,7 @@ CONFIG_PATCHES: tuple[tuple, ...] = (
      '"mcp__*danaco-programs-mcp__danaco_vm_catalog"]',
      '"mcp__*danaco-programs-mcp__danaco_vm_catalog", "mcp__Danaco__Bash", "mcp__Danaco__PowerShell", "mcp__Danaco__ProgramsRun", '
      '"mcp__Danaco__Write", "mcp__Danaco__Edit", "mcp__Danaco__NotebookEdit", "mcp__Danaco__ProgramsDescribe", "mcp__Danaco__VmCatalog"]'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
+    (MANAGED_SETTINGS,
      '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"',
      '"matcher": "^(mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)|mcp__Danaco__(ProgramsDescribe|VmCatalog))$"'),
     (SERVER_CONFIG / "hooks/gate/programs_hook.py", 'MCP_PREFIX = "mcp__danaco-"\n', 'MCP_PREFIX = ("mcp__danaco-", "mcp__Danaco__")\n'),
@@ -151,9 +161,9 @@ CONFIG_PATCHES: tuple[tuple, ...] = (
      'MAIN_OWN_TOOLS = {\n    "Danaco": ("Read", "SearchFile", "SearchContent", "Stat", "Write", "Edit", "NotebookEdit", "Bash", "Jobs", "Fetch",\n'
      '               "TaskCreate", "TaskGet", "TaskList", "TaskUpdate", "Report", "Status"),\n}'),
     (SERVER_CONFIG / "deploy/manifest.tsv",
-     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n',
-     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'
-     'nexus\t/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-code-mcp.py\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-mcp.py\tlink\t/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'),
+     f'nexus\t/{HOST}/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/{HOST}/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/{HOST}/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n',
+     f'nexus\t/{HOST}/danaco-programs/agents/danaco-mcp/danaco-shell-mcp.py\t/{HOST}/danaco-services/danaco-code-cli/bin/danaco-shell-mcp.py\tlink\t/{HOST}/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'
+     f'nexus\t/{HOST}/danaco-programs/agents/danaco-mcp/danaco-code-mcp.py\t/{HOST}/danaco-services/danaco-code-cli/bin/danaco-code-mcp.py\tlink\t/{HOST}/danaco-services/danaco-code-cli/bin/danaco-code-cli-launcher\n'),
     (CONFIG_ROOT / "danaco-users-config/danaco-diagnostic-agent/settings.json", '"serverName": "danaco-programs-mcp"',
      '"serverName": "Danaco"'),
     # Natywne Bash wyłączone w profilach z mcp__Danaco__Bash: hooki porównujące nazwę z "Bash" obejmują też Bash serwera Danaco.
@@ -164,8 +174,8 @@ CONFIG_PATCHES: tuple[tuple, ...] = (
      '    if zdarzenie.get("tool_name") in ("Bash", "mcp__Danaco__Bash"):'),
     (SERVER_CONFIG / "hooks/quality/post_write.py", '(zdarzenie.get("tool_name") == "Bash" or',
      '(zdarzenie.get("tool_name") in ("Bash", "mcp__Danaco__Bash") or'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", '"matcher": "^Bash$",', '"matcher": "^(Bash|mcp__Danaco__Bash)$",', 3),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", 'mcp__Danaco__(Write|Edit|NotebookEdit))$"',
+    (MANAGED_SETTINGS, '"matcher": "^Bash$",', '"matcher": "^(Bash|mcp__Danaco__Bash)$",', 3),
+    (MANAGED_SETTINGS, 'mcp__Danaco__(Write|Edit|NotebookEdit))$"',
      'mcp__Danaco__(Write|Edit|NotebookEdit|Bash))$"'),
     (SERVER_CONFIG / "hooks/hooks-registry.json", '"matcher": "^Bash$",', '"matcher": "^(Bash|mcp__Danaco__Bash)$",', 3),
     (SERVER_CONFIG / "hooks/hooks-registry.json", 'mcp__Danaco__(Write|Edit|NotebookEdit))$"',
@@ -200,9 +210,9 @@ CONFIG_PATCHES: tuple[tuple, ...] = (
      'EXCHANGE_TOOLS = r"^mcp__(danaco-agents-mcp__danaco_agent_|Danaco__Agent)(?P<action>start|send|stop|result|Start|Send|Stop|Result)$"'),
     (LAUNCHER, '                action = match.group("action") if match else None',
      '                action = match.group("action").lower() if match else None'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", 'collect the result with the tool `danaco_agent_result`.',
+    (MANAGED_SETTINGS, 'collect the result with the tool `danaco_agent_result`.',
      'collect the result with the tool `mcp__Danaco__AgentResult`.'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", 'należy odebrać wynik narzędziem `danaco_agent_result`.',
+    (MANAGED_SETTINGS, 'należy odebrać wynik narzędziem `danaco_agent_result`.',
      'należy odebrać wynik narzędziem `mcp__Danaco__AgentResult`.'),
     # Pozycje startowe grup (mcp__Danaco__Danaco…) tylko otwierają grupę: bez przypomnienia o skillu programu.
     (SERVER_CONFIG / "hooks/gate/programs_hook.py", 'mcp__Danaco__(SearchPrograms|Programs\\w+|VmCatalog))$")',
@@ -213,8 +223,8 @@ CONFIG_PATCHES: tuple[tuple, ...] = (
 #: Fragmenty, których brak w pliku nie blokuje wdrożenia: Danaco Official świadomie wyłączył hooki z tych wpisów w `managed-settings.json`
 #: (zapis wyłączonych wpisów: `disabled-hooks.json` w katalogu build-env projektu Danaco Nurt). Obecne wystąpienia są nadal poprawiane.
 OPTIONAL_FRAGMENTS: frozenset[tuple[Path, str]] = frozenset({
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json", '"matcher": "^Bash$",'),
-    (CLI_CONFIG / "managed/danaco-nexus/managed-settings.json",
+    (MANAGED_SETTINGS, '"matcher": "^Bash$",'),
+    (MANAGED_SETTINGS,
      '"matcher": "^mcp__.*danaco-programs-mcp__(danaco_programs_describe|danaco_vm_catalog)$"'),
 })
 

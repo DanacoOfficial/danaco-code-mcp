@@ -20,60 +20,60 @@ pięciu pul w jednym procesie. Wyłączenie programu: `DANACO_CODE_MCP_VM_ENABLE
 Kolumna „źródłowa” podaje operację dotychczasowego serwera puli (`danaco-vm-<pula>`). W kolumnie „podgląd” `vm` oznacza zdarzenie panelu
 maszyn (`preview.emit("vm", …)`); `—` brak zdarzenia.
 
-| Lp | Nazwa w programie | Po build | Źródłowa | Podgląd | Status |
-|---|---|---|---|---|---|
-| 45 | Vm Catalog | `VmCatalog` | `danaco_vm_catalog` (serwer programów) | — | zbudowane — przeniesione z programu Programs |
-| 46 | Vm Windows Info | `VmWindowsInfo` | `info` | — | zbudowane |
-| 47 | Vm Windows Status | `VmWindowsStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
-| 48 | Vm Windows Start | `VmWindowsStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |
-| 49 | Vm Windows Stop | `VmWindowsStop` | `stop` | `vm`: `stopped`/`error` | zbudowane — rozszerzone o podgląd |
-| 50 | Vm Windows Exec | `VmWindowsExec` | `exec` | — | zbudowane |
-| 51 | Vm Windows Upload | `VmWindowsUpload` | `upload` | — | zbudowane |
-| 52 | Vm Windows Get | `VmWindowsGet` | `get` | — | zbudowane |
-| 53 | Vm Windows Screenshot | `VmWindowsScreenshot` | `screenshot` | `vm` + `screenshot` (ścieżka PNG) | zbudowane — rozszerzone o podgląd |
-| 54 | Vm Windows Input | `VmWindowsInput` | `input` | — | zbudowane |
-| 54a | Vm Windows Arm Info | `VmWindowsArmInfo` | `info` | — | zbudowane (pula windows-arm) |
-| 54b | Vm Windows Arm Status | `VmWindowsArmStatus` | `status` | `vm` | zbudowane (pula windows-arm) |
-| 54c | Vm Windows Arm Start | `VmWindowsArmStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane (pula windows-arm) |
-| 54d | Vm Windows Arm Stop | `VmWindowsArmStop` | `stop` | `vm`: `stopped`/`error` | zbudowane (pula windows-arm) |
-| 54e | Vm Windows Arm Exec | `VmWindowsArmExec` | `exec` | — | zbudowane (pula windows-arm) |
-| 54f | Vm Windows Arm Upload | `VmWindowsArmUpload` | `upload` | — | zbudowane (pula windows-arm) |
-| 54g | Vm Windows Arm Get | `VmWindowsArmGet` | `get` | — | zbudowane (pula windows-arm) |
-| 54h | Vm Windows Arm Screenshot | `VmWindowsArmScreenshot` | `screenshot` | `vm` + `screenshot` (ścieżka PNG) | zbudowane (pula windows-arm) |
-| 54i | Vm Windows Arm Input | `VmWindowsArmInput` | `input` | — | zbudowane (pula windows-arm) |
-| 55 | Vm Android Info | `VmAndroidInfo` | `info` | — | zbudowane |
-| 56 | Vm Android Status | `VmAndroidStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
-| 57 | Vm Android Start | `VmAndroidStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |
-| 58 | Vm Android Stop | `VmAndroidStop` | `stop` | `vm`: `stopped`/`error` | zbudowane — rozszerzone o podgląd |
-| 59 | Vm Android Exec | `VmAndroidExec` | `exec` | — | zbudowane |
-| 60 | Vm Android Upload | `VmAndroidUpload` | `upload` | — | zbudowane |
-| 61 | Vm Android Get | `VmAndroidGet` | `get` | — | zbudowane |
-| 62 | Vm Android Screenshot | `VmAndroidScreenshot` | `screenshot` | `vm` + `screenshot` (ścieżka PNG) | zbudowane — rozszerzone o podgląd |
-| 63 | Vm Android Input | `VmAndroidInput` | `input` | — | zbudowane |
-| 64 | Vm Android Install | `VmAndroidInstall` | `install` | — | zbudowane |
-| 65 | Vm Android Run | `VmAndroidRun` | `run` | — | zbudowane |
-| 66 | Vm Android Ui | `VmAndroidUi` | `ui` | — | zbudowane |
-| 67 | Vm Android Logcat | `VmAndroidLogcat` | `logcat` | — | zbudowane |
-| 68 | Vm Linux Info | `VmLinuxInfo` | `info` | — | zbudowane |
-| 69 | Vm Linux Status | `VmLinuxStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
-| 70 | Vm Linux Start | `VmLinuxStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |
-| 71 | Vm Linux Stop | `VmLinuxStop` | `stop` | `vm`: `stopped`/`error` | zbudowane — rozszerzone o podgląd |
-| 72 | Vm Linux Exec | `VmLinuxExec` | `exec` | — | zbudowane |
-| 73 | Vm Linux Upload | `VmLinuxUpload` | `upload` | — | zbudowane |
-| 74 | Vm Linux Get | `VmLinuxGet` | `get` | — | zbudowane |
-| 75 | Vm Design Studio Info | `VmDesignStudioInfo` | `info` | — | zbudowane |
-| 76 | Vm Design Studio Status | `VmDesignStudioStatus` | `status` | `vm` | zbudowane — rozszerzone o podgląd |
-| 77 | Vm Design Studio Start | `VmDesignStudioStart` | `start` | `vm`: `running` na `ok`/`error` | zbudowane — rozszerzone o podgląd |
-| 78 | Vm Design Studio Stop | `VmDesignStudioStop` | `stop` | `vm`: `stopped`/`error` | zbudowane — rozszerzone o podgląd |
-| 79 | Vm Design Studio Exec | `VmDesignStudioExec` | `exec` | — | zbudowane |
-| 80 | Vm Design Studio Upload | `VmDesignStudioUpload` | `upload` | — | zbudowane |
-| 81 | Vm Design Studio Get | `VmDesignStudioGet` | `get` | — | zbudowane |
-| 82 | Vm Design Studio Screenshot | `VmDesignStudioScreenshot` | `screenshot` | `vm` + `screenshot` (ścieżka PNG) | zbudowane — rozszerzone o podgląd |
-| 83 | Vm Design Studio Input | `VmDesignStudioInput` | `input` | — | zbudowane |
-| 84 | Vm Design Studio Sheet | `VmDesignStudioSheet` | `sheet` | `vm` + `sheet` (cel zapisu arkusza) | zbudowane — rozszerzone o podgląd |
-| 85 | Vm Design Studio Render | `VmDesignStudioRender` | `render` | — | zbudowane |
-| 86 | Vm Design Studio Preview | `VmDesignStudioPreview` | `preview` | `vm` + `url` (adres noVNC) | zbudowane — rozszerzone o podgląd |
-| 87 | Vm Design Studio Profile | `VmDesignStudioProfile` | `profile` | — | zbudowane |
+| Nazwa w programie | Nazwa narzędzia | Podgląd |
+|---|---|---|
+| Vm Catalog | `VmCatalog` | — |
+| Vm Windows Info | `VmWindowsInfo` | — |
+| Vm Windows Status | `VmWindowsStatus` | `vm` |
+| Vm Windows Start | `VmWindowsStart` | `vm`: `running` na `ok`/`error` |
+| Vm Windows Stop | `VmWindowsStop` | `vm`: `stopped`/`error` |
+| Vm Windows Exec | `VmWindowsExec` | — |
+| Vm Windows Upload | `VmWindowsUpload` | — |
+| Vm Windows Get | `VmWindowsGet` | — |
+| Vm Windows Screenshot | `VmWindowsScreenshot` | `vm` + `screenshot` (ścieżka PNG) |
+| Vm Windows Input | `VmWindowsInput` | — |
+| Vm Windows Arm Info | `VmWindowsArmInfo` | — |
+| Vm Windows Arm Status | `VmWindowsArmStatus` | `vm` |
+| Vm Windows Arm Start | `VmWindowsArmStart` | `vm`: `running` na `ok`/`error` |
+| Vm Windows Arm Stop | `VmWindowsArmStop` | `vm`: `stopped`/`error` |
+| Vm Windows Arm Exec | `VmWindowsArmExec` | — |
+| Vm Windows Arm Upload | `VmWindowsArmUpload` | — |
+| Vm Windows Arm Get | `VmWindowsArmGet` | — |
+| Vm Windows Arm Screenshot | `VmWindowsArmScreenshot` | `vm` + `screenshot` (ścieżka PNG) |
+| Vm Windows Arm Input | `VmWindowsArmInput` | — |
+| Vm Android Info | `VmAndroidInfo` | — |
+| Vm Android Status | `VmAndroidStatus` | `vm` |
+| Vm Android Start | `VmAndroidStart` | `vm`: `running` na `ok`/`error` |
+| Vm Android Stop | `VmAndroidStop` | `vm`: `stopped`/`error` |
+| Vm Android Exec | `VmAndroidExec` | — |
+| Vm Android Upload | `VmAndroidUpload` | — |
+| Vm Android Get | `VmAndroidGet` | — |
+| Vm Android Screenshot | `VmAndroidScreenshot` | `vm` + `screenshot` (ścieżka PNG) |
+| Vm Android Input | `VmAndroidInput` | — |
+| Vm Android Install | `VmAndroidInstall` | — |
+| Vm Android Run | `VmAndroidRun` | — |
+| Vm Android Ui | `VmAndroidUi` | — |
+| Vm Android Logcat | `VmAndroidLogcat` | — |
+| Vm Linux Info | `VmLinuxInfo` | — |
+| Vm Linux Status | `VmLinuxStatus` | `vm` |
+| Vm Linux Start | `VmLinuxStart` | `vm`: `running` na `ok`/`error` |
+| Vm Linux Stop | `VmLinuxStop` | `vm`: `stopped`/`error` |
+| Vm Linux Exec | `VmLinuxExec` | — |
+| Vm Linux Upload | `VmLinuxUpload` | — |
+| Vm Linux Get | `VmLinuxGet` | — |
+| Vm Design Studio Info | `VmDesignStudioInfo` | — |
+| Vm Design Studio Status | `VmDesignStudioStatus` | `vm` |
+| Vm Design Studio Start | `VmDesignStudioStart` | `vm`: `running` na `ok`/`error` |
+| Vm Design Studio Stop | `VmDesignStudioStop` | `vm`: `stopped`/`error` |
+| Vm Design Studio Exec | `VmDesignStudioExec` | — |
+| Vm Design Studio Upload | `VmDesignStudioUpload` | — |
+| Vm Design Studio Get | `VmDesignStudioGet` | — |
+| Vm Design Studio Screenshot | `VmDesignStudioScreenshot` | `vm` + `screenshot` (ścieżka PNG) |
+| Vm Design Studio Input | `VmDesignStudioInput` | — |
+| Vm Design Studio Sheet | `VmDesignStudioSheet` | `vm` + `sheet` (cel zapisu arkusza) |
+| Vm Design Studio Render | `VmDesignStudioRender` | — |
+| Vm Design Studio Preview | `VmDesignStudioPreview` | `vm` + `url` (adres noVNC) |
+| Vm Design Studio Profile | `VmDesignStudioProfile` | — |
 
 ## Zasoby
 
@@ -98,7 +98,7 @@ zdarzeń.
 
 ## Testy
 
-`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider vm/tests` — serwer Danaco w osobnym procesie z mockiem `danaco-vm` na początku
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/vm/tests` — serwer Danaco w osobnym procesie z mockiem `danaco-vm` na początku
 PATH. Pliki: `test_vm_server`, `test_vm_catalog_links`, `test_vm_preview`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

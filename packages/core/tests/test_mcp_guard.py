@@ -157,7 +157,7 @@ class MaskTests(unittest.TestCase):
                 self.assertEqual(mcp_guard.mask(f"wartość {value} koniec"), f"wartość {mcp_guard.MASK} koniec")
 
     def test_no_false_positives_for_control_variables_and_prose(self):
-        for text in ("DANACO_CODE_MCP_CORE_BUDGET_TOKENS=0", "DANACO_CODE_MCP_FILES_PATHS_PROTECTED=/a/b:/c", "TOKEN_FILE=/etc/danaco/file",
+        for text in ("DANACO_CODE_MCP_CORE_BUDGET_TOKENS=0", "DANACO_CODE_MCP_FILES_PATHS_PROTECTED=/a/b:/c", "TOKEN_FILE=/etc/app/file",
                      "author=Jan Kowalski", "Zwykły tekst o tokenach i hasłach.", "MAX_TOKENS=4000"):
             with self.subTest(text=text):
                 self.assertEqual(mcp_guard.mask(text), text)
@@ -195,7 +195,7 @@ class RemovedPermissionRulesTests(unittest.TestCase):
         if pattern.startswith("//"):
             pattern = pattern[1:]
         elif pattern.startswith("**/"):
-            pattern = "/srv/project/" + pattern[3:]
+            pattern = "/var/project/" + pattern[3:]
         return pattern.replace("/**", "/probe.txt").replace(".env.*", ".env.local")
 
     def setUp(self) -> None:
@@ -204,7 +204,7 @@ class RemovedPermissionRulesTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         info = mcp_guard.status()
         if info["source"] != "secrets_guard":
-            self.skipTest("POMINIĘTO (zależność od /danaco-nexus/danaco-config): secrets_guard niedostępny: " + info["reason"])
+            self.skipTest("POMINIĘTO (zależność od repozytorium konfiguracji): secrets_guard niedostępny: " + info["reason"])
 
     def test_guard_source_is_secrets_guard(self) -> None:
         self.assertEqual(mcp_guard.status()["source"], "secrets_guard", mcp_guard.status()["reason"])

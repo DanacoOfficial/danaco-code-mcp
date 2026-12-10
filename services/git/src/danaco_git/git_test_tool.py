@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Narzędzie GitTest: weryfikacja projektu silnikiem danaco_git_test (ten sam silnik co polecenie danaco-git-test): ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki."""
+"""Narzędzie GitTest: weryfikacja projektu biblioteką danaco_git_test (ta sama biblioteka co polecenie danaco-git-test): ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki."""
 from __future__ import annotations
 
 import os
@@ -48,7 +48,7 @@ DESCRIPTION = """Testuje projekt Danaco programem danaco-git-test: znajduje bł�
 
 NIE należy używać do uruchamiania testów jednego projektu poleceniem projektu ani do commitów; służą do tego Nurt i GitCommit.
 
-Przykład: path „/srv/projects/acme/repository”, scope „full”, background true; potem action „status” z run_id z wyniku."""
+Przykład: path „/var/projects/acme/repository”, scope „full”, background true; potem action „status” z run_id z wyniku."""
 
 AREAS_LIST = "list"
 PROPERTIES = {

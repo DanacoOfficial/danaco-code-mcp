@@ -19,7 +19,7 @@ VERSION = fetch.VERSION
 
 
 def tool_definitions() -> dict:
-    """Narzędzia programu pod nazwami po zbudowaniu; SearchWeb znika przy `…_TOOLS_WEB_SEARCH_ENABLED=0`."""
+    """Zwraca narzędzia programu; SearchWeb nie występuje przy `DANACO_CODE_MCP_WEB_SEARCH_ENABLED=0`."""
     tools = fetch.tool_definitions()
     if search.enabled():
         tools[search.SEARCH] = search.tool_spec()

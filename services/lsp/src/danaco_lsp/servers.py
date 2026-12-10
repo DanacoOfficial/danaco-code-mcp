@@ -42,7 +42,7 @@ def language_id(path: str, language: str) -> str:
 
 
 def servers_enabled() -> bool:
-    """Zmienna `…_TOOLS_LSP_SERVERS=off` wyłącza uruchamianie serwerów języków (zostaje analiza lokalna)."""
+    """Zmienna `DANACO_CODE_MCP_LSP_SERVERS=off` wyłącza uruchamianie serwerów języków (zostaje analiza lokalna)."""
     return str(mcp_environment.env_get(SERVERS_VARIABLE, "auto")).strip().lower() != "off"
 
 

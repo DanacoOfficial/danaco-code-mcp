@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           README.md -->
-<!-- Responsibility:   Documents README.md. -->
+<!-- Responsibility:   Describes the repository: layout, programs, contracts, checks, deployment, conventions and license. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          1.0.0, 2026-12-05 -->
@@ -39,19 +39,31 @@ tools/                     gate.sh (bramka testów), danaco-header i header/ (na
 
 ## Programy
 
-| Katalog | Program | Narzędzia |
-|---|---|---|
-| `services/shell/` | Danaco Shell | `Bash`, `Jobs`, `Monitor`, `PowerShell` |
-| `services/files/` | Danaco Files | `Read`, `Write`, `Edit`, `NotebookEdit`, `Stat`, `SearchFile`, `SearchContent` |
-| `services/web/` | Danaco Web | `Fetch`, `SearchWeb` |
-| `services/tasks/` | Danaco Tasks | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` |
-| `services/session/` | Danaco Session | `Report`, `Status` |
-| `services/programs/` | Danaco Programs | `SearchPrograms`, `ProgramsCatalog`, `ProgramsDescribe`, `ProgramsRun`, `Programs<Kategoria>` (16) |
-| `services/vm/` | Danaco Vm | `VmCatalog`, `Vm<Pula><Operacja>` (Windows, Android, Linux, DesignStudio; 42) |
-| `services/cron/` | Danaco Cron | `CronCreate`, `CronList`, `CronDelete` |
-| `services/lsp/` | Danaco Lsp | `Lsp`, `SearchCode` |
-| `services/git/` | Danaco Git | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepository`, `GitTest` |
-| `services/agents/` | Danaco Agents | narzędzia `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList` (opis: `services/agents/program.md`) |
+<!-- program-index:start: sekcję generuje tools/generate-files.py -->
+
+Serwer `Danaco` udostępnia 92 narzędzi stałych w 11 programach; pełna nazwa narzędzia w sesji ma postać `mcp__Danaco__<Narzędzie>`. Narzędzia zależne od hosta program rejestruje tylko przy wskazanym wyposażeniu hosta.
+
+| Katalog | Program | Liczba narzędzi stałych | Narzędzia stałe | Narzędzia zależne od hosta |
+|---|---|---|---|---|
+| `services/shell/` | Danaco Shell | 3 | `Bash`, `Jobs`, `Monitor` | `Nurt` (gdy dostępny jest program nurt), `PowerShell` (gdy dostępny jest program pwsh) |
+| `services/files/` | Danaco Files | 7 | `Read`, `SearchFile`, `SearchContent`, `Stat`, `Write`, `Edit`, `NotebookEdit` | — |
+| `services/web/` | Danaco Web | 2 | `Fetch`, `SearchWeb` | — |
+| `services/tasks/` | Danaco Tasks | 4 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | — |
+| `services/session/` | Danaco Session | 2 | `Report`, `Status` | — |
+| `services/agents/` | Danaco Agents | 5 | `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList` | — |
+| `services/programs/` | Danaco Programs | 4 | `SearchPrograms`, `ProgramsCatalog`, `ProgramsDescribe`, `ProgramsRun` | `Programs<Kategoria>`: jedno narzędzie na kategorię katalogu programów hosta |
+| `services/vm/` | Danaco Vm | 52 | `VmCatalog`, `VmWindowsInfo`, `VmWindowsStatus`, `VmWindowsStart`, `VmWindowsStop`, `VmWindowsExec`, `VmWindowsUpload`, `VmWindowsGet`, `VmWindowsScreenshot`, `VmWindowsInput`, `VmWindowsArmInfo`, `VmWindowsArmStatus`, `VmWindowsArmStart`, `VmWindowsArmStop`, `VmWindowsArmExec`, `VmWindowsArmUpload`, `VmWindowsArmGet`, `VmWindowsArmScreenshot`, `VmWindowsArmInput`, `VmAndroidInfo`, `VmAndroidStatus`, `VmAndroidStart`, `VmAndroidStop`, `VmAndroidExec`, `VmAndroidUpload`, `VmAndroidGet`, `VmAndroidScreenshot`, `VmAndroidInput`, `VmAndroidInstall`, `VmAndroidRun`, `VmAndroidUi`, `VmAndroidLogcat`, `VmLinuxInfo`, `VmLinuxStatus`, `VmLinuxStart`, `VmLinuxStop`, `VmLinuxExec`, `VmLinuxUpload`, `VmLinuxGet`, `VmDesignStudioInfo`, `VmDesignStudioStatus`, `VmDesignStudioStart`, `VmDesignStudioStop`, `VmDesignStudioExec`, `VmDesignStudioUpload`, `VmDesignStudioGet`, `VmDesignStudioScreenshot`, `VmDesignStudioInput`, `VmDesignStudioSheet`, `VmDesignStudioRender`, `VmDesignStudioPreview`, `VmDesignStudioProfile` | — |
+| `services/cron/` | Danaco Cron | 3 | `CronCreate`, `CronList`, `CronDelete` | — |
+| `services/lsp/` | Danaco Lsp | 2 | `Lsp`, `SearchCode` | — |
+| `services/git/` | Danaco Git | 8 | `GitStatus`, `GitDiff`, `GitLog`, `GitShow`, `GitBranch`, `GitCommit`, `GitRepository`, `GitTest` | — |
+
+| Katalog | Składnik bez narzędzi MCP |
+|---|---|
+| `services/server/` | Punkt wejścia serwera MCP Danaco |
+| `services/remote/` | Usługa zdalna programów Danaco |
+| `services/git-test/` | Biblioteka weryfikacji projektu (danaco_git_test) |
+
+<!-- program-index:end -->
 
 ## Narzędzia natywne
 
@@ -68,9 +80,9 @@ opis: `services/remote/README.md`, `docs/architecture/remote-*.md` i `docs/runbo
 
 ## Rdzeń i kontrakty
 
-- `packages/core/src/danaco_core` (core v1.2): protokół MCP, guard, środowisko i `DANACO_SESSION`, zasoby, dziennik, cache, `registry`
+- `packages/core/src/danaco_core` (core v1): protokół MCP, guard, środowisko i `DANACO_SESSION`, zasoby, dziennik, cache, `registry`
   (`ProgramInfo`, `AggregateServer`), `naming` (reguły nazw, kontrola kolizji), `preview` (podgląd operatora). Opis: `packages/core/README.md`.
-- Kontrakt programu: `docs/architecture/program-contract-v1.md`. Taksonomia nazw: `docs/architecture/naming-taxonomy.md`.
+- Kontrakt programu: `docs/architecture/program-contract-v1.md`. Reguły nazw narzędzi, programów i zmiennych: `docs/architecture/naming-taxonomy.md`.
 
 ## Podgląd operatora
 
@@ -79,15 +91,20 @@ Narzędzia zapisują zdarzenia podglądu (procesy, wyszukiwania, zmiany plików 
 
 ## Bash
 
-Polecenia pierwszego planu działają w sesji bash (stan przechodzi między wywołaniami), do `timeout_s` (domyślnie 120 s, najwyżej
-600 s); dłuższe polecenie nie jest przerywane i działa dalej w tle jako zadanie `Jobs`. Szczegóły: `services/shell/README.md`.
+Polecenia działają w trwałej sesji bash: katalog roboczy, zmienne, funkcje i aliasy przechodzą między wywołaniami. Pierwszy plan trwa
+najwyżej 3 s; dłuższe polecenie nie jest przerywane i działa dalej w tle jako zadanie `job-N`, którym zarządza `Jobs`, a którego wyjście
+obserwuje `Monitor`. Pole `timeout_s` ogranicza cały czas zadania. Szczegóły: `services/shell/README.md`.
 
 ## Testy, kontrole i wdrożenie
 
-- `tools/gate.sh` — testy rdzenia i programów (osobne procesy), testy wdrożenia, kontrola nazw, start serwera i `tools/list`.
+- `tools/gate.sh` — testy rdzenia i programów (osobne procesy), testy przekrojowe, kontrola nazw narzędzi, zgodność plików generowanych,
+  start serwera i `tools/list`; kod wyjścia 0 jest warunkiem zgłoszenia zmiany do scalenia.
+- `python3 tools/generate-files.py` — zapis plików generowanych: `.env.example` z rejestru zmiennych i sekcji „Programy” tego pliku
+  z rejestru programów; opcja `--check` sprawdza ich zgodność bez zapisu.
 - `python3 -I tools/standard/check-project-standard.py --full` — kontrola standardu projektu (naruszeń ma być 0).
-- Haki git (`git config core.hooksPath .githooks`): `pre-commit` uruchamia kontrolę standardu na zmianach w indeksie, `pre-push` pełną kontrolę
-  standardu; testy programów uruchamia `tools/gate.sh` jednym przebiegiem przed zgłoszeniem zmiany do scalenia.
+- Haki git (`git config core.hooksPath .githooks`): `pre-commit` odrzuca zapisy rozmów, sprawdza pliki generowane i uruchamia poziom
+  `pre-commit` weryfikacji lokalnej na zmianach w indeksie; `pre-push` odrzuca wypchnięcie do `main`, skanuje wypychane commity programem
+  gitleaks i uruchamia pełną kontrolę standardu.
 - `deploy/danaco_code_mcp_deploy.py --check` — plan wdrożenia; `--apply` w sesji uwierzytelnionej przez Danaco Official; `--rollback KOPIA`
   przywraca pliki i dowiązanie instalacji (`deploy/README.md`).
 
@@ -111,7 +128,14 @@ program kontroli repozytorium:
 - Zmienne środowiskowe: `DANACO_CODE_MCP_<OBSZAR>_<PARAMETR>`, opisane w `.env.example` i w rejestrze `VARIABLES` modułu `packages/core/src/danaco_core/config.py`, który jako jedyny czyta środowisko procesu; zmienne platformy (`DANACO_SESSION`, `CLAUDE_*`, `HOME`, `PATH`, `TMPDIR`) zostają bez zmian.
 - Nazwy plików, katalogów i identyfikatory po angielsku; komentarze, dokumentacja i opisy narzędzi po polsku.
 
-Repozytorium zdalne: GitHub `DanacoOfficial/danaco-code-mcp` (prywatne).
+## Licencja
+
+Oprogramowanie własnościowe Danaco Holding Group Sp. z o.o. Repozytorium jest publicznie widoczne, ale widoczność nie udziela licencji:
+zgodnie z warunkami korzystania z GitHub użytkownicy mogą je przeglądać i tworzyć rozwidlenia w serwisie GitHub, a kopiowanie, zmiana,
+rozpowszechnianie i użycie poza tymi funkcjami wymaga pisemnej zgody społki. Warunki: plik `LICENSE`; znaki towarowe i składniki osób
+trzecich: plik `NOTICE`. Zgłoszenia bezpieczeństwa: plik `SECURITY.md`.
+
+Repozytorium zdalne: GitHub `DanacoOfficial/danaco-code-mcp`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

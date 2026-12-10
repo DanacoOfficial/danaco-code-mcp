@@ -11,7 +11,9 @@
 """Wspólny rdzeń narzędzi MCP Danaco (core v1).
 
 Pakiet nie importuje podmodułów przy imporcie (moduły rdzenia wzajemnie się wołają, część importów jest leniwa).
-`API_V0` to zamrożony wykaz publicznych nazw; zmiana wymaga nowej wersji (`CORE_VERSION`) i aktualizacji README rdzenia.
+Publiczne nazwy rdzenia wymienia `API_V1`: wykaz bazowy `API_V0`, uzupełnienia `API_V1_EXTRA` i moduły `naming`, `registry`,
+`assignment`, `preview` i `mcp_detach`. Test `packages/core/tests/test_public_api.py` sprawdza, że każda nazwa istnieje. Usunięcie
+albo zmiana znaczenia nazwy wymaga nowej wartości `CORE_VERSION` i aktualizacji `packages/core/README.md`.
 """
 from __future__ import annotations
 
@@ -60,6 +62,7 @@ API_V0: dict[str, tuple[str, ...]] = {
 #: Wykaz zawiera nazwy modułów API_V0 używane przez programy od core v1.2 (dopisane bez zmiany zachowania).
 API_V1_EXTRA: dict[str, tuple[str, ...]] = {
     "activity": ("plural", "clip", "format_duration"),
+    "mcp_environment": ("platform_directory", "programs_root"),
     "mcp_core": ("session_id", "MARK_FULL", "short_name", "RESOURCE_METHODS", "resources_enabled", "structured_output", "READ_TOOL",
                  "detach_after_s"),
     "mcp_resources": ("SESSION_PREFIX", "is_registered", "session_changed", "watched_path", "CODE_INTERNAL", "LIST_LIMIT", "SMALL_PROVIDER"),

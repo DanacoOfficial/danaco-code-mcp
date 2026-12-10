@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Program Agents serwera MCP Danaco: narzędzia `AgentStart`, `AgentResult`, `AgentSend`, `AgentStop`, `AgentList`.
 
-Logika agentów leży w pakiecie `danaco_agents` tego repozytorium. Obszar ustawień to `AGENTS`: głowa `DANACO_CODE_MCP_AGENTS_ENABLED`
+Logika agentów leży w pakiecie `danaco_agents` tego repozytorium. Obszar ustawień to `AGENTS`: przełącznik obszaru `DANACO_CODE_MCP_AGENTS_ENABLED`
 włącza program, a filtr `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED` z listą `DANACO_CODE_MCP_AGENTS_TOOLS_ALLOWED` ogranicza narzędzia
 konta. `DANACO_CODE_MCP_AGENTS_FOLLOW=1` trzyma wywołanie AgentStart do końca tury agenta."""
 from __future__ import annotations

@@ -32,7 +32,7 @@
 ## Działanie
 
 - Definicje narzędzi (obsługa, tytuł, opis, schemat wejścia, adnotacje, schemat wyniku) daje `danaco_agents.tools.tool_definitions()`;
-  schemat AgentStart wymienia typy i modele z `agents.json` repozytorium konfiguracji (`/danaco-nexus/danaco-config/danaco-server-config/hooks/work-mode/agents.json`).
+  schemat AgentStart wymienia typy i modele z `agents.json` repozytorium konfiguracji (`/<host>/danaco-config/danaco-server-config/hooks/work-mode/agents.json`).
   Brak czytelnego `agents.json` daje program bez narzędzi i jedno ostrzeżenie na stderr; serwer Danaco startuje dalej.
 - Filtr narzędzi konta: `DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED=1` z listą `DANACO_CODE_MCP_AGENTS_TOOLS_ALLOWED` (nazwy `Agent*`).
   Lista `tools/list` zostaje pełna; odmowa zapada przy wywołaniu.
@@ -45,7 +45,7 @@
 
 ## Testy
 
-`cd /danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository && PYTHONPATH=tests/support python3 -m pytest -q -p no:cacheprovider -p isolated_environment services/agents/tests`
+`PYTHONPATH=tests/support python3 -m pytest -q -p no:cacheprovider -p isolated_environment services/agents/tests`
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

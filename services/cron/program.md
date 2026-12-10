@@ -10,15 +10,15 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program cron
 
-Klucz: `cron` · pakiet: `danaco_cron` · tytuł: Danaco Cron · obszar ustawień: `CRON` · status: nowy (taksonomia nazw, sekcja „Programy nowe: Cron, Lsp”, narzędzia Cron Create, Cron List i Cron Delete).
+Klucz: `cron` · pakiet: `danaco_cron` · tytuł: Danaco Cron · obszar ustawień: `CRON` (taksonomia nazw, sekcja „Programy Danaco Cron i Danaco Lsp”).
 
 ## Narzędzia
 
-| Nazwa w programie | Po build | Podgląd | Status |
-|---|---|---|---|
-| Cron Create | `CronCreate` | plan i zadania, procesy (`task` przy tworzeniu; `process` przy każdym uruchomieniu) | zbudowane |
-| Cron List | `CronList` | plan i zadania | zbudowane |
-| Cron Delete | `CronDelete` | plan i zadania (`task` przy usunięciu) | zbudowane |
+| Nazwa w programie | Nazwa narzędzia | Podgląd |
+|---|---|---|
+| Cron Create | `CronCreate` | plan i zadania, procesy (`task` przy tworzeniu; `process` przy każdym uruchomieniu) |
+| Cron List | `CronList` | plan i zadania |
+| Cron Delete | `CronDelete` | plan i zadania (`task` przy usunięciu) |
 
 Uruchomienia zadań zgłasza wykonawca harmonogramu jako zdarzenia `process` pod nazwą pomocniczą `CronRun` (rodzina `Cron`); nie jest to narzędzie MCP.
 
@@ -49,7 +49,7 @@ Uruchomienia zadań zgłasza wykonawca harmonogramu jako zdarzenia `process` pod
 
 ## Testy
 
-`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider cron/tests`
+`PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/cron/tests`
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

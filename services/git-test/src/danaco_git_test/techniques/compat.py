@@ -9,7 +9,7 @@
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Adapter modułów wykrywania do silnika: ustalenie to `danaco_git_test.finding.Finding`, brak programu to ProgramMissing, a uruchomienia idą przez dostawcę programów bieżącego
+"""Adapter modułów wykrywania do biblioteki: ustalenie to `danaco_git_test.finding.Finding`, brak programu to ProgramMissing, a uruchomienia idą przez dostawcę programów bieżącego
 przebiegu (lokalnie, a gdy programu lokalnie nie ma i skonfigurowano serwer zdalny, zdalnie z plikami śledzonymi repozytorium)."""
 from __future__ import annotations
 

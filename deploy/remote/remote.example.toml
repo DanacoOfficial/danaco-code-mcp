@@ -3,7 +3,7 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           deploy/remote/remote.example.toml
-# Responsibility:   Configures remote.example.toml.
+# Responsibility:   Example configuration of the remote program service (all fields with example values).
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0, 2026-12-05
@@ -22,8 +22,8 @@ introspect = false
 introspect_cache_s = 60
 
 # Katalogi: katalog programów jest wymagany, pozostałe mają wartości domyślne.
-programs_dir = "/srv/danaco-programs"
-# catalog_dir = "/srv/danaco-programs/catalog"
+programs_dir = "/opt/danaco-programs"
+# catalog_dir = "/opt/danaco-programs/catalog"
 # assignment_file = "/etc/danaco-code-mcp/assignment.json"
 transfers_dir = "/var/lib/danaco-code-mcp/transfers"
 state_dir = "/var/lib/danaco-code-mcp/state"

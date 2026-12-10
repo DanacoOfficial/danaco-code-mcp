@@ -46,7 +46,7 @@ def marker_line(path: str) -> int:
 
 
 def run_variant(case: str, variant: str, spec: dict, area: str) -> list:
-    """Kopiuje wariant do tymczasowego repozytorium git, uruchamia obszar silnikiem i zwraca wszystkie ustalenia; katalog przebiegu jest usuwany."""
+    """Kopiuje wariant do tymczasowego repozytorium git, uruchamia obszar biblioteką i zwraca wszystkie ustalenia; katalog przebiegu jest usuwany."""
     with tempfile.TemporaryDirectory(prefix="corpus-run-") as scratch:
         root = os.path.join(scratch, "repository")
         shutil.copytree(os.path.join(case, variant), root)

@@ -33,7 +33,7 @@ Pola: `query` (wymagane), `limit` (1–10, domyślnie 8), `site` (domena), `lang
 ## Uruchomienie testów
 
 ```
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider web/tests core/tests
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/web/tests packages/core/tests
 ```
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

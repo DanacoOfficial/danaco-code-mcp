@@ -31,7 +31,7 @@
  "agent_launch_deny": [
   "Bash(claude:*)",
   "Bash(danaco-code-cli:*)",
-  "Bash(/danaco-nexus/danaco-services/danaco-code-cli/bin/danaco-code-cli:*)"
+  "Bash(/opt/danaco-code-cli/bin/danaco-code-cli:*)"
  ],
  "command_allow": [
   "Bash(fd *)",

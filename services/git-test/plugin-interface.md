@@ -9,24 +9,25 @@
 <!-- Version:          1.0.0, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Interfejs wtyczek silnika weryfikacji (danaco_git_test 1.0.0)
+# Interfejs wtyczek biblioteki weryfikacji (danaco_git_test 1.0.0)
 
-Dokument opisuje, jak dodać obszar kontroli do silnika weryfikacji w repozytorium danaco-code-mcp. Silnik jest jedną biblioteką Pythona (`danaco_git_test`), z której korzystają narzędzie MCP `GitTest`, polecenie `danaco-git-test` i szablon repozytorium. Logiki nie kopiuje się w dwóch miejscach.
+Dokument opisuje, jak dodać obszar kontroli do biblioteki weryfikacji w repozytorium danaco-code-mcp. Biblioteka jest jednym pakietem Pythona (`danaco_git_test`), z którego korzystają narzędzie MCP `GitTest`, polecenie `danaco-git-test` i szablon repozytorium. Logiki nie kopiuje się w dwóch miejscach.
 
 ## 1. Położenie
 
 | Element | Położenie w repozytorium danaco-code-mcp |
 |---|---|
-| silnik | `services/git-test/src/danaco_git_test/` |
-| testy silnika | `services/git-test/tests/` |
+| biblioteka | `services/git-test/src/danaco_git_test/` |
+| testy biblioteki | `services/git-test/tests/` |
 | narzędzie MCP | `services/git/src/danaco_git/git_test_tool.py` |
 | test narzędzia | `services/git/tests/test_git_test_tool.py` |
 | korpus obszarów | `services/git-test/src/danaco_git_test/corpus/<obszar>/<przypadek>/` |
 | program uruchamiający polecenie | `services/git-test/bin/danaco-git-test` |
 
-Narzędzie `git_test_tool.py` dodaje katalog silnika do `sys.path` względem własnego położenia; serwer MCP dodaje go w `services/server/src/mcp_server.py`.
+Narzędzie `git_test_tool.py` dodaje katalog biblioteki do `sys.path` względem własnego położenia; serwer MCP dodaje go w `services/server/src/mcp_server.py`.
 
-Kod silnika nie zawiera ścieżek serwera (`/danaco-nexus`, `/etc/danaco`, katalogów kont); pilnuje tego test `test_the_engine_code_has_no_host_paths`.
+Kod biblioteki nie zawiera ścieżek serwera: katalogów platformy hosta, katalogu sekretów ani katalogów kont. Pilnuje tego test
+`test_the_engine_code_has_no_host_paths` modułu `services/git-test/tests/test_settings.py`.
 
 ## 2. Obszar (moduł wtyczki)
 
@@ -45,7 +46,7 @@ Pola klasy:
 
 Metody:
 
-- `analyze(self, ctx: AreaContext) -> list[Finding]` — zwraca ustalenia; to jedyna metoda wymagana. Silnik owija wynik w krok ze statusem i czasem.
+- `analyze(self, ctx: AreaContext) -> list[Finding]` — zwraca ustalenia; to jedyna metoda wymagana. Biblioteka owija wynik w krok ze statusem i czasem.
 - `run(self, ctx) -> list[AreaResult]` — nadpisuje się tylko wtedy, gdy obszar chce zwrócić kilka kroków (na przykład po jednym na ekosystem). Domyślna implementacja:
   - `ProgramMissing` daje krok `missing` z instrukcją (błąd, nie pominięcie);
   - `ProviderError` daje krok `fail`;
@@ -122,7 +123,7 @@ Konfiguracja repozytorium (progi, wyjątki, ustawienia obszaru) leży w `.github
 Programy zewnętrzne (lintery, analizatory, PostgreSQL, przeglądarka, programy SEO) obszar uruchamia wyłącznie przez `ctx.run_program`. Kolejność źródeł:
 
 1. lokalnie: katalogi z `PROGRAMS_DIR`, potem PATH; `extra` dodaje katalogi projektu (na przykład `node_modules/.bin`, `.venv/bin`);
-2. zdalnie, gdy skonfigurowano `REMOTE_URL`: serwer MCP Danaco po HTTPS (sesja `initialize`, potem `tools/call`), narzędzie z `REMOTE_TOOL`; silnik wysyła pliki wejściowe (`files={ścieżka: bajty}`, base64), program, argumenty i limit czasu, a odbiera `exit_code`, `stdout`, `stderr` i pliki wynikowe. Program znaleziony lokalnie nigdy nie idzie na serwer zdalny.
+2. zdalnie, gdy skonfigurowano `REMOTE_URL`: serwer MCP Danaco po HTTPS (sesja `initialize`, potem `tools/call`), narzędzie z `REMOTE_TOOL`; biblioteka wysyła pliki wejściowe (`files={ścieżka: bajty}`, base64), program, argumenty i limit czasu, a odbiera `exit_code`, `stdout`, `stderr` i pliki wynikowe. Program znaleziony lokalnie nigdy nie idzie na serwer zdalny.
 
 Brak programu w obu źródłach to `ProgramMissing` z instrukcją (co zainstalować, które zmienne ustawić) i krok `missing`: błąd, nie pominięcie. Postać argumentów i wyniku narzędzia zdalnego jest zebrana w dwóch metodach (`RemoteProvider.remote_arguments` i `remote_result`); schemat `ProgramsRun` po stronie serwera wymaga potwierdzenia na żywym serwerze (w testach jest podstawiony zastępnik połączenia).
 
@@ -130,7 +131,7 @@ Obszar, który potrzebuje całych plików projektu na hoście zdalnym, przekazuj
 
 ## 5. Korpus
 
-Każdy obszar ma korpus wstrzykniętych błędów: `danaco_git_test/corpus/<obszar>/<przypadek>/{case.json, bug/, fixed/}`. Test `tests/test_corpus.py` uruchamia wszystkie przypadki silnikiem.
+Każdy obszar ma korpus wstrzykniętych błędów: `danaco_git_test/corpus/<obszar>/<przypadek>/{case.json, bug/, fixed/}`. Test `tests/test_corpus.py` uruchamia wszystkie przypadki biblioteką.
 
 `case.json`:
 
@@ -155,7 +156,7 @@ Moduł technik (`detect_*.py`, `rules_*.py`) jest obszarem albo kilkoma obszaram
 
 ## 8. Testy
 
-`python3 -m pytest -n auto services/git-test/tests services/git/tests/test_git_test_tool.py tests/git-test` z katalogu repozytorium (silnik, narzędzie MCP i skrypt repozytorium).
+`python3 -m pytest -n auto services/git-test/tests services/git/tests/test_git_test_tool.py tests/git-test` z katalogu repozytorium (biblioteka, narzędzie MCP i skrypt repozytorium).
 
 ## 9. Obszary wbudowane (stan bieżący)
 
@@ -183,7 +184,7 @@ Moduł technik (`detect_*.py`, `rules_*.py`) jest obszarem albo kilkoma obszaram
 | `design` | full, release | tokeny, kontrast WCAG AA, księga znaku, komponenty i standard interfejsu (`danaco-interface-guard`) | nie |
 | `performance` | full, release | budżety paczek frontendu, regresja benchmarków, lintery wydajności (ruff PERF i prealloc) | nie |
 
-Moduły wykrywania (`detect_*.py`, `rules_*.py`, `jsmutate.py`, `configurability.py`) leżą w `danaco_git_test/techniques/`. Adapter `techniques/compat.py` dostarcza im ustalenie silnika, `need`, `run_tool`, `local_program` i `relative` oraz kieruje uruchomienia przez dostawcę programów bieżącego przebiegu: program lokalny działa lokalnie, a gdy go nie ma i skonfigurowano serwer zdalny, uruchomienie idzie na serwer razem z plikami śledzonymi repozytorium (limit 64 MiB; przekroczenie to błąd z opisem).
+Moduły wykrywania (`detect_*.py`, `rules_*.py`, `jsmutate.py`, `configurability.py`) leżą w `danaco_git_test/techniques/`. Adapter `techniques/compat.py` dostarcza im ustalenie biblioteki, `need`, `run_tool`, `local_program` i `relative` oraz kieruje uruchomienia przez dostawcę programów bieżącego przebiegu: program lokalny działa lokalnie, a gdy go nie ma i skonfigurowano serwer zdalny, uruchomienie idzie na serwer razem z plikami śledzonymi repozytorium (limit 64 MiB; przekroczenie to błąd z opisem).
 
 Korpus etapu 2 (51 przypadków) leży w `danaco_git_test/corpus/<obszar>/<ekosystem>-<przypadek>/`; korpus uruchamia `services/git-test/tests/test_corpus.py`. Pliki korpusu są danymi testowymi z celowymi błędami: w repozytorium muszą być objęte `header_exempt` (wzorzec `**/corpus/**`).
 

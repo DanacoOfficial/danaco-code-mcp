@@ -82,7 +82,7 @@ class ProgramTests(AgentsTestCase):
             self.assertEqual(program.tool_definitions(), {})
 
     def test_gate_applies_the_account_tool_filter(self) -> None:
-        """Filtr narzędzi obszaru AGENTS odrzuca narzędzie spoza listy, a bez głowy filtra przepuszcza wszystkie."""
+        """Filtr narzędzi obszaru AGENTS odrzuca narzędzie spoza listy, a bez przełącznika filtra przepuszcza wszystkie."""
         self.assertIsNone(tools.gate("AgentStart"))
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_AGENTS_TOOLS_FILTER_ENABLED": "1",
                                           "DANACO_CODE_MCP_AGENTS_TOOLS_ALLOWED": "AgentResult,AgentList"}):

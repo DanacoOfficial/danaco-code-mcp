@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Dostęp do istniejących programów Programs i Vm: przygotowanie środowiska procesu i prezentacja wyników dla użytkowników zdalnych.
 
-Moduły `danaco_programs.server`, `danaco_vm.pools` i `danaco_vm.catalog` odczytują położenie katalogu programów ze zmiennych
+Moduły `danaco_programs.server` (z `danaco_programs.programs_settings`), `danaco_vm.pools` i `danaco_vm.catalog` odczytują położenie katalogu programów ze zmiennych
 środowiska podczas importu, więc funkcja `prepare_environment` musi zostać wywołana przed `load_modules`. Funkcja
 `configure_presentation` zastępuje zapis nadmiarowych wyników do plików na dysku serwera ucięciem wyniku, ponieważ użytkownik
 zdalny nie ma dostępu do plików serwera.
@@ -74,8 +74,9 @@ def configure_presentation(modules: Modules, limit: int) -> None:
     def cut_three(text: str, pool: str, label: str) -> str:
         return limit_text(text, limit)
 
-    setattr(modules.server, "deliver", cut_two)
-    setattr(modules.server, "RESULT_LIMIT", limit)
+    programs_settings = importlib.import_module("danaco_programs.programs_settings")  # Moduł server odczytuje deliver i RESULT_LIMIT z tego modułu.
+    setattr(programs_settings, "deliver", cut_two)
+    setattr(programs_settings, "RESULT_LIMIT", limit)
     setattr(modules.vm_catalog, "deliver", cut_two)
     setattr(modules.vm_catalog, "RESULT_LIMIT", limit)
     setattr(modules.pools, "clip_result", cut_three)

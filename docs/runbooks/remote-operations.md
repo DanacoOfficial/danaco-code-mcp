@@ -26,7 +26,7 @@ Dokument nie opisuje wdrożenia na żadnym konkretnym serwerze.
 
 ## Jednostka systemd
 
-Wzór jednostki leży w `remote/deploy/danaco-code-mcp-remote.service`. Instalacja polega na skopiowaniu repozytorium do katalogu instalacji, utworzeniu
+Wzór jednostki leży w `deploy/remote/danaco-code-mcp-remote.service`. Instalacja polega na skopiowaniu repozytorium do katalogu instalacji, utworzeniu
 konta usługi, zapisaniu pliku konfiguracji i klucza w katalogu `/etc/danaco-code-mcp` oraz skopiowaniu jednostki do katalogu jednostek systemd:
 
 ```
@@ -67,7 +67,7 @@ transferach plików i przy zatrzymaniu usługi. Dzienny limit czasu uruchomień 
 ## Testy
 
 ```
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider remote/tests
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/remote/tests
 ```
 
 Testy uruchamiają usługę w osobnym procesie na wolnym porcie, z próbnym poleceniem `danaco-vm` (sesje jednorazowe w katalogu tymczasowym) i próbną

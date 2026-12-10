@@ -230,7 +230,7 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(core.allowed_tools("FILES"), ("danaco_read", "danaco_glob"))
             self.assertIsNone(core.allowed_tools("SHELL"))
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_FILES_TOOLS_ALLOWED": "danaco_read"}):
-            self.assertIsNone(core.allowed_tools("FILES"))  # Lista bez głowy grupy nie obowiązuje.
+            self.assertIsNone(core.allowed_tools("FILES"))  # Lista bez przełącznika grupy nie obowiązuje.
 
     def test_read_tool_hint(self):
         with mock.patch.dict(os.environ, {}, clear=False):

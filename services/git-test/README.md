@@ -3,13 +3,13 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           services/git-test/README.md -->
-<!-- Responsibility:   Describes the verification engine of the repository. -->
+<!-- Responsibility:   Describes the project verification library danaco_git_test. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          1.1.0 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Silnik weryfikacji projektu (danaco_git_test)
+# Biblioteka weryfikacji projektu (danaco_git_test)
 
 ## Cel
 Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i wierszem, wyjaśnieniem i statusem poprawki. Korzystają z niej narzędzie MCP `GitTest` (grupa narzędzi git), polecenie `danaco-git-test` i skrypt `tools/git-test/git-test.py` każdego repozytorium Danaco (skrypt nie zawiera kontroli, tylko przekazuje wywołanie temu pakietowi). Działa na każdym hoście: konfiguracja wyłącznie zmiennymi `DANACO_CODE_MCP_GIT_TEST_<NAZWA>`, programy zewnętrzne z PATH, katalogów ze zmiennej albo z serwera MCP po HTTPS.
@@ -41,7 +41,7 @@ Jedna biblioteka Pythona, która sprawdza projekt Danaco: ustalenia z plikiem i 
 | `danaco_git_test/techniques/performance/` | budżety paczek (`bundles.py`), regresja benchmarków (`benchmarks.py`), lintery wydajności (`lint.py`) |
 | `danaco_git_test/cli.py` | polecenie `danaco-git-test` (`python3 -m danaco_git_test`, launcher `bin/danaco-git-test`) z poziomami haków |
 | `plugin-interface.md` | opis interfejsu wtyczek: obszary, dostawca programów, korpus, narzędzie MCP |
-| `tests/` | testy silnika (`python3 -B -m unittest discover -s tests -p 'test_*.py'`) |
+| `tests/` | testy biblioteki (`python3 -B -m unittest discover -s tests -p 'test_*.py'`) |
 
 Pełny opis interfejsu wtyczek: plik `plugin-interface.md` w tym katalogu.
 
@@ -88,7 +88,7 @@ Obszary uruchamiające testy i programy projektu (`tests`, `race`, `mutation`, `
 `shell-tests`) działają z własnym katalogiem tymczasowym przebiegu (zmienne `TMPDIR`, `TEMP` i `TMP` programów potomnych; środowisko procesu, na przykład
 serwera MCP, pozostaje bez zmian). Reguła `tests.leaves-no-files` zgłasza plik pozostawiony w tym katalogu, nowy plik nieśledzony w repozytorium i nowy wpis
 w katalogu projektu. Katalogi pozostałości uruchomień (`node_modules`, `__pycache__`, `.pytest_cache`, `.hypothesis`, `.mypy_cache`, `.ruff_cache`, `mutants.out`,
-`.nyc_output` oraz `fuzz/artifacts`, `fuzz/corpus` i `fuzz/coverage`), które w całości powstały w trakcie przebiegu, silnik usuwa po przebiegu każdego zakresu
+`.nyc_output` oraz `fuzz/artifacts`, `fuzz/corpus` i `fuzz/coverage`), które w całości powstały w trakcie przebiegu, biblioteka usuwa po przebiegu każdego zakresu
 i nie zgłasza ich jako wycieku testów projektu; wiersz opisu kroku reguły wymienia usunięte katalogi.
 
 ## Dopasowanie do repozytorium
@@ -149,14 +149,14 @@ pole `fixes` (lista zmian z polami `area`, `path`, `change`, `stat`, `reason`, `
 Agenci i hooki projektów Danaco (narzędzie MCP, polecenie), wydania na innych hostach (polecenie) i autorzy obszarów kontroli.
 
 ## Sprzątanie
-Silnik tworzy katalog roboczy przebiegu w `DANACO_CODE_MCP_GIT_TEST_WORKDIR` i usuwa go po przebiegu; testy używają katalogów tymczasowych i nic po sobie nie zostawiają.
+Biblioteka tworzy katalog roboczy przebiegu w `DANACO_CODE_MCP_GIT_TEST_WORKDIR` i usuwa go po przebiegu; testy używają katalogów tymczasowych i nic po sobie nie zostawiają.
 
 ## Progi i ścieżki obszarów
 
 Każdy próg i każdą ścieżkę obszaru (na przykład `max_complexity` obszaru `rules-length`, `test_timeout` obszaru `tests`, `site` obszaru `runtime`) ustawia sekcja `areas.<obszar>` pliku `.github/git-test.json`
 albo zmienna `DANACO_CODE_MCP_GIT_TEST_AREA_<OBSZAR>_<KLUCZ>` (obszar wielkimi literami, myślniki jako podkreślenia, klucz wielkimi literami; na przykład
 `DANACO_CODE_MCP_GIT_TEST_AREA_RULES_LENGTH_MAX_COMPLEXITY=12`). Wartość to JSON (liczba, lista, napis w cudzysłowie) albo zwykły napis; zmienna ma pierwszeństwo przed plikiem. Wartości domyślne
-zapisano w kodzie obszaru, a wykaz zmiennych silnika wypisuje `danaco-git-test --list-areas`. Kod silnika nie zawiera ścieżek serwera; programy znajduje dostawca lokalny
+zapisano w kodzie obszaru, a wykaz zmiennych biblioteki wypisuje `danaco-git-test --list-areas`. Kod biblioteki nie zawiera ścieżek serwera; programy znajduje dostawca lokalny
 (`DANACO_CODE_MCP_GIT_TEST_PROGRAMS_DIR`, PATH), a gdy ich nie ma, dostawca zdalny serwera MCP po HTTPS (`DANACO_CODE_MCP_GIT_TEST_REMOTE_URL`).
 
 ## Język zgodności komentarzy
@@ -278,7 +278,7 @@ Przebieg jednej maszyny przez gniazdo `DANACO_CODE_MCP_GIT_TEST_BROKER_SOCKET` (
    nazwą projektu jest katalog nad `repository`, a poza tym układem nazwa katalogu repozytorium;
 2. `przeslij`: archiwum tar.gz drzewa commita `HEAD` (bez zmian niezatwierdzonych) z kodem pakietu `danaco_git_test` w katalogu
    `.danaco-git-test/engine`;
-3. `polecenie`: w katalogu `~/praca` konta `danaco` maszyny (`/home/danaco/praca`) repozytorium git z przesłanego drzewa, środowisko `/opt/danaco-test/env.sh` pakietu
+3. `polecenie`: w katalogu `~/praca` konta `danaco` maszyny repozytorium git z przesłanego drzewa, środowisko `/opt/danaco-test/env.sh` pakietu
    testowego i `python3 -m danaco_git_test.cli --scope <zakres> --mode report --no-run-log --json`; raport JSON wraca za znacznikiem
    `@@danaco-git-test-report@@`;
 4. `koniec` zawsze, także po błędzie polecenia; broker usuwa warstwy sesji, więc kolejny przebieg startuje z tego samego pakietu.

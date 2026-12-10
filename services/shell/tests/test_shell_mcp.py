@@ -654,7 +654,7 @@ class DirectoryAndEnvironmentTests(ShellCase):
     def test_account_filter_refuses_tool_outside_the_list(self):
         filter_on = {"DANACO_CODE_MCP_SHELL_TOOLS_FILTER_ENABLED": "1", "DANACO_CODE_MCP_SHELL_TOOLS_ALLOWED": "Jobs"}
         with mock.patch.dict(os.environ, {"DANACO_CODE_MCP_SHELL_TOOLS_ALLOWED": "Jobs"}):
-            self.assertEqual(self.text(self.run_shell("echo a")), "a")  # Bez głowy grupy filtr nie działa.
+            self.assertEqual(self.text(self.run_shell("echo a")), "a")  # Bez przełącznika grupy filtr nie działa.
         with mock.patch.dict(os.environ, filter_on):
             self.assertRegex(self.text(self.run_shell("echo a")), r"^ERR disabled: ")
             self.assertEqual(self.text(self.job(action="list")), "0")

@@ -12,7 +12,7 @@
 Description=App
 
 [Service]
-ExecStart=/srv/nexus/bin/run
+ExecStart=/srv/platform/bin/run
 
 [Install]
 WantedBy=multi-user.target

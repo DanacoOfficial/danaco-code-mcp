@@ -25,7 +25,7 @@ from programs_support import Client
 
 RUN = "ProgramsRun"
 FAST_PROGRESS = {"DANACO_CODE_MCP_CORE_PROGRESS_AFTER_MS": "0", "DANACO_CODE_MCP_CORE_PROGRESS_INTERVAL_MS": "100"}
-HEADER = r"Zadanie \d{8}-\d{6}-[0-9a-f]{6} na danaco-nexus \(lokalnie\): kod wyjścia 0, czas \d+\.\d s\."
+HEADER = r"Zadanie \d{8}-\d{6}-[0-9a-f]{6} na \S+ \(lokalnie\): kod wyjścia 0, czas \d+\.\d s\."
 
 
 class RunServer:

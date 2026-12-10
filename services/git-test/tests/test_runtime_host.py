@@ -58,15 +58,15 @@ class HostTree(unittest.TestCase):
 
 class SymbolicLinks(HostTree):
     def test_current_link_to_release_resolves_inside_host_root(self):
-        self.write("srv/nexus/releases/one/deploy/run.sh", "#!/bin/sh\n", 0o755)
-        os.symlink("/srv/nexus/releases/one", os.path.join(self.host, "srv", "nexus", "current"))
-        self.unit("a.service", "ExecStart=/srv/nexus/current/deploy/run.sh")
+        self.write("srv/platform/releases/one/deploy/run.sh", "#!/bin/sh\n", 0o755)
+        os.symlink("/srv/platform/releases/one", os.path.join(self.host, "srv", "platform", "current"))
+        self.unit("a.service", "ExecStart=/srv/platform/current/deploy/run.sh")
         self.assertEqual(self.rules(self.run_area()), [])
 
     def test_current_link_to_release_without_script_is_reported(self):
-        self.write("srv/nexus/releases/two/deploy/other.sh", "x\n", 0o755)
-        os.symlink("releases/two", os.path.join(self.host, "srv", "nexus", "current"))
-        self.unit("a.service", "ExecStart=/srv/nexus/current/deploy/run.sh")
+        self.write("srv/platform/releases/two/deploy/other.sh", "x\n", 0o755)
+        os.symlink("releases/two", os.path.join(self.host, "srv", "platform", "current"))
+        self.unit("a.service", "ExecStart=/srv/platform/current/deploy/run.sh")
         self.assertEqual(self.rules(self.run_area()), ["runtime-host.unit-exec-missing"])
 
     def test_link_loop_is_not_followed_forever(self):

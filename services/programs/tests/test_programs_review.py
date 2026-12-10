@@ -215,7 +215,7 @@ class RunInputTests(ReviewTestCase):
 
     def test_fetch_timeout_is_reported_as_fetch_error(self):
         job = server.RunJob("true", [], 10, "j", str(self.root / "job"), str(self.root / "results"), True, {})
-        with mock.patch.object(server.subprocess, "run", side_effect=subprocess.TimeoutExpired("rsync", 600)):
+        with mock.patch.object(subprocess, "run", side_effect=subprocess.TimeoutExpired("rsync", 600)):
             self.assertIn("TimeoutExpired", server.fetch_results(job))
 
     def test_unexpected_exception_after_start_marks_preview_as_error(self):

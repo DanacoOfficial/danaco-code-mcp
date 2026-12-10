@@ -12,7 +12,7 @@
 Description=App
 
 [Service]
-WorkingDirectory=/srv/environments/stage/nexus/data/work
+WorkingDirectory=/srv/environments/stage/platform/data/work
 ExecStart=/usr/bin/postgres
 
 [Install]

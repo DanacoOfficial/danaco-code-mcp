@@ -36,14 +36,14 @@ narzędziem `VmCatalog` przeniesionym z programu Programs; pula `windows-arm` (W
   czytany przy każdym zapytaniu; powiadomienia o zmianie listy wysyła rdzeń.
 - Sesja maszyny jest jednorazowa: wyniki pobiera się narzędziem Get przed Stop.
 - Start, Stop, Status, Screenshot, Sheet i Preview zasilają panel maszyn podglądu operatora (zdarzenia rodzaju `vm`).
-- `VmCatalog` czyta `vms.json` i skille z katalogu programów (`DANACO_CODE_MCP_CATALOG` albo katalog nexusa); w trybie remote korzysta z kopii
+- `VmCatalog` czyta `vms.json` i skille z katalogu programów (`DANACO_CODE_MCP_CATALOG` albo `<katalog programów>/catalog`); w trybie remote korzysta z kopii
   odświeżanej przez program Programs, a przy wyłączonym Programs odświeża własną kopię `vms.json` i skilli w wątku tła.
 
 ## Uruchomienie i testy
 
 ```
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' | python3 services/server/src/mcp_server.py
-PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider vm/tests
+PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/vm/tests
 python3 services/server/src/check_tool_names.py --list
 ```
 

@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           deploy/README.md -->
-<!-- Responsibility:   Documents README.md. -->
+<!-- Responsibility:   Documents the release and configuration deployment of the Danaco MCP server on a host. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          1.0.0, 2026-12-05 -->
@@ -13,11 +13,21 @@
 | | |
 |---|---|
 | **Przedmiot** | Przełączenie sesji Danaco Code CLI z serwerów `danaco-*-mcp` (także `danaco-agents-mcp`) na serwer `Danaco` (`mcp__Danaco__<Narzędzie>`) z 29 pozycjami startowymi |
-| **Programy** | `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/deploy/releases.py` (wydania: `build`, `stage`, `promote`, `rollback`, `status`, `prune`) i `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/deploy/danaco_code_mcp_deploy.py` (konfiguracje serwera MCP) |
-| **Przepis** | `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/deploy/release.conf` (czytany z budowanego commita) |
+| **Programy** | `deploy/releases.py` (wydania: `build`, `stage`, `promote`, `rollback`, `status`, `prune`; model wydania, blokada i dziennik w `deploy/release_model.py`) i `deploy/danaco_code_mcp_deploy.py` (konfiguracje serwera MCP) |
+| **Przepis** | `deploy/release.conf` (czytany z budowanego commita) |
 | **Tryby konfiguracji** | `--check` (domyślny, bez zapisu; kod 1, gdy cokolwiek wymaga zmiany), `--diff` (pełne różnice), `--apply`, `--rollback KOPIA` |
-| **Wymaganie** | `--apply`: konto root w sesji uwierzytelnionej przez Danaco Official (guard konfiguracji chroni `/danaco-nexus/danaco-programs` i `/danaco-nexus/danaco-config`) |
+| **Wymaganie** | `--apply`: konto root w sesji uwierzytelnionej przez Danaco Official (guard konfiguracji chroni `<katalog programów>` i `<katalog konfiguracji>`) |
 | **Wynik** | jedno wykonanie `--apply` przenosi agentów w tle do serwera Danaco i daje profilom pozycje startowe grup |
+
+## Oznaczenia ścieżek
+
+| Oznaczenie | Znaczenie | Wartość |
+|---|---|---|
+| `<katalog projektu>` | katalog z klonem `repository/`, drzewami roboczymi `worktrees/`, wydaniami `releases/`, środowiskami `environments/{staging,production}` i dziennikiem `logs/deployments.tsv` | katalog nadrzędny wspólnego katalogu git klonu (`git rev-parse --git-common-dir`); opcja `--project` programu `deploy/releases.py` |
+| `<katalog programów>` | katalog instalacji programów Danaco hosta | `DANACO_CODE_MCP_PROGRAMS_ROOT`, domyślnie `/<host>/danaco-programs` |
+| `<katalog konfiguracji>` | korzeń repozytoriów konfiguracji platformy | `DANACO_CODE_MCP_CONFIG_ROOT`, domyślnie `/<host>/danaco-config` |
+
+`<host>` oznacza nazwę hosta przed pierwszą kropką. Ścieżki względne w tym dokumencie odnoszą się do korzenia repozytorium.
 
 ## 0. Wydania: budowa, poczekalnia, produkcja
 
@@ -29,7 +39,7 @@ poczekalnię (staging) i dopiero potem trafia na produkcję; konfiguracje serwer
 | Budowa | `python3 deploy/releases.py build [--commit REF]` | `releases/<RRRRMMDD-GGMMSS>-<commit>`: `git archive` ścieżek `parts` z `release.conf`, bez `tests` i `__pycache__`, `compileall` z kontrolą kodu wyjścia, `manifest.json` z sumami SHA-256, prawa 0555 i 0444 bez ACL; commit spoza `origin/main` jest odrzucany |
 | Poczekalnia | `python3 deploy/releases.py stage <wydanie>` | kontrola stanu (zgodność plików z manifestem, serwer po stdio: `initialize`, `tools/list`, kod wyjścia 0, co najmniej `min_tools` narzędzi), potem dowiązanie `environments/staging/danaco-code-mcp` |
 | Sprawdzenie | nowa sesja z serwerem wskazującym `environments/staging/danaco-code-mcp` | wywołanie narzędzi grup Files, Git, Vm i Agents |
-| Produkcja | `python3 deploy/releases.py promote` (zgoda `/wydanie`) | ponowna kontrola stanu i `danaco-release-check`, potem dowiązania `environments/production/danaco-code-mcp` i `/danaco-nexus/danaco-programs/agents/danaco-code-mcp` |
+| Produkcja | `python3 deploy/releases.py promote` (zgoda `/wydanie`) | ponowna kontrola stanu i `danaco-release-check`, potem dowiązania `environments/production/danaco-code-mcp` i `<katalog programów>/agents/danaco-code-mcp` (pole `install_link` przepisu) |
 | Konfiguracje | `python3 deploy/danaco_code_mcp_deploy.py --apply`, potem `danaco-code-cli-admin render` | tylko przy zmianie nazw narzędzi albo pierwszym przejściu; kolejne wydania zmieniają wyłącznie dowiązanie produkcji |
 | Wycofanie | `python3 deploy/releases.py rollback` | produkcja wraca do wydania z kolumny `poprzednie` dziennika, po kontroli stanu |
 
@@ -41,11 +51,11 @@ albo produkcję, używane przez procesy i młodsze niż `min_age_days` zostają.
 
 | Element | Ścieżka | Zmiana |
 |---|---|---|
-| Instalacja | `/danaco-nexus/danaco-programs/agents/danaco-code-mcp` | dowiązanie do `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/environments/production/danaco-code-mcp` (sekcja 0); `--apply` nie kopiuje kodu z drzewa roboczego |
-| Wrapper | `/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-code-mcp.py` | `runpy` uruchamia `danaco-code-mcp/services/server/src/mcp_server.py` |
-| Wykaz serwerów | `/danaco-nexus/danaco-programs/agents/danaco-mcp/servers.tsv` | wiersze 10 serwerów zastąpionych (z `danaco-agents-mcp`) usunięte, dopisany `Danaco	danaco-code-mcp.py` |
-| Pliki legacy agentów | `/danaco-nexus/danaco-programs/agents/danaco-mcp/danaco-agents-mcp.py`, `background_agents.py` | program `agents` serwera Danaco nie czyta plików spoza wydania (logika w `services/agents`); `background_agents.py` zastępuje kopia modułu zgodności `deploy/compat/agents/background_agents.py` z wydania produkcyjnego, którą hooki importują dalej pod tą samą nazwą; `danaco-agents-mcp.py` trafia do kosza po potwierdzeniu działania wydania (krok konta root) |
-| Launcher | `/danaco-nexus/danaco-config/danaco-code-cli-config/code-cli/danaco-code-cli-launcher` | `MCP_PROGRAMS`: wpis `danaco-code-mcp.py`; widok wymiany agentów (`EXCHANGE_TOOLS`) rozpoznaje także `mcp__Danaco__Agent{Start,Send,Stop,Result}` |
+| Instalacja | `<katalog programów>/agents/danaco-code-mcp` | dowiązanie do `<katalog projektu>/environments/production/danaco-code-mcp` (sekcja 0); `--apply` nie kopiuje kodu z drzewa roboczego |
+| Wrapper | `<katalog programów>/agents/danaco-mcp/danaco-code-mcp.py` | `runpy` uruchamia `danaco-code-mcp/services/server/src/mcp_server.py` |
+| Wykaz serwerów | `<katalog programów>/agents/danaco-mcp/servers.tsv` | wiersze 10 serwerów zastąpionych (z `danaco-agents-mcp`) usunięte, dopisany `Danaco	danaco-code-mcp.py` |
+| Dawne pliki agentów | `<katalog programów>/agents/danaco-mcp/danaco-agents-mcp.py`, `background_agents.py` | program `agents` serwera Danaco nie czyta plików spoza wydania (logika w `services/agents`); `background_agents.py` zastępuje kopia modułu zgodności `deploy/compat/agents/background_agents.py` z wydania produkcyjnego, którą hooki importują dalej pod tą samą nazwą; `danaco-agents-mcp.py` trafia do kosza po potwierdzeniu działania wydania (krok konta root) |
+| Launcher | `<katalog konfiguracji>/danaco-code-cli-config/code-cli/danaco-code-cli-launcher` | `MCP_PROGRAMS`: wpis `danaco-code-mcp.py`; widok wymiany agentów (`EXCHANGE_TOOLS`) rozpoznaje także `mcp__Danaco__Agent{Start,Send,Stop,Result}` |
 | Profile | pliki `tools.json` w `danaco-users-config` i `danaco-code-cli-config/templates` | nazwy `mcp__danaco-<serwer>__danaco_*` na `mcp__Danaco__*`; narzędzia nowe (Monitor, PowerShell, SearchWeb, SearchCode, Lsp, Cron*, Git*) w profilach z odpowiednikiem; pozycje startowe `mcp__Danaco__Danaco<Grupa>` (sekcja „Pozycje startowe i zmienna DANACO_CODE_MCP_CORE_GROUPS”) |
 | Poprawki konfiguracji | `CONFIG_PATCHES` | dopisanie nazw `mcp__Danaco__…` obok dawnych w hookach, regułach, walidatorze, `managed-settings.json`, `manifest.tsv` i `acl-policy.sh` (sekcja „Poprawki konfiguracji (CONFIG_PATCHES)”) |
 | Hooki i reguły | `danaco-server-config`, `danaco-code-cli-config` | wykaz pozostałych odwołań do nazw zastąpionych (`--check`): opisy i teksty, do przeglądu |
@@ -100,7 +110,7 @@ konfiguracji i zawiera już wszystkie nazwy dopisywane przez poprawkę.
 | `hooks/work-mode/scripts/wait_limits.py` | limit `wait_s` także dla `AgentResult` |
 | `hooks/work-mode/scripts/account_variables.py` | `TOOLS_AGENTS_IN_BACKGROUND`: nazwy `Agent*` |
 | `code-cli/danaco-code-cli-launcher` | `EXCHANGE_TOOLS` z `mcp__Danaco__Agent…`, akcja zamieniana na małe litery |
-| `managed/danaco-nexus/managed-settings.json` | `rewakeSummary` wskazuje `mcp__Danaco__AgentResult` |
+| `managed/<host>/managed-settings.json` | `rewakeSummary` wskazuje `mcp__Danaco__AgentResult` |
 | `hooks/gate/programs_hook.py` | `MCP_WITHOUT_REMINDER` pomija pozycje grup `mcp__Danaco__Danaco\w+` |
 
 Bez poprawki (same opisy albo dane programu agentów): `exec_table.py`, `team.py`, `chat_silence.py`, `subagent_channel.py`,
@@ -112,11 +122,13 @@ w `event_handler.py`. Teksty `hooks/messages.json` z nazwami `danaco_agent_*` wy
 
 ## 5. Procedura
 
-1. Bramka repozytorium: `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/tools/gate.sh` daje kod 0.
-2. Plan: `python3 /danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/deploy/danaco_code_mcp_deploy.py --check --diff` daje brak wiersza
+Polecenia wykonuje się w korzeniu klonu `<katalog projektu>/repository`.
+
+1. Bramka repozytorium: `tools/gate.sh` daje kod 0.
+2. Plan: `python3 deploy/danaco_code_mcp_deploy.py --check --diff` daje brak wiersza
    „Nazwy bez odpowiednika”, przegląd różnic i wykazu odwołań hooków.
-3. `sudo python3 /danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/deploy/danaco_code_mcp_deploy.py --apply` (sesja uwierzytelniona): kopia
-   plików w `danaco-code-mcp-backups/<data>-<rewizja>`, nowe wydanie, zapis plików z zachowaniem konta i grupy pliku, trybu i ACL.
+3. `sudo python3 deploy/danaco_code_mcp_deploy.py --apply` (sesja uwierzytelniona): kopia
+   plików w `<katalog programów>/agents/danaco-code-mcp-backups/<data>-<rewizja>`, nowe wydanie, zapis plików z zachowaniem konta i grupy pliku, trybu i ACL.
 4. `sudo danaco-code-cli-admin render`, potem kontrola: `danaco-mcp-deploy --check` (serwery z `servers.tsv` w `launch.json`;
    `danaco-agents-mcp` nie występuje).
 5. Nowa sesja: w wykazie narzędzi 29 pozycji startowych; wywołanie `mcp__Danaco__DanacoShell` dodaje Bash, PowerShell, Jobs i Monitor;
@@ -124,8 +136,8 @@ w `event_handler.py`. Teksty `hooks/messages.json` z nazwami `danaco_agent_*` wy
 
 ## 6. Wycofanie
 
-`sudo python3 /danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/deploy/danaco_code_mcp_deploy.py --rollback <data>-<rewizja>` przywraca pliki
-z kopii (konto, grupa i prawa z tar, ACL z getfacl; pliki nowe są usuwane), potem `danaco-code-cli-admin render`. Kopia zawiera także cel dowiązania instalacji sprzed `--apply` (plik `install-link.txt`): wycofanie przestawia dowiązanie `danaco-code-mcp` na poprzednie wydanie w `danaco-code-mcp-releases`, a wrapper i `servers.tsv` wracają z tar. Okno między przestawieniem dowiązania a zapisem wrappera trwa ułamek sekundy: sesja uruchomiona dokładnie w tym czasie nie znajdzie punktu wejścia i kończy start błędem; ponowny start sesji wystarcza.
+`sudo python3 deploy/danaco_code_mcp_deploy.py --rollback <data>-<rewizja>` przywraca pliki
+z kopii (konto, grupa i prawa z tar, ACL z getfacl; pliki nowe są usuwane), potem `danaco-code-cli-admin render`. Kopia zawiera także cel dowiązania instalacji sprzed `--apply` (plik `install-link.txt`): wycofanie przestawia dowiązanie `danaco-code-mcp` na cel zapisany w tym pliku, a wrapper i `servers.tsv` wracają z tar. Okno między przestawieniem dowiązania a zapisem wrappera trwa ułamek sekundy: sesja uruchomiona dokładnie w tym czasie nie znajdzie punktu wejścia i kończy start błędem; ponowny start sesji wystarcza.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

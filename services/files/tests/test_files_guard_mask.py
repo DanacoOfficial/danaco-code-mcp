@@ -3,13 +3,13 @@
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
 # Module:           services/files/tests/test_files_guard_mask.py
-# Responsibility:   Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_MCP_CORE_ENABLED`.
+# Responsibility:   Maskowanie wyników narzędzi jest niezależne od przełącznika obszaru `DANACO_CODE_MCP_CORE_ENABLED`.
 # Dependencies:     none
 # Author:           Danaco Official
 # Version:          1.0.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Maskowanie wyników narzędzi jest niezależne od głowy `DANACO_CODE_MCP_CORE_ENABLED`: wyłącza je wyłącznie
-`DANACO_CODE_MCP_CORE_MASK_RESULTS=0` (`Read`, `SearchContent`, `Bash`). Głowa CORE nadal wyłącza dziennik aktywności."""
+"""Maskowanie wyników narzędzi jest niezależne od przełącznika obszaru `DANACO_CODE_MCP_CORE_ENABLED`: wyłącza je wyłącznie
+`DANACO_CODE_MCP_CORE_MASK_RESULTS=0` (`Read`, `SearchContent`, `Bash`). Przełącznik obszaru CORE nadal wyłącza dziennik aktywności."""
 from __future__ import annotations
 
 import os
@@ -45,9 +45,9 @@ def variables(**values: str | None) -> Iterator[None]:
 
 #: Trzy ustawienia opisane krotką: (opis, zmienne, czy wartość ma pozostać widoczna).
 SCENARIOS = (
-    ("głowa CORE=0 nie wyłącza filtra", {HEAD: "0", SWITCH: None}, False),
+    ("przełącznik CORE=0 nie wyłącza filtra", {HEAD: "0", SWITCH: None}, False),
     ("MASK_RESULTS=0 wyłącza filtr", {HEAD: "0", SWITCH: "0"}, True),
-    ("MASK_RESULTS=0 wyłącza filtr przy głowie CORE włączonej", {HEAD: None, SWITCH: "0"}, True),
+    ("MASK_RESULTS=0 wyłącza filtr przy włączonym przełączniku CORE", {HEAD: None, SWITCH: "0"}, True),
     ("ustawienia domyślne maskują", {HEAD: None, SWITCH: None}, False),
     ("MASK_RESULTS=1 maskuje", {HEAD: "0", SWITCH: "1"}, False),
     ("nieczytelna wartość MASK_RESULTS zostawia maskowanie", {HEAD: None, SWITCH: "może"}, False),

@@ -8,7 +8,7 @@
 # Author:           Danaco Official
 # Version:          1.1.0
 # License:          see the LICENSE file or https://www.danaco-group.pl
-"""Polecenie danaco-git-test: ten sam silnik co narzędzie MCP GitTest, do haków, wydań i skryptu `tools/git-test/git-test.py` repozytoriów Danaco;
+"""Polecenie danaco-git-test: ta sama biblioteka co narzędzie MCP GitTest, do haków, wydań i skryptu `tools/git-test/git-test.py` repozytoriów Danaco;
 konfiguracja wyłącznie ze zmiennych DANACO_CODE_MCP_GIT_TEST_* i pliku `.github/git-test.json` repozytorium.
 
 Poziomy haków: `pre-commit` (zakres staged), `pre-push` (zakres changed), `full` i `release`. Tryb wyniku `report` kończy się kodem 0 mimo ustaleń, tryb `block`
@@ -40,7 +40,7 @@ DEFAULT_RESULT_MODE = "block"
 STOPPED_EXIT_CODE = 3
 VARIANTS = ("fast", "vm", "github")
 REMOTE_VARIANTS = {"vm": machines.run_all, "github": github_runner.run_all}
-#: Nazwy etapów skryptu weryfikacji wzorca repozytorium wskazują obszary silnika, więc dotychczasowe wywołania `--only` działają bez zmian.
+#: Nazwy etapów skryptu weryfikacji wzorca repozytorium wskazują obszary biblioteki, więc dotychczasowe wywołania `--only` działają bez zmian.
 STAGE_ALIASES = {
     "static": ("conflicts", "whitespace", "commits", "dead-code"),
     "deep": ("static-deep",),
@@ -71,7 +71,7 @@ STAGE_NUMBERS = {
 
 def build_parser() -> argparse.ArgumentParser:
     """Buduje parser argumentów polecenia; opcje skryptu `tools/git-test/git-test.py` wzorca repozytorium są przyjmowane bez zmian."""
-    parser = argparse.ArgumentParser(prog="danaco-git-test", description="Weryfikacja projektu Danaco (silnik danaco_git_test).")
+    parser = argparse.ArgumentParser(prog="danaco-git-test", description="Weryfikacja projektu Danaco (biblioteka danaco_git_test).")
     parser.add_argument("--path", "--root", dest="path", default=".", help="katalog w repozytorium (domyślnie bieżący)")
     where = parser.add_mutually_exclusive_group()
     where.add_argument("--level", choices=tuple(LEVELS), help="poziom haka: pre-commit (zakres staged), pre-push (changed), full, release")

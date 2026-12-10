@@ -10,15 +10,15 @@
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Program Session (`session`)
 
-Manifest programu Danaco Session serwera Danaco. Kontrakt programu: `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/docs/architecture/program-contract-v1.md`;
-nazwy narzędzi: `/danaco-nexus/danaco-projects/danaco-code-cli/danaco-code-mcp/repository/docs/architecture/naming-taxonomy.md` (sekcje „Reguły nazewnictwa” i „Program Danaco Session”).
+Manifest programu Danaco Session serwera Danaco. Kontrakt programu: `docs/architecture/program-contract-v1.md`;
+nazwy narzędzi: `docs/architecture/naming-taxonomy.md` (sekcje „Reguły nazewnictwa” i „Program Danaco Session”).
 
 ## Narzędzia
 
-| Nazwa w programie | Po build | Źródłowa | Podgląd | Status |
-|---|---|---|---|---|
-| Report | `Report` | `danaco_report` | `report` — akcje `render` i `export` | zbudowane |
-| Status | `Status` | `danaco_status` | `report` — każde wywołanie | zbudowane |
+| Nazwa w programie | Nazwa narzędzia | Podgląd |
+|---|---|---|
+| Report | `Report` | `report` — akcje `render` i `export` |
+| Status | `Status` | `report` — każde wywołanie |
 
 Port bez zmiany funkcji; zmieniono nazwy narzędzi i odwołania tekstowe (`TaskGet`, `TaskUpdate`, `Jobs`). Program wydzielono z serwera zadań:
 nie importuje programu Tasks.
@@ -56,14 +56,15 @@ Pozostałe akcje raportu (`add`, `show`, `stats`, `config`, `activity`) oraz str
 | `key` | `session` |
 | `status_renderer` | `danaco_session.status` — funkcja `render_markdown` dla zasobu `danaco://session/status` |
 | `setup` | `register_resources` — powiadomienie o zasobie `danaco://session/report.md` po zapisie raportu |
-| obszar | ustawienia `CORE`: `DANACO_CODE_MCP_CORE_REPORT_ENABLED`, `DANACO_CODE_MCP_CORE_STATUS_ENABLED`, głowa `DANACO_CODE_MCP_CORE_ENABLED` |
+| obszar | ustawienia `CORE`: `DANACO_CODE_MCP_CORE_REPORT_ENABLED`, `DANACO_CODE_MCP_CORE_STATUS_ENABLED`, przełącznik obszaru `DANACO_CODE_MCP_CORE_ENABLED` |
 
 ## Moduły
 
 | Moduł | Źródło |
 |---|---|
 | `report.py` | `report_tool.py` (wpisy ręczne, składanie raportu, statystyki, konfiguracja, eksport) |
-| `status.py` | `status_tool.py` (pulpit sesji, render Markdown, etag) |
+| `status.py` | `status_tool.py` (pulpit sesji, odczyt stanu, etag) |
+| `status_render.py` | `status_tool.py` (render tekstu i Markdown pulpitu sesji) |
 | `tools.py` | część raportowa `danaco-tasks-mcp.py` (obsługa akcji `Report`, definicje narzędzi, podgląd, kopie plików) |
 | `taskfiles.py` | nowy: odczyt plików magazynu zadań, bez importu programu Tasks |
 | `program.py` | nowy (`ProgramInfo`) |
@@ -78,7 +79,7 @@ Katalog `tests`: `test_report.py`, `test_report_activity_export.py`, `test_statu
 pakietu `danaco_tasks` (w przeciwnym razie są pomijane); sekcje zadań w tle i agentów zasilają źródła zastępcze, a ich właściwe czytniki testują
 programy shell i agents.
 
-Uruchomienie z katalogu repozytorium: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider session/tests`.
+Uruchomienie z katalogu repozytorium: `PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider services/session/tests`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
