@@ -40,6 +40,14 @@ def read(name: str, default: str | None = None) -> str | None:
     return default if value is None else value
 
 
+EXECUTION_PLACE_VARIABLE = PREFIX + "EXECUTION_PLACE"
+
+
+def execution_place() -> str:
+    """Funkcja zwraca miejsce wykonania przebiegu: `machine` (sesja testowa brokera), `github` (maszyna GitHub) albo pusty napis na hoście serwera."""
+    return (read(EXECUTION_PLACE_VARIABLE, "") or "").strip().lower()
+
+
 def process_environment() -> dict[str, str]:
     """Funkcja zwraca kopię środowiska procesu."""
     return dict(os.environ)
@@ -209,6 +217,7 @@ DESCRIPTION = [
     ("CACHE_MAX_GB", "limit rozmiaru pamięci podręcznej repozytorium w GB (1..100000), z pierwszeństwem przed polem cache_max_gb pliku .github/git-test.json; po przebiegu usuwane są najdawniej używane jednostki (podkatalogi narzędzi, a w katalogach Cargo jednostki kompilacji)", "40"),
     ("TEST_EVENTS_FILE", "plik zdarzeń testów przebiegu (tests.jsonl); ustawia go biblioteka dla programów potomnych, które zapisują wynik każdego testu (plugin pytest, reporter vitest)", "brak (ustawia biblioteka)"),
     ("SHELL_STEPS_FILE", "plik JSON Lines, do którego skrypt tests/run-all.sh zapisuje kroki (step, status, seconds, path, line, detail); ustawia go biblioteka dla skryptu", "brak (ustawia biblioteka)"),
+    ("EXECUTION_PLACE", "miejsce wykonania przebiegu: machine (sesja testowa brokera) albo github; ustawia je polecenie wariantu vm i zadanie wariantu github. Bez niej na hoście kompilatory i narzędzia budowy (cargo, go, node, dotnet, mvn i pokrewne) kończą się błędem z zaleceniem przebiegu w maszynie", "brak (host serwera)"),
     ("BROKER_SOCKET", "gniazdo brokera maszyn wariantu vm (sesje testowe stref linux, windows, windows-arm i android)", "/run/danaco-vm-broker/api.sock"),
     ("GITHUB_CODE_REF", "tag danaco-code-mcp z pakietem danaco_git_test dla workflow wariantu github (wejście code_ref)", "najnowsze wydanie DanacoOfficial/danaco-code-mcp"),
     ("STALL_KILL_SECONDS", "sekundy zawieszenia, po których programy bieżącej jednostki dostają SIGTERM, a jednostka ustalenie engine.step-stalled (10..86400)", "600"),

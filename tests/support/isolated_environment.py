@@ -31,8 +31,8 @@ SCRUBBED_NAMES = ("DANACO_SESSION", "DANACO_CODE_MCP_ACCOUNT", "DANACO_CODE_MCP_
                   "CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS")
 #: Konfiguracja git środowiska (podpisywanie commitów i tagów, tożsamość) nie obowiązuje w repozytoriach testowych.
 GIT_ISOLATION = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
-#: Ustawienia serwera obowiązujące w testach: narzędzie Bash jest ukryte domyślnie, a większość testów programu shell go wywołuje.
-TEST_DEFAULTS = {"DANACO_CODE_MCP_SHELL_BASH": "1"}
+#: Ustawienia serwera obowiązujące w testach: narzędzie Bash jest ukryte domyślnie, a większość testów programu shell go wywołuje; blokada budów na hoście jest wyłączona, bo testy działają w procesie testowym.
+TEST_DEFAULTS = {"DANACO_CODE_MCP_SHELL_BASH": "1", "DANACO_CODE_MCP_GIT_TEST_EXECUTION_PLACE": "machine"}
 _STATE: dict[str, object] = {"scratch": "", "previous": None, "removed": {}, "git": {}}
 
 

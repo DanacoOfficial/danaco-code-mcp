@@ -38,7 +38,8 @@ STRICT_SCOPES = ("full", "release")
 RESULT_MODES = ("report", "block")
 DEFAULT_RESULT_MODE = "block"
 STOPPED_EXIT_CODE = 3
-VARIANTS = ("fast", "vm", "github")
+VARIANTS = ("vm", "github")
+LOCAL = "local"
 REMOTE_VARIANTS = {"vm": machines.run_all, "github": github_runner.run_all}
 #: Nazwy etapów skryptu weryfikacji wzorca repozytorium wskazują obszary biblioteki, więc dotychczasowe wywołania `--only` działają bez zmian.
 STAGE_ALIASES = {
@@ -94,9 +95,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-run-log", action="store_true", help="bez dziennika przebiegu (bez status, watch, stop i resume dla tego przebiegu)")
     parser.add_argument("--snapshot", action="store_true", help="testuje migawkę commita HEAD w drzewie roboczym dziennika; edycja plików w trakcie nie zmienia wyniku")
     parser.add_argument("--follow-commits", action="store_true", help="migawka podąża za nowymi commitami: wykonane obszary ze zmienionymi plikami wracają do kolejki")
-    parser.add_argument("--variant", choices=VARIANTS, default="fast",
-                        help="miejsce wykonania: fast (ten serwer), vm (sesje testowe brokera maszyn) albo github (workflow git-test.yml na maszynach GitHub); "
-                             "vm i github testują platformy z pola platforms w zakresie full albo release")
+    parser.add_argument("--variant", choices=VARIANTS, default="",
+                        help="miejsce wykonania: vm (sesje testowe brokera maszyn, domyślnie) albo github (workflow git-test.yml na maszynach GitHub); "
+                             "oba testują platformy z pola platforms; github tylko w zakresie full albo release. W maszynie przebieg działa lokalnie")
     parser.add_argument("--run-id", default="", help="identyfikator dziennika przebiegu założonego wcześniej (uruchomienie w tle przez narzędzie GitTest)")
     parser.add_argument("--version", action="version", version=f"danaco-git-test {VERSION}")
     return parser
@@ -364,6 +365,12 @@ def github_command(argv: list[str]) -> int:
     return 0
 
 
+def resolve_variant(arguments: argparse.Namespace) -> str:
+    """Funkcja zwraca podany wariant, a bez niego `local` (miejsce wykonania ustawione albo zakres staged lub changed hooków) albo `vm`; host blokuje `host_guard`."""
+    scope = LEVELS[arguments.level] if arguments.level else (arguments.scope or "full")
+    return arguments.variant or (LOCAL if settings.execution_place() or scope in ("staged", "changed") else "vm")
+
+
 def main(argv: list[str] | None = None, resume: runs.RunLog | None = None) -> int:
     """Funkcja main jest punktem wejścia polecenia i zwraca kod wyjścia.
 
@@ -377,6 +384,7 @@ def main(argv: list[str] | None = None, resume: runs.RunLog | None = None) -> in
         return github_command(argv[1:])
     arguments = build_parser().parse_args(argv)
     arguments.argv = argv
+    arguments.variant = resolve_variant(arguments)
     try:
         return run(arguments, resume)
     except (engine.GitTestError, registry.RegistryError, settings.SettingsError, runs.RunError, follow.SnapshotError) as error:

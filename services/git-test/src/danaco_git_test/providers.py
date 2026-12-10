@@ -66,7 +66,9 @@ class LocalProvider:
         return self.locate(program, extra) is not None
 
     def run(self, program: str, arguments: Sequence[str], cwd: str, *, extra: Sequence[str] = (), env: Mapping[str, str] | None = None, stdin: str | None = None, timeout: int | None = None) -> RunResult:
-        """Uruchamia program lokalnie w katalogu cwd; przekroczenie czasu to ProviderError."""
+        """Uruchamia program lokalnie w katalogu cwd; przekroczenie czasu to ProviderError, a kompilator albo narzędzie budowy na hoście poza maszyną to HostBuildRefused."""
+        from danaco_git_test import host_guard  # noqa: PLC0415  Import przy wywołaniu przerywa cykl: moduł blokady importuje ProviderError z tego modułu.
+        host_guard.check(program)
         executable = self.locate(program, extra)
         if executable is None:
             raise ProgramMissing(program, [f"PATH i katalogi lokalne ({', '.join(self.directories) or 'brak katalogów w ' + PREFIX + 'PROGRAMS_DIR'})"])

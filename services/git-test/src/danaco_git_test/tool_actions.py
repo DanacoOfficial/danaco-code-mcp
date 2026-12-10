@@ -25,8 +25,9 @@ from danaco_git_test import engine, github_runner, machines, run_commands, run_s
 from danaco_git_test.finding import SEVERITIES, severity_of
 from danaco_git_test.report import Report, breakdown
 
-VARIANTS = ("fast", "vm", "github")
-REMOTE_VARIANTS = ("vm", "github")
+VARIANTS = ("vm", "github")
+REMOTE_VARIANTS = VARIANTS
+DEFAULT_VARIANT = "vm"
 ACTIONS = ("run", "status", "results", "stop", "resume", "list")
 OUTPUT = "output.txt"
 RESUMABLE = ("stopped", "lost", "error")

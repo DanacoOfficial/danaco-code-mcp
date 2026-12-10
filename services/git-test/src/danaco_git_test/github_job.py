@@ -126,6 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     root = os.path.realpath(arguments.path)
     exclude_package(root)
     environment = settings.child_environment()
+    environment[settings.EXECUTION_PLACE_VARIABLE] = "github"
     if arguments.machine == "android" and settings.read("ANDROID_HOME"):
         environment.setdefault(settings.PREFIX + "ANDROID_SDK", settings.read("ANDROID_HOME") or "")
     log = runs.RunLog.create()

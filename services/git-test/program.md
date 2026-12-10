@@ -45,7 +45,7 @@ Opisy narzędzia dla agentów (trzy poziomy serwera Danaco):
 | `mode` | `check`, `fix` | `check` | `check` nie zmienia plików; `fix` stosuje poprawki weryfikowane (rozdział 5) |
 | `scope` | `staged`, `changed`, `full`, `release` | `full` | pliki indeksu, pliki zmienione względem gałęzi bazowej, wszystkie pliki, wszystkie pliki z obszarami wydania |
 | `areas` | identyfikatory obszarów; `["list"]` zwraca wykaz | wszystkie obszary zakresu | zawężenie obszarów |
-| `variant` | `fast`, `vm`, `github` | `fast` | ten serwer, sesje testowe brokera maszyn, workflow GitHub |
+| `variant` | `vm`, `github` | `vm` | sesje testowe brokera maszyn, workflow GitHub |
 | `background` | `true`, `false` | `false` | przebieg w tle; wynik zawiera `run_id` |
 | `follow_commits` | `true`, `false` | `false` | migawka podąża za nowymi commitami |
 | `run_id` | identyfikator przebiegu | najnowszy przebieg | cel akcji `status`, `results`, `stop`, `resume` |
@@ -64,7 +64,7 @@ Opisy narzędzia dla agentów (trzy poziomy serwera Danaco):
 | `--format text\|json`, `--json` | format raportu |
 | `--progress` | wiersz postępu i zdarzenia poprawek na stderr |
 | `--no-run-log`, `--run-id`, `--snapshot`, `--follow-commits` | dziennik przebiegu i migawka commita |
-| `--variant fast\|vm\|github` | miejsce wykonania |
+| `--variant vm\|github` | miejsce wykonania; domyślnie `vm` |
 | `--post-status`, `--target-url` | status commita `danaco/git-test` w GitHub |
 | `--list-areas` | wykaz obszarów, etapów i zmiennych bez uruchamiania |
 | `--version` | wersja pakietu |

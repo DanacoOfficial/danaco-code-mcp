@@ -145,7 +145,7 @@ def remote_command(scope: str, areas: list[str] | None) -> str:
     return (f"cd {WORK_DIRECTORY} && {{ [ -f {KIT_ENVIRONMENT} ] && . {KIT_ENVIRONMENT}; true; }} && "
             f"git init -q && echo {EXCLUDED_DIRECTORY} >> .git/info/exclude && git add -A && "
             "git -c user.name=git-test -c user.email=git-test@localhost -c commit.gpgsign=false commit -q -m snapshot && "
-            f"PYTHONPATH={CODE_DIRECTORY} python3 -m danaco_git_test.cli --path . --scope {scope}{selected} --mode report --no-run-log --json"
+            f"{settings.EXECUTION_PLACE_VARIABLE}=machine PYTHONPATH={CODE_DIRECTORY} python3 -m danaco_git_test.cli --path . --scope {scope}{selected} --mode report --no-run-log --json"
             f" > {REPORT_FILE}; echo {REPORT_MARK}; cat {REPORT_FILE}")
 
 
