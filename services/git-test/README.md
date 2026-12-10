@@ -272,6 +272,10 @@ ani kodu wyjścia.
 
 ## Wariant vm: maszyny wirtualne brokera
 
+Polecenie `danaco-git-test warm [--path P] [--commit C]` buduje ciepłą pamięć projektu (zależności i kompilacja ze skryptu przepisu pakietu testowego)
+w strefie każdej platformy z pola `platforms`; kod wyjścia 1 oznacza, że co najmniej jedna strefa zawiodła, a pozostałe zostały zbudowane. Budowa wymaga
+pustej strefy brokera (bez sesji). Kolejne przebiegi `--variant vm` startują z warstwy projektu zapisanej przez broker.
+
 Opcja `--variant vm` (narzędzie GitTest: `variant=vm`) wykonuje przebieg w sesjach testowych brokera maszyn (moduł `machines.py`), osobno dla
 każdej platformy z pola `platforms` pliku `.github/git-test.json` (domyślnie `["linux"]`). Maszyny działają naraz, a każda jest jednostką
 dziennika przebiegu (postęp, `status`, `stop`, `resume`).

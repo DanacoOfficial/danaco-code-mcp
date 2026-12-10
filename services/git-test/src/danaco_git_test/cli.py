@@ -27,8 +27,8 @@ import sys
 import time
 from collections.abc import Callable, Iterable
 
-from danaco_git_test import (VERSION, budget, engine, follow, github_runner, github_workflow, machines, registry, run_commands, run_session, runs,
-                             settings, status)
+from danaco_git_test import (VERSION, budget, engine, follow, github_runner, github_workflow, machine_warm, machines, registry, run_commands,
+                             run_session, runs, settings, status)
 from danaco_git_test.area import SCOPES
 from danaco_git_test.recorder import Recorder
 from danaco_git_test.report import Report
@@ -376,12 +376,12 @@ def main(argv: list[str] | None = None, resume: runs.RunLog | None = None) -> in
 
     Kod 0 oznacza przebieg zaliczony albo tryb report, 1 przebieg niezaliczony, 2 błąd wywołania, konfiguracji lub statusu, a 3 przebieg
     zatrzymany na prośbę. Pierwszy argument `runs`, `status`, `watch`, `results`, `stop` albo `resume` wybiera polecenie sterowania, a `github`
-    polecenie instalacji workflow."""
+    polecenie instalacji workflow, a `warm` budowę ciepłej pamięci."""
     argv = list(sys.argv[1:] if argv is None else argv)
     if resume is None and argv and argv[0] in run_commands.COMMANDS:
         return run_commands.main(argv)
-    if resume is None and argv[:1] == ["github"]:
-        return github_command(argv[1:])
+    if resume is None and argv[:1] in (["github"], ["warm"]):
+        return (github_command if argv[0] == "github" else machine_warm.main)(argv[1:])
     arguments = build_parser().parse_args(argv)
     arguments.argv = argv
     arguments.variant = resolve_variant(arguments)
