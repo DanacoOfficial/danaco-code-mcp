@@ -221,7 +221,7 @@ obszar z ekosystemami: pliki ich rozszerzeń i manifesty), wracają do kolejki b
 dotyczą najnowszego commita. Migawka znika po przebiegu; obie opcje wymagają dziennika.
 
 Każde polecenie sterowania przyjmuje `--json`. Narzędzie GitTest ma te same akcje (`action`: `run`, `status`, `results`, `stop`, `resume`, `list`),
-pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`fast`; `vm` i `github` zawsze w tle).
+pole `run_id`, przebieg w tle (`background`), stronicowanie ustaleń (`offset`, `limit`) i pole `variant` (`vm` domyślnie albo `github`; oba zawsze w tle).
 
 ## Szybkość: pamięć podręczna, równoległość i budżety czasu
 
@@ -257,7 +257,7 @@ nowych jednostek, a trwające jednostki kończą się normalnie. Wewnątrz obsza
 wykonuje tylko testy dotknięte zmianą (Python, JavaScript i TypeScript, Go, Rust) z pamięcią wyników zależną od skrótów plików. W zakresie `full`
 mutacje obejmują tylko pliki zmienione względem gałęzi bazowej.
 
-**Budżety czasu** (moduł `budget.py`, wariant `fast`, ciepła pamięć podręczna):
+**Budżety czasu** (moduł `budget.py`, ciepła pamięć podręczna):
 
 | Poziom | Budżet | Zmienna |
 |---|---|---|
@@ -274,7 +274,7 @@ ani kodu wyjścia.
 
 Opcja `--variant vm` (narzędzie GitTest: `variant=vm`) wykonuje przebieg w sesjach testowych brokera maszyn (moduł `machines.py`), osobno dla
 każdej platformy z pola `platforms` pliku `.github/git-test.json` (domyślnie `["linux"]`). Maszyny działają naraz, a każda jest jednostką
-dziennika przebiegu (postęp, `status`, `stop`, `resume` jak w wariancie `fast`).
+dziennika przebiegu (postęp, `status`, `stop`, `resume`).
 
 | Platforma (`platforms`) | Strefa brokera |
 |---|---|

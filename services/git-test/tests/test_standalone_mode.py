@@ -37,7 +37,7 @@ class StandaloneMode(support.Repository):
         self.addCleanup(self.bare.cleanup)
         os.symlink(shutil.which("git") or "git", os.path.join(self.bare.name, "git"))
         cleaned = {key: value for key, value in os.environ.items() if not key.startswith("DANACO_CODE_MCP_GIT_TEST_")}
-        patcher = mock.patch.dict(os.environ, {**cleaned, "PATH": self.bare.name}, clear=True)
+        patcher = mock.patch.dict(os.environ, {**cleaned, "PATH": self.bare.name, "DANACO_CODE_MCP_GIT_TEST_EXECUTION_PLACE": "machine"}, clear=True)
         patcher.start()
         self.addCleanup(patcher.stop)
 

@@ -17,8 +17,15 @@ Format według [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), w
 
 ## [Unreleased]
 
+### Changed
+
+- Program `danaco-git-test` i narzędzie GitTest mają dwa warianty: `vm` (domyślny) i `github`; wariant `fast` został usunięty.
+
 ### Added
 
+- Blokada budów na hoście programu `danaco-git-test` (moduł `host_guard.py`): programy zostawiające artefakty (`cargo`, `go`, `npm`, `pytest`,
+  kompilatory i podobne) nie uruchamiają się poza maszyną wirtualną i maszyną GitHub; błąd zaleca `--variant vm` albo `--variant github`.
+  Miejsce wykonania wskazuje zmienna `DANACO_CODE_MCP_GIT_TEST_EXECUTION_PLACE` (`machine` albo `github`), którą ustawiają przebiegi zdalne.
 - Klient Code CLI ze zmienną `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS` większą od zera sam przenosi wywołanie w tło i dostarcza modelowi
   pełny wynik powiadomieniem; serwer nie odpowiada mu wtedy komunikatem „BG job-N” (funkcja `mcp_core.host_background_s`, wyjątek:
   jawne `DANACO_CODE_MCP_CORE_DETACH_AFTER_S`). Narzędzie `Nurt` uruchamia przy takim kliencie proces nurt serve z `NURT_RUN_WAIT`

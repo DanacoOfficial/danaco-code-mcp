@@ -43,7 +43,7 @@ class GitTestToolTests(RepoCase):
         definition = tools.tool_definitions()["GitTest"]
         self.assertEqual(sorted(definition.properties), ["action", "area", "areas", "background", "follow_commits", "format", "limit", "mode", "offset", "path", "rule", "run_id",
                                                          "scope", "severity", "variant"])
-        self.assertEqual(definition.properties["variant"]["enum"], ["fast", "vm", "github"])
+        self.assertEqual(definition.properties["variant"]["enum"], ["vm", "github"])
         self.assertEqual(definition.properties["action"]["enum"], ["run", "status", "results", "stop", "resume", "list"])
         self.assertEqual(definition.properties["mode"]["enum"], ["check", "fix"])
         self.assertEqual(definition.properties["scope"]["enum"], ["staged", "changed", "full", "release"])
@@ -115,7 +115,15 @@ class GitTestToolTests(RepoCase):
             time.sleep(0.2)
         self.assertEqual(status["status"], "passed")
 
+    def on_host(self) -> None:
+        """Przywraca warunki hosta serwera: miejsce wykonania nie jest ustawione, więc przebieg idzie do maszyny."""
+        patcher = mock.patch.dict(os.environ)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("DANACO_CODE_MCP_GIT_TEST_EXECUTION_PLACE", None)
+
     def test_vm_without_the_broker_socket_and_github_are_unavailable(self) -> None:
+        self.on_host()
         for variant in ("vm", "github"):
             with self.subTest(variant=variant):
                 result = self.call(path=self.root, variant=variant)
@@ -124,6 +132,7 @@ class GitTestToolTests(RepoCase):
         self.assertIn("broker.sock", json.dumps(self.call(path=self.root, variant="vm")))
 
     def test_vm_with_the_broker_socket_rejects_fix_mode_and_the_changed_scope(self) -> None:
+        self.on_host()
         write(self.runs.name, "broker.sock", "")
         for arguments in ({"mode": "fix"}, {"scope": "changed"}, {"follow_commits": True}):
             with self.subTest(arguments=arguments):

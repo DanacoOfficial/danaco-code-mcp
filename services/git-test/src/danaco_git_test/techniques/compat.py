@@ -21,6 +21,7 @@ import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
+from danaco_git_test import host_guard
 from danaco_git_test.finding import Finding
 from danaco_git_test.providers import (
     LocalProvider,
@@ -160,6 +161,7 @@ def run_tool(argv: list[str], cwd: str, timeout: int, environment: dict[str, str
             raise ProgramMissing(program[len(REMOTE_MARK):], ["dostawca zdalny nieskonfigurowany"])
         done = chain.remote.run(program[len(REMOTE_MARK):], arguments, cwd, files=_upload(cwd), timeout=timeout)
         return done.code, done.stdout, done.stderr
+    host_guard.check(program)
     environment_final = child_environment()
     environment_final.setdefault("NODE_DISABLE_COMPILE_CACHE", "1")  # Node nie zostawia katalogu node-compile-cache w TMPDIR przebiegu.
     environment_final.update(environment or {})
