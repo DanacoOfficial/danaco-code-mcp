@@ -1,47 +1,59 @@
+<p align="right"><a href="README.md">English</a> · <b>Polski</b></p>
+
+<img src="gallery/showcase/hero.webp" alt="Danaco Code MCP: prawdziwe narzędzia dla agentów AI" width="100%">
+
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-  <img src="assets/banner.png" alt="Danaco Code MCP" width="100%">
-</picture>
+  <a href="docs/tools.pl.md"><b>Narzędzia</b></a> ·
+  <a href="docs/security.pl.md"><b>Bezpieczeństwo</b></a> ·
+  <a href="docs/architecture.pl.md"><b>Architektura</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-code-cli/blob/main/README.pl.md"><b>Danaco Code CLI</b></a>
 </p>
 
-# Danaco Code MCP
+Danaco Code MCP to zestaw narzędzi, którymi agent AI pracuje w Danaco Code CLI. Łączy się przez Model Context Protocol, sprawdza każde wywołanie i zapisuje, co zostało zrobione.
 
-Pakiet narzędzi MCP Danaco dla Danaco Code CLI: jeden serwer MCP z narzędziami do plików, powłoki, sieci, zadań, agentów i programów.
+## Jedno zadanie, krok po kroku
 
-[English](README.md)
+<img src="gallery/motion/task.webp" alt="Przykładowe zadanie: wyszukanie, odczyt, zmiana, test, start maszyny Windows, uruchomienie i commit" width="100%">
 
-## Dla kogo
+Agent znajduje miejsce, zmienia plik, uruchamia testy i sprawdza wynik na czystej maszynie. Zadanie na obrazie jest przykładowe.
 
-Zespoły uruchamiające agentów AI do programowania, które potrzebują kontrolowanej i rejestrowanej warstwy narzędzi.
+## Wszystko za jednym połączeniem
 
-## Najważniejsze funkcje
+<img src="gallery/showcase/tools.webp" alt="82 narzędzia w 11 programach" width="100%">
 
-- Około 100 narzędzi w 11 programach udostępnianych przez jeden serwer MCP
-- Strażnik sprawdzający każde wywołanie z polityką hosta
-- Dziennik każdego wywołania narzędzia
-- Usługa zdalna wykonywania programów
+Na początku agent widzi tylko nazwy grup. Narzędzie otwiera wtedy, gdy zadanie go wymaga, więc rozmowa pozostaje krótka. [Wszystkie narzędzia](docs/tools.pl.md)
 
-## Stan
+## Czysta maszyna do każdej próby
 
-W użyciu z Danaco Code CLI.
+<img src="gallery/showcase/machines.webp" alt="Maszyny Windows, Android, Linux i Design Studio" width="100%">
 
-## Dokumentacja
+Agent widzi ekran, klika, pisze, instaluje aplikację i zabiera wyniki. Potem maszyna jest usuwana.
 
-- [Opis produktu](docs/product.pl.md)
-- [Przegląd architektury](docs/architecture.pl.md)
+## Pod kontrolą
 
-## Dostępność
+| | |
+|---|---|
+| **Strażnik** | Ścieżki z sekretami i kluczami są odrzucane, a poświadczenia w wynikach są maskowane. |
+| **Bezpieczny zapis** | Istniejący plik można zmienić dopiero po jego odczytaniu, a zapis następuje w jednym kroku. |
+| **Przydział** | Każdy profil dostaje własne programy i maszyny. |
+| **Dziennik** | Każde wywołanie zostawia ślad w sesji. |
 
-Aplikacja własnościowa. Kod źródłowy nie jest publikowany.
-Strona: https://www.danaco-group.pl
+[Więcej o bezpieczeństwie](docs/security.pl.md)
+
+## Warto wiedzieć
+
+- Danaco Code MCP działa z Danaco Code CLI.
+- Maszyny i katalog programów wymagają przygotowanego serwera.
+- Pakietu nie można pobrać publicznie.
 
 ## Kontakt
 
-Pytania, prezentacje, licencje i zakup projektu: support@danaco-group.pl.
-Publiczne pytania i pomysły: [Dyskusje](https://github.com/DanacoOfficial/danaco-code-mcp/discussions).
-Bezpieczeństwo: [SECURITY.md](SECURITY.md).
+| | |
+|---|---|
+| **Licencje, pokazy** | [support@danaco-group.pl](mailto:support@danaco-group.pl) |
+| **Pytania i pomysły** | [Dyskusje](https://github.com/DanacoOfficial/danaco-code-mcp/discussions) |
+| **Zgłoszenia bezpieczeństwa** | [Polityka bezpieczeństwa](SECURITY.md) |
 
 ## Licencja
 
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. Wszelkie prawa zastrzeżone. Zob. [LICENSE](LICENSE).
+Copyright © 2026 Danaco Holding Group Sp. z o.o. Wszelkie prawa zastrzeżone. Kod źródłowy jest prywatny. Zobacz [LICENSE](LICENSE).

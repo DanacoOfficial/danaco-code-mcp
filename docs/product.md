@@ -8,7 +8,7 @@ Teams that run AI coding agents and need a controlled, logged tool layer.
 
 ## Functions
 
-- About 100 tools in 11 programs exposed by one MCP server
+- 82 tools in 11 programs exposed by one MCP server
 - Guard that checks every call against the policy of the host
 - Logging of every tool call
 - Remote service for program execution

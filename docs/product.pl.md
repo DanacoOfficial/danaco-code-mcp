@@ -8,7 +8,7 @@ Zespoły uruchamiające agentów AI do programowania, które potrzebują kontrol
 
 ## Funkcje
 
-- Około 100 narzędzi w 11 programach udostępnianych przez jeden serwer MCP
+- 82 narzędzia w 11 programach udostępnianych przez jeden serwer MCP
 - Strażnik sprawdzający każde wywołanie z polityką hosta
 - Dziennik każdego wywołania narzędzia
 - Usługa zdalna wykonywania programów

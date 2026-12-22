@@ -1,47 +1,59 @@
+<p align="right"><b>English</b> · <a href="README.pl.md">Polski</a></p>
+
+<img src="gallery/showcase/hero.webp" alt="Danaco Code MCP: real tools for AI agents" width="100%">
+
 <p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
-  <img src="assets/banner.png" alt="Danaco Code MCP" width="100%">
-</picture>
+  <a href="docs/tools.md"><b>Tools</b></a> ·
+  <a href="docs/security.md"><b>Security</b></a> ·
+  <a href="docs/architecture.md"><b>Architecture</b></a> ·
+  <a href="https://github.com/DanacoOfficial/danaco-code-cli"><b>Danaco Code CLI</b></a>
 </p>
 
-# Danaco Code MCP
+Danaco Code MCP is the set of tools that an AI agent works with in Danaco Code CLI. It connects through the Model Context Protocol, checks every call and records what was done.
 
-The Danaco MCP tool package for Danaco Code CLI: one MCP server with tools for files, shell, web, tasks, agents and programs.
+## One task, step by step
 
-[Polski](README.pl.md)
+<img src="gallery/motion/task.webp" alt="An example task: search, read, edit, test, start a Windows machine, run and commit" width="100%">
 
-## Who it is for
+The agent finds the place, changes the file, runs the tests and tries the result on a clean machine. The task in the picture is an example.
 
-Teams that run AI coding agents and need a controlled, logged tool layer.
+## Everything behind one connection
 
-## Key features
+<img src="gallery/showcase/tools.webp" alt="82 tools in 11 programs" width="100%">
 
-- About 100 tools in 11 programs exposed by one MCP server
-- Guard that checks every call against the policy of the host
-- Logging of every tool call
-- Remote service for program execution
+At the start the agent sees only the names of the groups. It opens a tool when the task needs it, so the conversation stays short. [All tools](docs/tools.md)
 
-## Status
+## A clean machine for every test
 
-In use with Danaco Code CLI.
+<img src="gallery/showcase/machines.webp" alt="Windows, Android, Linux and Design Studio machines" width="100%">
 
-## Documentation
+The agent can see the screen, click, type, install an application and take the results back. The machine is then deleted.
 
-- [Product description](docs/product.md)
-- [Architecture overview](docs/architecture.md)
+## Under control
 
-## Availability
+| | |
+|---|---|
+| **Guard** | Paths with secrets and keys are refused, and credentials are masked in results. |
+| **Safe writing** | An existing file can be changed only after it was read, and it is saved in one step. |
+| **Assignment** | Every profile gets its own programs and machines. |
+| **Journal** | Every call leaves a record in the session. |
 
-Proprietary application. Source code is not published.
-Website: https://www.danaco-group.pl
+[More about security](docs/security.md)
+
+## Good to know
+
+- Danaco Code MCP is in use with Danaco Code CLI.
+- Machines and the catalogue of programs need a prepared server.
+- The package is not available for public download.
 
 ## Contact
 
-Questions, demonstrations, licences and purchase of the project: support@danaco-group.pl.
-Public questions and ideas: [Discussions](https://github.com/DanacoOfficial/danaco-code-mcp/discussions).
-Security: see [SECURITY.md](SECURITY.md).
+| | |
+|---|---|
+| **Licences, demonstrations** | [support@danaco-group.pl](mailto:support@danaco-group.pl) |
+| **Questions and ideas** | [Discussions](https://github.com/DanacoOfficial/danaco-code-mcp/discussions) |
+| **Security reports** | [Security policy](SECURITY.md) |
 
 ## License
 
-Copyright (c) 2026 Danaco Holding Group Sp. z o.o. All rights reserved. See [LICENSE](LICENSE).
+Copyright © 2026 Danaco Holding Group Sp. z o.o. All rights reserved. The source code is private. See [LICENSE](LICENSE).
